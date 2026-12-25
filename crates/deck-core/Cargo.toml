@@ -11,6 +11,8 @@ types = ["dep:ts-rs"]
 
 [dependencies]
 mi-plaits-dsp.workspace = true
+prime-osc.workspace = true
+prime-signal.workspace = true
 serde.workspace = true
 ts-rs = { workspace = true, optional = true }
 

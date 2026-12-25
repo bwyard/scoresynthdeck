@@ -1,7 +1,7 @@
 use crate::player::{Beat, Player};
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
-use std::f32::consts::TAU;
+use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 
 const VOLUME: f32 = 0.5;
@@ -63,9 +63,10 @@ impl Click {
         if self.loudness < 1e-4 {
             return 0.0;
         }
-        self.phase = (self.phase + self.pitch / self.sample_rate).fract();
+        let (x, phase) = osc_step(self.phase, self.pitch, self.sample_rate, lfo_sine);
+        self.phase = phase;
         self.loudness *= 1.0 - 1.0 / (CLICK_SECONDS * self.sample_rate);
-        (self.phase * TAU).sin() * self.loudness
+        x * self.loudness
     }
 }
 

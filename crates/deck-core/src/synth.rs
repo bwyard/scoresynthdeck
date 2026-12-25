@@ -1,5 +1,6 @@
 use crate::sounds::{SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
+use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -14,6 +15,8 @@ pub const PARTS: usize = PADS + 1;
 /// Halfway leaves room to make a part louder than the rest.
 const FIRST_VOLUME: f32 = 0.5;
 const VOICES: usize = 12;
+/// How quickly a volume follows its knob. A jump would crackle.
+const VOLUME_SECONDS: f32 = 0.01;
 const GAME_CHIP: usize = 7;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
@@ -144,11 +147,13 @@ pub(crate) struct Press {
     pub blocks: Option<u32>,
 }
 
-/// How many blocks a voice may be quiet.
+/// Times that depend on the sample rate.
 #[derive(Clone, Copy, Debug)]
-struct Patience {
-    after: u32,
-    at_first: u32,
+struct Pace {
+    block_seconds: f32,
+    /// How many blocks a voice may be quiet.
+    quiet: u32,
+    quiet_at_first: u32,
 }
 
 struct Slot {
@@ -163,6 +168,8 @@ struct Slot {
     quiet: u32,
     /// Only for the game chip, which does not end by itself.
     fade: f32,
+    /// Follows the volume of the part. A new note begins right at it.
+    volume: Option<f32>,
 }
 
 impl Slot {
@@ -181,6 +188,7 @@ impl Slot {
             age: 0,
             quiet: 0,
             fade: 1.0,
+            volume: None,
         }
     }
 
@@ -197,10 +205,11 @@ impl Slot {
         self.age = 0;
         self.quiet = 0;
         self.fade = 1.0;
+        self.volume = None;
     }
 
     /// The next block, as this part sounds now.
-    fn render(&mut self, part: Part, sound: &Sound, patience: Patience) -> [f32; BLOCK] {
+    fn render(&mut self, part: Part, sound: &Sound, pace: Pace) -> [f32; BLOCK] {
         self.count_down();
         let is_game_chip = sound.engine == GAME_CHIP;
         let modulations = self.modulations(sound);
@@ -217,8 +226,11 @@ impl Slot {
             self.fade *= 0.99;
         }
         let faded = out.map(|x| x * self.fade);
-        self.listen(&faded, patience);
-        let volume = part.volume / FIRST_VOLUME;
+        self.listen(&faded, pace);
+        let before = self.volume.unwrap_or(part.volume);
+        let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
+        self.volume = Some(now);
+        let volume = now / FIRST_VOLUME;
         faded.map(|x| if x.is_finite() { x * volume } else { 0.0 })
     }
 
@@ -242,11 +254,11 @@ impl Slot {
     }
 
     /// Notices when the voice is over.
-    fn listen(&mut self, sound: &[f32; BLOCK], patience: Patience) {
+    fn listen(&mut self, sound: &[f32; BLOCK], pace: Pace) {
         let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        self.sounding = self.quiet < patience.after || (self.held && self.age < patience.at_first);
+        self.sounding = self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first);
     }
 }
 
@@ -268,7 +280,7 @@ pub struct Synth {
     slots: Vec<Slot>,
     parts: [Part; PARTS],
     notes: u64,
-    patience: Patience,
+    pace: Pace,
 }
 
 impl fmt::Debug for Synth {
@@ -288,9 +300,10 @@ impl Synth {
             slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
             notes: 0,
-            patience: Patience {
-                after: blocks(QUIET_SECONDS),
-                at_first: blocks(SLOW_START_SECONDS),
+            pace: Pace {
+                block_seconds: BLOCK as f32 / rate,
+                quiet: blocks(QUIET_SECONDS),
+                quiet_at_first: blocks(SLOW_START_SECONDS),
             },
         }
     }
@@ -357,7 +370,7 @@ impl Synth {
             else {
                 continue;
             };
-            let played = slot.render(part, sound, self.patience);
+            let played = slot.render(part, sound, self.pace);
             mix.iter_mut()
                 .zip(played)
                 .for_each(|(mixed, x)| *mixed += x);

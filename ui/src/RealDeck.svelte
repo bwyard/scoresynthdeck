@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    ARROW_KEYS,
     BUTTONS,
     CASE,
     type Item,
@@ -16,6 +17,7 @@
   import DeckScreen from './DeckScreen.svelte';
   import { knobValues, PIANO } from './parts';
   import type { Session } from './session.svelte';
+  import { ARROWS } from './steer';
 
   type Props = { session: Session; onback: () => void };
   const { session, onback }: Props = $props();
@@ -72,6 +74,18 @@
   </div>
   {#each buttons as { box, label, press } (box.name)}
     <button style={place(box)} onclick={() => press()}>{label}</button>
+  {/each}
+  {#each ARROW_KEYS as arrow, at (arrow.name)}
+    <button
+      style={place(arrow)}
+      onmousedown={(event) => {
+        // The place on the screen stays chosen.
+        event.preventDefault();
+      }}
+      onclick={() => {
+        session.pressButton(ARROWS[at] ?? 'ok');
+      }}>{arrow.name}</button
+    >
   {/each}
   {#each PADS as pad, at (pad.name)}
     <button

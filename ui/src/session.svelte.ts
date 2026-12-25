@@ -6,6 +6,7 @@ import type { Action } from './keyboard';
 import { createLights } from './lights.svelte';
 import { inRange, movedBy } from './notes';
 import { PIANO, setKnob, soundFurther, turned } from './parts';
+import { type Arrow, isArrow } from './steer';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
 import type { Control } from './types/Control';
@@ -37,6 +38,7 @@ export const createSession = (deck: Deck, store: Store) => {
   let message = $state('Play something!');
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
+  let steering: ((arrow: Arrow) => void) | undefined;
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
@@ -125,6 +127,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
   };
   const pressButton = (button: string) => {
+    if (isArrow(button)) steering?.(button);
     const job = buttons.jobOf(button);
     if (job) commands[job]();
   };
@@ -197,6 +200,13 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     get wave() {
       return wave;
+    },
+    /** Sends the arrows to a screen, until the function it gives back is called. */
+    steerWith: (screen: (arrow: Arrow) => void) => {
+      steering = screen;
+      return () => {
+        steering = undefined;
+      };
     },
     hitPad,
     hitKey,

@@ -91,9 +91,9 @@ export const paper = () => {
     <rect width="${String(CASE.width)}" height="${String(CASE.height)}" rx="${String(CASE.corner)}"/>
     ${FRONT.map(drawn).join('\n    ')}
     <rect class="picture" x="${String(x)}" y="${String(y)}" width="${String(width)}" height="${String(height)}"/>
-    <path d="M0 172v6m0-3h${String(RULER)}m0-3v6"/>
-    <text class="note" x="0" y="185">This line is ${String(RULER / 10)} cm. If it is not, print again at 100% ("actual size").</text>
-    <text class="note" x="0" y="191">Real thickness: about ${(thickness(ITEMS) / 10).toFixed(1)} cm. The dashed line is the part of the screen that lights up.</text>
+    <path d="M0 ${String(CASE.height + 12)}v6m0-3h${String(RULER)}m0-3v6"/>
+    <text class="note" x="0" y="${String(CASE.height + 25)}">This line is ${String(RULER / 10)} cm. If it is not, print again at 100% ("actual size").</text>
+    <text class="note" x="0" y="${String(CASE.height + 31)}">Real thickness: about ${(thickness(ITEMS) / 10).toFixed(1)} cm. The dashed line is the part of the screen that lights up.</text>
   </g>
 </svg>
 `;

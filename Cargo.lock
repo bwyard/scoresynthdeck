@@ -661,6 +661,8 @@ name = "deck-core"
 version = "0.1.0"
 dependencies = [
  "mi-plaits-dsp",
+ "prime-osc",
+ "prime-signal",
  "proptest",
  "serde",
  "ts-rs",
@@ -1235,6 +1237,12 @@ dependencies = [
  "system-deps 9.0.1",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "glam"
+version = "0.32.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f70749695b063ecbf6b62949ccccde2e733ec3ecbbd71d467dca4e5c6c97cca0"
 
 [[package]]
 name = "glib"
@@ -2525,6 +2533,21 @@ name = "precomputed-hash"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
+
+[[package]]
+name = "prime-osc"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3134b9cbbff51c7c7f546805db1f578bb6de2e415d60754c98f04f80a1f025ad"
+
+[[package]]
+name = "prime-signal"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "862146e4645655b1df49e07410a119a41bff3446265d63322fe6b0f7d846f26a"
+dependencies = [
+ "glam",
+]
 
 [[package]]
 name = "proc-macro-crate"

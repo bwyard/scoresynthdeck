@@ -13,19 +13,18 @@ The Pi sees the Pico as a MIDI keyboard called "Synth Deck Panel". The same prog
 PC with any MIDI keyboard, and the panel also works as a keyboard for other music programs.
 
 ## Pico pins
-48 switches in 6 rows of 8, each with a diode (for example 1N4148) from the column to the row, with
+53 switches in 7 rows of 8, each with a diode (for example 1N4148) from the column to the row, with
 the stripe towards the row. The diodes let any number of keys be held at once.
 
 | Pins | What |
 |---|---|
-| GP0 to GP5 | Rows, pulled low one at a time |
+| GP0 to GP5, GP28 | Rows, pulled low one at a time. GP28 is the last one |
 | GP6 to GP13 | Columns |
 | GP14/15, 16/17, 18/19, 20/21, 26/27 | The two contacts of knobs 1 to 5. The middle contact goes to ground |
 | GP22 | Data for 16 pad lights (WS2812) |
-| GP28 | Free |
 
 Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record, Click, Undo, Sounds,
-Octave down, Octave up. Knob 5 is the volume.
+Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. No pin is left. Knob 5 is the volume.
 
 ## Pi 4 pins
 | Pins | Used by |
@@ -39,7 +38,7 @@ Octave down, Octave up. Knob 5 is the volume.
 No two parts need the same pin on paper. The audio board and the screen's power cable both use the pin
 header, so the header has to be passed through. Sources:
 [audio board](https://github.com/MiczFlor/RPi-Jukebox-RFID/wiki/Sound_Card_WM8960_Hi-Fi_HAT),
-[screen](https://www.raspberrypi.com/documentation/accessories/touch-display-2.html),
+[screen](https://www.waveshare.com/5inch-dsi-lcd-d.htm),
 [battery](https://www.tindie.com/products/pisugar/pisugar3-plus-battery-for-raspberry-pi-3b3b4b).
 
 ## Cards and sockets
@@ -52,9 +51,12 @@ Wanted on the outside of the case: a slot for an SD card with songs, and USB-C.
 - The app can already save to any folder (`SYNTH_DECK_FOLDER`). Noticing a card is not written yet.
 
 ## Size
-22 by 16 cm, and about 5 cm thick with the parts as planned: pads, battery, Pi and audio board lie on top
-of each other on the right. Without the battery there, about 3.8 cm. Nothing overlaps, but most sizes are
-guesses until the parts are here.
+22 by 14 cm, and about 3.8 cm thick. The screen is the Waveshare 5" DSI LCD (D), 126.9 by 70.7 mm. The first
+plan was the Raspberry Pi Touch Display 2, which lights up just as much but is 143.5 by 91.5 mm.
+
+Nothing overlaps, but most sizes are guesses until the parts are here. The battery lies behind the screen. The
+PiSugar 3 Plus goes right under the Pi, which would make the deck 5 cm thick, so this needs another battery
+board that is joined with a cable. Not chosen yet.
 
 ## Open questions
 - **Memory:** the app used about 200 MB on Ubuntu, so a 1 GB Pi may be enough.

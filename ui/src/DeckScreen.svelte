@@ -8,6 +8,7 @@
   import DeckMain from './DeckMain.svelte';
   import DeckSongs from './DeckSongs.svelte';
   import Sounds from './Sounds.svelte';
+  import { steer } from './steer';
   import { COMMANDS } from './commands';
 
   type Props = { session: Session };
@@ -35,7 +36,13 @@
   });
 </script>
 
-<main class="device">
+<main
+  class="device"
+  {@attach (screen) =>
+    session.steerWith((arrow) => {
+      steer(screen, arrow);
+    })}
+>
   <nav>
     {#each VIEWS as { side, command } (side)}
       <button
@@ -68,6 +75,10 @@
   }
   main > :global(:not(.knobs)) {
     margin: 0 0.6rem;
+  }
+  main :global(:focus) {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
   }
   nav {
     display: grid;

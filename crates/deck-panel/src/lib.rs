@@ -9,7 +9,7 @@ pub const NAME: &str = "Synth Deck Panel";
 
 pub const KEYS: usize = 25;
 pub const PADS: usize = 16;
-pub const BUTTONS: usize = 7;
+pub const BUTTONS: usize = 12;
 pub const KNOBS: usize = 5;
 pub const SWITCHES: usize = KEYS + PADS + BUTTONS;
 
@@ -23,7 +23,7 @@ const PADS_CHANNEL: u8 = 9;
 const FIRST_PAD_NOTE: u8 = 36;
 const FIRST_KNOB: u8 = 20;
 const FIRST_BUTTON: u8 = 30;
-const LOWEST: u8 = 40;
+const LOWEST: u8 = 50;
 const NO_TURN: i8 = 64;
 /// These switches cannot tell how hard they are pressed.
 const VELOCITY: u8 = 100;
@@ -47,6 +47,11 @@ pub enum Button {
     Sounds,
     OctaveDown,
     OctaveUp,
+    Up,
+    Left,
+    Ok,
+    Right,
+    Down,
 }
 
 const ALL_BUTTONS: [Button; BUTTONS] = [
@@ -57,6 +62,11 @@ const ALL_BUTTONS: [Button; BUTTONS] = [
     Button::Sounds,
     Button::OctaveDown,
     Button::OctaveUp,
+    Button::Up,
+    Button::Left,
+    Button::Ok,
+    Button::Right,
+    Button::Down,
 ];
 
 /// What a message that is not a note asks for.
@@ -304,6 +314,16 @@ mod tests {
     }
 
     #[test]
+    fn every_button_but_the_octaves_says_its_own_name() {
+        let octaves = [Button::OctaveDown, Button::OctaveUp];
+        for which in ALL_BUTTONS.into_iter().filter(|it| !octaves.contains(it)) {
+            let sent = scans(&mut Panel::default(), button(which), 20);
+            let read: Vec<_> = sent.iter().filter_map(|message| read(message)).collect();
+            assert_eq!(read, [Control::Press(which)]);
+        }
+    }
+
+    #[test]
     fn a_knob_gives_one_turn_for_every_click_both_ways() {
         let mut panel = Panel::default();
         let right = [0b10, 0b00, 0b01, 0b11];
@@ -329,7 +349,7 @@ mod tests {
         for message in [
             &[0x90, 60, 100][..],
             &[0xB0, 1, 5],
-            &[0xB0, 37, 1],
+            &[0xB0, 45, 1],
             &[0xB1, 20, 65],
             &[0xF8],
         ] {

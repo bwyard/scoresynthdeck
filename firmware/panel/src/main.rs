@@ -56,6 +56,7 @@ async fn main(_spawner: Spawner) {
         Output::new(p.PIN_3, Level::High),
         Output::new(p.PIN_4, Level::High),
         Output::new(p.PIN_5, Level::High),
+        Output::new(p.PIN_28, Level::High),
     ];
     let columns = [
         Input::new(p.PIN_6, Pull::Up),

@@ -4,7 +4,7 @@ import { Simulator, GPIOPinState } from 'rp2040js';
 import { bootromB1 } from './bootrom.ts';
 
 const FLASH = 0x10000000;
-const ROWS = [0, 1, 2, 3, 4, 5];
+const ROWS = [0, 1, 2, 3, 4, 5, 28];
 const COLUMNS = [6, 7, 8, 9, 10, 11, 12, 13];
 const KNOBS = [14, 16, 18, 20, 26];
 const SET_ADDRESS = [0x00, 5, 1, 0, 0, 0, 0, 0];
@@ -148,8 +148,10 @@ try {
   check(
     'Octave up',
     [...(await messages(hold(47))), ...(await messages(release(47)))],
-    ['b0 28 3c'],
+    ['b0 32 3c'],
   );
+  check('OK', [...(await messages(hold(50))), ...(await messages(release(50)))], ['b0 27 7f']);
+  check('Down', [...(await messages(hold(52))), ...(await messages(release(52)))], ['b0 29 7f']);
   check('a chord of ten', (await messages(hold(0, 2, 4, 5, 7, 9, 11, 12, 14, 16))).length, 10);
   check('all let go', (await messages(release(0, 2, 4, 5, 7, 9, 11, 12, 14, 16))).length, 10);
   for (const [knob, pin] of KNOBS.entries()) {

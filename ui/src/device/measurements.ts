@@ -1,3 +1,5 @@
+import { type Arrow, ARROWS } from '../steer';
+
 /** All sizes are in millimetres. `x` and `y` begin at the top left of the front, `z` at the front. */
 export type Box = {
   readonly x: number;
@@ -19,46 +21,46 @@ export type Item = Box & {
   readonly size: 'known' | 'guess';
 };
 
-export const CASE = { width: 220, height: 160, wall: 2.5, corner: 8 } as const;
+export const CASE = { width: 220, height: 140, wall: 2.5, corner: 8 } as const;
 const EDGE = 5;
 
 type Grid = {
   readonly columns: number;
-  readonly pitch: number;
+  readonly pitch: number | readonly [x: number, y: number];
   readonly from: readonly [x: number, y: number];
 };
-const place = ({ columns, pitch, from: [x, y] }: Grid, at: number) => ({
-  x: x + (at % columns) * pitch,
-  y: y + Math.floor(at / columns) * pitch,
-});
+const place = ({ columns, pitch, from: [x, y] }: Grid, at: number) => {
+  const [across, down] = typeof pitch === 'number' ? [pitch, pitch] : pitch;
+  return { x: x + (at % columns) * across, y: y + Math.floor(at / columns) * down };
+};
 
 const many = (count: number, make: (at: number) => Item): readonly Item[] =>
   Array.from({ length: count }, (_, at) => make(at));
 
-/** 5 inch Touch Display 2, lying on its side. */
+/** Waveshare 5 inch DSI LCD (D). */
 export const SCREEN: Item = {
   name: 'Screen',
   x: EDGE,
   y: EDGE,
   z: 0,
-  width: 143.5,
-  height: 91.5,
-  depth: 16,
+  width: 126.9,
+  height: 70.7,
+  depth: 13.1,
   shape: 'square',
   opening: 'front',
   size: 'known',
 };
-const PICTURE = { width: 110.5, height: 62 } as const;
-/** The part of the screen that lights up, if it is in the middle. */
+/** The part of the screen that lights up. */
 export const PICTURE_BOX = {
-  x: SCREEN.x + (SCREEN.width - PICTURE.width) / 2,
-  y: SCREEN.y + (SCREEN.height - PICTURE.height) / 2,
-  ...PICTURE,
+  x: SCREEN.x + 8.29,
+  y: SCREEN.y + 4.21,
+  width: 110.32,
+  height: 62.28,
 } as const;
 
-const RIGHT = SCREEN.x + SCREEN.width + 6.5;
+const RIGHT = SCREEN.x + SCREEN.width + 5.5;
 
-const PAD_GRID: Grid = { columns: 4, pitch: 15, from: [RIGHT, 37] };
+const PAD_GRID: Grid = { columns: 4, pitch: 15, from: [RIGHT + 10, 38] };
 export const PADS = many(16, (at) => ({
   name: `Pad ${String(at + 1)}`,
   ...place(PAD_GRID, at),
@@ -72,7 +74,7 @@ export const PADS = many(16, (at) => ({
 }));
 
 const BUTTON_NAMES = ['Play', 'Record', 'Click', 'Undo', 'Sounds', 'Octave −', 'Octave +'] as const;
-const BUTTON_GRID: Grid = { columns: 4, pitch: 15, from: [RIGHT, EDGE + 1] };
+const BUTTON_GRID: Grid = { columns: 3, pitch: [14.5, 10.5], from: [RIGHT, EDGE] };
 export const BUTTONS = BUTTON_NAMES.map(
   (name, at): Item => ({
     name,
@@ -87,12 +89,36 @@ export const BUTTONS = BUTTON_NAMES.map(
   }),
 );
 
+export const ARROW_SIGNS: Readonly<Record<Arrow, string>> = {
+  up: '▲',
+  left: '◀',
+  ok: 'OK',
+  right: '▶',
+  down: '▼',
+};
+const ARROW_GRID: Grid = { columns: 3, pitch: 10.5, from: [184, EDGE] };
+/** Where up, left, OK, right and down are in a square of nine. */
+const CROSS = [1, 3, 4, 5, 7] as const;
+export const ARROW_KEYS = ARROWS.map(
+  (name, at): Item => ({
+    name: ARROW_SIGNS[name],
+    ...place(ARROW_GRID, CROSS[at] ?? 0),
+    z: 0,
+    width: 9.5,
+    height: 9.5,
+    depth: 8,
+    shape: 'square',
+    opening: 'front',
+    size: 'guess',
+  }),
+);
+
 const KNOB_NAMES = ['Knob 1', 'Knob 2', 'Knob 3', 'Knob 4', 'Volume'] as const;
 export const KNOBS = KNOB_NAMES.map(
   (name, at): Item => ({
     name,
     x: PICTURE_BOX.x + at * 24.1,
-    y: 101,
+    y: 81,
     z: 0,
     width: 14,
     height: 14,
@@ -117,7 +143,7 @@ export const KEYS = many(KEY_COUNT, (at) => {
   return {
     name: `Key ${String(at + 1)}`,
     x: middle - KEY.width / 2,
-    y: isBlack(at) ? 121 : 139,
+    y: isBlack(at) ? 101 : 119,
     z: 0,
     ...KEY,
     shape: 'square',
@@ -126,7 +152,14 @@ export const KEYS = many(KEY_COUNT, (at) => {
   };
 });
 
-export const FRONT: readonly Item[] = [SCREEN, ...BUTTONS, ...PADS, ...KNOBS, ...KEYS];
+export const FRONT: readonly Item[] = [
+  SCREEN,
+  ...BUTTONS,
+  ...ARROW_KEYS,
+  ...PADS,
+  ...KNOBS,
+  ...KEYS,
+];
 
 const BEHIND_PADS = 10;
 const inside = (name: string, box: Box, size: Item['size'] = 'guess'): Item => ({
@@ -137,23 +170,21 @@ const inside = (name: string, box: Box, size: Item['size'] = 'guess'): Item => (
   size,
 });
 const PI = { x: 156, width: 56.5, y: EDGE, height: 85.6 } as const;
-const BATTERY_DEPTH = 12;
-const PI_FRONT = BEHIND_PADS + BATTERY_DEPTH;
 
 export const INSIDE: readonly Item[] = [
-  inside('Battery and its board', { ...PI, z: BEHIND_PADS, depth: BATTERY_DEPTH }),
-  inside('Raspberry Pi 4 and audio board', { ...PI, z: PI_FRONT, depth: 23 }),
+  inside('Battery and its board', { x: 55, y: 8, z: 14, width: 70, height: 60, depth: 14 }),
+  inside('Raspberry Pi 4 and audio board', { ...PI, z: BEHIND_PADS, depth: 23 }),
   inside('Room for the USB plug of the Pico', {
     x: 160,
     y: PI.y + PI.height,
-    z: PI_FRONT,
+    z: BEHIND_PADS,
     width: 48,
     height: 35,
     depth: 17,
   }),
-  inside('Pico', { x: 80, y: 126, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
-  inside('SD card reader', { x: 2.5, y: 40, z: 18, width: 45, height: 30, depth: 6 }),
-  inside('Speaker', { x: 20, y: 122, z: 12, width: 40, height: 28, depth: 10 }),
+  inside('Pico', { x: 80, y: 106, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
+  inside('SD card reader', { x: 2.5, y: 30, z: 16, width: 45, height: 30, depth: 6 }),
+  inside('Speaker', { x: 20, y: 104, z: 12, width: 40, height: 28, depth: 10 }),
 ];
 
 export const ITEMS: readonly Item[] = [...FRONT, ...INSIDE];

@@ -102,6 +102,11 @@ fn button_name(button: Button) -> &'static str {
         Button::Sounds => "sounds",
         Button::OctaveDown => "octaveDown",
         Button::OctaveUp => "octaveUp",
+        Button::Up => "up",
+        Button::Left => "left",
+        Button::Ok => "ok",
+        Button::Right => "right",
+        Button::Down => "down",
     }
 }
 

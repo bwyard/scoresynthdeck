@@ -310,3 +310,15 @@ describe('choosing what a button does', () => {
     },
   );
 });
+
+it('is steered with the arrows and OK, without touching the screen', async () => {
+  const { deck } = await open({ device: true });
+  const press = (name: string) => {
+    deck.tell('control', { kind: 'press', button: name });
+  };
+  press('ok');
+  expect(button('Main')).toHaveFocus();
+  button('Settings').focus();
+  press('ok');
+  expect(await screen.findByText('Pick a button, then what it does')).toBeVisible();
+});

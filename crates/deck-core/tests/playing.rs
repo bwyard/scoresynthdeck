@@ -224,6 +224,26 @@ fn volume_makes_a_part_louder_and_silent() {
 }
 
 #[test]
+fn turning_the_volume_down_does_not_make_the_sound_jump() {
+    let jump = |sound: &[f32]| {
+        sound
+            .windows(2)
+            .fold(0.0_f32, |most, pair| most.max((pair[1] - pair[0]).abs()))
+    };
+    let mut synth = Synth::new(RATE, first_parts());
+    synth.apply(on(KEYS, 48));
+    seconds(&mut synth, 0.3);
+    let before = seconds(&mut synth, 0.1);
+    synth.apply(Event::Volume {
+        part: KEYS,
+        value: 0.0,
+    });
+    let after = seconds(&mut synth, 0.2);
+    assert!(jump(&after) <= jump(&before) * 1.5);
+    assert!(loudest(&after[after.len() / 2..]) < 1e-3);
+}
+
+#[test]
 fn a_file_lasts_as_long_as_the_loops_in_it() {
     let file = render(&Arc::new(step(song(vec![]), 1, 0, 33)), RATE, 2);
     let loops = 4 * RATE as usize;

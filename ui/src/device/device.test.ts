@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { caseModel, paper } from './drawings';
 import { collide, collisions, deepest, stickingOut, thickness } from './fit';
-import { BUTTONS, CASE, FRONT, ITEMS, KEYS, KNOBS, PADS, SCREEN } from './measurements';
+import { ARROW_KEYS, BUTTONS, CASE, FRONT, ITEMS, KEYS, KNOBS, PADS, SCREEN } from './measurements';
 
 describe('the deck', () => {
   it('has every key, pad, button and knob the panel reads', () => {
-    expect([KEYS, PADS, BUTTONS, KNOBS].map((items) => items.length)).toEqual([25, 16, 7, 5]);
+    expect([KEYS, PADS, [...BUTTONS, ...ARROW_KEYS], KNOBS].map((items) => items.length)).toEqual([
+      25, 16, 12, 5,
+    ]);
   });
 
   it('has room for everything', () => {
@@ -13,8 +15,8 @@ describe('the deck', () => {
     expect(stickingOut(ITEMS)).toEqual([]);
   });
 
-  it('can be held: it is no thicker than 5 cm', () => {
-    expect(thickness(ITEMS)).toBeLessThanOrEqual(50);
+  it('can be held: it is no thicker than 4 cm', () => {
+    expect(thickness(ITEMS)).toBeLessThanOrEqual(40);
   });
 });
 
