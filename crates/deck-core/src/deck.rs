@@ -1,45 +1,74 @@
-use crate::synth::{BLOCK, Event, Synth, first_parts};
-use crate::take::Take;
+use crate::player::{Beat, Player};
+use crate::song::Song;
+use crate::synth::{BLOCK, Event, Synth};
+use std::f32::consts::TAU;
 use std::sync::Arc;
 
 const VOLUME: f32 = 0.5;
+const CLICK_VOLUME: f32 = 0.35;
+const CLICK_SECONDS: f32 = 0.012;
 
-/// What the player asks of the deck.
+/// What the player asks of the deck. Whoever sends a song keeps a copy until the deck has let go of
+/// it, so that none is ever freed while sound is worked out.
 #[derive(Clone, Debug)]
 pub enum Order {
     Play(Event),
-    /// Play a recording. The sender keeps a copy, so that the last one is never freed while sound is worked out.
-    Start(Arc<Take>),
+    /// The song was changed. It keeps playing.
+    Song(Arc<Song>),
+    /// Another song, with its own sounds.
+    Open(Arc<Song>),
+    Run {
+        count_in: bool,
+    },
     Stop,
+    Click(bool),
 }
 
-/// Something the deck did, and when.
+/// Something the deck did.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Heard {
-    /// Played by hand.
-    Live {
-        at: u64,
-        event: Event,
-    },
-    /// Played by a recording.
-    Tape {
-        event: Event,
-    },
-    TapeEnded,
+    /// Played by hand, and where the song was, in ticks since it began to play.
+    Live { at: Option<i64>, event: Event },
+    /// Played by the song.
+    Loop { part: u8, note: u8 },
+    /// The song came to a step. Below zero while it counts in.
+    Step { step: i64 },
 }
 
-struct Playing {
-    take: Arc<Take>,
-    now: u64,
-    next: usize,
+struct Click {
+    on: bool,
+    pitch: f32,
+    phase: f32,
+    loudness: f32,
+    sample_rate: f32,
 }
 
-/// The whole instrument. A recording has voices of its own, so somebody can play along to it.
+impl Click {
+    fn start(&mut self, beat: Beat) {
+        self.pitch = if beat == Beat::First {
+            1_600.0
+        } else {
+            1_100.0
+        };
+        self.phase = 0.0;
+        self.loudness = CLICK_VOLUME;
+    }
+
+    fn next(&mut self) -> f32 {
+        if self.loudness < 1e-4 {
+            return 0.0;
+        }
+        self.phase = (self.phase + self.pitch / self.sample_rate).fract();
+        self.loudness *= 1.0 - 1.0 / (CLICK_SECONDS * self.sample_rate);
+        (self.phase * TAU).sin() * self.loudness
+    }
+}
+
+/// The whole instrument. The song has voices of its own, so somebody can play along to it.
 pub struct Deck {
     live: Synth,
-    tape: Synth,
-    playing: Option<Playing>,
-    now: u64,
+    song: Player,
+    click: Click,
     block: [f32; BLOCK],
     used: usize,
 }
@@ -50,12 +79,17 @@ pub(crate) fn finish(x: f32) -> f32 {
 }
 
 impl Deck {
-    pub fn new(sample_rate: u32) -> Self {
+    pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
         Self {
-            live: Synth::new(sample_rate, first_parts()),
-            tape: Synth::new(sample_rate, first_parts()),
-            playing: None,
-            now: 0,
+            live: Synth::new(sample_rate, song.first()),
+            song: Player::new(sample_rate, song),
+            click: Click {
+                on: true,
+                pitch: 0.0,
+                phase: 0.0,
+                loudness: 0.0,
+                sample_rate: sample_rate as f32,
+            },
             block: [0.0; BLOCK],
             used: BLOCK,
         }
@@ -81,62 +115,47 @@ impl Deck {
         }
     }
 
+    /// Where the song is, in ticks since it began to play.
+    pub fn position(&self) -> Option<i64> {
+        self.song.position()
+    }
+
     fn obey(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
         match order {
             Order::Play(event) => {
                 self.live.apply(event);
+                if event.is_setting() {
+                    self.song.apply(event);
+                }
                 heard(Heard::Live {
-                    at: self.now,
+                    at: self.song.position(),
                     event,
                 });
             }
-            Order::Start(take) => {
-                self.tape.apply(Event::AllOff);
-                self.tape.set_parts(take.first());
-                self.playing = Some(Playing {
-                    take,
-                    now: 0,
-                    next: 0,
-                });
+            Order::Song(song) => self.song.set_song(song),
+            Order::Open(song) => {
+                self.song.stop();
+                self.live.apply(Event::AllOff);
+                self.live.set_parts(song.first());
+                self.song.set_parts(&song);
+                self.song.set_song(song);
             }
-            Order::Stop => {
-                if self.playing.is_some() {
-                    self.end_tape(heard);
-                }
-            }
+            Order::Run { count_in } => self.song.run(count_in),
+            Order::Stop => self.song.stop(),
+            Order::Click(on) => self.click.on = on,
         }
-    }
-
-    fn end_tape(&mut self, heard: &mut impl FnMut(Heard)) {
-        self.tape.apply(Event::AllOff);
-        self.playing = None;
-        heard(Heard::TapeEnded);
     }
 
     fn next_block(&mut self, heard: &mut impl FnMut(Heard)) {
-        let mut ended = false;
-        if let Some(playing) = &mut self.playing {
-            while let Some(timed) = playing
-                .take
-                .events
-                .get(playing.next)
-                .filter(|timed| timed.at <= playing.now)
-            {
-                self.tape.apply(timed.event);
-                heard(Heard::Tape { event: timed.event });
-                playing.next += 1;
-            }
-            playing.now += BLOCK as u64;
-            ended = playing.now > playing.take.length;
-        }
-        if ended {
-            self.end_tape(heard);
-        }
         let mut mix = [0.0; BLOCK];
         self.live.render(&mut mix);
-        self.tape.render(&mut mix);
-        self.block = mix.map(finish);
+        let counting_in = self.song.position().is_some_and(|now| now < 0);
+        if let Some(beat) = self.song.render(&mut mix, heard)
+            && (self.click.on || counting_in)
+        {
+            self.click.start(beat);
+        }
+        self.block = mix.map(|x| finish(x + self.click.next()));
         self.used = 0;
-        self.now += BLOCK as u64;
     }
 }

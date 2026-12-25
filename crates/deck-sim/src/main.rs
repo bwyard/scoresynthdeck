@@ -3,20 +3,19 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod audio;
+mod files;
 mod midi;
 mod recorder;
 
 use audio::Wires;
-use deck_core::{Event, Heard, Order, Part, SOUNDS, Take, render};
+use deck_core::{Change, Event, Heard, Order, Part, SOUNDS, Song};
 use recorder::Recorder;
 use serde::Serialize;
 use std::error::Error;
-use std::path::PathBuf;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{park, sleep, spawn};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
@@ -27,8 +26,8 @@ struct App {
     wires: Arc<Wires>,
     recorder: Arc<Mutex<Recorder>>,
     keyboards: Arc<Mutex<Vec<String>>>,
-    /// The sample rate, or why there is no sound.
-    sound: Result<u32, String>,
+    /// Why there is no sound.
+    problem: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -42,22 +41,66 @@ struct Shown {
 struct Everything {
     sounds: Vec<Shown>,
     parts: Vec<Part>,
+    song: Arc<Shared>,
     problem: Option<String>,
 }
 
-#[derive(Serialize)]
-struct Status {
-    keyboards: Vec<String>,
-    /// Milliseconds of sound the sound card asks for at once.
-    buffer: f32,
+/// A song as the window sees it.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Shared {
+    tempo: f32,
+    bars: u8,
+    steps: Vec<[Option<u8>; deck_core::STEPS]>,
+    layers: Vec<ShownLayer>,
+    can_undo: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct ShownLayer {
+    muted: bool,
+    /// The names of the sounds in it.
+    sounds: Vec<&'static str>,
+}
+
+fn shared(recorder: &Recorder) -> Shared {
+    let song = recorder.song();
+    let layers = song.layers.iter().map(|layer| {
+        let mut sounds: Vec<_> = layer
+            .notes
+            .iter()
+            .filter_map(|note| SOUNDS.get(usize::from(note.voice.sound)))
+            .map(|sound| sound.name)
+            .collect();
+        sounds.sort_unstable();
+        sounds.dedup();
+        ShownLayer {
+            muted: layer.muted,
+            sounds,
+        }
+    });
+    Shared {
+        tempo: song.tempo,
+        bars: song.bars,
+        steps: song.steps.clone(),
+        layers: layers.collect(),
+        can_undo: recorder.can_undo(),
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+impl App {
+    fn order(&self, order: Order) {
+        let _ = self.wires.orders.push(order);
+    }
+}
+
 #[tauri::command]
 fn everything(app: State<App>) -> Everything {
+    let recorder = locked(&app.recorder);
     Everything {
         sounds: SOUNDS
             .iter()
@@ -67,98 +110,91 @@ fn everything(app: State<App>) -> Everything {
                 knobs: sound.knobs,
             })
             .collect(),
-        parts: locked(&app.recorder).parts.to_vec(),
-        problem: app.sound.as_ref().err().cloned(),
+        parts: recorder.parts.to_vec(),
+        song: Arc::new(shared(&recorder)),
+        problem: app.problem.clone(),
     }
 }
 
 #[tauri::command]
-fn status(app: State<App>) -> Status {
-    let rate = app.sound.as_ref().map_or(48_000, |rate| *rate);
-    Status {
-        keyboards: locked(&app.keyboards).clone(),
-        buffer: app.wires.asked.load(Ordering::Relaxed) as f32 * 1_000.0 / rate as f32,
-    }
+fn keyboards(app: State<App>) -> Vec<String> {
+    locked(&app.keyboards).clone()
 }
 
 #[tauri::command]
 fn play(app: State<App>, event: Event) {
-    let _ = app.wires.orders.push(Order::Play(event));
+    app.order(Order::Play(event));
 }
 
-/// Starts or ends a recording, and says whether there is one to play.
 #[tauri::command]
-fn record(app: State<App>, on: bool) -> bool {
+fn edit(app: State<App>, change: Change) -> Shared {
+    let mut recorder = locked(&app.recorder);
+    app.order(Order::Song(recorder.edit(change)));
+    shared(&recorder)
+}
+
+#[tauri::command]
+fn undo(app: State<App>) -> Shared {
+    let mut recorder = locked(&app.recorder);
+    app.order(Order::Song(recorder.undo()));
+    shared(&recorder)
+}
+
+#[tauri::command]
+fn run(app: State<App>, count_in: bool) {
+    app.order(Order::Run { count_in });
+}
+
+#[tauri::command]
+fn stop(app: State<App>) {
+    app.order(Order::Stop);
+}
+
+#[tauri::command]
+fn click(app: State<App>, on: bool) {
+    app.order(Order::Click(on));
+}
+
+#[tauri::command]
+fn record(app: State<App>, on: bool) -> Shared {
     let mut recorder = locked(&app.recorder);
     if on {
-        recorder.arm();
-    } else if let Ok(rate) = app.sound {
-        recorder.finish(app.wires.now.load(Ordering::Relaxed), rate);
+        recorder.start();
+    } else if let Some(song) = recorder.finish(app.wires.position()) {
+        app.order(Order::Song(song));
     }
-    recorder.last().is_some()
+    shared(&recorder)
 }
 
-/// Plays or stops the last recording, and says whether it plays.
-#[tauri::command]
-fn tape(app: State<App>, on: bool) -> bool {
-    let order = if on {
-        locked(&app.recorder).last().map(Order::Start)
-    } else {
-        Some(Order::Stop)
-    };
-    order.is_some_and(|order| app.wires.orders.push(order).is_ok()) && on
-}
-
-/// Saves the last recording as sound and as notes, and says where.
 #[tauri::command]
 async fn save(app: State<'_, App>) -> Result<String, String> {
-    let take = locked(&app.recorder)
-        .last()
-        .ok_or("nothing is recorded yet")?;
-    write(&take).map_err(|error| error.to_string())
+    let song: Song = locked(&app.recorder).to_save();
+    if song.is_empty() {
+        return Err("there is nothing in the song yet".into());
+    }
+    files::save(song).map_err(|error| error.to_string())
 }
 
-/// `SYNTH_DECK_FOLDER`, or a folder in Music.
-fn folder() -> Result<PathBuf, Box<dyn Error>> {
-    if let Some(chosen) = std::env::var_os("SYNTH_DECK_FOLDER") {
-        return Ok(PathBuf::from(chosen));
-    }
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .ok_or("no home folder")?;
-    Ok(PathBuf::from(home).join("Music").join("Synth Deck"))
+#[tauri::command]
+fn songs() -> Vec<String> {
+    files::names()
 }
 
-fn write(take: &Take) -> Result<String, Box<dyn Error>> {
-    let folder = folder()?;
-    std::fs::create_dir_all(&folder)?;
-    let name = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let sound = folder.join(format!("take-{name}.wav"));
-    let spec = hound::WavSpec {
-        channels: 1,
-        sample_rate: take.sample_rate,
-        bits_per_sample: 24,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut wav = hound::WavWriter::create(&sound, spec)?;
-    for x in render(take) {
-        wav.write_sample((x * 8_388_607.0) as i32)?;
-    }
-    wav.finalize()?;
-    std::fs::write(
-        folder.join(format!("take-{name}.json")),
-        serde_json::to_string(take)?,
-    )?;
-    Ok(sound.display().to_string())
+#[tauri::command]
+fn open(app: State<App>, name: String) -> Result<Everything, String> {
+    let song = files::open(&name).map_err(|error| error.to_string())?;
+    let opened = locked(&app.recorder).open(song);
+    app.order(Order::Open(opened));
+    Ok(everything(app))
 }
 
 /// Starts the sound on a thread that keeps it, because not every system lets it move.
-fn start_sound(wires: &Arc<Wires>) -> Result<u32, String> {
+fn start_sound(wires: &Arc<Wires>, song: Arc<Song>) -> Result<(), String> {
     let (tell, told) = channel();
     let wires = Arc::clone(wires);
-    spawn(move || match audio::start(&wires) {
-        Ok((stream, rate)) => {
-            let _ = tell.send(Ok(rate));
+    spawn(move || match audio::start(&wires, song) {
+        Ok(stream) => {
+            let _ = tell.send(Ok(()));
             let _kept = stream;
             loop {
                 park();
@@ -179,11 +215,15 @@ fn follow(handle: AppHandle, wires: Arc<Wires>, recorder: Arc<Mutex<Recorder>>) 
             while let Some(what) = wires.heard.pop() {
                 let _ = match what {
                     Heard::Live { at, event } => {
-                        locked(&recorder).hear(at, event);
+                        let mut recorder = locked(&recorder);
+                        if let Some(song) = recorder.hear(at, event) {
+                            let _ = wires.orders.push(Order::Song(song));
+                            let _ = handle.emit("song", shared(&recorder));
+                        }
                         handle.emit("live", event)
                     }
-                    Heard::Tape { event } => handle.emit("tape", event),
-                    Heard::TapeEnded => handle.emit("tape-ended", ()),
+                    Heard::Loop { part, note } => handle.emit("loop", (part, note)),
+                    Heard::Step { step } => handle.emit("step", step),
                 };
             }
             if turn.is_multiple_of(DRAW_EVERY) {
@@ -196,22 +236,39 @@ fn follow(handle: AppHandle, wires: Arc<Wires>, recorder: Arc<Mutex<Recorder>>) 
     });
 }
 
+/// The window can stay empty on Linux with an Nvidia card unless this is set before the start.
+#[cfg(target_os = "linux")]
+fn start_again_for_nvidia() {
+    use std::os::unix::process::CommandExt;
+    const SETTING: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+    if std::env::var_os(SETTING).is_none()
+        && let Ok(this) = std::env::current_exe()
+    {
+        let error = std::process::Command::new(this).env(SETTING, "1").exec();
+        eprintln!("could not start again: {error}");
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
+    #[cfg(target_os = "linux")]
+    start_again_for_nvidia();
+
     let wires = Arc::new(Wires::new());
-    let recorder = Arc::new(Mutex::new(Recorder::new()));
-    let keyboards = Arc::new(Mutex::new(Vec::new()));
-    let sound = start_sound(&wires);
-    midi::listen(Arc::clone(&wires), Arc::clone(&keyboards));
+    let recorder = Recorder::new();
+    let problem = start_sound(&wires, recorder.song()).err();
+    let recorder = Arc::new(Mutex::new(recorder));
+    let keyboards_found = Arc::new(Mutex::new(Vec::new()));
+    midi::listen(Arc::clone(&wires), Arc::clone(&keyboards_found));
     let app = App {
         wires: Arc::clone(&wires),
         recorder: Arc::clone(&recorder),
-        keyboards,
-        sound,
+        keyboards: keyboards_found,
+        problem,
     };
     tauri::Builder::default()
         .manage(app)
         .invoke_handler(tauri::generate_handler![
-            everything, status, play, record, tape, save
+            everything, keyboards, play, edit, undo, run, stop, click, record, save, songs, open
         ])
         .setup(move |app| {
             follow(app.handle().clone(), wires, recorder);

@@ -10,6 +10,8 @@ pub const PADS: usize = 16;
 pub const KEYS: u8 = 0;
 pub const PARTS: usize = PADS + 1;
 
+/// Halfway leaves room to make a part louder than the rest.
+const FIRST_VOLUME: f32 = 0.5;
 const VOICES: usize = 12;
 const GAME_CHIP: usize = 7;
 const SILENT: f32 = 1e-4;
@@ -25,6 +27,7 @@ pub struct Part {
     pub knobs: [f32; KNOBS],
     /// The note a pad plays. The keys choose their own.
     pub note: u8,
+    pub volume: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -34,7 +37,18 @@ pub enum Event {
     NoteOff { part: u8, note: u8 },
     Sound { part: u8, sound: u8 },
     Knob { part: u8, knob: u8, value: f32 },
+    Volume { part: u8, value: f32 },
     AllOff,
+}
+
+impl Event {
+    /// Whether it changes how a part sounds, and not what is played.
+    pub fn is_setting(self) -> bool {
+        matches!(
+            self,
+            Self::Sound { .. } | Self::Knob { .. } | Self::Volume { .. }
+        )
+    }
 }
 
 /// What every part plays when the deck is turned on.
@@ -45,6 +59,7 @@ pub fn first_parts() -> [Part; PARTS] {
         knobs: knobs
             .or_else(|| SOUNDS.get(usize::from(sound)).map(|sound| sound.knobs))
             .unwrap_or_default(),
+        volume: FIRST_VOLUME,
     };
     [
         part(0, 60, None),
@@ -89,6 +104,13 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 *knob = value.clamp(0.0, 1.0);
             }
         }
+        Event::Volume { part, value } => {
+            if let Some(part) = parts.get_mut(usize::from(part))
+                && value.is_finite()
+            {
+                part.volume = value.clamp(0.0, 1.0);
+            }
+        }
         Event::NoteOn { .. } | Event::NoteOff { .. } | Event::AllOff => {}
     }
     parts
@@ -99,7 +121,11 @@ struct Slot {
     part: u8,
     note: u8,
     velocity: f32,
+    /// How the part sounded when the note was recorded. Other notes follow their part.
+    own: Option<Part>,
     held: bool,
+    /// Blocks until the note lets go by itself.
+    left: Option<u32>,
     sounding: bool,
     /// Lets go of the trigger for one block, so that a voice that is taken over starts again.
     restart: bool,
@@ -132,7 +158,9 @@ impl Synth {
                     part: 0,
                     note: 0,
                     velocity: 0.0,
+                    own: None,
                     held: false,
+                    left: None,
                     sounding: false,
                     restart: false,
                     started: 0,
@@ -167,14 +195,26 @@ impl Synth {
                 velocity,
             } if usize::from(part) < PARTS && velocity > 0.0 => {
                 self.release(|slot| slot.part == part && slot.note == note);
-                self.start(part, note, velocity.min(1.0));
+                self.start(part, note, velocity.min(1.0), None, None);
             }
             Event::NoteOn { part, note, .. } | Event::NoteOff { part, note } => {
                 self.release(|slot| slot.part == part && slot.note == note);
             }
             Event::AllOff => self.release(|_| true),
-            Event::Sound { .. } | Event::Knob { .. } => {}
+            Event::Sound { .. } | Event::Knob { .. } | Event::Volume { .. } => {}
         }
+    }
+
+    /// Plays a note that lets go by itself after a number of blocks.
+    pub(crate) fn play_for(
+        &mut self,
+        part: u8,
+        note: u8,
+        velocity: f32,
+        own: Option<Part>,
+        blocks: u32,
+    ) {
+        self.start(part, note, velocity, own, Some(blocks));
     }
 
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {
@@ -184,7 +224,7 @@ impl Synth {
     }
 
     /// Takes a free voice, else the oldest one nobody holds, else the oldest.
-    fn start(&mut self, part: u8, note: u8, velocity: f32) {
+    fn start(&mut self, part: u8, note: u8, velocity: f32, own: Option<Part>, left: Option<u32>) {
         self.notes += 1;
         let started = self.notes;
         if let Some(slot) = self
@@ -196,7 +236,9 @@ impl Synth {
             slot.part = part;
             slot.note = note;
             slot.velocity = velocity;
+            slot.own = own;
             slot.held = true;
+            slot.left = left;
             slot.sounding = true;
             slot.started = started;
             slot.age = 0;
@@ -211,9 +253,16 @@ impl Synth {
         let slow_start = (SLOW_START_SECONDS * self.blocks_per_second) as u32;
         let parts = &self.parts;
         for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
-            let Some(part) = parts.get(usize::from(slot.part)) else {
+            let Some(part) = slot
+                .own
+                .or_else(|| parts.get(usize::from(slot.part)).copied())
+            else {
                 continue;
             };
+            if let Some(left) = &mut slot.left {
+                *left = left.saturating_sub(1);
+                slot.held &= *left > 0;
+            }
             let Some(sound) = SOUNDS.get(usize::from(part.sound)) else {
                 continue;
             };
@@ -252,12 +301,13 @@ impl Synth {
             for x in &mut out {
                 *x *= slot.fade;
             }
+            let volume = part.volume / FIRST_VOLUME;
             let loudest = out.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
             slot.age = slot.age.saturating_add(1);
             slot.quiet = if loudest < SILENT { slot.quiet + 1 } else { 0 };
             slot.sounding = slot.quiet < quiet_for || (slot.held && slot.age < slow_start);
             for (mixed, x) in mix.iter_mut().zip(out) {
-                *mixed += if x.is_finite() { x } else { 0.0 };
+                *mixed += if x.is_finite() { x * volume } else { 0.0 };
             }
         }
     }

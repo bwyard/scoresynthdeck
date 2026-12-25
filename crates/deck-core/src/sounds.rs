@@ -128,7 +128,7 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         18,
         "Rain",
-        ["Random", "Density", "Ring"],
+        ["Random", "Density", "Tone"],
         [0.6, 0.6, 0.6, 0.6],
     ),
     fading(

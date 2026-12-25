@@ -1,14 +1,16 @@
-//! The instrument: sounds, notes and recordings.
+//! The instrument: sounds, notes and songs.
 //!
 //! Nothing here knows about a screen, a sound card or an operating system, so the same code can run
 //! in the PC window and on the device.
 
 mod deck;
+mod player;
+mod song;
 mod sounds;
 mod synth;
-mod take;
 
 pub use deck::{Deck, Heard, Order};
+pub use player::render;
+pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound};
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
-pub use take::{Take, Timed, render};

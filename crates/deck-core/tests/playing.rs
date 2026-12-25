@@ -1,6 +1,6 @@
 use deck_core::{
-    BLOCK, Deck, Event, Heard, KEYS, Order, PADS, SOUNDS, Synth, Take, Timed, changed, first_parts,
-    render,
+    BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP, Song,
+    Synth, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ fn a_note_starts_within_five_milliseconds() {
 
 #[test]
 fn many_notes_at_once_stay_in_range() {
-    let mut deck = Deck::new(RATE);
+    let mut deck = Deck::new(RATE, Arc::default());
     let chord = (40..80).map(|note| Order::Play(on(KEYS, note))).collect();
     let (sound, _) = listen(&mut deck, chord, 48_000);
     assert!(loudest(&sound) <= 1.0);
@@ -121,28 +121,133 @@ fn a_knob_stays_in_range_and_a_sound_brings_its_own() {
     assert_eq!(changed(parts, Event::Sound { part: 0, sound: 99 }), parts);
 }
 
+/// At this tempo one bar lasts two seconds.
+fn song(layers: Vec<Layer>) -> Song {
+    Song {
+        tempo: 120.0,
+        bars: 1,
+        layers,
+        ..Song::default()
+    }
+}
+
+fn step(song: Song, part: u8, step: u8, note: u8) -> Song {
+    song.changed(Change::Step {
+        part,
+        step,
+        note: Some(note),
+    })
+}
+
+fn note(at: i64, voice: u8) -> Note {
+    Note {
+        at,
+        length: STEP,
+        part: KEYS,
+        note: 60,
+        velocity: 0.8,
+        voice: changed(
+            first_parts(),
+            Event::Sound {
+                part: KEYS,
+                sound: voice,
+            },
+        )[0],
+    }
+}
+
+fn play(song: Song, frames: usize) -> (Vec<f32>, Vec<Heard>) {
+    let mut deck = Deck::new(RATE, Arc::new(song));
+    let run = vec![Order::Click(false), Order::Run { count_in: false }];
+    listen(&mut deck, run, frames)
+}
+
 #[test]
-fn a_recording_plays_the_same_notes_and_ends() {
-    let timed = |at, event| Timed { at, event };
-    let take = Arc::new(Take {
-        sample_rate: RATE,
-        parts: first_parts().to_vec(),
-        events: vec![timed(0, on(1, 33)), timed(4_800, off(1, 33))],
-        length: 9_600,
-    });
-    let mut deck = Deck::new(RATE);
-    let (sound, heard) = listen(&mut deck, vec![Order::Start(Arc::clone(&take))], 24_000);
-    assert!(loudest(&sound) > 0.02);
-    assert_eq!(
-        heard,
-        [
-            Heard::Tape { event: on(1, 33) },
-            Heard::Tape { event: off(1, 33) },
-            Heard::TapeEnded
-        ]
-    );
-    let file = render(&take);
-    assert!(file.len() >= 9_600);
-    let mut same = file.iter().zip(&sound).take(9_600);
-    assert!(same.all(|(a, b)| (a - b).abs() < 1e-6));
+fn steps_are_played_in_time_and_go_round() {
+    let song = step(step(song(vec![]), 1, 0, 33), 1, 8, 33);
+    let (sound, heard) = play(song, 5 * RATE as usize);
+    let hits = heard
+        .iter()
+        .filter(|what| **what == Heard::Loop { part: 1, note: 33 });
+    assert_eq!(hits.count(), 5);
+    let second = RATE as usize;
+    assert!(loudest(&sound[..480]) > 0.02);
+    assert!(loudest(&sound[second - 480..second - 24]) < 0.02);
+    assert!(loudest(&sound[second..second + 480]) > 0.02);
+}
+
+#[test]
+fn a_muted_layer_is_silent() {
+    let layer = |muted| Layer {
+        muted,
+        notes: vec![note(0, 4)],
+    };
+    assert!(loudest(&play(song(vec![layer(false)]), 24_000).0) > 0.02);
+    assert!(loudest(&play(song(vec![layer(true)]), 24_000).0) < 1e-6);
+}
+
+#[test]
+fn a_layer_keeps_its_sound_when_the_part_gets_another() {
+    let layers = vec![Layer {
+        muted: false,
+        notes: vec![note(0, 4)],
+    }];
+    let plain = render(&Arc::new(song(layers.clone())), RATE, 1);
+    let mut other = song(layers);
+    other.parts[0].sound = 9;
+    assert_eq!(render(&Arc::new(other), RATE, 1), plain);
+}
+
+#[test]
+fn it_counts_in_with_a_click_even_when_the_click_is_off() {
+    let mut deck = Deck::new(RATE, Arc::new(song(vec![])));
+    let orders = vec![Order::Click(false), Order::Run { count_in: true }];
+    let (counted, heard) = listen(&mut deck, orders, 2 * RATE as usize - 48);
+    assert!(loudest(&counted) > 0.02);
+    assert_eq!(heard.len(), 16);
+    assert_eq!(heard.first(), Some(&Heard::Step { step: -16 }));
+    let (after, heard) = listen(&mut deck, vec![], RATE as usize);
+    assert!(loudest(&after[480..]) < 1e-3);
+    assert!(heard.contains(&Heard::Step { step: 0 }));
+}
+
+#[test]
+fn volume_makes_a_part_louder_and_silent() {
+    let at = |value| {
+        let mut synth = Synth::new(RATE, first_parts());
+        synth.apply(Event::Volume { part: 1, value });
+        synth.apply(on(1, 33));
+        loudest(&seconds(&mut synth, 0.3))
+    };
+    assert!(at(0.0) < 1e-6);
+    assert!(at(1.0) > at(0.5) * 1.5);
+}
+
+#[test]
+fn a_file_lasts_as_long_as_the_loops_in_it() {
+    let file = render(&Arc::new(step(song(vec![]), 1, 0, 33)), RATE, 2);
+    let loops = 4 * RATE as usize;
+    // The last tick can be cut short.
+    let tick = 100 + BLOCK;
+    assert!(file.len() >= loops - tick && file.len() < loops + 3 * RATE as usize);
+    let quiet = render(&Arc::new(song(vec![])), RATE, 1);
+    assert!(quiet.len().abs_diff(2 * RATE as usize) <= tick);
+}
+
+#[test]
+fn a_damaged_song_is_refused() {
+    assert!(Song::default().is_sound());
+    assert_eq!(song(vec![]).length(), BAR);
+    let mut few = Song::default();
+    few.parts.pop();
+    assert!(!few.is_sound());
+    let far = Note {
+        at: -1,
+        ..note(0, 4)
+    };
+    let layers = vec![Layer {
+        muted: false,
+        notes: vec![far],
+    }];
+    assert!(!song(layers).is_sound());
 }
