@@ -25,7 +25,13 @@ export type Song = {
   layers: Layer[];
   canUndo: boolean;
 };
-export type Everything = { sounds: Sound[]; parts: Part[]; song: Song; problem: string | null };
+export type Everything = { sounds: Sound[]; parts: Part[]; song: Song; problem: string | null; device: boolean };
+
+/** Something on the deck itself was touched. */
+export type Control =
+  | { kind: 'turn'; knob: number; by: number }
+  | { kind: 'lowest'; note: number }
+  | { kind: 'press'; button: string };
 
 export const everything = () => invoke<Everything>('everything');
 export const keyboards = () => invoke<string[]>('keyboards');

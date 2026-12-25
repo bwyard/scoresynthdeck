@@ -9,6 +9,7 @@ mod recorder;
 
 use audio::Wires;
 use deck_core::{Change, Event, Heard, Order, Part, SOUNDS, Song};
+use deck_panel::{Button, Control};
 use recorder::Recorder;
 use serde::Serialize;
 use std::error::Error;
@@ -16,7 +17,7 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{park, sleep, spawn};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
 /// Every how many of those the picture of the sound is sent.
@@ -43,6 +44,8 @@ struct Everything {
     parts: Vec<Part>,
     song: Arc<Shared>,
     problem: Option<String>,
+    /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
+    device: bool,
 }
 
 /// A song as the window sees it.
@@ -88,6 +91,38 @@ fn shared(recorder: &Recorder) -> Shared {
     }
 }
 
+#[derive(Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Touched {
+    Turn { knob: u8, by: i8 },
+    Lowest { note: u8 },
+    Press { button: &'static str },
+}
+
+impl From<Control> for Touched {
+    fn from(control: Control) -> Self {
+        match control {
+            Control::Turn { knob, by } => Self::Turn { knob, by },
+            Control::Lowest(note) => Self::Lowest { note },
+            Control::Press(button) => Self::Press {
+                button: match button {
+                    Button::Play => "play",
+                    Button::Record => "record",
+                    Button::Click => "click",
+                    Button::Undo => "undo",
+                    Button::Sounds => "sounds",
+                    Button::OctaveDown => "octaveDown",
+                    Button::OctaveUp => "octaveUp",
+                },
+            },
+        }
+    }
+}
+
+fn is_device() -> bool {
+    std::env::var_os("SYNTH_DECK_DEVICE").is_some()
+}
+
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -113,6 +148,7 @@ fn everything(app: State<App>) -> Everything {
         parts: recorder.parts.to_vec(),
         song: Arc::new(shared(&recorder)),
         problem: app.problem.clone(),
+        device: is_device(),
     }
 }
 
@@ -226,6 +262,9 @@ fn follow(handle: AppHandle, wires: Arc<Wires>, recorder: Arc<Mutex<Recorder>>) 
                     Heard::Step { step } => handle.emit("step", step),
                 };
             }
+            while let Some(control) = wires.controls.pop() {
+                let _ = handle.emit("control", Touched::from(control));
+            }
             if turn.is_multiple_of(DRAW_EVERY) {
                 let drawing: Vec<f32> = std::iter::from_fn(|| wires.drawing.pop()).collect();
                 let _ = handle.emit("drawing", drawing);
@@ -271,6 +310,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             everything, keyboards, play, edit, undo, run, stop, click, record, save, songs, open
         ])
         .setup(move |app| {
+            if is_device()
+                && let Some(window) = app.get_webview_window("main")
+            {
+                window.set_fullscreen(true)?;
+            }
             follow(app.handle().clone(), wires, recorder);
             Ok(())
         })

@@ -2,3 +2,7 @@ target/
 node_modules/
 ui/dist/
 crates/deck-sim/gen/
+/firmware/panel/target
+/firmware/panel/simulate/node_modules
+/firmware/panel/simulate/bootrom.ts
+/firmware/panel/simulate/panel.bin

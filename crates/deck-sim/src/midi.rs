@@ -51,9 +51,12 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnecti
             continue;
         };
         let wires = Arc::clone(wires);
+        let is_panel = name.contains(deck_panel::NAME);
         let heard = move |_: u64, message: &[u8], (): &mut ()| {
             if let Some(event) = event(message) {
                 let _ = wires.orders.push(Order::Play(event));
+            } else if is_panel && let Some(control) = deck_panel::read(message) {
+                let _ = wires.controls.push(control);
             }
         };
         if let Ok(connection) = input.connect(&port, "keys", heard, ()) {
@@ -79,6 +82,27 @@ pub fn listen(wires: Arc<Wires>, names: Arc<Mutex<Vec<String>>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everything_the_panel_plays_is_understood() {
+        let mut panel = deck_panel::Panel::default();
+        let mut events = Vec::new();
+        let all = (1 << (deck_panel::KEYS + deck_panel::PADS)) - 1;
+        panel.scan(all, [0b11; deck_panel::KNOBS], |message| {
+            events.extend(event(&message));
+        });
+        let keys = (48..73).map(|note| (KEYS, note));
+        let pads = (1..=16).map(|pad| (pad, FIRST_PAD + pad - 1));
+        let wanted: Vec<_> = keys.chain(pads).collect();
+        let played: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::NoteOn { part, note, .. } => Some((*part, *note)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(played, wanted);
+    }
 
     #[test]
     fn keys_and_pads_are_told_apart() {

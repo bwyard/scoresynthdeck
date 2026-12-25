@@ -9,6 +9,7 @@ publish = false
 
 [workspace.dependencies]
 deck-core = { path = "crates/deck-core" }
+deck-panel = { path = "crates/deck-panel" }
 cpal = "0.18"
 crossbeam-queue = "0.3"
 hound = "3.5"

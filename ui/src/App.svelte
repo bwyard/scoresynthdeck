@@ -25,6 +25,8 @@
   let playing = $state(false);
   let clicking = $state(true);
   let step = $state<number | null>(null);
+  /** The deck has real keys, pads and knobs, so its screen leaves those out. */
+  let device = $state(false);
   let message = $state('Play something!');
   let keyboards = $state.raw<string[]>([]);
   let wave = $state.raw<number[]>(Array(POINTS).fill(0));
@@ -53,12 +55,9 @@
   const hitPad = (by: string, pad: number) => {
     const note = parts[pad]?.note;
     if (note === undefined) return;
-    selected = pad;
     press(by, pad, note);
   };
   const hitKey = (by: string, note: number) => {
-    selected = 0;
-    pianoNote = note;
     press(by, 0, note);
   };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
@@ -138,6 +137,7 @@
     sounds = all.sounds;
     parts = all.parts;
     song = all.song;
+    device = all.device;
   };
   const open = async (name: string) => {
     await stop();
@@ -162,6 +162,31 @@
     ArrowRight: () => pick(1),
     Escape: () => (side = 'pads'),
   };
+  const VOLUME_KNOB = 4;
+  const TURN = 0.03;
+  const turn = (knob: number, by: number) => {
+    if (!part) return;
+    const value = (knob === VOLUME_KNOB ? part.volume : (part.knobs[knob] ?? 0)) + by * TURN;
+    const inRange = Math.min(1, Math.max(0, value));
+    deck.play(
+      knob === VOLUME_KNOB
+        ? { kind: 'volume', part: selected, value: inRange }
+        : { kind: 'knob', part: selected, knob, value: inRange },
+    );
+  };
+  const buttons: Readonly<Record<string, () => void>> = {
+    play: () => void togglePlay(),
+    record: () => void toggleRecord(),
+    click: () => toggleClick(),
+    undo: () => void undo(),
+    sounds: () => void show('sounds'),
+  };
+  const touched = (control: deck.Control) => {
+    if (control.kind === 'turn') turn(control.knob, control.by);
+    if (control.kind === 'lowest') lowest = control.note;
+    if (control.kind === 'press') buttons[control.button]?.();
+  };
+
   const keydown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const above = deck.PIANO_KEYS[event.code];
@@ -178,7 +203,11 @@
   };
 
   const light = (event: deck.DeckEvent) => {
-    if (event.kind === 'noteOn') lit.add(`live:${event.part}:${event.note}`);
+    if (event.kind === 'noteOn') {
+      lit.add(`live:${event.part}:${event.note}`);
+      selected = event.part;
+      if (event.part === 0) pianoNote = event.note;
+    }
     if (event.kind === 'noteOff') lit.delete(`live:${event.part}:${event.note}`);
   };
   const flash = (key: string) => {
@@ -193,6 +222,7 @@
         light(payload);
         parts = deck.changed(parts, sounds, payload);
       }),
+      listen<deck.Control>('control', ({ payload }) => touched(payload)),
       listen<[number, number]>('loop', ({ payload: [to, note] }) => flash(`loop:${to}:${note}`)),
       listen<number>('step', ({ payload }) => {
         if (playing) step = payload;
@@ -229,9 +259,12 @@
   onpointercancel={(event) => letGo(`p${event.pointerId}`)}
 />
 
-<main>
+<main class={{ device }}>
   <section class="top">
     <div class="left">
+      {#if device && side !== 'pads'}
+        {@render picker()}
+      {:else}
       <Screen
         title={title.toUpperCase()}
         sound={sound?.name ?? '...'}
@@ -242,6 +275,7 @@
         {wave}
         onmute={(layer, muted) => edit({ kind: 'mute', layer, muted })}
       />
+      {/if}
       <div class="controls">
         <div class="sound">
           <button class={{ on: side === 'sounds' }} aria-expanded={side === 'sounds'} onclick={() => show('sounds')}>
@@ -264,6 +298,12 @@
         />
       </div>
     </div>
+    {#if !device}
+      {@render picker()}
+    {/if}
+  </section>
+
+  {#snippet picker()}
     {#if side === 'sounds'}
       <div class="list">
         <h2>Pick a sound for {selected === 0 ? 'the piano' : title}</h2>
@@ -294,7 +334,7 @@
         {/each}
       </div>
     {/if}
-  </section>
+  {/snippet}
 
   <Steps
     {title}
@@ -333,6 +373,7 @@
     <button class={{ on: side === 'songs' }} aria-expanded={side === 'songs'} onclick={() => show('songs')}>Songs</button>
   </section>
 
+  {#if !device}
   <Piano
     {lowest}
     count={KEY_COUNT}
@@ -348,6 +389,7 @@
     <span>To change a pad or the piano, play it first. Then pick a sound, or tap steps to make a beat.</span>
     <span>{keyboards.length ? `Plugged in: ${keyboards.join(', ')}` : 'No MIDI keyboard plugged in'}</span>
   </footer>
+  {/if}
 </main>
 
 <style>
@@ -393,6 +435,34 @@
     background: linear-gradient(#37333f, #2b2832);
     border: 2px solid #47424f;
     border-radius: 22px;
+  }
+  /* The 5 inch screen: 1280 x 720 shown as 800 x 450, so that fingers can hit things. */
+  main.device {
+    zoom: 1.6;
+    width: 800px;
+    height: 450px;
+    max-width: none;
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    gap: 0.6rem;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    border: 0;
+    border-radius: 0;
+  }
+  .device .top {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .device .list {
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: auto repeat(4, 1fr);
+  }
+  .device .transport button {
+    padding: 0.5rem 0.2rem;
+  }
+  .device :global(kbd) {
+    display: none;
   }
   .top {
     display: grid;
@@ -488,6 +558,8 @@
     accent-color: var(--accent);
   }
   select {
+    appearance: none;
+    padding: 0.1rem 0.4rem;
     font: inherit;
     color: inherit;
     background: #46414f;

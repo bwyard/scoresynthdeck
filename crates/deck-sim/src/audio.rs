@@ -2,6 +2,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::{Deck, Heard, Order, Song};
+use deck_panel::Control;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -16,6 +17,8 @@ pub struct Wires {
     pub orders: ArrayQueue<Order>,
     pub heard: ArrayQueue<Heard>,
     pub drawing: ArrayQueue<f32>,
+    /// Knobs and buttons of the deck itself.
+    pub controls: ArrayQueue<Control>,
     position: AtomicI64,
 }
 
@@ -25,6 +28,7 @@ impl Wires {
             orders: ArrayQueue::new(WAITING),
             heard: ArrayQueue::new(WAITING),
             drawing: ArrayQueue::new(WAITING),
+            controls: ArrayQueue::new(WAITING),
             position: AtomicI64::new(STOPPED),
         }
     }
