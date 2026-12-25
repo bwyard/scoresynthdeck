@@ -3,6 +3,8 @@ name = "deck-panel"
 description = "What the keys, pads, knobs and buttons of the deck send, as MIDI. Runs on the Pico and on a PC"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [lints]

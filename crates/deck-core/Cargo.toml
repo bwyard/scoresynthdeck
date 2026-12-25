@@ -3,6 +3,8 @@ name = "deck-core"
 description = "The instrument: sounds, notes and recordings. No screen, no operating system"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [features]
