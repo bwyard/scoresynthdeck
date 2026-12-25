@@ -9,7 +9,7 @@ mod song;
 mod sounds;
 mod synth;
 
-pub use deck::{Deck, Heard, Order};
+pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use player::render;
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound};

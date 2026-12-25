@@ -1,6 +1,6 @@
 use deck_core::{
-    BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP, Song,
-    Synth, changed, first_parts, render,
+    Alone, BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP,
+    Song, Synth, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ fn loudest(sound: &[f32]) -> f32 {
     sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
-fn listen(deck: &mut Deck, orders: Vec<Order>, frames: usize) -> (Vec<f32>, Vec<Heard>) {
+fn listen(deck: &mut Deck<Alone>, orders: Vec<Order>, frames: usize) -> (Vec<f32>, Vec<Heard>) {
     let mut orders = VecDeque::from(orders);
     let mut heard = Vec::new();
     let mut sound = vec![0.0; frames];
@@ -99,7 +99,7 @@ fn a_note_starts_within_five_milliseconds() {
 
 #[test]
 fn many_notes_at_once_stay_in_range() {
-    let mut deck = Deck::new(RATE, Arc::default());
+    let mut deck = Deck::new(RATE, Arc::default(), Alone::default());
     let chord = (40..80).map(|note| Order::Play(on(KEYS, note))).collect();
     let (sound, _) = listen(&mut deck, chord, 48_000);
     assert!(loudest(&sound) <= 1.0);
@@ -157,7 +157,7 @@ fn note(at: i64, voice: u8) -> Note {
 }
 
 fn play(song: Song, frames: usize) -> (Vec<f32>, Vec<Heard>) {
-    let mut deck = Deck::new(RATE, Arc::new(song));
+    let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
     let run = vec![Order::Click(false), Order::Run { count_in: false }];
     listen(&mut deck, run, frames)
 }
@@ -200,7 +200,7 @@ fn a_layer_keeps_its_sound_when_the_part_gets_another() {
 
 #[test]
 fn it_counts_in_with_a_click_even_when_the_click_is_off() {
-    let mut deck = Deck::new(RATE, Arc::new(song(vec![])));
+    let mut deck = Deck::new(RATE, Arc::new(song(vec![])), Alone::default());
     let orders = vec![Order::Click(false), Order::Run { count_in: true }];
     let (counted, heard) = listen(&mut deck, orders, 2 * RATE as usize - 48);
     assert!(loudest(&counted) > 0.02);
@@ -250,4 +250,59 @@ fn a_damaged_song_is_refused() {
         notes: vec![far],
     }];
     assert!(!song(layers).is_sound());
+}
+
+mod anything {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn events() -> impl Strategy<Value = Event> {
+        let part = 0_u8..20;
+        prop_oneof![
+            (part.clone(), any::<u8>()).prop_map(|(part, sound)| Event::Sound { part, sound }),
+            (part.clone(), 0_u8..6, any::<f32>()).prop_map(|(part, knob, value)| Event::Knob {
+                part,
+                knob,
+                value
+            }),
+            (part.clone(), any::<f32>()).prop_map(|(part, value)| Event::Volume { part, value }),
+            (part.clone(), any::<u8>()).prop_map(|(part, note)| on(part, note)),
+            (part, any::<u8>()).prop_map(|(part, note)| off(part, note)),
+            Just(Event::AllOff),
+        ]
+    }
+
+    fn changes() -> impl Strategy<Value = Change> {
+        prop_oneof![
+            any::<f32>().prop_map(|tempo| Change::Tempo { tempo }),
+            any::<u8>().prop_map(|bars| Change::Bars { bars }),
+            (any::<u8>(), any::<u8>(), any::<Option<u8>>())
+                .prop_map(|(part, step, note)| Change::Step { part, step, note }),
+            (0_usize..5, any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            Just(Change::Clear),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(24))]
+
+        #[test]
+        fn changes_and_events_leave_a_song_that_can_be_played(
+            events in proptest::collection::vec(events(), 0..40),
+            changes in proptest::collection::vec(changes(), 0..40),
+        ) {
+            let parts = events.into_iter().fold(first_parts(), changed).to_vec();
+            let song = Song { parts, ..Song::default() };
+            prop_assert!(changes.into_iter().fold(song, Song::changed).is_sound());
+        }
+
+        #[test]
+        fn whatever_is_played_never_goes_out_of_range(
+            events in proptest::collection::vec(events(), 0..40),
+        ) {
+            let mut deck = Deck::new(RATE, Arc::default(), Alone::default());
+            let (sound, _) = listen(&mut deck, events.into_iter().map(Order::Play).collect(), 9_600);
+            prop_assert!(sound.iter().all(|x| x.abs() <= 1.0));
+        }
+    }
 }

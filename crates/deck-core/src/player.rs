@@ -1,20 +1,19 @@
 use crate::deck::{Heard, finish};
-use crate::song::{BAR, BEAT, STEP, STEPS, Song};
-use crate::synth::{BLOCK, Event, Synth};
+use crate::song::{BAR, BEAT, STEP, Song};
+use crate::synth::{BLOCK, Event, Press, Synth};
 use std::sync::Arc;
 
-const STEP_VELOCITY: f32 = 0.8;
-const STEP_LENGTH: i64 = STEP * 9 / 10;
 const LONGEST_TAIL_SECONDS: usize = 8;
 
 /// What a beat of the click sounds like.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Beat {
     First,
     Other,
 }
 
 /// Plays a song round and round, with voices of its own.
+#[derive(Debug)]
 pub(crate) struct Player {
     synth: Synth,
     song: Arc<Song>,
@@ -64,58 +63,58 @@ impl Player {
         mix: &mut [f32; BLOCK],
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
-        let mut beat = None;
-        if let Some(now) = self.now {
-            let ticks_per_block = f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute;
-            let next = now + ticks_per_block;
-            for tick in now.ceil() as i64..next.ceil() as i64 {
-                if tick.rem_euclid(BEAT) == 0 {
-                    let first = tick.rem_euclid(BAR) == 0;
-                    beat = Some(if first { Beat::First } else { Beat::Other });
-                }
-                if tick >= 0 {
-                    self.begin(tick % self.song.length(), ticks_per_block, heard);
-                } else if tick % STEP == 0 {
-                    heard(Heard::Step { step: tick / STEP });
-                }
-            }
-            self.now = Some(next);
-        }
+        let beat = self.now.and_then(|now| self.advance(now, heard));
         self.synth.render(mix);
         beat
     }
 
-    /// Starts every note that begins at this tick of the loop.
-    fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
-        let blocks = |ticks: i64| (ticks as f64 / ticks_per_block).max(1.0) as u32;
-        if tick % STEP == 0 {
-            heard(Heard::Step { step: tick / STEP });
-            let step = (tick / STEP) as usize % STEPS;
-            for (part, steps) in (0_u8..).zip(&self.song.steps) {
-                if let Some(note) = steps.get(step).copied().flatten() {
-                    self.synth
-                        .play_for(part, note, STEP_VELOCITY, None, blocks(STEP_LENGTH));
-                    heard(Heard::Loop { part, note });
-                }
-            }
+    /// Moves on by one block, and starts what begins in it.
+    fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
+        let ticks_per_block = f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute;
+        let next = now + ticks_per_block;
+        let ticks = now.ceil() as i64..next.ceil() as i64;
+        self.now = Some(next);
+        for tick in ticks.clone() {
+            self.begin(tick, ticks_per_block, heard);
         }
-        let layers = self.song.layers.iter().filter(|layer| !layer.muted);
-        for note in layers.flat_map(|layer| &layer.notes) {
-            if note.at == tick {
-                self.synth.play_for(
-                    note.part,
-                    note.note,
-                    note.velocity,
-                    Some(note.voice),
-                    blocks(note.length),
-                );
-                heard(Heard::Loop {
-                    part: note.part,
-                    note: note.note,
-                });
-            }
+        ticks.filter_map(beat_at).next_back()
+    }
+
+    /// Starts every note that begins at this tick. Nothing does while it counts in.
+    fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
+        let in_loop = if tick < 0 {
+            tick
+        } else {
+            tick % self.song.length()
+        };
+        if in_loop % STEP == 0 {
+            heard(Heard::Step {
+                step: in_loop / STEP,
+            });
+        }
+        if tick < 0 {
+            return;
+        }
+        for due in self.song.due(in_loop) {
+            self.synth.start(Press {
+                part: due.part,
+                note: due.note,
+                velocity: due.velocity,
+                own: due.own,
+                blocks: Some((due.length as f64 / ticks_per_block).max(1.0) as u32),
+            });
+            heard(Heard::Loop {
+                part: due.part,
+                note: due.note,
+            });
         }
     }
+}
+
+fn beat_at(tick: i64) -> Option<Beat> {
+    let is_beat = tick.rem_euclid(BEAT) == 0;
+    let is_first = tick.rem_euclid(BAR) == 0;
+    is_beat.then_some(if is_first { Beat::First } else { Beat::Other })
 }
 
 /// The sound of a song played a number of times, with everything ringing out at the end.

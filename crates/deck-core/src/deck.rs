@@ -7,6 +7,10 @@ use std::sync::Arc;
 const VOLUME: f32 = 0.5;
 const CLICK_VOLUME: f32 = 0.35;
 const CLICK_SECONDS: f32 = 0.012;
+/// Frames worked out at a time, 5 ms at 48 kHz. What is played by hand starts at the next piece.
+const PIECE: usize = BLOCK * 20;
+/// More than a piece can bring, so that the list never has to grow while sound is worked out.
+const MOST_HEARD: usize = 256;
 
 /// What the player asks of the deck. Whoever sends a song keeps a copy until the deck has let go of
 /// it, so that none is ever freed while sound is worked out.
@@ -35,6 +39,7 @@ pub enum Heard {
     Step { step: i64 },
 }
 
+#[derive(Debug)]
 struct Click {
     on: bool,
     pitch: f32,
@@ -64,12 +69,77 @@ impl Click {
     }
 }
 
-/// The whole instrument. The song has voices of its own, so somebody can play along to it.
-pub struct Deck {
-    live: Synth,
-    song: Player,
+/// The half of the deck that plays the song. It needs nothing from the other half while it works out
+/// a piece, so another core can do it.
+#[derive(Debug)]
+pub struct SongHalf {
+    player: Player,
     click: Click,
-    block: [f32; BLOCK],
+    sound: [f32; PIECE],
+    frames: usize,
+    heard: Vec<Heard>,
+}
+
+impl SongHalf {
+    pub fn work(&mut self) {
+        let Self {
+            player,
+            click,
+            sound,
+            frames,
+            heard,
+        } = self;
+        for block in sound.chunks_mut(BLOCK).take(*frames / BLOCK) {
+            let mut mix = [0.0; BLOCK];
+            let counting_in = player.position().is_some_and(|now| now < 0);
+            let beat = player.render(&mut mix, &mut |what| {
+                if heard.len() < MOST_HEARD {
+                    heard.push(what);
+                }
+            });
+            if let Some(beat) = beat
+                && (click.on || counting_in)
+            {
+                click.start(beat);
+            }
+            for (out, x) in block.iter_mut().zip(mix) {
+                *out = x + click.next();
+            }
+        }
+    }
+}
+
+/// Works out the song half while the deck works out what is played by hand.
+pub trait Helper {
+    fn start(&mut self, half: Box<SongHalf>);
+    /// Waits for the half that was started.
+    fn finish(&mut self) -> Option<Box<SongHalf>>;
+}
+
+/// Does it on the same core.
+#[derive(Debug, Default)]
+pub struct Alone(Option<Box<SongHalf>>);
+
+impl Helper for Alone {
+    fn start(&mut self, mut half: Box<SongHalf>) {
+        half.work();
+        self.0 = Some(half);
+    }
+
+    fn finish(&mut self) -> Option<Box<SongHalf>> {
+        self.0.take()
+    }
+}
+
+/// The whole instrument. The song has voices of its own, so somebody can play along to it.
+#[derive(Debug)]
+pub struct Deck<H> {
+    live: Synth,
+    /// Away only while the helper has it.
+    song: Option<Box<SongHalf>>,
+    helper: H,
+    piece: [f32; PIECE],
+    frames: usize,
     used: usize,
 }
 
@@ -78,20 +148,27 @@ pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
 }
 
-impl Deck {
-    pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
+impl<H: Helper> Deck<H> {
+    pub fn new(sample_rate: u32, song: Arc<Song>, helper: H) -> Self {
         Self {
             live: Synth::new(sample_rate, song.first()),
-            song: Player::new(sample_rate, song),
-            click: Click {
-                on: true,
-                pitch: 0.0,
-                phase: 0.0,
-                loudness: 0.0,
-                sample_rate: sample_rate as f32,
-            },
-            block: [0.0; BLOCK],
-            used: BLOCK,
+            song: Some(Box::new(SongHalf {
+                player: Player::new(sample_rate, song),
+                click: Click {
+                    on: true,
+                    pitch: 0.0,
+                    phase: 0.0,
+                    loudness: 0.0,
+                    sample_rate: sample_rate as f32,
+                },
+                sound: [0.0; PIECE],
+                frames: 0,
+                heard: Vec::with_capacity(MOST_HEARD),
+            })),
+            helper,
+            piece: [0.0; PIECE],
+            frames: 0,
+            used: 0,
         }
     }
 
@@ -103,59 +180,74 @@ impl Deck {
         mut orders: impl FnMut() -> Option<Order>,
         mut heard: impl FnMut(Heard),
     ) {
-        for frame in output.chunks_mut(channels.max(1)) {
-            if self.used >= BLOCK {
+        let channels = channels.max(1);
+        let mut wanted = output.len() / channels;
+        for frame in output.chunks_mut(channels) {
+            if self.used >= self.frames {
                 while let Some(order) = orders() {
                     self.obey(order, &mut heard);
                 }
-                self.next_block(&mut heard);
+                self.next_piece(wanted, &mut heard);
             }
-            frame.fill(self.block.get(self.used).copied().unwrap_or_default());
+            frame.fill(self.piece.get(self.used).copied().unwrap_or_default());
             self.used += 1;
+            wanted = wanted.saturating_sub(1);
         }
     }
 
     /// Where the song is, in ticks since it began to play.
     pub fn position(&self) -> Option<i64> {
-        self.song.position()
+        self.song.as_ref().and_then(|song| song.player.position())
     }
 
     fn obey(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
+        let Some(SongHalf { player, click, .. }) = self.song.as_deref_mut() else {
+            return;
+        };
         match order {
             Order::Play(event) => {
                 self.live.apply(event);
                 if event.is_setting() {
-                    self.song.apply(event);
+                    player.apply(event);
                 }
                 heard(Heard::Live {
-                    at: self.song.position(),
+                    at: player.position(),
                     event,
                 });
             }
-            Order::Song(song) => self.song.set_song(song),
+            Order::Song(song) => player.set_song(song),
             Order::Open(song) => {
-                self.song.stop();
+                player.stop();
                 self.live.apply(Event::AllOff);
                 self.live.set_parts(song.first());
-                self.song.set_parts(&song);
-                self.song.set_song(song);
+                player.set_parts(&song);
+                player.set_song(song);
             }
-            Order::Run { count_in } => self.song.run(count_in),
-            Order::Stop => self.song.stop(),
-            Order::Click(on) => self.click.on = on,
+            Order::Run { count_in } => player.run(count_in),
+            Order::Stop => player.stop(),
+            Order::Click(on) => click.on = on,
         }
     }
 
-    fn next_block(&mut self, heard: &mut impl FnMut(Heard)) {
-        let mut mix = [0.0; BLOCK];
-        self.live.render(&mut mix);
-        let counting_in = self.song.position().is_some_and(|now| now < 0);
-        if let Some(beat) = self.song.render(&mut mix, heard)
-            && (self.click.on || counting_in)
-        {
-            self.click.start(beat);
-        }
-        self.block = mix.map(|x| finish(x + self.click.next()));
+    /// Works out enough whole blocks for `wanted` frames, or as many as fit in a piece.
+    fn next_piece(&mut self, wanted: usize, heard: &mut impl FnMut(Heard)) {
+        self.frames = wanted.next_multiple_of(BLOCK).clamp(BLOCK, PIECE);
         self.used = 0;
+        if let Some(mut song) = self.song.take() {
+            song.frames = self.frames;
+            self.helper.start(song);
+        }
+        for block in self.piece.chunks_mut(BLOCK).take(self.frames / BLOCK) {
+            let mut mix = [0.0; BLOCK];
+            self.live.render(&mut mix);
+            block.copy_from_slice(&mix);
+        }
+        self.song = self.helper.finish();
+        if let Some(song) = &mut self.song {
+            for (x, song) in self.piece.iter_mut().zip(&song.sound).take(self.frames) {
+                *x = finish(*x + song);
+            }
+            song.heard.drain(..).for_each(heard);
+        }
     }
 }

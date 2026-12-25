@@ -10,7 +10,9 @@
     "beforeBuildCommand": "pnpm build"
   },
   "app": {
-    "windows": [{ "title": "Synth Deck", "width": 1080, "height": 700, "minWidth": 960, "minHeight": 660 }],
+    "windows": [
+      { "title": "Synth Deck", "width": 1080, "height": 700, "minWidth": 960, "minHeight": 660 }
+    ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
     }

@@ -4,6 +4,8 @@
 
 #![no_std]
 #![no_main]
+// Embassy's own start code uses the spawner.
+#![allow(clippy::used_underscore_binding)]
 
 use deck_panel::{KNOBS, Message, NAME, PADS, Panel, SCANS};
 use embassy_executor::Spawner;

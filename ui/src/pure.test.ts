@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createFingers } from './fingers';
+import { actionOf, letter } from './keyboard';
+import { isBlack, movedBy, noteName, pianoKeys } from './notes';
+import { setKnob, soundFurther, turned } from './parts';
+import { barsText, placeText, stepInBar } from './song';
+
+const pressed = (code: string, held = {}) => ({
+  code,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  ...held,
+});
+
+describe('notes', () => {
+  it('have the names musicians use', () => {
+    expect([60, 61, 69, 24].map(noteName)).toEqual(['C4', 'C#4', 'A4', 'C1']);
+  });
+
+  it('make a piano of two octaves with 15 white and 10 black keys', () => {
+    const keys = pianoKeys(48, 25);
+    expect(keys.filter((key) => key.isBlack)).toHaveLength(10);
+    expect(keys.at(-1)).toEqual({ note: 72, isBlack: false, whitesBefore: 14 });
+    expect(keys[1]).toEqual({ note: 49, isBlack: isBlack(49), whitesBefore: 1 });
+  });
+
+  it('stay on the piano when the octave goes too far', () => {
+    expect([movedBy(48, 1), movedBy(24, -1), movedBy(84, 1)]).toEqual([60, 24, 84]);
+  });
+});
+
+describe('computer keys', () => {
+  it('play keys, pads and commands', () => {
+    expect(actionOf(pressed('KeyA'))).toEqual({ kind: 'key', above: 0 });
+    expect(actionOf(pressed('Digit8'))).toEqual({ kind: 'pad', pad: 8 });
+    expect(actionOf(pressed('Space'))).toEqual({ kind: 'command', command: 'play' });
+  });
+
+  it('do nothing for other keys and for shortcuts of the computer', () => {
+    expect(actionOf(pressed('F5'))).toBeUndefined();
+    expect(actionOf(pressed('Digit9'))).toBeUndefined();
+    expect(actionOf(pressed('KeyR', { ctrlKey: true }))).toBeUndefined();
+  });
+
+  it('are printed on the piano, as far as they reach', () => {
+    expect([0, 1, 16, 17].map(letter)).toEqual(['A', 'W', ';', '']);
+  });
+});
+
+describe('knobs', () => {
+  const settings = { sound: 0, knobs: [0.5, 0.5, 0.5, 0.99], note: 60, volume: 0.01 };
+
+  it('move a little for every click and stop at the ends', () => {
+    expect(turned(2, settings, 3, 5)).toEqual({ kind: 'knob', part: 2, knob: 3, value: 1 });
+    expect(turned(2, settings, 4, -5)).toEqual({ kind: 'volume', part: 2, value: 0 });
+  });
+
+  it('never leave their range', () => {
+    expect(setKnob(0, 0, 9)).toMatchObject({ value: 1 });
+  });
+
+  it('go round the list of sounds both ways', () => {
+    expect([soundFurther(23, 1, 24), soundFurther(0, -1, 24)]).toEqual([0, 23]);
+  });
+});
+
+describe('the place in the song', () => {
+  it('is said in words', () => {
+    expect(placeText(null, 2)).toBe('Stopped');
+    expect([-16, -1].map((step) => placeText(step, 2))).toEqual(['Get ready 1', 'Get ready 4']);
+    expect(placeText(21, 2)).toBe('Bar 2 of 2  Beat 2');
+  });
+
+  it('lights no step while it counts in', () => {
+    expect([null, -4, 17].map(stepInBar)).toEqual([null, null, 1]);
+  });
+
+  it('counts bars properly', () => {
+    expect([1, 4].map(barsText)).toEqual(['1 bar', '4 bars']);
+  });
+});
+
+describe('fingers', () => {
+  it('let go of the note they pressed, also after sliding to another', () => {
+    const play = vi.fn();
+    const fingers = createFingers(play);
+    fingers.press('p1', 0, 60);
+    fingers.press('p1', 0, 62);
+    fingers.letGo('p1');
+    fingers.letGo('p1');
+    expect(play.mock.calls.map(([event]: { kind: string; note: number }[]) => event)).toMatchObject(
+      [
+        { kind: 'noteOn', note: 60 },
+        { kind: 'noteOff', note: 60 },
+        { kind: 'noteOn', note: 62 },
+        { kind: 'noteOff', note: 62 },
+      ],
+    );
+  });
+
+  it('all let go when the window loses the keyboard', () => {
+    const play = vi.fn();
+    const fingers = createFingers(play);
+    fingers.press('KeyA', 0, 60);
+    fingers.press('p1', 3, 48);
+    fingers.letAllGo();
+    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 0, note: 60 });
+    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 3, note: 48 });
+    expect(fingers.partOf('p1')).toBeUndefined();
+  });
+});

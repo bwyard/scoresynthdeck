@@ -1,0 +1,31 @@
+import type { Song } from './types/Song';
+
+export const STEPS = 16;
+export const LOOPS = [1, 2, 4, 8] as const;
+export const TEMPO = { least: 60, most: 180 } as const;
+const STEPS_IN_BEAT = 4;
+
+export const EMPTY: Song = { tempo: 100, bars: 2, steps: [], layers: [], canUndo: false };
+
+export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
+
+export const barsText = (bars: number) => `${String(bars)} ${bars === 1 ? 'bar' : 'bars'}`;
+
+/** Where the song is, in words. Steps below zero are the count-in. */
+export const placeText = (step: number | null, bars: number) => {
+  if (step === null) return 'Stopped';
+  if (step < 0) return `Get ready ${String(Math.floor((step + STEPS) / STEPS_IN_BEAT) + 1)}`;
+  const bar = Math.floor(step / STEPS) + 1;
+  const beat = Math.floor((step % STEPS) / STEPS_IN_BEAT) + 1;
+  return `Bar ${String(bar)} of ${String(bars)}  Beat ${String(beat)}`;
+};
+
+/** The step of the bar that plays now. */
+export const stepInBar = (step: number | null) => (step === null || step < 0 ? null : step % STEPS);
+
+/** When a song was saved, from its name. */
+export const savedAt = (name: string) =>
+  new Date(Number(name.replace('song-', '')) * 1000).toLocaleString([], {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  });

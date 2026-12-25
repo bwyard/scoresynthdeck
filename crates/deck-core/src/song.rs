@@ -1,4 +1,3 @@
-use crate::sounds::SOUNDS;
 use crate::synth::{PARTS, Part, first_parts};
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +8,10 @@ pub const BEAT: i64 = STEP * 4;
 pub const BAR: i64 = BEAT * 4;
 
 const MAX_BARS: u8 = 8;
+/// MIDI has this many notes.
+const NOTES: u8 = 128;
+const STEP_VELOCITY: f32 = 0.8;
+const STEP_LENGTH: i64 = STEP * 9 / 10;
 const TEMPOS: (f32, f32) = (40.0, 240.0);
 
 /// A note that was played into a layer. It keeps its sound, so later layers can use another one.
@@ -20,6 +23,29 @@ pub struct Note {
     pub note: u8,
     pub velocity: f32,
     pub voice: Part,
+}
+
+impl Note {
+    fn is_sound(&self) -> bool {
+        self.length > 0
+            && self.at >= 0
+            && self.note < NOTES
+            && usize::from(self.part) < PARTS
+            && (0.0..=1.0).contains(&self.velocity)
+            && self.voice.is_sound()
+    }
+}
+
+/// A note of the song that begins now, from a step or a layer.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Due {
+    pub part: u8,
+    pub note: u8,
+    pub velocity: f32,
+    /// The sound it was recorded with.
+    pub own: Option<Part>,
+    /// Ticks.
+    pub length: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -41,6 +67,7 @@ pub struct Song {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Change {
     Tempo {
@@ -104,7 +131,7 @@ impl Song {
                     .get_mut(usize::from(part))
                     .and_then(|steps| steps.get_mut(usize::from(step)))
                 {
-                    *place = note.filter(|note| *note < 128);
+                    *place = note.filter(|note| *note < NOTES);
                 }
             }
             Change::Mute { layer, muted } => {
@@ -120,38 +147,91 @@ impl Song {
         self
     }
 
+    /// The notes that begin at this tick of the loop.
+    pub(crate) fn due(&self, tick: i64) -> impl Iterator<Item = Due> {
+        let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
+        let steps = (0_u8..).zip(&self.steps).filter_map(move |(part, steps)| {
+            Some(Due {
+                part,
+                note: (*steps.get(step?)?)?,
+                velocity: STEP_VELOCITY,
+                own: None,
+                length: STEP_LENGTH,
+            })
+        });
+        let played = self
+            .layers
+            .iter()
+            .filter(|layer| !layer.muted)
+            .flat_map(|layer| &layer.notes)
+            .filter(move |note| note.at == tick)
+            .map(|note| Due {
+                part: note.part,
+                note: note.note,
+                velocity: note.velocity,
+                own: Some(note.voice),
+                length: note.length,
+            });
+        steps.chain(played)
+    }
+
     /// Whether a song from a file can be played.
     pub fn is_sound(&self) -> bool {
-        let good = |part: &Part| {
-            usize::from(part.sound) < SOUNDS.len()
-                && part
-                    .knobs
-                    .iter()
-                    .chain([&part.volume])
-                    .all(|x| (0.0..=1.0).contains(x))
-        };
+        let mut steps = self.steps.iter().flatten().flatten();
+        let mut notes = self.layers.iter().flat_map(|layer| &layer.notes);
         (TEMPOS.0..=TEMPOS.1).contains(&self.tempo)
             && (1..=MAX_BARS).contains(&self.bars)
             && self.parts.len() == PARTS
             && self.steps.len() == PARTS
-            && self.parts.iter().all(good)
-            && self
-                .steps
-                .iter()
-                .flatten()
-                .flatten()
-                .all(|note| *note < 128)
-            && self
-                .layers
-                .iter()
-                .flat_map(|layer| &layer.notes)
-                .all(|note| {
-                    note.length > 0
-                        && note.at >= 0
-                        && note.note < 128
-                        && usize::from(note.part) < PARTS
-                        && (0.0..=1.0).contains(&note.velocity)
-                        && good(&note.voice)
-                })
+            && self.parts.iter().all(Part::is_sound)
+            && steps.all(|note| *note < NOTES)
+            && notes.all(Note::is_sound)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn note(at: i64, note: u8) -> Note {
+        Note {
+            at,
+            length: 100,
+            part: 3,
+            note,
+            velocity: 0.5,
+            voice: first_parts()[3],
+        }
+    }
+
+    fn due(song: &Song, tick: i64) -> Vec<(u8, u8, i64)> {
+        song.due(tick)
+            .map(|due| (due.part, due.note, due.length))
+            .collect()
+    }
+
+    #[test]
+    fn steps_and_layers_begin_together_and_steps_repeat_every_bar() {
+        let song = Song {
+            layers: vec![
+                Layer {
+                    muted: false,
+                    notes: vec![note(STEP, 70), note(STEP + 1, 71)],
+                },
+                Layer {
+                    muted: true,
+                    notes: vec![note(STEP, 72)],
+                },
+            ],
+            ..Song::default().changed(Change::Step {
+                part: 1,
+                step: 1,
+                note: Some(33),
+            })
+        };
+        assert_eq!(due(&song, STEP), [(1, 33, STEP_LENGTH), (3, 70, 100)]);
+        assert_eq!(due(&song, STEP + 1), [(3, 71, 100)]);
+        assert_eq!(due(&song, BAR + STEP), [(1, 33, STEP_LENGTH)]);
+        assert_eq!(due(&song, 0), []);
     }
 }

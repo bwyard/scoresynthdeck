@@ -1,6 +1,7 @@
-use crate::sounds::SOUNDS;
+use crate::sounds::{SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// Frames worked out at a time. A note can start at any block, so this is also how exact its timing is.
 pub const BLOCK: usize = 12;
@@ -22,8 +23,10 @@ const SLOW_START_SECONDS: f32 = 1.0;
 
 /// What the keys or one pad play.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
 pub struct Part {
     pub sound: u8,
+    #[cfg_attr(feature = "types", ts(type = "number[]"))]
     pub knobs: [f32; KNOBS],
     /// The note a pad plays. The keys choose their own.
     pub note: u8,
@@ -31,6 +34,7 @@ pub struct Part {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export, rename = "DeckEvent"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Event {
     NoteOn { part: u8, note: u8, velocity: f32 },
@@ -39,6 +43,18 @@ pub enum Event {
     Knob { part: u8, knob: u8, value: f32 },
     Volume { part: u8, value: f32 },
     AllOff,
+}
+
+impl Part {
+    /// Whether a part from a file can be played.
+    pub(crate) fn is_sound(&self) -> bool {
+        usize::from(self.sound) < SOUNDS.len()
+            && self
+                .knobs
+                .iter()
+                .chain([&self.volume])
+                .all(|x| (0.0..=1.0).contains(x))
+    }
 }
 
 impl Event {
@@ -116,16 +132,29 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
     parts
 }
 
+/// A note that begins.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Press {
+    pub part: u8,
+    pub note: u8,
+    pub velocity: f32,
+    /// How the part sounded when the note was recorded. Other notes follow their part.
+    pub own: Option<Part>,
+    /// Blocks until the note lets go by itself.
+    pub blocks: Option<u32>,
+}
+
+/// How many blocks a voice may be quiet.
+#[derive(Clone, Copy, Debug)]
+struct Patience {
+    after: u32,
+    at_first: u32,
+}
+
 struct Slot {
     voice: Box<Voice<'static>>,
-    part: u8,
-    note: u8,
-    velocity: f32,
-    /// How the part sounded when the note was recorded. Other notes follow their part.
-    own: Option<Part>,
+    press: Press,
     held: bool,
-    /// Blocks until the note lets go by itself.
-    left: Option<u32>,
     sounding: bool,
     /// Lets go of the trigger for one block, so that a voice that is taken over starts again.
     restart: bool,
@@ -136,45 +165,133 @@ struct Slot {
     fade: f32,
 }
 
+impl Slot {
+    fn new(rate: f32) -> Self {
+        let mut voice = Box::new(Voice::new(BLOCK, rate));
+        voice.init();
+        // The engine that is chosen first is not loaded otherwise.
+        voice.reload_resources();
+        Self {
+            voice,
+            press: Press::default(),
+            held: false,
+            sounding: false,
+            restart: false,
+            started: 0,
+            age: 0,
+            quiet: 0,
+            fade: 1.0,
+        }
+    }
+
+    fn plays(&self, part: u8, note: u8) -> bool {
+        self.press.part == part && self.press.note == note
+    }
+
+    fn begin(&mut self, press: Press, started: u64) {
+        self.restart = self.sounding;
+        self.press = press;
+        self.held = true;
+        self.sounding = true;
+        self.started = started;
+        self.age = 0;
+        self.quiet = 0;
+        self.fade = 1.0;
+    }
+
+    /// The next block, as this part sounds now.
+    fn render(&mut self, part: Part, sound: &Sound, patience: Patience) -> [f32; BLOCK] {
+        self.count_down();
+        let is_game_chip = sound.engine == GAME_CHIP;
+        let modulations = self.modulations(sound);
+        self.restart = false;
+        let mut out = [0.0; BLOCK];
+        let mut aux = [0.0; BLOCK];
+        self.voice.render(
+            &patch(self.press.note, part, sound),
+            &modulations,
+            &mut out,
+            &mut aux,
+        );
+        if is_game_chip && !self.held {
+            self.fade *= 0.99;
+        }
+        let faded = out.map(|x| x * self.fade);
+        self.listen(&faded, patience);
+        let volume = part.volume / FIRST_VOLUME;
+        faded.map(|x| if x.is_finite() { x * volume } else { 0.0 })
+    }
+
+    fn count_down(&mut self) {
+        self.press.blocks = self.press.blocks.map(|left| left.saturating_sub(1));
+        self.held &= self.press.blocks != Some(0);
+    }
+
+    fn modulations(&self, sound: &Sound) -> Modulations {
+        let on = self.held && !self.restart;
+        let is_loud = self.held || sound.fades;
+        Modulations {
+            trigger: f32::from(u8::from(on)),
+            level: if is_loud { self.press.velocity } else { 0.0 },
+            trigger_patched: true,
+            // Keeps the game chip from adding an envelope of its own. It gets `fade` instead.
+            timbre_patched: sound.engine == GAME_CHIP,
+            level_patched: true,
+            ..Modulations::default()
+        }
+    }
+
+    /// Notices when the voice is over.
+    fn listen(&mut self, sound: &[f32; BLOCK], patience: Patience) {
+        let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+        self.age = self.age.saturating_add(1);
+        self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
+        self.sounding = self.quiet < patience.after || (self.held && self.age < patience.at_first);
+    }
+}
+
+fn patch(note: u8, part: Part, sound: &Sound) -> Patch {
+    let [harmonics, timbre, morph, decay] = part.knobs;
+    Patch {
+        note: f32::from(note),
+        harmonics,
+        timbre,
+        morph,
+        decay,
+        engine: sound.engine,
+        ..Patch::default()
+    }
+}
+
 /// Plays notes. Makes all its voices at the start.
 pub struct Synth {
     slots: Vec<Slot>,
     parts: [Part; PARTS],
     notes: u64,
-    blocks_per_second: f32,
+    patience: Patience,
+}
+
+impl fmt::Debug for Synth {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Synth")
+            .field("parts", &self.parts)
+            .field("notes", &self.notes)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Synth {
     pub fn new(sample_rate: u32, parts: [Part; PARTS]) -> Self {
         let rate = sample_rate as f32;
-        let slots = (0..VOICES)
-            .map(|_| {
-                let mut voice = Box::new(Voice::new(BLOCK, rate));
-                voice.init();
-                // The engine that is chosen first is not loaded otherwise.
-                voice.reload_resources();
-                Slot {
-                    voice,
-                    part: 0,
-                    note: 0,
-                    velocity: 0.0,
-                    own: None,
-                    held: false,
-                    left: None,
-                    sounding: false,
-                    restart: false,
-                    started: 0,
-                    age: 0,
-                    quiet: 0,
-                    fade: 1.0,
-                }
-            })
-            .collect();
+        let blocks = |seconds: f32| (seconds * rate / BLOCK as f32) as u32;
         Self {
-            slots,
+            slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
             notes: 0,
-            blocks_per_second: rate / BLOCK as f32,
+            patience: Patience {
+                after: blocks(QUIET_SECONDS),
+                at_first: blocks(SLOW_START_SECONDS),
+            },
         }
     }
 
@@ -194,27 +311,20 @@ impl Synth {
                 note,
                 velocity,
             } if usize::from(part) < PARTS && velocity > 0.0 => {
-                self.release(|slot| slot.part == part && slot.note == note);
-                self.start(part, note, velocity.min(1.0), None, None);
+                self.release(|slot| slot.plays(part, note));
+                self.start(Press {
+                    part,
+                    note,
+                    velocity: velocity.min(1.0),
+                    ..Press::default()
+                });
             }
             Event::NoteOn { part, note, .. } | Event::NoteOff { part, note } => {
-                self.release(|slot| slot.part == part && slot.note == note);
+                self.release(|slot| slot.plays(part, note));
             }
             Event::AllOff => self.release(|_| true),
             Event::Sound { .. } | Event::Knob { .. } | Event::Volume { .. } => {}
         }
-    }
-
-    /// Plays a note that lets go by itself after a number of blocks.
-    pub(crate) fn play_for(
-        &mut self,
-        part: u8,
-        note: u8,
-        velocity: f32,
-        own: Option<Part>,
-        blocks: u32,
-    ) {
-        self.start(part, note, velocity, own, Some(blocks));
     }
 
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {
@@ -224,91 +334,33 @@ impl Synth {
     }
 
     /// Takes a free voice, else the oldest one nobody holds, else the oldest.
-    fn start(&mut self, part: u8, note: u8, velocity: f32, own: Option<Part>, left: Option<u32>) {
+    pub(crate) fn start(&mut self, press: Press) {
         self.notes += 1;
-        let started = self.notes;
         if let Some(slot) = self
             .slots
             .iter_mut()
             .min_by_key(|slot| (slot.sounding, slot.held, slot.started))
         {
-            slot.restart = slot.sounding;
-            slot.part = part;
-            slot.note = note;
-            slot.velocity = velocity;
-            slot.own = own;
-            slot.held = true;
-            slot.left = left;
-            slot.sounding = true;
-            slot.started = started;
-            slot.age = 0;
-            slot.quiet = 0;
-            slot.fade = 1.0;
+            slot.begin(press, self.notes);
         }
     }
 
     /// Adds the next block to `mix`.
     pub fn render(&mut self, mix: &mut [f32; BLOCK]) {
-        let quiet_for = (QUIET_SECONDS * self.blocks_per_second) as u32;
-        let slow_start = (SLOW_START_SECONDS * self.blocks_per_second) as u32;
-        let parts = &self.parts;
         for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
-            let Some(part) = slot
+            let part = slot
+                .press
                 .own
-                .or_else(|| parts.get(usize::from(slot.part)).copied())
+                .or_else(|| self.parts.get(usize::from(slot.press.part)).copied());
+            let Some((part, sound)) =
+                part.and_then(|part| Some((part, SOUNDS.get(usize::from(part.sound))?)))
             else {
                 continue;
             };
-            if let Some(left) = &mut slot.left {
-                *left = left.saturating_sub(1);
-                slot.held &= *left > 0;
-            }
-            let Some(sound) = SOUNDS.get(usize::from(part.sound)) else {
-                continue;
-            };
-            let on = slot.held && !slot.restart;
-            slot.restart = false;
-            let [harmonics, timbre, morph, decay] = part.knobs;
-            let patch = Patch {
-                note: f32::from(slot.note),
-                harmonics,
-                timbre,
-                morph,
-                decay,
-                engine: sound.engine,
-                ..Patch::default()
-            };
-            let modulations = Modulations {
-                trigger: f32::from(u8::from(on)),
-                level: if slot.held || sound.fades {
-                    slot.velocity
-                } else {
-                    0.0
-                },
-                trigger_patched: true,
-                // Keeps the game chip from adding an envelope of its own. It gets `fade` instead.
-                timbre_patched: sound.engine == GAME_CHIP,
-                level_patched: true,
-                ..Modulations::default()
-            };
-            let mut out = [0.0; BLOCK];
-            let mut aux = [0.0; BLOCK];
-            slot.voice.render(&patch, &modulations, &mut out, &mut aux);
-
-            if sound.engine == GAME_CHIP && !slot.held {
-                slot.fade *= 0.99;
-            }
-            for x in &mut out {
-                *x *= slot.fade;
-            }
-            let volume = part.volume / FIRST_VOLUME;
-            let loudest = out.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
-            slot.age = slot.age.saturating_add(1);
-            slot.quiet = if loudest < SILENT { slot.quiet + 1 } else { 0 };
-            slot.sounding = slot.quiet < quiet_for || (slot.held && slot.age < slow_start);
-            for (mixed, x) in mix.iter_mut().zip(out) {
-                *mixed += if x.is_finite() { x * volume } else { 0.0 };
-            }
+            let played = slot.render(part, sound, self.patience);
+            mix.iter_mut()
+                .zip(played)
+                .for_each(|(mixed, x)| *mixed += x);
         }
     }
 }

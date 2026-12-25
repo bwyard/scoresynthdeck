@@ -11,17 +11,23 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 cpal.workspace = true
 crossbeam-queue.workspace = true
-deck-core.workspace = true
+deck-core = { workspace = true, features = ["types"] }
 deck-panel.workspace = true
 hound.workspace = true
 midir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thread-priority.workspace = true
+ts-rs.workspace = true
 tauri = { version = "2", features = [] }
 
 [features]
 # Tauri needs this name to use the built window instead of the development server.
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

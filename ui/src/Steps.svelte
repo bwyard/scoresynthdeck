@@ -1,25 +1,26 @@
 <script lang="ts">
-  import { noteName } from './deck';
+  import { noteName } from './notes';
+  import { partName, PIANO } from './parts';
+  import type { Session } from './session.svelte';
+  import { stepInBar } from './song';
 
-  type Props = {
-    title: string;
-    steps: (number | null)[];
-    /** The step that plays now. */
-    now: number | null;
-    named: boolean;
-    ontoggle: (step: number) => void;
-  };
-  const { title, steps, now, named, ontoggle }: Props = $props();
+  type Props = { session: Session };
+  const { session }: Props = $props();
+
+  const steps = $derived(session.tape.song.steps[session.selected] ?? []);
+  const now = $derived(stepInBar(session.tape.step));
+  const isNamed = $derived(session.selected === PIANO);
 </script>
 
 <section>
-  <span>Beat for {title}</span>
+  <span>Beat for {partName(session.selected)}</span>
   {#each steps as note, at (at)}
     <button
       class={{ strong: at % 4 === 0, on: note !== null, now: now === at }}
       aria-label="Step {at + 1}"
       aria-pressed={note !== null}
-      onclick={() => ontoggle(at)}>{note !== null && named ? noteName(note) : ''}</button
+      onclick={() => session.toggleStep(at)}
+      >{note !== null && isNamed ? noteName(note) : ''}</button
     >
   {/each}
 </section>
@@ -32,17 +33,24 @@
     align-items: center;
     font-size: 0.8rem;
   }
+  /* Two rows on the small screen, so that a finger hits the right one. */
+  :global(.device) section {
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  :global(.device) button {
+    height: 100%;
+  }
+  :global(.device) span {
+    display: none;
+  }
   button {
     height: 40px;
     padding: 0;
     font-size: 0.72rem;
   }
-  .strong {
+  .strong:not(.on) {
     background: #5d5669;
-  }
-  .on {
-    background: var(--accent);
-    color: #1c1206;
   }
   .now {
     box-shadow: inset 0 0 0 3px #fff;

@@ -1,0 +1,101 @@
+//! What the window can ask for.
+
+// Tauri hands the app to every command by value.
+#![allow(clippy::needless_pass_by_value)]
+
+use crate::app::{App, is_device};
+use crate::files;
+use crate::recorder::Recorder;
+use crate::shown::{Everything, ShownSong, sounds};
+use deck_core::{Change, Event, Order};
+use tauri::State;
+
+type Answer<T> = Result<T, String>;
+
+fn in_words(problem: impl ToString) -> String {
+    problem.to_string()
+}
+
+#[tauri::command]
+pub fn everything(app: State<App>) -> Everything {
+    app.look(|recorder| Everything {
+        sounds: sounds(),
+        parts: *recorder.parts(),
+        song: recorder.into(),
+        problem: app.problem.clone(),
+        device: is_device(),
+    })
+}
+
+#[tauri::command]
+pub fn keyboards(app: State<App>) -> Vec<String> {
+    app.keyboards()
+}
+
+#[tauri::command]
+pub fn play(app: State<App>, event: Event) {
+    app.wires.order(Order::Play(event));
+}
+
+#[tauri::command]
+pub fn edit(app: State<App>, change: Change) -> ShownSong {
+    app.step(Order::Song, |recorder| recorder.edited(change))
+}
+
+#[tauri::command]
+pub fn undo(app: State<App>) -> ShownSong {
+    app.step(Order::Song, Recorder::undone)
+}
+
+#[tauri::command]
+pub fn record(app: State<App>, on: bool) -> ShownSong {
+    let now = app.wires.position();
+    app.step(Order::Song, |recorder| {
+        if on {
+            recorder.started()
+        } else {
+            recorder.finished(now)
+        }
+    })
+}
+
+#[tauri::command]
+pub fn run(app: State<App>, count_in: bool) {
+    app.wires.order(Order::Run { count_in });
+}
+
+#[tauri::command]
+pub fn stop(app: State<App>) {
+    app.wires.order(Order::Stop);
+}
+
+#[tauri::command]
+pub fn click(app: State<App>, on: bool) {
+    app.wires.order(Order::Click(on));
+}
+
+#[tauri::command]
+pub async fn save(app: State<'_, App>) -> Answer<String> {
+    let song = app.look(Recorder::to_save);
+    if song.is_empty() {
+        return Err("there is nothing in the song yet".into());
+    }
+    let name = files::name_for_now().map_err(in_words)?;
+    let folder = files::folder().map_err(in_words)?;
+    files::save(&folder, &name, song).map_err(in_words)?;
+    Ok(name)
+}
+
+#[tauri::command]
+pub fn songs() -> Vec<String> {
+    files::folder().map_or_default(|folder| files::names(&folder))
+}
+
+#[tauri::command]
+pub fn open(app: State<App>, name: String) -> Answer<Everything> {
+    let song = files::folder()
+        .and_then(|folder| files::open(&folder, &name))
+        .map_err(in_words)?;
+    app.step(Order::Open, |recorder| recorder.opened(song));
+    Ok(everything(app))
+}

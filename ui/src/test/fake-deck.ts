@@ -1,0 +1,98 @@
+import { vi } from 'vitest';
+import type { Deck, Listeners, News } from '../deck';
+import { EMPTY, STEPS } from '../song';
+import type { Change } from '../types/Change';
+import type { DeckEvent } from '../types/DeckEvent';
+import type { Everything } from '../types/Everything';
+import type { Part } from '../types/Part';
+import type { Song } from '../types/Song';
+
+const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
+  name,
+  labels: ['Shape', 'Color', 'Motion', 'Length'],
+}));
+const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
+  sound: part === 0 ? 0 : 3,
+  knobs: [0.5, 0.5, 0.5, 0.5],
+  note: 32 + part,
+  volume: 0.5,
+}));
+const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
+
+/** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
+const changed = (song: Song, change: Change): Song => {
+  const next = { ...song, canUndo: true };
+  switch (change.kind) {
+    case 'step':
+      return {
+        ...next,
+        steps: song.steps.map((steps, part) =>
+          part === change.part ? steps.with(change.step, change.note) : steps,
+        ),
+      };
+    case 'mute':
+      return {
+        ...next,
+        layers: song.layers.map((layer, at) =>
+          at === change.layer ? { ...layer, muted: change.muted } : layer,
+        ),
+      };
+    case 'clear':
+      return { ...next, steps: emptySteps(), layers: [] };
+    default:
+      return { ...next, ...change };
+  }
+};
+
+/** A deck without sound that remembers what it was asked. */
+export const createFakeDeck = (start: Partial<Everything> = {}) => {
+  let song: Song = { ...EMPTY, steps: emptySteps() };
+  let listeners: Listeners | undefined;
+  const tell = <Name extends keyof News>(name: Name, news: News[Name]) => {
+    const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
+    hear?.(news);
+  };
+  const change = (next: Song) => {
+    song = next;
+    return Promise.resolve(song);
+  };
+  const everything = (): Everything => ({
+    sounds: SOUNDS,
+    parts: [...PARTS],
+    song,
+    problem: null,
+    device: false,
+    ...start,
+  });
+
+  return {
+    tell,
+    /** What the recorder does when something was played into the loop. */
+    addLayer: () => {
+      song = { ...song, layers: [...song.layers, { muted: false, sounds: ['Organ'] }] };
+      tell('song', song);
+    },
+    everything: vi.fn(() => Promise.resolve(everything())),
+    keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
+    play: vi.fn((event: DeckEvent) => {
+      tell('live', event);
+    }),
+    click: vi.fn<Deck['click']>(),
+    edit: vi.fn((next: Change) => change(changed(song, next))),
+    undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
+    record: vi.fn(() => Promise.resolve(song)),
+    run: vi.fn(() => Promise.resolve(null)),
+    stop: vi.fn(() => Promise.resolve(null)),
+    save: vi.fn(() => Promise.resolve('song-1766000000')),
+    songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
+    open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
+    follow: vi.fn((next: Listeners) => {
+      listeners = next;
+      return () => {
+        listeners = undefined;
+      };
+    }),
+  } satisfies Deck & Record<string, unknown>;
+};
+
+export type FakeDeck = ReturnType<typeof createFakeDeck>;

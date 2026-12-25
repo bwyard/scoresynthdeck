@@ -1,0 +1,267 @@
+use crate::audio::{self, Wires};
+use crate::keeper::Keeper;
+use crate::midi;
+use crate::recorder::Recorder;
+use crate::shown::{ShownSong, Touched};
+use deck_core::{Event, Heard, Order, Song};
+use serde::Serialize;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::{park, sleep, spawn};
+use std::time::Duration;
+
+const LISTEN_EVERY: Duration = Duration::from_millis(5);
+/// Every how many of those the picture of the sound is sent.
+const DRAW_EVERY: u32 = 6;
+
+pub fn is_device() -> bool {
+    std::env::var_os("SYNTH_DECK_DEVICE").is_some()
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The sound, the keyboards and the song that is being made.
+#[derive(Clone)]
+pub struct App {
+    pub wires: Arc<Wires>,
+    keeper: Arc<Mutex<Keeper>>,
+    keyboards: Arc<Mutex<Vec<String>>>,
+    /// Why there is no sound.
+    pub problem: Option<String>,
+}
+
+impl App {
+    pub fn start() -> Self {
+        let wires = Arc::new(Wires::new());
+        let mut keeper = Keeper::default();
+        let problem = start_sound(&wires, keeper.lend()).err();
+        let keyboards = Arc::default();
+        midi::listen(Arc::clone(&wires), Arc::clone(&keyboards));
+        Self {
+            wires,
+            keeper: Arc::new(Mutex::new(keeper)),
+            keyboards,
+            problem,
+        }
+    }
+
+    pub fn keyboards(&self) -> Vec<String> {
+        locked(&self.keyboards).clone()
+    }
+
+    pub fn look<T>(&self, at: impl FnOnce(&Recorder) -> T) -> T {
+        at(locked(&self.keeper).recorder())
+    }
+
+    fn shown_song(&self) -> ShownSong {
+        self.look(|recorder| recorder.into())
+    }
+
+    /// Takes the next step with the song, and says whether it changed. The sound thread gets it before
+    /// the lock is let go, so songs arrive in the order they were made.
+    fn change(
+        &self,
+        order: fn(Arc<Song>) -> Order,
+        step: impl FnOnce(Recorder) -> Recorder,
+    ) -> bool {
+        let mut keeper = locked(&self.keeper);
+        let song = keeper.update(step);
+        let is_new = song.is_some();
+        song.into_iter()
+            .map(order)
+            .for_each(|order| self.wires.order(order));
+        is_new
+    }
+
+    /// Takes the next step with the song, and gives what the window shows of it.
+    pub fn step(
+        &self,
+        order: fn(Arc<Song>) -> Order,
+        step: impl FnOnce(Recorder) -> Recorder,
+    ) -> ShownSong {
+        self.change(order, step);
+        self.shown_song()
+    }
+
+    fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
+        if self.change(Order::Song, |recorder| recorder.heard(at, event)) {
+            window.tell("song", self.shown_song());
+        }
+        window.tell("live", event);
+        if event.is_setting() {
+            window.tell("parts", self.look(|recorder| *recorder.parts()));
+        }
+    }
+
+    /// Passes on everything that happened since the last time.
+    fn pass_on(&self, window: &impl Window) {
+        while let Some(what) = self.wires.heard.pop() {
+            match what {
+                Heard::Live { at, event } => self.heard(at, event, window),
+                Heard::Loop { part, note } => window.tell("loop", (part, note)),
+                Heard::Step { step } => window.tell("step", step),
+            }
+        }
+        while let Some(control) = self.wires.controls.pop() {
+            window.tell("control", Touched::from(control));
+        }
+    }
+
+    /// Keeps the window up to date from now on.
+    pub fn follow(self, window: impl Window) {
+        spawn(move || {
+            for turn in (0..DRAW_EVERY).cycle() {
+                self.pass_on(&window);
+                if turn == 0 {
+                    let drawing: Vec<f32> =
+                        std::iter::from_fn(|| self.wires.drawing.pop()).collect();
+                    window.tell("drawing", drawing);
+                }
+                sleep(LISTEN_EVERY);
+            }
+        });
+    }
+}
+
+/// Whoever is told what the deck does.
+pub trait Window: Send + 'static {
+    fn tell(&self, what: &str, details: impl Serialize + Clone);
+}
+
+impl Window for tauri::AppHandle {
+    fn tell(&self, what: &str, details: impl Serialize + Clone) {
+        // It only fails while the window is closing.
+        let _ = tauri::Emitter::emit(self, what, details);
+    }
+}
+
+/// Starts the sound on a thread that keeps it, because not every system lets it move.
+fn start_sound(wires: &Arc<Wires>, song: Arc<Song>) -> Result<(), String> {
+    let (tell, told) = channel();
+    let wires = Arc::clone(wires);
+    spawn(move || match audio::start(&wires, song) {
+        Ok(stream) => {
+            let _ = tell.send(Ok(()));
+            let _kept = stream;
+            loop {
+                park();
+            }
+        }
+        Err(error) => {
+            let _ = tell.send(Err(error.to_string()));
+        }
+    });
+    told.recv().unwrap_or_else(|error| Err(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use deck_core::Change;
+    use deck_panel::{Button, Control};
+    use serde_json::{Value, json};
+
+    /// An app without a sound card or keyboards.
+    fn quiet() -> App {
+        App {
+            wires: Arc::new(Wires::new()),
+            keeper: Arc::default(),
+            keyboards: Arc::default(),
+            problem: None,
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Notebook(Arc<Mutex<Vec<(String, Value)>>>);
+
+    impl Window for Notebook {
+        fn tell(&self, what: &str, details: impl Serialize + Clone) {
+            let details = serde_json::to_value(details).unwrap();
+            locked(&self.0).push((what.to_owned(), details));
+        }
+    }
+
+    fn told(app: &App, happened: impl IntoIterator<Item = Heard>) -> Vec<(String, Value)> {
+        for what in happened {
+            app.wires.heard.force_push(what);
+        }
+        let window = Notebook::default();
+        app.pass_on(&window);
+        locked(&window.0).clone()
+    }
+
+    fn names(told: &[(String, Value)]) -> Vec<&str> {
+        told.iter().map(|(what, _)| what.as_str()).collect()
+    }
+
+    #[test]
+    fn a_changed_song_goes_to_the_sound_and_the_window() {
+        let app = quiet();
+        let shown = app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Bars { bars: 4 })
+        });
+        assert_eq!(shown, app.shown_song());
+        assert!(matches!(app.wires.orders.pop(), Some(Order::Song(song)) if song.bars == 4));
+    }
+
+    #[test]
+    fn undo_without_a_change_sends_nothing() {
+        let app = quiet();
+        app.step(Order::Song, Recorder::undone);
+        assert!(app.wires.orders.is_empty());
+    }
+
+    #[test]
+    fn a_note_played_while_recording_is_added_to_the_song() {
+        let app = quiet();
+        app.step(Order::Song, Recorder::started);
+        let live = |at, event| Heard::Live {
+            at: Some(at),
+            event,
+        };
+        let (part, note) = (0, 60);
+        let press = Event::NoteOn {
+            part,
+            note,
+            velocity: 1.0,
+        };
+        let told = told(
+            &app,
+            [live(0, press), live(90, Event::NoteOff { part, note })],
+        );
+        assert_eq!(names(&told), ["live", "song", "live"]);
+        assert!(matches!(app.wires.orders.pop(), Some(Order::Song(_))));
+    }
+
+    #[test]
+    fn a_turned_knob_shows_its_new_place() {
+        let event = Event::Volume {
+            part: 2,
+            value: 7.0,
+        };
+        let told = told(&quiet(), [Heard::Live { at: None, event }]);
+        assert_eq!(names(&told), ["live", "parts"]);
+        assert_eq!(told[1].1[2]["volume"], json!(1.0));
+    }
+
+    #[test]
+    fn the_loop_and_the_buttons_reach_the_window() {
+        let app = quiet();
+        let _ = app.wires.controls.push(Control::Press(Button::Undo));
+        let told = told(
+            &app,
+            [Heard::Step { step: -3 }, Heard::Loop { part: 1, note: 33 }],
+        );
+        let wanted = [
+            ("step".to_owned(), json!(-3)),
+            ("loop".to_owned(), json!([1, 33])),
+            (
+                "control".to_owned(),
+                json!({ "kind": "press", "button": "undo" }),
+            ),
+        ];
+        assert_eq!(told, wanted);
+    }
+}

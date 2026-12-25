@@ -42,10 +42,24 @@ header, so the header has to be passed through. Sources:
 [screen](https://www.raspberrypi.com/documentation/accessories/touch-display-2.html),
 [battery](https://www.tindie.com/products/pisugar/pisugar3-plus-battery-for-raspberry-pi-3b3b4b).
 
+## Cards and sockets
+Wanted on the outside of the case: a slot for an SD card with songs, and USB-C.
+- **SD card for songs:** the Pi's own microSD slot holds the system and stays inside. The songs need a slot of
+  their own, for example a small USB card reader inside the case. Not chosen yet.
+- **USB-C for charging:** the battery board's socket, brought to the outside.
+- **USB-C to a computer**, for songs and for playing it as a keyboard: see below. It can't simply share the
+  charging socket.
+- The app can already save to any folder (`SYNTH_DECK_FOLDER`). Noticing a card is not written yet.
+
+## Size
+22 by 16 cm, and about 5 cm thick with the parts as planned: pads, battery, Pi and audio board lie on top
+of each other on the right. Without the battery there, about 3.8 cm. Nothing overlaps, but most sizes are
+guesses until the parts are here.
+
 ## Open questions
 - **Memory:** the app used about 200 MB on Ubuntu, so a 1 GB Pi may be enough.
-- **Speed:** 12 notes of the heaviest sound take 9.8% of one core of a Ryzen 7 3700X. 24 notes on a Pi 4 could
-  fill a whole core, so the sound may have to be spread over two.
+- **Speed:** 24 notes of the heaviest sound took 13.3% of one core of a Ryzen 7 3700X. The song and what is
+  played by hand now use a core each, which brought that down to 7.6%, with exactly the same sound.
   Is a Pi 4 fast enough for the sound and the window together? Only a real one can tell. If the
   window is too slow, the sound and the screen can be split.
 - **Battery:** sellers say 3 A for the PiSugar 3 Plus, another source says 2.4 A. Measure what the Pi,

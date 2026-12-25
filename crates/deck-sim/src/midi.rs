@@ -54,7 +54,7 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnecti
         let is_panel = name.contains(deck_panel::NAME);
         let heard = move |_: u64, message: &[u8], (): &mut ()| {
             if let Some(event) = event(message) {
-                let _ = wires.orders.push(Order::Play(event));
+                wires.order(Order::Play(event));
             } else if is_panel && let Some(control) = deck_panel::read(message) {
                 let _ = wires.controls.push(control);
             }

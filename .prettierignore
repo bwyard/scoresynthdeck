@@ -1,0 +1,8 @@
+target
+node_modules
+gen
+dist
+ui/src/types
+pnpm-lock.yaml
+*.md
+case/out

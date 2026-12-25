@@ -1,39 +1,39 @@
 <script lang="ts">
-  import { isBlack, letter } from './deck';
+  import { letter } from './keyboard';
+  import { pianoKeys } from './notes';
+  import { PIANO } from './parts';
+  import type { Session } from './session.svelte';
 
-  type Props = {
-    lowest: number;
-    count: number;
-    isLit: (note: number) => boolean;
-    onpress: (by: string, note: number) => void;
-    /** A finger or mouse came onto this key, pressed or not. */
-    onslide: (by: string, note: number) => void;
-    onoctave: (by: number) => void;
-  };
-  const { lowest, count, isLit, onpress, onslide, onoctave }: Props = $props();
+  type Props = { session: Session };
+  const { session }: Props = $props();
 
-  const notes = $derived(Array.from({ length: count }, (_, at) => lowest + at));
-  const whites = $derived(notes.filter((note) => !isBlack(note)));
+  const KEY_COUNT = 25;
+  const keys = $derived(pianoKeys(session.lowest, KEY_COUNT));
+  const whites = $derived(keys.filter((key) => !key.isBlack).length);
+  const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
 <section>
-  <button aria-label="Octave down" onclick={() => onoctave(-1)}>−<br /><kbd>Z</kbd></button>
-  <div class="piano" style:--whites={whites.length}>
-    {#each notes as note (note)}
+  <button aria-label="Octave down" onclick={session.commands.octaveDown}>−<br /><kbd>Z</kbd></button
+  >
+  <div class="piano" style:--whites={whites}>
+    {#each keys as { note, isBlack, whitesBefore } (note)}
       <button
-        class={[isBlack(note) ? 'black' : 'white', { lit: isLit(note) }]}
-        style:--at={whites.filter((white) => white < note).length}
+        class={[isBlack ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
+        style:--at={whitesBefore}
         aria-label="Note {note}"
         tabindex="-1"
         onpointerdown={(event) => {
           event.currentTarget.releasePointerCapture(event.pointerId);
-          onpress(`p${event.pointerId}`, note);
+          session.hitKey(finger(event), note);
         }}
-        onpointerenter={(event) => onslide(`p${event.pointerId}`, note)}>{letter(note - lowest)}</button
+        onpointerenter={(event) => {
+          session.slide(finger(event), note);
+        }}>{letter(note - session.lowest)}</button
       >
     {/each}
   </div>
-  <button aria-label="Octave up" onclick={() => onoctave(1)}>+<br /><kbd>X</kbd></button>
+  <button aria-label="Octave up" onclick={session.commands.octaveUp}>+<br /><kbd>X</kbd></button>
 </section>
 
 <style>
@@ -71,6 +71,6 @@
   }
   .piano .lit {
     background: var(--accent);
-    color: #1c1206;
+    color: var(--on-accent);
   }
 </style>

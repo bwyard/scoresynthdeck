@@ -90,7 +90,7 @@ pub fn read(message: &[u8]) -> Option<Control> {
     Some(Control::Press(*button))
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Switch {
     down: bool,
     wait: u8,
@@ -113,7 +113,7 @@ impl Switch {
 }
 
 /// A knob without end. It gives four steps for every click that can be felt.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Knob {
     pins: u8,
     steps: i8,
@@ -142,6 +142,7 @@ impl Knob {
 }
 
 /// Everything somebody can touch, except the screen.
+#[derive(Debug)]
 pub struct Panel {
     switches: [Switch; SWITCHES],
     knobs: [Knob; KNOBS],

@@ -1,3 +1,4 @@
+use crate::second_core::SecondCore;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
@@ -33,6 +34,11 @@ impl Wires {
         }
     }
 
+    /// Asks the sound thread for something. It is lost when far too much is waiting.
+    pub fn order(&self, order: Order) {
+        let _ = self.orders.push(order);
+    }
+
     /// Where the song is, in ticks since it began to play.
     pub fn position(&self) -> Option<i64> {
         Some(self.position.load(Ordering::Relaxed)).filter(|now| *now != STOPPED)
@@ -65,7 +71,7 @@ fn open<T: SizedSample + FromSample<f32>>(
     song: Arc<Song>,
 ) -> Result<Stream, cpal::Error> {
     let channels = usize::from(config.channels).max(1);
-    let mut deck = Deck::new(config.sample_rate, song);
+    let mut deck = Deck::new(config.sample_rate, song, SecondCore::start());
     let mut sound = vec![0.0_f32; 4_096];
     device.build_output_stream(
         config,

@@ -1,17 +1,27 @@
 <script lang="ts">
+  import { inRange } from './notes';
+
   type Props = { label: string; value: number; onchange: (value: number) => void };
   const { label, value, onchange }: Props = $props();
 
+  /** How far a finger moves for a whole turn. */
   const TRAVEL = 160;
-  const STEPS: Readonly<Record<string, number>> = {
-    ArrowUp: 0.05,
-    ArrowRight: 0.05,
-    ArrowDown: -0.05,
-    ArrowLeft: -0.05,
+  const WHEEL = 0.03;
+  const ARROW = 0.05;
+  const ARROWS: Readonly<Record<string, number>> = {
+    ArrowUp: ARROW,
+    ArrowRight: ARROW,
+    ArrowDown: -ARROW,
+    ArrowLeft: -ARROW,
   };
   let from = $state.raw<{ y: number; value: number } | null>(null);
 
-  const set = (next: number) => onchange(Math.min(1, Math.max(0, next)));
+  const set = (next: number) => {
+    onchange(inRange(next));
+  };
+  const letGo = () => {
+    from = null;
+  };
 </script>
 
 <div class="knob">
@@ -28,15 +38,17 @@
       event.currentTarget.setPointerCapture(event.pointerId);
       from = { y: event.clientY, value };
     }}
-    onpointermove={(event) => from && set(from.value + (from.y - event.clientY) / TRAVEL)}
-    onpointerup={() => (from = null)}
-    onpointercancel={() => (from = null)}
+    onpointermove={(event) => {
+      if (from) set(from.value + (from.y - event.clientY) / TRAVEL);
+    }}
+    onpointerup={letGo}
+    onpointercancel={letGo}
     onwheel={(event) => {
       event.preventDefault();
-      set(value - Math.sign(event.deltaY) * 0.03);
+      set(value - Math.sign(event.deltaY) * WHEEL);
     }}
     onkeydown={(event) => {
-      const step = STEPS[event.key];
+      const step = ARROWS[event.key];
       if (step === undefined) return;
       event.preventDefault();
       event.stopPropagation();
@@ -75,9 +87,5 @@
     background: var(--accent);
     transform-origin: 50% 23px;
     transform: rotate(var(--turn));
-  }
-  .dial:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 2px;
   }
 </style>

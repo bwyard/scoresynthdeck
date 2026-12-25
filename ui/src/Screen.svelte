@@ -1,48 +1,43 @@
 <script lang="ts">
-  import type { Song } from './deck';
+  import { placeText } from './song';
+  import { partName } from './parts';
+  import type { Session } from './session.svelte';
 
-  type Props = {
-    title: string;
-    sound: string;
-    song: Song;
-    step: number | null;
-    recording: boolean;
-    message: string;
-    wave: number[];
-    onmute: (layer: number, muted: boolean) => void;
-  };
-  const { title, sound, song, step, recording, message, wave, onmute }: Props = $props();
+  type Props = { session: Session };
+  const { session }: Props = $props();
+  const { tape, wave } = $derived(session);
 
-  const path = $derived(wave.map((x, at) => `${(at * 100) / wave.length},${20 - x * 19}`).join(' '));
-  const where = $derived.by(() => {
-    if (step === null) return 'Stopped';
-    if (step < 0) return `Get ready ${Math.floor((step + 16) / 4) + 1}`;
-    return `Bar ${Math.floor(step / 16) + 1} of ${song.bars}  Beat ${Math.floor((step % 16) / 4) + 1}`;
-  });
+  const MIDDLE = 20;
+  const points = $derived(
+    wave.map((x, at) => `${String((at * 100) / wave.length)},${String(MIDDLE - x * 19)}`).join(' '),
+  );
+  const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
 <div class="screen">
   <div class="line">
-    <span>{title}</span>
-    <span class={{ hot: recording }}>{recording ? '● REC ' : ''}{where}</span>
+    <span>{partName(session.selected).toUpperCase()}</span>
+    <span class={{ hot: tape.recording }}>{tape.recording ? '● REC ' : ''}{place}</span>
   </div>
-  <strong>{sound}</strong>
-  <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points={path} /></svg>
+  <strong>{session.sound?.name ?? '...'}</strong>
+  <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline {points} /></svg
+  >
   <div class="layers">
-    {#each song.layers as layer, at (at)}
+    {#each tape.song.layers as layer, at (at)}
       <button
         class={{ muted: layer.muted }}
         aria-pressed={!layer.muted}
         title={layer.muted ? 'Turn this layer on' : 'Turn this layer off'}
-        onclick={() => onmute(at, !layer.muted)}
+        onclick={() => tape.edit({ kind: 'mute', layer: at, muted: !layer.muted })}
       >
-        {at + 1} {layer.sounds.join(', ')}
+        {at + 1}
+        {layer.sounds.join(', ')}
       </button>
     {:else}
       <span>No layers yet. Press Record and play.</span>
     {/each}
   </div>
-  <div class="message" role="status">{message}</div>
+  <div class="message" role="status">{session.message}</div>
 </div>
 
 <style>

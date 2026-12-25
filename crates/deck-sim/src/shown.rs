@@ -1,0 +1,185 @@
+//! What the window gets to see.
+
+use crate::recorder::Recorder;
+use deck_core::{KNOBS, Layer, PARTS, Part, SOUNDS, STEPS};
+use deck_panel::{Button, Control};
+use serde::Serialize;
+use std::collections::BTreeSet;
+use ts_rs::TS;
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Sound")]
+pub struct ShownSound {
+    name: &'static str,
+    #[ts(type = "string[]")]
+    labels: [&'static str; KNOBS],
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Everything {
+    pub sounds: Vec<ShownSound>,
+    #[ts(as = "Vec<Part>")]
+    pub parts: [Part; PARTS],
+    pub song: ShownSong,
+    pub problem: Option<String>,
+    /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
+    pub device: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Song")]
+#[serde(rename_all = "camelCase")]
+pub struct ShownSong {
+    tempo: f32,
+    bars: u8,
+    #[ts(type = "(number | null)[][]")]
+    steps: Vec<[Option<u8>; STEPS]>,
+    layers: Vec<ShownLayer>,
+    can_undo: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Layer")]
+struct ShownLayer {
+    muted: bool,
+    /// The names of the sounds in it.
+    sounds: BTreeSet<&'static str>,
+}
+
+impl From<&Layer> for ShownLayer {
+    fn from(layer: &Layer) -> Self {
+        Self {
+            muted: layer.muted,
+            sounds: layer
+                .notes
+                .iter()
+                .filter_map(|note| SOUNDS.get(usize::from(note.voice.sound)))
+                .map(|sound| sound.name)
+                .collect(),
+        }
+    }
+}
+
+impl From<&Recorder> for ShownSong {
+    fn from(recorder: &Recorder) -> Self {
+        let song = recorder.song();
+        Self {
+            tempo: song.tempo,
+            bars: song.bars,
+            steps: song.steps.clone(),
+            layers: song.layers.iter().map(ShownLayer::from).collect(),
+            can_undo: recorder.can_undo(),
+        }
+    }
+}
+
+pub fn sounds() -> Vec<ShownSound> {
+    SOUNDS
+        .iter()
+        .map(|sound| ShownSound {
+            name: sound.name,
+            labels: sound.labels,
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Control")]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Touched {
+    Turn { knob: u8, by: i8 },
+    Lowest { note: u8 },
+    Press { button: &'static str },
+}
+
+fn button_name(button: Button) -> &'static str {
+    match button {
+        Button::Play => "play",
+        Button::Record => "record",
+        Button::Click => "click",
+        Button::Undo => "undo",
+        Button::Sounds => "sounds",
+        Button::OctaveDown => "octaveDown",
+        Button::OctaveUp => "octaveUp",
+    }
+}
+
+impl From<Control> for Touched {
+    fn from(control: Control) -> Self {
+        match control {
+            Control::Turn { knob, by } => Self::Turn { knob, by },
+            Control::Lowest(note) => Self::Lowest { note },
+            Control::Press(button) => Self::Press {
+                button: button_name(button),
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use deck_core::Event;
+    use serde_json::{Value, json, to_value};
+
+    fn recorded(sounds: &[u8]) -> Recorder {
+        sounds
+            .iter()
+            .flat_map(|sound| {
+                [
+                    Event::Sound {
+                        part: 0,
+                        sound: *sound,
+                    },
+                    Event::NoteOn {
+                        part: 0,
+                        note: 60,
+                        velocity: 1.0,
+                    },
+                    Event::NoteOff { part: 0, note: 60 },
+                ]
+            })
+            .fold(Recorder::default().started(), |recorder, event| {
+                recorder.heard(Some(0), event)
+            })
+    }
+
+    #[test]
+    fn a_layer_names_each_of_its_sounds_once() -> Result<(), serde_json::Error> {
+        let song = to_value(ShownSong::from(&recorded(&[3, 5, 3])))?;
+        let names = BTreeSet::from([SOUNDS[3].name, SOUNDS[5].name]);
+        assert_eq!(song["layers"], json!([{ "muted": false, "sounds": names }]));
+        assert_eq!(song["canUndo"], json!(true));
+        Ok(())
+    }
+
+    #[test]
+    fn an_empty_song_has_no_layers_and_nothing_to_undo() -> Result<(), serde_json::Error> {
+        let song = to_value(ShownSong::from(&Recorder::default()))?;
+        assert_eq!(song["layers"], json!([]));
+        assert_eq!(song["canUndo"], json!(false));
+        assert_eq!(song["steps"].as_array().map(Vec::len), Some(PARTS));
+        Ok(())
+    }
+
+    #[test]
+    fn the_window_is_told_what_was_touched() -> Result<(), serde_json::Error> {
+        let shown = |control| to_value(Touched::from(control));
+        let expected: [(Control, Value); 3] = [
+            (
+                Control::Turn { knob: 2, by: -1 },
+                json!({ "kind": "turn", "knob": 2, "by": -1 }),
+            ),
+            (Control::Lowest(36), json!({ "kind": "lowest", "note": 36 })),
+            (
+                Control::Press(Button::OctaveUp),
+                json!({ "kind": "press", "button": "octaveUp" }),
+            ),
+        ];
+        for (control, wanted) in expected {
+            assert_eq!(shown(control)?, wanted);
+        }
+        Ok(())
+    }
+}

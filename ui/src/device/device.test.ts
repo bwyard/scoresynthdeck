@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { caseModel, paper } from './drawings';
+import { collide, collisions, deepest, stickingOut, thickness } from './fit';
+import { BUTTONS, CASE, FRONT, ITEMS, KEYS, KNOBS, PADS, SCREEN } from './measurements';
+
+describe('the deck', () => {
+  it('has every key, pad, button and knob the panel reads', () => {
+    expect([KEYS, PADS, BUTTONS, KNOBS].map((items) => items.length)).toEqual([25, 16, 7, 5]);
+  });
+
+  it('has room for everything', () => {
+    expect(collisions(ITEMS)).toEqual([]);
+    expect(stickingOut(ITEMS)).toEqual([]);
+  });
+
+  it('can be held: it is no thicker than 5 cm', () => {
+    expect(thickness(ITEMS)).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('the check', () => {
+  const moved = { ...SCREEN, name: 'Other', x: SCREEN.x + SCREEN.width };
+
+  it('finds two things in one place, but lets them touch', () => {
+    expect(collide(SCREEN, moved)).toBe(false);
+    expect(collisions([SCREEN, { ...moved, x: moved.x - 1 }])).toEqual([['Screen', 'Other']]);
+    expect(collide(SCREEN, { ...SCREEN, z: SCREEN.depth })).toBe(false);
+  });
+
+  it('finds what sticks out of the case', () => {
+    expect(stickingOut([SCREEN, { ...moved, x: CASE.width - 10 }])).toEqual(['Other']);
+  });
+
+  it('knows what makes the case thick', () => {
+    const deep = { ...SCREEN, name: 'Deep', depth: 30 };
+    expect(deepest([SCREEN, deep]).name).toBe('Deep');
+    expect(thickness([SCREEN, deep])).toBe(30 + 2 * CASE.wall);
+  });
+});
+
+describe('the drawings', () => {
+  it('cut one hole in the front for everything that shows', () => {
+    const front = /module front\(\) \{[^]*?\n\}/.exec(caseModel())?.[0] ?? '';
+    expect(front.match(/\/\/ /g)).toHaveLength(FRONT.length);
+  });
+
+  it('are at real size on paper that is large enough', () => {
+    const page = paper();
+    expect(page).toContain('width: 279.4mm');
+    expect(page).toContain('viewBox="0 0 279.4 215.9"');
+    expect(page.match(/<text x=/g)).toHaveLength(FRONT.length);
+  });
+});
