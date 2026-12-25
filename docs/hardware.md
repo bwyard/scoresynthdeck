@@ -54,6 +54,11 @@ Wanted on the outside of the case: a slot for an SD card with songs, and USB-C.
 22 by 14 cm, and about 3.8 cm thick. The screen is the Waveshare 5" DSI LCD (D), 126.9 by 70.7 mm. The first
 plan was the Raspberry Pi Touch Display 2, which lights up just as much but is 143.5 by 91.5 mm.
 
+The screen has a black border that never lights up, 4 to 8 mm wide. The front covers it: the hole is only
+0.5 mm larger than the picture on each side. Over the border the front is 1.2 mm thin, with a sloping edge,
+so the glass lies just below the front. The front must not press on the glass, or the touch screen may feel
+a finger that isn't there. Leave a thin soft strip or a small gap, and test it on the real screen.
+
 Nothing overlaps, but most sizes are guesses until the parts are here. The battery lies behind the screen. The
 PiSugar 3 Plus goes right under the Pi, which would make the deck 5 cm thick, so this needs another battery
 board that is joined with a cable. Not chosen yet.

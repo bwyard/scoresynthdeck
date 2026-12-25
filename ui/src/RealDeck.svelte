@@ -65,7 +65,7 @@
   style:--corner="{CASE.corner * perMillimetre}px"
   bind:clientWidth={width}
 >
-  <div class="glass" style={place(SCREEN)}></div>
+  <div class="glass" style={place(SCREEN.window)}></div>
   <div
     class="picture"
     style="{place(PICTURE_BOX)}; --zoom: {(PICTURE_BOX.width * perMillimetre) / PICTURE_PIXELS}"
@@ -151,7 +151,8 @@
   }
   .glass {
     background: #050406;
-    border-radius: 6px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 2px #232029;
   }
   .picture {
     overflow: hidden;

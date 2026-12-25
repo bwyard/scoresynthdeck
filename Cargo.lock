@@ -660,6 +660,7 @@ dependencies = [
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
+ "hound",
  "mi-plaits-dsp",
  "prime-osc",
  "prime-signal",
@@ -2537,14 +2538,12 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 [[package]]
 name = "prime-osc"
 version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3134b9cbbff51c7c7f546805db1f578bb6de2e415d60754c98f04f80a1f025ad"
+source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
 
 [[package]]
 name = "prime-signal"
 version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "862146e4645655b1df49e07410a119a41bff3446265d63322fe6b0f7d846f26a"
+source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
 dependencies = [
  "glam",
 ]

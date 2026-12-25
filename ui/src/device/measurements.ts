@@ -9,6 +9,7 @@ export type Box = {
   readonly height: number;
   readonly depth: number;
 };
+export type Area = Pick<Box, 'x' | 'y' | 'width' | 'height'>;
 export type Shape = 'round' | 'square';
 type Opening = 'none' | 'front';
 
@@ -17,6 +18,8 @@ export type Item = Box & {
   readonly shape: Shape;
   /** Whether it shows through the front. */
   readonly opening: Opening;
+  /** The part that shows, when the front covers the rest. */
+  readonly window?: Area;
   /** `known` comes from the maker, `guess` still has to be measured on the real part. */
   readonly size: 'known' | 'guess';
 };
@@ -37,8 +40,12 @@ const place = ({ columns, pitch, from: [x, y] }: Grid, at: number) => {
 const many = (count: number, make: (at: number) => Item): readonly Item[] =>
   Array.from({ length: count }, (_, at) => make(at));
 
-/** Waveshare 5 inch DSI LCD (D). */
-export const SCREEN: Item = {
+/** The part of the screen that lights up. */
+export const PICTURE_BOX: Area = { x: EDGE + 8.29, y: EDGE + 4.21, width: 110.32, height: 62.28 };
+/** How far the hole in the front stays away from the picture on each side. */
+const AROUND_PICTURE = 0.5;
+/** Waveshare 5 inch DSI LCD (D). The front covers its black border. */
+export const SCREEN = {
   name: 'Screen',
   x: EDGE,
   y: EDGE,
@@ -48,15 +55,14 @@ export const SCREEN: Item = {
   depth: 13.1,
   shape: 'square',
   opening: 'front',
+  window: {
+    x: PICTURE_BOX.x - AROUND_PICTURE,
+    y: PICTURE_BOX.y - AROUND_PICTURE,
+    width: PICTURE_BOX.width + 2 * AROUND_PICTURE,
+    height: PICTURE_BOX.height + 2 * AROUND_PICTURE,
+  },
   size: 'known',
-};
-/** The part of the screen that lights up. */
-export const PICTURE_BOX = {
-  x: SCREEN.x + 8.29,
-  y: SCREEN.y + 4.21,
-  width: 110.32,
-  height: 62.28,
-} as const;
+} as const satisfies Item;
 
 const RIGHT = SCREEN.x + SCREEN.width + 5.5;
 

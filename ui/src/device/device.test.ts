@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { caseModel, paper } from './drawings';
 import { collide, collisions, deepest, stickingOut, thickness } from './fit';
-import { ARROW_KEYS, BUTTONS, CASE, FRONT, ITEMS, KEYS, KNOBS, PADS, SCREEN } from './measurements';
+import {
+  ARROW_KEYS,
+  BUTTONS,
+  CASE,
+  FRONT,
+  ITEMS,
+  KEYS,
+  KNOBS,
+  PADS,
+  PICTURE_BOX,
+  SCREEN,
+} from './measurements';
 
 describe('the deck', () => {
   it('has every key, pad, button and knob the panel reads', () => {
@@ -17,6 +28,28 @@ describe('the deck', () => {
 
   it('can be held: it is no thicker than 4 cm', () => {
     expect(thickness(ITEMS)).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('the front', () => {
+  const { window } = SCREEN;
+
+  it('shows the whole picture and at most 1 mm of the black border', () => {
+    const sides = [
+      PICTURE_BOX.x - window.x,
+      PICTURE_BOX.y - window.y,
+      window.x + window.width - PICTURE_BOX.x - PICTURE_BOX.width,
+      window.y + window.height - PICTURE_BOX.y - PICTURE_BOX.height,
+    ];
+    expect(Math.min(...sides)).toBeGreaterThan(0);
+    expect(Math.max(...sides)).toBeLessThanOrEqual(1);
+  });
+
+  it('holds the screen on every side', () => {
+    expect(window.x).toBeGreaterThan(SCREEN.x);
+    expect(window.y).toBeGreaterThan(SCREEN.y);
+    expect(window.x + window.width).toBeLessThan(SCREEN.x + SCREEN.width);
+    expect(window.y + window.height).toBeLessThan(SCREEN.y + SCREEN.height);
   });
 });
 

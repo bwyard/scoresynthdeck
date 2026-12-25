@@ -17,6 +17,7 @@ serde.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
+hound.workspace = true
 proptest.workspace = true
 
 [lints]
