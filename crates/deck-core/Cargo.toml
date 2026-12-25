@@ -1,0 +1,13 @@
+[package]
+name = "deck-core"
+description = "The instrument: sounds, notes and recordings. No screen, no operating system"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mi-plaits-dsp.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

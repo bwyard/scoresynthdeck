@@ -1,0 +1,26 @@
+[package]
+name = "deck-sim"
+description = "The deck as a window on a PC"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cpal.workspace = true
+crossbeam-queue.workspace = true
+deck-core.workspace = true
+hound.workspace = true
+midir.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+
+[features]
+# Tauri needs this name to use the built window instead of the development server.
+custom-protocol = ["tauri/custom-protocol"]
+
+[lints]
+workspace = true
