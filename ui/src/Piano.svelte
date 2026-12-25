@@ -1,6 +1,6 @@
 <script lang="ts">
   import { letter } from './keyboard';
-  import { pianoKeys } from './notes';
+  import { noteName, pianoKeys, shortName } from './notes';
   import { PIANO } from './parts';
   import type { Session } from './session.svelte';
 
@@ -29,7 +29,10 @@
         }}
         onpointerenter={(event) => {
           session.slide(finger(event), note);
-        }}>{letter(note - session.lowest)}</button
+        }}
+        ><span>{letter(note - session.lowest)}</span><b
+          >{isBlack ? shortName(note) : noteName(note)}</b
+        ></button
       >
     {/each}
   </div>
@@ -52,7 +55,9 @@
     display: grid;
     place-content: end center;
     padding: 0 0 0.4rem;
+    justify-items: center;
     font-size: 0.8rem;
+    line-height: 1.25;
     touch-action: none;
   }
   .piano .white {

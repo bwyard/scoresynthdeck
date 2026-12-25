@@ -12,6 +12,8 @@ const WAV: hound::WavSpec = hound::WavSpec {
     bits_per_sample: 24,
     sample_format: hound::SampleFormat::Int,
 };
+/// The song that is being made. It is not in the list of saved songs.
+const CURRENT: &str = "current";
 const LOUDEST: f32 = 8_388_607.0;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -34,6 +36,27 @@ pub fn name_for_now() -> Result<String> {
 
 fn notes_file(folder: &Path, name: &str) -> PathBuf {
     folder.join(format!("{name}.json"))
+}
+
+fn read(file: &Path) -> Result<Song> {
+    let song: Song = serde_json::from_str(&std::fs::read_to_string(file)?)?;
+    song.is_sound()
+        .then_some(song)
+        .ok_or_else(|| "the file is damaged".into())
+}
+
+/// Keeps the song that is being made, for the next start.
+pub fn keep(folder: &Path, song: &Song) -> Result<()> {
+    std::fs::create_dir_all(folder)?;
+    // Written beside the old one first, so that a power cut never leaves half a song.
+    let new = folder.join("current.new");
+    std::fs::write(&new, serde_json::to_string(song)?)?;
+    Ok(std::fs::rename(new, notes_file(folder, CURRENT))?)
+}
+
+/// The song that was being made the last time.
+pub fn kept(folder: &Path) -> Result<Song> {
+    read(&notes_file(folder, CURRENT))
 }
 
 /// Saves a song as sound and as notes.
@@ -67,10 +90,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
     if !names(folder).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
-    let song: Song = serde_json::from_str(&std::fs::read_to_string(notes_file(folder, name))?)?;
-    song.is_sound()
-        .then_some(song)
-        .ok_or_else(|| "the file is damaged".into())
+    read(&notes_file(folder, name))
 }
 
 #[cfg(test)]
@@ -111,6 +131,19 @@ mod tests {
             .filter_map(std::result::Result::ok)
             .max();
         assert!(loudest > Some(100_000));
+        Ok(())
+    }
+
+    #[test]
+    fn the_song_being_made_is_kept_apart_from_the_saved_ones() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let folder = place.path().join("not made yet");
+        assert!(kept(&folder).is_err());
+        keep(&folder, &Song::default())?;
+        keep(&folder, &beat())?;
+        assert_eq!(kept(&folder)?, beat());
+        assert_eq!(names(&folder), Vec::<String>::new());
+        assert!(!folder.join("current.new").exists());
         Ok(())
     }
 

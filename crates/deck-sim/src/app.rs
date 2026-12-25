@@ -1,15 +1,18 @@
 use crate::audio::{self, Wires};
+use crate::files;
 use crate::keeper::Keeper;
 use crate::midi;
 use crate::recorder::Recorder;
 use crate::shown::{ShownSong, Touched};
 use deck_core::{Event, Heard, Order, Song};
 use serde::Serialize;
+use std::path::Path;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{park, sleep, spawn};
 use std::time::Duration;
 
+const KEEP_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
 /// Every how many of those the picture of the sound is sent.
 const DRAW_EVERY: u32 = 6;
@@ -28,6 +31,8 @@ pub struct App {
     pub wires: Arc<Wires>,
     keeper: Arc<Mutex<Keeper>>,
     keyboards: Arc<Mutex<Vec<String>>>,
+    /// The song as it was last written down by itself.
+    kept: Arc<Mutex<Option<Song>>>,
     /// Why there is no sound.
     pub problem: Option<String>,
 }
@@ -43,7 +48,50 @@ impl App {
             wires,
             keeper: Arc::new(Mutex::new(keeper)),
             keyboards,
+            kept: Arc::default(),
             problem,
+        }
+    }
+
+    /// Brings back the song of the last time, and keeps it safe from now on.
+    pub fn remember(&self) {
+        let Ok(folder) = files::folder() else {
+            return;
+        };
+        self.bring_back(&folder);
+        let app = self.clone();
+        spawn(move || {
+            loop {
+                sleep(KEEP_EVERY);
+                app.keep_in(&folder);
+            }
+        });
+    }
+
+    /// Writes the song down before the app closes.
+    pub fn keep(&self) {
+        if let Ok(folder) = files::folder() {
+            self.keep_in(&folder);
+        }
+    }
+
+    fn bring_back(&self, folder: &Path) {
+        if let Ok(song) = files::kept(folder) {
+            self.step(Order::Open, |recorder| recorder.opened(song));
+        }
+        *locked(&self.kept) = Some(self.look(Recorder::to_save));
+    }
+
+    fn keep_in(&self, folder: &Path) {
+        let mut kept = locked(&self.kept);
+        let song = Some(self.look(Recorder::to_save));
+        // When it can't be written now, the next time tries again.
+        if *kept != song
+            && song
+                .as_ref()
+                .is_some_and(|song| files::keep(folder, song).is_ok())
+        {
+            *kept = song;
         }
     }
 
@@ -169,6 +217,7 @@ mod tests {
             wires: Arc::new(Wires::new()),
             keeper: Arc::default(),
             keyboards: Arc::default(),
+            kept: Arc::default(),
             problem: None,
         }
     }
@@ -204,6 +253,27 @@ mod tests {
         });
         assert_eq!(shown, app.shown_song());
         assert!(matches!(app.wires.orders.pop(), Some(Order::Song(song)) if song.bars == 4));
+    }
+
+    #[test]
+    fn the_song_and_its_sounds_are_there_again_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        app.bring_back(place.path());
+        app.keep_in(place.path());
+        assert!(files::kept(place.path()).is_err());
+        app.step(Order::Song, |recorder| {
+            recorder
+                .edited(Change::Bars { bars: 4 })
+                .heard(None, Event::Sound { part: 0, sound: 7 })
+        });
+        app.keep_in(place.path());
+
+        let later = quiet();
+        later.bring_back(place.path());
+        let song = later.look(Recorder::to_save);
+        assert_eq!((song.bars, song.parts[0].sound), (4, 7));
+        assert!(matches!(later.wires.orders.pop(), Some(Order::Open(_))));
     }
 
     #[test]

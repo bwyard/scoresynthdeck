@@ -66,10 +66,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("| File | Knobs, from 0 to 1 | Loudest |\n|---|---|---|");
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let knobs = sound
-            .labels
-            .iter()
+            .dials()
             .zip(sound.knobs)
-            .map(|(label, value)| format!("{label} {value}"))
+            .map(|(dial, value)| format!("{} {value}", dial.name))
             .collect::<Vec<_>>()
             .join(", ");
         for (take, note) in takes(sound) {

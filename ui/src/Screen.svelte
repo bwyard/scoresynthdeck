@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NotesPlayed from './NotesPlayed.svelte';
   import { placeText } from './song';
   import { partName } from './parts';
   import type { Session } from './session.svelte';
@@ -19,7 +20,10 @@
     <span>{partName(session.selected).toUpperCase()}</span>
     <span class={{ hot: tape.recording }}>{tape.recording ? '● REC ' : ''}{place}</span>
   </div>
-  <strong>{session.sound?.name ?? '...'}</strong>
+  <div class="names">
+    <strong>{session.sound?.name ?? '...'}</strong>
+    <NotesPlayed lights={session.lights} />
+  </div>
   <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline {points} /></svg
   >
   <div class="layers">
@@ -58,6 +62,13 @@
     display: flex;
     justify-content: space-between;
     white-space: pre;
+  }
+  .names {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    white-space: nowrap;
   }
   strong {
     font-size: 1.9rem;

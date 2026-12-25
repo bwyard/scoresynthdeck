@@ -4,12 +4,14 @@
 //! in the PC window and on the device.
 
 mod deck;
+mod dials;
 mod player;
 mod song;
 mod sounds;
 mod synth;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
+pub use dials::{Choice, Dial};
 pub use player::render;
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound};

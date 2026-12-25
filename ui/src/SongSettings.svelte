@@ -1,24 +1,37 @@
 <script lang="ts">
+  import NumberBox from './NumberBox.svelte';
   import { barsText, LOOPS, TEMPO } from './song';
   import type { Tape } from './tape.svelte';
 
   type Props = { tape: Tape };
   const { tape }: Props = $props();
+
+  const setTempo = (tempo: number) => tape.edit({ kind: 'tempo', tempo });
 </script>
 
-<label>
-  Speed {tape.song.tempo}
+<div>
+  <span>
+    Speed
+    <NumberBox
+      label="Speed"
+      value={Math.round(tape.song.tempo)}
+      least={TEMPO.least}
+      most={TEMPO.most}
+      onchange={setTempo}
+    />
+  </span>
   <input
     type="range"
+    aria-label="Speed"
     min={TEMPO.least}
     max={TEMPO.most}
     value={tape.song.tempo}
     onkeydown={(event) => {
-      event.stopPropagation();
+      if (event.key.startsWith('Arrow')) event.stopPropagation();
     }}
-    oninput={(event) => tape.edit({ kind: 'tempo', tempo: event.currentTarget.valueAsNumber })}
+    oninput={(event) => setTempo(event.currentTarget.valueAsNumber)}
   />
-</label>
+</div>
 <label>
   Loop
   <select
@@ -32,8 +45,10 @@
 </label>
 
 <style>
+  div,
   label {
     display: grid;
+    gap: 0.25rem;
     font-size: 0.75rem;
     align-content: center;
   }

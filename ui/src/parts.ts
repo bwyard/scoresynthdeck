@@ -4,7 +4,7 @@ import type { Part } from './types/Part';
 
 /** The part the piano plays. The others are the pads. */
 export const PIANO = 0;
-const VOLUME_KNOB = 4;
+export const VOLUME_KNOB = 4;
 const TURN = 0.03;
 
 export const partName = (part: number) => (part === PIANO ? 'piano' : `pad ${String(part)}`);

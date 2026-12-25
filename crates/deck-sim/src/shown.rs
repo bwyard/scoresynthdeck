@@ -1,18 +1,52 @@
 //! What the window gets to see.
 
 use crate::recorder::Recorder;
-use deck_core::{KNOBS, Layer, PARTS, Part, SOUNDS, STEPS};
+use deck_core::{Choice, Dial, Layer, PARTS, Part, SOUNDS, STEPS};
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Choice")]
+struct ShownChoice {
+    name: String,
+    /// Where on the dial it begins, from 0 to 1.
+    from: f32,
+    /// What the third dial picks from while this is chosen.
+    words: &'static [&'static str],
+}
+
+impl From<Choice> for ShownChoice {
+    fn from(Choice { name, from, words }: Choice) -> Self {
+        Self { name, from, words }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Dial")]
+struct ShownDial {
+    name: &'static str,
+    #[ts(type = "[string, string]")]
+    ends: [&'static str; 2],
+    choices: Vec<ShownChoice>,
+}
+
+impl From<Dial> for ShownDial {
+    fn from(dial: Dial) -> Self {
+        Self {
+            name: dial.name,
+            ends: dial.ends,
+            choices: dial.choices().into_iter().map(ShownChoice::from).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Sound")]
 pub struct ShownSound {
     name: &'static str,
-    #[ts(type = "string[]")]
-    labels: [&'static str; KNOBS],
+    dials: Vec<ShownDial>,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -79,7 +113,7 @@ pub fn sounds() -> Vec<ShownSound> {
         .iter()
         .map(|sound| ShownSound {
             name: sound.name,
-            labels: sound.labels,
+            dials: sound.dials().map(ShownDial::from).collect(),
         })
         .collect()
 }

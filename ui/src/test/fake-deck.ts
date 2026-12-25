@@ -9,7 +9,18 @@ import type { Song } from '../types/Song';
 
 const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
   name,
-  labels: ['Shape', 'Color', 'Motion', 'Length'],
+  dials: [
+    {
+      name: 'Says',
+      ends: ['', ''] as [string, string],
+      choices: [
+        { name: 'Vowels', from: 0, words: [] },
+        { name: 'Numbers', from: 0.6, words: ['zero', 'one'] },
+      ],
+    },
+    { name: 'Brightness', ends: ['Dark', 'Bright'] as [string, string], choices: [] },
+    { name: 'Vowel', ends: ['First', 'Last'] as [string, string], choices: [] },
+  ],
 }));
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   sound: part === 0 ? 0 : 3,

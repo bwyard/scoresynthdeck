@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
@@ -28,6 +28,8 @@ const open = async (start: Partial<Everything> = {}, store = createStore()) => {
   return { deck, user: userEvent.setup() };
 };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const slideTo = (name: string, value: number) =>
+  fireEvent.input(screen.getByRole('slider', { name }), { target: { value } });
 const status = () => screen.getByRole('status');
 
 describe('making a beat', () => {
@@ -103,11 +105,84 @@ describe('choosing a sound', () => {
     expect(deck.play.mock.calls).toEqual([[{ kind: 'sound', part: 0, sound: 1 }]]);
   });
 
-  it('turns a knob with the arrow keys', async () => {
+  it('turns a knob with its slider', async () => {
+    const { deck } = await open();
+    await slideTo('Volume', 55);
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'volume', part: 0, value: 0.55 });
+  });
+});
+
+describe('the sliders', () => {
+  it('pick from a list by name, and then which word is said', async () => {
+    const { deck } = await open();
+    const says = screen.getByRole('slider', { name: 'Says' });
+    expect(says).toHaveAttribute('aria-valuetext', 'Vowels');
+    await slideTo('Says', 1);
+    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
+    deck.tell('parts', [{ sound: 0, knobs: [0.8, 0.5, 0.5, 0.5], note: 60, volume: 0.5 }]);
+    await waitFor(() => {
+      expect(says).toHaveAttribute('aria-valuetext', 'Numbers');
+    });
+    expect(screen.getByRole('slider', { name: 'Word' })).toHaveAttribute('aria-valuetext', 'one');
+  });
+
+  it('take an exact number, and keep to their range', async () => {
+    const { deck, user } = await open();
+    const type = async (name: string, text: string) => {
+      await user.clear(screen.getByRole('spinbutton', { name }));
+      await user.type(screen.getByRole('spinbutton', { name }), `${text}{Enter}`);
+    };
+    await type('Speed, exact', '137');
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 137 });
+    await type('Speed, exact', '999');
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 180 });
+    await type('Volume, exact', '33');
+    expect(deck.play.mock.calls).toEqual([[{ kind: 'volume', part: 0, value: 0.33 }]]);
+    await user.keyboard('1');
+    expect(screen.getByText('Beat for pad 1')).toBeVisible();
+  });
+
+  it('stay as they were when nothing useful is typed', async () => {
+    const { deck, user } = await open();
+    const box = screen.getByRole('spinbutton', { name: 'Volume, exact' });
+    await user.clear(box);
+    await user.keyboard('{Enter}');
+    expect(box).toHaveValue(50);
+    await user.type(box, '7{Escape}');
+    expect(box).toHaveValue(50);
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+
+  it('that pick from a list can also be chosen by name', async () => {
+    const { deck, user } = await open();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Says, by name' }), 'Numbers');
+    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
+  });
+
+  it('leave the keys of the piano working', async () => {
     const { deck, user } = await open();
     screen.getByRole('slider', { name: 'Volume' }).focus();
-    await user.keyboard('{ArrowUp}');
-    expect(deck.play).toHaveBeenCalledWith({ kind: 'volume', part: 0, value: 0.55 });
+    await user.keyboard('a');
+    expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 48 }));
+  });
+});
+
+describe('the notes that play', () => {
+  const notes = () => screen.getByLabelText('Notes that play');
+
+  it('are named while they are held, with the chord they make', async () => {
+    const { user } = await open();
+    await user.keyboard('{a>}{d>}{g>}');
+    const played = [...notes().children].map((shown) => shown.textContent);
+    expect(played).toEqual(['C major', 'C3', 'E3', 'G3']);
+    await user.keyboard('{/a}{/d}{/g}');
+    expect(notes().children).toHaveLength(0);
+  });
+
+  it('are named when the loop plays them', async () => {
+    const { deck } = await open();
+    deck.tell('loop', [0, 57]);
+    expect(await within(notes()).findByTitle('From the loop')).toHaveTextContent('A3');
   });
 });
 
@@ -254,7 +329,7 @@ describe('the picture of the real deck', () => {
   it('shows no second set of knobs, and says what the real ones do', async () => {
     await openRealDeck();
     expect(screen.getAllByRole('slider', { name: 'Volume' })).toHaveLength(1);
-    expect(screen.getByText(/^Shape/)).toHaveTextContent('Shape 50');
+    expect(screen.getByText(/^Says/)).toHaveTextContent('Says Vowels');
   });
 
   it('has a view for the beat', async () => {

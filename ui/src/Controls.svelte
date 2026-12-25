@@ -1,13 +1,11 @@
 <script lang="ts">
-  import Knob from './Knob.svelte';
-  import { knobValues } from './parts';
+  import { slidersOf } from './dials';
   import type { Session } from './session.svelte';
+  import Slider from './Slider.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
 
-  const labels = $derived([...(session.sound?.labels ?? []), 'Volume']);
-  const values = $derived(knobValues(session.part));
   const isOpen = $derived(session.side === 'sounds');
 </script>
 
@@ -19,12 +17,11 @@
     <button aria-label="Previous sound" onclick={session.commands.previousSound}>◀</button>
     <button aria-label="Next sound" onclick={session.commands.nextSound}>▶</button>
   </div>
-  {#each labels as label, knob (knob)}
-    <Knob
-      {label}
-      value={values[knob] ?? 0}
+  {#each slidersOf(session.sound, session.part) as slider (slider.knob)}
+    <Slider
+      {slider}
       onchange={(value) => {
-        session.turnTo(knob, value);
+        session.turnTo(slider.knob, value);
       }}
     />
   {/each}
@@ -33,14 +30,14 @@
 <style>
   .controls {
     display: flex;
-    justify-content: space-between;
+    gap: 0.9rem;
     min-height: 82px;
   }
   .sound {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.35rem;
-    width: 110px;
+    flex: 0 0 104px;
   }
   .sound :first-child {
     grid-column: 1 / -1;

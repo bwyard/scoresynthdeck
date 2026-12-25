@@ -31,6 +31,8 @@ fn main() -> tauri::Result<()> {
     start_again_for_nvidia();
 
     let deck = App::start();
+    deck.remember();
+    let closing = deck.clone();
     tauri::Builder::default()
         .manage(deck.clone())
         .invoke_handler(tauri::generate_handler![
@@ -56,5 +58,11 @@ fn main() -> tauri::Result<()> {
             deck.follow(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(move |_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                closing.keep();
+            }
+        });
+    Ok(())
 }

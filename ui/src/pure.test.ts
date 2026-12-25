@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { chordName } from './chords';
+import { chosenAt, middleOf } from './dials';
 import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
 import { isBlack, movedBy, noteName, pianoKeys } from './notes';
@@ -27,6 +29,35 @@ describe('notes', () => {
 
   it('stay on the piano when the octave goes too far', () => {
     expect([movedBy(48, 1), movedBy(24, -1), movedBy(84, 1)]).toEqual([60, 24, 84]);
+  });
+});
+
+describe('chords', () => {
+  it('have a name, whichever note is lowest', () => {
+    expect(
+      [
+        [60, 64, 67],
+        [64, 67, 72],
+        [57, 60, 64, 67],
+        [48, 60, 67],
+      ].map(chordName),
+    ).toEqual(['C major', 'C major', 'A minor 7', 'C power chord']);
+  });
+
+  it('are not made up for one note or notes that make none', () => {
+    expect([[], [60], [60, 72], [60, 61, 62]].map(chordName)).toEqual(Array(4).fill(undefined));
+  });
+});
+
+describe('a dial that picks from a list', () => {
+  const choices = [0, 0.4, 0.6].map((from) => ({ name: String(from), from, words: [] }));
+
+  it('is at the last choice that begins before it', () => {
+    expect([0, 0.39, 0.4, 1].map((value) => chosenAt(choices, value))).toEqual([0, 0, 1, 2]);
+  });
+
+  it('is put in the middle of a choice', () => {
+    expect([0, 1, 2].map((at) => middleOf(choices, at))).toEqual([0.2, 0.5, 0.8]);
   });
 });
 

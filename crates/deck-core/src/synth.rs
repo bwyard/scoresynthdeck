@@ -1,4 +1,4 @@
-use crate::sounds::{SOUNDS, Sound};
+use crate::sounds::{GAME_CHIP, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,6 @@ const FIRST_VOLUME: f32 = 0.5;
 const VOICES: usize = 12;
 /// How quickly a volume follows its knob. A jump would crackle.
 const VOLUME_SECONDS: f32 = 0.01;
-const GAME_CHIP: usize = 7;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
 const QUIET_SECONDS: f32 = 0.05;

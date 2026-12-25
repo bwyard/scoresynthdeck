@@ -272,6 +272,40 @@ fn a_damaged_song_is_refused() {
     assert!(!song(layers).is_sound());
 }
 
+#[test]
+fn a_sound_has_no_dial_for_fading_where_that_does_nothing() {
+    let played = |sound: u8, value: f32| {
+        let part = KEYS;
+        let mut synth = Synth::new(RATE, first_parts());
+        synth.apply(Event::Sound { part, sound });
+        synth.apply(Event::Knob {
+            part,
+            knob: 3,
+            value,
+        });
+        synth.apply(on(part, 60));
+        (0..2_000)
+            .flat_map(|block| {
+                if block == 500 {
+                    synth.apply(off(part, 60));
+                }
+                let mut sound = [0.0; BLOCK];
+                synth.render(&mut sound);
+                sound
+            })
+            .collect::<Vec<_>>()
+    };
+    // Sounds made of noise are different every time, so they can't be compared.
+    let noisy = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
+    for (number, sound) in (0_u8..).zip(&SOUNDS) {
+        if noisy.contains(&sound.name) {
+            continue;
+        }
+        let does_something = played(number, 0.1) != played(number, 0.9);
+        assert_eq!(sound.dials().count() == 4, does_something, "{}", sound.name);
+    }
+}
+
 mod anything {
     use super::*;
     use proptest::prelude::*;

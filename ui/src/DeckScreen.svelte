@@ -1,6 +1,6 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from './device/measurements';
-  import { knobValues } from './parts';
+  import { slidersOf } from './dials';
   import type { Session, Side } from './session.svelte';
   import ButtonSettings from './ButtonSettings.svelte';
   import type { Command } from './commands';
@@ -25,15 +25,17 @@
   const Content = $derived(VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain);
 
   /** What every real knob does now, right above it. */
-  const knobs = $derived.by(() => {
-    const names = [...(session.sound?.labels ?? []), 'Volume'];
-    const values = knobValues(session.part);
-    return KNOBS.map((knob, at) => ({
-      name: names[at] ?? '',
-      percent: Math.round((values[at] ?? 0) * 100),
-      middle: ((knob.x + knob.width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width) * 100,
-    }));
-  });
+  const knobs = $derived(
+    slidersOf(session.sound, session.part).map(({ knob, name, text }) => {
+      const { x, width } = KNOBS[knob] ?? { x: 0, width: 0 };
+      return {
+        knob,
+        name,
+        text,
+        middle: ((x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width) * 100,
+      };
+    }),
+  );
 </script>
 
 <main
@@ -54,8 +56,8 @@
   </nav>
   <Content {session} />
   <div class="knobs">
-    {#each knobs as { name, percent, middle }, at (at)}
-      <span style:left="{middle}%">{name} <b>{percent}</b></span>
+    {#each knobs as { knob, name, text, middle } (knob)}
+      <span style:left="{middle}%">{name} <b>{text}</b></span>
     {/each}
   </div>
 </main>

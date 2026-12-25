@@ -5,6 +5,9 @@ const LOWEST = { least: 24, most: 84 } as const;
 export const noteName = (note: number) =>
   `${NAMES[note % OCTAVE] ?? ''}${String(Math.floor(note / OCTAVE) - 1)}`;
 
+/** The name without the octave, as on a black key, which has little room. */
+export const shortName = (note: number) => NAMES[note % OCTAVE] ?? '';
+
 export const isBlack = (note: number) => NAMES[note % OCTAVE]?.endsWith('#') ?? false;
 
 export const inRange = (value: number, least = 0, most = 1) =>
