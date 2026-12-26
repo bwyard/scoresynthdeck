@@ -1,9 +1,14 @@
 use crate::deck::{Heard, finish};
+use crate::effects::{Rack, SILENT, Wanted};
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::synth::{BLOCK, Event, Press, Synth};
 use std::sync::Arc;
 
 const LONGEST_TAIL_SECONDS: usize = 8;
+/// Echoes of a slow song take longer to die away.
+const LONGEST_EFFECT_SECONDS: usize = 30;
+/// What still sounds at the end of those is faded out.
+const LAST_FADE_SECONDS: usize = 3;
 
 /// What a beat of the click sounds like.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,6 +70,10 @@ impl Player {
 
     pub fn position(&self) -> Option<i64> {
         self.now.map(|now| now as i64)
+    }
+
+    pub fn effects(&self) -> Wanted {
+        Wanted::of(self.song.effects, self.song.tempo)
     }
 
     pub fn set_song(&mut self, song: Arc<Song>) {
@@ -166,23 +175,54 @@ fn beat_at(tick: i64) -> Option<Beat> {
 /// The sound of a song played a number of times, with everything ringing out at the end.
 pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
+    let mut rack = Rack::new(sample_rate);
+    let wanted = player.effects();
     let end = song.length() * i64::from(times);
     let mut sound = Vec::new();
-    let mut block = |player: &mut Player| {
+    let mut block = |player: &mut Player, rack: &mut Rack| {
         let mut mix = [0.0; BLOCK];
         player.render(&mut mix, &mut |_| {});
-        sound.extend(mix.map(finish));
+        sound.extend(mix.map(|x| finish(rack.after(x, 0.0, &wanted))));
     };
     player.run(false);
     while player.now.is_some_and(|now| now.ceil() < end as f64) {
-        block(&mut player);
+        block(&mut player, &mut rack);
     }
     player.stop();
-    for _ in 0..LONGEST_TAIL_SECONDS * sample_rate as usize / BLOCK {
-        if player.synth.is_silent() {
+    let has_effects = song.effects.is_on();
+    let longest = if has_effects {
+        LONGEST_EFFECT_SECONDS
+    } else {
+        LONGEST_TAIL_SECONDS
+    };
+    let is_over =
+        |player: &Player, rack: &Rack| player.synth.is_silent() && rack.is_silent(&wanted);
+    for _ in 0..longest * sample_rate as usize / BLOCK {
+        if is_over(&player, &rack) {
             break;
         }
-        block(&mut player);
+        block(&mut player, &mut rack);
+    }
+    if !has_effects {
+        return sound;
+    }
+    if is_over(&player, &rack) {
+        without_silent_end(sound)
+    } else {
+        faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize)
+    }
+}
+
+/// Without the wait for an echo that did not come.
+fn without_silent_end(mut sound: Vec<f32>) -> Vec<f32> {
+    let last = sound.iter().rposition(|x| x.abs() > SILENT);
+    sound.truncate(last.map_or(0, |last| last + 1));
+    sound
+}
+
+fn faded_out(mut sound: Vec<f32>, frames: usize) -> Vec<f32> {
+    for (left, x) in sound.iter_mut().rev().take(frames).enumerate() {
+        *x *= left as f32 / frames as f32;
     }
     sound
 }

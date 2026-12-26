@@ -1,7 +1,9 @@
 //! What the window gets to see.
 
 use crate::recorder::Recorder;
-use deck_core::{Choice, Dial, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, name_of};
+use deck_core::{
+    Choice, Dial, Effects, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, name_of,
+};
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -91,6 +93,7 @@ pub struct ShownSong {
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     layers: Vec<ShownLayer>,
+    effects: Effects,
     can_undo: bool,
 }
 
@@ -124,6 +127,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             layers: song.layers.iter().map(ShownLayer::from).collect(),
+            effects: song.effects,
             can_undo: recorder.can_undo(),
         }
     }

@@ -63,6 +63,8 @@ const changed = (song: Song, change: Change): Song => {
       };
     case 'clear':
       return { ...next, steps: emptySteps(), layers: [] };
+    case 'effect':
+      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
       return { ...next, ...change };
   }

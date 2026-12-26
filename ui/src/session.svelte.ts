@@ -1,8 +1,9 @@
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
+import { effectBy, effectSliders, effectTo } from './effects';
 import { createCoach } from './guiding.svelte';
 import { createBeat } from './beat';
-import { slidersOf, volumeSlider } from './dials';
+import { type Slider, slidersOf, volumeSlider } from './dials';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
@@ -27,6 +28,7 @@ import { isPlain, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
+import type { Change } from './types/Change';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
@@ -42,6 +44,8 @@ const FASTER = 5;
 
 /** What is on the screen now. `pads` is where it begins. */
 export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin';
+/** What the first four knobs change on the main page. */
+export type Turning = 'sound' | 'shape' | 'effects';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
@@ -173,12 +177,21 @@ export const createSession = (deck: Deck, store: Store) => {
     if (side === 'sounds') return browsing;
     return side === 'beat' ? beat : undefined;
   });
-  let isShaping = $state(false);
-  /** Only on the main page, where the button for it is. */
-  const isShapedNow = $derived(isShaping && side === 'pads');
-  const own = $derived(
-    isShapedNow ? [...shapeSliders(part), volumeSlider(part)] : slidersOf(sound, part),
-  );
+  let turning = $state<Turning>('sound');
+  /** Only on the main page, where the buttons for it are. */
+  const turningNow = $derived(side === 'pads' ? turning : 'sound');
+  const ownDials: Readonly<Record<Turning, () => readonly Slider[]>> = {
+    sound: () => slidersOf(sound, part),
+    shape: () => [...shapeSliders(part), volumeSlider(part)],
+    effects: () => [...effectSliders(tape.song.effects), volumeSlider(part)],
+  };
+  const own = $derived(ownDials[turningNow]());
+  /** Turns a knob of the effects, and says whether it was one. */
+  const tookEffect = (change: Change | undefined) => {
+    if (turningNow !== 'effects' || !change) return false;
+    void tape.edit(change);
+    return true;
+  };
   /** What every knob does now. */
   const dials = $derived.by(() => {
     if (side === 'theremin') return [];
@@ -189,9 +202,9 @@ export const createSession = (deck: Deck, store: Store) => {
     if (side === 'theremin') return;
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnTo(knob, value);
-    else
+    else if (!tookEffect(effectTo(knob, value)))
       deck.play(
-        (isShapedNow ? shapeTo(selected, knob, value) : undefined) ??
+        (turningNow === 'shape' ? shapeTo(selected, knob, value) : undefined) ??
           setKnob(selected, knob, value),
       );
   };
@@ -199,9 +212,9 @@ export const createSession = (deck: Deck, store: Store) => {
     if (side === 'theremin') return;
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnBy(knob, clicks);
-    else if (part)
+    else if (part && !tookEffect(effectBy(tape.song.effects, knob, clicks)))
       deck.play(
-        (isShapedNow ? shapeBy(selected, part, knob, clicks) : undefined) ??
+        (turningNow === 'shape' ? shapeBy(selected, part, knob, clicks) : undefined) ??
           turned(selected, part, knob, clicks),
       );
   };
@@ -331,12 +344,13 @@ export const createSession = (deck: Deck, store: Store) => {
     toggleFavourite: () => {
       if (called) favourites.toggle(shelf, called);
     },
-    /** Whether the knobs shape the sound: how it starts and fades, and its filter. */
-    get isShaping() {
-      return isShaping;
+    /** What the knobs change on the main page: the sound, its shape, or the effects of the song. */
+    get turning() {
+      return turning;
     },
-    toggleShaping: () => {
-      isShaping = !isShaping;
+    /** Lets the knobs change this, or the sound again when they already did. */
+    toggleTurning: (next: Turning) => {
+      turning = turning === next ? 'sound' : next;
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

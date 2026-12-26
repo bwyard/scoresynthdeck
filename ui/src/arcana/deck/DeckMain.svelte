@@ -5,17 +5,26 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
+
+  const TURNINGS = [
+    ['shape', 'Shape'],
+    ['effects', 'Effects'],
+  ] as const;
 </script>
 
 <div>
   <Screen {session} />
   <footer>
     <p role="status">{session.message}</p>
-    <Button
-      isOn={session.isShaping}
-      aria-pressed={session.isShaping}
-      onclick={session.toggleShaping}>Shape</Button
-    >
+    {#each TURNINGS as [turning, name] (turning)}
+      <Button
+        isOn={session.turning === turning}
+        aria-pressed={session.turning === turning}
+        onclick={() => {
+          session.toggleTurning(turning);
+        }}>{name}</Button
+      >
+    {/each}
     <Button onclick={session.commands.theremin}>Theremin</Button>
     <!-- The microphone has no button of its own beside the screen. -->
     <Button
@@ -35,7 +44,7 @@
   }
   footer {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
     align-items: center;
     gap: 0.6rem;
   }
