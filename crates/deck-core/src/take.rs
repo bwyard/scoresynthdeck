@@ -45,3 +45,31 @@ impl Take {
         sample(before) * (1.0 - part) + sample(before + 1) * part
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_take_is_stretched_over_its_ticks_and_silent_after_them() {
+        let take = Take {
+            id: 1,
+            ticks: 8,
+            sample_rate: 48_000,
+            sound: Arc::from([0.0, 1.0, 0.5, 0.25]),
+        };
+        let heard = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 7.0, 8.0, 100.0].map(|tick| take.at(tick));
+        assert_eq!(heard, [0.0, 0.5, 1.0, 0.75, 0.5, 0.25, 0.125, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn a_take_without_sound_is_silent() {
+        let take = Take {
+            id: 1,
+            ticks: BAR,
+            sample_rate: 48_000,
+            sound: Arc::from([]),
+        };
+        assert_eq!([0.0, 1.0].map(|tick| take.at(tick)), [0.0, 0.0]);
+    }
+}

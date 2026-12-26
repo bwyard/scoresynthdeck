@@ -57,6 +57,8 @@ pub(crate) struct Player {
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
+    /// The tick from which nothing begins any more. A file has one.
+    end: i64,
     blocks_per_minute: f64,
     seam: Seam,
 }
@@ -68,6 +70,7 @@ impl Player {
             theremin: Theremin::new(sample_rate),
             song,
             now: None,
+            end: i64::MAX,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
             seam: Seam::default(),
         }
@@ -164,7 +167,7 @@ impl Player {
     fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
         let ticks_per_block = self.ticks_per_block();
         let next = now + ticks_per_block;
-        let ticks = now.ceil() as i64..next.ceil() as i64;
+        let ticks = now.ceil() as i64..self.end.min(next.ceil() as i64);
         self.now = Some(next);
         for tick in ticks.clone() {
             self.begin(tick, ticks_per_block, heard);
@@ -221,9 +224,14 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
         player.render(&mut mix, &mut |_| {});
         sound.extend(mix.map(|x| finish(rack.after(x, 0.0, &wanted))));
     };
+    player.end = end;
     player.run(false);
-    while player.now.is_some_and(|now| now.ceil() < end as f64) {
+    // To the nearest block, so that the file goes round in time.
+    let last = end as f64 - player.ticks_per_block() / 2.0;
+    let mut loops = 0;
+    while player.now.is_some_and(|now| now < last) {
         block(&mut player, &mut rack);
+        loops += BLOCK;
     }
     player.stop();
     let has_effects = song.effects.is_on();
@@ -243,16 +251,16 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
         return sound;
     }
     if is_over(&player, &rack) {
-        without_silent_end(sound)
+        without_silent_end(sound, loops)
     } else {
         faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize)
     }
 }
 
-/// Without the wait for an echo that did not come.
-fn without_silent_end(mut sound: Vec<f32>) -> Vec<f32> {
+/// Without the wait for an echo that did not come. The loops themselves stay whole.
+fn without_silent_end(mut sound: Vec<f32>, loops: usize) -> Vec<f32> {
     let last = sound.iter().rposition(|x| x.abs() > SILENT);
-    sound.truncate(last.map_or(0, |last| last + 1));
+    sound.truncate(last.map_or(loops, |last| loops.max(last + 1)));
     sound
 }
 
@@ -261,4 +269,81 @@ fn faded_out(mut sound: Vec<f32>, frames: usize) -> Vec<f32> {
         *x *= left as f32 / frames as f32;
     }
     sound
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 48_000;
+    /// At 120 beats a minute.
+    const BLOCKS_IN_A_BEAT: usize = RATE as usize / 2 / BLOCK;
+
+    fn player(tempo: f32) -> Player {
+        let song = Song {
+            tempo,
+            bars: 1,
+            ..Song::default()
+        };
+        Player::new(RATE, Arc::new(song))
+    }
+
+    fn pass(player: &mut Player, blocks: usize) -> Vec<Beat> {
+        (0..blocks)
+            .filter_map(|_| player.render(&mut [0.0; BLOCK], &mut |_| {}))
+            .collect()
+    }
+
+    fn is_at(player: &Player, beat: f64) {
+        let clock = player.clock();
+        let now = clock.beat.expect("it runs");
+        assert!((now - beat).abs() < 1e-6, "{now} and not {beat}");
+        let (ticks, ticks_per_block) = player.ticks();
+        assert!((ticks.expect("it runs") - beat * 960.0).abs() < 1e-3);
+        assert!((ticks_per_block - clock.beats_per_block * 960.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_clock_counts_beats_from_the_first_loop_on() {
+        let mut player = player(120.0);
+        assert_eq!(player.clock().beat, None);
+        assert_eq!(player.position(), None);
+        player.run(true);
+        is_at(&player, -4.0);
+        assert_eq!(player.position(), Some(-BAR));
+        pass(&mut player, BLOCKS_IN_A_BEAT);
+        is_at(&player, -3.0);
+        pass(&mut player, BLOCKS_IN_A_BEAT * 8);
+        is_at(&player, 5.0);
+        player.stop();
+        assert_eq!(player.clock().beat, None);
+        assert_eq!(player.ticks().0, None);
+    }
+
+    #[test]
+    fn another_tempo_changes_the_speed_and_not_the_place() {
+        let mut player = player(120.0);
+        player.run(false);
+        pass(&mut player, BLOCKS_IN_A_BEAT);
+        player.set_song(Arc::new(Song {
+            tempo: 60.0,
+            ..Song::default()
+        }));
+        is_at(&player, 1.0);
+        pass(&mut player, BLOCKS_IN_A_BEAT);
+        is_at(&player, 1.5);
+        player.stop();
+        // What moves by itself keeps the tempo of a song that stands still.
+        let beats = player.clock().beats_per_block * BLOCKS_IN_A_BEAT as f64;
+        assert!((beats - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_first_beat_of_every_bar_is_another_one() {
+        use Beat::{First, Other};
+        let mut player = player(120.0);
+        player.run(true);
+        let beats = pass(&mut player, BLOCKS_IN_A_BEAT * 12 - 1);
+        assert_eq!(beats, [First, Other, Other, Other].repeat(3));
+    }
 }
