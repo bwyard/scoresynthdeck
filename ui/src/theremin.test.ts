@@ -42,7 +42,7 @@ describe('the theremin', () => {
     const { deck, session, at } = await open();
     expect(session.dials).toEqual([]);
     session.turnTo(4, 1);
-    session.turnBy(0, 1);
+    deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
     expect(deck.play).not.toHaveBeenCalled();
     await at('pointerdown', 100, 50);
     session.commands.back();
