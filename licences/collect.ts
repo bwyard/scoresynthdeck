@@ -12,7 +12,8 @@ const LIST = 'packages.json';
 const LINE = '='.repeat(64);
 const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
-The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments.
+The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments,
+and from Score (github.com/bwyard/score-studio, Apache License 2.0).
 The settings of some of them were worked out from BeepBox by John Nesky.
 Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 `;

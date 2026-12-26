@@ -19,6 +19,7 @@ pub(crate) enum List {
     /// The 32 sounds of one bank of the six-operator FM.
     Presets(usize),
     Speech,
+    Words(&'static [&'static str]),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -171,6 +172,7 @@ impl Dial {
             Some(List::Chords) => even(CHORDS.iter().map(|name| (*name).to_owned())),
             Some(List::Presets(bank)) => presets(bank),
             Some(List::Speech) => speech(),
+            Some(List::Words(words)) => even(words.iter().map(|word| (*word).to_owned())),
         }
     }
 }

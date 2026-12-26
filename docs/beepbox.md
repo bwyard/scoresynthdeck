@@ -19,7 +19,7 @@ only its settings.
 ## Ready-made sounds
 For the 82 sounds that are not FM, noise or a drumset it was worked out what the settings mean: the
 first 24 overtones (or 24 bands for a spectrum) after the filters, for three notes, at 0.1, 0.45 and 0.95
-seconds. Our 24 synths were measured the same way over all their knobs, with the filter of Shape. The number is the
+seconds. The 24 synths made by Plaits were measured the same way over all their knobs, with the filter of Shape. The number is the
 mean difference, in which loud overtones count for more. Up to about 3 dB is near.
 
 | Here | From | Difference | What is not the same |

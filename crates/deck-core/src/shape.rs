@@ -136,7 +136,7 @@ impl Shape {
 }
 
 /// What is left of a fade of this length after a block.
-fn left(block_seconds: f32, fade_seconds: f32) -> f32 {
+pub(crate) fn left(block_seconds: f32, fade_seconds: f32) -> f32 {
     (-FADE * block_seconds / fade_seconds).exp()
 }
 
