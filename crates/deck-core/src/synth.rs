@@ -80,7 +80,7 @@ pub fn first_parts() -> [Part; PARTS] {
         volume: FIRST_VOLUME,
     };
     [
-        part(0, 60, None),
+        part(1, 60, None),
         part(21, 33, None),
         part(21, 28, Some([0.7, 0.7, 0.8, 0.5])),
         part(22, 48, None),
@@ -165,8 +165,6 @@ struct Slot {
     started: u64,
     age: u32,
     quiet: u32,
-    /// Only for the game chip, which does not end by itself.
-    fade: f32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
 }
@@ -186,7 +184,6 @@ impl Slot {
             started: 0,
             age: 0,
             quiet: 0,
-            fade: 1.0,
             volume: None,
         }
     }
@@ -203,14 +200,12 @@ impl Slot {
         self.started = started;
         self.age = 0;
         self.quiet = 0;
-        self.fade = 1.0;
         self.volume = None;
     }
 
     /// The next block, as this part sounds now.
     fn render(&mut self, part: Part, sound: &Sound, pace: Pace) -> [f32; BLOCK] {
         self.count_down();
-        let is_game_chip = sound.engine == GAME_CHIP;
         let modulations = self.modulations(sound);
         self.restart = false;
         let mut out = [0.0; BLOCK];
@@ -221,16 +216,12 @@ impl Slot {
             &mut out,
             &mut aux,
         );
-        if is_game_chip && !self.held {
-            self.fade *= 0.99;
-        }
-        let faded = out.map(|x| x * self.fade);
-        self.listen(&faded, pace);
+        self.listen(&out, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
         let volume = now / FIRST_VOLUME;
-        faded.map(|x| if x.is_finite() { x * volume } else { 0.0 })
+        out.map(|x| if x.is_finite() { x * volume } else { 0.0 })
     }
 
     fn count_down(&mut self) {
@@ -244,9 +235,8 @@ impl Slot {
         Modulations {
             trigger: f32::from(u8::from(on)),
             level: if is_loud { self.press.velocity } else { 0.0 },
-            trigger_patched: true,
-            // Keeps the game chip from adding an envelope of its own. It gets `fade` instead.
-            timbre_patched: sound.engine == GAME_CHIP,
+            // With a trigger the game chip plays the next note of a chord, and not the key.
+            trigger_patched: sound.engine != GAME_CHIP,
             level_patched: true,
             ..Modulations::default()
         }
