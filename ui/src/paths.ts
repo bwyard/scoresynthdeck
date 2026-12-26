@@ -2,7 +2,7 @@ import { partName } from './parts';
 import { FIND } from './ready';
 import type { Session } from './session.svelte';
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const pathThrough = (session: Session, middle: string) => [
   capital(partName(session.selected)),
   middle,

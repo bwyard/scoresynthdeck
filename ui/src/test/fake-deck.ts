@@ -84,6 +84,7 @@ const changed = (song: Song, change: Change): Song => {
 export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
   let listeners: Listeners | undefined;
+  let keysPart = PIANO;
   const tell = <Name extends keyof News>(name: Name, news: News[Name]) => {
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
@@ -112,10 +113,14 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {
-      tell('live', event);
-      if (event.kind === 'noteOn' && event.part === PIANO) tell('key', event.note);
+      const isKey = 'part' in event && event.part === PIANO;
+      const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
+      tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
+      if (event.kind === 'noteOn' && isKey) tell('key', event.note);
     }),
-    padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
+    keysPlay: vi.fn((part: number) => {
+      keysPart = part;
+    }),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
     draw: vi.fn<Deck['draw']>((stroke) =>

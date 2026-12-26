@@ -15,18 +15,22 @@
 
   import Button from '../../sparks/Button.svelte';
 
-  type Props = { session: Session };
-  const { session }: Props = $props();
+  type Props = {
+    session: Session;
+    /** Another page for the beat, where there is room for more. */
+    beat?: typeof DeckBeat;
+  };
+  const { session, beat = DeckBeat }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
-  const VIEWS: readonly View[] = [
+  const VIEWS: readonly View[] = $derived([
     { side: 'pads', command: 'back', content: DeckMain },
-    { side: 'beat', command: 'beat', content: DeckBeat },
+    { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
     { side: 'settings', command: 'settings', content: ButtonSettings },
     { side: 'help', command: 'help', content: DeckHelp },
-  ];
+  ]);
   /** The theremin is opened on Main and easier playing in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = { theremin: DeckTheremin, easy: DeckEasy };
   const Content = $derived(

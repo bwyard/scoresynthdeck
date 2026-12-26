@@ -1,9 +1,10 @@
+use crate::easy::NOTES;
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
 use crate::song::Song;
-use crate::synth::{BLOCK, Event, KEYS, Synth};
+use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
 use crate::theremin::Theremin;
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
@@ -21,6 +22,13 @@ const MOST_HEARD: usize = 256;
 #[derive(Clone, Debug)]
 pub enum Order {
     Play(Event),
+    /// A pad was hit. It plays its own note. Without any velocity it is let go.
+    Hit {
+        part: u8,
+        velocity: f32,
+    },
+    /// Which part the piano keys play from now on. Keys that are down stay with the part they began.
+    KeysPlay(u8),
     /// The song was changed. It keeps playing.
     Song(Arc<Song>),
     /// Another song, with its own sounds.
@@ -143,11 +151,53 @@ impl Helper for Alone {
     }
 }
 
+/// Which part the piano keys play.
+#[derive(Debug)]
+struct Keys {
+    part: u8,
+    /// The pad that sounds because of each key. A key that plays the piano has none.
+    held: [Option<u8>; NOTES as usize],
+}
+
+impl Default for Keys {
+    fn default() -> Self {
+        Self {
+            part: KEYS,
+            held: [None; NOTES as usize],
+        }
+    }
+}
+
+impl Keys {
+    fn play(&mut self, part: u8) {
+        if usize::from(part) < PARTS {
+            self.part = part;
+        }
+    }
+
+    /// The pad that a key plays now, unless it plays the piano.
+    fn press(&mut self, note: u8) -> Option<u8> {
+        let held = self.held.get_mut(usize::from(note))?;
+        *held = Some(self.part).filter(|part| *part != KEYS);
+        *held
+    }
+
+    /// The pad that a key was playing.
+    fn lift(&mut self, note: u8) -> Option<u8> {
+        self.held.get_mut(usize::from(note)).and_then(Option::take)
+    }
+
+    fn let_all_go(&mut self) {
+        self.held = [None; NOTES as usize];
+    }
+}
+
 /// The whole instrument. The song has voices of its own, so somebody can play along to it.
 #[derive(Debug)]
 pub struct Deck<H> {
     live: Synth,
     hands: Hands,
+    keys: Keys,
     block_seconds: f32,
     theremin: Theremin,
     /// Away only while the helper has it.
@@ -169,6 +219,7 @@ impl<H: Helper> Deck<H> {
         Self {
             live: Synth::new(sample_rate, song.first()),
             hands: Hands::new(song.easy),
+            keys: Keys::default(),
             block_seconds: BLOCK as f32 / sample_rate as f32,
             theremin: Theremin::new(sample_rate),
             song: Some(Box::new(SongHalf {
@@ -227,17 +278,45 @@ impl<H: Helper> Deck<H> {
         };
         let at = player.position();
         let live = &mut self.live;
+        let own_note = match order {
+            Order::Hit { part, .. } => live.note_of(part),
+            _ => None,
+        };
         let mut tell = |event| {
             live.apply(event);
             heard(Heard::Live { at, event });
         };
         match order {
+            Order::Hit { part, velocity } => {
+                if let Some(note) = own_note {
+                    tell(if velocity > 0.0 {
+                        Event::NoteOn {
+                            part,
+                            note,
+                            velocity,
+                        }
+                    } else {
+                        Event::NoteOff { part, note }
+                    });
+                }
+            }
+            Order::KeysPlay(part) => self.keys.play(part),
             Order::Play(Event::NoteOn {
                 part: KEYS,
                 note,
                 velocity,
             }) if velocity > 0.0 => {
-                self.hands.press(note, velocity, &mut tell);
+                if let Some(part) = self.keys.lift(note) {
+                    tell(Event::NoteOff { part, note });
+                }
+                match self.keys.press(note) {
+                    Some(part) => tell(Event::NoteOn {
+                        part,
+                        note,
+                        velocity,
+                    }),
+                    None => self.hands.press(note, velocity, &mut tell),
+                }
                 heard(Heard::Key { note });
             }
             Order::Play(
@@ -245,7 +324,10 @@ impl<H: Helper> Deck<H> {
                     part: KEYS, note, ..
                 }
                 | Event::NoteOff { part: KEYS, note },
-            ) => self.hands.lift(note, &mut tell),
+            ) => match self.keys.lift(note) {
+                Some(part) => tell(Event::NoteOff { part, note }),
+                None => self.hands.lift(note, &mut tell),
+            },
             Order::Play(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
@@ -253,6 +335,7 @@ impl<H: Helper> Deck<H> {
                     }
                     Event::AllOff => {
                         self.hands.let_all_go(&mut tell);
+                        self.keys.let_all_go();
                         self.theremin.let_go();
                     }
                     _ => {}
@@ -268,6 +351,7 @@ impl<H: Helper> Deck<H> {
             }
             Order::Open(song) => {
                 self.hands.let_all_go(&mut tell);
+                self.keys.let_all_go();
                 self.hands.set(song.easy, &mut tell);
                 player.stop();
                 self.live.apply(Event::AllOff);

@@ -23,7 +23,7 @@ import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createLights } from './lights.svelte';
-import { inRange, movedBy } from './notes';
+import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
@@ -69,12 +69,13 @@ export const createSession = (deck: Deck, store: Store) => {
   let front = $state<Front | undefined>();
   let selected = $state(PIANO);
   let lowest = $state(48);
-  /** What a step on the piano plays: the last key that was pressed. */
-  let pianoNote = $state(MIDDLE_C);
+  /** The last note that was heard of a part. That is what goes on a step of the beat. */
+  let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
   let message = $state(BEGIN);
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
+  let isOneSound = $state(false);
   let steering: ((arrow: Arrow) => void) | undefined;
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
@@ -110,6 +111,14 @@ export const createSession = (deck: Deck, store: Store) => {
     const called = calledFor(at);
     return called && nameAt(shelf, called);
   };
+  /** What tells a pad from every other one: with its note when another pad has the same name. */
+  const padName = (at: number) => {
+    const name = nameFor(at) ?? '';
+    const isTwin = parts.some(
+      (_, other) => other !== PIANO && other !== at && nameFor(other) === name,
+    );
+    return at !== PIANO && isTwin ? `${name} ${noteName(parts[at]?.note ?? MIDDLE_C)}` : name;
+  };
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
 
@@ -119,29 +128,47 @@ export const createSession = (deck: Deck, store: Store) => {
   const tape = createTape(deck, say);
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
-  const fingers = createFingers(deck.play);
+  const fingers = createFingers((event) => {
+    // A note never goes to the part the keys played before.
+    tellKeys();
+    deck.play(event);
+  });
   const buttons = createButtons(store);
   const coach = createCoach();
 
-  const ownNote = () => (selected === PIANO ? pianoNote : (part?.note ?? MIDDLE_C));
-  const toggleStep = (step: number) => {
-    const isFilled = stepOf(tape.song, selected, step) !== null;
-    return tape.edit({ kind: 'step', part: selected, step, note: isFilled ? null : ownNote() });
+  /** While the beat is open, the piano keys play the sound that is chosen there. */
+  const keysPart = $derived(side === 'beat' ? selected : PIANO);
+  let toldKeys = PIANO;
+  const tellKeys = () => {
+    if (keysPart === toldKeys) return;
+    toldKeys = keysPart;
+    deck.keysPlay(keysPart);
+  };
+  const noteFor = (at: number) => heardNotes[at] ?? parts[at]?.note ?? MIDDLE_C;
+  const hear = (at: number, note: number) => {
+    heardNotes = { ...heardNotes, [at]: note };
+  };
+  /** Puts a sound on a step of the beat, or takes it away. The knobs are for that sound then. */
+  const toggleStep = (step: number, of = selected) => {
+    selected = of;
+    const isFilled = stepOf(tape.song, of, step) !== null;
+    return tape.edit({ kind: 'step', part: of, step, note: isFilled ? null : noteFor(of) });
   };
   const hitPad = (by: string, pad: number) => {
-    if (side === 'beat') {
-      void toggleStep(pad - 1);
-      return;
-    }
     const note = parts[pad]?.note;
     if (note !== undefined) fingers.press(by, pad, note);
+  };
+  /** Picks a row of the beat, and lets it be heard with what the next step gets. */
+  const hitRow = (by: string, row: number) => {
+    selected = row;
+    fingers.press(by, row, noteFor(row));
   };
   const hitKey = (by: string, note: number) => {
     fingers.press(by, PIANO, note);
   };
 
   const preview = () => {
-    fingers.press('preview', selected, ownNote());
+    fingers.press('preview', selected, noteFor(selected));
     clearTimeout(previewEnd);
     previewEnd = setTimeout(() => {
       fingers.letGo('preview');
@@ -187,8 +214,9 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const beat = createBeat({
     selected: () => selected,
-    song: () => tape.song,
-    name: nameFor,
+    parts: () => parts.length,
+    name: padName,
+    browsing,
     choose: (next) => {
       fingers.letGo('preview');
       selected = next;
@@ -250,8 +278,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const turnTheScreenTo = (next: Side) => {
     side = next;
-    deck.padsMakeBeat(next === 'beat');
-    if (next === 'beat') selected = beat.start();
+    if (next === 'beat') browsing.goHome();
   };
   const show = async (next: Side) => {
     turnTheScreenTo(side === next ? 'pads' : next);
@@ -270,7 +297,11 @@ export const createSession = (deck: Deck, store: Store) => {
   const take = (all: Everything) => {
     ({ sounds, groups, parts } = all);
     front = all.device ? 'deck' : 'computer';
-    picked = {};
+    // Such a sound keeps its name when a knob is turned.
+    heardNotes = { [PIANO]: MIDDLE_C };
+    picked = Object.fromEntries(
+      parts.flatMap((settings, at) => (isAsMade(at) ? [[at, placeOf(shelf, settings)]] : [])),
+    );
     tape.show(all.song);
   };
 
@@ -315,19 +346,19 @@ export const createSession = (deck: Deck, store: Store) => {
   const follow = (event: DeckEvent) => {
     lights.follow(event);
     // The keys say so themselves. An arpeggio goes on while somebody hits a pad.
-    if (event.kind === 'noteOn' && event.part !== PIANO && side !== 'beat') selected = event.part;
+    if (event.kind !== 'noteOn' || event.part === PIANO) return;
+    selected = event.part;
+    hear(event.part, event.note);
   };
   const followKey = (note: number) => {
-    pianoNote = note;
-    // Playing along on the piano does not take the beat away from its pad.
+    // In the beat the keys play the chosen sound. On the other pages they are the piano.
     if (side !== 'beat') selected = PIANO;
+    if (selected === PIANO) hear(PIANO, note);
   };
   const touched = (control: Control) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressButton(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
-    // The deck plays its pads itself. A hit can arrive just after the beat was closed.
-    if (control.kind === 'pad' && side === 'beat') void toggleStep(control.pad - 1);
   };
 
   const listeners: Listeners = {
@@ -406,6 +437,27 @@ export const createSession = (deck: Deck, store: Store) => {
       return [isTurned, isShaped, isMoving].some(Boolean);
     },
     nameFor,
+    padName,
+    /** Whose beats can be made. */
+    get beatParts() {
+      return parts.map((_, at) => at);
+    },
+    /** The part the piano keys play now. */
+    get keysPart() {
+      return keysPart;
+    },
+    /** The note the next step gets, when it is not simply the one of the pad. */
+    get stepNote() {
+      const note = noteFor(selected);
+      return selected !== PIANO && note === part?.note ? undefined : note;
+    },
+    /** Whether the beat shows one sound, or all of them where there is room. */
+    get isOneSound() {
+      return isOneSound;
+    },
+    showOneSound: (next: boolean) => {
+      isOneSound = next;
+    },
     /** The names of the sounds that Previous and Next go to. */
     get beside() {
       return place && [-1, 1].map((by) => nameAt(shelf, further(shelf, place, by)));
@@ -445,6 +497,7 @@ export const createSession = (deck: Deck, store: Store) => {
       };
     },
     hitPad,
+    hitRow,
     hitKey,
     /** Moves a finger that already plays the piano to another key. */
     slide: (by: string, note: number) => {
@@ -472,7 +525,9 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Begins to follow the deck, until the function it gives back is called. */
     start: () => {
       const end = deck.follow(listeners);
-      deck.padsMakeBeat(false);
+      const stopTelling = $effect.root(() => {
+        $effect(tellKeys);
+      });
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);
@@ -484,6 +539,7 @@ export const createSession = (deck: Deck, store: Store) => {
       const timer = setInterval(() => void look(), LOOK_EVERY);
       return () => {
         clearInterval(timer);
+        stopTelling();
         end();
       };
     },

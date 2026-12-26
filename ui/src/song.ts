@@ -40,6 +40,10 @@ export const savedAt = (name: string) =>
     timeStyle: 'medium',
   });
 
+/** Whether a part plays other notes than its own in the beat. Then every step says which one. */
+export const isTune = (steps: readonly (number | null)[], own: number | undefined) =>
+  steps.some((note) => note !== null && note !== own);
+
 /** How much of the beat a part plays, in words. Nothing when it plays none of it. */
 export const stepsText = (steps: readonly (number | null)[]) => {
   const count = steps.filter((note) => note !== null).length;

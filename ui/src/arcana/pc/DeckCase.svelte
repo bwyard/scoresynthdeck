@@ -4,7 +4,6 @@
   import type { DeckSize } from '../../device/decks';
   import { type Area, PICTURE } from '../../device/measurements';
   import { isBlack } from '../../notes';
-  import { PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
   import Knob from '../../sparks/Knob.svelte';
   import { ARROWS } from '../../steer';
@@ -74,7 +73,7 @@
       type="button"
       style={place(pad)}
       aria-label={pad.name}
-      class={{ lit: session.lights.isLit(at + 1, session.parts[at + 1]?.note ?? 0) }}
+      class={{ lit: session.lights.isPlaying(at + 1) }}
       onpointerdown={(event) => {
         session.hitPad(finger(event), at + 1);
       }}>{at + 1}</button
@@ -100,7 +99,10 @@
       type="button"
       style={place(key)}
       aria-label={key.name}
-      class={[isBlack(note) ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
+      class={[
+        isBlack(note) ? 'black' : 'white',
+        { lit: session.lights.isLit(session.keysPart, note) },
+      ]}
       onpointerdown={(event) => {
         event.currentTarget.releasePointerCapture(event.pointerId);
         session.hitKey(finger(event), note);

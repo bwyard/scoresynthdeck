@@ -8,7 +8,6 @@ use crate::files;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, Order, Point};
-use std::sync::atomic::Ordering;
 use tauri::State;
 
 type Answer<T> = Result<T, String>;
@@ -39,10 +38,10 @@ pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
 }
 
-/// Says whether the pads make the beat from now on, or play.
+/// Says which part the piano keys play from now on.
 #[tauri::command]
-pub fn pads_make_beat(app: State<App>, on: bool) {
-    app.wires.pads_make_beat.store(on, Ordering::Relaxed);
+pub fn keys_play(app: State<App>, part: u8) {
+    app.wires.order(Order::KeysPlay(part));
 }
 
 #[tauri::command]

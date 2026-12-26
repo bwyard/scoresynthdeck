@@ -1,7 +1,7 @@
 <script lang="ts">
   import { letter } from '../../keyboard';
   import { noteName, pianoKeys, shortName } from '../../notes';
-  import { PIANO } from '../../parts';
+  import { colourOf } from '../../parts';
   import type { Session } from '../../session.svelte';
 
   type Props = { session: Session };
@@ -17,11 +17,16 @@
   <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
     >−<small>Lower</small><kbd>Z</kbd></button
   >
-  <div class="piano" style:--whites={whites}>
+  <!-- In the beat the keys play the chosen row, and light up in its colour. -->
+  <div
+    class="piano"
+    style:--whites={whites}
+    style:--lit={session.side === 'beat' ? colourOf(session.keysPart) : undefined}
+  >
     {#each keys as { note, isBlack, whitesBefore } (note)}
       <button
         type="button"
-        class={[isBlack ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
+        class={[isBlack ? 'black' : 'white', { lit: session.lights.isLit(session.keysPart, note) }]}
         style:--at={whitesBefore}
         aria-label="Note {note}"
         tabindex="-1"
@@ -86,7 +91,7 @@
     background: #1a181e;
   }
   .piano .lit {
-    background: var(--accent);
+    background: var(--lit, var(--accent));
     color: var(--on-accent);
   }
 </style>

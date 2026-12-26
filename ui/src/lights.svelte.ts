@@ -25,6 +25,8 @@ export const createLights = () => {
 
   return {
     isLit: (part: number, note: number) => [...live, ...loop].some(isSame({ part, note })),
+    /** Whether a part plays anything at all. */
+    isPlaying: (part: number) => [...live, ...loop].some((light) => light.part === part),
     /** The notes a part plays now, from low to high. */
     held: (part: number) => notesOf(live, part),
     /** The notes the loop played on a part a moment ago. */

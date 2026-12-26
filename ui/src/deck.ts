@@ -57,9 +57,9 @@ export const deck = {
   play: (event: DeckEvent) => {
     send('play', { event });
   },
-  /** Whether the pads make the beat from now on, or play. */
-  padsMakeBeat: (on: boolean) => {
-    send('pads_make_beat', { on });
+  /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
+  keysPlay: (part: number) => {
+    send('keys_play', { part });
   },
   click: (on: boolean) => {
     send('click', { on });

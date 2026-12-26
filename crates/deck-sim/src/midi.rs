@@ -3,7 +3,6 @@ use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
 use std::collections::HashMap;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
@@ -40,14 +39,18 @@ pub fn event(message: &[u8]) -> Option<Event> {
     }
 }
 
-/// Plays a note, or passes on what else was touched. Letting go of a pad always reaches the sound, so
-/// that a pad that was held when the beat was opened does not go on.
+/// Plays a note, or passes on what else was touched.
 fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
     let touched = match event(message) {
-        Some(Event::NoteOn { part, .. })
-            if part != KEYS && wires.pads_make_beat.load(Ordering::Relaxed) =>
-        {
-            Some(Touched::Pad { pad: part })
+        // Every controller has its own notes for its pads. What they play is up to the pad.
+        Some(Event::NoteOn { part, velocity, .. }) if part != KEYS => {
+            wires.order(Order::Hit { part, velocity });
+            None
+        }
+        Some(Event::NoteOff { part, .. }) if part != KEYS => {
+            let velocity = 0.0;
+            wires.order(Order::Hit { part, velocity });
+            None
         }
         Some(event) => {
             wires.order(Order::Play(event));
@@ -136,22 +139,20 @@ mod tests {
     }
 
     #[test]
-    fn pads_that_make_the_beat_are_silent_and_the_keys_still_play() {
+    fn pads_are_hit_and_keys_play_and_neither_is_a_control() {
         let wires = Wires::new();
-        let pad_three = [0x99, FIRST_PAD + 2, 100];
-        hear(&wires, &pad_three, true);
-        assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
-        assert_eq!(wires.controls.pop(), None);
-
-        wires.pads_make_beat.store(true, Ordering::Relaxed);
-        hear(&wires, &pad_three, true);
-        assert!(wires.orders.is_empty());
-        assert_eq!(wires.controls.pop(), Some(Touched::Pad { pad: 3 }));
-
-        for still_played in [[0x89, FIRST_PAD + 2, 0], [0x90, 60, 100]] {
-            hear(&wires, &still_played, true);
-            assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
+        for (message, is_down) in [
+            ([0x99, FIRST_PAD + 2, 127], true),
+            ([0x89, FIRST_PAD + 2, 64], false),
+        ] {
+            hear(&wires, &message, true);
+            let hit = wires.orders.pop();
+            assert!(
+                matches!(hit, Some(Order::Hit { part: 3, velocity }) if (velocity > 0.0) == is_down)
+            );
         }
+        hear(&wires, &[0x90, 60, 100], true);
+        assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
         assert_eq!(wires.controls.pop(), None);
     }
 

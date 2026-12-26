@@ -67,12 +67,12 @@ describe('choosing a sound', () => {
 
   it('says which pad it is for, and where the sound comes from', async () => {
     const { user } = await open();
-    await user.click(button('Pad 3, Kick'));
+    await user.click(button('Pad 3, Kick B1'));
     await user.click(button('Sounds'));
     await user.click(button('Drums'));
     await user.click(button('Big kick'));
     expect(where()).toBe('Pad 3 › Drums › Big kick');
-    await user.click(button('Pad 5, Kick'));
+    await user.click(button('Pad 5, Kick C#2'));
     expect(where()).toMatch(/^Pad 5 › /);
   });
 
@@ -147,7 +147,7 @@ describe('choosing a sound', () => {
 
   it('begins in the group of the pad that was hit', async () => {
     const { user } = await open();
-    await user.click(button('Pad 1, Kick'));
+    await user.click(button('Pad 1, Kick A1'));
     await user.click(button('Sounds'));
     expect(button('Big kick')).toBeVisible();
     await user.click(button('Make your own'));

@@ -29,7 +29,7 @@ describe('a sound that moves by itself', () => {
   it('leaves the knobs of the other pages alone', async () => {
     const { session, names } = await open(true);
     await session.show('beat');
-    expect(names()[0]).toBe('Pad');
+    expect(names()[0]).toBe('Row');
   });
 
   it('works with the slider and the lists of the computer', async () => {

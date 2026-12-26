@@ -16,10 +16,12 @@
   const isDeck = $derived(!onback);
 
   const guides = $derived(isDeck ? DECK_GUIDES : GUIDES);
-  const pages = $derived([
-    ...guides.map(({ title }) => title),
-    'The 24 synths',
-    ...(isDeck ? [] : ['Keys on your keyboard']),
+  const HEADINGS = { how: 'Step by step', tip: 'Tips', more: 'Good to know' } as const;
+  type Page = { title: string; kind: keyof typeof HEADINGS };
+  const pages: readonly Page[] = $derived([
+    ...guides.map(({ title, kind }): Page => ({ title, kind: kind ?? 'how' })),
+    { title: 'The 24 synths', kind: 'more' },
+    ...(isDeck ? [] : ([{ title: 'Keys on your keyboard', kind: 'more' }] as const)),
   ]);
   let page = $state(0);
   const guide = $derived(guides[page]);
@@ -35,7 +37,8 @@
 <svelte:element this={isDeck ? 'div' : 'main'} class={isDeck ? 'narrow' : 'whole'}>
   <nav aria-label="Help">
     <Scroll>
-      {#each pages as title, at (title)}
+      {#each pages as { title, kind }, at (title)}
+        {#if kind !== pages[at - 1]?.kind}<h2>{HEADINGS[kind]}</h2>{/if}
         <Button
           isOn={page === at}
           aria-current={page === at ? 'page' : undefined}
@@ -49,7 +52,7 @@
   <!-- The arrows move a text that is longer than its place. -->
   <article data-reads>
     {#if !isDeck}<header>
-        <h1>{pages[page]}</h1>
+        <h1>{pages[page]?.title}</h1>
         {#if guide && !guide.isReading && !isDeck}
           <Button
             isOn
@@ -109,6 +112,13 @@
   nav {
     display: grid;
     min-height: 0;
+  }
+  h2 {
+    margin-top: 0.4rem;
+    color: var(--accent);
+  }
+  h2:first-child {
+    margin-top: 0;
   }
   article {
     min-height: 0;
