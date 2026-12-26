@@ -3,16 +3,18 @@ use crate::shown::Touched;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
-use deck_core::{Deck, Heard, Order, Song};
+use deck_core::{Deck, Heard, Helper, Order, Song};
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const WAITING: usize = 1_024;
 const MOMENTS: usize = 64;
 /// One in this many frames goes to the picture of the sound on the screen.
 const DRAW_EVERY: usize = 16;
+/// The most frames that are made at once.
+const PIECE: usize = 4_096;
 const STOPPED: i64 = i64::MIN;
 
 /// Where the song is at a moment that somebody hears.
@@ -79,48 +81,166 @@ pub fn start(wires: &Arc<Wires>, song: Arc<Song>) -> Result<Stream, Box<dyn Erro
     Ok(stream)
 }
 
+/// Makes the sound for as many speakers as there are.
+struct Speakers<H> {
+    deck: Deck<H>,
+    sound: Vec<f32>,
+    channels: usize,
+}
+
+impl<H: Helper> Speakers<H> {
+    fn new(deck: Deck<H>, channels: u16) -> Self {
+        Self {
+            deck,
+            sound: vec![0.0; PIECE],
+            channels: usize::from(channels).max(1),
+        }
+    }
+
+    /// Writes the next frames. They are heard `late` after `now`.
+    fn fill<T: SizedSample + FromSample<f32>>(
+        &mut self,
+        output: &mut [T],
+        wires: &Wires,
+        (now, late): (Instant, Duration),
+    ) {
+        let (deck, channels) = (&mut self.deck, self.channels);
+        if let Some(tick) = deck.position() {
+            let heard = now + late;
+            wires.moments.force_push(Moment { heard, tick });
+        }
+        for part in output.chunks_mut(PIECE * channels) {
+            let Some(sound) = self.sound.get_mut(..part.len() / channels) else {
+                continue;
+            };
+            deck.fill(
+                sound,
+                1,
+                || wires.orders.pop(),
+                |what| {
+                    wires.heard.force_push(what);
+                },
+            );
+            for (frame, x) in part.chunks_mut(channels).zip(sound.iter()) {
+                frame.fill(T::from_sample(*x));
+            }
+            for x in sound.iter().step_by(DRAW_EVERY) {
+                wires.drawing.force_push(*x);
+            }
+        }
+        wires
+            .position
+            .store(deck.position().unwrap_or(STOPPED), Ordering::Relaxed);
+    }
+}
+
 fn open<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: StreamConfig,
     wires: Arc<Wires>,
     song: Arc<Song>,
 ) -> Result<Stream, cpal::Error> {
-    let channels = usize::from(config.channels).max(1);
-    let mut deck = Deck::new(config.sample_rate, song, SecondCore::start());
-    let mut sound = vec![0.0_f32; 4_096];
+    let deck = Deck::new(config.sample_rate, song, SecondCore::start());
+    let mut speakers = Speakers::new(deck, config.channels);
     device.build_output_stream(
         config,
         move |output: &mut [T], info: &cpal::OutputCallbackInfo| {
-            if let Some(tick) = deck.position() {
-                let times = info.timestamp();
-                let heard = Instant::now() + times.playback.duration_since(times.callback);
-                wires.moments.force_push(Moment { heard, tick });
-            }
-            for part in output.chunks_mut(sound.len() * channels) {
-                let count = part.len() / channels;
-                let Some(sound) = sound.get_mut(..count) else {
-                    continue;
-                };
-                deck.fill(
-                    sound,
-                    1,
-                    || wires.orders.pop(),
-                    |what| {
-                        wires.heard.force_push(what);
-                    },
-                );
-                for (frame, x) in part.chunks_mut(channels).zip(sound.iter()) {
-                    frame.fill(T::from_sample(*x));
-                }
-                for x in sound.iter().step_by(DRAW_EVERY) {
-                    wires.drawing.force_push(*x);
-                }
-            }
-            wires
-                .position
-                .store(deck.position().unwrap_or(STOPPED), Ordering::Relaxed);
+            let times = info.timestamp();
+            let late = times.playback.duration_since(times.callback);
+            speakers.fill(output, &wires, (Instant::now(), late));
         },
         |error| eprintln!("sound: {error}"),
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use deck_core::{Alone, Event, KEYS};
+
+    const RATE: u32 = 48_000;
+    const LATE: Duration = Duration::from_millis(20);
+
+    fn speakers(channels: u16) -> Speakers<Alone> {
+        Speakers::new(Deck::new(RATE, Arc::default(), Alone::default()), channels)
+    }
+
+    fn press(wires: &Wires) {
+        wires.order(Order::Play(Event::NoteOn {
+            part: KEYS,
+            note: 60,
+            velocity: 1.0,
+        }));
+    }
+
+    /// What one speaker gives when somebody presses a key, for so many frames.
+    fn pressed(channels: u16, frames: usize) -> (Vec<f32>, Wires) {
+        let wires = Wires::new();
+        press(&wires);
+        let mut output = vec![9.0_f32; frames * usize::from(channels)];
+        speakers(channels).fill(&mut output, &wires, (Instant::now(), LATE));
+        for frame in output.chunks(usize::from(channels)) {
+            assert!(frame.iter().all(|x| *x == frame[0]));
+        }
+        let one = output.iter().step_by(usize::from(channels)).copied();
+        (one.collect(), wires)
+    }
+
+    #[test]
+    fn every_speaker_gets_the_same_sound_however_much_is_asked_for() {
+        let frames = PIECE * 2 + 100;
+        let (alone, _) = pressed(1, frames);
+        assert!(alone.iter().any(|x| x.abs() > 0.01));
+        assert!(alone.iter().all(|x| x.abs() <= 1.0));
+        let (of_six, _) = pressed(6, frames);
+        assert_eq!(alone, of_six);
+    }
+
+    #[test]
+    fn a_sound_card_that_wants_whole_numbers_gets_the_same_sound() {
+        let wires = Wires::new();
+        press(&wires);
+        let mut output = [0_i16; 2_000];
+        speakers(2).fill(&mut output, &wires, (Instant::now(), LATE));
+        let (wanted, _) = pressed(2, 1_000);
+        let wanted = wanted.into_iter().map(<i16 as cpal::Sample>::from_sample);
+        assert!(output.iter().step_by(2).copied().eq(wanted));
+    }
+
+    #[test]
+    fn the_picture_of_the_sound_is_a_part_of_it_and_the_window_hears_of_the_key() {
+        let (sound, wires) = pressed(2, 1_600);
+        let drawing: Vec<f32> = std::iter::from_fn(|| wires.drawing.pop()).collect();
+        let wanted: Vec<f32> = sound.into_iter().step_by(DRAW_EVERY).collect();
+        assert_eq!(drawing, wanted);
+        let mut heard = std::iter::from_fn(|| wires.heard.pop());
+        assert!(heard.any(|what| what == Heard::Key { note: 60 }));
+    }
+
+    #[test]
+    fn it_tells_where_the_song_is_and_when_that_is_heard() {
+        let wires = Wires::new();
+        let mut speakers = speakers(2);
+        let mut output = [0.0_f32; 9_600];
+        let now = Instant::now();
+        speakers.fill(&mut output, &wires, (now, LATE));
+        assert_eq!(wires.position(), None);
+        assert!(wires.moments.is_empty());
+
+        wires.order(Order::Run { count_in: false });
+        speakers.fill(&mut output, &wires, (now, LATE));
+        let position = wires.position().unwrap();
+        assert!(position > 0);
+
+        speakers.fill(&mut output, &wires, (now, LATE));
+        // It tells the place at the first of the new frames, not at the last.
+        let moment = wires.moments.pop().unwrap();
+        assert_eq!((moment.heard, moment.tick), (now + LATE, position));
+        assert!(wires.position().unwrap() > position);
+
+        wires.order(Order::Stop);
+        speakers.fill(&mut output, &wires, (now, LATE));
+        assert_eq!(wires.position(), None);
+    }
 }
