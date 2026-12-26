@@ -1,0 +1,21 @@
+# Roadmap
+
+The goal: make whole songs, with effects, on a handheld of your own. The app comes first, and then the same
+thing in a case.
+
+**One rule for all of it:** pads, keys, knobs and buttons stay where they are and keep their names. Everything
+new happens on the screen, because the real deck cannot change its buttons.
+
+| Step | What you can do when it is done | Waits for |
+|---|---|---|
+| 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites | |
+| 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | |
+| 3. Effects | Echo, reverb, chorus and dirt, also held down while playing | Score's echo and reverb |
+| 4. Whole songs | Make several parts, put them in order, set the volume of each layer, save the song and its layers | A choice of how to build a song |
+| 5. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios, knobs of a MIDI keyboard | |
+| 6. Your own sounds | Record or open any sound, play it on the keys and cut it up on the pads. Real recorded instruments | |
+| 7. More synths | Bowed, blown and struck sounds, an FM synth you build yourself, singing through a synth | Score |
+| 8. The real deck | The same app in a case, with a battery | Parts, and a test on a Pi 4 |
+
+Steps 2, 5 and 6 wait for nobody, so they can go first when 3 or 4 has to wait. Every effect and synth is
+measured on a Pi 4 before it goes in the real deck.
