@@ -5,7 +5,9 @@
 
 mod deck;
 mod dials;
+mod effects;
 mod fm;
+mod limiter;
 mod player;
 mod presets;
 mod shape;
@@ -17,6 +19,7 @@ mod theremin;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
+pub use effects::{EffectDial, Effects};
 pub use player::render;
 pub use presets::{GROUPS, Group, Preset, name_of};
 pub use shape::{Shape, ShapeDial};

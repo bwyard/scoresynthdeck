@@ -21,6 +21,7 @@ midir = "0.11"
 # The same copy of Prime as Score Studio. Cargo.lock names the commit.
 prime-osc = { git = "https://github.com/bwyard/prime", branch = "dev" }
 prime-signal = { git = "https://github.com/bwyard/prime", branch = "dev" }
+score-effects = { git = "https://github.com/bwyard/score-studio", rev = "453992d0c8543f250ba765c656136c6179919780" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 proptest = "1.12"

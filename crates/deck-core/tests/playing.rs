@@ -1,6 +1,6 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP,
-    ShapeDial, Song, Synth, Take, changed, first_parts, render,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Heard, KEYS, Layer, Note, Order, PADS,
+    SOUNDS, STEP, ShapeDial, Song, Synth, Take, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -425,6 +425,15 @@ mod anything {
         ]
     }
 
+    fn effects() -> impl Strategy<Value = EffectDial> {
+        prop_oneof![
+            Just(EffectDial::Echo),
+            Just(EffectDial::EchoTime),
+            Just(EffectDial::Reverb),
+            Just(EffectDial::Room),
+        ]
+    }
+
     fn events() -> impl Strategy<Value = Event> {
         let part = 0_u8..20;
         prop_oneof![
@@ -458,6 +467,8 @@ mod anything {
             (any::<u8>(), any::<u8>(), any::<Option<u8>>())
                 .prop_map(|(part, step, note)| Change::Step { part, step, note }),
             (0_usize..5, any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (effects(), any::<f32>()).prop_map(|(dial, value)| Change::Effect { dial, value }),
+            (effects(), 0.0..=1.0_f32).prop_map(|(dial, value)| Change::Effect { dial, value }),
             Just(Change::Clear),
         ]
     }
@@ -478,8 +489,10 @@ mod anything {
         #[test]
         fn whatever_is_played_never_goes_out_of_range(
             events in proptest::collection::vec(events(), 0..40),
+            changes in proptest::collection::vec(changes(), 0..10),
         ) {
-            let mut deck = Deck::new(RATE, Arc::default(), Alone::default());
+            let song = changes.into_iter().fold(Song::default(), Song::changed);
+            let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
             let (sound, _) = listen(&mut deck, events.into_iter().map(Order::Play).collect(), 9_600);
             prop_assert!(sound.iter().all(|x| x.abs() <= 1.0));
         }
