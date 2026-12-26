@@ -5,6 +5,7 @@ mod audio;
 mod commands;
 mod files;
 mod keeper;
+mod mic;
 mod midi;
 mod recorder;
 mod second_core;
@@ -45,6 +46,7 @@ fn main() -> tauri::Result<()> {
             commands::stop,
             commands::click,
             commands::record,
+            commands::microphone,
             commands::save,
             commands::songs,
             commands::open

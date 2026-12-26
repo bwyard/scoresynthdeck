@@ -11,6 +11,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   let step = $state<number | null>(null);
   /** How many layers there were when the recording began. */
   let layersBefore = $state<number | null>(null);
+  let listening = $state(false);
   let saved = $state.raw<readonly string[]>([]);
 
   const edit = async (change: Change) => {
@@ -34,7 +35,24 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     say('What you play goes round in the loop');
   };
 
+  const startListening = async () => {
+    if (layersBefore !== null) await finishRecording(layersBefore);
+    listening = true;
+    say('Opening the microphone');
+    try {
+      await deck.microphone(true);
+    } catch (problem) {
+      listening = false;
+      say(`No microphone: ${String(problem)}`);
+      return;
+    }
+    if (!playing) await deck.run(true);
+    playing = true;
+    say('It records one round of the loop. Use headphones');
+  };
+
   const stop = async () => {
+    if (listening) await deck.microphone(false);
     if (layersBefore !== null) await finishRecording(layersBefore);
     await deck.stop();
     playing = false;
@@ -58,6 +76,9 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     get recording() {
       return layersBefore !== null;
     },
+    get listening() {
+      return listening;
+    },
     get step() {
       return step;
     },
@@ -68,6 +89,12 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     stop,
     togglePlay: () => (playing ? stop() : start()),
     toggleRecord: () => (layersBefore === null ? startRecording() : finishRecording(layersBefore)),
+    toggleMicrophone: () => (listening ? deck.microphone(false) : startListening()),
+    /** The microphone closed by itself, or because it was asked to. */
+    heard: (isAdded: boolean) => {
+      listening = false;
+      say(isAdded ? 'Undo takes the last layer away' : 'The microphone heard nothing');
+    },
     toggleClick: () => {
       clicking = !clicking;
       deck.click(clicking);

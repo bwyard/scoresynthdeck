@@ -1,4 +1,5 @@
 use crate::synth::{PARTS, Part, first_parts};
+use crate::take::Take;
 use serde::{Deserialize, Serialize};
 
 /// Time in a song is counted in ticks, so that it follows the tempo.
@@ -7,7 +8,7 @@ pub const STEPS: usize = 16;
 pub const BEAT: i64 = STEP * 4;
 pub const BAR: i64 = BEAT * 4;
 
-const MAX_BARS: u8 = 8;
+pub(crate) const MAX_BARS: u8 = 8;
 /// MIDI has this many notes.
 const NOTES: u8 = 128;
 const STEP_VELOCITY: f32 = 0.8;
@@ -52,6 +53,9 @@ pub(crate) struct Due {
 pub struct Layer {
     pub muted: bool,
     pub notes: Vec<Note>,
+    /// What the microphone heard.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub take: Option<Take>,
 }
 
 /// A loop: a pattern of steps for every part, with played layers on top.
@@ -175,10 +179,25 @@ impl Song {
         steps.chain(played)
     }
 
+    /// Adds what the microphone recorded, from this moment on.
+    pub(crate) fn add_takes(&self, now: f64, ticks_per_frame: f64, mix: &mut [f32]) {
+        let length = self.length() as f64;
+        let heard = self.layers.iter().filter(|layer| !layer.muted);
+        for take in heard.filter_map(|layer| layer.take.as_ref()) {
+            for (frame, x) in mix.iter_mut().enumerate() {
+                let tick = now + frame as f64 * ticks_per_frame;
+                if tick >= 0.0 {
+                    *x += take.at(tick % length);
+                }
+            }
+        }
+    }
+
     /// Whether a song from a file can be played.
     pub fn is_sound(&self) -> bool {
         let mut steps = self.steps.iter().flatten().flatten();
         let mut notes = self.layers.iter().flat_map(|layer| &layer.notes);
+        let mut takes = self.layers.iter().filter_map(|layer| layer.take.as_ref());
         (TEMPOS.0..=TEMPOS.1).contains(&self.tempo)
             && (1..=MAX_BARS).contains(&self.bars)
             && self.parts.len() == PARTS
@@ -186,6 +205,7 @@ impl Song {
             && self.parts.iter().all(Part::is_sound)
             && steps.all(|note| *note < NOTES)
             && notes.all(Note::is_sound)
+            && takes.all(Take::is_sound)
     }
 }
 
@@ -217,10 +237,12 @@ mod tests {
                 Layer {
                     muted: false,
                     notes: vec![note(STEP, 70), note(STEP + 1, 71)],
+                    take: None,
                 },
                 Layer {
                     muted: true,
                     notes: vec![note(STEP, 72)],
+                    take: None,
                 },
             ],
             ..Song::default().changed(Change::Step {

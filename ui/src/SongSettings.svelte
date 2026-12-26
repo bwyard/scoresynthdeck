@@ -35,6 +35,7 @@
 <label>
   Loop
   <select
+    aria-label="Loop"
     value={tape.song.bars}
     onchange={(event) => tape.edit({ kind: 'bars', bars: Number(event.currentTarget.value) })}
   >

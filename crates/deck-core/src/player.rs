@@ -63,14 +63,23 @@ impl Player {
         mix: &mut [f32; BLOCK],
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
-        let beat = self.now.and_then(|now| self.advance(now, heard));
+        let now = self.now;
+        let beat = now.and_then(|now| self.advance(now, heard));
         self.synth.render(mix);
+        if let Some(now) = now {
+            let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
+            self.song.add_takes(now, ticks_per_frame, mix);
+        }
         beat
+    }
+
+    fn ticks_per_block(&self) -> f64 {
+        f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute
     }
 
     /// Moves on by one block, and starts what begins in it.
     fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
-        let ticks_per_block = f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute;
+        let ticks_per_block = self.ticks_per_block();
         let next = now + ticks_per_block;
         let ticks = now.ceil() as i64..next.ceil() as i64;
         self.now = Some(next);

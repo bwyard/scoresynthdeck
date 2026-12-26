@@ -1,0 +1,345 @@
+//! Records one round of the loop from the microphone.
+
+use crate::audio::Moment;
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use crossbeam_queue::ArrayQueue;
+use deck_core::Take;
+use std::error::Error;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, OnceLock};
+use std::thread::spawn;
+use std::time::Instant;
+
+/// The app looks every few milliseconds, so this is plenty.
+const WAITING_SECONDS: usize = 2;
+/// Anything softer is the noise of the microphone itself.
+const SILENT: f32 = 0.003;
+const LOUD_ENOUGH: f32 = 0.7;
+const MOST_GAIN: f32 = 8.0;
+/// Keeps the ends of a recording from clicking.
+const FADE_SECONDS: f32 = 0.005;
+
+/// What the microphone thread shares with the rest. None of it ever waits.
+pub struct Ear {
+    pub sample_rate: u32,
+    pub sound: ArrayQueue<f32>,
+    /// When the first sample was in the air.
+    pub began: OnceLock<Instant>,
+    /// The microphone was unplugged.
+    pub lost: AtomicBool,
+}
+
+impl Ear {
+    pub fn new(sample_rate: u32) -> Self {
+        Self {
+            sample_rate,
+            sound: ArrayQueue::new(sample_rate.max(1) as usize * WAITING_SECONDS),
+            began: OnceLock::new(),
+            lost: AtomicBool::new(false),
+        }
+    }
+}
+
+/// An open microphone. It closes when this is dropped.
+pub struct Microphone {
+    pub ear: Arc<Ear>,
+    _open: Sender<()>,
+}
+
+#[cfg(test)]
+impl Microphone {
+    pub fn pretend(ear: Arc<Ear>) -> Self {
+        Self {
+            ear,
+            _open: channel().0,
+        }
+    }
+}
+
+/// Opens it on a thread that keeps it, because not every system lets it move.
+pub fn open() -> Result<Microphone, String> {
+    let (tell, told) = channel();
+    let (keep_open, closed) = channel::<()>();
+    spawn(move || match start() {
+        Ok((ear, stream)) => {
+            let _ = tell.send(Ok(ear));
+            let _kept = stream;
+            // Nothing is ever sent. It ends when the other side is dropped.
+            let _ = closed.recv();
+        }
+        Err(error) => {
+            let _ = tell.send(Err(error.to_string()));
+        }
+    });
+    let ear = told.recv().unwrap_or_else(|error| Err(error.to_string()))?;
+    Ok(Microphone {
+        ear,
+        _open: keep_open,
+    })
+}
+
+fn start() -> Result<(Arc<Ear>, Stream), Box<dyn Error>> {
+    let device = cpal::default_host()
+        .default_input_device()
+        .ok_or("no microphone found")?;
+    let config = device.default_input_config()?;
+    let ear = Arc::new(Ear::new(config.sample_rate()));
+    let stream = match config.sample_format() {
+        SampleFormat::F32 => listen::<f32>(&device, config.into(), &ear),
+        SampleFormat::I16 => listen::<i16>(&device, config.into(), &ear),
+        SampleFormat::I32 => listen::<i32>(&device, config.into(), &ear),
+        other => {
+            return Err(format!("the microphone gives {other}, which is not supported").into());
+        }
+    }?;
+    stream.play()?;
+    Ok((ear, stream))
+}
+
+fn listen<T: SizedSample>(
+    device: &cpal::Device,
+    config: StreamConfig,
+    ear: &Arc<Ear>,
+) -> Result<Stream, cpal::Error>
+where
+    f32: FromSample<T>,
+{
+    let channels = usize::from(config.channels).max(1);
+    let (hears, loses) = (Arc::clone(ear), Arc::clone(ear));
+    device.build_input_stream(
+        config,
+        move |input: &[T], info: &cpal::InputCallbackInfo| {
+            hears.began.get_or_init(|| {
+                let times = info.timestamp();
+                let now = Instant::now();
+                now.checked_sub(times.callback.duration_since(times.capture))
+                    .unwrap_or(now)
+            });
+            for frame in input.chunks(channels) {
+                let sum: f32 = frame.iter().map(|x| f32::from_sample(*x)).sum();
+                let _ = hears.sound.push(sum / channels as f32);
+            }
+        },
+        move |error| {
+            eprintln!("microphone: {error}");
+            loses.lost.store(true, Ordering::Relaxed);
+        },
+        None,
+    )
+}
+
+/// One round of the loop.
+#[derive(Clone, Copy, Debug)]
+struct Round {
+    from: i64,
+    begins: Instant,
+    ends: Instant,
+}
+
+/// Collects what the microphone hears, and finds the round of the loop in it.
+#[derive(Debug)]
+pub struct Catch {
+    sample_rate: u32,
+    /// The length of the loop.
+    ticks: i64,
+    began: Option<Instant>,
+    sound: Vec<f32>,
+    round: Option<Round>,
+}
+
+/// The moment a tick is heard, seen from another one.
+fn moment_of(tick: i64, seen: Moment, seconds_per_tick: f64) -> Instant {
+    let seconds = (tick - seen.tick) as f64 * seconds_per_tick;
+    let far = std::time::Duration::from_secs_f64(seconds.abs());
+    if seconds < 0.0 {
+        seen.heard.checked_sub(far).unwrap_or(seen.heard)
+    } else {
+        seen.heard + far
+    }
+}
+
+impl Catch {
+    pub fn new(sample_rate: u32, ticks: i64) -> Self {
+        Self {
+            sample_rate,
+            ticks: ticks.max(1),
+            began: None,
+            sound: Vec::new(),
+            round: None,
+        }
+    }
+
+    pub fn hear(&mut self, began: Option<Instant>, sound: impl IntoIterator<Item = f32>) {
+        self.began = self.began.or(began);
+        self.sound.extend(sound);
+    }
+
+    /// Follows the loop. The round is the first one that begins from now on.
+    pub fn follow(&mut self, seen: Moment, seconds_per_tick: f64) {
+        let when = |tick| moment_of(tick, seen, seconds_per_tick);
+        let from = self.round.map_or_else(
+            || (seen.tick.max(0) + self.ticks - 1) / self.ticks * self.ticks,
+            |round| round.from,
+        );
+        let begins = match self.round {
+            Some(round) if seen.tick > from => round.begins,
+            _ => when(from),
+        };
+        self.round = Some(Round {
+            from,
+            begins,
+            ends: when(from + self.ticks),
+        });
+    }
+
+    /// Which sample was in the air then. Below zero when that was before the microphone opened.
+    fn sample_at(&self, when: Instant) -> Option<i64> {
+        let began = self.began?;
+        let late = when.saturating_duration_since(began).as_secs_f64();
+        let early = began.saturating_duration_since(when).as_secs_f64();
+        Some(((late - early) * f64::from(self.sample_rate)).round() as i64)
+    }
+
+    fn samples(&self) -> Option<(i64, i64)> {
+        let round = self.round?;
+        Some((self.sample_at(round.begins)?, self.sample_at(round.ends)?))
+    }
+
+    fn length(&self) -> i64 {
+        i64::try_from(self.sound.len()).unwrap_or(i64::MAX)
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.samples()
+            .is_some_and(|(_, last)| self.length() >= last)
+    }
+
+    /// The round that was recorded, at a good loudness. Nothing when there was nothing to hear.
+    pub fn take(&self, id: u64) -> Option<Take> {
+        let (first, last) = self.samples()?;
+        let heard = first.max(0)..last.min(self.length());
+        let fade = FADE_SECONDS * self.sample_rate as f32;
+        let sample = |at: i64| {
+            let x = usize::try_from(at).ok().and_then(|at| self.sound.get(at));
+            let to_an_end = (at - heard.start).min(heard.end - at).max(0) as f32;
+            x.map_or(0.0, |x| x * (to_an_end / fade).min(1.0))
+        };
+        let sound: Vec<f32> = (first..last).map(sample).collect();
+        let loudest = sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+        if loudest < SILENT {
+            return None;
+        }
+        let gain = (LOUD_ENOUGH / loudest).min(MOST_GAIN);
+        Some(Take {
+            id,
+            ticks: self.ticks,
+            sample_rate: self.sample_rate,
+            sound: sound.into_iter().map(|x| x * gain).collect(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    const RATE: u32 = 1_000;
+    const LOOP: i64 = 2_000;
+    /// One tick is one millisecond, and so is one sample.
+    const PER_TICK: f64 = 0.001;
+
+    fn after(start: Instant, milliseconds: u64) -> Instant {
+        start + Duration::from_millis(milliseconds)
+    }
+
+    /// A microphone that opened at `start` and hears one knock.
+    fn knock(start: Instant, at: usize, length: usize) -> Catch {
+        let mut catch = Catch::new(RATE, LOOP);
+        let sound = (0..length).map(|x| if x == at { 0.5 } else { 0.0 });
+        catch.hear(Some(start), sound);
+        catch
+    }
+
+    fn loudest_at(take: &Take) -> Option<usize> {
+        take.sound.iter().position(|x| *x > 0.5)
+    }
+
+    #[test]
+    fn a_knock_is_where_it_was_heard_in_the_loop() {
+        let start = Instant::now();
+        // The count-in is heard until 700 ms after the microphone opened.
+        let mut catch = knock(start, 1_200, 2_700);
+        for tick in (-600..2_000).step_by(100) {
+            let heard = after(start, (700 + tick) as u64);
+            catch.follow(Moment { heard, tick }, PER_TICK);
+        }
+        assert!(catch.is_done());
+        let take = catch.take(7).unwrap();
+        assert_eq!((take.id, take.ticks, take.sound.len()), (7, LOOP, 2_000));
+        assert_eq!(loudest_at(&take), Some(500));
+    }
+
+    #[test]
+    fn while_the_song_plays_it_waits_for_the_next_round() {
+        let start = Instant::now();
+        let mut catch = knock(start, 1_100, 1_500);
+        let seen = Moment {
+            heard: start,
+            tick: LOOP * 3 + 1_000,
+        };
+        catch.follow(seen, PER_TICK);
+        assert!(!catch.is_done());
+        // Ended early: the rest of the round is silent.
+        let take = catch.take(1).unwrap();
+        assert_eq!(take.sound.len(), 2_000);
+        assert_eq!(loudest_at(&take), Some(100));
+    }
+
+    #[test]
+    fn a_change_of_tempo_during_the_round_moves_only_its_end() {
+        let start = Instant::now();
+        let mut catch = knock(start, 0, 0);
+        let mut see = |at, tick, per_tick| {
+            let heard = after(start, at);
+            catch.follow(Moment { heard, tick }, per_tick);
+        };
+        see(0, 0, PER_TICK);
+        see(1_000, 1_000, PER_TICK * 2.0);
+        assert_eq!(catch.samples(), Some((0, 3_000)));
+    }
+
+    #[test]
+    fn nothing_is_kept_when_nothing_was_heard() {
+        let start = Instant::now();
+        assert!(knock(start, 10, 100).take(1).is_none());
+        let mut catch = knock(start, 5_000, 2_100);
+        let seen = Moment {
+            heard: start,
+            tick: 0,
+        };
+        catch.follow(seen, PER_TICK);
+        assert!(catch.is_done());
+        assert!(catch.take(1).is_none());
+    }
+
+    #[test]
+    fn a_soft_voice_is_made_louder_but_noise_is_not_blown_up() {
+        let start = Instant::now();
+        let loudness = |level: f32| {
+            let mut catch = Catch::new(RATE, LOOP);
+            catch.hear(Some(start), vec![level; 2_000]);
+            let seen = Moment {
+                heard: start,
+                tick: 0,
+            };
+            catch.follow(seen, PER_TICK);
+            let take = catch.take(1).unwrap();
+            take.sound.iter().fold(0.0_f32, |most, x| most.max(*x))
+        };
+        assert!((loudness(0.2) - LOUD_ENOUGH).abs() < 1e-3);
+        assert!((loudness(0.01) - 0.08).abs() < 1e-3);
+    }
+}

@@ -19,6 +19,7 @@
 <div>
   {#each pads as { part, name, isLit } (part)}
     <button
+      aria-label="Pad {part}, {name}"
       class={{ lit: isLit, chosen: session.selected === part }}
       onpointerdown={(event) => {
         session.hitPad(`p${String(event.pointerId)}`, part);

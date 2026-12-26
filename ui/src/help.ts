@@ -1,0 +1,205 @@
+/** One thing somebody can learn. A name in square brackets is what a button says. */
+export type Guide = {
+  readonly title: string;
+  readonly steps: readonly string[];
+  /** Set for something to read, which has nothing to press along with. */
+  readonly isReading?: true;
+};
+
+/** For the window on a PC. A test presses along, so a name that no button has is an error. */
+export const GUIDES: readonly Guide[] = [
+  {
+    title: 'Make your first song',
+    steps: [
+      'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
+      'Hit [Pad 1] again, so that the beat is for that pad. Then tap [Step 1] and [Step 9].',
+      'Press [Play]. The kick goes round and round.',
+      'Hit [Pad 3], then tap [Step 5] and [Step 13]. Now there is a beat.',
+      'Press [Record] and play a few piano keys. What you play goes round too.',
+      'The same button now says Finish. Press it to stop recording. The music keeps playing.',
+      'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
+    ],
+  },
+  {
+    title: 'Play the piano and the pads',
+    steps: [
+      'Press a piano key with the mouse, or slide over the keys. The letters on the keys work on your keyboard.',
+      '[Octave down] and [Octave up] move the piano lower and higher. So do Z and X.',
+      'Hit [Pad 9]. It lasts as long as you hold it. Drums end by themselves.',
+      'The screen shows which notes you play, and the name of the chord if it knows it.',
+    ],
+  },
+  {
+    title: 'Change a sound',
+    steps: [
+      'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
+      'Press [Sounds] and pick one of the 24. You hear it at once.',
+      'The same button now says Done. Press it to see the pads again.',
+      '[Previous sound] and [Next sound] go through the sounds one by one.',
+      'Move the sliders under the screen. Every sound has its own. You can also type a number.',
+      'Volume makes only this pad or the piano louder.',
+    ],
+  },
+  {
+    title: 'Make a beat',
+    steps: [
+      'Hit [Pad 1]. The row of 16 steps now belongs to that pad.',
+      'Tap [Step 1]. It lights up. Tap it again to take it away.',
+      'Press [Play]. A white line shows where the beat is.',
+      'Hit another pad and give it steps too. All beats play together.',
+      'The piano can have steps as well. Press a key first: every step you tap gets that note.',
+    ],
+  },
+  {
+    title: 'Record what you play',
+    steps: [
+      'Press [Record]. You hear four clicks, and then it records.',
+      'Play the piano or the pads. When the loop is over it starts again, and you hear what you played.',
+      'Keep playing to add more, or press the same button again to finish.',
+      'All of it is now one layer on the screen. Record again to add another.',
+      'If you do not like it, press [Undo].',
+    ],
+  },
+  {
+    title: 'Record your voice',
+    steps: [
+      'Put on headphones. Otherwise the microphone hears the music too.',
+      'Press [Microphone]. You hear four clicks, and then it records.',
+      'Sing, clap or hit something. It stops by itself after one round of the loop.',
+      'It is now a layer on the screen. Press [Undo] if you want to try again.',
+      'Your voice follows the speed of the song. A faster song makes it higher.',
+    ],
+  },
+  {
+    title: 'Turn layers off and on',
+    steps: [
+      'Every recording is a button at the bottom of the screen, with a number and its sounds.',
+      'Press one while the song plays. It goes silent, and its name is crossed out.',
+      'Press it again to hear it.',
+      'Steps are not a layer. Tap them again to take them away.',
+    ],
+  },
+  {
+    title: 'Speed, loop and click',
+    steps: [
+      'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
+      '[Loop] is how long the song is before it starts again. A bar is 16 steps.',
+      '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
+    ],
+  },
+  {
+    title: 'Undo and start again',
+    steps: [
+      '[Undo] takes back the last change to the song. Press it more often to go back further.',
+      '[New] empties the song. Changed your mind? Undo brings it back.',
+      'Undo does not change the speed back.',
+    ],
+  },
+  {
+    title: 'Save and open songs',
+    steps: [
+      '[Save] makes a sound file you can send to anyone. The loop is in it four times.',
+      'You find it in the folder Music, Synth Deck.',
+      'Press [Songs] to see what you saved, with the newest first. Pick one to go on with it.',
+      'Opening a song replaces the one you are making. Save that one first.',
+      'If you close the app without saving, the song is still there next time.',
+    ],
+  },
+  {
+    title: 'Use a MIDI keyboard',
+    isReading: true,
+    steps: [
+      'Plug it in. Its name appears at the bottom of the window within a few seconds.',
+      'Its keys play the piano. Pads that send on MIDI channel 10 play the pads.',
+      'The harder you hit, the louder it sounds.',
+    ],
+  },
+  {
+    title: 'When something is wrong',
+    isReading: true,
+    steps: [
+      'No sound at all: look at the bottom line of the screen. It says so if there is no sound card.',
+      'One sound is silent: turn up its Volume. Some sounds are also silent with a slider all the way down.',
+      'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
+      'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
+      'No microphone: check that it is plugged in, and that the computer lets apps use it.',
+    ],
+  },
+];
+
+/** For the screen of the deck itself. */
+export const DECK_GUIDES: readonly Guide[] = [
+  {
+    title: 'Find your way',
+    steps: [
+      'The buttons beside the screen do what they say. The arrows move over the screen, and OK presses.',
+      'You can also touch the screen.',
+      'The words at the bottom of the screen say what the knobs do now.',
+    ],
+  },
+  {
+    title: 'Make a beat',
+    steps: [
+      'Press [Beat], then hit a pad.',
+      'Tap the steps where you want to hear it.',
+      'Press [Play]. Hit another pad to give it steps too.',
+    ],
+  },
+  {
+    title: 'Change a sound',
+    steps: [
+      'Hit a pad or a key, so that the deck knows what to change.',
+      'Press [Sounds] and pick one. Turn the knobs to change it.',
+    ],
+  },
+  {
+    title: 'Record what you play',
+    steps: [
+      'Press [Record]. After four clicks it records what you play.',
+      'Press it again to finish. [Undo] takes it away.',
+      'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Save and open songs',
+    steps: ['Press [Songs]. There you can save this song, open another or make a new one.'],
+  },
+  {
+    title: 'Change the buttons',
+    steps: [
+      'Press [Settings], pick a button, and then what it does.',
+      'There are more jobs than buttons. Microphone is one of them.',
+    ],
+  },
+];
+
+export type Piece = { readonly text: string; readonly isButton: boolean };
+
+/** A step in pieces, so that the names of buttons can look like buttons. */
+export const piecesOf = (step: string): readonly Piece[] =>
+  step
+    .split(/[[\]]/)
+    .map((text, at) => ({ text, isButton: at % 2 === 1 }))
+    .filter(({ text }) => text !== '');
+
+export const buttonsIn = (step: string): readonly string[] =>
+  piecesOf(step)
+    .filter(({ isButton }) => isButton)
+    .map(({ text }) => text);
+
+const nameOf = (element: Element) => {
+  const label = element.getAttribute('aria-label');
+  if (label !== null) return label;
+  const words = [...element.childNodes].filter((node) => node.nodeName !== 'KBD');
+  return words
+    .map((node) => node.textContent ?? '')
+    .join('')
+    .trim();
+};
+
+/** Finds what a guide points at. `Pad 1` is also found as `Pad 1, Kick`. */
+export const findButton = (page: ParentNode, name: string) =>
+  [...page.querySelectorAll<HTMLElement>('button, select, input')].find((element) => {
+    const own = nameOf(element);
+    return own === name || own.startsWith(`${name},`);
+  });

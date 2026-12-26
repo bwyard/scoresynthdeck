@@ -1,4 +1,4 @@
-use deck_core::{Song, render};
+use deck_core::{Layer, Song, Take, render};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,6 +14,7 @@ const WAV: hound::WavSpec = hound::WavSpec {
 };
 /// The song that is being made. It is not in the list of saved songs.
 const CURRENT: &str = "current";
+const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -38,16 +39,73 @@ fn notes_file(folder: &Path, name: &str) -> PathBuf {
     folder.join(format!("{name}.json"))
 }
 
-fn read(file: &Path) -> Result<Song> {
-    let song: Song = serde_json::from_str(&std::fs::read_to_string(file)?)?;
-    song.is_sound()
-        .then_some(song)
-        .ok_or_else(|| "the file is damaged".into())
+fn take_file(folder: &Path, take: &Take) -> PathBuf {
+    folder.join(format!("microphone-{}.wav", take.id))
+}
+
+/// Writes what the microphone heard, unless that was done before. A recording never changes.
+fn write_takes(folder: &Path, song: &Song) -> Result<()> {
+    let takes = song.layers.iter().filter_map(|layer| layer.take.as_ref());
+    for take in takes.filter(|take| !take.sound.is_empty()) {
+        let file = take_file(folder, take);
+        if file.exists() {
+            continue;
+        }
+        let new = file.with_extension("new");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: take.sample_rate,
+            bits_per_sample: TAKE_BITS,
+            sample_format: hound::SampleFormat::Float,
+        };
+        let mut wav = hound::WavWriter::create(&new, spec)?;
+        take.sound.iter().try_for_each(|x| wav.write_sample(*x))?;
+        wav.finalize()?;
+        std::fs::rename(new, file)?;
+    }
+    Ok(())
+}
+
+fn take_sound(file: &Path) -> Result<Vec<f32>> {
+    let sound: std::result::Result<Vec<f32>, _> =
+        hound::WavReader::open(file)?.into_samples().collect();
+    let sound = sound?;
+    sound
+        .iter()
+        .all(|x| x.is_finite())
+        .then_some(sound)
+        .ok_or_else(|| "the recording is damaged".into())
+}
+
+/// The take with its sound. Without its file it is silent, so that the rest of the song still opens.
+fn with_sound(folder: &Path, take: &Take) -> Take {
+    Take {
+        sound: take_sound(&take_file(folder, take))
+            .unwrap_or_default()
+            .into(),
+        ..take.clone()
+    }
+}
+
+fn read(folder: &Path, name: &str) -> Result<Song> {
+    let song: Song = serde_json::from_str(&std::fs::read_to_string(notes_file(folder, name))?)?;
+    if !song.is_sound() {
+        return Err("the file is damaged".into());
+    }
+    let layers = song.layers.into_iter().map(|layer| Layer {
+        take: layer.take.map(|take| with_sound(folder, &take)),
+        ..layer
+    });
+    Ok(Song {
+        layers: layers.collect(),
+        ..song
+    })
 }
 
 /// Keeps the song that is being made, for the next start.
 pub fn keep(folder: &Path, song: &Song) -> Result<()> {
     std::fs::create_dir_all(folder)?;
+    write_takes(folder, song)?;
     // Written beside the old one first, so that a power cut never leaves half a song.
     let new = folder.join("current.new");
     std::fs::write(&new, serde_json::to_string(song)?)?;
@@ -56,12 +114,13 @@ pub fn keep(folder: &Path, song: &Song) -> Result<()> {
 
 /// The song that was being made the last time.
 pub fn kept(folder: &Path) -> Result<Song> {
-    read(&notes_file(folder, CURRENT))
+    read(folder, CURRENT)
 }
 
 /// Saves a song as sound and as notes.
 pub fn save(folder: &Path, name: &str, song: Song) -> Result<()> {
     std::fs::create_dir_all(folder)?;
+    write_takes(folder, &song)?;
     std::fs::write(notes_file(folder, name), serde_json::to_string(&song)?)?;
     let mut wav = hound::WavWriter::create(folder.join(format!("{name}.wav")), WAV)?;
     render(&Arc::new(song), WAV.sample_rate, TIMES)
@@ -90,7 +149,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
     if !names(folder).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
-    read(&notes_file(folder, name))
+    read(folder, name)
 }
 
 #[cfg(test)]
@@ -144,6 +203,49 @@ mod tests {
         assert_eq!(kept(&folder)?, beat());
         assert_eq!(names(&folder), Vec::<String>::new());
         assert!(!folder.join("current.new").exists());
+        Ok(())
+    }
+
+    fn sung() -> Song {
+        let take = Take {
+            id: 5,
+            ticks: 100,
+            sample_rate: 44_100,
+            sound: vec![0.25, -0.5].into(),
+        };
+        let layer = Layer {
+            take: Some(take),
+            ..Layer::default()
+        };
+        Song {
+            layers: vec![layer],
+            ..Song::default()
+        }
+    }
+
+    fn heard(song: &Song) -> Vec<f32> {
+        let takes = song.layers.iter().filter_map(|layer| layer.take.as_ref());
+        takes.flat_map(|take| take.sound.to_vec()).collect()
+    }
+
+    #[test]
+    fn what_the_microphone_heard_is_saved_with_the_song() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        save(place.path(), "song-1", sung())?;
+        assert_eq!(heard(&open(place.path(), "song-1")?), [0.25, -0.5]);
+        keep(place.path(), &sung())?;
+        assert_eq!(heard(&kept(place.path())?), [0.25, -0.5]);
+        assert_eq!(names(place.path()), ["song-1"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_opens_without_a_recording_that_is_gone() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        save(place.path(), "song-1", sung())?;
+        std::fs::write(place.path().join("microphone-5.wav"), "no sound")?;
+        let song = open(place.path(), "song-1")?;
+        assert_eq!((song.layers.len(), heard(&song)), (1, vec![]));
         Ok(())
     }
 
