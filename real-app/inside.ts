@@ -3,8 +3,11 @@
 export type Place = 'window' | 'screen';
 type Spot = { x: number; y: number } | { problem: string };
 
-/** Where to press a button. `screen` is the deck's own screen, `window` is all around it. */
-export const findSpot = (name: string, place: Place): Spot => {
+/**
+ * Where to press a button, `right` and `down` being parts of it from 0 to 1. `screen` is the deck's own
+ * screen, `window` is all around it.
+ */
+export const findSpot = (name: string, place: Place, right: number, down: number): Spot => {
   const nameOf = (button: Element) =>
     button.getAttribute('aria-label') ??
     [...button.childNodes]
@@ -29,9 +32,29 @@ export const findSpot = (name: string, place: Place): Spot => {
   const { x, y, width, height } = button.getBoundingClientRect();
   // WebKit gives the place before zooming, other engines the place after it.
   const spot = [zoomOf(button), 1]
-    .map((zoom) => ({ x: (x + width / 2) * zoom, y: (y + height / 2) * zoom }))
+    .map((zoom) => ({ x: (x + width * right) * zoom, y: (y + height * down) * zoom }))
     .find((it) => button.contains(document.elementFromPoint(it.x, it.y)));
   return spot ?? { problem: `"${name}" is behind something or outside the window` };
+};
+
+/** Moves a slider under the screen, or picks from a list there by how its words begin. */
+export const setTo = (name: string, value: string) => {
+  const controls = [...document.querySelectorAll('input[type=range], select')].filter(
+    (it): it is HTMLInputElement | HTMLSelectElement =>
+      it.getAttribute('aria-label') === name && !it.closest('.device'),
+  );
+  const [control] = controls;
+  if (!control) return `nothing under the screen is called "${name}"`;
+  if (control instanceof HTMLSelectElement) {
+    const option = [...control.options].find(({ text }) => text.startsWith(value));
+    if (!option) return `"${name}" has no "${value}"`;
+    control.value = option.value;
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+    return '';
+  }
+  control.value = value;
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+  return '';
 };
 
 export const textOf = (selector: string) =>

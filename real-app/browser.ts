@@ -7,6 +7,16 @@ const LONGEST = 20_000;
 
 type Move = Readonly<Record<string, unknown> & { type: string }>;
 type Reply = { value: unknown };
+type Spot = Readonly<{ x: number; y: number }>;
+
+const DOWN: Move = { type: 'pointerDown', button: 0 };
+const UP: Move = { type: 'pointerUp', button: 0 };
+const moveTo = ({ x, y }: Spot): Move => ({
+  type: 'pointerMove',
+  duration: 0,
+  x: Math.round(x),
+  y: Math.round(y),
+});
 
 const freePort = async () => {
   const server = createServer().listen(0, '127.0.0.1');
@@ -63,13 +73,11 @@ export const openBrowser = async (
         script: `return (${what.toString()})(...arguments)`,
         args: given,
       })) as Found,
-    clickAt: ({ x, y }: { x: number; y: number }, hold: number) =>
-      act('pointer', [
-        { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) },
-        { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: hold },
-        { type: 'pointerUp', button: 0 },
-      ]),
+    clickAt: (spot: Spot, hold: number) =>
+      act('pointer', [moveTo(spot), DOWN, { type: 'pause', duration: hold }, UP]),
+    holdAt: (spot: Spot) => act('pointer', [moveTo(spot), DOWN]),
+    slideTo: (spot: Spot) => act('pointer', [moveTo(spot)]),
+    letGo: () => act('pointer', [UP]),
     resize: (width: number, height: number) =>
       call('POST', `${session}/window/rect`, { width, height }),
     close: () => call('DELETE', session),

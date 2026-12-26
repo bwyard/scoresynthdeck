@@ -6,9 +6,12 @@ const SILENT = 0.0005;
 const PAGES = ['Main', 'Beat', 'Songs', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
-export const SOUNDS = '.device .sounds button';
+export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
+export const SAVED = '.songs [data-scrolls] button';
+const FIND = 'Find a sound';
 export const STATUS = '.device [role=status]';
-export const STEPS_ON = '[aria-label^="Step "][aria-pressed=true]';
+/** On the screen, where every step has a button too. */
+export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
 
 /** Does something, and waits until there is a sound. */
 export const hear = async ({ ear }: App, act: () => unknown = () => undefined) => {
@@ -42,7 +45,22 @@ export const textThatDoesNotFit = async (app: App) => {
       Promise.resolve([]),
     );
   const onPages = await lookAtAll(PAGES);
-  const inGroups = await lookAtAll(await app.texts(GROUPS));
+  const groups = (await app.texts(GROUPS)).filter((name) => name !== FIND);
+  const inGroups = await lookAtAll(groups);
+  const lookBehind = async (name: string, isOpen: () => Promise<boolean>) => {
+    await app.pressOnScreen(name);
+    await until(isOpen, () => `${name} does not open`);
+    return (await app.textThatDoesNotFit()).map((mistake) => `${name}: ${mistake}`);
+  };
+  const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
-  return [...onPages, ...inGroups];
+  const inShape = await lookBehind('Shape', async () =>
+    (await app.text('.device .knobs')).startsWith('Start'),
+  );
+  await app.pressOnScreen('Shape');
+  const inTheremin = await lookBehind('Theremin', async () =>
+    (await app.text('.device')).includes('right is higher'),
+  );
+  await app.pressOnScreen('Main');
+  return [...onPages, ...inGroups, ...inFind, ...inShape, ...inTheremin];
 };

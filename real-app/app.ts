@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
-import { findSpot, type Place, sizes, textOf, textThatDoesNotFit } from './inside';
+import { findSpot, type Place, setTo, sizes, textOf, textThatDoesNotFit } from './inside';
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
 import { until } from './until';
@@ -60,16 +60,29 @@ export const createApp = (options: Options) => {
       () => 'the app opens, but shows no sound',
     );
 
-    const press = async (name: string, place: Place = 'window', hold = HOLD) => {
-      const spot = await browser.run(findSpot, name, place);
+    const spotOf = async (name: string, place: Place, right = 0.5, down = 0.5) => {
+      const spot = await browser.run(findSpot, name, place, right, down);
       if ('problem' in spot) throw new Error(spot.problem);
-      await browser.clickAt(spot, hold);
+      return spot;
+    };
+    const press = async (name: string, place: Place = 'window', hold = HOLD) =>
+      browser.clickAt(await spotOf(name, place), hold);
+    const set = async (name: string, value: string) => {
+      const problem = await browser.run(setTo, name, value);
+      if (problem) throw new Error(problem);
     };
     return {
       songs,
       ear,
       press,
       pressOnScreen: (name: string) => press(name, 'screen'),
+      set,
+      /** Puts a finger on a button of the screen, and leaves it there. */
+      holdOnScreen: async (name: string, right: number, down: number) =>
+        browser.holdAt(await spotOf(name, 'screen', right, down)),
+      slideOnScreen: async (name: string, right: number, down: number) =>
+        browser.slideTo(await spotOf(name, 'screen', right, down)),
+      letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),
       texts: (selector: string) => browser.run(textOf, selector),

@@ -5,12 +5,16 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 /** How much of what a program complained about is shown when it stops. */
 const COMPLAINTS = 600;
+/** How long a program may take to stop, before it is made to. */
+const PATIENCE = 5_000;
 
 const stop = async (one: ChildProcess) => {
   if (one.pid === undefined || one.exitCode !== null || one.signalCode !== null) return;
   const gone = once(one, 'exit');
   one.kill();
+  const last = setTimeout(() => one.kill('SIGKILL'), PATIENCE);
   await gone;
+  clearTimeout(last);
 };
 
 /** Starts other programs, and stops all of them at the end. */

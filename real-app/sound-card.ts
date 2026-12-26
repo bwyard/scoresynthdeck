@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,11 +8,23 @@ import type { Processes } from './processes';
 const BYTES = 4;
 /** How many pieces of sound are "now". Together they are about a third of a second. */
 const NOW = 16;
+const RATE = 48_000;
+/** How much sound is kept to hear how high it is: half a second. */
+const KEPT = (RATE / 2) * BYTES;
 
 const loudest = (sound: Buffer) =>
   Array.from({ length: Math.floor(sound.length / BYTES) }, (_, at) =>
     Math.abs(sound.readFloatLE(at * BYTES)),
   ).reduce((most, value) => Math.max(most, value), 0);
+
+/** How often in a second the sound goes up through the middle. For a pure tone that is its pitch in Hz. */
+const pitchOf = (sound: Buffer) => {
+  const values = Array.from({ length: Math.floor(sound.length / BYTES) }, (_, at) =>
+    sound.readFloatLE(at * BYTES),
+  );
+  const ups = values.filter((value, at) => value >= 0 && (values[at - 1] ?? 0) < 0).length;
+  return (ups * RATE) / values.length;
+};
 
 /**
  * A sound card that only exists here, and an ear that hears what is played on it. It is the only one
@@ -43,11 +55,14 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
     environment,
   );
   const ready = vi.waitFor(
-    () =>
-      execFileSync('pactl', ['set-default-source', 'out.monitor'], {
+    () => {
+      // The error of execFileSync holds all settings of the computer, passwords too, and ends up in the log.
+      const { status } = spawnSync('pactl', ['set-default-source', 'out.monitor'], {
         env: environment,
-        stdio: 'pipe',
-      }),
+        stdio: 'ignore',
+      });
+      if (status !== 0) throw new Error('pactl does not reach the sound card');
+    },
     { timeout: 10_000, interval: 100 },
   );
   await Promise.race([ready, card.failed]);
@@ -66,10 +81,12 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   );
   let now: readonly number[] = [];
   let most = 0;
+  let kept = Buffer.alloc(0);
   output.on('data', (sound: Buffer) => {
     const loudness = loudest(sound);
     now = [...now, loudness].slice(-NOW);
     most = Math.max(most, loudness);
+    kept = Buffer.concat([kept, sound]).subarray(-KEPT);
   });
   await Promise.race([once(output, 'data'), failed]);
   return {
@@ -77,6 +94,7 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
     /** How loud it is, from 0 to 1. */
     ear: {
       now: () => Math.max(0, ...now),
+      pitch: () => pitchOf(kept),
       /** The loudest since `forget`. */
       most: () => most,
       forget: () => {

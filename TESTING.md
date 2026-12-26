@@ -13,12 +13,12 @@
 | Files, recording, MIDI | inside the files in `crates` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
-in `ui/vite.config.ts`. The mistakes axe finds today are listed in its test, so only new ones fail. It does
-not look at colours.
+in `ui/vite.config.ts`. Axe does not look at colours.
 
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
-screen. It listens to what is played, saves and opens a song, and checks that all text fits. It uses a screen
-and a sound card that are not real, and never a microphone. It only runs on Linux, and needs
+screen. It listens to what is played, also whether the theremin is in tune. It saves and opens a song, and
+checks that all text fits. It uses a screen and a sound card that are not real, and never a microphone. It
+only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.
 
