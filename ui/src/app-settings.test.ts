@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { createSession } from './session.svelte';
+import { PAGES } from './settings';
 import { button, createStore, open, status } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
@@ -89,6 +90,23 @@ describe('the speaker and the microphone', () => {
     deck.tell('loudness', null);
     await says('The microphone is gone');
     expect(button('Try it')).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('the way through the settings', () => {
+  it('goes from every page to the next one, and back to the list', async () => {
+    const { user } = await openPage('Speaker and microphone');
+    const title = () => screen.getByRole('heading', { level: 2, name: /^Settings/ }).textContent;
+    const seen = await PAGES.reduce<Promise<readonly string[]>>(async (before, { name }) => {
+      const names = await before;
+      expect(title()).toContain(name);
+      await user.click(button('Next'));
+      return [...names, name];
+    }, Promise.resolve([]));
+    expect(seen).toHaveLength(5);
+    expect(title()).toContain('Speaker and microphone');
+    await user.click(button('All settings'));
+    expect(screen.getByText('What do you want to change?')).toBeVisible();
   });
 });
 

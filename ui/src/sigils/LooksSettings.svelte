@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Where from '../glyphs/Where.svelte';
+  import SettingsHead from './SettingsHead.svelte';
   import { COLOURS, GROUNDS, SIZES } from '../looks.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
@@ -22,11 +22,7 @@
 </script>
 
 <div class="page">
-  <Where
-    message={session.message}
-    path={['Settings', 'Screen and colours']}
-    next="You see it right away"
-  />
+  <SettingsHead {session} page="looks" next="You see it right away" />
   <section>
     {#each rows as { what, name, choices, chosen } (what)}
       <div class="row" role="group" aria-label={name}>

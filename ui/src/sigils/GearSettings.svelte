@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AUTOMATIC } from '../gear.svelte';
-  import Where from '../glyphs/Where.svelte';
+  import SettingsHead from './SettingsHead.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
   import ChoiceBox from '../sparks/ChoiceBox.svelte';
@@ -37,11 +37,7 @@
 </script>
 
 <div class="page">
-  <Where
-    message={session.message}
-    path={['Settings', 'Speaker and microphone']}
-    next="Automatic follows the computer"
-  />
+  <SettingsHead {session} page="gear" next="Automatic follows the computer" />
   <section>
     {#each kinds as kind (kind.name)}
       {const choices = $derived(choicesFor(kind))}

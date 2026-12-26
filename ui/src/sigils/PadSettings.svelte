@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Where from '../glyphs/Where.svelte';
+  import SettingsHead from './SettingsHead.svelte';
   import { noteName } from '../notes';
   import { colourOf, PIANO } from '../parts';
   import type { Session } from '../session.svelte';
@@ -14,7 +14,7 @@
 </script>
 
 <div class="page">
-  <Where message={session.message} path={['Settings', 'Pads']} next="Pick a pad and change it" />
+  <SettingsHead {session} page="pad" next="Pick a pad and change it" />
   <section>
     <div class="pads" role="group" aria-label="Which pad">
       {#each pads as pad (pad)}

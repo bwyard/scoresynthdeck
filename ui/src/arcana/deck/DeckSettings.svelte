@@ -1,7 +1,9 @@
 <script lang="ts">
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
+  import { PAGES } from '../../settings';
   import Button from '../../sparks/Button.svelte';
+  import Scroll from '../../sparks/Scroll.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -9,25 +11,24 @@
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
-  const pages = $derived([
-    {
-      side: 'gear',
-      name: 'Speaker and microphone',
-      now: isAutomatic ? 'Both automatic' : `${gear.speakerName}, ${gear.microphoneName}`,
-    },
-    { side: 'looks', name: 'Screen and colours', now: `${looks.colour} on ${looks.ground}` },
-    { side: 'pad', name: 'Pads', now: 'What each of the 16 plays' },
-    { side: 'buttons', name: 'Buttons', now: 'What each of them does' },
-    { side: 'easy', name: 'Easier playing', now: session.easy.text || 'Off' },
-  ] as const);
+  /** What is chosen now, or what the page is for. */
+  const now = $derived({
+    gear: isAutomatic ? 'Both automatic' : `${gear.speakerName}, ${gear.microphoneName}`,
+    looks: `${looks.colour} on ${looks.ground}`,
+    pad: 'What each of the 16 plays',
+    buttons: 'What each of them does',
+    easy: session.easy.text || 'Off',
+  });
 </script>
 
 <div>
   <Where message={session.message} path={['Settings']} next="What do you want to change?" />
   <section aria-label="All settings">
-    {#each pages as { side, name, now } (side)}
-      <Button isLeft note={now} onclick={() => session.show(side)}>{name}</Button>
-    {/each}
+    <Scroll columns={2}>
+      {#each PAGES as { side, name } (side)}
+        <Button isLeft note={now[side]} onclick={() => session.show(side)}>{name}</Button>
+      {/each}
+    </Scroll>
   </section>
 </div>
 
@@ -40,11 +41,11 @@
   }
   section {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 0.5rem;
+    min-height: 0;
   }
-  section > :global(button) {
+  /* So high that five fit, and the next ones are reached by scrolling. */
+  section :global(button) {
+    min-height: 68px;
     padding-inline: 0.9rem;
     font-size: 1.15rem;
   }

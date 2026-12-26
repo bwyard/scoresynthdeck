@@ -1,7 +1,7 @@
 <script lang="ts">
   import { type Button as PanelButton, BUTTONS } from '../buttons.svelte';
   import { ALL_COMMANDS, COMMANDS } from '../commands';
-  import Where from '../glyphs/Where.svelte';
+  import SettingsHead from './SettingsHead.svelte';
   import type { Session } from '../session.svelte';
 
   import Button from '../sparks/Button.svelte';
@@ -17,11 +17,7 @@
 </script>
 
 <div>
-  <Where
-    message={session.message}
-    path={['Settings', 'Buttons']}
-    next="Pick a button, then what it does"
-  />
+  <SettingsHead {session} page="buttons" next="Pick a button, then what it does" />
   <section class="buttons" aria-label="Buttons">
     {#each BUTTONS as button, at (button)}
       <Button
@@ -78,7 +74,7 @@
   }
   /* So large that the last row in sight is cut off, and somebody sees that there are more. */
   .jobs :global(button) {
-    min-height: 52px;
+    min-height: 46px;
   }
   small {
     display: block;
