@@ -13,7 +13,10 @@
 </script>
 
 <section>
-  <span>Beat for {partName(session.selected)}</span>
+  <div>
+    <span>Beat for {partName(session.selected)}</span>
+    <small>tap boxes, then Play</small>
+  </div>
   {#each steps as note, at (at)}
     <button
       type="button"
@@ -21,7 +24,7 @@
       aria-label="Step {at + 1}"
       aria-pressed={note !== null}
       onclick={() => session.toggleStep(at)}
-      >{note !== null && isNamed ? noteName(note) : ''}</button
+      >{note !== null && isNamed ? noteName(note) : at + 1}</button
     >
   {/each}
 </section>
@@ -29,7 +32,7 @@
 <style>
   section {
     display: grid;
-    grid-template-columns: 84px repeat(16, 1fr);
+    grid-template-columns: 104px repeat(16, 1fr);
     gap: 0.35rem;
     align-items: center;
     font-size: 0.8rem;
@@ -43,7 +46,14 @@
     height: 100%;
     font-size: 1rem;
   }
-  :global(.device) span {
+  div {
+    display: grid;
+  }
+  small {
+    font-size: 0.68rem;
+    opacity: 0.75;
+  }
+  :global(.device) div {
     display: none;
   }
   button {

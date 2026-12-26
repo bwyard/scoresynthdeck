@@ -9,9 +9,15 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly value: number;
   /** Where it is now, in words. */
   readonly text: string;
+  /** How many there are behind each choice. */
+  readonly counts?: readonly (number | undefined)[];
+  /** Set when the first choice is what plays now, and not one of this list. */
+  readonly isElsewhere?: boolean;
 };
 
 const VOLUME: Dial = { name: 'Volume', ends: ['Quiet', 'Loud'], choices: [] };
+/** What a knob is called that goes through sounds. */
+export const SOUND = 'Sound';
 /** The knob that picks a word, while the first one picks a list of words. */
 const WORD_KNOB = 2;
 
@@ -25,6 +31,19 @@ export const chosenAt = (choices: readonly Choice[], value: number) =>
 /** The middle of a choice, so that it is far from its neighbours. */
 export const middleOf = (choices: readonly Choice[], at: number) =>
   ((choices[at]?.from ?? 0) + (choices[at + 1]?.from ?? 1)) / 2;
+
+const byName = new Intl.Collator('en', { numeric: true });
+
+/** A list to pick from by name. Sounds go from A to Z; other lists have an order that says something. */
+export const optionsOf = ({ name, choices, counts, isElsewhere }: Slider) => {
+  const all = choices.map((choice, at) => {
+    const count = counts?.[at];
+    return { at, name: count === undefined ? choice.name : `${choice.name} (${String(count)})` };
+  });
+  const own = all.slice(isElsewhere ? 1 : 0);
+  const sorted = name === SOUND ? own.toSorted((a, b) => byName.compare(a.name, b.name)) : own;
+  return { options: isElsewhere ? [...all.slice(0, 1), ...sorted] : sorted, count: own.length };
+};
 
 const listDial = (name: string, names: readonly string[]): Dial => ({
   name,

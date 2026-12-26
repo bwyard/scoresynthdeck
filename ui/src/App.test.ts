@@ -238,16 +238,16 @@ describe('choosing a sound', () => {
 
 describe('the sliders', () => {
   it('pick from a list by name, and then which word is said', async () => {
-    const { deck } = await open();
-    const says = screen.getByRole('slider', { name: 'Says' });
-    expect(says).toHaveAttribute('aria-valuetext', 'Vowels');
-    await slideTo('Says', 1);
+    const { deck, user } = await open();
+    const says = screen.getByRole('combobox', { name: 'Says' });
+    expect(says).toHaveDisplayValue('Vowels');
+    await user.selectOptions(says, 'Numbers');
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
     deck.tell('parts', [{ sound: 0, knobs: [0.8, 0.5, 0.5, 0.5], note: 60, volume: 0.5 }]);
     await waitFor(() => {
-      expect(says).toHaveAttribute('aria-valuetext', 'Numbers');
+      expect(says).toHaveDisplayValue('Numbers');
     });
-    expect(screen.getByRole('slider', { name: 'Word' })).toHaveAttribute('aria-valuetext', 'one');
+    expect(screen.getByRole('combobox', { name: 'Word' })).toHaveDisplayValue('one');
   });
 
   it('take an exact number, and keep to their range', async () => {
@@ -275,12 +275,6 @@ describe('the sliders', () => {
     await user.type(box, '7{Escape}');
     expect(box).toHaveValue(50);
     expect(deck.play).not.toHaveBeenCalled();
-  });
-
-  it('that pick from a list can also be chosen by name', async () => {
-    const { deck, user } = await open();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Says, by name' }), 'Numbers');
-    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
   });
 
   it('leave the keys of the piano working', async () => {
