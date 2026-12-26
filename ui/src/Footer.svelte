@@ -1,6 +1,6 @@
 <script lang="ts">
-  type Props = { keyboards: readonly string[]; onlook: () => void };
-  const { keyboards, onlook }: Props = $props();
+  type Props = { keyboards: readonly string[]; onlook: () => void; onlicences: () => void };
+  const { keyboards, onlook, onlicences }: Props = $props();
   const plugged = $derived(
     keyboards.length ? `Plugged in: ${keyboards.join(', ')}` : 'No MIDI keyboard plugged in',
   );
@@ -11,6 +11,7 @@
     >To change a pad or the piano, play it first. Then pick a sound, or tap steps to make a beat.</span
   >
   <span>{plugged}</span>
+  <button onclick={onlicences}>Licences</button>
   <button onclick={onlook}>See the real deck</button>
 </footer>
 

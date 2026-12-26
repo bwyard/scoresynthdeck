@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import DeckScreen from './DeckScreen.svelte';
   import Footer from './Footer.svelte';
+  import Licences from './Licences.svelte';
   import { actionOf } from './keyboard';
   import Panel from './Panel.svelte';
   import RealDeck from './RealDeck.svelte';
@@ -10,7 +11,10 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { fingers } = $derived(session);
-  let asRealDeck = $state(false);
+  let view = $state<'panel' | 'realDeck' | 'licences'>('panel');
+  const back = () => {
+    view = 'panel';
+  };
 
   const keydown = (event: KeyboardEvent) => {
     const action = actionOf(event);
@@ -37,20 +41,20 @@
 
 {#if session.device}
   <DeckScreen {session} />
-{:else if asRealDeck}
-  <RealDeck
-    {session}
-    onback={() => {
-      asRealDeck = false;
-    }}
-  />
+{:else if view === 'realDeck'}
+  <RealDeck {session} onback={back} />
+{:else if view === 'licences'}
+  <Licences onback={back} />
 {:else}
   <Panel {session}>
     {#snippet footer()}
       <Footer
         keyboards={session.keyboards}
         onlook={() => {
-          asRealDeck = true;
+          view = 'realDeck';
+        }}
+        onlicences={() => {
+          view = 'licences';
         }}
       />
     {/snippet}

@@ -6,3 +6,4 @@ ui/src/types
 pnpm-lock.yaml
 *.md
 case/out
+*.hbs

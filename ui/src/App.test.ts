@@ -397,3 +397,13 @@ it('is steered with the arrows and OK, without touching the screen', async () =>
   press('ok');
   expect(await screen.findByText('Pick a button, then what it does')).toBeVisible();
 });
+
+describe('licences', () => {
+  it('shows who made the sounds, and goes back', async () => {
+    const { user } = await open();
+    await user.click(button('Licences'));
+    expect(await screen.findByText(/mi-plaits-dsp, a Rust version of Plaits/)).toBeVisible();
+    await user.click(button('Back'));
+    expect(button('Licences')).toBeVisible();
+  });
+});

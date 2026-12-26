@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   clearScreen: false,
-  server: { port: 5199, strictPort: true },
+  // The packages are one folder up. Without this, the tests can't find them on Linux.
+  server: { port: 5199, strictPort: true, fs: { allow: ['..'] } },
   test: { environment: 'happy-dom', setupFiles: './src/test/setup.ts' },
 });

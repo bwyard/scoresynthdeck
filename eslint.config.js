@@ -64,7 +64,7 @@ export default tseslint.config(
   },
   {
     // A command, so it prints what it found.
-    files: ['case/*.ts'],
+    files: ['case/*.ts', 'licences/*.ts'],
     rules: { 'no-console': 'off' },
   },
   {
