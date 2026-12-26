@@ -130,11 +130,11 @@ mod tests {
     fn it_dies_away_at_its_last_note() {
         for away in [48.0, 100.0] {
             let mut theremin = Theremin::new(RATE);
-            theremin.follow(72.0, 1.0);
+            theremin.follow(84.0, 1.0);
             played(&mut theremin, 0.2);
             theremin.follow(away, 0.0);
             let heard = pitch_of(&played(&mut theremin, 0.1));
-            assert!((heard - hertz(72.0)).abs() < 12.0, "{heard} after {away}");
+            assert!((heard - hertz(84.0)).abs() < 12.0, "{heard} after {away}");
         }
     }
 
