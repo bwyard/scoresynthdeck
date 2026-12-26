@@ -226,8 +226,12 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     };
     player.end = end;
     player.run(false);
-    while player.now.is_some_and(|now| now.ceil() < end as f64) {
+    // To the nearest block, so that the file goes round in time.
+    let last = end as f64 - player.ticks_per_block() / 2.0;
+    let mut loops = 0;
+    while player.now.is_some_and(|now| now < last) {
         block(&mut player, &mut rack);
+        loops += BLOCK;
     }
     player.stop();
     let has_effects = song.effects.is_on();
@@ -247,16 +251,16 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
         return sound;
     }
     if is_over(&player, &rack) {
-        without_silent_end(sound)
+        without_silent_end(sound, loops)
     } else {
         faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize)
     }
 }
 
-/// Without the wait for an echo that did not come.
-fn without_silent_end(mut sound: Vec<f32>) -> Vec<f32> {
+/// Without the wait for an echo that did not come. The loops themselves stay whole.
+fn without_silent_end(mut sound: Vec<f32>, loops: usize) -> Vec<f32> {
     let last = sound.iter().rposition(|x| x.abs() > SILENT);
-    sound.truncate(last.map_or(0, |last| last + 1));
+    sound.truncate(last.map_or(loops, |last| loops.max(last + 1)));
     sound
 }
 

@@ -269,6 +269,8 @@ struct Slot {
     sounding: bool,
     /// Lets go of the trigger for one block, so that a voice that is taken over starts again.
     restart: bool,
+    /// Whether the trigger was on in the last block. It stays on when a held voice goes quiet.
+    triggered: bool,
     started: u64,
     age: u32,
     /// Blocks it plays before it can be let go, so that the shortest tap is heard.
@@ -294,6 +296,7 @@ impl Slot {
             held: false,
             sounding: false,
             restart: false,
+            triggered: false,
             started: 0,
             age: 0,
             least: 0,
@@ -310,7 +313,7 @@ impl Slot {
     }
 
     fn begin(&mut self, press: Press, started: u64) {
-        self.restart = self.sounding;
+        self.restart = self.sounding || self.triggered;
         self.shaper.begin(self.sounding);
         self.mover.begin(self.sounding, started as u32);
         self.press = press;
@@ -346,6 +349,7 @@ impl Slot {
             .follow(held, part.shape, rings, pace.block_seconds);
         let modulations = self.modulations(sound);
         self.restart = false;
+        self.triggered = modulations.trigger > 0.0;
         let mut out = [0.0; BLOCK];
         let mut aux = [0.0; BLOCK];
         self.voice.render(

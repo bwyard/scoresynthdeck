@@ -544,6 +544,48 @@ fn nothing_of_the_song_is_played_while_it_counts_in() {
     assert!(notes.iter().all(|(at, _)| Some(*at) > begins));
 }
 
+#[test]
+fn a_drum_is_heard_every_time_however_long_its_key_is_held_on() {
+    // Kick, snare and hi-hat, more often than there are voices.
+    for (pad, note) in [(1, 33), (3, 48), (5, 72)] {
+        for (release, held) in [(1.0, 0.05), (0.5, 0.05), (0.5, 3.0)] {
+            let mut synth = Synth::new(RATE, first_parts());
+            synth.apply(Event::Shape {
+                part: pad,
+                dial: ShapeDial::Release,
+                value: release,
+            });
+            for time in 0..30 {
+                synth.apply(on(pad, note));
+                let heard = loudest(&seconds(&mut synth, held));
+                assert!(heard > 0.02, "pad {pad}, {release}, {held}: hit {time}");
+                synth.apply(off(pad, note));
+                seconds(&mut synth, 1.0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_with_effects_is_never_shorter_than_its_loops() {
+    let echo = |value| Change::Effect {
+        dial: EffectDial::Echo,
+        value,
+    };
+    for times in [1, 2] {
+        for value in [0.0, 0.05, 0.3] {
+            let song = step(song(vec![]), 1, 0, 33).changed(echo(value));
+            let file = render(&Arc::new(song), RATE, times);
+            let loops = usize::from(times) * 2 * RATE as usize;
+            assert!(
+                file.len() + BLOCK >= loops,
+                "{times} times, {value}: {}",
+                file.len()
+            );
+        }
+    }
+}
+
 mod anything {
     use super::*;
     use proptest::prelude::*;
