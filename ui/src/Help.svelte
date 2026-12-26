@@ -11,7 +11,7 @@
   const guides = $derived(isDeck ? DECK_GUIDES : GUIDES);
   const pages = $derived([
     ...guides.map(({ title }) => title),
-    'The 24 sounds',
+    'The 24 synths',
     ...(isDeck ? [] : ['Keys on your keyboard']),
   ]);
   let page = $state(0);

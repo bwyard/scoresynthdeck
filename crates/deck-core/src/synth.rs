@@ -1,6 +1,6 @@
-use crate::sounds::{GAME_CHIP, SOUNDS, Sound};
+use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
-use prime_signal::low_pass;
+use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -17,9 +17,13 @@ const FIRST_VOLUME: f32 = 0.5;
 const VOICES: usize = 12;
 /// How quickly a volume follows its knob. A jump would crackle.
 const VOLUME_SECONDS: f32 = 0.01;
+/// Takes away what is below about 20 Hz. Nobody hears it, and it makes the rest distort.
+const RUMBLE_SECONDS: f32 = 0.008;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
 const QUIET_SECONDS: f32 = 0.05;
+/// The same for rain, which is quiet between its drops.
+const DRY_SECONDS: f32 = 2.0;
 /// A held note can start slowly, so it is given this long to be heard.
 const SLOW_START_SECONDS: f32 = 1.0;
 
@@ -152,6 +156,7 @@ struct Pace {
     block_seconds: f32,
     /// How many blocks a voice may be quiet.
     quiet: u32,
+    dry: u32,
     quiet_at_first: u32,
 }
 
@@ -167,6 +172,8 @@ struct Slot {
     quiet: u32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
+    /// What is too low to hear.
+    rumble: f32,
 }
 
 impl Slot {
@@ -185,6 +192,7 @@ impl Slot {
             age: 0,
             quiet: 0,
             volume: None,
+            rumble: 0.0,
         }
     }
 
@@ -216,12 +224,22 @@ impl Slot {
             &mut out,
             &mut aux,
         );
-        self.listen(&out, pace);
+        let out = out.map(|x| self.heard(x, pace));
+        self.listen(&out, sound, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
-        let volume = now / FIRST_VOLUME;
-        out.map(|x| if x.is_finite() { x * volume } else { 0.0 })
+        let volume = sound.level() * now / FIRST_VOLUME;
+        out.map(|x| x * volume)
+    }
+
+    /// The part of a sample that can be heard.
+    fn heard(&mut self, x: f32, pace: Pace) -> f32 {
+        let x = if x.is_finite() { x } else { 0.0 };
+        let sample_seconds = pace.block_seconds / BLOCK as f32;
+        let (heard, rumble) = high_pass(self.rumble, x, RUMBLE_SECONDS, sample_seconds);
+        self.rumble = rumble;
+        heard
     }
 
     fn count_down(&mut self) {
@@ -243,11 +261,15 @@ impl Slot {
     }
 
     /// Notices when the voice is over.
-    fn listen(&mut self, sound: &[f32; BLOCK], pace: Pace) {
-        let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+    fn listen(&mut self, heard: &[f32; BLOCK], sound: &Sound, pace: Pace) {
+        let loudest = heard.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        self.sounding = self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first);
+        self.sounding = if sound.engine == RAIN {
+            self.held || self.quiet < pace.dry
+        } else {
+            self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first)
+        };
     }
 }
 
@@ -292,6 +314,7 @@ impl Synth {
             pace: Pace {
                 block_seconds: BLOCK as f32 / rate,
                 quiet: blocks(QUIET_SECONDS),
+                dry: blocks(DRY_SECONDS),
                 quiet_at_first: blocks(SLOW_START_SECONDS),
             },
         }

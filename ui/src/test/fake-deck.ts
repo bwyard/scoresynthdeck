@@ -23,6 +23,16 @@ const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
     { name: 'Vowel', ends: ['First', 'Last'] as [string, string], choices: [] },
   ],
 }));
+const GROUPS = [
+  {
+    name: 'Keys',
+    presets: [
+      { name: 'Grand piano', sound: 1, knobs: [0.3, 0.5, 0.5, 0.5] },
+      { name: 'Church organ', sound: 1, knobs: [0.9, 0.5, 0.5, 0.5] },
+    ],
+  },
+  { name: 'Drums', presets: [{ name: 'Big kick', sound: 3, knobs: [0.9, 0.5, 0.5, 0.5] }] },
+];
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   sound: part === 0 ? 0 : 3,
   knobs: [0.5, 0.5, 0.5, 0.5],
@@ -70,6 +80,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   };
   const everything = (): Everything => ({
     sounds: SOUNDS,
+    groups: GROUPS,
     parts: [...PARTS],
     song,
     problem: null,

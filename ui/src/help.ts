@@ -33,10 +33,11 @@ export const GUIDES: readonly Guide[] = [
     title: 'Change a sound',
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
-      'Press [Sounds] and pick one of the 24. You hear it at once.',
+      'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
       'The same button now says Done. Press it to see the pads again.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
-      'Move the sliders under the screen. Every sound has its own. You can also type a number.',
+      'Move the sliders under the screen to change it. You can also type a number.',
+      'Make your own, the last group, has the 24 synths that all the sounds are made with.',
       'Volume makes only this pad or the piano louder.',
     ],
   },
@@ -149,7 +150,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Change a sound',
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
-      'Press [Sounds] and pick one. Turn the knobs to change it.',
+      'Press [Sounds]. Pick a group, then a sound. Turn the knobs to change it.',
     ],
   },
   {

@@ -1,0 +1,228 @@
+use crate::sounds::SOUNDS;
+use crate::synth::{KNOBS, Part};
+
+/// A sound that is ready to play: one of the synths, with its knobs set.
+#[derive(Clone, Copy, Debug)]
+pub struct Preset {
+    pub name: &'static str,
+    /// Which of `SOUNDS` makes it.
+    pub sound: u8,
+    pub knobs: [f32; KNOBS],
+}
+
+/// Sounds that belong together.
+#[derive(Clone, Copy, Debug)]
+pub struct Group {
+    pub name: &'static str,
+    pub presets: &'static [Preset],
+}
+
+type Setting = (u8, [f32; KNOBS]);
+
+/// How far a knob may be from its place and still be the same sound.
+const CLOSE: f32 = 0.002;
+
+/// One of the 32 sounds of an FM synth, in the middle of its place on the dial.
+const fn fm(sound: u8, at: u8) -> Setting {
+    (sound, [(at as f32 + 0.5) / 32.64, 0.5, 0.5, 0.5])
+}
+
+const fn own(sound: u8, knobs: [f32; KNOBS]) -> Setting {
+    (sound, knobs)
+}
+
+const fn preset(name: &'static str, (sound, knobs): Setting) -> Preset {
+    Preset { name, sound, knobs }
+}
+
+const fn group(name: &'static str, presets: &'static [Preset]) -> Group {
+    Group { name, presets }
+}
+
+pub const GROUPS: [Group; 10] = [
+    group(
+        "Keys",
+        &[
+            preset("Grand piano", fm(1, 9)),
+            preset("Concert piano", fm(1, 10)),
+            preset("Soft piano", fm(1, 8)),
+            preset("Electric piano", fm(1, 0)),
+            preset("Bright electric piano", fm(1, 1)),
+            preset("Glassy electric piano", fm(1, 2)),
+            preset("Old electric piano", fm(1, 4)),
+            preset("Harpsichord", fm(1, 14)),
+            preset("Funky clavinet", fm(1, 7)),
+            preset("Soft clavinet", fm(1, 15)),
+            preset("Synth clavinet", fm(1, 6)),
+            preset("Jazz organ", fm(2, 1)),
+            preset("Electric organ", fm(2, 2)),
+            preset("Sixties organ", fm(2, 3)),
+            preset("Church organ", fm(2, 5)),
+            preset("Big church organ", fm(2, 7)),
+        ],
+    ),
+    group(
+        "Bells and bars",
+        &[
+            preset("Vibraphone", fm(1, 18)),
+            preset("Marimba", fm(1, 17)),
+            preset("Xylophone", fm(1, 16)),
+            preset("Glockenspiel", fm(1, 19)),
+            preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
+            preset("Music box", own(20, [0.27, 0.6, 0.6, 0.5])),
+            preset("Tiny bell", own(20, [0.3, 0.85, 0.6, 0.5])),
+            preset("Bells", fm(1, 21)),
+            preset("Big bell", fm(1, 20)),
+            preset("Tubular bells", fm(1, 22)),
+            preset("Gong", fm(1, 23)),
+            preset("Wine glass", fm(0, 23)),
+            preset("Clanging metal", own(20, [0.9, 0.6, 0.7, 0.5])),
+        ],
+    ),
+    group(
+        "Plucked",
+        &[
+            preset("Acoustic guitar", fm(1, 11)),
+            preset("Steel string", own(19, [0.28, 0.7, 0.7, 0.5])),
+            preset("Muted string", own(19, [0.27, 0.4, 0.15, 0.5])),
+            preset("Soft pluck", own(19, [0.15, 0.25, 0.5, 0.5])),
+            preset("Harp", own(19, [0.2, 0.5, 0.8, 0.5])),
+            preset("Koto", fm(1, 13)),
+            preset("Sitar", fm(1, 12)),
+        ],
+    ),
+    group(
+        "Bass",
+        &[
+            preset("Electric bass", fm(0, 7)),
+            preset("Finger bass", fm(0, 6)),
+            preset("Solid bass", fm(0, 0)),
+            preset("Deep bass", fm(0, 4)),
+            preset("Low bass", fm(0, 1)),
+            preset("Pure bass", own(3, [0.5, 0.0, 0.5, 0.3])),
+            preset("Dark bass", own(4, [0.2, 0.4, 0.2, 0.3])),
+            preset("Synth bass", fm(0, 10)),
+            preset("Squelchy bass", fm(0, 3)),
+            preset("Buzzy bass", own(5, [0.485, 0.5, 0.8, 0.3])),
+        ],
+    ),
+    group(
+        "Strings, brass",
+        &[
+            preset("Strings", fm(2, 24)),
+            preset("Soft strings", fm(2, 25)),
+            preset("Bright strings", fm(2, 26)),
+            preset("Dark strings", fm(2, 23)),
+            preset("Big strings", fm(2, 27)),
+            preset("Orchestra", fm(2, 28)),
+            preset("String machine", own(7, [0.045, 0.6, 0.4, 0.7])),
+            preset("Brass", fm(2, 29)),
+            preset("Bright brass", fm(2, 30)),
+            preset("Trumpet", fm(2, 31)),
+        ],
+    ),
+    group(
+        "Leads",
+        &[
+            preset("Bright lead", own(4, [0.1, 0.8, 0.0, 0.4])),
+            preset("Soft lead", own(4, [0.2, 0.4, 0.5, 0.4])),
+            preset("Harsh lead", own(4, [0.0, 0.8, 0.0, 0.4])),
+            preset("Full lead", own(4, [0.7, 0.7, 0.5, 0.4])),
+            preset("Fat saw", own(5, [0.515, 0.5, 0.1, 0.4])),
+            preset("Old synth", fm(0, 13)),
+            preset("Fat synth", fm(0, 16)),
+            preset("Spiral", fm(0, 18)),
+            preset("Bounce", fm(0, 31)),
+            preset("Game beep", own(14, [0.045, 0.2, 0.2, 0.3])),
+            preset("Game buzz", own(14, [0.045, 0.2, 0.8, 0.3])),
+            preset("Glass wave", own(10, [0.2, 0.6, 0.4, 0.5])),
+            preset("Paper wave", own(13, [0.4, 0.6, 0.5, 0.5])),
+            preset("Hills", own(11, [0.3, 0.6, 0.5, 0.5])),
+            preset("Metal wave", own(3, [0.7, 0.6, 0.5, 0.5])),
+            preset("Bent wave", own(12, [0.6, 0.6, 0.5, 0.5])),
+        ],
+    ),
+    group(
+        "Soft pads",
+        &[
+            preset("Warm pad", own(4, [0.1, 0.5, 0.3, 0.9])),
+            preset("Swarm pad", own(6, [0.2, 0.3, 0.9, 0.9])),
+            preset("Soft touch", fm(2, 13)),
+            preset("Clouds", fm(2, 15)),
+            preset("Airy", fm(2, 20)),
+            preset("Floating", fm(2, 19)),
+            preset("Ice", fm(2, 10)),
+            preset("Planets", fm(2, 14)),
+            preset("Texture", fm(2, 18)),
+            preset("Soundtrack", fm(2, 9)),
+            preset("Old film", fm(2, 22)),
+        ],
+    ),
+    group(
+        "Chords",
+        &[
+            preset("Happy chord", own(8, [0.936, 0.4, 0.4, 0.6])),
+            preset("Sad chord", own(8, [0.312, 0.4, 0.4, 0.6])),
+            preset("Dreamy chord", own(8, [0.847, 0.4, 0.4, 0.7])),
+            preset("Cool chord", own(8, [0.401, 0.4, 0.4, 0.6])),
+            preset("Jazzy chord", own(8, [0.49, 0.4, 0.4, 0.6])),
+            preset("Open chord", own(8, [0.134, 0.4, 0.4, 0.6])),
+            preset("Waiting chord", own(8, [0.223, 0.4, 0.4, 0.6])),
+            preset("Happy strings", own(7, [0.936, 0.6, 0.4, 0.8])),
+            preset("Sad strings", own(7, [0.312, 0.6, 0.4, 0.8])),
+            preset("Happy game", own(14, [0.936, 0.4, 0.5, 0.4])),
+            preset("Sad game", own(14, [0.312, 0.4, 0.5, 0.4])),
+        ],
+    ),
+    group(
+        "Effects",
+        &[
+            preset("Singing robot", own(15, [0.1, 0.5, 0.3, 0.4])),
+            preset("Deep robot", own(15, [0.1, 0.15, 0.3, 0.4])),
+            preset("Squeaky robot", own(15, [0.1, 0.85, 0.3, 0.4])),
+            preset("Counting robot", own(15, [0.585, 0.5, 0.3, 0.4])),
+            preset("Buzzing voice", own(16, [0.4, 0.4, 0.5, 0.5])),
+            preset("Wind", own(17, [0.5, 0.8, 0.3, 0.5])),
+            preset("Howling wind", own(17, [0.5, 0.8, 0.9, 0.7])),
+            preset("Storm", own(17, [0.1, 0.9, 0.1, 0.8])),
+            preset("Rain", own(18, [0.6, 0.6, 0.6, 0.6])),
+            preset("Drizzle", own(18, [0.6, 0.25, 0.6, 0.6])),
+            preset("Heavy rain", own(18, [0.6, 0.95, 0.6, 0.6])),
+        ],
+    ),
+    group(
+        "Drums",
+        &[
+            preset("Kick", own(21, [0.4, 0.5, 0.5, 0.5])),
+            preset("Deep kick", own(21, [0.3, 0.3, 0.8, 0.5])),
+            preset("Hard kick", own(21, [0.9, 0.7, 0.4, 0.5])),
+            preset("Snare", own(22, [0.5, 0.5, 0.4, 0.5])),
+            preset("Tight snare", own(22, [0.6, 0.6, 0.15, 0.5])),
+            preset("Noisy snare", own(22, [0.95, 0.6, 0.5, 0.5])),
+            preset("Closed hat", own(23, [0.4, 0.6, 0.3, 0.4])),
+            preset("Open hat", own(23, [0.4, 0.6, 0.8, 0.5])),
+            preset("Hissing hat", own(23, [0.9, 0.7, 0.3, 0.4])),
+            preset("Cymbal", fm(1, 29)),
+            preset("Tom", fm(1, 25)),
+            preset("Big drum", fm(1, 26)),
+            preset("Kettle drum", fm(1, 24)),
+            preset("Latin drum", fm(1, 28)),
+            preset("Wood block", fm(1, 27)),
+            preset("Synth drum", fm(1, 30)),
+        ],
+    ),
+];
+
+/// What a part is called: the ready-made sound it plays, or else its synth.
+pub fn name_of(part: &Part) -> &'static str {
+    let is_it = |preset: &&Preset| {
+        let mut knobs = preset.knobs.iter().zip(&part.knobs);
+        preset.sound == part.sound && knobs.all(|(a, b)| (a - b).abs() < CLOSE)
+    };
+    let ready = GROUPS.iter().flat_map(|group| group.presets).find(is_it);
+    let synth = || SOUNDS.get(usize::from(part.sound)).map(|sound| sound.name);
+    ready
+        .map(|preset| preset.name)
+        .or_else(synth)
+        .unwrap_or_default()
+}

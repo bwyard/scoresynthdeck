@@ -10,7 +10,8 @@
 
 <div>
   <h2>
-    {session.sound?.name ?? ''} on {partName(session.selected)}. Hit another pad to change it.
+    {session.nameOf(session.part) ?? ''} on {partName(session.selected)}. Hit another pad to change
+    it.
   </h2>
   <Steps {session} />
   <section><SongSettings tape={session.tape} /></section>

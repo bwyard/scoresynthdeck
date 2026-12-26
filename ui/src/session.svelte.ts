@@ -1,6 +1,9 @@
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
 import { createFingers } from './fingers';
+import { allOf, nameOf, readyOf } from './ready';
+import type { Group } from './types/Group';
+import type { Preset } from './types/Preset';
 import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
@@ -29,6 +32,7 @@ export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
   let sounds = $state.raw<readonly Sound[]>([]);
+  let groups = $state.raw<readonly Group[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
   let device = $state(false);
   let selected = $state(PIANO);
@@ -44,6 +48,7 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const part = $derived(parts[selected]);
   const sound = $derived(part && sounds[part.sound]);
+  const ready = $derived(readyOf(groups, part));
 
   const say = (next: string) => {
     message = next;
@@ -76,8 +81,20 @@ export const createSession = (deck: Deck, store: Store) => {
     deck.play({ kind: 'sound', part: selected, sound: next });
     if (!tape.recording) preview();
   };
+  const chooseReady = (next: Preset) => {
+    fingers.letGo('preview');
+    deck.play({ kind: 'sound', part: selected, sound: next.sound });
+    next.knobs.forEach((value, knob) => {
+      deck.play({ kind: 'knob', part: selected, knob, value });
+    });
+    if (!tape.recording) preview();
+  };
+  /** Goes through the ready-made sounds, or through the synths when somebody makes their own. */
   const pick = (by: number) => {
-    if (part) choose(soundFurther(part.sound, by, sounds.length));
+    const all = allOf(groups);
+    const next = ready && all[soundFurther(all.indexOf(ready), by, all.length)];
+    if (next) chooseReady(next);
+    else if (part) choose(soundFurther(part.sound, by, sounds.length));
   };
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
@@ -96,7 +113,7 @@ export const createSession = (deck: Deck, store: Store) => {
     await tape.look();
   };
   const take = (all: Everything) => {
-    ({ sounds, parts, device } = all);
+    ({ sounds, groups, parts, device } = all);
     tape.show(all.song);
   };
 
@@ -177,6 +194,14 @@ export const createSession = (deck: Deck, store: Store) => {
     get sounds() {
       return sounds;
     },
+    get groups() {
+      return groups;
+    },
+    /** The ready-made sound that is playing now, if it is one. */
+    get ready() {
+      return ready;
+    },
+    nameOf: (of: Part | undefined) => nameOf(groups, sounds, of),
     get parts() {
       return parts;
     },
@@ -221,6 +246,7 @@ export const createSession = (deck: Deck, store: Store) => {
       if (fingers.partOf(by) === PIANO) hitKey(by, note);
     },
     choose,
+    chooseReady,
     show,
     turnTo: (knob: number, value: number) => {
       deck.play(setKnob(selected, knob, value));

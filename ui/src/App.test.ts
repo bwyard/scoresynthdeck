@@ -99,6 +99,35 @@ describe('choosing a sound', () => {
     expect(screen.queryByText('Pick a sound for the piano')).not.toBeInTheDocument();
   });
 
+  it('has ready-made sounds in groups, and calls the piano what it plays', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Keys'));
+    await user.click(button('Church organ'));
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 1 });
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.9 });
+    const knobs = [0.9, 0.5, 0.5, 0.5];
+    const all = await deck.everything();
+    deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5 }));
+    await waitFor(() => {
+      expect(button('Church organ')).toHaveAttribute('aria-pressed', 'true');
+    });
+    await user.click(button('Done'));
+    expect(screen.getByText('Church organ')).toBeVisible();
+    deck.play.mockClear();
+    await user.click(button('Next sound'));
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 3 });
+  });
+
+  it('begins in the group of the pad that was hit', async () => {
+    const { user } = await open();
+    await user.click(button('Pad 1, Kick'));
+    await user.click(button('Sounds'));
+    expect(button('Big kick')).toBeVisible();
+    await user.click(button('Make your own'));
+    expect(button('Rain')).toBeVisible();
+  });
+
   it('plays nothing extra while recording', async () => {
     const { deck, user } = await open();
     await user.click(button(/^Record/));
@@ -527,7 +556,7 @@ describe('help', () => {
   it('tells about every sound and every computer key', async () => {
     const { user } = await open();
     await user.keyboard('[F1]');
-    await user.click(button('The 24 sounds'));
+    await user.click(button('The 24 synths'));
     expect(screen.getByText(/About Rain/)).toBeVisible();
     await user.click(button('Keys on your keyboard'));
     expect(screen.getByText('F1')).toBeVisible();

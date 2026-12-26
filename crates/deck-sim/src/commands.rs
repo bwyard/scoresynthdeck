@@ -6,7 +6,7 @@
 use crate::app::{App, is_device};
 use crate::files;
 use crate::recorder::Recorder;
-use crate::shown::{Everything, ShownSong, sounds};
+use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, Order};
 use tauri::State;
 
@@ -20,6 +20,7 @@ fn in_words(problem: impl ToString) -> String {
 pub fn everything(app: State<App>) -> Everything {
     app.look(|recorder| Everything {
         sounds: sounds(),
+        groups: groups(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem.clone(),

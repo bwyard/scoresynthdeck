@@ -5,7 +5,7 @@
     clippy::cast_precision_loss
 )]
 
-use deck_core::{BLOCK, Event, KEYS, SOUNDS, Sound, Synth, first_parts};
+use deck_core::{BLOCK, Event, GROUPS, KEYS, Part, SOUNDS, Sound, Synth, first_parts, name_of};
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
@@ -161,6 +161,50 @@ fn rain_and_wind_fade_as_slowly_as_the_dial_says() {
     }
 }
 
+/// It is quiet between its drops, and that must not end the note.
+#[test]
+fn rain_falls_for_as_long_as_the_key_is_held() {
+    let (rain, _) = sounds().find(|(_, sound)| sound.name == "Rain").unwrap();
+    for drops in [0.0, 0.25, 0.6] {
+        let mut synth = Synth::new(RATE, first_parts());
+        for event in [
+            Event::Sound {
+                part: KEYS,
+                sound: rain,
+            },
+            Event::Knob {
+                part: KEYS,
+                knob: 1,
+                value: drops,
+            },
+            Event::NoteOn {
+                part: KEYS,
+                note: 60,
+                velocity: 0.8,
+            },
+        ] {
+            synth.apply(event);
+        }
+        let mut heard = |seconds: usize| {
+            (0..seconds * SECOND / BLOCK).fold(0.0_f32, |loudest, _| {
+                let mut mix = [0.0; BLOCK];
+                synth.render(&mut mix);
+                mix.iter().fold(loudest, |a, b| a.max(b.abs()))
+            })
+        };
+        heard(10);
+        assert!(heard(10) > 0.01, "{drops}");
+        synth.apply(Event::NoteOff {
+            part: KEYS,
+            note: 60,
+        });
+        for _ in 0..20 * SECOND / BLOCK {
+            synth.render(&mut [0.0; BLOCK]);
+        }
+        assert!(synth.is_silent(), "{drops} never ends");
+    }
+}
+
 #[test]
 fn wind_goes_from_a_rumble_to_brighter() {
     let [rumble, whoosh] = [0.0, 1.0].map(|kind| average(17, &[(0, kind), (2, 0.0)], brightness));
@@ -207,4 +251,91 @@ fn a_key_sounds_the_same_every_time() {
         heard.iter().all(|one| (one / heard[0] - 1.0).abs() < 0.1),
         "{heard:?}"
     );
+}
+
+#[test]
+fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
+    let mut bad = vec![];
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let sound = play(preset.sound, 60, &dials);
+        let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
+        // The deck softens short peaks above 1.
+        if !(0.03..2.5).contains(&loudest) {
+            bad.push(format!("{} {loudest}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Noise, metal, drums and chords have no single note.
+const NOT_ONE_NOTE: [&str; 3] = ["Chords", "Effects", "Drums"];
+const METAL: [&str; 6] = [
+    "Bells",
+    "Big bell",
+    "Tubular bells",
+    "Gong",
+    "Clanging metal",
+    "Metal wave",
+];
+
+#[test]
+fn a_ready_made_sound_is_in_tune() {
+    let mut bad = vec![];
+    for preset in GROUPS
+        .iter()
+        .filter(|group| !NOT_ONE_NOTE.contains(&group.name))
+        .flat_map(|group| group.presets)
+        .filter(|preset| !METAL.contains(&preset.name))
+    {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let played = play(preset.sound, 60, &dials);
+        let hz = 440.0 * (-9.0_f32 / 12.0).exp2();
+        let best = [1.0, 2.0, 4.0]
+            .map(|down| repeats(&played[SECOND / 10..], hz / down))
+            .into_iter()
+            .fold(0.0, f32::max);
+        if best < 0.8 {
+            bad.push(format!("{} {best:.2}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Only what somebody can hear may use up the loudness.
+#[test]
+fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
+    let mut bad = vec![];
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let played = play(preset.sound, 60, &dials);
+        let slow: Vec<f32> = played[..2 * SECOND]
+            .chunks(SECOND / 10)
+            .map(|part| part.iter().sum::<f32>() / part.len() as f32)
+            .collect();
+        let share = power(&slow) / power(&played[..2 * SECOND]);
+        if share > 0.03 {
+            bad.push(format!("{} {share:.3}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
+    let mut names = std::collections::BTreeSet::new();
+    let [first, ..] = first_parts();
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let part = Part {
+            sound: preset.sound,
+            knobs: preset.knobs,
+            ..first
+        };
+        assert_eq!(name_of(&part), preset.name);
+        assert!(names.insert(preset.name), "{} is there twice", preset.name);
+        let mut turned = part;
+        turned.knobs[1] = (turned.knobs[1] - 0.5).abs() / 2.0 + 0.11;
+        assert_eq!(name_of(&turned), SOUNDS[usize::from(preset.sound)].name);
+    }
+    assert_eq!(name_of(&first), "Grand piano");
 }

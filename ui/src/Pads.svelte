@@ -7,10 +7,10 @@
 
   const pads = $derived(
     session.parts
-      .map(({ sound, note }, part) => ({
+      .map((settings, part) => ({
         part,
-        name: session.sounds[sound]?.name,
-        isLit: session.lights.isLit(part, note),
+        name: session.nameOf(settings),
+        isLit: session.lights.isLit(part, settings.note),
       }))
       .filter(({ part }) => part !== PIANO),
   );

@@ -17,9 +17,25 @@ pub struct Sound {
 
 /// The last knob. It does nothing for a sound that fades by itself.
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
+/// Falls in drops, so it is quiet between them.
+pub(crate) const RAIN: usize = 18;
+const STRING_MACHINE: usize = 6;
+const ROBOT: usize = 15;
+const STRING: usize = 19;
 pub(crate) const GAME_CHIP: usize = 7;
 
 impl Sound {
+    /// Some engines are far quieter or louder than the others.
+    pub(crate) fn level(&self) -> f32 {
+        match self.engine {
+            ROBOT => 2.0,
+            STRING => 1.8,
+            STRING_MACHINE => 1.5,
+            RAIN => 0.7,
+            _ => 1.0,
+        }
+    }
+
     /// What every knob does, from the first. A sound can have fewer than there are knobs.
     pub fn dials(&self) -> impl Iterator<Item = Dial> {
         let fade = (!self.fades).then_some(FADE);
@@ -81,7 +97,7 @@ pub const SOUNDS: [Sound; 24] = [
         "FM keys",
         "32 pianos, bells and plucked strings, with a few drums at the end of the list.",
         fm(1),
-        [0.29, 0.5, 0.5, 0.5],
+        [0.291, 0.5, 0.5, 0.5],
     ),
     fading(
         4,
@@ -107,9 +123,9 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         8,
         "Two waves",
-        "Two waves at once. They drift apart when Tuning goes up.",
+        "Two waves at once. With Tuning in the middle they play the same note.",
         [
-            between("Tuning", "Together", "Apart"),
+            between("Tuning", "Below", "Above"),
             between("Buzz", "Soft", "Sharp"),
             WAVE,
         ],

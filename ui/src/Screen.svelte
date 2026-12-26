@@ -22,7 +22,7 @@
     <span class={{ hot: recording }}>{recording}{place}</span>
   </div>
   <div class="names">
-    <strong>{session.sound?.name ?? '...'}</strong>
+    <strong>{session.nameOf(session.part) ?? '...'}</strong>
     <NotesPlayed lights={session.lights} />
   </div>
   <div class="wave">
