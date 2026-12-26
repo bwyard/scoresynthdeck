@@ -109,7 +109,7 @@ export const GUIDES: readonly Guide[] = [
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
-      'Make your own, the last group, has the 24 synths that all the sounds are made with.',
+      'Make your own, the last group, has the synths that all the sounds are made with.',
       'Volume makes only this pad or the piano louder.',
     ],
   },

@@ -20,7 +20,7 @@
   type Page = { title: string; kind: keyof typeof HEADINGS };
   const pages: readonly Page[] = $derived([
     ...guides.map(({ title, kind }): Page => ({ title, kind: kind ?? 'how' })),
-    { title: 'The 24 synths', kind: 'more' },
+    { title: 'All the synths', kind: 'more' },
     ...(isDeck ? [] : ([{ title: 'Keys on your keyboard', kind: 'more' }] as const)),
   ]);
   let page = $state(0);
