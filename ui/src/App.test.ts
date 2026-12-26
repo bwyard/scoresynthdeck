@@ -103,7 +103,7 @@ describe('choosing a sound', () => {
     expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 1 });
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 60 }));
     await user.click(button('Sounds'));
-    expect(screen.queryByText('Pick a sound, or hit another pad')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Find a sound' })).not.toBeInTheDocument();
   });
 
   /** The deck has real pads and buttons. They cannot go away or get another name. */
@@ -499,7 +499,7 @@ describe('the deck itself', () => {
     deck.tell('control', { kind: 'press', button: 'play' });
     expect(deck.run).toHaveBeenCalledWith(false);
     deck.tell('control', { kind: 'press', button: 'sounds' });
-    expect(await screen.findByText('Pick a sound, or hit another pad')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Find a sound' })).toBeVisible();
     deck.tell('control', { kind: 'press', button: 'something new' });
   });
 });
@@ -568,7 +568,7 @@ describe('the picture of the real deck', () => {
     await pressNamed('Undo');
     expect(deck.undo).toHaveBeenCalled();
     await user.click(screen.getAllByRole('button', { name: 'Sounds' }).at(-1) ?? document.body);
-    expect(screen.getByText('Pick a sound, or hit another pad')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Find a sound' })).toBeVisible();
   });
 
   it('shows no second set of knobs, and says what the real ones do', async () => {

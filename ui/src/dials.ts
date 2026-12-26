@@ -26,14 +26,34 @@ export const chosenAt = (choices: readonly Choice[], value: number) =>
 export const middleOf = (choices: readonly Choice[], at: number) =>
   ((choices[at]?.from ?? 0) + (choices[at + 1]?.from ?? 1)) / 2;
 
-const wordDial = (words: readonly string[]): Dial => ({
-  name: 'Word',
+const listDial = (name: string, names: readonly string[]): Dial => ({
+  name,
   ends: ['', ''],
-  choices: words.map((name, at) => ({ name, from: at / words.length, words: [] })),
+  choices: names.map((choice, at) => ({ name: choice, from: at / names.length, words: [] })),
 });
 
 const textAt = ({ choices }: Dial, value: number) =>
   choices[chosenAt(choices, value)]?.name ?? String(Math.round(value * 100));
+
+const sliderOf = (dial: Dial, knob: number, value: number): Slider => ({
+  ...dial,
+  knob,
+  value,
+  text: textAt(dial, value),
+});
+
+/** A knob that goes through a list of names, one by one. */
+export const listSlider = (
+  { name, knob }: Pick<Slider, 'name' | 'knob'>,
+  names: readonly string[],
+  at: number,
+) => {
+  const dial = listDial(name, names);
+  return sliderOf(dial, knob, middleOf(dial.choices, at));
+};
+
+export const volumeSlider = (part: Part | undefined) =>
+  sliderOf(VOLUME, VOLUME_KNOB, part?.volume ?? 0);
 
 /** What every knob of a sound does now. Knobs that do nothing are left out. */
 export const slidersOf = (sound: Sound | undefined, part: Part | undefined): readonly Slider[] => {
@@ -41,14 +61,14 @@ export const slidersOf = (sound: Sound | undefined, part: Part | undefined): rea
   const dials = sound?.dials ?? [];
   const first = dials[0]?.choices ?? [];
   const words = first[chosenAt(first, values[0] ?? 0)]?.words ?? [];
-  const slider = (dial: Dial, knob: number): Slider => {
-    const value = values[knob] ?? 0;
-    return { ...dial, knob, value, text: textAt(dial, value) };
-  };
   return [
     ...dials.map((dial, knob) =>
-      slider(knob === WORD_KNOB && words.length > 0 ? wordDial(words) : dial, knob),
+      sliderOf(
+        knob === WORD_KNOB && words.length > 0 ? listDial('Word', words) : dial,
+        knob,
+        values[knob] ?? 0,
+      ),
     ),
-    slider(VOLUME, VOLUME_KNOB),
+    volumeSlider(part),
   ];
 };

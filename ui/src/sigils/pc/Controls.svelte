@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { slidersOf } from '../../dials';
   import { partName } from '../../parts';
   import type { Session } from '../../session.svelte';
   import Slider from '../../glyphs/Slider.svelte';
@@ -11,6 +10,13 @@
 
   const isOpen = $derived(session.side === 'sounds');
   const chosen = $derived(partName(session.selected));
+  /** A slider also takes the room of the knobs after it that do nothing. */
+  const sliders = $derived(
+    session.dials.map((slider, at, all) => ({
+      slider,
+      columns: `${String(slider.knob + 2)} / ${String((all[at + 1]?.knob ?? slider.knob + 1) + 2)}`,
+    })),
+  );
 </script>
 
 <div class="controls">
@@ -30,27 +36,34 @@
       >▶</Button
     >
   </div>
-  {#each slidersOf(session.sound, session.part) as slider (slider.knob)}
-    <Slider
-      {slider}
-      onchange={(value) => {
-        session.turnTo(slider.knob, value);
-      }}
-    />
+  {#each sliders as { slider, columns } (slider.knob)}
+    <div class="slider" style:grid-column={columns}>
+      <Slider
+        {slider}
+        onchange={(value) => {
+          session.turnTo(slider.knob, value);
+        }}
+      />
+    </div>
   {/each}
 </div>
 
 <style>
+  /* Every slider stays where it is, also when another knob does nothing. */
   .controls {
-    display: flex;
-    gap: 0.9rem;
+    display: grid;
+    grid-template-columns: 104px repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
     min-height: 82px;
   }
   .sound {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.35rem;
-    flex: 0 0 104px;
+  }
+  .slider {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sound > :global(:first-child) {
     grid-column: 1 / -1;

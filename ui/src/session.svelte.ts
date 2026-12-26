@@ -1,14 +1,14 @@
+import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
+import { slidersOf, volumeSlider } from './dials';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
   further,
-  groupAt,
   isExactly,
   isSame,
   nameAt,
-  OWN,
   type Place,
   placeOf,
   presetAt,
@@ -20,7 +20,7 @@ import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createLights } from './lights.svelte';
 import { inRange, movedBy } from './notes';
-import { PIANO, setKnob, turned } from './parts';
+import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
@@ -135,11 +135,32 @@ export const createSession = (deck: Deck, store: Store) => {
   const pick = (by: number) => {
     if (place) choose(further(shelf, place, by));
   };
+  const browsing = createBrowsing({
+    shelf: () => shelf,
+    selected: () => selected,
+    place: () => place,
+    name: () => nameFor(selected),
+    choose,
+  });
+  /** What every knob does now. While somebody looks for a sound, the first two choose it. */
+  const dials = $derived(
+    side === 'sounds' ? [...browsing.dials, volumeSlider(part)] : slidersOf(sound, part),
+  );
+  const isBrowsedWith = (knob: number) => side === 'sounds' && knob !== VOLUME_KNOB;
+  const turnTo = (knob: number, value: number) => {
+    if (isBrowsedWith(knob)) browsing.turnTo(knob, value);
+    else deck.play(setKnob(selected, knob, value));
+  };
+  const turnBy = (knob: number, clicks: number) => {
+    if (isBrowsedWith(knob)) browsing.turnBy(knob, clicks);
+    else if (part) deck.play(turned(selected, part, knob, clicks));
+  };
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
   };
   const show = async (next: Side) => {
     side = side === next ? 'pads' : next;
+    if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
   };
   const speedUp = (by: number) =>
@@ -202,8 +223,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const touched = (control: Control) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressButton(control.button);
-    if (control.kind === 'turn' && part)
-      deck.play(turned(selected, part, control.knob, control.by));
+    if (control.kind === 'turn') turnBy(control.knob, control.by);
   };
 
   const listeners: Listeners = {
@@ -242,20 +262,16 @@ export const createSession = (deck: Deck, store: Store) => {
     get place() {
       return place;
     },
-    /** The sound that can be a favourite now, and whether it is one. */
-    get favourite() {
-      return {
-        name: called && nameAt(shelf, called),
-        isFavourite: Boolean(shelf.favourites?.some((favourite) => isSame(favourite, called))),
-      };
+    /** The groups of sounds, and which one is open. */
+    browsing,
+    get dials() {
+      return dials;
+    },
+    get isFavourite() {
+      return Boolean(shelf.favourites?.some((favourite) => isSame(favourite, called)));
     },
     toggleFavourite: () => {
       if (called) favourites.toggle(shelf, called);
-    },
-    /** The name of the group the sound of a part is in. */
-    homeOf: (at: number) => {
-      const from = placeFor(at);
-      return from ? groupAt(shelf, from) : OWN;
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {
@@ -268,12 +284,6 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     get parts() {
       return parts;
-    },
-    get part() {
-      return part;
-    },
-    get sound() {
-      return sound;
     },
     get device() {
       return device;
@@ -311,9 +321,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     choose,
     show,
-    turnTo: (knob: number, value: number) => {
-      deck.play(setKnob(selected, knob, value));
-    },
+    turnTo,
     toggleStep: (step: number) => {
       const isFilled = stepOf(tape.song, selected, step) !== null;
       return tape.edit({ kind: 'step', part: selected, step, note: isFilled ? null : ownNote() });

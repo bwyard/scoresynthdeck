@@ -1,4 +1,5 @@
 import { partName } from './parts';
+import { FIND } from './ready';
 import type { Session } from './session.svelte';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -9,7 +10,6 @@ const pathThrough = (session: Session, middle: string) => [
 ];
 
 /** The pad or the piano, the group its sound is in, and the sound. */
-export const soundPath = (session: Session) =>
-  pathThrough(session, session.homeOf(session.selected));
+export const soundPath = (session: Session) => pathThrough(session, session.browsing.home);
 
-export const findPath = (session: Session) => pathThrough(session, 'Find a sound');
+export const findPath = (session: Session) => pathThrough(session, FIND);

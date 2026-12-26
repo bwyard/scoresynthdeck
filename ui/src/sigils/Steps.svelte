@@ -41,6 +41,7 @@
   }
   :global(.device) button {
     height: 100%;
+    font-size: 1rem;
   }
   :global(.device) span {
     display: none;

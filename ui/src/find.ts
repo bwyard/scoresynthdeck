@@ -17,14 +17,3 @@ export const find = (entries: readonly Entry[], text: string): readonly Entry[] 
   const rankOf = (entry: Entry) => MATCHES.findIndex((isMatch) => isMatch(entry, asked));
   return MATCHES.flatMap((_, rank) => entries.filter((entry) => rankOf(entry) === rank));
 };
-
-/** One place on a page is for the button that goes to the next, unless everything fits. */
-const roomFor = (count: number, size: number) => (count > size ? size - 1 : size);
-export const pagesOf = (count: number, size: number) =>
-  Math.max(1, Math.ceil(count / roomFor(count, size)));
-export const pageWith = (at: number, count: number, size: number) =>
-  Math.floor(Math.max(at, 0) / roomFor(count, size));
-export const onPage = <Item>(items: readonly Item[], size: number, page: number) => {
-  const room = roomFor(items.length, size);
-  return items.slice(page * room, (page + 1) * room);
-};

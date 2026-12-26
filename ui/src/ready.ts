@@ -24,6 +24,7 @@ export type Entry = { readonly place: Place; readonly name: string; readonly gro
 
 export const OWN = 'Make your own';
 export const FAVOURITES = 'Favourites';
+export const FIND = 'Find a sound';
 
 export const isSame = (a: Place | undefined, b: Place | undefined) =>
   a?.list === b?.list && a?.at === b?.at;

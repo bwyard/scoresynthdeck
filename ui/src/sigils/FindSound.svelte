@@ -1,11 +1,6 @@
 <script lang="ts">
-  import { find } from '../find';
   import Letters from '../glyphs/Letters.svelte';
-  import MarkFavourite from '../glyphs/MarkFavourite.svelte';
   import SoundList from '../glyphs/SoundList.svelte';
-  import Where from '../glyphs/Where.svelte';
-  import { findPath } from '../paths';
-  import { allEntries } from '../ready';
   import type { Session } from '../session.svelte';
 
   import Button from '../sparks/Button.svelte';
@@ -13,48 +8,54 @@
 
   type Props = { session: Session; onback: () => void };
   const { session, onback }: Props = $props();
-
-  let text = $state('');
-  const found = $derived(find(allEntries(session.shelf), text));
-  const change = (next: string) => {
-    text = next;
-  };
+  const { browsing } = $derived(session);
 </script>
 
-<Where message={session.message} path={findPath(session)} next="Tap letters, then pick a sound" />
-<Letters {text} onchange={change} />
-<div>
-  <TextBox
-    label="Name or group"
-    placeholder="Name or group, such as bell or bass"
-    value={text}
-    onchange={change}
-    {@attach (box: HTMLInputElement) => {
-      box.focus();
-    }}
-  />
-  <!-- Other letters begin at the first page again. -->
-  {#key text}
+<div class="page">
+  <div class="asked">
+    <div class="line">
+      <Button size="tight" onclick={onback}>◀ Groups</Button>
+      <TextBox
+        label="Name or group"
+        placeholder="Name or group"
+        value={browsing.text}
+        onchange={browsing.find}
+        {@attach (box: HTMLInputElement) => {
+          box.focus();
+        }}
+      />
+    </div>
+    <Letters text={browsing.text} onchange={browsing.find} />
+  </div>
+  <!-- Other letters begin at the top again. -->
+  {#key browsing.text}
     <SoundList
-      entries={found}
+      entries={browsing.entries}
       place={session.place}
-      columns={3}
-      rows={5}
+      columns={1}
       showsGroup
       empty="No sound has these letters. Press Delete to take one away."
       onpick={session.choose}
-    >
-      <MarkFavourite {...session.favourite} onclick={session.toggleFavourite} />
-      <Button size="tight" onclick={onback}>Back to groups</Button>
-    </SoundList>
+    />
   {/key}
 </div>
 
 <style>
-  div {
+  .page {
     display: grid;
-    grid-template-rows: 44px minmax(0, 1fr);
+    grid-template-columns: 12fr 7fr;
+    gap: 0.7rem;
+    min-height: 0;
+  }
+  .asked {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 0.3rem;
     min-height: 0;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem;
   }
 </style>

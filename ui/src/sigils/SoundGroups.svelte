@@ -1,80 +1,67 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import MarkFavourite from '../glyphs/MarkFavourite.svelte';
   import SoundList from '../glyphs/SoundList.svelte';
-  import Where from '../glyphs/Where.svelte';
-  import { soundPath } from '../paths';
-  import { entriesIn, FAVOURITES, groupNames, OWN } from '../ready';
+  import { FAVOURITES, FIND, groupNames } from '../ready';
   import type { Session } from '../session.svelte';
+  import { comeIntoView } from '../steer';
 
   import Button from '../sparks/Button.svelte';
+  import Scroll from '../sparks/Scroll.svelte';
 
-  type Props = {
-    session: Session;
-    onfind: () => void;
-    /** Whether somebody comes back from finding, so that the arrows go on from there. */
-    isBack: boolean;
-  };
+  type Props = { session: Session; onfind: () => void; isBack: boolean };
   const { session, onfind, isBack }: Props = $props();
+  const { browsing } = $derived(session);
 
-  const home = $derived(session.homeOf(session.selected));
-  const chosen = $derived(
-    [session.selected, session.place?.list ?? 'nothing', session.place?.at].join(' '),
-  );
-  /** Follows the sound that is picked. In between, it stays where somebody looks. */
-  let open = $derived(chosen && untrack(() => home));
   let takesFocus = untrack(() => isBack);
+  const openView = (button: HTMLElement) => {
+    comeIntoView(button);
+    if (takesFocus) button.focus();
+    takesFocus = false;
+  };
 </script>
 
-<Where
-  message={session.message}
-  path={soundPath(session)}
-  next="Pick a sound, or hit another pad"
-/>
-<nav aria-label="Groups of sounds">
-  {#each groupNames(session.shelf) as name (name)}
-    <Button
-      size="tight"
-      isOn={open === name}
-      isLeft
-      hasMark={home === name}
-      aria-current={open === name ? 'true' : undefined}
-      onclick={() => {
-        open = name;
-      }}>{name}</Button
-    >
-  {/each}
-</nav>
-{#key open}
-  <SoundList
-    entries={entriesIn(session.shelf, open)}
-    place={session.place}
-    columns={open === OWN ? 4 : 3}
-    rows={6}
-    showsGroup={open === FAVOURITES}
-    followsPlace
-    empty="No favourites yet. Pick a sound you like in another group, then press ☆ Add to favourites."
-    onpick={session.choose}
-  >
-    <MarkFavourite {...session.favourite} onclick={session.toggleFavourite} />
-    <Button
-      size="tight"
-      onclick={onfind}
-      {@attach (button: HTMLButtonElement) => {
-        if (takesFocus) button.focus();
-        takesFocus = false;
-      }}>Find a sound</Button
-    >
-  </SoundList>
-{/key}
+<div>
+  <nav aria-label="Groups of sounds">
+    <Scroll>
+      <Button size="tight" isLeft onclick={onfind}>{FIND}</Button>
+      {#each groupNames(session.shelf) as name (name)}
+        {const isOpen = $derived(browsing.open === name)}
+        <Button
+          size="tight"
+          isOn={isOpen}
+          isLeft
+          hasMark={browsing.home === name}
+          aria-current={isOpen ? 'true' : undefined}
+          onclick={() => {
+            browsing.openGroup(name);
+          }}
+          {@attach isOpen && openView}>{name}</Button
+        >
+      {/each}
+    </Scroll>
+  </nav>
+  <!-- Another group begins at its top again. -->
+  {#key browsing.open}
+    <SoundList
+      entries={browsing.entries}
+      place={session.place}
+      columns={2}
+      showsGroup={browsing.open === FAVOURITES}
+      empty="No favourites yet. Pick a sound you like in another group, then press ☆ Favourite."
+      onpick={session.choose}
+    />
+  {/key}
+</div>
 
 <style>
-  /* Two columns, so that they are large enough for a finger. */
+  div {
+    display: grid;
+    grid-template-columns: 4fr 11fr;
+    gap: 0.7rem;
+    min-height: 0;
+  }
   nav {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(6, minmax(0, 1fr));
-    gap: 0.3rem;
     min-height: 0;
   }
 </style>

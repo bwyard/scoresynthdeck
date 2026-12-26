@@ -5,47 +5,39 @@
   /** A to Z to tap, for a screen without a keyboard. */
   const { text, onchange }: Props = $props();
 
-  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  /** The place in the text stays chosen, so that somebody can also go on typing. */
-  const keepFocus = (event: MouseEvent) => {
-    event.preventDefault();
+  const DELETE = 'Delete';
+  const CLEAR = 'Clear';
+  const KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), DELETE, CLEAR];
+  const after = (key: string) => {
+    if (key === CLEAR) return '';
+    return key === DELETE ? text.slice(0, -1) : text + key;
   };
 </script>
 
-<div role="group" aria-label="Letters">
-  {#each LETTERS as letter (letter)}
+<div class="letters" role="group" aria-label="Letters">
+  {#each KEYS as key (key)}
     <Button
-      onmousedown={keepFocus}
+      size="tight"
+      onmousedown={(event: MouseEvent) => {
+        // The place in the text stays chosen, so that somebody can also go on typing.
+        event.preventDefault();
+      }}
       onclick={() => {
-        onchange(text + letter);
-      }}>{letter}</Button
+        onchange(after(key));
+      }}>{key}</Button
     >
   {/each}
-  <Button
-    size="tight"
-    onmousedown={keepFocus}
-    onclick={() => {
-      onchange(text.slice(0, -1));
-    }}>Delete</Button
-  >
-  <Button
-    size="tight"
-    onmousedown={keepFocus}
-    onclick={() => {
-      onchange('');
-    }}>Start again</Button
-  >
 </div>
 
 <style>
-  div {
+  .letters {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    grid-template-rows: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0.3rem;
     min-height: 0;
   }
-  div > :global(:nth-child(n + 27)) {
-    grid-column: span 2;
+  .letters > :global(button) {
+    padding: 0;
+    font-size: 0.95rem;
   }
 </style>

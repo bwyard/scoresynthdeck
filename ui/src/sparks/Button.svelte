@@ -6,7 +6,7 @@
     isOn?: boolean;
     /** Red, while something is recorded. */
     isRecording?: boolean;
-    /** `tight` is for lists of many, `small` for what is seldom needed. */
+    /** `tight` is for the screen of the deck, `small` for what is seldom needed. */
     size?: 'normal' | 'small' | 'tight';
     isLeft?: boolean;
     /** The line that the chosen pad has too: what plays now is in here. */
@@ -45,9 +45,9 @@
     padding: 0.2rem 0.6rem;
   }
   .tight {
-    padding: 0 0.2rem;
-    font-size: 0.78rem;
-    line-height: 1.05;
+    padding: 0 0.6rem;
+    font-size: 1rem;
+    line-height: 1.1;
   }
   .marked {
     box-shadow: inset 0 0 0 2px var(--accent);
@@ -63,7 +63,6 @@
     opacity: 0.8;
   }
   .left {
-    padding-inline: 0.4rem;
     text-align: left;
   }
 </style>
