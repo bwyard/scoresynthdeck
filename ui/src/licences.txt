@@ -5708,7 +5708,7 @@ developed by Chen Jiaju, licensed under the MIT License and the Apache License 2
 
 ================================================================
 MIT License
-Used by: prime-osc 1.1.1, prime-signal 1.1.1, dlopen2 0.8.2, dlopen2_derive 0.4.3, dpi 0.1.2, libm 0.2.16, ts-rs-macros 11.1.0, ts-rs 11.1.0, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1
+Used by: prime-osc 1.1.1, prime-random 1.1.1, prime-signal 1.1.1, dlopen2 0.8.2, dlopen2_derive 0.4.3, dpi 0.1.2, libm 0.2.16, ts-rs-macros 11.1.0, ts-rs 11.1.0, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1
 
 MIT License
 
