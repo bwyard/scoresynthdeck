@@ -17,8 +17,9 @@ const open = async () => {
   await user.click(await screen.findByRole('button', { name: 'Theremin' }));
   await user.click(screen.getByRole('button', { name: 'Draw' }));
   const field = screen.getByRole('button', { name: 'Draw for the theremin here' });
+  const capture = vi.fn();
   Object.assign(field, {
-    setPointerCapture: vi.fn(),
+    setPointerCapture: capture,
   });
   Object.defineProperties(field, { offsetWidth: { value: 400 }, offsetHeight: { value: 100 } });
   const at = (type: string, x: number, y: number, more: object = {}) =>
@@ -37,7 +38,20 @@ const open = async () => {
         ...more,
       }),
     );
-  return { deck, session, user, field, at };
+  return { deck, session, user, field, capture, at };
+};
+/** A song that the deck only gives when told to. */
+const songForLater = () => {
+  let resolve: (song: Song) => void = () => undefined;
+  const promise = new Promise<Song>((give) => {
+    resolve = give;
+  });
+  return {
+    promise,
+    resolve: (song: Song) => {
+      resolve(song);
+    },
+  };
 };
 const silent = expect.objectContaining({ kind: 'drawing', volume: 0 }) as unknown;
 
@@ -158,9 +172,9 @@ describe('drawing for the theremin', () => {
   );
 
   it('keeps a pen that leaves the field, and stays at its edge', async () => {
-    const { deck, field, at } = await open();
+    const { deck, capture, at } = await open();
     await at('pointerdown', 200, 50, { pointerId: 7 });
-    expect(field.setPointerCapture).toHaveBeenCalledWith(7);
+    expect(capture).toHaveBeenCalledWith(7);
     await at('pointermove', 500, -40, { pointerId: 7 });
     await at('pointerup', 500, -40, { pointerId: 7 });
     expect(deck.draw.mock.lastCall?.[0].at(-1)).toEqual({ at: LOOP, pitch: 84, volume: 0.7 });
@@ -197,7 +211,7 @@ describe('drawing for the theremin', () => {
 
   it('rubs out all that the eraser goes over while the line before it is still being kept', async () => {
     const { deck, session, at } = await open();
-    const kept = Promise.withResolvers<Song>();
+    const kept = songForLater();
     deck.draw.mockReturnValueOnce(kept.promise);
     await at('pointerdown', 0, 100);
     await at('pointerup', 0, 100);
@@ -218,7 +232,7 @@ describe('drawing for the theremin', () => {
 
   it('keeps a new line that begins while the one before it is still being kept', async () => {
     const { deck, session, at } = await open();
-    const kept = Promise.withResolvers<Song>();
+    const kept = songForLater();
     deck.draw.mockReturnValueOnce(kept.promise);
     await at('pointerdown', 0, 100);
     await at('pointerup', 0, 100);
