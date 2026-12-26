@@ -16,7 +16,7 @@
   import Knob from '../../sparks/Knob.svelte';
   import { isBlack } from '../../notes';
   import DeckScreen from '../deck/DeckScreen.svelte';
-  import { knobValues, PIANO } from '../../parts';
+  import { PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
   import { ARROWS } from '../../steer';
 
@@ -29,7 +29,7 @@
 
   let width = $state(0);
   const perMillimetre = $derived(width / CASE.width);
-  const values = $derived(knobValues(session.part));
+  const dials = $derived(KNOBS.map((_, at) => session.dials.find(({ knob }) => knob === at)));
 
   const keys = $derived(KEYS.map((key, at) => ({ key, note: session.lowest + at })));
 
@@ -104,7 +104,9 @@
       <div style:zoom={(knob.width * perMillimetre) / DIAL_PIXELS}>
         <Knob
           label={knob.name}
-          value={values[at] ?? 0}
+          value={dials[at]?.value ?? 0}
+          text={dials[at] && `${dials[at].name} ${dials[at].text}`}
+          places={dials[at]?.choices.length}
           onchange={(value) => {
             session.turnTo(at, value);
           }}

@@ -38,9 +38,8 @@
 
 <style>
   .slider {
-    flex: 1 1 0;
-    min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 0.15rem;
     font-size: 0.75rem;

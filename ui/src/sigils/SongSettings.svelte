@@ -48,6 +48,13 @@
     font-size: 0.75rem;
     align-content: center;
   }
+  /* In one line on the small screen, with words that can be read there. */
+  :global(.device) div {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1rem;
+  }
   .speed > :global(input[type='range']) {
     width: 110px;
   }

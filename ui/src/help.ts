@@ -34,9 +34,12 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
+      'Group and Sound, the first two sliders under the screen, do the same.',
+      'Looking for one? Press Find a sound, above the groups. Tap a few letters, or type them.',
+      'Press ☆ Favourite to keep the sound you hear. The group Favourites has all of them.',
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
-      'Move the sliders under the screen to change it. You can also type a number.',
+      'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the 24 synths that all the sounds are made with.',
       'Volume makes only this pad or the piano louder.',
     ],
@@ -134,7 +137,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Find your way',
     steps: [
       'The buttons beside the screen do what they say. The arrows move over the screen, and OK presses.',
-      'You can also touch the screen.',
+      'You can also touch the screen. A list that is cut off goes on: drag it, or go down with the arrows.',
+      'In Help, ▶ moves on in a long text, and ◀ goes back.',
       'The words at the bottom of the screen say what the knobs do now.',
     ],
   },
@@ -150,7 +154,15 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Change a sound',
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
-      'Press [Sounds]. Pick a group, then a sound. Turn the knobs to change it.',
+      'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
+      'Press [Sounds] again. Now the knobs change the sound.',
+    ],
+  },
+  {
+    title: 'Find it again',
+    steps: [
+      'Press [Sounds], then ☆ Favourite, to keep the sound you hear. The group Favourites has all of them.',
+      'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
     ],
   },
   {

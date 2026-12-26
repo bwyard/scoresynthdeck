@@ -1,35 +1,59 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { type Snippet, untrack } from 'svelte';
 
-  type Props = { message: string; path: readonly (string | undefined)[]; next: string };
-  /** Where somebody is, how they got there, and what comes next. News takes the place of the last. */
-  const { message, path, next }: Props = $props();
+  type Props = {
+    message: string;
+    path: readonly (string | undefined)[];
+    /** What comes next. */
+    next?: string;
+    /** Something to press at the end of the line. */
+    children?: Snippet;
+  };
+  /** Where somebody is and how they got there. News takes the place of what comes next. */
+  const { message, path, next = '', children }: Props = $props();
   const BETWEEN = ' › ';
   const before = untrack(() => message);
   const isNews = $derived(message !== before);
 </script>
 
 <header>
-  <h2>
-    {#each path.filter(Boolean) as step, at (at)}
-      {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
-    {/each}
-  </h2>
-  <p role="status">{isNews ? message : next}</p>
+  <div class={{ above: children }}>
+    <h2>
+      {#each path.filter(Boolean) as step, at (at)}
+        {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
+      {/each}
+    </h2>
+    <p role="status">{isNews ? message : next}</p>
+  </div>
+  {@render children?.()}
 </header>
 
 <style>
   header {
     grid-column: 1 / -1;
     display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    white-space: nowrap;
+  }
+  div {
+    flex: 1;
+    min-width: 0;
+    display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 1rem;
-    white-space: nowrap;
+  }
+  /* Beside a button there is only room for news under the path. */
+  .above {
+    display: block;
   }
   h2 {
-    flex: none;
-    font-size: 0.95rem;
+    flex: 0 1 auto;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
   }
   span,
   i {
@@ -47,7 +71,7 @@
   p {
     margin: 0;
     overflow: hidden;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     opacity: 0.8;
     text-overflow: ellipsis;
   }

@@ -29,7 +29,7 @@
   select {
     appearance: none;
     max-width: 100%;
-    padding: 0 0.3rem;
+    padding: 0 0.15rem;
     font: inherit;
     color: inherit;
     text-overflow: ellipsis;

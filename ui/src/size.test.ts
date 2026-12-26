@@ -1,0 +1,64 @@
+import { render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import App from './App.svelte';
+import { PICTURE, PICTURE_BOX } from './device/measurements';
+import { createSession } from './session.svelte';
+import { createFakeDeck } from './test/fake-deck';
+
+/** Millimetres on the real screen. The words on a phone are about 2.5 high. */
+const LEAST = { words: 2.5, helpers: 2, touch: 7.5, letters: 6.8 } as const;
+const REM = 16;
+
+const millimetres = (size: string) =>
+  (parseFloat(size) * (size.endsWith('rem') ? REM : 1) * PICTURE_BOX.width) / PICTURE.width;
+const hasWords = (element: Element) =>
+  [...element.childNodes].some(
+    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+  );
+const isHelper = (element: Element) => element.matches('small, [role="status"]');
+const describeIt = (element: Element, size: string) =>
+  `${element.tagName} ${element.textContent.trim().slice(0, 20)}: ${size}`;
+
+it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help'])(
+  'can be read and touched on the real screen: %s',
+  async (page) => {
+    const session = createSession(createFakeDeck({ device: true }), {
+      getItem: () => null,
+      setItem: () => undefined,
+    });
+    render(App, { session });
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(session.device).toBe(true);
+    });
+    const shown = within(screen.getByRole('region', { name: 'Screen' }));
+    const way = page === 'Find a sound' ? ['Sounds', page] : [page];
+    await way.reduce(async (before, name) => {
+      await before;
+      await user.click(shown.getByRole('button', { name }));
+    }, Promise.resolve());
+
+    const all = [...document.querySelectorAll('.device *')];
+    const small = all
+      .filter((element) => hasWords(element) && getComputedStyle(element).display !== 'none')
+      .map((element) => ({ element, size: getComputedStyle(element).fontSize }))
+      .filter(
+        ({ element, size }) =>
+          millimetres(size) < (isHelper(element) ? LEAST.helpers : LEAST.words),
+      );
+    expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
+
+    const low = all
+      .filter((element) => element.matches('button, input, select'))
+      .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
+      .filter(
+        ({ element, size }) =>
+          !(
+            millimetres(size) >=
+            (element.closest('[aria-label="Letters"]') ? LEAST.letters : LEAST.touch)
+          ),
+      );
+    expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);
+  },
+);

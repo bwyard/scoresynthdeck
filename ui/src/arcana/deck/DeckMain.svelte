@@ -9,23 +9,31 @@
 
 <div>
   <Screen {session} />
-  <!-- The microphone has no button of its own beside the screen. -->
-  <Button
-    isRecording={session.tape.listening}
-    aria-pressed={session.tape.listening}
-    onclick={session.commands.microphone}>Microphone</Button
-  >
+  <footer>
+    <p role="status">{session.message}</p>
+    <!-- The microphone has no button of its own beside the screen. -->
+    <Button
+      isRecording={session.tape.listening}
+      aria-pressed={session.tape.listening}
+      onclick={session.commands.microphone}>Microphone</Button
+    >
+  </footer>
 </div>
 
 <style>
   div {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) 42px;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 0.4rem;
     min-height: 0;
   }
-  div > :global(button) {
-    justify-self: end;
-    min-width: 9rem;
+  footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  p {
+    margin: 0;
   }
 </style>

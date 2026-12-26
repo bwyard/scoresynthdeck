@@ -20,7 +20,7 @@
       {layer.sounds.join(', ')}
     </button>
   {:else}
-    <span>No layers yet. Press Record and play, or sing into the Microphone.</span>
+    <span>No layers yet. Press Record and play.</span>
   {/each}
 </div>
 
@@ -31,7 +31,6 @@
     overflow-x: auto;
     min-height: 1.9rem;
     align-items: center;
-    font-size: 0.8rem;
   }
   button {
     flex: none;
@@ -40,7 +39,7 @@
     background: #9ff2cf;
     border: 1px solid #9ff2cf;
     border-radius: 5px;
-    padding: 0.2rem 0.5rem;
+    padding: 0 0.6rem;
   }
   .muted {
     color: #9ff2cf;

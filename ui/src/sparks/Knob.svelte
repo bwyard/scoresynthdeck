@@ -1,23 +1,34 @@
 <script lang="ts">
   import { inRange } from '../notes';
 
-  type Props = { label: string; value: number; onchange: (value: number) => void };
-  const { label, value, onchange }: Props = $props();
+  type Props = {
+    label: string;
+    value: number;
+    /** What it does and where it is, in words. */
+    text?: string | undefined;
+    /** How many things it goes through, one by one. Without them it turns freely. */
+    places?: number | undefined;
+    onchange: (value: number) => void;
+  };
+  const { label, value, text, places, onchange }: Props = $props();
 
   /** How far a finger moves for a whole turn. */
   const TRAVEL = 160;
   const WHEEL = 0.03;
   const ARROW = 0.05;
-  const ARROWS: Readonly<Record<string, number>> = {
-    ArrowUp: ARROW,
-    ArrowRight: ARROW,
-    ArrowDown: -ARROW,
-    ArrowLeft: -ARROW,
+  const WAYS: Readonly<Record<string, number>> = {
+    ArrowUp: 1,
+    ArrowRight: 1,
+    ArrowDown: -1,
+    ArrowLeft: -1,
   };
   let from = $state.raw<{ y: number; value: number } | null>(null);
 
   const set = (next: number) => {
     onchange(inRange(next));
+  };
+  const step = (way: number, free: number) => {
+    set(value + way * (places ? 1 / places : free));
   };
   const letGo = () => {
     from = null;
@@ -33,6 +44,7 @@
     aria-valuemin={0}
     aria-valuemax={100}
     aria-valuenow={Math.round(value * 100)}
+    aria-valuetext={text}
     style:--turn="{value * 270 - 135}deg"
     onpointerdown={(event) => {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -45,14 +57,14 @@
     onpointercancel={letGo}
     onwheel={(event) => {
       event.preventDefault();
-      set(value - Math.sign(event.deltaY) * WHEEL);
+      step(-Math.sign(event.deltaY), WHEEL);
     }}
     onkeydown={(event) => {
-      const step = ARROWS[event.key];
-      if (step === undefined) return;
+      const way = WAYS[event.key];
+      if (way === undefined) return;
       event.preventDefault();
       event.stopPropagation();
-      set(value + step);
+      step(way, ARROW);
     }}
   ></div>
   <span>{label}</span>
