@@ -1,3 +1,4 @@
+use crate::easy::NOTES;
 use crate::fm::Rings;
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
@@ -113,6 +114,7 @@ impl Part {
     /// Whether a part from a file can be played.
     pub(crate) fn is_sound(&self) -> bool {
         usize::from(self.sound) < SOUNDS.len()
+            && self.note < NOTES
             && self
                 .knobs
                 .iter()
@@ -269,6 +271,8 @@ struct Slot {
     restart: bool,
     started: u64,
     age: u32,
+    /// Blocks it plays before it can be let go, so that the shortest tap is heard.
+    least: u32,
     quiet: u32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
@@ -292,6 +296,7 @@ impl Slot {
             restart: false,
             started: 0,
             age: 0,
+            least: 0,
             quiet: 0,
             volume: None,
             rumble: 0.0,
@@ -313,6 +318,7 @@ impl Slot {
         self.sounding = true;
         self.started = started;
         self.age = 0;
+        self.least = 1 + u32::from(self.restart);
         self.quiet = 0;
         self.volume = None;
     }
@@ -327,7 +333,8 @@ impl Slot {
         pace: Pace,
     ) -> [f32; BLOCK] {
         self.count_down();
-        let rings = (!self.held && part.shape.lasts_longer())
+        let held = self.held || self.age < self.least;
+        let rings = (!held && part.shape.lasts_longer())
             .then(|| rings.seconds(sound.engine, &part, self.press.note))
             .flatten();
         let gain_before = self.mover.gain();
@@ -336,7 +343,7 @@ impl Slot {
             .step(&part, sound, self.age, clock, pace.block_seconds);
         let part = moved.applied(part);
         self.shaper
-            .follow(self.held, part.shape, rings, pace.block_seconds);
+            .follow(held, part.shape, rings, pace.block_seconds);
         let modulations = self.modulations(sound);
         self.restart = false;
         let mut out = [0.0; BLOCK];
@@ -633,5 +640,132 @@ mod tests {
                 });
             assert!(same, "{}", sound.name);
         }
+    }
+
+    fn press(note: u8) -> Press {
+        Press {
+            note,
+            velocity: 0.8,
+            ..Press::default()
+        }
+    }
+
+    /// The notes of all voices, in order.
+    fn playing(synth: &Synth) -> Vec<u8> {
+        let mut notes: Vec<_> = synth
+            .slots
+            .iter()
+            .filter(|slot| slot.sounding)
+            .map(|slot| slot.press.note)
+            .collect();
+        notes.sort_unstable();
+        notes
+    }
+
+    #[test]
+    fn a_new_note_takes_a_free_voice_then_one_let_go_then_the_oldest() {
+        let mut synth = Synth::new(RATE as u32, first_parts());
+        let full = VOICES as u8;
+        (0..full).for_each(|note| synth.start(press(note)));
+        assert_eq!(playing(&synth), (0..full).collect::<Vec<_>>());
+        for note in [7, 5] {
+            synth.apply(Event::NoteOff { part: KEYS, note });
+        }
+        // The older of the two that nobody holds, then the other, then the oldest of all.
+        for (new, gone) in [(100, 5), (101, 7), (102, 0), (103, 1)] {
+            assert!(playing(&synth).contains(&gone));
+            synth.start(press(new));
+            assert!(!playing(&synth).contains(&gone), "{gone}");
+            assert!(playing(&synth).contains(&new));
+            assert_eq!(playing(&synth).len(), VOICES);
+        }
+    }
+
+    #[test]
+    fn a_key_lets_go_of_its_own_note_only() {
+        let held = |synth: &Synth| synth.slots.iter().filter(|slot| slot.held).count();
+        let on = |part, note, velocity| Event::NoteOn {
+            part,
+            note,
+            velocity,
+        };
+        let mut synth = Synth::new(RATE as u32, first_parts());
+        for event in [on(0, 60, 0.8), on(0, 61, 0.8), on(1, 60, 0.8)] {
+            synth.apply(event);
+        }
+        assert_eq!(held(&synth), 3);
+        synth.apply(on(0, 60, 0.8));
+        assert_eq!(held(&synth), 3, "the same key again");
+        synth.apply(Event::NoteOff { part: 0, note: 60 });
+        assert_eq!(held(&synth), 2);
+        synth.apply(on(1, 60, 0.0));
+        assert_eq!(held(&synth), 1, "no velocity is letting go");
+        synth.apply(on(PARTS as u8, 60, 0.8));
+        assert_eq!(held(&synth), 1, "there is no such part");
+        synth.apply(Event::AllOff);
+        assert_eq!(held(&synth), 0);
+    }
+
+    #[test]
+    fn a_part_from_a_file_has_to_be_in_range() {
+        let good = first_parts()[1];
+        assert!(good.is_sound());
+        let last = SOUNDS.len() as u8;
+        let edge = Part {
+            sound: last - 1,
+            knobs: [0.0, 1.0, 0.0, 1.0],
+            note: 127,
+            volume: 1.0,
+            ..good
+        };
+        assert!(edge.is_sound());
+        assert!(
+            !Part {
+                sound: last,
+                ..good
+            }
+            .is_sound()
+        );
+        assert!(!Part { note: 128, ..good }.is_sound());
+        for value in [-0.01, 1.01, f32::NAN, f32::INFINITY] {
+            let shape = Shape {
+                cutoff: value,
+                ..good.shape
+            };
+            let movement = Movement {
+                speed: value,
+                ..good.movement
+            };
+            assert!(
+                !Part {
+                    volume: value,
+                    ..good
+                }
+                .is_sound()
+            );
+            assert!(!Part { shape, ..good }.is_sound());
+            assert!(!Part { movement, ..good }.is_sound());
+            for knob in 0..KNOBS {
+                let mut part = good;
+                part.knobs[knob] = value;
+                assert!(!part.is_sound());
+            }
+        }
+    }
+
+    #[test]
+    fn a_note_lets_go_by_itself_after_its_blocks() {
+        let mut synth = Synth::new(RATE as u32, first_parts());
+        synth.start(Press {
+            blocks: Some(10),
+            ..press(60)
+        });
+        let held = (0..100)
+            .take_while(|_| {
+                synth.render(&mut [0.0; BLOCK]);
+                synth.slots.iter().any(|slot| slot.held)
+            })
+            .count();
+        assert!((9..=10).contains(&held), "{held}");
     }
 }
