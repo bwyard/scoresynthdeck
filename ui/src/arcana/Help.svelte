@@ -31,7 +31,8 @@
   };
 </script>
 
-<div class={isDeck ? 'narrow' : 'whole'}>
+<!-- On the deck this is one page of the screen, on the computer it is all there is. -->
+<svelte:element this={isDeck ? 'div' : 'main'} class={isDeck ? 'narrow' : 'whole'}>
   <nav aria-label="Help">
     <Scroll>
       {#each pages as title, at (title)}
@@ -86,10 +87,11 @@
       </dl>
     {/if}
   </article>
-</div>
+</svelte:element>
 
 <style>
-  div {
+  .narrow,
+  .whole {
     display: grid;
     grid-template-columns: 15rem minmax(0, 1fr);
     gap: 1.2rem;
@@ -101,7 +103,7 @@
     padding: 1rem;
   }
   .narrow {
-    grid-template-columns: 11rem minmax(0, 1fr);
+    grid-template-columns: 12.5rem minmax(0, 1fr);
     gap: 0.7rem;
   }
   nav {

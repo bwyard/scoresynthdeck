@@ -1,0 +1,108 @@
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { openBrowser } from './browser';
+import { findSpot, type Place, setTo, sizes, textOf, textThatDoesNotFit } from './inside';
+import { createProcesses, type Processes } from './processes';
+import { startSoundCard } from './sound-card';
+import { until } from './until';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
+const HOLD = 60;
+
+type Options = Readonly<{ width: number; height: number; device?: boolean }>;
+
+/** A screen that nobody sees. It says its number when it is ready. */
+const startScreen = async (processes: Processes, { width, height }: Options) => {
+  const size = `${String(width)}x${String(height)}x24`;
+  const display = `:${String(100 + (process.pid % 10_000))}`;
+  const screen = processes.start('Xvfb', [display, '-displayfd', '1', '-screen', '0', size]);
+  await Promise.race([once(screen.output, 'data'), screen.failed]);
+  return display;
+};
+
+const checkPlace = () => {
+  if (process.platform !== 'linux') throw new Error('This test only runs on Linux');
+  if (!existsSync(BUILT)) throw new Error('Build the app first: pnpm tauri build --no-bundle');
+};
+
+/** The real app, with a sound card, a screen and a folder that are only there for this test. */
+export const createApp = (options: Options) => {
+  const processes = createProcesses();
+  const folder = mkdtempSync(join(tmpdir(), 'synth-deck-'));
+  const songs = join(folder, 'songs');
+
+  const open = async () => {
+    checkPlace();
+    mkdirSync(songs);
+    const { settings, ear } = await startSoundCard(processes, folder);
+    const browser = await openBrowser(processes, BUILT, {
+      ...process.env,
+      ...settings,
+      DISPLAY: await startScreen(processes, options),
+      WAYLAND_DISPLAY: undefined,
+      GDK_BACKEND: 'x11',
+      NO_AT_BRIDGE: '1',
+      LIBGL_ALWAYS_SOFTWARE: '1',
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1',
+      XDG_DATA_HOME: folder,
+      XDG_CACHE_HOME: folder,
+      SYNTH_DECK_FOLDER: songs,
+      SYNTH_DECK_DEVICE: options.device ? '1' : undefined,
+    });
+
+    const text = async (selector: string) => (await browser.run(textOf, selector)).join(' ');
+    // Until the sounds are there, it does not know yet whether it is on the deck.
+    await until(
+      async () => /[a-z]/i.test(await text('.screen strong')),
+      () => 'the app opens, but shows no sound',
+    );
+
+    const spotOf = async (name: string, place: Place, right = 0.5, down = 0.5) => {
+      const spot = await browser.run(findSpot, name, place, right, down);
+      if ('problem' in spot) throw new Error(spot.problem);
+      return spot;
+    };
+    const press = async (name: string, place: Place = 'window', hold = HOLD) =>
+      browser.clickAt(await spotOf(name, place), hold);
+    const set = async (name: string, value: string) => {
+      const problem = await browser.run(setTo, name, value);
+      if (problem) throw new Error(problem);
+    };
+    return {
+      songs,
+      ear,
+      press,
+      pressOnScreen: (name: string) => press(name, 'screen'),
+      set,
+      /** Puts a finger on a button of the screen, and leaves it there. */
+      holdOnScreen: async (name: string, right: number, down: number) =>
+        browser.holdAt(await spotOf(name, 'screen', right, down)),
+      slideOnScreen: async (name: string, right: number, down: number) =>
+        browser.slideTo(await spotOf(name, 'screen', right, down)),
+      letGo: browser.letGo,
+      resize: browser.resize,
+      sizes: () => browser.run(sizes),
+      texts: (selector: string) => browser.run(textOf, selector),
+      text,
+      textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
+      closeWindow: browser.close,
+    };
+  };
+
+  return {
+    open,
+    close: async (app: Awaited<ReturnType<typeof open>> | undefined) => {
+      try {
+        await app?.closeWindow();
+      } finally {
+        await processes.stopAll();
+        rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+      }
+    },
+  };
+};
+
+export type App = Awaited<ReturnType<ReturnType<typeof createApp>['open']>>;

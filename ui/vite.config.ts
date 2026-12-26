@@ -7,6 +7,19 @@ export default defineConfig({
   clearScreen: false,
   // The packages are one folder up. Without this, the tests can't find them on Linux.
   server: { port: 5199, strictPort: true, fs: { allow: ['..'] } },
-  // With the styles, so that a test can see how large everything is.
-  test: { environment: 'happy-dom', setupFiles: './src/test/setup.ts', css: true },
+  test: {
+    environment: 'happy-dom',
+    setupFiles: './src/test/setup.ts',
+    // With the styles, so that a test can see how large everything is.
+    css: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,svelte}'],
+      exclude: ['src/**/*.test.ts', 'src/test/**', 'src/types/**'],
+      reporter: ['text'],
+      reportsDirectory: '../node_modules/.coverage',
+      // Just under what it is today. When it gets better, make these higher.
+      thresholds: { statements: 95, branches: 85, functions: 94, lines: 94 },
+    },
+  },
 });

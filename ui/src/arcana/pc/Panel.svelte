@@ -20,6 +20,7 @@
 <svelte:window bind:innerHeight={height} />
 
 <main style:zoom={Math.min(1, height / WHOLE)}>
+  <h1 class="unseen">Synth Deck</h1>
   <section>
     <div class="left">
       <!-- The very same screen as on the real deck, so that there is only one to make. -->

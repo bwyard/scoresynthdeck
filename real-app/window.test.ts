@@ -1,0 +1,171 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type App, createApp } from './app';
+import { hear, hearNothing, SAVED, SOUNDS, STATUS, STEPS_ON, textThatDoesNotFit } from './checks';
+import { until } from './until';
+
+const real = createApp({ width: 1280, height: 900 });
+let app: App;
+beforeAll(async () => {
+  app = await real.open();
+});
+afterAll(() => real.close(app));
+
+const LAYERS = '.screen [title="Turn this layer off"]';
+
+describe('the window on a computer', () => {
+  it('is quiet until a pad is played', async () => {
+    await expect.poll(() => app.texts('[aria-label^="Pad "]')).toHaveLength(16);
+    await hearNothing(app);
+    await hear(app, () => app.press('Pad 1'));
+    await hearNothing(app);
+  });
+
+  it('gives a pad another sound, and plays it', async () => {
+    await app.press('Pad 3');
+    await hearNothing(app);
+    await app.press('Sounds');
+    await app.pressOnScreen('Drums');
+    const sound = (await app.texts(SOUNDS))[1] ?? '';
+    await hear(app, () => app.pressOnScreen(sound));
+    await app.press('Sounds');
+    await expect.poll(() => app.text('.screen strong')).toBe(sound);
+    expect(await app.text('.screen .line')).toContain('Pad 3 › Drums');
+    expect(await app.text('[aria-label^="Pad 3,"]')).toContain(sound);
+  });
+
+  it('plays a beat round and round, until it is stopped', async () => {
+    await app.press('Pad 1');
+    await hearNothing(app);
+    await app.pressOnScreen('Beat');
+    // Now the pads are steps, and make no sound themselves.
+    app.ear.forget();
+    await app.press('Pad 1');
+    await app.press('Pad 9');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    await hearNothing(app);
+    expect(app.ear.most()).toBeLessThan(0.02);
+    await app.set('Pad', '3 ');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(0);
+    await app.set('Pad', '1 ');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    await app.pressOnScreen('Main');
+    await expect.poll(() => app.text('[aria-label^="Pad 1,"]')).toContain('2 steps');
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await expect.poll(() => app.text('.screen .line')).toContain('Bar 2');
+    await hear(app);
+    await app.press('Stop');
+    await expect.poll(() => app.text('.screen .line')).toContain('Stopped');
+    await hearNothing(app);
+  });
+
+  it('records what is played as a layer', async () => {
+    await app.press('Record');
+    await expect.poll(() => app.text('.screen .hot')).toContain('Get ready');
+    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await app.press('Note 60', 'window', 300);
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    expect(await app.texts(LAYERS)).toHaveLength(1);
+    await app.press('Stop');
+  });
+
+  it('saves the song as a sound file, and opens it again', async () => {
+    await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    const file = /song-\d+\.wav$/.exec(await app.text(STATUS))?.[0] ?? '';
+    expect(existsSync(join(app.songs, file)), `${file} is in the folder`).toBe(true);
+
+    await app.press('New');
+    await expect.poll(() => app.texts(LAYERS)).toHaveLength(0);
+    expect(await app.texts(STEPS_ON)).toHaveLength(0);
+
+    await app.press('Songs');
+    await expect.poll(() => app.texts(SAVED)).toHaveLength(1);
+    await app.pressOnScreen(await app.text(SAVED));
+    await expect.poll(() => app.texts(LAYERS)).toHaveLength(1);
+    await app.press('Pad 1');
+    await app.pressOnScreen('Beat');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    await app.pressOnScreen('Main');
+  });
+
+  it('shapes a sound', async () => {
+    await app.press('Note 60');
+    await hearNothing(app);
+    await hear(app, () => app.press('Note 60', 'window', 300));
+    const open = app.ear.most();
+    await hearNothing(app);
+    await app.pressOnScreen('Shape');
+    await app.set('Filter', '10');
+    await expect.poll(() => app.text('.screen .line')).toContain('changed');
+    app.ear.forget();
+    await app.press('Note 60', 'window', 300);
+    await hearNothing(app);
+    expect(app.ear.most()).toBeLessThan(open / 2);
+    await app.set('Filter', '100');
+    await app.pressOnScreen('Shape');
+  });
+
+  it.each([
+    { size: 'a normal', height: 800 },
+    { size: 'a low', height: 660 },
+  ])('plays the theremin in tune in $size window', async ({ height }) => {
+    const FIELD = 'Play the theremin here';
+    await app.resize(1080, height);
+    await expect.poll(app.sizes).toMatchObject({ window: { height } });
+    await app.pressOnScreen('Theremin');
+    await hearNothing(app);
+    /** The field goes over three octaves, from C3. */
+    const notesOff = (right: number) => 12 * Math.log2(app.ear.pitch() / 130.81) - right * 36;
+    const isInTune = (right: number) =>
+      until(
+        () => Math.abs(notesOff(right)) < 0.4,
+        () => `at ${String(right)} it is ${notesOff(right).toFixed(2)} notes off`,
+      );
+    await hear(app, () => app.holdOnScreen(FIELD, 0.25, 0.1));
+    await isInTune(0.25);
+    await app.slideOnScreen(FIELD, 0.75, 0.1);
+    await isInTune(0.75);
+    await app.letGo();
+    await hearNothing(app);
+    await app.pressOnScreen('Main');
+    await app.resize(1280, 900);
+  });
+
+  it('shows a guide from the help on the deck', async () => {
+    await app.press('Help');
+    await expect.poll(() => app.text('h1')).toBe('Make your first song');
+    await app.press('Show me on the deck');
+    await expect.poll(() => app.texts('[data-pointed]')).toHaveLength(3);
+    await app.press('Close');
+    await expect.poll(() => app.texts('[data-pointed]')).toHaveLength(0);
+  });
+
+  it('has room for all text on its screen', async () => {
+    expect(await textThatDoesNotFit(app)).toEqual([]);
+  });
+
+  it('shows the real deck, which plays too', async () => {
+    await app.press('See the real deck');
+    await expect.poll(() => app.text('.bar')).toContain('The real deck');
+    expect(await textThatDoesNotFit(app)).toEqual([]);
+    await hearNothing(app);
+    await hear(app, () => app.press('Pad 1'));
+    await app.press('Back');
+  });
+
+  it('still shows everything in the lowest window', async () => {
+    await app.resize(960, 660);
+    await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 660 } });
+    const { window, page } = await app.sizes();
+    expect(page).toEqual(window);
+    expect(await textThatDoesNotFit(app)).toEqual([]);
+    await app.press('Pad 16');
+    await expect.poll(() => app.text('.screen .line')).toContain('Pad 16');
+    await app.press('Note 48');
+    await expect.poll(() => app.text('.screen .line')).toContain('Piano');
+  });
+});

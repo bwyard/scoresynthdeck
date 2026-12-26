@@ -41,7 +41,23 @@ const slideTo = (name: string, value: number) =>
   fireEvent.input(screen.getByRole('slider', { name }), { target: { value } });
 const status = () => screen.getByRole('status');
 
+it('shows nothing until it knows whether it is the deck or a computer', async () => {
+  const deck = createFakeDeck({ device: true });
+  const { container } = render(App, { session: createSession(deck, createStore()) });
+  expect(container.children).toHaveLength(0);
+  expect(await screen.findByRole('region', { name: 'Screen' })).toBeVisible();
+});
+
 describe('making a beat', () => {
+  it.each([
+    { device: true, text: /it. Knob 1 picks another/ },
+    { device: false, text: /it. Knob 1 or the list Pad picks another/ },
+  ])('says how to pick another pad, with device $device', async ({ device, text }) => {
+    const { user } = await open({ device });
+    await user.click(button('Beat'));
+    expect(screen.getByText(text)).toBeVisible();
+  });
+
   it('puts the chosen pad on the steps that are tapped, and takes it off again', async () => {
     const { deck, user } = await open();
     await user.keyboard('1');

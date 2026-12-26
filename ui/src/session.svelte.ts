@@ -43,12 +43,15 @@ const FASTER = 5;
 /** What is on the screen now. `pads` is where it begins. */
 export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin';
 
+type Front = 'deck' | 'computer';
+
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
   let sounds = $state.raw<readonly Sound[]>([]);
   let groups = $state.raw<readonly Group[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
-  let device = $state(false);
+  /** Which front page it needs. Nobody knows until the deck has answered. */
+  let front = $state<Front | undefined>();
   let selected = $state(PIANO);
   let lowest = $state(48);
   /** What a step on the piano plays: the last key that was pressed. */
@@ -228,7 +231,8 @@ export const createSession = (deck: Deck, store: Store) => {
     await tape.look();
   };
   const take = (all: Everything) => {
-    ({ sounds, groups, parts, device } = all);
+    ({ sounds, groups, parts } = all);
+    front = all.device ? 'deck' : 'computer';
     picked = {};
     tape.show(all.song);
   };
@@ -352,8 +356,11 @@ export const createSession = (deck: Deck, store: Store) => {
     get parts() {
       return parts;
     },
+    get front() {
+      return front;
+    },
     get device() {
-      return device;
+      return front === 'deck';
     },
     get selected() {
       return selected;
