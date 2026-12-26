@@ -64,6 +64,10 @@
     align-items: center;
     gap: 0.6rem;
   }
+  /* Room for letters that are taller than their line. */
+  .row > span {
+    padding-block: 0.2rem;
+  }
   .choices {
     display: flex;
     flex-wrap: wrap;
