@@ -36,12 +36,12 @@ const FAINT = 0.002;
 const strengthOf = (values: readonly number[], note: number) => {
   const turn = (2 * Math.PI * 440 * 2 ** ((note - 69) / 12)) / RATE;
   const fade = (2 * Math.PI) / values.length;
-  const [across, up] = values.reduce(
+  const [across, up] = values.reduce<readonly [number, number]>(
     ([x, y], value, at) => {
       const part = value * (1 - Math.cos(fade * at));
-      return [x + part * Math.cos(turn * at), y + part * Math.sin(turn * at)] as const;
+      return [x + part * Math.cos(turn * at), y + part * Math.sin(turn * at)];
     },
-    [0, 0] as const,
+    [0, 0],
   );
   return (2 * Math.hypot(across, up)) / values.length;
 };
