@@ -83,6 +83,11 @@ pub enum Event {
         dial: ShapeDial,
         value: f32,
     },
+    /// Where a hand is on the theremin. The pitch is a note, with everything between two notes too.
+    Theremin {
+        pitch: f32,
+        volume: f32,
+    },
     AllOff,
 }
 
@@ -191,7 +196,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.shape = part.shape.with(dial, value);
             }
         }
-        Event::NoteOn { .. } | Event::NoteOff { .. } | Event::AllOff => {}
+        Event::NoteOn { .. } | Event::NoteOff { .. } | Event::Theremin { .. } | Event::AllOff => {}
     }
     parts
 }
@@ -431,7 +436,8 @@ impl Synth {
             | Event::Ready { .. }
             | Event::Knob { .. }
             | Event::Volume { .. }
-            | Event::Shape { .. } => {}
+            | Event::Shape { .. }
+            | Event::Theremin { .. } => {}
         }
     }
 

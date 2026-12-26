@@ -59,6 +59,6 @@
     width: 110px;
   }
   .loop > :global(select) {
-    padding: 0.1rem 0.4rem;
+    padding-block: 0.1rem;
   }
 </style>

@@ -1,39 +1,42 @@
 <script lang="ts">
   import ChoiceBox from '../sparks/ChoiceBox.svelte';
-  import { chosenAt, middleOf, type Slider } from '../dials';
+  import { chosenAt, middleOf, optionsOf, type Slider } from '../dials';
   import NumberBox from '../sparks/NumberBox.svelte';
   import RangeBox from '../sparks/RangeBox.svelte';
 
   type Props = { slider: Slider; onchange: (value: number) => void };
   const { slider, onchange }: Props = $props();
   const { name, ends, choices, value, text } = $derived(slider);
+  const { options, count } = $derived(optionsOf(slider));
 
   const STEPS = 100;
-  const isList = $derived(choices.length > 0);
-  const place = $derived(isList ? chosenAt(choices, value) : Math.round(value * STEPS));
+  const place = $derived(Math.round(value * STEPS));
   const change = (next: number) => {
-    onchange(isList ? middleOf(choices, next) : next / STEPS);
+    onchange(next / STEPS);
   };
 </script>
 
 <div class="slider">
   <span>{name}</span>
-  <strong>
-    {#if isList}
-      <ChoiceBox label="{name}, by name" {choices} at={place} onchange={change} />
-    {:else}
+  {#if choices.length > 0}
+    <strong class="list">
+      <ChoiceBox
+        label={name}
+        choices={options}
+        at={chosenAt(choices, value)}
+        onchange={(at) => {
+          onchange(middleOf(choices, at));
+        }}
+      />
+    </strong>
+    <span class="ends">{count} to pick from</span>
+  {:else}
+    <strong>
       <NumberBox label={name} value={place} least={0} most={STEPS} onchange={change} />
-    {/if}
-  </strong>
-  <RangeBox
-    label={name}
-    value={place}
-    least={0}
-    most={isList ? choices.length - 1 : STEPS}
-    {text}
-    onchange={change}
-  />
-  <span class="ends"><span>{ends[0]}</span><span>{ends[1]}</span></span>
+    </strong>
+    <RangeBox label={name} value={place} least={0} most={STEPS} {text} onchange={change} />
+    <span class="ends"><span>{ends[0]}</span><span>{ends[1]}</span></span>
+  {/if}
 </div>
 
 <style>
@@ -49,6 +52,10 @@
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--accent);
+  }
+  .list > :global(select) {
+    width: 100%;
+    min-height: 2rem;
   }
   .ends {
     display: flex;

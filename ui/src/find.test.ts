@@ -285,16 +285,17 @@ describe('the knobs while sounds are shown', () => {
     expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('are the sliders of the computer too', async () => {
-    const { deck } = await setUp({});
-    const slider = (name: string) => screen.getByRole('slider', { name });
-    expect(slider('Group')).toHaveAttribute('aria-valuetext', 'Make your own');
-    await fireEvent.input(slider('Group'), { target: { value: 2 } });
-    expect(slider('Group')).toHaveAttribute('aria-valuetext', 'Drums');
+  it('are lists with a count on the computer', async () => {
+    const { deck, user } = await setUp({});
+    const list = (name: string) => screen.getByRole('combobox', { name });
+    expect(list('Group')).toHaveDisplayValue(/^Make your own \(\d+\)$/);
+    await user.selectOptions(list('Group'), 'Drums (1)');
+    expect(list('Group')).toHaveDisplayValue('Drums (1)');
+    expect(screen.getByText('1 to pick from')).toBeVisible();
     expect(deck.play).not.toHaveBeenCalled();
-    await fireEvent.input(slider('Sound'), { target: { value: 1 } });
+    await user.selectOptions(list('Sound'), 'Big kick');
     expect(where()).toBe('Piano › Drums › Big kick');
-    expect(slider('Sound')).toHaveAttribute('aria-valuetext', 'Big kick');
+    expect(list('Sound')).toHaveDisplayValue('Big kick');
   });
 
   it('are the knobs in the picture of the real deck too', async () => {

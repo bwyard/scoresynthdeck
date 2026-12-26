@@ -16,11 +16,14 @@ const hasWords = (element: Element) =>
   [...element.childNodes].some(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
   );
+const isShown = (element: Element): boolean =>
+  getComputedStyle(element).display !== 'none' &&
+  (!element.parentElement || isShown(element.parentElement));
 const isHelper = (element: Element) => element.matches('small, [role="status"]');
 const describeIt = (element: Element, size: string) =>
   `${element.tagName} ${element.textContent.trim().slice(0, 20)}: ${size}`;
 
-it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help'])(
+it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help', 'Theremin'])(
   'can be read and touched on the real screen: %s',
   async (page) => {
     const session = createSession(createFakeDeck({ device: true }), {
@@ -41,7 +44,7 @@ it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help'])
 
     const all = [...document.querySelectorAll('.device *')];
     const small = all
-      .filter((element) => hasWords(element) && getComputedStyle(element).display !== 'none')
+      .filter((element) => hasWords(element) && isShown(element))
       .map((element) => ({ element, size: getComputedStyle(element).fontSize }))
       .filter(
         ({ element, size }) =>

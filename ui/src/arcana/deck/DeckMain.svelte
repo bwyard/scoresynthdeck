@@ -16,6 +16,7 @@
       aria-pressed={session.isShaping}
       onclick={session.toggleShaping}>Shape</Button
     >
+    <Button onclick={session.commands.theremin}>Theremin</Button>
     <!-- The microphone has no button of its own beside the screen. -->
     <Button
       isRecording={session.tape.listening}
@@ -34,7 +35,7 @@
   }
   footer {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: 0.6rem;
   }

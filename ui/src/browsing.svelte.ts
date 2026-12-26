@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { chosenAt, listSlider, type Slider } from './dials';
+import { chosenAt, listSlider, type Slider, SOUND } from './dials';
 import { find } from './find';
 import { inRange } from './notes';
 import {
@@ -53,6 +53,9 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
   /** The knob does not go to the page with letters by itself, but it does leave it. */
   const groups = $derived([...(isFinding ? [FIND] : []), ...groupNames(shelf())]);
   const at = $derived(entries.findIndex((entry) => isSame(entry.place, place())));
+  const counts = $derived(
+    groups.map((group) => (group === FIND ? undefined : entriesIn(shelf(), group).length)),
+  );
   /** A sound from another group comes first, so that the knob goes on from there. */
   const sounds = $derived<readonly (Entry | undefined)[]>(
     at < 0 ? [undefined, ...entries] : entries,
@@ -61,8 +64,12 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
     const now = name() ?? '...';
     const names = sounds.map((entry) => entry?.name ?? now);
     return [
-      listSlider({ name: 'Group', knob: GROUP_KNOB }, groups, groups.indexOf(open)),
-      { ...listSlider({ name: 'Sound', knob: SOUND_KNOB }, names, Math.max(at, 0)), text: now },
+      { ...listSlider({ name: 'Group', knob: GROUP_KNOB }, groups, groups.indexOf(open)), counts },
+      {
+        ...listSlider({ name: SOUND, knob: SOUND_KNOB }, names, Math.max(at, 0)),
+        text: now,
+        isElsewhere: at < 0,
+      },
     ];
   });
 

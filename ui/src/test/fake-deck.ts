@@ -102,6 +102,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     play: vi.fn((event: DeckEvent) => {
       tell('live', event);
     }),
+    padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
