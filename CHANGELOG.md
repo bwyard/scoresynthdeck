@@ -12,11 +12,13 @@
 * the whole beat on one page
 * settings for the speaker, the microphone, the colours, the size and every pad
 * no song gets lost: a new song keeps the old one, and a saved song keeps your changes
+* Pause while you record, to try something without keeping it. Undo takes away one note at a time
 
 ### Bug Fixes
 
 * notes that stayed on, clicked or were missed
 * names that did not fit on the screen
+* the highest keys of the robot, organ, strings, chords and bells were far too quiet
 
 ## 0.1.0 (2026-12-26)
 
