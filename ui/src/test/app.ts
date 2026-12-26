@@ -1,0 +1,34 @@
+import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import App from '../App.svelte';
+import type { Store } from '../buttons.svelte';
+import { createSession } from '../session.svelte';
+import type { Everything } from '../types/Everything';
+import { createFakeDeck } from './fake-deck';
+
+/** Keeps settings, like the window does. */
+export const createStore = (kept: Readonly<Record<string, string>> = {}): Store => {
+  let all = kept;
+  return {
+    getItem: (key) => all[key] ?? null,
+    setItem: (key, value) => {
+      all = { ...all, [key]: value };
+    },
+  };
+};
+
+export const open = async (start: Partial<Everything> = {}, store = createStore()) => {
+  const deck = createFakeDeck(start);
+  render(App, { session: createSession(deck, store) });
+  await screen.findByRole('button', { name: /^(Step 1|Beat)$/ });
+  return { deck, user: userEvent.setup() };
+};
+/** The screen has some of the same names as the buttons beside it. Those beside it go first. */
+export const button = (name: string | RegExp) => {
+  const all = screen.getAllByRole('button', { name });
+  const beside = all.filter((it) => !it.closest('.device'));
+  const [found, ...more] = beside.length ? beside : all;
+  if (!found || more.length) throw new Error(`${String(all.length)} buttons: ${String(name)}`);
+  return found;
+};
+export const status = () => screen.getByRole('status');

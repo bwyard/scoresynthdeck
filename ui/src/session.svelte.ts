@@ -326,7 +326,8 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressButton(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
-    if (control.kind === 'pad') hitPad('pad', control.pad);
+    // The deck plays its pads itself. A hit can arrive just after the beat was closed.
+    if (control.kind === 'pad' && side === 'beat') void toggleStep(control.pad - 1);
   };
 
   const listeners: Listeners = {
