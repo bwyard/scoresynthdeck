@@ -13,7 +13,6 @@ import {
   STEPS_ON,
   textThatDoesNotFit,
 } from './checks';
-import { CARD } from './sound-card';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -35,13 +34,16 @@ describe('the window on a computer', () => {
   it('goes on with another speaker, and shows how loud a microphone is', async () => {
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Speaker and microphone');
-    await expect.poll(() => app.text('.device [aria-label="Speaker to use"]')).toContain(CARD);
-    await app.setOnScreen('Speaker to use', CARD);
+    // After "Automatic" come the ones that Linux names itself. They all lead to the pretend card.
+    const firstOf = async (list: string) =>
+      (await app.texts(`.device [aria-label="${list}"] option`))[1] ?? '';
+    await expect.poll(() => firstOf('Speaker to use')).not.toBe('');
+    await app.setOnScreen('Speaker to use', await firstOf('Speaker to use'));
     await expect.poll(() => app.text(STATUS)).toBe('The sound comes from here now');
     await hear(app, () => app.pressOnScreen('Play a note'));
     await hearNothing(app);
     // The only microphone here hears what the speaker plays.
-    await app.setOnScreen('Microphone to use', CARD);
+    await app.setOnScreen('Microphone to use', await firstOf('Microphone to use'));
     await app.pressOnScreen('Try it');
     await expect.poll(() => app.text('.device')).toContain('Say something');
     await hear(app, () => app.press('Pad 1'));
