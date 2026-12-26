@@ -103,6 +103,10 @@
     align-items: center;
     gap: 0.7rem;
   }
+  /* Room for letters that are taller than their line. */
+  .row > span {
+    padding-block: 0.2rem;
+  }
   .row > p {
     grid-column: 2 / -1;
   }
