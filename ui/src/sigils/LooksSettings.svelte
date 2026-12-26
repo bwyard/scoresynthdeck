@@ -60,12 +60,13 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-columns: 7rem minmax(0, 1fr);
     align-items: center;
     gap: 0.6rem;
   }
   .choices {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.35rem;
   }
   .choices > :global(button) {
