@@ -70,7 +70,9 @@ impl Line {
             return Vec::new();
         };
         let whole = Self(hand.to_vec());
-        (first.at / length..=last.at / length)
+        // A hand that stops where a round begins was not there in that round.
+        let end = (last.at - 1).max(first.at);
+        (first.at / length..=end / length)
             .filter_map(|round| {
                 let begin = round * length;
                 let points = whole
@@ -84,6 +86,11 @@ impl Line {
                 Self::drawn(&long_enough(points, length)?, length)
             })
             .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unchecked(points: impl Iterator<Item = Point>) -> Self {
+        Self(points.collect())
     }
 
     pub fn points(&self) -> &[Point] {
@@ -291,6 +298,10 @@ mod tests {
             let whole = Line(points.clone());
             let rounds = Line::played(&points, length);
             let first = points[0].at / length;
+            for tick in points[0].at..points[points.len() - 1].at {
+                let line = rounds.get((tick / length - first) as usize);
+                prop_assert!(line.is_some_and(|line| line.at((tick % length) as f64).is_some()));
+            }
             for (round, line) in (first..).zip(&rounds) {
                 prop_assert!(line.is_sound() && *line.span().end() <= length);
                 for tick in line.span().step_by(7) {
@@ -312,6 +323,7 @@ mod tests {
                     prop_assert!(is.is_empty());
                 } else if tick < from || tick > from + long {
                     let was = whole.at(tick as f64);
+                    prop_assert!(!is.is_empty());
                     prop_assert!(is.iter().all(|is| was.is_some_and(|was| (was.pitch - is.pitch).abs() < 1e-3)));
                 }
             }
@@ -339,6 +351,132 @@ mod tests {
         let times: Vec<i64> = line.points().iter().map(|point| point.at).collect();
         assert_eq!(times, [0, 500, 2_000]);
         assert_eq!(line.at(1_250.0).map(|point| point.pitch), Some(75.0));
+    }
+
+    fn times(line: &Line) -> Vec<i64> {
+        line.points().iter().map(|point| point.at).collect()
+    }
+
+    fn spans(lines: &[Line]) -> Vec<(i64, i64)> {
+        let spans = lines.iter().map(Line::span);
+        spans.map(|span| (*span.start(), *span.end())).collect()
+    }
+
+    #[test]
+    fn going_back_and_on_again_keeps_only_the_last_way() {
+        let stroke = [(0, 50.0), (1_000, 60.0), (400, 80.0), (1_500, 55.0)];
+        let line = Line::drawn(&stroke.map(|(at, pitch)| point(at, pitch, 0.5)), LOOP).unwrap();
+        assert_eq!(times(&line), [0, 400, 1_500]);
+    }
+
+    #[test]
+    fn a_hand_that_goes_straight_up_ends_at_the_top() {
+        let stroke = [
+            (0, 50.0),
+            (500, 50.0),
+            (500, 60.0),
+            (500, 70.0),
+            (900, 70.0),
+        ];
+        let line = Line::drawn(&stroke.map(|(at, pitch)| point(at, pitch, 0.5)), LOOP).unwrap();
+        assert_eq!(line.at(500.0).map(|point| point.pitch), Some(70.0));
+        assert_eq!(times(&line), [0, 500, 900]);
+    }
+
+    #[test]
+    fn what_is_drawn_outside_the_loop_stays_at_its_edge() {
+        let stroke = [
+            point(-50, 200.0, 2.0),
+            point(1_000, f32::NAN, 0.5),
+            point(2_000, 60.0, f32::INFINITY),
+            point(LOOP + 50, -3.0, -1.0),
+        ];
+        let line = Line::drawn(&stroke, LOOP).unwrap();
+        assert_eq!(
+            line.points(),
+            [point(0, HIGHEST, 1.0), point(LOOP, 0.0, 0.0)]
+        );
+    }
+
+    #[test]
+    fn a_line_that_crosses_the_end_goes_on_in_every_round() {
+        let hand = [point(500, 50.0, 0.2), point(2_500, 70.0, 0.6)];
+        let lines = Line::played(&hand, 1_000);
+        assert_eq!(spans(&lines), [(500, 1_000), (0, 1_000), (0, 500)]);
+        let ends = |line: &Line| [0, line.0.len() - 1].map(|at| line.0[at].pitch.round() as i32);
+        let pitches: Vec<[i32; 2]> = lines.iter().map(ends).collect();
+        assert_eq!(pitches, [[50, 55], [55, 65], [65, 70]]);
+    }
+
+    #[test]
+    fn a_hand_that_stops_at_the_end_leaves_nothing_at_the_beginning() {
+        let until = |end| Line::played(&[point(500, 60.0, 0.5), point(end, 60.0, 0.5)], 1_000);
+        assert_eq!(spans(&until(1_000)), [(500, 1_000)]);
+        assert_eq!(spans(&until(2_000)), [(500, 1_000), (0, 1_000)]);
+        assert_eq!(spans(&until(1_300)), [(500, 1_000), (0, 300)]);
+        assert_eq!(Line::played(&[], 1_000), []);
+        assert_eq!(
+            spans(&Line::played(&[point(1_000, 60.0, 0.5)], 1_000)),
+            [(0, SHORTEST)]
+        );
+    }
+
+    #[test]
+    fn taking_out_a_part_keeps_what_is_beside_it() {
+        let line = Line(vec![
+            point(100, 50.0, 0.5),
+            point(500, 54.0, 0.5),
+            point(900, 58.0, 0.5),
+        ]);
+        let left = |from, to| spans(&line.without(&(from..=to)).collect::<Vec<_>>());
+        assert_eq!(left(300, 600), [(100, 300), (600, 900)]);
+        assert_eq!(left(500, 700), [(100, 500), (700, 900)]);
+        assert_eq!(left(0, 500), [(500, 900)]);
+        assert_eq!(left(500, 2_000), [(100, 500)]);
+        for (from, to) in [(100, 900), (0, 2_000)] {
+            assert_eq!(left(from, to), []);
+        }
+        for (from, to) in [(0, 100), (0, 50), (900, 950), (1_000, 2_000)] {
+            assert_eq!(left(from, to), [(100, 900)]);
+        }
+        let first = line.without(&(300..=600)).next().unwrap();
+        assert_eq!(first.0, [point(100, 50.0, 0.5), point(300, 52.0, 0.5)]);
+    }
+
+    #[test]
+    fn only_a_line_that_can_be_played_is_sound() {
+        let ok = point(0, 60.0, 0.5);
+        for end in [point(1, 0.0, 0.0), point(i64::MAX, HIGHEST, 1.0)] {
+            assert!(Line(vec![ok, end]).is_sound());
+        }
+        let broken = [
+            vec![],
+            vec![ok],
+            vec![ok, ok],
+            vec![point(10, 60.0, 0.5), ok],
+            vec![point(-1, 60.0, 0.5), ok],
+            vec![ok, point(1, 108.1, 0.5)],
+            vec![ok, point(1, -0.1, 0.5)],
+            vec![ok, point(1, f32::NAN, 0.5)],
+            vec![ok, point(1, 60.0, 1.1)],
+            vec![ok, point(1, 60.0, -0.1)],
+            vec![ok, point(1, 60.0, f32::NAN)],
+        ];
+        for points in broken {
+            assert!(!Line(points.clone()).is_sound(), "{points:?}");
+        }
+    }
+
+    #[test]
+    fn only_what_is_too_short_to_hear_is_made_longer() {
+        let drawn = |from, to| {
+            let stroke = [point(from, 60.0, 0.5), point(to, 70.0, 0.5)];
+            spans(&[Line::drawn(&stroke, LOOP).unwrap()])[0]
+        };
+        assert_eq!(drawn(1_000, 1_000 + SHORTEST), (1_000, 1_000 + SHORTEST));
+        assert_eq!(drawn(1_000, 1_050), (1_000, 1_000 + SHORTEST));
+        assert_eq!(drawn(LOOP - 150, LOOP - SHORTEST), (LOOP - 150, LOOP - 30));
+        assert_eq!(drawn(LOOP - 50, LOOP), (LOOP - SHORTEST, LOOP));
     }
 
     #[test]
