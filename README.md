@@ -43,5 +43,5 @@ The linter stops the deck from using anything that is only for the computer.
 Instruments, and from [Score](https://github.com/bwyard/score-studio) (Apache-2.0). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
 (MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). The app
-lists the licences under "Licences". After changing a package, run
+lists the licences under "Licences", and the deck under Settings. After changing a package, run
 `pnpm licences` (needs Bun and `cargo-about`).

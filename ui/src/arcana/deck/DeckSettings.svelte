@@ -20,6 +20,7 @@
     buttons: 'What each of them does',
     easy: session.easy.text || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    licences: 'Whose work is in here',
   });
 </script>
 

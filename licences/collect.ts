@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'vite';
 
-type Package = { name: string; version: string };
+type Package = { name: string; version: string; identifier: string };
 
 const path = (from: string) => fileURLToPath(new URL(from, import.meta.url));
 const LIST = 'packages.json';
@@ -17,6 +17,14 @@ and from Score (github.com/bwyard/score-studio, Apache License 2.0).
 The settings of some of them were worked out from BeepBox by John Nesky.
 Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 `;
+
+/** As they are called in the texts of the Rust packages. */
+const NAMES: Readonly<Record<string, string>> = {
+  MIT: 'MIT License',
+  'Apache-2.0 OR MIT': 'Apache License 2.0 or MIT License',
+};
+const entry = (licence: string, user: string, texts: readonly string[]) =>
+  [LINE, licence, `Used by: ${user}`, '', ...texts].join('\n');
 
 const ofRust = async () => {
   const about = ['about', 'generate', '--locked', '-m', path('../crates/deck-sim/Cargo.toml')];
@@ -31,16 +39,18 @@ const ofRust = async () => {
 /** What was taken over by hand, so that no list of packages names it. */
 const ofBeepBox = async () => {
   const text = await readFile(path('beepbox.txt'), 'utf8');
-  return [LINE, 'Used by: settings of sounds from BeepBox', '', text].join('\n');
+  return entry('MIT License', 'settings of sounds from BeepBox', [text]);
 };
 
 /** All licence files of a package, in the same order on every system. */
-const ofPackage = async ({ name, version }: Package) => {
+const ofPackage = async ({ name, version, identifier }: Package) => {
   const folder = path(`../node_modules/${name}/`);
   const files = (await readdir(folder)).filter((it) => /^licen[cs]e/i.test(it)).sort();
   if (!files.length) throw new Error(`${name} has no licence file`);
+  const licence = NAMES[identifier];
+  if (!licence) throw new Error(`${name} has a licence without a name here: ${identifier}`);
   const texts = await Promise.all(files.map((it) => readFile(folder + it, 'utf8')));
-  return [LINE, `Used by: ${name} ${version}`, '', ...texts].join('\n');
+  return entry(licence, `${name} ${version}`, texts);
 };
 
 /** Vite knows which packages are really in the window. */

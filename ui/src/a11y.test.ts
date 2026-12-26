@@ -27,6 +27,7 @@ const FURTHER = [
   { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
+  { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;

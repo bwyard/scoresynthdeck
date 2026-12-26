@@ -6,6 +6,7 @@ The settings of some of them were worked out from BeepBox by John Nesky.
 Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 
 ================================================================
+MIT License
 Used by: settings of sounds from BeepBox
 
 MIT License
@@ -7398,6 +7399,7 @@ the following restrictions:
 
 
 ================================================================
+Apache License 2.0 or MIT License
 Used by: @tauri-apps/api 2.13.0
 
 
@@ -7601,6 +7603,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
+MIT License
 Used by: svelte 5.63.0
 
 Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)

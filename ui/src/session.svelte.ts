@@ -64,7 +64,8 @@ export type Side =
   | 'looks'
   | 'pad'
   | 'buttons'
-  | 'news';
+  | 'news'
+  | 'licences';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
