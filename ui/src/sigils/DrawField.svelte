@@ -49,12 +49,16 @@
     finger = undefined;
     void drawing.end();
   };
-  const cancel = () => {
+  const forget = () => {
     if (finger === undefined) return;
     finger = undefined;
     drawing.cancel();
   };
-  onDestroy(cancel);
+  /** Every pointer tells about this, also a hand that rests on the screen. */
+  const cancel = (event: Pointer) => {
+    if (event.pointerId === finger) forget();
+  };
+  onDestroy(forget);
 </script>
 
 <button

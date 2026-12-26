@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { loudnessOf, penIn, piecesOf, pointAt, pulled, rubbed } from './drawing';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
+import type { Song } from './types/Song';
 
 const LOOP = 2 * 3840;
 
@@ -17,8 +18,7 @@ const open = async () => {
   await user.click(screen.getByRole('button', { name: 'Draw' }));
   const field = screen.getByRole('button', { name: 'Draw for the theremin here' });
   Object.assign(field, {
-    setPointerCapture: () => undefined,
-    getBoundingClientRect: () => ({ width: 400, height: 100 }),
+    setPointerCapture: vi.fn(),
   });
   Object.defineProperties(field, { offsetWidth: { value: 400 }, offsetHeight: { value: 100 } });
   const at = (type: string, x: number, y: number, more: object = {}) =>
@@ -124,17 +124,135 @@ describe('drawing for the theremin', () => {
     expect(deck.play).toHaveBeenLastCalledWith(silent);
     expect(deck.draw).not.toHaveBeenCalled();
   });
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    'goes on when a hand that rests on the screen is gone: %s',
+    async (gone) => {
+      const { deck, at } = await open();
+      await at('pointerdown', 0, 100);
+      await at('pointerdown', 300, 0, { pointerId: 2, pointerType: 'touch' });
+      await at(gone, 300, 0, { pointerId: 2, pointerType: 'touch' });
+      await at('pointermove', 200, 100);
+      await at('pointerup', 200, 100);
+      expect(deck.draw.mock.lastCall?.[0].map((point) => point.at)).toEqual([0, LOOP / 2]);
+    },
+  );
+
+  it.each(['pointercancel', 'lostpointercapture'])(
+    'forgets a line that the browser takes away: %s',
+    async (gone) => {
+      const { deck, field, at } = await open();
+      await at('pointerdown', 0, 100);
+      await at('pointermove', 200, 50);
+      expect(field.querySelectorAll('line')).toHaveLength(1);
+      await at(gone, 200, 50);
+      expect(deck.play).toHaveBeenLastCalledWith(silent);
+      expect(field.querySelectorAll('line')).toHaveLength(0);
+      deck.play.mockClear();
+      await at('pointermove', 300, 50);
+      await at('pointerup', 300, 50);
+      expect(deck.play).not.toHaveBeenCalled();
+      expect(deck.draw).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a pen that leaves the field, and stays at its edge', async () => {
+    const { deck, field, at } = await open();
+    await at('pointerdown', 200, 50, { pointerId: 7 });
+    expect(field.setPointerCapture).toHaveBeenCalledWith(7);
+    await at('pointermove', 500, -40, { pointerId: 7 });
+    await at('pointerup', 500, -40, { pointerId: 7 });
+    expect(deck.draw.mock.lastCall?.[0].at(-1)).toEqual({ at: LOOP, pitch: 84, volume: 0.7 });
+  });
+
+  it('finds every place between two events in something with zoom', async () => {
+    const { deck, field, at } = await open();
+    field.style.zoom = '0.5';
+    await at('pointerdown', 0, 50);
+    const between = [
+      { clientX: 550, clientY: 325 },
+      { clientX: 600, clientY: 300 },
+    ];
+    const corner = { clientX: 600, clientY: 300, getCoalescedEvents: () => between };
+    await at('pointermove', 100, 0, corner);
+    await at('pointerup', 100, 0);
+    expect(deck.draw.mock.lastCall?.[0].map(({ at: when, pitch }) => [when, pitch])).toEqual([
+      [0, 48],
+      [LOOP / 4, 66],
+      [LOOP / 2, 84],
+    ]);
+  });
+
+  it('goes on with a line when the last change is undone', async () => {
+    const { deck, session, field, at } = await open();
+    await at('pointerdown', 0, 100);
+    await at('pointermove', 100, 100);
+    await session.tape.undo();
+    await at('pointermove', 200, 100);
+    expect(field.querySelectorAll('line')).toHaveLength(2);
+    await at('pointerup', 200, 100);
+    expect(deck.draw.mock.lastCall?.[0]).toHaveLength(3);
+  });
+
+  it('rubs out all that the eraser goes over while the line before it is still being kept', async () => {
+    const { deck, session, at } = await open();
+    const kept = Promise.withResolvers<Song>();
+    deck.draw.mockReturnValueOnce(kept.promise);
+    await at('pointerdown', 0, 100);
+    await at('pointerup', 0, 100);
+    deck.play.mockClear();
+    const back = { pointerType: 'pen', buttons: 32 };
+    await at('pointerdown', 100, 50, back);
+    kept.resolve(session.tape.song);
+    await waitFor(() => {
+      expect(session.message).toBe('Undo takes the last line away');
+    });
+    await at('pointermove', 200, 50, back);
+    await at('pointerup', 200, 50, back);
+    const range = { kind: 'erase', from: Math.round(0.24 * LOOP), to: Math.round(0.51 * LOOP) };
+    expect(deck.edit.mock.calls).toEqual([[range]]);
+    expect(deck.play).not.toHaveBeenCalled();
+    expect(deck.draw).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a new line that begins while the one before it is still being kept', async () => {
+    const { deck, session, at } = await open();
+    const kept = Promise.withResolvers<Song>();
+    deck.draw.mockReturnValueOnce(kept.promise);
+    await at('pointerdown', 0, 100);
+    await at('pointerup', 0, 100);
+    await at('pointerdown', 100, 100);
+    kept.resolve(session.tape.song);
+    await waitFor(() => {
+      expect(session.message).toBe('Undo takes the last line away');
+    });
+    await at('pointermove', 200, 100);
+    await at('pointerup', 200, 100);
+    expect(deck.draw.mock.lastCall?.[0].map((point) => point.at)).toEqual([LOOP / 4, LOOP / 2]);
+  });
+
+  it('pulls a line to the notes only when asked', async () => {
+    const { deck, user, at } = await open();
+    await at('pointerdown', 0, 49);
+    expect(deck.play.mock.lastCall?.[0]).toMatchObject({ pitch: 66.36 });
+    await at('pointerup', 0, 49);
+    await user.click(screen.getByRole('button', { name: 'To notes' }));
+    await at('pointerdown', 0, 49);
+    expect(deck.play.mock.lastCall?.[0]).toMatchObject({ pitch: pulled(66.36) });
+  });
 });
 
 describe('what a pen does', () => {
   it('is known from the browser, or else from the deck', () => {
     const pen = { pointerType: 'pen', pressure: 0.3, buttons: 32 };
-    expect(penIn(pen, null)).toEqual([0.3, true]);
+    expect(penIn(pen, [0.8, false])).toEqual([0.3, true]);
+    expect(penIn({ ...pen, buttons: 1 }, null)).toEqual([0.3, false]);
     expect(penIn({ pointerType: 'mouse', pressure: 0.5, buttons: 1 }, [0.8, false])).toEqual([
       0.8,
       false,
     ]);
     expect(loudnessOf(null)).toBe(0.7);
+    expect([-1, 0.5, 2].map((hard) => loudnessOf([hard, false]))).toEqual([0.05, 0.525, 1]);
   });
 
   it('is pulled towards a note, but still glides', () => {
@@ -148,6 +266,7 @@ describe('what a pen does', () => {
     const loop = { length: 3840, volume: 1, toNotes: false };
     expect(pointAt({ right: 2, up: -1 }, loop)).toEqual({ at: 3840, pitch: 48, volume: 1 });
     expect(rubbed([{ right: -1, up: 0 }])).toEqual({ from: 0, to: 0 });
+    expect(rubbed([{ right: 2, up: 0 }])).toEqual({ from: 1, to: 1 });
   });
 
   it('is drawn in pieces between its points', () => {
