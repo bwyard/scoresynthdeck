@@ -1,0 +1,14 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "minimumReleaseAge": "7 days",
+  "packageRules": [
+    { "groupName": "github actions", "matchManagers": ["github-actions"] },
+    { "groupName": "tauri", "matchPackageNames": ["/^tauri/", "/^@tauri-apps\//"] },
+    {
+      "description": "Changed by hand: the sound depends on them",
+      "matchPackageNames": ["mi-plaits-dsp", "prime-osc", "prime-signal"],
+      "enabled": false
+    }
+  ]
+}
