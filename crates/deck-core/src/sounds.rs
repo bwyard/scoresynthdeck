@@ -33,7 +33,15 @@ const STRING_MACHINE: usize = 6;
 const ROBOT: usize = 15;
 const STRING: usize = 19;
 pub(crate) const GAME_CHIP: usize = 7;
+const ORGAN: usize = 12;
+const WAVETABLE: usize = 13;
 const CHORDS: usize = 14;
+const NOISE: usize = 17;
+const BELLS: usize = 20;
+/// Up to here the first knob of the robot lets it sing. After it, it says words.
+const ROBOT_SINGS: f32 = 1.0 / 3.0;
+/// The keys between which `lift` goes up, half an octave apart.
+const LIFTED: [f32; 6] = [78.0, 84.0, 90.0, 96.0, 102.0, 108.0];
 /// The last dial of the chords goes from one kind of tone to another here, with a thump.
 const CHORDS_CHANGE: (usize, f32, f32) = (2, 0.46, 0.58);
 
@@ -48,6 +56,22 @@ impl Sound {
             Engine::Plaits(..) => 1.0,
             Engine::Score(recipe) => recipe.level,
         }
+    }
+
+    /// How loud a key is. Some engines get far quieter in the highest octaves, and this brings most of that back.
+    pub(crate) fn level_at(&self, knobs: [f32; KNOBS], note: u8) -> f32 {
+        let place = f32::from(note);
+        let points = || LIFTED.into_iter().zip(lift(self.engine, knobs));
+        let below = points().take_while(|(key, _)| *key <= place).last();
+        let above = points().find(|(key, _)| *key > place);
+        let lifted = match (below, above) {
+            (Some((low, from)), Some((high, to))) => {
+                from + (to - from) * (place - low) / (high - low)
+            }
+            (Some((_, most)), None) => most,
+            (None, _) => 0.0,
+        };
+        self.level() * 10_f32.powf(lifted / 20.0)
     }
 
     /// Whether this engine of Plaits makes it.
@@ -99,6 +123,21 @@ impl Sound {
         } else {
             (above, 1.0)
         }
+    }
+}
+
+/// Decibels to add at the `LIFTED` keys, measured over all their knobs. No knob makes a high key much louder than a middle one.
+fn lift(engine: Engine, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
+    match engine {
+        Engine::Plaits(ROBOT, _) if knobs[0] <= ROBOT_SINGS => [0.0, 0.0, 1.0, 2.0, 5.0, 6.0],
+        Engine::Plaits(ROBOT, _) => [0.0, 0.0, 0.0, 0.0, 5.0, 10.0],
+        Engine::Plaits(STRING_MACHINE, _) => [0.0, 1.0, 2.0, 4.0, 7.0, 10.0],
+        Engine::Plaits(ORGAN, _) => [0.0, 3.0, 5.0, 8.0, 9.0, 10.0],
+        Engine::Plaits(WAVETABLE, _) => [0.0, 1.0, 2.0, 3.0, 4.0, 6.0],
+        Engine::Plaits(CHORDS, _) => [0.0, 0.0, 1.0, 2.0, 4.0, 7.0],
+        Engine::Plaits(NOISE, _) => [0.0, 1.0, 2.0, 4.0, 5.0, 6.0],
+        Engine::Plaits(BELLS, _) => [0.0, 1.0, 3.0, 6.0, 8.0, 9.0],
+        Engine::Plaits(..) | Engine::Score(_) => [0.0; LIFTED.len()],
     }
 }
 

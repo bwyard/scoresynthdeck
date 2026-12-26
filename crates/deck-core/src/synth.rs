@@ -384,7 +384,7 @@ impl Slot {
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
-        let volume = sound.level() * now / FIRST_VOLUME;
+        let volume = sound.level_at(part.knobs, self.press.note) * now / FIRST_VOLUME;
         let gains = self.shaper.gains(part.shape, pace.block_seconds);
         let moving = glide(gain_before, moved.gain());
         out.iter_mut()
