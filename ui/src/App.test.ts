@@ -5,6 +5,7 @@ import App from './App.svelte';
 import type { Store } from './buttons.svelte';
 import { buttonsIn, DECK_GUIDES, findButton, GUIDES, nameOf } from './help';
 import { createSession } from './session.svelte';
+import { STILL } from './movement';
 import { PLAIN } from './shape';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
@@ -186,7 +187,10 @@ describe('choosing a sound', () => {
     const knobs = [0.9, 0.5, 0.5, 0.5];
     expect(deck.play).toHaveBeenCalledWith({ kind: 'ready', part: 0, sound: 1, knobs });
     const all = await deck.everything();
-    deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5, shape: PLAIN }));
+    deck.tell(
+      'parts',
+      all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5, shape: PLAIN, movement: STILL }),
+    );
     await waitFor(() => {
       expect(button('Church organ')).toHaveAttribute('aria-pressed', 'true');
     });
@@ -218,7 +222,14 @@ describe('choosing a sound', () => {
     await user.click(button('Keys'));
     await user.click(button('Grand piano'));
     const all = await deck.everything();
-    const part = { sound: 1, knobs: [0.3, 0.9, 0.5, 0.5], note: 60, volume: 0.5, shape: PLAIN };
+    const part = {
+      sound: 1,
+      knobs: [0.3, 0.9, 0.5, 0.5],
+      note: 60,
+      volume: 0.5,
+      shape: PLAIN,
+      movement: STILL,
+    };
     deck.tell('parts', all.parts.with(0, part));
     await waitFor(() => {
       expect(where()).toBe('Piano › Keys › Grand piano, changed');
@@ -233,7 +244,14 @@ describe('choosing a sound', () => {
   it('keeps the name when a knob is turned that does nothing', async () => {
     const { deck } = await open();
     const all = await deck.everything();
-    const part = { sound: 1, knobs: [0.3, 0.5, 0.5, 0.9], note: 60, volume: 0.5, shape: PLAIN };
+    const part = {
+      sound: 1,
+      knobs: [0.3, 0.5, 0.5, 0.9],
+      note: 60,
+      volume: 0.5,
+      shape: PLAIN,
+      movement: STILL,
+    };
     deck.tell('parts', all.parts.with(0, part));
     expect(await screen.findByText('Grand piano')).toBeVisible();
   });
@@ -304,7 +322,14 @@ describe('the sliders', () => {
     await user.selectOptions(says, 'Numbers');
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
     deck.tell('parts', [
-      { sound: 0, knobs: [0.8, 0.5, 0.5, 0.5], note: 60, volume: 0.5, shape: PLAIN },
+      {
+        sound: 0,
+        knobs: [0.8, 0.5, 0.5, 0.5],
+        note: 60,
+        volume: 0.5,
+        shape: PLAIN,
+        movement: STILL,
+      },
     ]);
     await waitFor(() => {
       expect(says).toHaveDisplayValue('Numbers');

@@ -1,5 +1,6 @@
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
+use crate::movement::Clock;
 use crate::player::{Beat, Player};
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, KEYS, Synth};
@@ -288,7 +289,8 @@ impl<H: Helper> Deck<H> {
         let (now, ticks) = self
             .song
             .as_ref()
-            .map_or_default(|song| song.player.clock());
+            .map_or_default(|song| song.player.ticks());
+        let mut clock = self.song.as_ref().map(|song| song.player.clock());
         if let Some(mut song) = self.song.take() {
             song.frames = self.frames;
             self.helper.start(song);
@@ -309,7 +311,11 @@ impl<H: Helper> Deck<H> {
                 });
             });
             let mut mix = [0.0; BLOCK];
-            self.live.render(&mut mix);
+            match clock {
+                Some(now) => self.live.render_at(now, &mut mix),
+                None => self.live.render(&mut mix),
+            }
+            clock = clock.map(Clock::next);
             for (out, x) in block.iter_mut().zip(mix) {
                 *out = x + self.theremin.next();
             }

@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Deck, Listeners, News } from '../deck';
+import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { EMPTY, STEPS } from '../song';
@@ -41,6 +42,7 @@ const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   note: 32 + part,
   volume: 0.5,
   shape: PLAIN,
+  movement: STILL,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 

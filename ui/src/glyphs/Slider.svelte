@@ -53,6 +53,10 @@
     font-weight: 600;
     color: var(--accent);
   }
+  /* Small enough for a name like Loudness. */
+  .list {
+    font-size: 0.75rem;
+  }
   .list > :global(select) {
     width: 100%;
     min-height: 2rem;

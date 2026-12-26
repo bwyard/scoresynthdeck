@@ -57,10 +57,13 @@ export const textThatDoesNotFit = async (app: App) => {
   const inShape = await lookBehind('Shape', async () =>
     (await app.text('.device .knobs')).startsWith('Start'),
   );
-  await app.pressOnScreen('Shape');
+  const inMove = await lookBehind('Shape', async () =>
+    (await app.text('.device .knobs')).includes('How much'),
+  );
+  await app.pressOnScreen('Move');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
   await app.pressOnScreen('Main');
-  return [...onPages, ...inGroups, ...inFind, ...inShape, ...inTheremin];
+  return [...onPages, ...inGroups, ...inFind, ...inShape, ...inMove, ...inTheremin];
 };

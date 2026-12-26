@@ -51,7 +51,18 @@ export const GUIDES: readonly Guide[] = [
       'Start: all the way to Slow, the sound comes up in two seconds.',
       'Fade: to Long, it goes on after you let go. To Short, it is cut off. In the middle it is as it was.',
       'Filter: to Dark takes the bright part away. Edge makes what is left sing.',
-      'Press [Shape] again to get the other sliders back. Picking a sound takes all shaping away.',
+      'Press [Shape] twice more to get the other sliders back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
+    title: 'Let a sound move by itself',
+    steps: [
+      'Press [Shape] on the screen twice, until it says Move. This is for the chosen pad or the piano.',
+      'Moves: pick what goes up and down. Pitch wobbles, Filter goes wah, Loudness pulses. The rest are sliders of the sound itself.',
+      'How much: a little is a gentle wobble. All the way, the pitch goes five notes up and down.',
+      'How fast: the names from 2 bars to 1/4 beat keep time with the song. The others start with every note.',
+      'How: Smooth and Zigzag go up and down, Jump switches, and Drift wanders, different for every note.',
+      'All the way to Off takes it away. So does picking another sound.',
     ],
   },
   {
@@ -217,7 +228,17 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Main], then [Shape] on the screen. Now the first four knobs shape the sound.',
       'Start and Fade say how it comes and goes. Filter makes it darker, and Edge sharper.',
-      'Press [Shape] again to get the other knobs back. Picking a sound takes all shaping away.',
+      'Press [Shape] twice more to get the other knobs back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
+    title: 'Let a sound move by itself',
+    steps: [
+      'Press [Main], then [Shape] on the screen twice, until it says Move.',
+      'The first knob picks what moves, such as the pitch or the loudness. The second says how much.',
+      'The third says how fast. From 2 bars to 1/4 beat it keeps time with the song.',
+      'The fourth picks how: smooth, zigzag, jump, or a drift that is different for every note.',
+      'Turn How much down to stop it.',
     ],
   },
   {
