@@ -1,0 +1,199 @@
+import { screen, waitFor, within } from '@testing-library/svelte';
+import axe from 'axe-core';
+import { describe, expect, it } from 'vitest';
+import type { Arrow } from './steer';
+import { openKnobs } from './test/open-knobs';
+import type { Layer } from './types/Layer';
+import type { Note } from './types/Note';
+
+const NOTES: Note[] = [
+  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
+  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
+];
+const TUNE: Layer = { muted: false, sounds: ['Organ'], notes: NOTES, lines: [] };
+const VOICE: Layer = { muted: false, sounds: ['Microphone'], notes: [], lines: [] };
+
+const openSteps = async (layers: Layer[] = [TUNE]) => {
+  const all = await openKnobs(true);
+  const { song } = await all.deck.everything();
+  all.deck.start({ ...song, layers });
+  await all.session.show('steps');
+  await screen.findByRole('combobox', { name: 'What to show' });
+  return {
+    ...all,
+    press: (arrow: Arrow) => {
+      all.deck.tell('control', { kind: 'press', button: arrow });
+    },
+  };
+};
+const line = (name: RegExp | string) => screen.getByRole('button', { name });
+const chosen = () =>
+  within(screen.getByRole('group', { name: 'Steps' })).getByRole('button', { pressed: true });
+
+describe('the list of steps', () => {
+  it('shows every step of a layer, with its notes', async () => {
+    await openSteps();
+    expect(
+      within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('button'),
+    ).toHaveLength(32);
+    expect(line('Bar 1, step 1, C4, loudness 80, length 1')).toHaveTextContent('Bar 1');
+    expect(line('Bar 1, step 3, E4, loudness 50, length 1.7, a bit late')).toBeVisible();
+    expect(line('Bar 2, step 1, empty')).toHaveTextContent('Bar 2');
+  });
+
+  it('has lines that are thinner than the buttons, so that more of them fit', async () => {
+    await openSteps();
+    expect(getComputedStyle(line('Bar 2, step 1, empty')).minHeight).toMatch(/^0(px)?$/);
+    expect(getComputedStyle(line('Next line')).minHeight).toBe('44px');
+  });
+
+  it('has no accessibility mistakes', async () => {
+    await openSteps();
+    const { violations } = await axe.run(document.body, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
+
+  it('changes a note with the knobs, and leaves the volume where it is', async () => {
+    const { deck, turn, names } = await openSteps();
+    expect(names()).toEqual(['Line', 'Note', 'Loudness', 'Length', 'Volume']);
+    turn(0, 2);
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName(/step 3, E4/);
+    });
+    turn(1, 1);
+    turn(1, 1);
+    turn(2, 1);
+    turn(3, 1);
+    const wanted = 'Bar 1, step 3, F#4, loudness 55, length 2, a bit late';
+    expect(await screen.findByRole('button', { name: wanted })).toBeVisible();
+    const place = { layer: 0, index: 1 };
+    expect(deck.edit.mock.calls.map(([change]) => change)).toEqual([
+      { kind: 'note', how: { kind: 'pitch', ...place, note: 65 } },
+      { kind: 'note', how: { kind: 'pitch', ...place, note: 66 } },
+      { kind: 'note', how: { kind: 'loudness', ...place, loudness: 0.55 } },
+      { kind: 'note', how: { kind: 'length', ...place, length: 480 } },
+    ]);
+    turn(4, 1);
+    expect(deck.play).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'volume' }));
+  });
+
+  it('has only the knob for the line where there is no note', async () => {
+    const { turn, names } = await openSteps();
+    turn(0, 1);
+    await waitFor(() => {
+      expect(names()).toEqual(['Line', 'Volume']);
+    });
+    expect(screen.getByRole('button', { name: 'Higher note' })).toBeDisabled();
+  });
+
+  it('adds and takes away by touch, with the sound that is chosen', async () => {
+    const { deck, user } = await openSteps();
+    deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
+    await user.click(line('Bar 1, step 2, empty'));
+    expect(deck.edit).not.toHaveBeenCalled();
+    await user.click(line('Add B1'));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'add', layer: 0, at: 240, part: 3, note: 35 },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Added B1. Undo takes it away');
+    await user.click(line('Lower note'));
+    expect(chosen()).toHaveAccessibleName(/step 2, A#1/);
+    await user.click(line('Take away'));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'remove', layer: 0, index: 2 },
+    });
+    expect(chosen()).toHaveAccessibleName('Bar 1, step 2, empty');
+    await user.click(line('Next line'));
+    expect(chosen()).toHaveAccessibleName(/step 3/);
+    await user.click(line('Line before'));
+    expect(chosen()).toHaveAccessibleName(/step 2/);
+  });
+
+  it('adds and takes away with OK, and twice quickly is on and off', async () => {
+    const { deck, press } = await openSteps();
+    line('Bar 1, step 2, empty').focus();
+    press('ok');
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName(/step 2, C4/);
+    });
+    press('ok');
+    press('ok');
+    await waitFor(() => {
+      expect(deck.edit).toHaveBeenCalledTimes(3);
+    });
+    expect(deck.edit.mock.calls.map(([change]) => 'how' in change && change.how.kind)).toEqual([
+      'add',
+      'remove',
+      'add',
+    ]);
+    expect(chosen()).toHaveFocus();
+  });
+
+  it('changes the line it was turned on, also when the first knob is quicker', async () => {
+    const { turn } = await openSteps();
+    turn(1, 1);
+    turn(1, 1);
+    turn(0, 2);
+    expect(await screen.findByRole('button', { name: /step 1, D4/ })).toBeVisible();
+    expect(chosen()).toHaveAccessibleName(/step 3, E4/);
+  });
+
+  it('changes nothing while it records, and says why', async () => {
+    const { deck, turn, session, user } = await openSteps();
+    await session.commands.record();
+    turn(1, 1);
+    expect(await screen.findByText(/^It is recording\. Finish that first/)).toBeVisible();
+    await user.click(line('Take away'));
+    expect(deck.edit).not.toHaveBeenCalled();
+    turn(0, 1);
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName(/step 2/);
+    });
+  });
+
+  it('says so when a layer has no notes to change', async () => {
+    const { user, names } = await openSteps([TUNE, VOICE]);
+    await user.selectOptions(screen.getByRole('combobox'), '2 Microphone');
+    expect(screen.getByText(/It has no notes to change/)).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull();
+    expect(names()).toEqual(['Volume']);
+  });
+
+  it('shows the beat of a sound, where only the note can be changed', async () => {
+    const { deck, turn, names, user } = await openSteps([]);
+    deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
+    await waitFor(() => {
+      expect(screen.getByRole('combobox')).toHaveDisplayValue('Beat of pad 3, Kick B1');
+    });
+    await user.click(line('Add B1'));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'step', part: 3, step: 0, note: 35 },
+    });
+    expect(names()).toEqual(['Line', 'Note', 'Volume']);
+    turn(1, 2);
+    expect(await screen.findByRole('button', { name: 'Bar 1, step 1, C#2' })).toBeVisible();
+    await user.click(line('Take away'));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 0, note: null });
+  });
+
+  it('marks what plays, and follows it until somebody chooses a line', async () => {
+    const { deck, session, turn } = await openSteps();
+    expect(session.listing.isFollowing).toBe(false);
+    await session.commands.play();
+    deck.tell('step', 2);
+    await waitFor(() => {
+      expect(line(/step 3, E4/)).toHaveClass('now');
+    });
+    expect(session.listing.isFollowing).toBe(true);
+    turn(0, 1);
+    expect(session.listing.isFollowing).toBe(false);
+    await session.commands.play();
+    await session.commands.play();
+    expect(session.listing.isFollowing).toBe(true);
+  });
+});

@@ -1,9 +1,9 @@
 import { inRange } from './notes';
+import { TICKS_IN_BAR } from './song';
 import { noteAt, type Hand, placeOfNote } from './theremin';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 
-const TICKS_IN_BAR = 3840;
 /** How loud a line is without a pen that knows how hard it presses. */
 const STEADY = 0.7;
 const SOFTEST = 0.05;

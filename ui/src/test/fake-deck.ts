@@ -8,6 +8,7 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
+import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Song } from '../types/Song';
 
@@ -50,6 +51,32 @@ const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 
+/** The same for one note. */
+const withNote = (song: Song, how: NoteChange): Song => {
+  if (how.kind === 'step')
+    return {
+      ...song,
+      steps: song.steps.map((steps, part) =>
+        part === how.part ? steps.with(how.step, how.note) : steps,
+      ),
+    };
+  const layers = song.layers.map((layer, at) => {
+    if (at !== how.layer) return layer;
+    if (how.kind === 'remove')
+      return { ...layer, notes: layer.notes.filter((_, index) => index !== how.index) };
+    if (how.kind === 'add') {
+      const added = { at: how.at, length: 240, note: how.note, loudness: 0.8, sound: 'Organ' };
+      return { ...layer, notes: [...layer.notes, added] };
+    }
+    const { kind: _kind, layer: _layer, index: changed, ...rest } = how;
+    return {
+      ...layer,
+      notes: layer.notes.map((note, index) => (index === changed ? { ...note, ...rest } : note)),
+    };
+  });
+  return { ...song, layers };
+};
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Change): Song => {
   const next = { ...song, canUndo: true };
@@ -61,6 +88,8 @@ const changed = (song: Song, change: Change): Song => {
           part === change.part ? steps.with(change.step, change.note) : steps,
         ),
       };
+    case 'note':
+      return withNote(next, change.how);
     case 'mute':
       return {
         ...next,
@@ -116,9 +145,17 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
 
   return {
     tell,
+    /** Goes on with this song. */
+    start: (next: Song) => {
+      song = next;
+      tell('song', song);
+    },
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      song = { ...song, layers: [...song.layers, { muted: false, sounds: ['Organ'], lines: [] }] };
+      song = {
+        ...song,
+        layers: [...song.layers, { muted: false, sounds: ['Organ'], notes: [], lines: [] }],
+      };
       tell('song', song);
     },
     everything: vi.fn(() => Promise.resolve(everything())),
@@ -138,7 +175,10 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       change({
         ...song,
         canUndo: true,
-        layers: [...song.layers, { muted: false, sounds: ['Theremin'], lines: [[...stroke]] }],
+        layers: [
+          ...song.layers,
+          { muted: false, sounds: ['Theremin'], notes: [], lines: [[...stroke]] },
+        ],
       }),
     ),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),

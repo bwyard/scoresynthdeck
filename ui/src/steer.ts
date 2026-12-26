@@ -77,6 +77,9 @@ export const comeIntoView = (element: HTMLElement) => {
 const isInReach = (element: HTMLElement, current: HTMLElement) => {
   const list = element.closest('[data-scrolls]');
   if (!list || list.contains(current)) return true;
+  // Coming back to such a list never chooses something else in it.
+  const chosen = list.querySelector('[data-chosen]');
+  if (chosen) return element === chosen;
   const { top, bottom } = list.getBoundingClientRect();
   const [, y] = middle(element.getBoundingClientRect());
   return top <= y && y <= bottom;

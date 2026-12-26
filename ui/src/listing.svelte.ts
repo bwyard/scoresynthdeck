@@ -1,0 +1,237 @@
+import { chosenAt, listSlider, type Slider } from './dials';
+import {
+  barOf,
+  beatRows,
+  closedText,
+  hiddenText,
+  layerRows,
+  type Listed,
+  noteSliders,
+  type Row,
+  rowAt,
+  type Shown,
+  type Spot,
+  spotText,
+  type Turned,
+  turnedBy,
+  turnedTo,
+  TURNS,
+} from './listing';
+import { inRange, noteName } from './notes';
+import { partName } from './parts';
+import { layerName, stepInBar, STEP_TICKS, STEPS } from './song';
+import type { Tape } from './tape.svelte';
+import type { NoteChange } from './types/NoteChange';
+
+/** What the list has to know about the rest. All but `say` tell how it is now. */
+type Around = {
+  readonly tape: Tape;
+  readonly selected: () => number;
+  readonly parts: () => number;
+  readonly name: (part: number) => string;
+  /** The note that a part adds. */
+  readonly noteFor: (part: number) => number;
+  readonly say: (message: string) => void;
+};
+
+const LINE_KNOB = 0;
+const FIRST_TURN = 1;
+
+const isSameShown = (one: Shown, other: Shown) =>
+  one.kind === 'layer'
+    ? other.kind === 'layer' && one.layer === other.layer
+    : other.kind === 'beat' && one.part === other.part;
+
+/** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
+export const createListing = ({ tape, selected, parts, name, noteFor, say }: Around) => {
+  let wanted = $state.raw<Shown | undefined>();
+  let spot = $state.raw<Spot>({ step: 0, nth: 0 });
+  /** Whether the list stays where it is while the song plays. It follows again after the next Play. */
+  let isHeld = $derived<boolean>(tape.playing && false);
+
+  const layerOf = (shown: Shown) =>
+    shown.kind === 'layer' ? tape.song.layers[shown.layer] : undefined;
+  const isThere = (shown: Shown | undefined) =>
+    shown !== undefined && (shown.kind === 'beat' || layerOf(shown) !== undefined);
+  const first = $derived.by((): Shown => {
+    const layer = tape.song.layers.findIndex((one) => closedText(one) === undefined);
+    return layer < 0 ? { kind: 'beat', part: selected() } : { kind: 'layer', layer };
+  });
+  const shown = $derived(wanted && isThere(wanted) ? wanted : first);
+  const layer = $derived(layerOf(shown));
+  const closed = $derived(layer && closedText(layer));
+
+  const bars = $derived(tape.song.bars);
+  const beat = $derived(shown.kind === 'beat' ? (tape.song.steps[shown.part] ?? []) : []);
+  const rows = $derived(layer ? layerRows(layer, bars) : beatRows(beat));
+  const at = $derived(rowAt(rows, spot));
+  const row = $derived<Row>(rows[at] ?? { step: 0, nth: 0 });
+
+  const choices = $derived.by((): readonly { shown: Shown; name: string }[] => {
+    const beats = Array.from({ length: parts() }, (_, part) => part).filter(
+      (part) =>
+        part === selected() ||
+        (shown.kind === 'beat' && part === shown.part) ||
+        tape.song.steps[part]?.some((note) => note !== null),
+    );
+    return [
+      ...tape.song.layers.map((one, index) => ({
+        shown: { kind: 'layer', layer: index } as const,
+        name: `${String(index + 1)} ${layerName(one)}${one.muted ? ' (off)' : ''}`,
+      })),
+      ...beats.map((part) => ({
+        shown: { kind: 'beat', part } as const,
+        name: `Beat of ${partName(part)}, ${name(part)}`,
+      })),
+    ];
+  });
+
+  /** The part whose sound a new note gets. */
+  const adding = $derived(shown.kind === 'beat' ? shown.part : selected());
+
+  const isRecording = () => tape.recording || tape.listening;
+  /** One after the other, so that quick turns all count and a note is never added twice. */
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = (act: (row: Row) => unknown) => {
+    // A knob can be at another line before it is the turn of this change.
+    const [from, of] = [spot, shown];
+    const next = () => {
+      isHeld = true;
+      const mine = rows[rowAt(rows, from)];
+      if (closed || !mine || !isSameShown(of, shown)) return undefined;
+      if (!isRecording()) return act(mine);
+      say('It is recording. Finish that first, then change notes');
+      return undefined;
+    };
+    last = last.then(next, next);
+    return last;
+  };
+  const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
+
+  const add = async ({ step }: Row) => {
+    const note = noteFor(adding);
+    await change(
+      shown.kind === 'beat'
+        ? { kind: 'step', part: shown.part, step, note }
+        : { kind: 'add', layer: shown.layer, at: step * STEP_TICKS, part: adding, note },
+    );
+    say(`Added ${noteName(note)}. Undo takes it away`);
+  };
+  const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
+    await (shown.kind === 'beat'
+      ? tape.edit({ kind: 'step', part: shown.part, step, note: null })
+      : change({ kind: 'remove', layer: shown.layer, index }));
+    say('Taken away. Undo brings it back');
+  };
+  const set = (what: Turned, { step, played }: Row, value: number) => {
+    if (shown.kind === 'beat') return change({ kind: 'step', part: shown.part, step, note: value });
+    const place = { layer: shown.layer, index: played?.index ?? 0 };
+    if (what === 'note') return change({ kind: 'pitch', ...place, note: value });
+    return what === 'loudness'
+      ? change({ kind: 'loudness', ...place, loudness: value })
+      : change({ kind: 'length', ...place, length: Math.round(value * STEP_TICKS) });
+  };
+  /** Changes the note of this line, unless it already is like that. */
+  const turn = (what: Turned, next: (played: Listed) => number | undefined) =>
+    inTurn((mine) => {
+      const { played } = mine;
+      const value = played && next(played);
+      if (played && value !== undefined && value !== played[what]) return set(what, mine, value);
+      return undefined;
+    });
+
+  const goTo = (next: number) => {
+    const to = rows[inRange(next, 0, rows.length - 1)];
+    if (!to) return;
+    isHeld = true;
+    spot = { step: to.step, nth: to.nth };
+  };
+  const steps = $derived(bars * STEPS);
+  const lineSlider = $derived<Slider>({
+    ...listSlider(
+      { name: 'Line', knob: LINE_KNOB },
+      rows.map((one) =>
+        one.played ? `${spotText(one)}: ${noteName(one.played.note)}` : spotText(one),
+      ),
+      at,
+    ),
+    text: spotText(row),
+    isPlainAlone: true,
+  });
+  const dials = $derived.by((): readonly Slider[] => {
+    if (closed) return [];
+    return [lineSlider, ...(row.played ? noteSliders(row.played, FIRST_TURN, steps) : [])];
+  });
+
+  return {
+    get choices() {
+      return choices;
+    },
+    /** Which of the choices is open. */
+    get chosen() {
+      return choices.findIndex((choice) => isSameShown(choice.shown, shown));
+    },
+    /** Opens a layer, or the beat of a sound. */
+    show: (next: Shown) => {
+      wanted = next;
+    },
+    /** Why there is nothing to change here, if there is not. */
+    get closed() {
+      return closed;
+    },
+    /** One line about what is shown. */
+    get about() {
+      return layer ? hiddenText(layer, bars) : 'Goes round every bar, always as loud and as long';
+    },
+    get rows() {
+      return rows;
+    },
+    get at() {
+      return at;
+    },
+    get row() {
+      return row;
+    },
+    /** The bar that somebody is in. */
+    get bar() {
+      return barOf(row.step);
+    },
+    /** What OK adds to an empty line. */
+    get adds() {
+      return noteName(noteFor(adding));
+    },
+    /** The step that plays now. */
+    get now() {
+      const { step } = tape;
+      if (shown.kind === 'beat') return stepInBar(step);
+      return step === null || step < 0 ? null : step;
+    },
+    get isFollowing() {
+      return tape.playing && !isHeld;
+    },
+    /** Lets the list stay where a finger moves it. */
+    hold: () => {
+      isHeld = true;
+    },
+    goTo,
+    /** Adds a note to an empty line, or takes the one of this line away. */
+    toggle: () => inTurn((mine) => (mine.played ? takeAway(mine, mine.played) : add(mine))),
+    nudge: (what: Turned, clicks: number) =>
+      turn(what, (played) => turnedBy(played, what, clicks, steps)),
+    get dials() {
+      return dials;
+    },
+    turnBy: (knob: number, clicks: number) => {
+      const what = TURNS[knob - FIRST_TURN];
+      if (knob === LINE_KNOB) goTo(at + clicks);
+      else if (what) void turn(what, (played) => turnedBy(played, what, clicks, steps));
+    },
+    turnTo: (knob: number, value: number) => {
+      const what = TURNS[knob - FIRST_TURN];
+      if (knob === LINE_KNOB) goTo(chosenAt(lineSlider.choices, value));
+      else if (what) void turn(what, (played) => turnedTo(played, what, value, steps));
+    },
+  };
+};
+
+export type Listing = ReturnType<typeof createListing>;

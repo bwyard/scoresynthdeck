@@ -1,8 +1,12 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
+import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
+/** Time in a song is counted in ticks. */
+export const TICKS_IN_BAR = 3840;
+export const STEP_TICKS = TICKS_IN_BAR / STEPS;
 export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
@@ -12,12 +16,17 @@ export const EMPTY: Song = {
   bars: 2,
   steps: [],
   layers: [],
+  sections: [{ name: null, title: 'Part 1', bars: 2 }],
+  open: 0,
+  order: [],
   effects: NO_EFFECTS,
   easy: NO_HELP,
   canUndo: false,
 };
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
+
+export const layerName = ({ sounds }: Layer) => sounds.join(', ') || 'Empty';
 
 export const barsText = (bars: number) => `${String(bars)} ${bars === 1 ? 'bar' : 'bars'}`;
 

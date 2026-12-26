@@ -13,6 +13,7 @@
   import DeckMain from './DeckMain.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
+  import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
@@ -39,6 +40,7 @@
   /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
+    steps: DeckSteps,
     easy: DeckEasy,
     gear: GearSettings,
     looks: LooksSettings,

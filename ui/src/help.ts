@@ -24,6 +24,17 @@ const TIPS: readonly Guide[] = [
     ],
   },
   {
+    title: 'Tips for the list of steps',
+    kind: 'tip',
+    isReading: true,
+    steps: [
+      'There is a line for every step, from top to bottom. A note says its name, how loud it is and how many steps it lasts.',
+      'Play a key or a pad first. An empty line gets that note, with the sound it has now.',
+      'A bit late means that a note comes after its step. It stays there, also when you change it.',
+      'Your voice and the theremin have no notes, so they are not changed here.',
+    ],
+  },
+  {
     title: 'Tips for finding a sound',
     kind: 'tip',
     isReading: true,
