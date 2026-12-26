@@ -7,7 +7,8 @@
 | The window, with a pretend deck | `ui/src/App.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
-| Everything fits on the handheld | `ui/src/device/device.test.ts` |
+| Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
+| Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
@@ -16,8 +17,13 @@
 in `ui/vite.config.ts`. Axe does not look at colours.
 
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
-screen. It listens to what is played, also whether the theremin is in tune. It saves and opens a song, and
-checks that all text fits. It uses a screen and a sound card that are not real, and never a microphone. It
+screen. It listens to what is played:
+
+- whether the theremin is in tune, also when it is recorded or drawn
+- which notes a scale, a chord and an arpeggio play
+- whether echo and reverb are heard and end, and whether Move moves the pitch
+
+It saves and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.

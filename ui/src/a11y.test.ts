@@ -11,18 +11,29 @@ import { createFakeDeck } from './test/fake-deck';
 const RULES = { 'color-contrast': { enabled: false } };
 
 const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help'] as const;
+/** What is one or more buttons further than Main, and the name of what is there then. */
+const FURTHER = [
+  { page: 'Shape', way: ['Shape'], there: 'Start' },
+  { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
+  { page: 'Effects', way: ['Effects'], there: 'Reverb' },
+  { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
+  { page: 'Easier playing', way: ['Settings', 'Open easier playing'], there: 'Scale' },
+  { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
+  { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
+] as const;
 const PC_PAGES = ['See the real deck', 'Licences'] as const;
 
 const open = async (device: boolean) => {
   const deck = createFakeDeck({ device });
   const store = { getItem: () => null, setItem: () => undefined };
-  render(App, { session: createSession(deck, store) });
+  const session = createSession(deck, store);
+  render(App, { session });
   await waitFor(() => {
     expect(deck.keyboards).toHaveBeenCalled();
   });
   const shown = within(screen.getByRole('region', { name: 'Screen' }));
   deck.addLayer();
-  return { shown, user: userEvent.setup() };
+  return { session, shown, user: userEvent.setup() };
 };
 
 const mistakes = async () => {
@@ -46,6 +57,17 @@ describe.each([
     expect(shown.getByRole('button', { name, current: 'page' })).toBeVisible();
     expect(await mistakes()).toEqual([]);
   });
+
+  it.each(FURTHER)('with $page open', async ({ way, ...found }) => {
+    const { session, shown, user } = await open(device);
+    await way.reduce(async (before, step) => {
+      await before;
+      await user.click(shown.getByRole('button', { name: step }));
+    }, Promise.resolve());
+    if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
+    else expect(shown.getByLabelText(found.label)).toBeVisible();
+    expect(await mistakes()).toEqual([]);
+  });
 });
 
 describe('the window has no accessibility mistakes', () => {
@@ -64,9 +86,11 @@ describe('the window has no accessibility mistakes', () => {
     expect(await mistakes()).toEqual([]);
   });
 
-  it.each(['Shape', 'Theremin'])('with %s open', async (name) => {
-    const { shown, user } = await open(false);
-    await user.click(shown.getByRole('button', { name }));
+  it.each(['7 inch', '8 inch'])('with the real deck of %s', async (name) => {
+    const { user } = await open(false);
+    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name }));
+    expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
     expect(await mistakes()).toEqual([]);
   });
 

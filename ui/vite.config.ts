@@ -9,6 +9,10 @@ export default defineConfig({
   server: { port: 5199, strictPort: true, fs: { allow: ['..'] } },
   test: {
     environment: 'happy-dom',
+    // Only stops a test that hangs. It says nothing about how fast one should be.
+    testTimeout: 30_000,
+    // Leaves the computer usable while they run.
+    maxWorkers: 4,
     setupFiles: './src/test/setup.ts',
     // With the styles, so that a test can see how large everything is.
     css: true,

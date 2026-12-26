@@ -8,6 +8,11 @@ use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
+// Only Linux has a use for it, but what it decides is tested everywhere.
+#[cfg(all(test, not(target_os = "linux")))]
+#[path = "pen.rs"]
+mod pen;
+
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 const DRUM_CHANNEL: u8 = 9;
 /// The note most pad controllers send for their first pad.
@@ -56,7 +61,13 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
     }
 }
 
-fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnection<()>>) {
+struct Keyboard {
+    name: String,
+    _open: MidiInputConnection<()>,
+}
+
+/// Keeps them by their id, because two of the same kind have the same name.
+fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, Keyboard>) {
     let Ok(input) = MidiInput::new("synth deck") else {
         return;
     };
@@ -65,9 +76,10 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnecti
         .into_iter()
         .filter_map(|port| Some((input.port_name(&port).ok()?, port)))
         .collect();
-    connected.retain(|name, _| ports.iter().any(|(there, _)| there == name));
+    connected.retain(|id, _| ports.iter().any(|(_, port)| port.id() == *id));
     for (name, port) in ports {
-        if connected.contains_key(&name) {
+        let id = port.id();
+        if connected.contains_key(&id) {
             continue;
         }
         let Ok(input) = MidiInput::new("synth deck") else {
@@ -78,8 +90,8 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnecti
         let heard = move |_: u64, message: &[u8], (): &mut ()| {
             hear(&wires, message, is_panel);
         };
-        if let Ok(connection) = input.connect(&port, "keys", heard, ()) {
-            connected.insert(name, connection);
+        if let Ok(open) = input.connect(&port, "keys", heard, ()) {
+            connected.insert(id, Keyboard { name, _open: open });
         }
     }
 }
@@ -91,7 +103,7 @@ pub fn listen(wires: Arc<Wires>, names: Arc<Mutex<Vec<String>>>) {
         loop {
             connect(&wires, &mut connected);
             if let Ok(mut names) = names.lock() {
-                *names = connected.keys().cloned().collect();
+                *names = connected.values().map(|one| one.name.clone()).collect();
             }
             sleep(LOOK_AGAIN);
         }
@@ -144,6 +156,39 @@ mod tests {
     }
 
     #[test]
+    fn only_the_panel_of_the_deck_has_knobs_and_buttons() {
+        let wires = Wires::new();
+        let mut panel = deck_panel::Panel::default();
+        let mut turned = Vec::new();
+        for turn in [0b00, 0b01, 0b11, 0b10, 0b00] {
+            panel.scan(0, [turn; deck_panel::KNOBS], |message| {
+                turned.push(message.to_vec());
+            });
+        }
+        let message = turned.iter().find(|message| event(message).is_none());
+        let message = message.unwrap();
+        hear(&wires, message, false);
+        assert_eq!(wires.controls.pop(), None);
+        hear(&wires, message, true);
+        let wanted = deck_panel::read(message).map(Touched::from);
+        assert!(wanted.is_some());
+        assert_eq!(wires.controls.pop(), wanted);
+        assert!(wires.orders.is_empty());
+    }
+
+    #[test]
+    fn a_softer_touch_is_a_softer_note_on_every_channel_but_the_drums() {
+        for channel in (0..16).filter(|channel| *channel != DRUM_CHANNEL) {
+            let wanted = Event::NoteOn {
+                part: KEYS,
+                note: 60,
+                velocity: 32.0 / 127.0,
+            };
+            assert_eq!(event(&[0x90 | channel, 60, 32]), Some(wanted));
+        }
+    }
+
+    #[test]
     fn keys_and_pads_are_told_apart() {
         let (part, note) = (KEYS, 60);
         assert_eq!(
@@ -161,6 +206,7 @@ mod tests {
         );
         assert_eq!(event(&[0x99, 35, 90]), None);
         assert_eq!(event(&[0x99, 52, 90]), None);
+        assert_eq!(event(&[0xE0, 60, 90]), None);
         assert_eq!(event(&[0xF8]), None);
     }
 }

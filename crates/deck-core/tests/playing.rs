@@ -1,6 +1,7 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Heard, KEYS, Layer, Note, Order, PADS,
-    SOUNDS, STEP, ShapeDial, Song, Synth, Take, changed, first_parts, render,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Heard, KEYS, KNOBS, Layer, MovementDial,
+    Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed, first_parts,
+    render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -58,8 +59,11 @@ fn every_sound_is_heard_and_ends() {
         let played = seconds(&mut synth, 1.0);
         assert!(loudest(&played) > 0.02, "{} is silent", sound.name);
         synth.apply(off(KEYS, 60));
-        seconds(&mut synth, 20.0);
-        assert!(synth.is_silent(), "{} never ends", sound.name);
+        let ends = (0..40).any(|_| {
+            seconds(&mut synth, 0.5);
+            synth.is_silent()
+        });
+        assert!(ends, "{} never ends", sound.name);
     }
 }
 
@@ -413,6 +417,202 @@ fn a_sound_has_no_dial_for_fading_where_that_does_nothing() {
     }
 }
 
+#[test]
+fn a_tap_that_is_over_at_once_is_heard() {
+    let mut synth = Synth::new(RATE, first_parts());
+    synth.apply(on(1, 33));
+    synth.apply(off(1, 33));
+    assert!(loudest(&seconds(&mut synth, 0.1)) > 0.02);
+
+    let mut full = Synth::new(RATE, first_parts());
+    for event in [
+        Event::Sound {
+            part: KEYS,
+            sound: 4,
+        },
+        Event::Volume {
+            part: KEYS,
+            value: 0.0,
+        },
+    ] {
+        full.apply(event);
+    }
+    (40..60).for_each(|note| full.apply(on(KEYS, note)));
+    assert!(loudest(&seconds(&mut full, 0.2)) < 1e-6);
+    full.apply(on(1, 33));
+    full.apply(off(1, 33));
+    assert!(loudest(&seconds(&mut full, 0.1)) > 0.02, "taken over");
+}
+
+#[test]
+fn the_shortest_note_is_heard_at_every_tempo() {
+    for tempo in [40.0, 120.0, 240.0] {
+        let layer = Layer {
+            notes: vec![Note {
+                length: 1,
+                ..note(0, 21)
+            }],
+            ..Layer::default()
+        };
+        let song = Song {
+            tempo,
+            ..song(vec![layer])
+        };
+        assert!(loudest(&play(song, 4_800).0) > 0.02, "{tempo}");
+    }
+}
+
+#[test]
+fn a_file_does_not_begin_the_loop_once_more() {
+    for rate in [8_000, 11_025, 22_050, 44_100, 48_000] {
+        for bars in 1..=8 {
+            let fast = Song {
+                tempo: 240.0,
+                bars,
+                ..step(song(vec![]), 1, 0, 33)
+            };
+            let sound = render(&Arc::new(fast), rate, 1);
+            // One bar lasts a second.
+            let end = usize::from(bars) * rate as usize;
+            let after = sound.get(end - rate as usize / 20..).unwrap_or_default();
+            assert!(loudest(after) < 0.02, "{bars} bars at {rate}");
+        }
+    }
+}
+
+/// When every step was heard, in frames.
+fn steps(rate: u32, tempo: f32, count_in: bool, frames: usize) -> Vec<(i64, usize)> {
+    let song = Song {
+        tempo,
+        ..song(vec![])
+    };
+    let mut deck = Deck::new(rate, Arc::new(song), Alone::default());
+    let mut orders = vec![Order::Run { count_in }];
+    (0..frames / BLOCK)
+        .flat_map(|block| {
+            let (_, heard) = listen(&mut deck, std::mem::take(&mut orders), BLOCK);
+            heard.into_iter().filter_map(move |what| match what {
+                Heard::Step { step } => Some((step, block * BLOCK)),
+                _ => None,
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn every_step_comes_in_time_round_after_round() {
+    for (rate, tempo) in [(48_000, 120.0), (44_100, 97.0), (44_100, 240.0)] {
+        for count_in in [false, true] {
+            let step_frames = f64::from(rate) * 60.0 / f64::from(tempo) / 4.0;
+            let wanted = 16 * 5 + 3;
+            let frames = (step_frames * (f64::from(wanted) - 0.5)) as usize;
+            let heard = steps(rate, tempo, count_in, frames);
+            assert_eq!(heard.len(), wanted as usize);
+            let first = if count_in { -16 } else { 0 };
+            for ((step, at), number) in heard.into_iter().zip(0_i64..) {
+                let since = number + first;
+                assert_eq!(step, if since < 0 { since } else { since % 16 });
+                let late = at as f64 - number as f64 * step_frames;
+                assert!(late.abs() <= BLOCK as f64 + 1.0, "step {number}: {late}");
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_of_the_song_is_played_while_it_counts_in() {
+    let layer = Layer {
+        notes: vec![note(BAR - STEP, 4)],
+        ..Layer::default()
+    };
+    let song = Arc::new(step(song(vec![layer]), 1, 0, 33));
+    let mut deck = Deck::new(RATE, song, Alone::default());
+    let (_, heard) = listen(
+        &mut deck,
+        vec![Order::Run { count_in: true }],
+        4 * 48_000 - 480,
+    );
+    let begins = heard
+        .iter()
+        .position(|what| *what == Heard::Step { step: 0 });
+    let notes: Vec<_> = heard
+        .iter()
+        .enumerate()
+        .filter(|(_, what)| matches!(what, Heard::Loop { .. }))
+        .collect();
+    assert_eq!(notes.len(), 2);
+    assert!(notes.iter().all(|(at, _)| Some(*at) > begins));
+}
+
+#[test]
+fn a_drum_is_heard_every_time_however_long_its_key_is_held_on() {
+    // Kick, snare and hi-hat, more often than there are voices.
+    for (pad, note) in [(1, 33), (3, 48), (5, 72)] {
+        for (release, held) in [(1.0, 0.05), (0.5, 0.05), (0.5, 3.0)] {
+            let mut synth = Synth::new(RATE, first_parts());
+            synth.apply(Event::Shape {
+                part: pad,
+                dial: ShapeDial::Release,
+                value: release,
+            });
+            for time in 0..30 {
+                synth.apply(on(pad, note));
+                let heard = loudest(&seconds(&mut synth, held));
+                assert!(heard > 0.02, "pad {pad}, {release}, {held}: hit {time}");
+                synth.apply(off(pad, note));
+                seconds(&mut synth, 1.0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_with_effects_is_never_shorter_than_its_loops() {
+    let echo = |value| Change::Effect {
+        dial: EffectDial::Echo,
+        value,
+    };
+    for times in [1, 2] {
+        for value in [0.0, 0.05, 0.3] {
+            let song = step(song(vec![]), 1, 0, 33).changed(echo(value));
+            let file = render(&Arc::new(song), RATE, times);
+            let loops = usize::from(times) * 2 * RATE as usize;
+            assert!(
+                file.len() + BLOCK >= loops,
+                "{times} times, {value}: {}",
+                file.len()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_held_note_that_moves_comes_back_after_it_was_quiet() {
+    for name in ["Wind", "Swarm"] {
+        let number = SOUNDS.iter().position(|sound| sound.name == name);
+        for what in (0_u8..10).map(|at| f32::from(at) / 9.0) {
+            let mut synth = Synth::new(RATE, first_parts());
+            synth.apply(Event::Sound {
+                part: KEYS,
+                sound: number.expect("there is one") as u8,
+            });
+            for (dial, value) in [(MovementDial::What, what), (MovementDial::Amount, 1.0)] {
+                synth.apply(Event::Movement {
+                    part: KEYS,
+                    dial,
+                    value,
+                });
+            }
+            synth.apply(on(KEYS, 60));
+            seconds(&mut synth, 6.0);
+            assert!(loudest(&seconds(&mut synth, 6.0)) > 0.02, "{name}, {what}");
+            synth.apply(off(KEYS, 60));
+            seconds(&mut synth, 10.0);
+            assert!(synth.is_silent(), "{name}, {what} never ends");
+        }
+    }
+}
+
 mod anything {
     use super::*;
     use proptest::prelude::*;
@@ -423,6 +623,15 @@ mod anything {
             Just(ShapeDial::Release),
             Just(ShapeDial::Cutoff),
             Just(ShapeDial::Resonance),
+        ]
+    }
+
+    fn movements() -> impl Strategy<Value = MovementDial> {
+        prop_oneof![
+            Just(MovementDial::What),
+            Just(MovementDial::Amount),
+            Just(MovementDial::Speed),
+            Just(MovementDial::Kind),
         ]
     }
 
@@ -455,6 +664,21 @@ mod anything {
                 dial,
                 value
             }),
+            (part.clone(), movements(), any::<f32>())
+                .prop_map(|(part, dial, value)| Event::Movement { part, dial, value }),
+            (part.clone(), movements(), 0.0..=1.0_f32)
+                .prop_map(|(part, dial, value)| Event::Movement { part, dial, value }),
+            (part.clone(), 0_u8..40, any::<[f32; KNOBS]>(), any::<f32>()).prop_map(
+                |(part, sound, knobs, cutoff)| Event::Ready {
+                    part,
+                    sound,
+                    knobs,
+                    shape: Shape {
+                        cutoff,
+                        ..Shape::default()
+                    },
+                }
+            ),
             (part.clone(), any::<u8>()).prop_map(|(part, note)| on(part, note)),
             (part, any::<u8>()).prop_map(|(part, note)| off(part, note)),
             Just(Event::AllOff),

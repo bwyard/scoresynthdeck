@@ -379,11 +379,105 @@ mod tests {
         }
     }
 
+    /// The numbers in a part of a name, such as 3 and 4 in `(3 4)`.
+    fn numbers(text: &str) -> Vec<u8> {
+        text.chars()
+            .filter_map(|letter| letter.to_digit(10))
+            .map(|digit| digit as u8)
+            .collect()
+    }
+
+    /// Every arrow in the name of a layout, as who is bent and who bends it.
+    fn arrows(name: &str) -> BTreeSet<(u8, u8)> {
+        let mut found = BTreeSet::new();
+        let mut last: Vec<u8> = Vec::new();
+        let mut open: Option<Vec<u8>> = None;
+        let mut bent: Vec<u8> = Vec::new();
+        for letter in name.chars() {
+            match letter {
+                '←' => bent.clone_from(&last),
+                '(' => open = Some(Vec::new()),
+                ')' => {
+                    last = open.take().unwrap();
+                    bent.clear();
+                }
+                ' ' if open.is_none() => bent.clear(),
+                ' ' => {}
+                digit => {
+                    let digit = digit.to_digit(10).unwrap() as u8;
+                    found.extend(bent.iter().map(|bent| (*bent, digit)));
+                    last = vec![digit];
+                    if let Some(group) = &mut open {
+                        group.push(digit);
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_layout_bends_as_its_name_says() {
+        for layout in &LAYOUTS {
+            let bends: BTreeSet<_> = (1..)
+                .zip(layout.bent_by)
+                .flat_map(|(bent, by)| by.iter().map(move |by| (bent, *by)))
+                .collect();
+            assert_eq!(bends, arrows(layout.name), "{}", layout.name);
+        }
+    }
+
+    #[test]
+    fn a_loop_goes_as_its_name_says() {
+        for loops in &LOOPS {
+            let mut from = [0; 4];
+            for part in loops.name.split(' ') {
+                let steps = numbers(part);
+                let pairs = if part.contains('⟲') {
+                    vec![(steps[0], steps[0])]
+                } else {
+                    steps.windows(2).map(|two| (two[0], two[1])).collect()
+                };
+                for (source, bent) in pairs {
+                    from[usize::from(bent) - 1] = source;
+                }
+            }
+            assert_eq!(loops.from, from, "{}", loops.name);
+        }
+    }
+
+    /// The counts that `docs/beepbox.md` gives. A sound that is changed by accident changes one of them.
+    #[test]
+    fn as_many_sounds_use_a_thing_as_the_docs_say() {
+        let count = |uses: fn(&FmSound) -> bool| FM_SOUNDS.iter().filter(|x| uses(x)).count();
+        let found = [
+            count(|sound| sound.envelopes.iter().any(|(moves, _)| *moves == Feedback)),
+            count(|sound| sound.envelopes.iter().any(|(moves, _)| *moves == Place)),
+            count(|sound| {
+                sound
+                    .operators
+                    .iter()
+                    .any(|one| one.offset_hz != 0.0 && one.level > 0)
+            }),
+            count(|sound| {
+                let mut all = sound.envelopes.iter();
+                all.any(|(moves, how)| matches!((moves, how), (Level(_), Punch)))
+            }),
+            count(|sound| {
+                let mut all = sound.envelopes.iter();
+                all.any(|(_, how)| matches!(how, Tremolo(_) | HalfTremolo(_)))
+            }),
+            count(|sound| sound.layout == 9),
+        ];
+        assert_eq!(found, [55, 49, 35, 11, 9, 7]);
+    }
+
     #[test]
     fn strength_goes_from_nothing_to_all() {
         let at = |level| op(1.0, level).strength();
         assert!(at(0).abs() < 1e-6);
         assert!((at(15) - 1.0).abs() < 1e-6);
         assert!((0..15).all(|level| at(level) < at(level + 1)));
+        assert!((at(10) - 0.36).abs() < 0.005 && (at(5) - 0.10).abs() < 0.005);
     }
 }

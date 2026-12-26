@@ -1,0 +1,138 @@
+import { screen, within } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { button, open, status } from './test/app';
+
+describe('recording', () => {
+  it('counts in, adds a layer that can be muted, and says how to undo it', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Record/));
+    expect(deck.run).toHaveBeenCalledWith(true);
+    deck.tell('step', -16);
+    expect(await screen.findByText(/● REC Get ready 1/)).toBeVisible();
+    deck.addLayer();
+    await user.click(button(/^Finish/));
+    expect(status()).toHaveTextContent('Undo takes the last layer away');
+    await user.click(button('1 Organ'));
+    expect(button('1 Organ')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('says so when nothing was played, also when there is a layer already', async () => {
+    const { deck, user } = await open();
+    deck.addLayer();
+    await user.click(button(/^Record/));
+    await user.click(button(/^Finish/));
+    expect(status()).toHaveTextContent('No notes, so nothing was added');
+  });
+
+  it('ends when the song is stopped', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Record/));
+    await user.click(button(/^Stop/));
+    expect(deck.record).toHaveBeenLastCalledWith(false);
+    expect(deck.stop).toHaveBeenCalled();
+    expect(screen.getByText('Stopped')).toBeVisible();
+  });
+});
+
+describe('the microphone', () => {
+  it('counts in, shows that it is open, and says how to undo what it added', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    expect(deck.microphone).toHaveBeenLastCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(await screen.findByText(/● MIC/)).toBeVisible();
+    deck.tell('microphone', true);
+    expect(await screen.findByText('Undo takes the last layer away')).toBeVisible();
+    expect(button(/^Microphone/)).toBeVisible();
+  });
+
+  it('can be ended early, and says so when nothing was heard', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.keyboard('m');
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    deck.tell('microphone', false);
+    expect(await screen.findByText('The microphone heard nothing')).toBeVisible();
+  });
+
+  it('closes when the song is stopped', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.click(button(/^Stop/));
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    expect(deck.stop).toHaveBeenCalled();
+  });
+
+  it('stays off when it is stopped while it opens', async () => {
+    const { deck, user } = await open();
+    let finishOpening: (done: null) => void = () => undefined;
+    deck.microphone.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishOpening = resolve;
+      }),
+    );
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('Opening the microphone');
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('The microphone stays off');
+    finishOpening(null);
+    await vi.waitFor(() => {
+      expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    });
+    expect(deck.run).not.toHaveBeenCalled();
+    deck.tell('microphone', false);
+    await user.keyboard('m');
+    expect(await screen.findByText(/● MIC/)).toBeVisible();
+  });
+
+  it('does not record keys at the same time', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.keyboard('r');
+    expect(deck.record).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('The microphone is recording. Finish that first');
+  });
+
+  it('says why it can not be opened, and does not begin to play', async () => {
+    const { deck, user } = await open();
+    deck.microphone.mockRejectedValue('no microphone found');
+    await user.click(button(/^Microphone/));
+    expect(status()).toHaveTextContent('No microphone: no microphone found');
+    expect(deck.run).not.toHaveBeenCalled();
+  });
+});
+
+describe('songs', () => {
+  it('are saved, listed and opened again', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Save'));
+    expect(status()).toHaveTextContent('song-1766000000.wav');
+    await user.click(button('Songs'));
+    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
+    await user.click(within(list ?? document.body).getByRole('button'));
+    expect(deck.open).toHaveBeenCalledWith('song-1766000000');
+    expect(status()).toHaveTextContent('Opened the song of');
+  });
+
+  it('say why they could not be saved or opened', async () => {
+    const { deck, user } = await open();
+    deck.save.mockRejectedValue('there is nothing in the song yet');
+    deck.open.mockRejectedValue('the file is damaged');
+    await user.click(button('Save'));
+    expect(status()).toHaveTextContent('Not saved: there is nothing in the song yet');
+    await user.click(button('Songs'));
+    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
+    await user.click(within(list ?? document.body).getByRole('button'));
+    expect(status()).toHaveTextContent('Not opened: the file is damaged');
+    expect(screen.getByRole('heading', { name: 'Songs' })).toBeVisible();
+  });
+
+  it('can be emptied, and undone', async () => {
+    const { user } = await open();
+    expect(button('Undo')).toBeDisabled();
+    await user.click(button('New'));
+    expect(status()).toHaveTextContent('Undo brings the song back');
+    await user.click(button('Undo'));
+    expect(status()).toHaveTextContent('Undone');
+  });
+});

@@ -43,7 +43,11 @@ impl Theremin {
         if !pitch.is_finite() || !volume.is_finite() {
             return;
         }
-        self.hand = (pitch.clamp(0.0, HIGHEST), volume.clamp(0.0, 1.0));
+        if volume <= 0.0 {
+            // Where the hand goes without a sound is not heard.
+            return self.let_go();
+        }
+        self.hand = (pitch.clamp(0.0, HIGHEST), volume.min(1.0));
         // A new tone begins where the hand is. It does not glide there from the last one.
         if self.volume < SILENT {
             self.pitch = self.hand.0;
@@ -120,6 +124,56 @@ mod tests {
         theremin.let_go();
         played(&mut theremin, 0.4);
         assert_eq!(loudest(&played(&mut theremin, 0.1)), 0.0);
+    }
+
+    #[test]
+    fn it_dies_away_at_its_last_note() {
+        for away in [48.0, 100.0] {
+            let mut theremin = Theremin::new(RATE);
+            theremin.follow(84.0, 1.0);
+            played(&mut theremin, 0.2);
+            theremin.follow(away, 0.0);
+            let heard = pitch_of(&played(&mut theremin, 0.1));
+            assert!((heard - hertz(84.0)).abs() < 12.0, "{heard} after {away}");
+        }
+    }
+
+    #[test]
+    fn a_new_tone_begins_where_the_hand_is_and_a_held_one_glides_there() {
+        let first = |rests: f32| {
+            let mut theremin = Theremin::new(RATE);
+            theremin.follow(48.0, 1.0);
+            played(&mut theremin, 0.2);
+            theremin.let_go();
+            played(&mut theremin, rests);
+            theremin.follow(84.0, 1.0);
+            theremin.next();
+            theremin.pitch
+        };
+        assert!((first(0.5) - 84.0).abs() < 1e-3);
+        assert!((first(0.0) - 48.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn it_is_silent_only_when_the_hand_is_gone_and_the_tone_has_died_away() {
+        let mut theremin = Theremin::new(RATE);
+        assert!(theremin.is_silent());
+        theremin.follow(60.0, 0.5);
+        assert!(!theremin.is_silent());
+        played(&mut theremin, 0.1);
+        theremin.let_go();
+        assert!(!theremin.is_silent());
+        played(&mut theremin, 0.4);
+        assert!(theremin.is_silent());
+    }
+
+    #[test]
+    fn a_hand_outside_the_field_stays_at_its_edge() {
+        let mut theremin = Theremin::new(RATE);
+        for (hand, edge) in [((500.0, 7.0), (HIGHEST, 1.0)), ((-20.0, 0.5), (0.0, 0.5))] {
+            theremin.follow(hand.0, hand.1);
+            assert_eq!(theremin.hand, edge);
+        }
     }
 
     #[test]

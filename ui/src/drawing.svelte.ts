@@ -35,7 +35,6 @@ export const createDrawing = (deck: Pick<Deck, 'play'>, tape: Tape) => {
     if (stroke === drawn) stroke = [];
   };
   const rub = async () => {
-    if (rubbing.length === 0) return;
     const { from, to } = rubbed(rubbing);
     rubbing = [];
     const length = lengthOf(tape.song);
@@ -89,10 +88,7 @@ export const createDrawing = (deck: Pick<Deck, 'play'>, tape: Tape) => {
       if (rubbing.length > 0) rubbing = [...rubbing, ...places];
       else draw(places, pen);
     },
-    end: async () => {
-      await keepLine();
-      await rub();
-    },
+    end: () => (rubbing.length > 0 ? rub() : keepLine()),
     /** Forgets what was not finished. */
     cancel: () => {
       if (stroke.length > 0) letGo();

@@ -28,6 +28,7 @@ const LOUDNESS: f32 = 2.5 / 6.0;
 const FAST: f32 = 3.5 / 11.0;
 const ONE_BEAT: f32 = 8.5 / 11.0;
 const SMOOTH: f32 = 0.125;
+const ZIGZAG: f32 = 0.375;
 const JUMP: f32 = 0.625;
 const DRIFT: f32 = 0.875;
 
@@ -423,4 +424,145 @@ fn a_layer_keeps_the_movement_it_was_recorded_with() {
     let wobbly = moving(PITCH, 0.8, FAST, SMOOTH);
     assert_eq!(song(wobbly, still), song(wobbly, wobbly));
     assert_ne!(song(wobbly, still), song(still, still));
+}
+
+/// Where the pitch should be, a hundred times a second, for a round of a fifth of a second.
+fn follows(kind: f32, way: impl Fn(f32) -> f32) -> f32 {
+    let sound = held(CLASSIC, moving(PITCH, 0.6, FAST, kind), 72, 1.2);
+    let track = pitches(&sound);
+    let near = track.iter().enumerate().filter(|(at, note)| {
+        // A piece is a hundredth of a second long, and heard in its middle.
+        let seconds = 0.1 + (*at as f32 + 0.4) / 100.0;
+        (*note - 1.8 * way((seconds * 5.0).fract())).abs() < 0.25
+    });
+    near.count() as f32 / track.len() as f32
+}
+
+#[test]
+fn a_zigzag_goes_in_straight_lines_and_a_jump_stays_at_the_ends() {
+    let zigzag = |phase: f32| match phase {
+        up if up < 0.25 => 4.0 * up,
+        down if down < 0.75 => 2.0 - 4.0 * down,
+        up => 4.0 * up - 4.0,
+    };
+    let jump = |phase: f32| if phase < 0.5 { 1.0 } else { -1.0 };
+    assert!(follows(ZIGZAG, zigzag) > 0.95);
+    // It takes a moment to arrive.
+    assert!(follows(JUMP, jump) > 0.75);
+    assert!(follows(SMOOTH, zigzag) < 0.9);
+    assert!(follows(ZIGZAG, jump) < 0.4);
+}
+
+#[test]
+fn a_drift_is_slow_and_stays_near_its_note() {
+    let track = pitches(&held(CLASSIC, moving(PITCH, 0.6, FAST, DRIFT), 72, 3.0));
+    assert!(track.iter().all(|note| note.abs() < 1.9));
+    let high = track.iter().copied().fold(f32::MIN, f32::max);
+    let low = track.iter().copied().fold(f32::MAX, f32::min);
+    assert!(high - low > 1.2, "{low} {high}");
+    let step = track
+        .windows(2)
+        .fold(0.0_f32, |most, two| most.max((two[1] - two[0]).abs()));
+    assert!(step < 0.45, "{step}");
+}
+
+/// The top of a slow jump, against the same dial turned there by hand.
+#[test]
+fn a_moved_dial_sounds_as_if_it_was_turned_there_by_hand() {
+    let play = |part: Part| {
+        let mut parts = first_parts();
+        parts[0] = part;
+        let mut synth = Synth::new(RATE, parts);
+        synth.apply(press(48));
+        listen(&mut synth, 0.5)
+    };
+    let slow_jump = |what| moving(what, 0.4, 1.5 / 11.0, JUMP);
+    let still = |sound: u8| Part {
+        sound,
+        knobs: SOUNDS[usize::from(sound)].knobs.map(|_| 0.5),
+        ..first_parts()[0]
+    };
+    let same = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
+
+    let mut dark = still(CLASSIC);
+    dark.shape.cutoff = 0.5;
+    let mut open = dark;
+    open.shape.cutoff = 0.66;
+    let moved = Part {
+        movement: slow_jump(FILTER),
+        ..dark
+    };
+    assert!(same(&play(moved), &play(open)));
+    assert!(!same(&play(moved), &play(dark)));
+
+    for (name, knob) in [
+        ("Classic synth", 0),
+        ("Classic synth", 1),
+        ("Classic synth", 2),
+        ("Kick", 1),
+        ("Strings", 1),
+    ] {
+        let sound = SOUNDS.iter().position(|sound| sound.name == name).unwrap() as u8;
+        let dials = SOUNDS[usize::from(sound)].dials().take(3);
+        let lists = dials
+            .take(knob + 1)
+            .filter(|dial| !dial.choices().is_empty())
+            .count();
+        let movable = SOUNDS[usize::from(sound)].dials().take(3);
+        let count = 3 + movable.filter(|dial| dial.choices().is_empty()).count();
+        let what = (3 + knob - lists) as f32 + 0.5;
+        let before = still(sound);
+        let mut after = before;
+        after.knobs[knob] = 0.7;
+        let moved = Part {
+            movement: slow_jump(what / count as f32),
+            ..before
+        };
+        assert!(same(&play(moved), &play(after)), "{name} {knob}");
+        assert!(!same(&play(moved), &play(before)), "{name} {knob}");
+    }
+}
+
+/// The ones with noise in them are left out, because they are louder or softer every time.
+const NOISY: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
+
+#[test]
+fn a_moving_dial_is_no_louder_than_the_same_dial_turned_by_hand() {
+    for (at, sound) in SOUNDS.iter().enumerate() {
+        if NOISY.contains(&sound.name) {
+            continue;
+        }
+        let peak = |knobs, movement| {
+            let mut parts = first_parts();
+            parts[0] = Part {
+                sound: at as u8,
+                knobs,
+                movement,
+                ..parts[0]
+            };
+            let mut synth = Synth::new(RATE, parts);
+            synth.apply(press(60));
+            loudest(&listen(&mut synth, 0.3))
+        };
+        let knobs: Vec<usize> = (0..)
+            .zip(sound.dials().take(3))
+            .filter(|(_, dial)| dial.choices().is_empty())
+            .map(|(knob, _)| knob)
+            .collect();
+        for (place, knob) in knobs.iter().enumerate() {
+            let by_hand = (0..=10_u8).map(|step| {
+                let mut turned = sound.knobs;
+                turned[*knob] = f32::from(step) / 10.0;
+                peak(turned, Movement::default())
+            });
+            let most = by_hand.fold(0.0, f32::max);
+            let what = (3 + place) as f32 + 0.5;
+            for kind in [SMOOTH, JUMP] {
+                let movement = moving(what / (3 + knobs.len()) as f32, 1.0, 4.5 / 11.0, kind);
+                let moved = peak(sound.knobs, movement);
+                let name = sound.name;
+                assert!(moved < most * 1.15, "{name} {knob}: {moved} {most}");
+            }
+        }
+    }
 }

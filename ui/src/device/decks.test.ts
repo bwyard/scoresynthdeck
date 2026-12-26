@@ -80,6 +80,14 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
       });
     });
 
+    it('has the piano as far from the middle as it was measured', () => {
+      const [first] = deck.keys;
+      const [measured] = KEYS;
+      expect(first && middleOf(first) - deck.width / 2).toBeCloseTo(
+        measured ? middleOf(measured) - CASE.width / 2 : 0,
+      );
+    });
+
     it('fits in the room for all of them', () => {
       expect(deck.width).toBeLessThanOrEqual(ROOM.width);
       expect(deck.height).toBeLessThanOrEqual(ROOM.height);

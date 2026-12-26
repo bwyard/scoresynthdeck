@@ -34,9 +34,12 @@
       up: 1 - down - (clientY - event.clientY) / box.height,
     }));
   };
+  /** The back of a pen counts as a button too, so this is only about a mouse. */
+  const isOtherButton = ({ pointerType, button }: Pointer) =>
+    pointerType === 'mouse' && button !== 0;
   const down = (event: Pointer) => {
     // With a pen in one hand, the other hand must not draw too.
-    if (finger !== undefined) return;
+    if (finger !== undefined || isOtherButton(event)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     finger = event.pointerId;
     drawing.begin(placesIn(event).slice(-1), penIn(event, drawing.told));
@@ -49,12 +52,16 @@
     finger = undefined;
     void drawing.end();
   };
-  const cancel = () => {
+  const forget = () => {
     if (finger === undefined) return;
     finger = undefined;
     drawing.cancel();
   };
-  onDestroy(cancel);
+  /** Every pointer tells about this, also a hand that rests on the screen. */
+  const cancel = (event: Pointer) => {
+    if (event.pointerId === finger) forget();
+  };
+  onDestroy(forget);
 </script>
 
 <button

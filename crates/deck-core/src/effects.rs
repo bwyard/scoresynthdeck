@@ -214,3 +214,192 @@ impl Rack {
         self.reverb_level = toward(self.reverb_level, wanted.reverb, step);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 48_000;
+    const TEMPO: f32 = 120.0;
+
+    fn near(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-4
+    }
+
+    #[test]
+    fn the_echo_dial_goes_through_six_parts_of_a_beat() {
+        let times = [
+            (0.0, 0.125),
+            (0.16, 0.125),
+            (0.18, 1.0 / 6.0),
+            (0.4, 0.25),
+            (0.6, 0.375),
+            (0.7, 0.5),
+            (0.9, 1.0),
+            (1.0, 1.0),
+        ];
+        for (echo_time, wanted) in times {
+            let effects = Effects {
+                echo_time,
+                ..Effects::default()
+            };
+            let seconds = effects.echo_seconds(TEMPO);
+            assert!(near(seconds, wanted), "{echo_time} gives {seconds}");
+            assert!(near(effects.echo_seconds(TEMPO / 2.0), wanted * 2.0));
+        }
+    }
+
+    #[test]
+    fn more_echo_repeats_longer_and_a_larger_room_rings_longer() {
+        let wanted = [(0.0, 0.3, 0.8), (0.5, 0.475, 2.262_74), (1.0, 0.65, 6.4)];
+        for (dial, repeats, length) in wanted {
+            let effects = Effects {
+                echo: dial,
+                reverb: 0.5,
+                room: dial,
+                ..Effects::default()
+            };
+            let wanted = Wanted::of(effects, TEMPO);
+            assert!(near(wanted.echo, dial) && near(wanted.reverb, 0.75));
+            assert!(near(wanted.echoes.repeats, repeats), "{wanted:?}");
+            assert!(near(wanted.room.length, length), "{wanted:?}");
+            assert!(near(wanted.room.size, dial), "{wanted:?}");
+        }
+    }
+
+    #[test]
+    fn one_of_the_two_is_enough_to_switch_them_on() {
+        let is_on = |echo, reverb| {
+            let effects = Effects {
+                echo,
+                reverb,
+                ..Effects::default()
+            };
+            let wanted = Wanted::of(effects, TEMPO);
+            assert_eq!(wanted.is_on, effects.is_on());
+            assert_eq!(wanted.echoes.repeats > 0.0, wanted.is_on);
+            assert_eq!(wanted.room.length > 0.0, wanted.is_on);
+            wanted.is_on
+        };
+        assert!(is_on(0.1, 0.0) && is_on(0.0, 0.1) && is_on(0.1, 0.1));
+        assert!(!is_on(0.0, 0.0));
+    }
+
+    #[test]
+    fn a_level_goes_in_a_straight_line_and_arrives() {
+        let path = |from, to| {
+            let steps = std::iter::successors(Some(from), |now| Some(toward(*now, to, 0.25)));
+            steps.take(5).collect::<Vec<_>>()
+        };
+        assert_eq!(path(0.125, 0.75), [0.125, 0.375, 0.625, 0.75, 0.75]);
+        assert_eq!(path(0.75, 0.125), [0.75, 0.5, 0.25, 0.125, 0.125]);
+    }
+
+    fn wanted(echo: f32, reverb: f32) -> Wanted {
+        let effects = Effects {
+            echo,
+            reverb,
+            ..Effects::default()
+        };
+        Wanted::of(effects, TEMPO)
+    }
+
+    /// What the effects add to a sound that gets no click.
+    fn added(sound: &[f32], wanted: &Wanted) -> Vec<f32> {
+        let mut rack = Rack::new(RATE);
+        let after = sound.iter().map(|x| rack.after(*x, 0.0, wanted) - x);
+        after.collect()
+    }
+
+    #[test]
+    fn the_room_hears_the_sound_and_its_echoes() {
+        const WAIT: usize = 4_800;
+        let burst = |n: usize| (n as f32 * 0.05).sin() * 0.1;
+        let sound: Vec<f32> = (0..RATE as usize)
+            .map(|n| match n {
+                WAIT..9_600 => burst(n),
+                _ => 0.0,
+            })
+            .collect();
+        let echoes = added(&sound, &wanted(0.8, 0.0));
+        // What is added comes out a little later than it was made.
+        let late = Rack::new(RATE);
+        let mut late = late.limiter;
+        let delay = (0..1_000_u16)
+            .position(|n| late.next(f32::from(u8::from(n == 0))) > 0.0)
+            .unwrap_or_default();
+        let entering: Vec<f32> = sound
+            .iter()
+            .zip(&echoes[delay..])
+            .map(|(x, echo)| x + echo)
+            .collect();
+        let room = added(&entering, &wanted(0.0, 0.6));
+        let both = added(&sound, &wanted(0.8, 0.6));
+        let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+        assert!(loudest(&echoes) > 0.03 && loudest(&room) > 0.01);
+        for ((both, echo), room) in both.iter().zip(&echoes).zip(&room) {
+            assert!((both - echo - room).abs() < 1e-3, "{both} {echo} {room}");
+        }
+    }
+
+    #[test]
+    fn it_is_silent_once_an_echo_would_have_come() {
+        let mut rack = Rack::new(1_000);
+        let on = wanted(0.5, 0.0);
+        // 0.375 seconds for the echo and 0.3 for the reverb.
+        for (quiet, is_silent) in [(0, false), (665, false), (685, true)] {
+            rack.quiet = quiet;
+            assert_eq!(rack.is_silent(&on), is_silent, "{quiet}");
+            assert!(rack.is_silent(&wanted(0.0, 0.0)));
+        }
+    }
+
+    #[test]
+    fn it_counts_how_long_nothing_was_heard() {
+        let mut rack = Rack::new(RATE);
+        let on = wanted(1.0, 0.0);
+        for _ in 0..4_800 {
+            rack.after(0.0, 0.0, &on);
+        }
+        assert_eq!(rack.quiet, 4_800);
+        for _ in 0..RATE {
+            rack.after(0.5, 0.0, &on);
+        }
+        assert!(rack.quiet < 480, "{}", rack.quiet);
+    }
+
+    #[test]
+    fn it_opens_and_closes_in_three_hundredths_of_a_second() {
+        let mut rack = Rack::new(RATE);
+        let on = wanted(1.0, 0.5);
+        let levels = |rack: &Rack| [rack.open, rack.echo_level, rack.reverb_level];
+        for _ in 0..720 {
+            rack.after(0.0, 0.0, &on);
+        }
+        assert!(levels(&rack).iter().all(|x| (x - 0.5).abs() < 1e-3));
+        for _ in 0..730 {
+            rack.after(0.0, 0.0, &on);
+        }
+        assert_eq!(levels(&rack), [1.0, 1.0, 0.75]);
+        for _ in 0..1_450 {
+            rack.after(0.0, 0.0, &wanted(0.0, 0.0));
+        }
+        assert_eq!(levels(&rack), [0.0; 3]);
+    }
+
+    #[test]
+    fn it_works_on_until_its_memory_is_empty_and_then_rests() {
+        const FRAMES: usize = 6_002;
+        let mut rack = Rack::new(1_000);
+        rack.after(0.0, 0.0, &wanted(1.0, 1.0));
+        assert_eq!(rack.draining, FRAMES);
+        let off = wanted(0.0, 0.0);
+        for left in (0..FRAMES).rev() {
+            rack.after(0.0, 0.0, &off);
+            assert_eq!(rack.draining, left);
+        }
+        let quiet = rack.quiet;
+        assert_eq!(rack.after(0.5, 0.0, &off), 0.5);
+        assert_eq!(rack.quiet, quiet, "it still works");
+    }
+}

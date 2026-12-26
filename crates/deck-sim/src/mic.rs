@@ -40,6 +40,17 @@ impl Ear {
             lost: AtomicBool::new(false),
         }
     }
+
+    /// Keeps what came in, with all channels as one. It is lost when nobody takes it away.
+    fn hear<T: Sample>(&self, input: &[T], channels: usize)
+    where
+        f32: FromSample<T>,
+    {
+        for frame in input.chunks(channels) {
+            let sum: f32 = frame.iter().map(|x| f32::from_sample(*x)).sum();
+            let _ = self.sound.push(sum / channels as f32);
+        }
+    }
 }
 
 /// An open microphone. It closes when this is dropped.
@@ -117,10 +128,7 @@ where
                 now.checked_sub(times.callback.duration_since(times.capture))
                     .unwrap_or(now)
             });
-            for frame in input.chunks(channels) {
-                let sum: f32 = frame.iter().map(|x| f32::from_sample(*x)).sum();
-                let _ = hears.sound.push(sum / channels as f32);
-            }
+            hears.hear(input, channels);
         },
         move |error| {
             eprintln!("microphone: {error}");
@@ -345,6 +353,67 @@ mod tests {
         assert_eq!(catch.samples(), Some((4_000, 8_000)));
         let take = catch.take(1).unwrap();
         assert_eq!((take.ticks, loudest_at(&take)), (LOOP * 2, Some(500)));
+    }
+
+    #[test]
+    fn all_channels_become_one_and_too_much_is_let_go() {
+        let ear = Ear::new(4);
+        ear.hear(&[0.5_f32, 0.25, -1.0, 0.0], 2);
+        ear.hear(&[i16::MIN], 1);
+        let heard: Vec<f32> = std::iter::from_fn(|| ear.sound.pop()).collect();
+        assert_eq!(heard, [0.375, -0.5, -1.0]);
+        ear.hear(&[0.1_f32; 100], 1);
+        assert_eq!(ear.sound.len(), 4 * WAITING_SECONDS);
+    }
+
+    fn at_zero(start: Instant) -> Moment {
+        Moment {
+            heard: start,
+            tick: 0,
+        }
+    }
+
+    #[test]
+    fn a_round_is_done_with_its_last_sample_and_not_before() {
+        let start = Instant::now();
+        let mut catch = knock(start, 0, 1_999);
+        catch.follow(at_zero(start), PER_TICK);
+        assert!(!catch.is_done());
+        catch.hear(None, [0.0]);
+        assert!(catch.is_done());
+    }
+
+    #[test]
+    fn a_round_that_begins_right_now_is_not_skipped() {
+        let start = Instant::now();
+        for (tick, samples) in [(LOOP, (0, 2_000)), (LOOP + 1, (1_999, 3_999))] {
+            let mut catch = knock(start, 0, 0);
+            catch.follow(Moment { heard: start, tick }, PER_TICK);
+            assert_eq!(catch.samples(), Some(samples));
+        }
+    }
+
+    #[test]
+    fn a_loop_that_keeps_its_length_keeps_its_round() {
+        let start = Instant::now();
+        let mut catch = knock(start, 0, 0);
+        catch.follow(at_zero(start), PER_TICK);
+        catch.fit(LOOP);
+        assert_eq!(catch.samples(), Some((0, 2_000)));
+    }
+
+    #[test]
+    fn what_was_missed_is_silent_and_both_ends_of_the_sound_are_soft() {
+        let start = Instant::now();
+        let mut catch = Catch::new(RATE, LOOP);
+        // The microphone opened 100 ms after the round began, and hears more than the round.
+        catch.hear(Some(after(start, 100)), vec![0.7; 2_500]);
+        catch.follow(at_zero(start), PER_TICK);
+        let sound = catch.take(1).unwrap().sound;
+        assert!(sound[..=100].iter().all(|x| *x == 0.0));
+        let near = |at: usize, wanted: f32| (sound[at] - wanted).abs() < 1e-3;
+        assert!(near(101, 0.14) && near(104, 0.56) && near(105, 0.7));
+        assert!(near(1_995, 0.7) && near(1_996, 0.56) && near(1_999, 0.14));
     }
 
     #[test]
