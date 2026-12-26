@@ -255,6 +255,20 @@ describe('drawing for the theremin', () => {
     expect(deck.draw).not.toHaveBeenCalled();
   });
 
+  it('does not show a line that is muted', async () => {
+    const { session, field, at } = await open();
+    await at('pointerdown', 0, 100);
+    await at('pointermove', 200, 50);
+    await at('pointerup', 200, 50);
+    await waitFor(() => {
+      expect(session.drawing.lines).toHaveLength(1);
+    });
+    await session.tape.edit({ kind: 'mute', layer: 0, muted: true });
+    await waitFor(() => {
+      expect(field.querySelectorAll('line')).toHaveLength(0);
+    });
+  });
+
   it('pulls a line to the notes only when asked', async () => {
     const { deck, user, at } = await open();
     await at('pointerdown', 0, 49);
