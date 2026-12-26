@@ -5,8 +5,10 @@
 
 mod deck;
 mod dials;
+mod easy;
 mod effects;
 mod fm;
+mod hands;
 mod limiter;
 mod line;
 mod player;
@@ -20,6 +22,7 @@ mod theremin;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
+pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
 pub use line::{Line, Point};
 pub use player::render;

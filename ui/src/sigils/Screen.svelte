@@ -17,7 +17,7 @@
   const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
-<div class="screen">
+<div class={{ screen: true, helped: session.easy.text }}>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
     <span class={{ hot: recording }}>{recording}{place}</span>
@@ -29,6 +29,9 @@
   <div class="beside">
     <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
   </div>
+  {#if session.easy.text}
+    <p>Keys: {session.easy.text}</p>
+  {/if}
   <Wave wave={session.wave} />
   <Layers
     layers={tape.song.layers}
@@ -49,6 +52,14 @@
     border-radius: 12px;
     padding: 0.4rem 0.8rem;
     font-family: ui-monospace, Consolas, monospace;
+  }
+  .helped {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  }
+  p {
+    margin: 0;
+    color: var(--accent);
+    white-space: nowrap;
   }
   .line {
     display: flex;

@@ -3,6 +3,7 @@
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import type { Command } from '../../commands';
+  import DeckEasy from './DeckEasy.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckMain from './DeckMain.svelte';
@@ -26,11 +27,10 @@
     { side: 'settings', command: 'settings', content: ButtonSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ];
-  /** The theremin is opened on Main, so it has no button at the top. */
+  /** The theremin is opened on Main and easier playing in Settings, so they have no button at the top. */
+  const INNER: Partial<Record<Side, typeof DeckMain>> = { theremin: DeckTheremin, easy: DeckEasy };
   const Content = $derived(
-    session.side === 'theremin'
-      ? DeckTheremin
-      : (VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain),
+    INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */

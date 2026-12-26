@@ -12,6 +12,7 @@ export const COMMANDS = {
   help: 'Help',
   back: 'Main',
   theremin: 'Theremin',
+  easy: 'Easier playing',
   previousSound: 'Sound −',
   nextSound: 'Sound +',
   slower: 'Slower',

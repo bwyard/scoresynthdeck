@@ -80,6 +80,11 @@ impl Player {
         Wanted::of(self.song.effects, self.song.tempo)
     }
 
+    /// Where the song is now, and how much of it goes by in a block.
+    pub fn clock(&self) -> (Option<f64>, f64) {
+        (self.now, self.ticks_per_block())
+    }
+
     pub fn set_song(&mut self, song: Arc<Song>) {
         self.song = song;
         self.seam.is_cut = true;
@@ -216,8 +221,7 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     } else {
         LONGEST_TAIL_SECONDS
     };
-    let is_over =
-        |player: &Player, rack: &Rack| player.is_silent() && rack.is_silent(&wanted);
+    let is_over = |player: &Player, rack: &Rack| player.is_silent() && rack.is_silent(&wanted);
     for _ in 0..longest * sample_rate as usize / BLOCK {
         if is_over(&player, &rack) {
             break;

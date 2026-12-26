@@ -16,7 +16,10 @@
 </script>
 
 <div>
-  <h2>Pick a button, then what it does</h2>
+  <header>
+    <h2>Pick a button, then what it does</h2>
+    <Button size="tight" onclick={session.commands.easy}>Open easier playing</Button>
+  </header>
   <section class="buttons" aria-label="Buttons">
     {#each BUTTONS as button, at (button)}
       <Button
@@ -59,6 +62,11 @@
     grid-template-rows: auto auto minmax(0, 1fr);
     gap: 0.5rem;
     min-height: 0;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
   section {
     display: grid;
