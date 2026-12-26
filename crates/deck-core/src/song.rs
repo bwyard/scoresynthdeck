@@ -1,3 +1,4 @@
+use crate::easy::{Easy, NOTES};
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -9,8 +10,6 @@ pub const BEAT: i64 = STEP * 4;
 pub const BAR: i64 = BEAT * 4;
 
 pub(crate) const MAX_BARS: u8 = 8;
-/// MIDI has this many notes.
-const NOTES: u8 = 128;
 const STEP_VELOCITY: f32 = 0.8;
 const STEP_LENGTH: i64 = STEP * 9 / 10;
 const TEMPOS: (f32, f32) = (40.0, 240.0);
@@ -68,6 +67,9 @@ pub struct Song {
     /// The note of every step of every part. The pattern is one bar and repeats.
     pub steps: Vec<[Option<u8>; STEPS]>,
     pub layers: Vec<Layer>,
+    /// How the piano keys are played. Songs from before there was help with that have none.
+    #[serde(default)]
+    pub easy: Easy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,6 +91,9 @@ pub enum Change {
         layer: usize,
         muted: bool,
     },
+    Easy {
+        easy: Easy,
+    },
     Clear,
 }
 
@@ -100,6 +105,7 @@ impl Default for Song {
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
             layers: Vec::new(),
+            easy: Easy::default(),
         }
     }
 }
@@ -143,6 +149,7 @@ impl Song {
                     layer.muted = muted;
                 }
             }
+            Change::Easy { easy } => self.easy = easy.kept(),
             Change::Clear => {
                 self.layers.clear();
                 self.steps = vec![[None; STEPS]; PARTS];
@@ -206,6 +213,7 @@ impl Song {
             && steps.all(|note| *note < NOTES)
             && notes.all(Note::is_sound)
             && takes.all(Take::is_sound)
+            && self.easy.is_sound()
     }
 }
 

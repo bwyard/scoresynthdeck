@@ -67,6 +67,11 @@ impl Player {
         self.now.map(|now| now as i64)
     }
 
+    /// Where the song is now, and how much of it goes by in a block.
+    pub fn clock(&self) -> (Option<f64>, f64) {
+        (self.now, self.ticks_per_block())
+    }
+
     pub fn set_song(&mut self, song: Arc<Song>) {
         self.song = song;
         self.seam.is_cut = true;

@@ -159,7 +159,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{Change, Note, Shape};
+    use deck_core::{Arpeggio, Change, Chord, Easy, Note, Pace, Scale, Shape, Strum};
 
     fn beat() -> Song {
         Song::default().changed(Change::Step {
@@ -344,6 +344,28 @@ mod tests {
         assert!(!old.contains("shape"));
         std::fs::write(place.path().join("song-1.json"), old)?;
         assert_eq!(open(place.path(), "song-1")?, song);
+        Ok(())
+    }
+
+    #[test]
+    fn how_the_keys_are_played_is_saved_and_older_songs_have_no_help() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let easy = Easy {
+            scale: Scale::Ryukyu,
+            home: 9,
+            chord: Chord::Wide,
+            strum: Strum::Slow,
+            arpeggio: Arpeggio::UpDown,
+            pace: Pace::Three,
+        };
+        let song = beat().changed(Change::Easy { easy });
+        save(place.path(), "song-1", song.clone())?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        let part = format!(",\"easy\":{}", serde_json::to_string(&easy)?);
+        let old = serde_json::to_string(&song)?.replace(&part, "");
+        assert!(!old.contains("easy"));
+        std::fs::write(place.path().join("song-2.json"), old)?;
+        assert_eq!(open(place.path(), "song-2")?, beat());
         Ok(())
     }
 
