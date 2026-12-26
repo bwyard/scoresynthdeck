@@ -489,3 +489,24 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
     assert_eq!(ready(99, 0.5), before);
     assert_eq!(ready(2, f32::NAN), before);
 }
+
+#[test]
+fn a_ready_made_sound_is_in_the_middle_of_its_place_in_a_list() {
+    for (name, wanted) in [
+        ("Grand piano", "GRD PIANO1"),
+        ("Happy chord", "Major"),
+        ("Sad strings", "Minor"),
+        ("Dreamy chord", "Major 7"),
+        ("Open chord", "Fifth"),
+        ("Counting robot", "Numbers"),
+    ] {
+        let preset = ready_made().find(|preset| preset.name == name).unwrap();
+        let list = SOUNDS[usize::from(preset.sound)].dials().next().unwrap();
+        let choices = list.choices();
+        let at = choices.iter().position(|one| one.name == wanted).unwrap();
+        // The dial goes a little past the last one.
+        let end = choices.get(at + 1).map_or(1.0 / 1.02, |next| next.from);
+        let middle = f32::midpoint(choices[at].from, end);
+        assert!((preset.knobs[0] - middle).abs() < 0.002, "{name} {middle}");
+    }
+}
