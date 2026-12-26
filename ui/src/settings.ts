@@ -5,6 +5,7 @@ export const PAGES = [
   { side: 'pad', name: 'Pads' },
   { side: 'buttons', name: 'Buttons' },
   { side: 'easy', name: 'Easier playing' },
+  { side: 'news', name: "What's new" },
 ] as const;
 
 export type SettingsPage = (typeof PAGES)[number]['side'];

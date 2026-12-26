@@ -10,6 +10,11 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
 - `SYNTH_DECK_FOLDER` changes where songs are saved. Otherwise that is `Music/Synth Deck`
 
+## Versions
+- Every change in `main` goes into one open pull request with the next version and its notes. Merging it makes the release
+- The notes come from the commit messages (`feat:` and `fix:`), so write those for somebody who plays, not for a programmer
+- The app shows them under **Settings, What's new**
+
 ## Where things are
 | Part | What it is |
 |---|---|

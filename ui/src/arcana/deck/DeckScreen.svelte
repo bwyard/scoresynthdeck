@@ -4,6 +4,7 @@
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
   import DeckEasy from './DeckEasy.svelte';
@@ -43,6 +44,7 @@
     looks: LooksSettings,
     pad: PadSettings,
     buttons: ButtonSettings,
+    news: NewsSettings,
   };
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
