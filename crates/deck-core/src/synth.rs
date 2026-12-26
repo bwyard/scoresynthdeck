@@ -360,7 +360,8 @@ impl Slot {
         );
         let mut out = out.map(|x| self.heard(x, pace));
         let filtered = self.shaper.filtered(out, part.shape, pace.block_seconds);
-        self.listen(&out, &filtered, sound, pace);
+        let moves = part.movement.amount > 0.0;
+        self.listen(&out, &filtered, sound, moves, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
@@ -402,15 +403,24 @@ impl Slot {
         }
     }
 
-    /// Notices when the voice is over.
-    fn listen(&mut self, heard: &[f32; BLOCK], filtered: &[f32; BLOCK], sound: &Sound, pace: Pace) {
+    /// Notices when the voice is over. One that `moves` can be quiet for a while and come back.
+    fn listen(
+        &mut self,
+        heard: &[f32; BLOCK],
+        filtered: &[f32; BLOCK],
+        sound: &Sound,
+        moves: bool,
+        pace: Pace,
+    ) {
         let loudest = heard
             .iter()
             .chain(filtered)
             .fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        let goes_on = if sound.engine == RAIN {
+        let goes_on = if self.held && moves {
+            true
+        } else if sound.engine == RAIN {
             self.held || self.quiet < pace.dry
         } else {
             self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first)

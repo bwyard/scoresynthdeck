@@ -586,6 +586,33 @@ fn a_file_with_effects_is_never_shorter_than_its_loops() {
     }
 }
 
+#[test]
+fn a_held_note_that_moves_comes_back_after_it_was_quiet() {
+    for name in ["Wind", "Swarm"] {
+        let number = SOUNDS.iter().position(|sound| sound.name == name);
+        for what in (0_u8..10).map(|at| f32::from(at) / 9.0) {
+            let mut synth = Synth::new(RATE, first_parts());
+            synth.apply(Event::Sound {
+                part: KEYS,
+                sound: number.expect("there is one") as u8,
+            });
+            for (dial, value) in [(MovementDial::What, what), (MovementDial::Amount, 1.0)] {
+                synth.apply(Event::Movement {
+                    part: KEYS,
+                    dial,
+                    value,
+                });
+            }
+            synth.apply(on(KEYS, 60));
+            seconds(&mut synth, 6.0);
+            assert!(loudest(&seconds(&mut synth, 6.0)) > 0.02, "{name}, {what}");
+            synth.apply(off(KEYS, 60));
+            seconds(&mut synth, 10.0);
+            assert!(synth.is_silent(), "{name}, {what} never ends");
+        }
+    }
+}
+
 mod anything {
     use super::*;
     use proptest::prelude::*;
