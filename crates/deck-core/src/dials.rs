@@ -1,5 +1,6 @@
 //! What every dial of a sound does, in plain words.
 
+use crate::fm::{PRESETS, STRETCH};
 use mi_plaits_dsp::resources::sysex::{SYX_BANK_0, SYX_BANK_1, SYX_BANK_2};
 
 /// One thing a dial can pick.
@@ -28,11 +29,8 @@ pub struct Dial {
     list: Option<List>,
 }
 
-const PRESETS: usize = 32;
 const PRESET_BYTES: usize = 128;
 const PRESET_NAME: usize = 118;
-/// The end of the dial is reached a little early, for chords and presets.
-const STRETCH: f32 = 1.02;
 const CHORDS: [&str; 11] = [
     "Octaves", "Fifth", "Sus 4", "Minor", "Minor 7", "Minor 9", "Minor 11", "6/9", "Major 9",
     "Major 7", "Major",

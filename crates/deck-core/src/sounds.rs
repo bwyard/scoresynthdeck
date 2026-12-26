@@ -19,6 +19,8 @@ pub struct Sound {
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
 /// Falls in drops, so it is quiet between them.
 pub(crate) const RAIN: usize = 18;
+/// The six-operator FM.
+pub(crate) const FM_ENGINES: std::ops::RangeInclusive<usize> = 2..=4;
 const STRING_MACHINE: usize = 6;
 const ROBOT: usize = 15;
 const STRING: usize = 19;

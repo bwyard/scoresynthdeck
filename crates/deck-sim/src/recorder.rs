@@ -271,7 +271,7 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::BAR;
+    use deck_core::{BAR, ShapeDial};
     use proptest::prelude::*;
 
     fn on(note: u8) -> Event {
@@ -368,6 +368,23 @@ mod tests {
         assert!(notes.iter().all(|note| note.voice.sound == 5));
         assert_eq!(recorder.to_save().parts[0].sound, 9);
         assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn a_note_is_recorded_with_the_shape_it_began_with() {
+        let dark = |value| Event::Shape {
+            part: 0,
+            dial: ShapeDial::Cutoff,
+            value,
+        };
+        let recorder = recording(&[
+            (0, dark(0.2)),
+            (100, on(60)),
+            (120, dark(0.9)),
+            (150, off(60)),
+        ]);
+        assert_eq!(recorder.song().layers[0].notes[0].voice.shape.cutoff, 0.2);
+        assert_eq!(recorder.to_save().parts[0].shape.cutoff, 0.9);
     }
 
     #[test]

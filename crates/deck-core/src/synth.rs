@@ -1,3 +1,5 @@
+use crate::fm::Rings;
+use crate::shape::{Shape, ShapeDial, Shaper};
 use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
@@ -37,6 +39,9 @@ pub struct Part {
     /// The note a pad plays. The keys choose their own.
     pub note: u8,
     pub volume: f32,
+    /// How it starts and fades, and its filter. Songs from before there were shapes have none.
+    #[serde(default)]
+    pub shape: Shape,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -72,6 +77,12 @@ pub enum Event {
         part: u8,
         value: f32,
     },
+    /// How it starts and fades, and its filter.
+    Shape {
+        part: u8,
+        dial: ShapeDial,
+        value: f32,
+    },
     /// Where a hand is on the theremin. The pitch is a note, with everything between two notes too.
     Theremin {
         pitch: f32,
@@ -87,8 +98,10 @@ impl Part {
             && self
                 .knobs
                 .iter()
-                .chain([&self.volume])
-                .all(|x| (0.0..=1.0).contains(x))
+                .copied()
+                .chain([self.volume])
+                .chain(self.shape.values())
+                .all(|x| (0.0..=1.0).contains(&x))
     }
 }
 
@@ -97,7 +110,11 @@ impl Event {
     pub fn is_setting(self) -> bool {
         matches!(
             self,
-            Self::Sound { .. } | Self::Ready { .. } | Self::Knob { .. } | Self::Volume { .. }
+            Self::Sound { .. }
+                | Self::Ready { .. }
+                | Self::Knob { .. }
+                | Self::Volume { .. }
+                | Self::Shape { .. }
         )
     }
 }
@@ -111,6 +128,7 @@ pub fn first_parts() -> [Part; PARTS] {
             .or_else(|| SOUNDS.get(usize::from(sound)).map(|sound| sound.knobs))
             .unwrap_or_default(),
         volume: FIRST_VOLUME,
+        shape: Shape::default(),
     };
     [
         part(1, 60, None),
@@ -144,6 +162,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
             ) {
                 part.sound = sound;
                 part.knobs = picked.knobs;
+                part.shape = Shape::default();
             }
         }
         Event::Ready { part, sound, knobs } => {
@@ -153,6 +172,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
             {
                 part.sound = sound;
                 part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
+                part.shape = Shape::default();
             }
         }
         Event::Knob { part, knob, value } => {
@@ -169,6 +189,11 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 && value.is_finite()
             {
                 part.volume = value.clamp(0.0, 1.0);
+            }
+        }
+        Event::Shape { part, dial, value } => {
+            if let Some(part) = parts.get_mut(usize::from(part)) {
+                part.shape = part.shape.with(dial, value);
             }
         }
         Event::NoteOn { .. } | Event::NoteOff { .. } | Event::Theremin { .. } | Event::AllOff => {}
@@ -212,6 +237,7 @@ struct Slot {
     volume: Option<f32>,
     /// What is too low to hear.
     rumble: f32,
+    shaper: Shaper,
 }
 
 impl Slot {
@@ -231,6 +257,7 @@ impl Slot {
             quiet: 0,
             volume: None,
             rumble: 0.0,
+            shaper: Shaper::new(),
         }
     }
 
@@ -240,6 +267,7 @@ impl Slot {
 
     fn begin(&mut self, press: Press, started: u64) {
         self.restart = self.sounding;
+        self.shaper.begin(self.sounding);
         self.press = press;
         self.held = true;
         self.sounding = true;
@@ -250,8 +278,13 @@ impl Slot {
     }
 
     /// The next block, as this part sounds now.
-    fn render(&mut self, part: Part, sound: &Sound, pace: Pace) -> [f32; BLOCK] {
+    fn render(&mut self, part: Part, sound: &Sound, rings: &Rings, pace: Pace) -> [f32; BLOCK] {
         self.count_down();
+        let rings = (!self.held && part.shape.lasts_longer())
+            .then(|| rings.seconds(sound.engine, &part, self.press.note))
+            .flatten();
+        self.shaper
+            .follow(self.held, part.shape, rings, pace.block_seconds);
         let modulations = self.modulations(sound);
         self.restart = false;
         let mut out = [0.0; BLOCK];
@@ -262,13 +295,19 @@ impl Slot {
             &mut out,
             &mut aux,
         );
-        let out = out.map(|x| self.heard(x, pace));
-        self.listen(&out, sound, pace);
+        let mut out = out.map(|x| self.heard(x, pace));
+        let filtered = self.shaper.filtered(out, part.shape, pace.block_seconds);
+        self.listen(&out, &filtered, sound, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
         let volume = sound.level() * now / FIRST_VOLUME;
-        out.map(|x| x * volume)
+        let gains = self.shaper.gains(part.shape, pace.block_seconds);
+        out.iter_mut()
+            .zip(filtered)
+            .zip(gains)
+            .for_each(|((out, x), gain)| *out = x * gain * volume);
+        out
     }
 
     /// The part of a sample that can be heard.
@@ -286,11 +325,12 @@ impl Slot {
     }
 
     fn modulations(&self, sound: &Sound) -> Modulations {
-        let on = self.held && !self.restart;
-        let is_loud = self.held || sound.fades;
+        let lasting = self.shaper.lasting();
+        let on = lasting > 0.0 && !self.restart;
+        let lasting = if sound.fades { 1.0 } else { lasting };
         Modulations {
             trigger: f32::from(u8::from(on)),
-            level: if is_loud { self.press.velocity } else { 0.0 },
+            level: self.press.velocity * lasting,
             // With a trigger the game chip plays the next note of a chord, and not the key.
             trigger_patched: sound.engine != GAME_CHIP,
             level_patched: true,
@@ -299,15 +339,19 @@ impl Slot {
     }
 
     /// Notices when the voice is over.
-    fn listen(&mut self, heard: &[f32; BLOCK], sound: &Sound, pace: Pace) {
-        let loudest = heard.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+    fn listen(&mut self, heard: &[f32; BLOCK], filtered: &[f32; BLOCK], sound: &Sound, pace: Pace) {
+        let loudest = heard
+            .iter()
+            .chain(filtered)
+            .fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        self.sounding = if sound.engine == RAIN {
+        let goes_on = if sound.engine == RAIN {
             self.held || self.quiet < pace.dry
         } else {
             self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first)
         };
+        self.sounding = goes_on && !self.shaper.is_cut_off();
     }
 }
 
@@ -329,6 +373,7 @@ pub struct Synth {
     slots: Vec<Slot>,
     parts: [Part; PARTS],
     notes: u64,
+    rings: Rings,
     pace: Pace,
 }
 
@@ -349,6 +394,7 @@ impl Synth {
             slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
             notes: 0,
+            rings: Rings::new(),
             pace: Pace {
                 block_seconds: BLOCK as f32 / rate,
                 quiet: blocks(QUIET_SECONDS),
@@ -390,6 +436,7 @@ impl Synth {
             | Event::Ready { .. }
             | Event::Knob { .. }
             | Event::Volume { .. }
+            | Event::Shape { .. }
             | Event::Theremin { .. } => {}
         }
     }
@@ -424,10 +471,103 @@ impl Synth {
             else {
                 continue;
             };
-            let played = slot.render(part, sound, self.pace);
+            let played = slot.render(part, sound, &self.rings, self.pace);
             mix.iter_mut()
                 .zip(played)
                 .for_each(|(mixed, x)| *mixed += x);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: f32 = 48_000.0;
+    const HELD: usize = 1_500;
+
+    /// A sound as it was before there were shapes: straight from Plaits, without its rumble.
+    fn plain(number: u8) -> Vec<f32> {
+        let sound = &SOUNDS[usize::from(number)];
+        let part = Part {
+            sound: number,
+            knobs: sound.knobs,
+            ..first_parts()[0]
+        };
+        let mut voice = Voice::new(BLOCK, RATE);
+        voice.init();
+        voice.reload_resources();
+        let mut rumble = 0.0;
+        (0..HELD * 2)
+            .flat_map(|block| {
+                let is_held = block < HELD;
+                let modulations = Modulations {
+                    trigger: f32::from(u8::from(is_held)),
+                    level: if is_held || sound.fades { 0.8 } else { 0.0 },
+                    trigger_patched: sound.engine != GAME_CHIP,
+                    level_patched: true,
+                    ..Modulations::default()
+                };
+                let mut out = [0.0; BLOCK];
+                voice.render(
+                    &patch(60, part, sound),
+                    &modulations,
+                    &mut out,
+                    &mut [0.0; BLOCK],
+                );
+                out.map(|x| {
+                    let heard;
+                    (heard, rumble) = high_pass(
+                        rumble,
+                        x,
+                        RUMBLE_SECONDS,
+                        BLOCK as f32 / RATE / BLOCK as f32,
+                    );
+                    heard * sound.level()
+                })
+            })
+            .collect()
+    }
+
+    fn played(number: u8) -> Vec<f32> {
+        let mut synth = Synth::new(RATE as u32, first_parts());
+        synth.apply(Event::Sound {
+            part: KEYS,
+            sound: number,
+        });
+        synth.start(Press {
+            part: KEYS,
+            note: 60,
+            velocity: 0.8,
+            own: None,
+            blocks: Some(HELD as u32 + 1),
+        });
+        (0..HELD * 2)
+            .flat_map(|_| {
+                let mut mix = [0.0; BLOCK];
+                synth.render(&mut mix);
+                mix
+            })
+            .collect()
+    }
+
+    /// The noise of Plaits is different every time, so sounds made of it can't be compared.
+    #[test]
+    fn without_a_shape_every_sound_is_as_plaits_makes_it() {
+        const NOISY: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
+        for (number, sound) in (0_u8..).zip(&SOUNDS) {
+            if NOISY.contains(&sound.name) {
+                continue;
+            }
+            // Once a voice is over it is not played any more.
+            let same = played(number)
+                .into_iter()
+                .zip(plain(number))
+                .all(|(played, plain)| {
+                    played.to_bits() == plain.to_bits()
+                        || (played == 0.0 && plain.abs() < SILENT * 2.0)
+                });
+            assert!(same, "{}", sound.name);
         }
     }
 }

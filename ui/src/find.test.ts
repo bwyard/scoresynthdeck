@@ -8,6 +8,7 @@ import { find } from './find';
 import { DECK_GUIDES, GUIDES } from './help';
 import { allEntries, further, type Place } from './ready';
 import { createSession } from './session.svelte';
+import { PLAIN } from './shape';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
@@ -314,7 +315,7 @@ it('keeps the group open that somebody looks in while a pad changes', async () =
   const { deck, tap } = await open();
   await tap('Drums');
   const { parts } = await deck.everything();
-  const part = { sound: 0, knobs: [0.5, 0.6, 0.5, 0.5], note: 60, volume: 0.6 };
+  const part = { sound: 0, knobs: [0.5, 0.6, 0.5, 0.5], note: 60, volume: 0.6, shape: PLAIN };
   deck.tell('parts', parts.with(0, part));
   await waitFor(() => {
     expect(shown().getByText('Volume').textContent).toContain('60');
