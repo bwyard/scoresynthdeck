@@ -16,11 +16,11 @@ const FIRST_PAD = 1;
 
 /** Which pad the beat is for, picked with the first knob. */
 export const createBeat = ({ selected, song, name, choose }: Around) => {
-  /** The pads. The piano is only there to take away steps that an older song gave it. */
+  /** The pads. The piano is only there to take away steps from an older song. */
   const parts = () =>
     song()
       .steps.map((steps, part) => ({ part, isFilled: steps.some((note) => note !== null) }))
-      .filter(({ part, isFilled }) => part !== PIANO || isFilled)
+      .filter(({ part, isFilled }) => part !== PIANO || isFilled || selected() === PIANO)
       .map(({ part }) => part);
   const dial = (): Slider => {
     const all = parts();

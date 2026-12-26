@@ -1,0 +1,330 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PIANO } from './parts';
+import { createSession } from './session.svelte';
+import { createStore } from './test/app';
+import { createFakeDeck } from './test/fake-deck';
+import type { Everything } from './types/Everything';
+
+/** The session alone, without a window. The clock only goes on when a test says so. */
+const begin = async (start: Partial<Everything> = {}) => {
+  const deck = createFakeDeck(start);
+  const session = createSession(deck, createStore());
+  const end = session.start();
+  await vi.advanceTimersByTimeAsync(0);
+  const press = (button: string) => {
+    deck.tell('control', { kind: 'press', button });
+  };
+  const played = () => deck.play.mock.calls.map(([event]) => event);
+  return { deck, session, end, press, played };
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('following the deck', () => {
+  it('begins with pads that play, and looks for keyboards until it ends', async () => {
+    const { deck, session, end } = await begin();
+    expect(deck.padsMakeBeat.mock.calls).toEqual([[false]]);
+    deck.keyboards.mockResolvedValue(['Small piano']);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(session.keyboards).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(session.keyboards).toEqual(['Small piano']);
+    end();
+    deck.keyboards.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(deck.keyboards).not.toHaveBeenCalled();
+    deck.tell('control', { kind: 'lowest', note: 72 });
+    expect(session.lowest).toBe(48);
+  });
+
+  it('takes the lowest key from the deck, and moves on from there', async () => {
+    const { deck, session } = await begin();
+    deck.tell('control', { kind: 'lowest', note: 60 });
+    expect(session.lowest).toBe(60);
+    session.commands.octaveDown();
+    expect(session.lowest).toBe(48);
+    session.act('key', { kind: 'key', above: 4 });
+    expect(deck.play).toHaveBeenLastCalledWith(expect.objectContaining({ part: PIANO, note: 52 }));
+  });
+
+  it('keeps only the newest part of the wave', async () => {
+    const { deck, session } = await begin();
+    expect(session.wave).toHaveLength(512);
+    deck.tell('drawing', [1, 2]);
+    expect(session.wave).toHaveLength(512);
+    expect(session.wave.slice(-3)).toEqual([0, 1, 2]);
+  });
+
+  it('sends the arrows to a screen until that is gone, and they are no buttons', async () => {
+    const { session, press, deck } = await begin();
+    const steer = vi.fn();
+    const leave = session.steerWith(steer);
+    press('left');
+    press('play');
+    leave();
+    press('right');
+    expect(steer.mock.calls).toEqual([['left']]);
+    expect(deck.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('hearing what was chosen', () => {
+  it('plays the last key for half a second', async () => {
+    const { deck, session, played } = await begin();
+    deck.tell('key', 67);
+    session.commands.nextSound();
+    expect(played().slice(1)).toEqual([{ kind: 'noteOn', part: PIANO, note: 67, velocity: 0.8 }]);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(played()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(played().slice(2)).toEqual([{ kind: 'noteOff', part: PIANO, note: 67 }]);
+  });
+
+  it('ends the note before the next sound, which then plays as long', async () => {
+    const { session, played } = await begin();
+    session.commands.nextSound();
+    await vi.advanceTimersByTimeAsync(400);
+    session.commands.nextSound();
+    expect(played().map(({ kind }) => kind)).toEqual([
+      'sound',
+      'noteOn',
+      'noteOff',
+      'sound',
+      'noteOn',
+    ]);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(played()).toHaveLength(5);
+  });
+
+  it('goes to the sound before, round the end', async () => {
+    const { deck, session } = await begin();
+    session.commands.previousSound();
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: PIANO, sound: 3 });
+    expect(session.nameFor(PIANO)).toBe('Kick');
+  });
+
+  it('plays no pad that is picked for the beat while recording', async () => {
+    const { deck, session } = await begin();
+    await session.show('beat');
+    await session.commands.record();
+    deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
+    expect(session.selected).toBe(2);
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+
+  it('is not called changed before the deck has answered, and does not move any more', async () => {
+    const { deck, session } = await begin();
+    const moving = session.parts.map((part) => ({
+      ...part,
+      movement: { ...part.movement, amount: 0.5 },
+    }));
+    deck.tell('parts', moving);
+    session.choose({ list: 'ready', at: 1 });
+    expect(session.parts[PIANO]).toMatchObject({ sound: 1, knobs: [0.9, 0.5, 0.5, 0.5] });
+    expect(session.isChanged).toBe(false);
+  });
+});
+
+describe('playing with fingers', () => {
+  it('slides on the piano only with a finger that began there', async () => {
+    const { deck, session } = await begin();
+    session.hitPad('finger', 2);
+    deck.play.mockClear();
+    session.slide('finger', 60);
+    session.slide('nobody', 60);
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a pad that is not there', async () => {
+    const { deck, session } = await begin();
+    session.hitPad('finger', 17);
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('the pages', () => {
+  it('say what the button of the shape does next', async () => {
+    const { session } = await begin();
+    const next = () => {
+      session.nextShaping();
+      return [session.turning, session.message];
+    };
+    expect([next(), next(), next()]).toEqual([
+      ['shape', 'Press again: let it move'],
+      ['move', 'Now turn up How much'],
+      ['sound', 'Play something!'],
+    ]);
+  });
+
+  it('shows a song that was opened on Main, with its own sounds', async () => {
+    const { deck, session } = await begin();
+    session.choose({ list: 'ready', at: 0 });
+    await session.show('beat');
+    await session.show('songs');
+    expect(session.selected).toBe(1);
+    await session.open('song-1766000000');
+    expect(session.side).toBe('pads');
+    expect(deck.padsMakeBeat).toHaveBeenLastCalledWith(false);
+    expect(session.nameFor(PIANO)).toBe('Classic synth');
+  });
+
+  it('has a song that was just saved in the list', async () => {
+    const { session } = await begin();
+    await session.commands.save();
+    expect(session.tape.saved).toEqual(['song-1766000000']);
+  });
+
+  it('goes slower, but not slower than the song can', async () => {
+    const { deck, session } = await begin();
+    await session.commands.slower();
+    expect(session.tape.song.tempo).toBe(95);
+    deck.tell('song', { ...session.tape.song, tempo: 62 });
+    await session.commands.slower();
+    expect(session.tape.song.tempo).toBe(60);
+  });
+});
+
+describe('the lights', () => {
+  it('go out after a moment, but the name of a note can be read for longer', async () => {
+    const { deck, session } = await begin();
+    const { lights } = session;
+    deck.tell('loop', [1, 33]);
+    await vi.advanceTimersByTimeAsync(119);
+    expect(lights.isLit(1, 33)).toBe(true);
+    expect(lights.isLit(1, 34)).toBe(false);
+    expect(lights.isLit(2, 33)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lights.isLit(1, 33)).toBe(false);
+    await vi.advanceTimersByTimeAsync(479);
+    expect(lights.looped(1)).toEqual([33]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(lights.looped(1)).toEqual([]);
+  });
+
+  it('name every note once, from low to high', async () => {
+    const { deck, session } = await begin();
+    [64, 60, 64].forEach((note) => {
+      deck.tell('loop', [0, note]);
+      deck.tell('live', { kind: 'noteOn', part: 0, note, velocity: 1 });
+    });
+    expect(session.lights.looped(0)).toEqual([60, 64]);
+    expect(session.lights.held(0)).toEqual([60, 64]);
+    deck.tell('live', { kind: 'noteOff', part: 0, note: 64 });
+    expect(session.lights.held(0)).toEqual([60]);
+  });
+});
+
+describe('the tape', () => {
+  it('records into a song that plays without starting it again', async () => {
+    const { deck, session } = await begin();
+    await session.commands.play();
+    await session.commands.record();
+    expect(deck.run.mock.calls).toEqual([[false]]);
+    expect(session.tape.recording).toBe(true);
+  });
+
+  it('shows the step only while it plays', async () => {
+    const { deck, session } = await begin();
+    deck.tell('step', 3);
+    expect(session.tape.step).toBeNull();
+    await session.commands.play();
+    deck.tell('step', 3);
+    expect(session.tape.step).toBe(3);
+    await session.commands.play();
+    expect(session.tape.step).toBeNull();
+  });
+
+  it('finishes the keys before the microphone opens', async () => {
+    const { deck, session } = await begin();
+    await session.commands.record();
+    await session.commands.microphone();
+    expect(deck.record).toHaveBeenLastCalledWith(false);
+    expect(session.tape.recording).toBe(false);
+    expect(session.tape.listening).toBe(true);
+  });
+
+  it('closes the microphone for a song that is opened', async () => {
+    const { deck, session } = await begin();
+    await session.commands.microphone();
+    await session.open('song-1766000000');
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    expect(session.tape.listening).toBe(false);
+  });
+
+  it('opens the microphone after all when it is wanted again in time', async () => {
+    const { deck, session } = await begin();
+    let opened: (done: null) => void = () => undefined;
+    deck.microphone.mockReturnValueOnce(
+      new Promise((resolve) => {
+        opened = resolve;
+      }),
+    );
+    session.commands.microphone();
+    session.commands.microphone();
+    expect(session.tape.listening).toBe(false);
+    session.commands.microphone();
+    opened(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deck.microphone.mock.calls).toEqual([[true]]);
+    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(session.tape.listening).toBe(true);
+  });
+});
+
+describe('the pad for the beat', () => {
+  it('is picked with the first knob only, and stays between the ends', async () => {
+    const { deck, session } = await begin();
+    await session.show('beat');
+    const turn = (knob: number, by: number) => {
+      deck.tell('control', { kind: 'turn', knob, by });
+    };
+    turn(0, -1);
+    turn(1, 3);
+    expect(session.selected).toBe(1);
+    expect(deck.play).not.toHaveBeenCalled();
+    turn(0, 99);
+    expect(session.selected).toBe(16);
+  });
+});
+
+describe('the pads while the beat opens and closes', () => {
+  it('keeps the piano in the list after its last step was taken away', async () => {
+    const { deck, session } = await begin();
+    const { song } = session.tape;
+    const steps = song.steps.with(PIANO, song.steps[PIANO]?.with(0, 52) ?? []);
+    deck.tell('song', { ...song, steps });
+    await session.show('beat');
+    session.turnTo(0, 0);
+    expect(session.selected).toBe(PIANO);
+    await session.toggleStep(0);
+    expect(session.dials[0]?.text).toBe('Piano');
+    deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
+    expect(session.selected).toBe(1);
+    expect(session.dials[0]?.choices.map(({ name }) => name)).not.toContain('Piano');
+  });
+
+  it('stays with its pad while other pads and the piano play', async () => {
+    const { deck, session } = await begin();
+    deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
+    await session.show('beat');
+    deck.tell('live', { kind: 'noteOn', part: 5, note: 37, velocity: 1 });
+    deck.tell('key', 60);
+    expect(session.selected).toBe(3);
+  });
+
+  it('ignores a hit of a real pad that comes just after the beat was closed', async () => {
+    const { deck, session } = await begin();
+    await session.show('beat');
+    deck.tell('control', { kind: 'pad', pad: 5 });
+    expect(deck.edit).toHaveBeenCalledTimes(1);
+    session.commands.back();
+    deck.tell('control', { kind: 'pad', pad: 5 });
+    expect(deck.edit).toHaveBeenCalledTimes(1);
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+});
