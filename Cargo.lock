@@ -698,6 +698,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-synths"
+version = "0.1.0"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "proptest",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
