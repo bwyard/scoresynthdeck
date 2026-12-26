@@ -16,6 +16,8 @@ type Key = (u8, u8);
 struct Recording {
     /// Made by the first note, so that recording nothing adds nothing.
     layer: Option<usize>,
+    /// Something else was changed since the last note, so the next one can be undone by itself.
+    interrupted: bool,
     /// The notes that are held, by part and note.
     held: BTreeMap<Key, Note>,
     /// Where the hand on the theremin was, since it came.
@@ -84,6 +86,15 @@ fn with_layer(song: &Song, layer: usize, change: impl Fn(Layer) -> Layer) -> Son
     }
 }
 
+impl Recording {
+    fn interrupted(self) -> Self {
+        Self {
+            interrupted: true,
+            ..self
+        }
+    }
+}
+
 impl Recorder {
     pub fn parts(&self) -> &[Part; PARTS] {
         &self.parts
@@ -115,16 +126,14 @@ impl Recorder {
             change,
             Change::Tempo { .. } | Change::Effect { .. } | Change::Easy { .. }
         );
-        let before = if is_kept {
-            self.before
-        } else {
-            remembered(self.before, &self.song)
-        };
+        if is_kept {
+            return Self { song, ..self };
+        }
         Self {
             song,
-            before,
+            before: remembered(self.before, &self.song),
             parts: self.parts,
-            recording: self.recording,
+            recording: self.recording.map(Recording::interrupted),
         }
         .without_lost_layer()
     }
@@ -166,6 +175,7 @@ impl Recorder {
                 ..Song::clone(&self.song)
             }),
             before: remembered(self.before, &self.song),
+            recording: self.recording.map(Recording::interrupted),
             ..self
         }
     }
@@ -184,6 +194,7 @@ impl Recorder {
         Self {
             song,
             before: before.to_vec(),
+            recording: self.recording.map(Recording::interrupted),
             ..self
         }
         .without_lost_layer()
@@ -300,7 +311,7 @@ impl Recorder {
             return self;
         };
         let layer = recording.layer.unwrap_or(self.song.layers.len());
-        let before = if recording.layer.is_some() {
+        let before = if recording.layer.is_some() && !recording.interrupted {
             self.before
         } else {
             remembered(self.before, &self.song)
@@ -311,6 +322,7 @@ impl Recorder {
             before,
             recording: Some(Recording {
                 layer: Some(layer),
+                interrupted: false,
                 ..recording
             }),
         }
@@ -495,6 +507,52 @@ mod tests {
         let recorder = played(cleared, &[(20, on(60)), (50, off(60))]);
         assert_eq!(times(&recorder), [[(20, 30)]]);
         assert_eq!(times(&recorder.undone().undone()), [[(0, 10)]]);
+    }
+
+    #[test]
+    fn a_change_while_recording_is_undone_apart_from_the_notes_around_it() {
+        let take = Take {
+            id: 5,
+            ticks: 100,
+            sample_rate: 8_000,
+            sound: vec![0.5].into(),
+        };
+        let first = || recording(&[(0, on(60)), (10, off(60))]);
+        let step = Change::Step {
+            part: 1,
+            step: 0,
+            note: Some(33),
+        };
+        for changed in [first().edited(step), first().with_take(take)] {
+            let song = Arc::clone(changed.song());
+            let later = played(
+                changed,
+                &[(20, on(62)), (50, off(62)), (60, on(64)), (70, off(64))],
+            );
+            assert_eq!(times(&later)[0], [(0, 10), (20, 30), (60, 10)]);
+            let undone = later.undone();
+            assert_eq!(undone.song(), &song);
+            let again = played(undone, &[(80, on(65)), (90, off(65))]).undone();
+            assert_eq!(again.song(), &song);
+            assert_eq!(times(&again.undone()), [[(0, 10)]]);
+        }
+    }
+
+    #[test]
+    fn the_last_two_hundred_changes_can_be_undone() {
+        let many = (0..=MOST_UNDOS).fold(Recorder::default(), |recorder, at| {
+            recorder.edited(Change::Step {
+                part: 0,
+                step: 0,
+                note: Some(if at == 0 { 100 } else { 40 }),
+            })
+        });
+        let oldest = (0..MOST_UNDOS).fold(many, |recorder, _| {
+            assert!(recorder.can_undo());
+            recorder.undone()
+        });
+        assert_eq!(oldest.song().steps[0][0], Some(100));
+        assert!(!oldest.can_undo());
     }
 
     #[test]
