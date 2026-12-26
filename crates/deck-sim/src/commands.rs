@@ -124,13 +124,9 @@ pub fn click(app: State<App>, on: bool) {
 
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
-    let song = app.look(Recorder::to_save);
-    if song.is_empty() {
-        return Err("there is nothing in the song yet".into());
-    }
-    let name = files::name_for_now().map_err(in_words)?;
     let folder = files::folder().map_err(in_words)?;
-    files::save(&folder, &name, song).map_err(in_words)?;
+    let (name, song) = app.save_in(&folder)?;
+    files::save_sound(&folder, &name, song).map_err(in_words)?;
     Ok(name)
 }
 
@@ -141,9 +137,14 @@ pub fn songs() -> Vec<String> {
 
 #[tauri::command]
 pub fn open(app: State<App>, name: String) -> Answer<Everything> {
-    let song = files::folder()
-        .and_then(|folder| files::open(&folder, &name))
-        .map_err(in_words)?;
-    app.open(song);
+    let folder = files::folder().map_err(in_words)?;
+    app.open_in(&folder, &name)?;
     Ok(everything(app))
+}
+
+/// Begins another song, and gives the name of the old one if there was anything in it.
+#[tauri::command]
+pub fn begin(app: State<App>) -> Answer<Option<String>> {
+    let folder = files::folder().map_err(in_words)?;
+    app.begin_in(&folder)
 }

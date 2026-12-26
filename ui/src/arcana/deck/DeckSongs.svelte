@@ -11,7 +11,7 @@
 <div>
   <Songs {session} />
   <section>
-    <Button onclick={session.tape.clear}>New song</Button>
+    <Button onclick={session.tape.begin}>New song</Button>
     <Button onclick={session.commands.save}>Save this song</Button>
   </section>
 </div>
