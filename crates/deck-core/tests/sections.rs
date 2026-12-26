@@ -1,7 +1,8 @@
 //! The parts of a song and their order.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Heard, Order, Place, STEP, SectionName, Song, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Heard, Layer, Note, Order, Part, Place, STEP,
+    SectionName, Song, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -45,7 +46,7 @@ fn two_parts() -> Song {
 fn order(song: &Song) -> Vec<(usize, u8)> {
     song.order
         .iter()
-        .map(|Place { section, times }| (*section, *times))
+        .map(|place| (place.section, place.times))
         .collect()
 }
 
@@ -183,7 +184,11 @@ fn a_song_with_a_place_that_leads_nowhere_is_refused() {
     let song = two_parts();
     assert!(song.is_sound());
     let place = |section, times| Song {
-        order: vec![Place { section, times }],
+        order: vec![Place {
+            id: 0,
+            section,
+            times,
+        }],
         ..song.clone()
     };
     assert!(!place(2, 1).is_sound());
@@ -228,6 +233,129 @@ fn a_part_that_gets_shorter_while_it_plays_ends_with_a_whole_bar() {
     let bar = BAR / STEP;
     let starts: Vec<_> = seen.chunks(bar as usize).map(|bar| bar[0] % 16).collect();
     assert!(starts.iter().all(|step| *step == 0), "{starts:?}");
+}
+
+/// Plays the whole song, and changes it once after this many bars. Gives the places and what was hit.
+fn changed_after(song: Song, bars: f32, change: Arrange) -> Vec<Heard> {
+    let next = Arc::new(arranged(song.clone(), &[change]));
+    let song = Arc::new(song);
+    let mut deck = Deck::new(RATE, Arc::clone(&song), Alone::default());
+    let mut orders = vec![
+        Order::Run {
+            count_in: false,
+            whole: true,
+        },
+        Order::Click(false),
+    ];
+    let mut heard = Vec::new();
+    let mut sound = vec![0.0; BLOCK * 20];
+    let piece = sound.len();
+    let change_at = (bars * FRAMES_IN_A_BAR as f32) as usize / piece;
+    for at in 0..6 * FRAMES_IN_A_BAR / piece {
+        if at == change_at {
+            orders.push(Order::Song(Arc::clone(&next)));
+        }
+        deck.fill(&mut sound, 1, || orders.pop(), |what| heard.push(what));
+    }
+    heard.retain(|what| !matches!(what, Heard::Step { .. }));
+    heard
+}
+
+/// A kick, a snare and a hat, each a bar long.
+fn three_parts() -> Song {
+    arranged(two_parts(), &[Arrange::Copy])
+        .changed(Change::Step {
+            part: 3,
+            step: 0,
+            note: None,
+        })
+        .changed(step(5))
+}
+
+#[test]
+fn a_place_that_plays_goes_on_when_the_order_around_it_changes() {
+    let place = |place| Heard::Place { place };
+    let start = [place(0), hit(1), place(1), hit(3)];
+    let after = |rest: &[Heard]| [&start[..], rest].concat();
+    let during_the_second = |change| changed_after(three_parts(), 1.5, change);
+    assert_eq!(
+        during_the_second(Arrange::Remove { place: 0 }),
+        after(&[place(0), place(1), hit(5), Heard::End])
+    );
+    assert_eq!(
+        during_the_second(Arrange::Move { from: 1, to: 2 }),
+        after(&[place(2), Heard::End])
+    );
+    assert_eq!(
+        during_the_second(Arrange::Times { place: 0, times: 9 }),
+        after(&[place(2), hit(5), Heard::End])
+    );
+}
+
+#[test]
+fn the_next_place_goes_on_in_time_when_the_one_that_plays_is_taken_out() {
+    let place = |place| Heard::Place { place };
+    let first = [place(0), hit(1)];
+    let out = |place| Arrange::Remove { place };
+    assert_eq!(
+        changed_after(three_parts(), 0.5, out(0)),
+        [&first[..], &[place(0), place(1), hit(5), Heard::End]].concat()
+    );
+    let last = changed_after(three_parts(), 2.5, out(2));
+    assert_eq!(last.last(), Some(&Heard::End));
+    let only_one_left = changed_after(two_parts(), 1.5, out(1));
+    assert_eq!(only_one_left.last(), Some(&Heard::End));
+}
+
+/// How loud it still is after the song, or during the count-in of the next one.
+#[test]
+fn a_long_note_ends_with_the_song_and_when_it_begins_again() {
+    let mut song = two_parts();
+    let organ = Part {
+        sound: 1,
+        ..song.parts[0]
+    };
+    song.layers = vec![Layer {
+        notes: vec![Note {
+            at: BAR - STEP,
+            length: 8 * BAR,
+            part: 0,
+            note: 60,
+            velocity: 1.0,
+            voice: organ,
+        }],
+        ..Layer::default()
+    }];
+    let song = Arc::new(song);
+    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    let mut deck = Deck::new(RATE, Arc::clone(&song), Alone::default());
+    let mut orders = vec![
+        Order::Run {
+            count_in: false,
+            whole: true,
+        },
+        Order::Click(false),
+    ];
+    let bar = |deck: &mut Deck<_>, orders: &mut Vec<Order>, bars: f32| {
+        let mut sound = vec![0.0; (bars * FRAMES_IN_A_BAR as f32) as usize];
+        deck.fill(&mut sound, 1, || orders.pop(), |_| {});
+        loudest(&sound)
+    };
+    assert!(bar(&mut deck, &mut orders, 2.0) > 0.05);
+    bar(&mut deck, &mut orders, 1.0);
+    assert!(bar(&mut deck, &mut orders, 0.5) < 0.001);
+    orders.push(Order::Run {
+        count_in: false,
+        whole: false,
+    });
+    assert!(bar(&mut deck, &mut orders, 1.2) > 0.05);
+    orders.push(Order::Run {
+        count_in: true,
+        whole: false,
+    });
+    // Between two clicks.
+    bar(&mut deck, &mut orders, 0.6);
+    assert!(bar(&mut deck, &mut orders, 0.1) < 0.001);
 }
 
 fn any_change() -> impl Strategy<Value = Arrange> {

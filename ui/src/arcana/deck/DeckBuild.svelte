@@ -80,9 +80,9 @@
     </p>
   {/if}
   <section>
-    <Button onclick={arranging.copy}>Copy this part and go on</Button>
+    <Button disabled={!arranging.canCopy} onclick={arranging.copy}>Copy this part and go on</Button>
     {#if isArranged}
-      <Button onclick={arranging.again}>Play it again later</Button>
+      <Button disabled={!arranging.canRepeat} onclick={arranging.again}>Play it again later</Button>
       <Button disabled={order.length === 1} onclick={arranging.remove}>Take it out</Button>
     {/if}
   </section>

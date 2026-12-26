@@ -110,9 +110,17 @@ impl Player {
         }
     }
 
-    pub fn set_song(&mut self, song: Arc<Song>) {
-        self.song = song;
+    /// Goes on with a song that was changed. Says where the whole song is in its order now, when that is
+    /// another place. When the place that played is gone, the next one goes on in time from its start.
+    pub fn set_song(&mut self, song: Arc<Song>) -> Option<usize> {
+        let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
+        let (now, spot) = self.now.zip(self.spot)?;
+        let (place, is_same) = self.song.place_from(&old, spot.place);
+        let bar = (now as i64).div_euclid(BAR) * BAR;
+        let began = if is_same { spot.began } else { bar };
+        self.spot = Some(Spot { place, began });
+        (place != spot.place || !is_same).then_some(place)
     }
 
     pub fn set_parts(&mut self, song: &Song) {
@@ -125,9 +133,9 @@ impl Player {
 
     /// Begins, with the whole song or with only the part that is open.
     pub fn run(&mut self, count_in: bool, is_whole: bool) {
+        self.stop();
         self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
-        self.seam.is_cut = true;
     }
 
     pub fn stop(&mut self) {
@@ -199,7 +207,8 @@ impl Player {
             self.spot = Some(Spot { place, began: tick });
             heard(Heard::Place { place });
         } else {
-            self.now = None;
+            // A long note does not sound on after the end.
+            self.stop();
             heard(Heard::End);
         }
     }

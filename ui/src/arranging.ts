@@ -1,4 +1,5 @@
 import { listKnobs } from './dials';
+import { createTurns } from './turns';
 import type { Tape } from './tape.svelte';
 import type { Arrange } from './types/Arrange';
 import type { Place } from './types/Place';
@@ -20,11 +21,13 @@ const NO_NAME = 'No name';
 /** What the open part can be called. */
 export const NAME_CHOICES = [NO_NAME, ...ALL_NAMES].map((name) => ({ name }));
 export const MOST_TIMES = 16;
+const MOST_PARTS = 16;
+const MOST_PLACES = 64;
 const TIMES = Array.from({ length: MOST_TIMES }, (_, at) => String(at + 1));
 
 /** One loop is a song with one place in it. */
 export const orderOf = ({ order }: Song): readonly Place[] =>
-  order.length ? order : [{ section: 0, times: 1 }];
+  order.length ? order : [{ id: 0, section: 0, times: 1 }];
 
 export const titleOf = (song: Song, section: number) => song.sections[section]?.title ?? '';
 
@@ -49,8 +52,9 @@ type Around = {
 /** Puts the parts of a song in order, on the screen or with the knobs. */
 export const createArranging = ({ tape, chosen, choose }: Around) => {
   const order = () => orderOf(tape.song);
+  const inTurn = createTurns();
   const at = () => placeAt(tape.song, chosen());
-  const now = () => order()[at()] ?? { section: 0, times: 1 };
+  const now = () => order()[at()] ?? { id: 0, section: 0, times: 1 };
   /** Does it, and goes on at `next` when it was done. */
   const change = async (how: Arrange, next = at()) => {
     if (await tape.arrange(how)) choose(next);
@@ -78,8 +82,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     get dials() {
       return knobs.dials;
     },
-    turnBy: knobs.turnBy,
-    turnTo: knobs.turnTo,
+    turnBy: (knob: number, clicks: number) => inTurn(() => knobs.turnBy(knob, clicks)),
+    turnTo: (knob: number, value: number) => inTurn(() => knobs.turnTo(knob, value)),
     /** Where in the order somebody works now. */
     get at() {
       return at();
@@ -92,12 +96,19 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
       const name = tape.song.sections[tape.song.open]?.name;
       return name ? ALL_NAMES.indexOf(name) + 1 : 0;
     },
-    setName: (choice: number) => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null }),
-    pick,
-    moveBy: (by: number) => moveTo(at() + by),
-    timesBy: (by: number) => setTimes(now().times + by),
-    copy: () => change({ kind: 'copy' }, order().length),
-    again: () => change({ kind: 'again', section: now().section }, order().length),
-    remove: () => change({ kind: 'remove', place: at() }, Math.max(at() - 1, 0)),
+    get canCopy() {
+      return tape.song.sections.length < MOST_PARTS && order().length < MOST_PLACES;
+    },
+    get canRepeat() {
+      return order().length < MOST_PLACES;
+    },
+    setName: (choice: number) =>
+      inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
+    pick: (place: number) => inTurn(() => pick(place)),
+    moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
+    timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
+    copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
+    again: () => inTurn(() => change({ kind: 'again', section: now().section }, order().length)),
+    remove: () => inTurn(() => change({ kind: 'remove', place: at() }, Math.max(at() - 1, 0))),
   };
 };

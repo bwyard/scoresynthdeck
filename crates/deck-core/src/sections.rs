@@ -3,7 +3,7 @@
 
 use crate::easy::NOTES;
 use crate::line::{Line, Point};
-use crate::song::{BAR, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
+use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::synth::PARTS;
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -38,10 +38,19 @@ pub struct Section {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
 pub struct Place {
+    /// Stays with it when the order changes, so that it is known again while it plays.
+    pub id: u32,
     pub section: usize,
     /// How often it is played here.
     pub times: u8,
 }
+
+/// What a song without an order plays: its only part, once.
+const ONLY: Place = Place {
+    id: 0,
+    section: 0,
+    times: 1,
+};
 
 /// Changes the parts of a song, or their order.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -172,6 +181,18 @@ impl Section {
     }
 }
 
+/// The order with this part once more, last.
+fn with_section(mut order: Vec<Place>, section: usize) -> Vec<Place> {
+    let is_free = |id: &u32| order.iter().all(|place| place.id != *id);
+    let id = (0..=MOST_PLACES as u32).find(is_free).unwrap_or_default();
+    order.push(Place {
+        id,
+        section,
+        times: 1,
+    });
+    order
+}
+
 /// The order without the parts that are gone. The others move up.
 fn without_section(order: Vec<Place>, gone: usize) -> Vec<Place> {
     order
@@ -244,15 +265,41 @@ impl Song {
 
     /// What is played at this place of the whole song. A song without an order is its only part, once.
     pub(crate) fn place(&self, at: usize) -> Option<Place> {
-        let only = Place {
-            section: 0,
-            times: 1,
-        };
         let is_only = at == 0 && self.order.is_empty();
         self.order
             .get(at)
             .copied()
-            .or_else(|| is_only.then_some(only))
+            .or_else(|| is_only.then_some(ONLY))
+    }
+
+    /// Where this place of an older order is now. When it is gone, where the next one is that is not.
+    pub(crate) fn place_from(&self, old: &Self, at: usize) -> (usize, bool) {
+        let known = |place: Place| self.order.iter().position(|now| now.id == place.id);
+        let mut found = (at..).map_while(|at| Some((at, known(old.place(at)?))));
+        let first = found.find_map(|(from, now)| Some((now?, from == at)));
+        // Behind the last one, unless there is only one loop left.
+        first.unwrap_or((self.order.len(), false))
+    }
+
+    /// How many minutes the whole song takes. One loop is played a number of times.
+    pub fn minutes(&self, times: u16) -> f64 {
+        let ticks = if self.is_arranged() {
+            self.whole_length()
+        } else {
+            self.length() * i64::from(times)
+        };
+        ticks as f64 / BEAT as f64 / f64::from(self.tempo)
+    }
+
+    /// Whether as many parts are there, and the same one is open.
+    pub fn has_parts_of(&self, other: &Self) -> bool {
+        let parts = |song: &Self| (song.open(), song.after.len());
+        parts(self) == parts(other)
+    }
+
+    /// Whether both have the same parts in the same order. What is in the parts can be different.
+    pub fn is_arranged_as(&self, other: &Self) -> bool {
+        self.has_parts_of(other) && self.name == other.name && self.order == other.order
     }
 
     /// How long a place takes, in ticks.
@@ -277,6 +324,10 @@ impl Song {
                 .order
                 .iter()
                 .all(|place| place.section < sections && (1..=MOST_TIMES).contains(&place.times))
+            && (1..).zip(&self.order).all(|(next, place)| {
+                let mut others = self.order.iter().skip(next);
+                others.all(|other| other.id != place.id)
+            })
             && self.rounds().all(Round::is_sound)
     }
 
@@ -327,6 +378,8 @@ impl Song {
             && self.after.is_empty()
             && matches!(order.as_slice(), [Place { times: 1, .. }]);
         Self {
+            // Nobody sees the name of the only part, and an older version does not know it.
+            name: if is_one { None } else { self.name },
             order: if is_one { Vec::new() } else { order },
             ..self
         }
@@ -341,10 +394,6 @@ impl Song {
             Arrange::Open { section } if section < sections => self.opened_at(section),
             Arrange::Name { name } => Self { name, ..self },
             Arrange::Copy if sections < MOST_SECTIONS && order.len() < MOST_PLACES => {
-                order.push(Place {
-                    section: sections,
-                    times: 1,
-                });
                 let copy = Section {
                     name: None,
                     bars: self.bars,
@@ -353,11 +402,11 @@ impl Song {
                 };
                 let (rest, mut all) = self.taken_apart();
                 all.push(copy);
-                rest.put_together(all, sections).in_order(order)
+                rest.put_together(all, sections)
+                    .in_order(with_section(order, sections))
             }
             Arrange::Again { section } if section < sections && order.len() < MOST_PLACES => {
-                order.push(Place { section, times: 1 });
-                self.in_order(order)
+                self.in_order(with_section(order, section))
             }
             Arrange::Move { from, to } if from < order.len() && to < order.len() => {
                 let place = order.remove(from);

@@ -86,22 +86,19 @@ export type Listed = {
 export const listKnobs = (lists: () => readonly Listed[]) => {
   const sliderFor = ({ name, choices, at }: Listed, knob: number) =>
     listSlider({ name, knob }, choices, at);
-  const goTo = (knob: number, next: (slider: Slider) => number) => {
+  const goTo = async (knob: number, next: (slider: Slider) => number) => {
     const list = lists()[knob];
     if (!list) return;
     const at = inRange(next(sliderFor(list, knob)), 0, list.choices.length - 1);
-    if (at !== list.at) list.choose(at);
+    if (at !== list.at) await list.choose(at);
   };
   return {
     get dials() {
       return lists().map(sliderFor);
     },
-    turnBy: (knob: number, clicks: number) => {
-      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks);
-    },
-    turnTo: (knob: number, value: number) => {
-      goTo(knob, ({ choices }) => chosenAt(choices, value));
-    },
+    turnBy: (knob: number, clicks: number) =>
+      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks),
+    turnTo: (knob: number, value: number) => goTo(knob, ({ choices }) => chosenAt(choices, value)),
   };
 };
 
