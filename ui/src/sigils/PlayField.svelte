@@ -12,7 +12,8 @@
   let finger: number | undefined;
   const percent = (part: number) => `${String(part * 100)}%`;
 
-  const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+  type Pointer = PointerEvent & { currentTarget: HTMLElement };
+  const move = (event: Pointer) => {
     if (event.pointerId !== finger) return;
     const { right, down } = placeIn(event);
     hand = { right, up: 1 - down };
@@ -23,6 +24,10 @@
     finger = undefined;
     hand = undefined;
     session.theremin(undefined);
+  };
+  /** Another finger may have taken over by then. */
+  const lift = (event: Pointer) => {
+    if (event.pointerId === finger) letGo();
   };
   onDestroy(letGo);
 </script>
@@ -36,9 +41,9 @@
     move(event);
   }}
   onpointermove={move}
-  onpointerup={letGo}
-  onpointercancel={letGo}
-  onlostpointercapture={letGo}
+  onpointerup={lift}
+  onpointercancel={lift}
+  onlostpointercapture={lift}
 >
   {#each MARKS.slice(0, -1) as note (note)}
     <span class="mark" style:left={percent(placeOfNote(note))}>{noteName(note)}</span>

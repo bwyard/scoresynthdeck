@@ -28,6 +28,7 @@ const open = async () => {
         pointerId: 1,
         pointerType: 'mouse',
         pressure: 0.5,
+        button: 0,
         buttons: 1,
         offsetX: x,
         offsetY: y,
@@ -92,8 +93,8 @@ describe('drawing for the theremin', () => {
     expect(deck.edit).toHaveBeenLastCalledWith(range);
     await user.click(screen.getByRole('button', { name: 'Erase' }));
     deck.edit.mockClear();
-    await at('pointerdown', 100, 10, { pointerType: 'pen', buttons: 32 });
-    await at('pointerup', 200, 10, { pointerType: 'pen', buttons: 0 });
+    await at('pointerdown', 100, 10, { pointerType: 'pen', button: 5, buttons: 32 });
+    await at('pointerup', 200, 10, { pointerType: 'pen', button: 5, buttons: 0 });
     expect(deck.edit).toHaveBeenCalledOnce();
     expect(deck.draw).not.toHaveBeenCalled();
     expect(deck.play).not.toHaveBeenCalled();
@@ -229,6 +230,15 @@ describe('drawing for the theremin', () => {
     await at('pointermove', 200, 100);
     await at('pointerup', 200, 100);
     expect(deck.draw.mock.lastCall?.[0].map((point) => point.at)).toEqual([LOOP / 4, LOOP / 2]);
+  });
+
+  it('does not draw with the right button of a mouse', async () => {
+    const { deck, at } = await open();
+    await at('pointerdown', 0, 50, { button: 2, buttons: 2 });
+    await at('pointermove', 200, 50, { button: -1, buttons: 2 });
+    await at('pointerup', 200, 50, { button: 2, buttons: 0 });
+    expect(deck.play).not.toHaveBeenCalled();
+    expect(deck.draw).not.toHaveBeenCalled();
   });
 
   it('pulls a line to the notes only when asked', async () => {
