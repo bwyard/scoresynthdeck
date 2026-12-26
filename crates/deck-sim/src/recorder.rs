@@ -1,5 +1,6 @@
 use deck_core::{
-    Change, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Take, changed, first_parts,
+    Arrange, Change, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Take, changed,
+    first_parts,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -122,6 +123,10 @@ impl Recorder {
     }
 
     pub fn edited(self, change: Change) -> Self {
+        // What is recorded belongs to the part that is open, so that one stays open.
+        if matches!(change, Change::Arrange { .. }) && self.recording.is_some() {
+            return self;
+        }
         if let Change::Erase { .. } | Change::ClearLines = change {
             let next = Song::clone(&self.song).changed(change);
             return self.redrawn(next);
@@ -129,7 +134,12 @@ impl Recorder {
         let song = Arc::new(Song::clone(&self.song).changed(change));
         let is_kept = matches!(
             change,
-            Change::Tempo { .. } | Change::Effect { .. } | Change::Easy { .. }
+            Change::Tempo { .. }
+                | Change::Effect { .. }
+                | Change::Easy { .. }
+                | Change::Arrange {
+                    how: Arrange::Open { .. }
+                }
         );
         if is_kept {
             return Self { song, ..self };
@@ -529,6 +539,33 @@ mod tests {
         assert!(notes.iter().all(|note| note.voice.sound == 5));
         assert_eq!(recorder.to_save().parts[0].sound, 9);
         assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn undo_goes_back_to_the_part_that_was_changed_and_opening_one_is_no_change() {
+        let arrange = |how| Change::Arrange { how };
+        let bars = |recorder: &Recorder| (recorder.song().open(), recorder.song().bars);
+        let both = Recorder::default()
+            .edited(arrange(Arrange::Copy))
+            .edited(Change::Bars { bars: 4 })
+            .edited(arrange(Arrange::Open { section: 0 }));
+        assert_eq!(bars(&both), (0, 2));
+        let undone = both.undone();
+        assert_eq!(bars(&undone), (1, 2));
+        let one = undone.undone();
+        assert!(!one.song().is_arranged() && !one.can_undo());
+    }
+
+    #[test]
+    fn the_part_that_is_recorded_into_stays_open() {
+        let both = Recorder::default().edited(Change::Arrange { how: Arrange::Copy });
+        let recorder = played(both.started(), &[(0, on(60))])
+            .edited(Change::Arrange {
+                how: Arrange::Open { section: 0 },
+            })
+            .finished(Some(100));
+        assert_eq!(recorder.song().open(), 1);
+        assert_eq!(times(&recorder), [[(0, 100)]]);
     }
 
     #[test]

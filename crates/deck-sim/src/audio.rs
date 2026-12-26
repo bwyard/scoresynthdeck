@@ -233,7 +233,10 @@ mod tests {
         assert_eq!(wires.position(), None);
         assert!(wires.moments.is_empty());
 
-        wires.order(Order::Run { count_in: false });
+        wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
         speakers.fill(&mut output, &wires, (now, LATE));
         let position = wires.position().unwrap();
         assert!(position > 0);

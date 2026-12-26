@@ -101,7 +101,10 @@ mod tests {
                     velocity: 0.8,
                 })
             }))
-            .chain([Order::Run { count_in: false }])
+            .chain([Order::Run {
+                count_in: false,
+                whole: false,
+            }])
             .collect();
         let mut deck = Deck::new(RATE, Arc::new(song), helper);
         let mut sound = vec![0.0; RATE as usize * 4];

@@ -1,0 +1,388 @@
+//! The parts of a song, such as its verse and its chorus, and the order they are played in. On the
+//! screen they are called parts. In the code a `Part` is already what a pad plays.
+
+use crate::easy::NOTES;
+use crate::line::{Line, Point};
+use crate::song::{BAR, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
+use crate::synth::PARTS;
+use crate::take::Take;
+use serde::{Deserialize, Serialize};
+
+const MOST_SECTIONS: usize = 16;
+const MOST_PLACES: usize = 64;
+const MOST_TIMES: u8 = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+pub enum SectionName {
+    Intro,
+    Verse,
+    Chorus,
+    Bridge,
+    Solo,
+    Break,
+    End,
+}
+
+/// A part of the song that is not open now.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Section {
+    #[serde(default)]
+    pub name: Option<SectionName>,
+    pub bars: u8,
+    pub steps: Vec<[Option<u8>; STEPS]>,
+    pub layers: Vec<Layer>,
+}
+
+/// One place in the order of the song.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+pub struct Place {
+    pub section: usize,
+    /// How often it is played here.
+    pub times: u8,
+}
+
+/// Changes the parts of a song, or their order.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Arrange {
+    /// Goes on in another part. It changes nothing that is heard in the whole song.
+    Open {
+        section: usize,
+    },
+    /// Goes on in a copy of the open part, which is played last.
+    Copy,
+    /// Names the open part.
+    Name {
+        name: Option<SectionName>,
+    },
+    /// Plays a part once more, last.
+    Again {
+        section: usize,
+    },
+    Move {
+        from: usize,
+        to: usize,
+    },
+    Times {
+        place: usize,
+        times: u8,
+    },
+    /// Takes a place out of the order. A part that is played nowhere any more goes away.
+    Remove {
+        place: usize,
+    },
+}
+
+/// What goes round: the beat and the layers of one part of the song.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Round<'a> {
+    bars: u8,
+    steps: &'a [[Option<u8>; STEPS]],
+    layers: &'a [Layer],
+}
+
+const STEP_VELOCITY: f32 = 0.8;
+pub(crate) const STEP_LENGTH: i64 = STEP * 9 / 10;
+
+impl<'a> Round<'a> {
+    /// Ticks.
+    pub fn length(self) -> i64 {
+        i64::from(self.bars.max(1)) * BAR
+    }
+
+    fn heard(self) -> impl DoubleEndedIterator<Item = &'a Layer> {
+        self.layers.iter().filter(|layer| !layer.muted)
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.layers.is_empty() && self.steps.iter().flatten().all(Option::is_none)
+    }
+
+    /// Where the hand is on the theremin. The last layer with a line at this moment counts.
+    pub fn hand_at(self, tick: f64) -> Option<Point> {
+        self.heard()
+            .rev()
+            .flat_map(|layer| layer.lines.iter().rev())
+            .find_map(|line| line.at(tick))
+    }
+
+    /// The notes that begin at this tick of the loop.
+    pub fn due(self, tick: i64) -> impl Iterator<Item = Due> {
+        let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
+        let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
+            Some(Due {
+                part,
+                note: (*steps.get(step?)?)?,
+                velocity: STEP_VELOCITY,
+                own: None,
+                length: STEP_LENGTH,
+            })
+        });
+        let played = self
+            .heard()
+            .flat_map(|layer| &layer.notes)
+            .filter(move |note| note.at == tick)
+            .map(|note| Due {
+                part: note.part,
+                note: note.note,
+                velocity: note.velocity,
+                own: Some(note.voice),
+                length: note.length,
+            });
+        steps.chain(played)
+    }
+
+    /// Adds what the microphone recorded, from this moment on.
+    pub fn add_takes(self, now: f64, ticks_per_frame: f64, mix: &mut [f32]) {
+        let length = self.length() as f64;
+        for take in self.heard().filter_map(|layer| layer.take.as_ref()) {
+            for (frame, x) in mix.iter_mut().enumerate() {
+                let tick = now + frame as f64 * ticks_per_frame;
+                if tick >= 0.0 {
+                    *x += take.at(tick % length);
+                }
+            }
+        }
+    }
+
+    fn is_sound(self) -> bool {
+        let mut steps = self.steps.iter().flatten().flatten();
+        let mut layers = self.layers.iter();
+        (1..=MAX_BARS).contains(&self.bars)
+            && self.steps.len() == PARTS
+            && steps.all(|note| *note < NOTES)
+            && layers.all(|layer| {
+                layer.notes.iter().all(Note::is_sound)
+                    && layer.take.iter().all(Take::is_sound)
+                    && layer.lines.iter().all(Line::is_sound)
+            })
+    }
+}
+
+impl Section {
+    fn round(&self) -> Round<'_> {
+        Round {
+            bars: self.bars,
+            steps: &self.steps,
+            layers: &self.layers,
+        }
+    }
+}
+
+/// The order without the parts that are gone. The others move up.
+fn without_section(order: Vec<Place>, gone: usize) -> Vec<Place> {
+    order
+        .into_iter()
+        .filter(|place| place.section != gone)
+        .map(|place| Place {
+            section: place.section - usize::from(place.section > gone),
+            ..place
+        })
+        .collect()
+}
+
+impl Song {
+    /// Which of its parts is open.
+    pub fn open(&self) -> usize {
+        self.before.len()
+    }
+
+    pub(crate) fn open_round(&self) -> Round<'_> {
+        Round {
+            bars: self.bars,
+            steps: &self.steps,
+            layers: &self.layers,
+        }
+    }
+
+    pub(crate) fn round(&self, section: usize) -> Option<Round<'_>> {
+        match section.checked_sub(self.open()) {
+            None => self.before.get(section).map(Section::round),
+            Some(0) => Some(self.open_round()),
+            Some(after) => self.after.get(after - 1).map(Section::round),
+        }
+    }
+
+    pub(crate) fn rounds(&self) -> impl Iterator<Item = Round<'_>> {
+        let before = self.before.iter().map(Section::round);
+        let after = self.after.iter().map(Section::round);
+        before.chain([self.open_round()]).chain(after)
+    }
+
+    /// The name and the number of bars of every part.
+    pub fn sections(&self) -> impl Iterator<Item = (Option<SectionName>, u8)> {
+        let shown = |section: &Section| (section.name, section.bars);
+        let before = self.before.iter().map(shown);
+        let after = self.after.iter().map(shown);
+        before.chain([(self.name, self.bars)]).chain(after)
+    }
+
+    /// The layers of all parts.
+    pub fn all_layers(&self) -> impl Iterator<Item = &Layer> {
+        self.rounds().flat_map(|round| round.layers)
+    }
+
+    /// The song with every layer of all parts changed.
+    #[must_use]
+    pub fn with_all_layers(self, change: impl Fn(Layer) -> Layer) -> Self {
+        let open = self.open();
+        let (rest, sections) = self.taken_apart();
+        let changed = sections.into_iter().map(|section| Section {
+            layers: section.layers.into_iter().map(&change).collect(),
+            ..section
+        });
+        rest.put_together(changed.collect(), open)
+    }
+
+    /// Whether it is more than one loop that goes round.
+    pub fn is_arranged(&self) -> bool {
+        !self.order.is_empty()
+    }
+
+    /// What is played at this place of the whole song. A song without an order is its only part, once.
+    pub(crate) fn place(&self, at: usize) -> Option<Place> {
+        let only = Place {
+            section: 0,
+            times: 1,
+        };
+        let is_only = at == 0 && self.order.is_empty();
+        self.order
+            .get(at)
+            .copied()
+            .or_else(|| is_only.then_some(only))
+    }
+
+    /// How long a place takes, in ticks.
+    pub(crate) fn span(&self, place: Place) -> i64 {
+        self.round(place.section).map_or(0, Round::length) * i64::from(place.times)
+    }
+
+    /// The whole song in ticks.
+    pub(crate) fn whole_length(&self) -> i64 {
+        (0..)
+            .map_while(|at| self.place(at))
+            .map(|place| self.span(place))
+            .sum()
+    }
+
+    pub(crate) fn has_sound_sections(&self) -> bool {
+        let sections = self.before.len() + 1 + self.after.len();
+        sections <= MOST_SECTIONS
+            && self.order.len() <= MOST_PLACES
+            && (sections == 1 || self.is_arranged())
+            && self
+                .order
+                .iter()
+                .all(|place| place.section < sections && (1..=MOST_TIMES).contains(&place.times))
+            && self.rounds().all(Round::is_sound)
+    }
+
+    /// All parts in a row, and the song without them.
+    fn taken_apart(mut self) -> (Self, Vec<Section>) {
+        let open = Section {
+            name: self.name,
+            bars: self.bars,
+            steps: std::mem::take(&mut self.steps),
+            layers: std::mem::take(&mut self.layers),
+        };
+        let mut sections = std::mem::take(&mut self.before);
+        sections.push(open);
+        sections.append(&mut self.after);
+        (self, sections)
+    }
+
+    /// The song with these parts, of which one is open.
+    fn put_together(self, mut before: Vec<Section>, open: usize) -> Self {
+        let last = before.len().saturating_sub(1);
+        let mut after = before.split_off(open.min(last)).into_iter();
+        let Some(now) = after.next() else {
+            return self;
+        };
+        Self {
+            name: now.name,
+            bars: now.bars,
+            steps: now.steps,
+            layers: now.layers,
+            before,
+            after: after.collect(),
+            ..self
+        }
+    }
+
+    fn opened_at(self, section: usize) -> Self {
+        let (rest, sections) = self.taken_apart();
+        rest.put_together(sections, section)
+    }
+
+    fn order_now(&self) -> Vec<Place> {
+        (0..).map_while(|at| self.place(at)).collect()
+    }
+
+    /// A song that is only one part, once, has no order.
+    fn in_order(self, order: Vec<Place>) -> Self {
+        let is_one = self.before.is_empty()
+            && self.after.is_empty()
+            && matches!(order.as_slice(), [Place { times: 1, .. }]);
+        Self {
+            order: if is_one { Vec::new() } else { order },
+            ..self
+        }
+    }
+
+    /// The song after its parts or their order were changed. What can't be done changes nothing.
+    #[must_use]
+    pub(crate) fn arranged(self, change: Arrange) -> Self {
+        let sections = self.before.len() + 1 + self.after.len();
+        let mut order = self.order_now();
+        match change {
+            Arrange::Open { section } if section < sections => self.opened_at(section),
+            Arrange::Name { name } => Self { name, ..self },
+            Arrange::Copy if sections < MOST_SECTIONS && order.len() < MOST_PLACES => {
+                order.push(Place {
+                    section: sections,
+                    times: 1,
+                });
+                let copy = Section {
+                    name: None,
+                    bars: self.bars,
+                    steps: self.steps.clone(),
+                    layers: self.layers.clone(),
+                };
+                let (rest, mut all) = self.taken_apart();
+                all.push(copy);
+                rest.put_together(all, sections).in_order(order)
+            }
+            Arrange::Again { section } if section < sections && order.len() < MOST_PLACES => {
+                order.push(Place { section, times: 1 });
+                self.in_order(order)
+            }
+            Arrange::Move { from, to } if from < order.len() && to < order.len() => {
+                let place = order.remove(from);
+                order.insert(to, place);
+                self.in_order(order)
+            }
+            Arrange::Times { place, times } => {
+                if let Some(place) = order.get_mut(place) {
+                    place.times = times.clamp(1, MOST_TIMES);
+                }
+                self.in_order(order)
+            }
+            Arrange::Remove { place } if place < order.len() && order.len() > 1 => {
+                let gone = order.remove(place).section;
+                if order.iter().any(|place| place.section == gone) {
+                    return self.in_order(order);
+                }
+                let open = self.open();
+                let next = open - usize::from(open > gone);
+                let (rest, mut all) = self.taken_apart();
+                all.remove(gone);
+                rest.put_together(all, next)
+                    .in_order(without_section(order, gone))
+            }
+            _ => self,
+        }
+    }
+}

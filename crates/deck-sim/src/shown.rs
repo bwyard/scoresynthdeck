@@ -2,8 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS,
-    Shape, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Place, Preset, SOUNDS,
+    STEPS, SectionName, Shape, Song, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -96,6 +96,11 @@ pub struct ShownSong {
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     layers: Vec<ShownLayer>,
+    /// All parts of the song. The steps and layers are those of the one that is open.
+    sections: Vec<ShownSection>,
+    open: usize,
+    /// How the whole song goes. Empty while it is only one loop.
+    order: Vec<Place>,
     effects: Effects,
     easy: Easy,
     can_undo: bool,
@@ -109,6 +114,43 @@ struct ShownLayer {
     sounds: BTreeSet<&'static str>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Section")]
+struct ShownSection {
+    name: Option<SectionName>,
+    /// What it is called on the screen. No two are the same.
+    title: String,
+    bars: u8,
+}
+
+/// A part without a name has its number. The second one with the same name says so.
+fn shown_sections(song: &Song) -> Vec<ShownSection> {
+    let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
+    let title = |at: usize, name: Option<SectionName>| {
+        let Some(name) = name else {
+            return format!("Part {}", at + 1);
+        };
+        let same = names
+            .iter()
+            .take(at)
+            .filter(|it| **it == Some(name))
+            .count();
+        if same == 0 {
+            format!("{name:?}")
+        } else {
+            format!("{name:?} {}", same + 1)
+        }
+    };
+    song.sections()
+        .enumerate()
+        .map(|(at, (name, bars))| ShownSection {
+            name,
+            title: title(at, name),
+            bars,
+        })
+        .collect()
 }
 
 impl From<&Layer> for ShownLayer {
@@ -135,6 +177,9 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             layers: song.layers.iter().map(ShownLayer::from).collect(),
+            sections: shown_sections(song),
+            open: song.open(),
+            order: song.order.clone(),
             effects: song.effects,
             easy: song.easy,
             can_undo: recorder.can_undo(),
@@ -210,7 +255,7 @@ impl From<Control> for Touched {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::Event;
+    use deck_core::{Arrange, Change, Event};
     use serde_json::{Value, json, to_value};
 
     fn recorded(sounds: &[u8]) -> Recorder {
@@ -245,6 +290,23 @@ mod tests {
         );
         assert_eq!(song["canUndo"], json!(true));
         Ok(())
+    }
+
+    #[test]
+    fn every_part_has_a_title_of_its_own() {
+        let arrange = |recorder: Recorder, how| recorder.edited(Change::Arrange { how });
+        let name = Some(SectionName::Verse);
+        let song = [
+            Arrange::Name { name },
+            Arrange::Copy,
+            Arrange::Copy,
+            Arrange::Name { name },
+        ];
+        let recorder = song.into_iter().fold(Recorder::default(), arrange);
+        let shown = ShownSong::from(&recorder);
+        let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
+        assert_eq!(titles, ["Verse", "Part 2", "Verse 2"]);
+        assert_eq!((shown.open, shown.order.len()), (2, 3));
     }
 
     #[test]

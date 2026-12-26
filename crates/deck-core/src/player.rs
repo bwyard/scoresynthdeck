@@ -1,6 +1,7 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
 use crate::movement::Clock;
+use crate::sections::Round;
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::synth::{BLOCK, Event, Press, Synth};
 use crate::theremin::Theremin;
@@ -48,7 +49,15 @@ impl Seam {
     }
 }
 
-/// Plays a song round and round, with voices of its own.
+/// Where it is in the whole song.
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    place: usize,
+    /// The tick at which this place began.
+    began: i64,
+}
+
+/// Plays the open part of a song round and round, or the whole song once, with voices of its own.
 #[derive(Debug)]
 pub(crate) struct Player {
     synth: Synth,
@@ -57,6 +66,8 @@ pub(crate) struct Player {
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
+    /// Nothing while the open part goes round.
+    spot: Option<Spot>,
     /// The tick from which nothing begins any more. A file has one.
     end: i64,
     blocks_per_minute: f64,
@@ -70,6 +81,7 @@ impl Player {
             theremin: Theremin::new(sample_rate),
             song,
             now: None,
+            spot: None,
             end: i64::MAX,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
             seam: Seam::default(),
@@ -111,7 +123,9 @@ impl Player {
         self.synth.apply(event);
     }
 
-    pub fn run(&mut self, count_in: bool) {
+    /// Begins, with the whole song or with only the part that is open.
+    pub fn run(&mut self, count_in: bool, is_whole: bool) {
+        self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
         self.seam.is_cut = true;
     }
@@ -135,7 +149,9 @@ impl Player {
         let mut takes = [0.0; BLOCK];
         if let Some(now) = now {
             let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
-            self.song.add_takes(now, ticks_per_frame, &mut takes);
+            if let Some((round, began)) = self.round() {
+                round.add_takes(now - began as f64, ticks_per_frame, &mut takes);
+            }
         }
         self.seam.close(&mut takes);
         self.follow_the_lines(now);
@@ -146,12 +162,45 @@ impl Player {
     }
 
     fn follow_the_lines(&mut self, now: Option<f64>) {
-        let hand = now
-            .filter(|now| *now >= 0.0)
-            .and_then(|now| self.song.hand_at(now % self.song.length() as f64));
+        let hand = now.zip(self.round()).and_then(|(now, (round, began))| {
+            let passed = now - began as f64;
+            (passed >= 0.0).then(|| round.hand_at(passed % round.length() as f64))?
+        });
         match hand {
             Some(hand) => self.theremin.follow(hand.pitch, hand.volume),
             None => self.theremin.let_go(),
+        }
+    }
+
+    /// What goes round now, and the tick at which it began.
+    fn round(&self) -> Option<(Round<'_>, i64)> {
+        round_at(&self.song, self.spot)
+    }
+
+    /// Goes on to the next place of the whole song when this one is over. After the last one it stops.
+    fn walk(&mut self, tick: i64, heard: &mut impl FnMut(Heard)) {
+        let Some(spot) = self.spot else {
+            return;
+        };
+        if tick == 0 {
+            heard(Heard::Place { place: 0 });
+        }
+        let end = self
+            .song
+            .place(spot.place)
+            .map_or(spot.began, |place| spot.began + self.song.span(place));
+        // A part that was made shorter still ends with a whole bar.
+        if tick < end || (tick - spot.began) % BAR != 0 {
+            return;
+        }
+        let place = spot.place + 1;
+        self.seam.is_cut = true;
+        if self.song.place(place).is_some() {
+            self.spot = Some(Spot { place, began: tick });
+            heard(Heard::Place { place });
+        } else {
+            self.now = None;
+            heard(Heard::End);
         }
     }
 
@@ -170,6 +219,8 @@ impl Player {
         let ticks = now.ceil() as i64..self.end.min(next.ceil() as i64);
         self.now = Some(next);
         for tick in ticks.clone() {
+            self.walk(tick, heard);
+            self.now?;
             self.begin(tick, ticks_per_block, heard);
         }
         ticks.filter_map(beat_at).next_back()
@@ -177,10 +228,13 @@ impl Player {
 
     /// Starts every note that begins at this tick. Nothing does while it counts in.
     fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
+        let Some((round, began)) = round_at(&self.song, self.spot) else {
+            return;
+        };
         let in_loop = if tick < 0 {
             tick
         } else {
-            tick % self.song.length()
+            (tick - began) % round.length()
         };
         if in_loop % STEP == 0 {
             heard(Heard::Step {
@@ -190,7 +244,7 @@ impl Player {
         if tick < 0 {
             return;
         }
-        for due in self.song.due(in_loop) {
+        for due in round.due(in_loop) {
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
@@ -212,18 +266,31 @@ impl Player {
     }
 }
 
+fn round_at(song: &Song, spot: Option<Spot>) -> Option<(Round<'_>, i64)> {
+    match spot {
+        Some(Spot { place, began }) => Some((song.round(song.place(place)?.section)?, began)),
+        None => Some((song.open_round(), 0)),
+    }
+}
+
 fn beat_at(tick: i64) -> Option<Beat> {
     let is_beat = tick.rem_euclid(BEAT) == 0;
     let is_first = tick.rem_euclid(BAR) == 0;
     is_beat.then_some(if is_first { Beat::First } else { Beat::Other })
 }
 
-/// The sound of a song played a number of times, with everything ringing out at the end.
+/// The sound of the whole song, or of a single loop a number of times, with everything ringing out at
+/// the end.
 pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
     let mut rack = Rack::new(sample_rate);
     let wanted = player.effects();
-    let end = song.length() * i64::from(times);
+    let is_whole = song.is_arranged();
+    let end = if is_whole {
+        song.whole_length()
+    } else {
+        song.length() * i64::from(times)
+    };
     let mut sound = Vec::new();
     let mut block = |player: &mut Player, rack: &mut Rack| {
         let mut mix = [0.0; BLOCK];
@@ -231,7 +298,7 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
         sound.extend(mix.map(|x| finish(rack.after(x, 0.0, &wanted))));
     };
     player.end = end;
-    player.run(false);
+    player.run(false, is_whole);
     // To the nearest block, so that the file goes round in time.
     let last = end as f64 - player.ticks_per_block() / 2.0;
     let mut loops = 0;
@@ -314,7 +381,7 @@ mod tests {
         let mut player = player(120.0);
         assert_eq!(player.clock().beat, None);
         assert_eq!(player.position(), None);
-        player.run(true);
+        player.run(true, false);
         is_at(&player, -4.0);
         assert_eq!(player.position(), Some(-BAR));
         pass(&mut player, BLOCKS_IN_A_BEAT);
@@ -329,7 +396,7 @@ mod tests {
     #[test]
     fn another_tempo_changes_the_speed_and_not_the_place() {
         let mut player = player(120.0);
-        player.run(false);
+        player.run(false, false);
         pass(&mut player, BLOCKS_IN_A_BEAT);
         player.set_song(Arc::new(Song {
             tempo: 60.0,
@@ -348,7 +415,7 @@ mod tests {
     fn the_first_beat_of_every_bar_is_another_one() {
         use Beat::{First, Other};
         let mut player = player(120.0);
-        player.run(true);
+        player.run(true, false);
         let beats = pass(&mut player, BLOCKS_IN_A_BEAT * 12 - 1);
         assert_eq!(beats, [First, Other, Other, Other].repeat(3));
     }

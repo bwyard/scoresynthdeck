@@ -121,8 +121,8 @@ pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
 }
 
 #[tauri::command]
-pub fn run(app: State<App>, count_in: bool) {
-    app.wires.order(Order::Run { count_in });
+pub fn run(app: State<App>, count_in: bool, whole: bool) {
+    app.wires.order(Order::Run { count_in, whole });
 }
 
 #[tauri::command]

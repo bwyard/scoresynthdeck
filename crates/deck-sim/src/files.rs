@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// How often the loop is played in the sound file.
+/// How often a loop is played in the sound file. A song with parts is played once.
 const TIMES: u16 = 4;
 const WAV: hound::WavSpec = hound::WavSpec {
     channels: 1,
@@ -20,7 +20,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
+/// A song of only one loop, which the versions before the parts can open too.
+const ONE_LOOP: u32 = 1;
 
 /// The song is saved by hand and by itself, maybe at the same moment.
 static WRITING_TAKES: Mutex<()> = Mutex::new(());
@@ -82,7 +84,7 @@ fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -
     let new = folder.join(format!("{name}.new"));
     let mut file = File::create(&new)?;
     let head = Head {
-        format: FORMAT,
+        format: if song.is_arranged() { FORMAT } else { ONE_LOOP },
         saved_as: saved_as.map(str::to_owned),
     };
     file.write_all(serde_json::to_string(&Page { head, song })?.as_bytes())?;
@@ -93,7 +95,7 @@ fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -
 /// Writes what the microphone heard, unless that was done before. A recording never changes.
 fn write_takes(folder: &Path, song: &Song) -> Result<()> {
     let _alone = WRITING_TAKES.lock().unwrap_or_else(PoisonError::into_inner);
-    let takes = song.layers.iter().filter_map(|layer| layer.take.as_ref());
+    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
     for take in takes.filter(|take| !take.sound.is_empty()) {
         let file = take_file(folder, take);
         if file.exists() {
@@ -146,14 +148,10 @@ fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
-    let layers = song.layers.into_iter().map(|layer| Layer {
+    let song = song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| with_sound(folder, &take)),
         ..layer
     });
-    let song = Song {
-        layers: layers.collect(),
-        ..song
-    };
     Ok((song, saved_as.filter(|name| is_song(name))))
 }
 
@@ -222,7 +220,8 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Change, Chord, Easy, Effects, Movement, Note, Pace, Part, Scale, Shape, Strum,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Movement, Note, Pace, Part, Scale,
+        SectionName, Shape, Strum,
     };
 
     fn beat() -> Song {
@@ -322,7 +321,7 @@ mod tests {
     }
 
     fn heard(song: &Song) -> Vec<f32> {
-        let takes = song.layers.iter().filter_map(|layer| layer.take.as_ref());
+        let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
         takes.flat_map(|take| take.sound.to_vec()).collect()
     }
 
@@ -334,6 +333,39 @@ mod tests {
         keep(place.path(), &sung(), None)?;
         assert_eq!(heard(&kept(place.path())?.0), [0.25, -0.5]);
         assert_eq!(names(place.path()), ["song-1"]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_is_saved_with_all_its_parts_and_what_was_sung_in_them() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let arrange = |how| Change::Arrange { how };
+        let name = Some(SectionName::Chorus);
+        let song = sung()
+            .changed(arrange(Arrange::Copy))
+            .changed(arrange(Arrange::Name { name }))
+            .changed(Change::Bars { bars: 4 })
+            .changed(arrange(Arrange::Times { place: 0, times: 3 }))
+            .changed(arrange(Arrange::Open { section: 0 }));
+        save(place.path(), "song-1", &song)?;
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, song);
+        assert_eq!(heard(&opened), [0.25, -0.5, 0.25, -0.5]);
+        Ok(())
+    }
+
+    #[test]
+    fn only_a_song_with_parts_needs_a_newer_version() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let format = |song: &Song| -> Result<bool> {
+            save(place.path(), "song-1", song)?;
+            let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+            Ok(text.contains("\"format\":2"))
+        };
+        assert!(!format(&beat())?);
+        assert!(format(
+            &beat().changed(Change::Arrange { how: Arrange::Copy })
+        )?);
         Ok(())
     }
 
@@ -404,6 +436,7 @@ mod tests {
             }],
             effects: Effects::default(),
             easy: Easy::default(),
+            ..Song::default()
         };
         assert_eq!(song, wanted);
         Ok(())
@@ -620,7 +653,7 @@ mod tests {
         let file = place.path().join("song-1.json");
         save(place.path(), "song-1", &beat())?;
         let text = std::fs::read_to_string(&file)?;
-        let newer = text.replace("\"format\":1", "\"format\":2");
+        let newer = text.replace("\"format\":1", "\"format\":3");
         assert_ne!(text, newer);
         std::fs::write(&file, &newer)?;
         let problem = open(place.path(), "song-1").err().map(|e| e.to_string());

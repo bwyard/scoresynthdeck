@@ -1,6 +1,7 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
+use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -13,8 +14,6 @@ pub const BEAT: i64 = STEP * 4;
 pub const BAR: i64 = BEAT * 4;
 
 pub(crate) const MAX_BARS: u8 = 8;
-const STEP_VELOCITY: f32 = 0.8;
-const STEP_LENGTH: i64 = STEP * 9 / 10;
 const TEMPOS: (f32, f32) = (40.0, 240.0);
 
 /// A note that was played into a layer. It keeps its sound, so later layers can use another one.
@@ -29,7 +28,7 @@ pub struct Note {
 }
 
 impl Note {
-    fn is_sound(&self) -> bool {
+    pub(crate) fn is_sound(&self) -> bool {
         self.length > 0
             && self.at >= 0
             && self.note < NOTES
@@ -95,7 +94,8 @@ impl Layer {
     }
 }
 
-/// A loop: a pattern of steps for every part, with played layers on top.
+/// A loop: a pattern of steps for every part, with played layers on top. A longer song has more of
+/// them, and this one is open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Song {
     /// Beats per minute.
@@ -111,6 +111,17 @@ pub struct Song {
     /// How the piano keys are played. Songs from before there was help with that have none.
     #[serde(default)]
     pub easy: Easy,
+    /// The name of the part that is open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<SectionName>,
+    /// The parts in front of the open one, and those behind it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Section>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<Section>,
+    /// How the whole song goes. Empty while it is only one loop.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<Place>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -148,6 +159,11 @@ pub enum Change {
     Easy {
         easy: Easy,
     },
+    /// Changes the parts of the song, or their order.
+    Arrange {
+        how: Arrange,
+    },
+    /// Takes away everything that is played, in all parts.
     Clear,
 }
 
@@ -161,18 +177,22 @@ impl Default for Song {
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
+            name: None,
+            before: Vec::new(),
+            after: Vec::new(),
+            order: Vec::new(),
         }
     }
 }
 
 impl Song {
-    /// Ticks.
+    /// Of the open part, in ticks.
     pub fn length(&self) -> i64 {
-        i64::from(self.bars.max(1)) * BAR
+        self.open_round().length()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.layers.is_empty() && self.steps.iter().flatten().all(Option::is_none)
+        self.rounds().all(Round::is_empty)
     }
 
     pub(crate) fn first(&self) -> [Part; PARTS] {
@@ -215,9 +235,16 @@ impl Song {
                 });
             }
             Change::Easy { easy } => self.easy = easy.kept(),
+            Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
-                self.layers.clear();
-                self.steps = vec![[None; STEPS]; PARTS];
+                return Self {
+                    tempo: self.tempo,
+                    bars: self.bars,
+                    parts: self.parts,
+                    effects: self.effects,
+                    easy: self.easy,
+                    ..Self::default()
+                };
             }
         }
         self
@@ -253,79 +280,21 @@ impl Song {
         })
     }
 
-    /// Where the hand is on the theremin. The last layer with a line at this moment counts.
-    pub(crate) fn hand_at(&self, tick: f64) -> Option<Point> {
-        let heard = self.layers.iter().rev().filter(|layer| !layer.muted);
-        heard
-            .flat_map(|layer| layer.lines.iter().rev())
-            .find_map(|line| line.at(tick))
-    }
-
-    /// The notes that begin at this tick of the loop.
-    pub(crate) fn due(&self, tick: i64) -> impl Iterator<Item = Due> {
-        let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
-        let steps = (0_u8..).zip(&self.steps).filter_map(move |(part, steps)| {
-            Some(Due {
-                part,
-                note: (*steps.get(step?)?)?,
-                velocity: STEP_VELOCITY,
-                own: None,
-                length: STEP_LENGTH,
-            })
-        });
-        let played = self
-            .layers
-            .iter()
-            .filter(|layer| !layer.muted)
-            .flat_map(|layer| &layer.notes)
-            .filter(move |note| note.at == tick)
-            .map(|note| Due {
-                part: note.part,
-                note: note.note,
-                velocity: note.velocity,
-                own: Some(note.voice),
-                length: note.length,
-            });
-        steps.chain(played)
-    }
-
-    /// Adds what the microphone recorded, from this moment on.
-    pub(crate) fn add_takes(&self, now: f64, ticks_per_frame: f64, mix: &mut [f32]) {
-        let length = self.length() as f64;
-        let heard = self.layers.iter().filter(|layer| !layer.muted);
-        for take in heard.filter_map(|layer| layer.take.as_ref()) {
-            for (frame, x) in mix.iter_mut().enumerate() {
-                let tick = now + frame as f64 * ticks_per_frame;
-                if tick >= 0.0 {
-                    *x += take.at(tick % length);
-                }
-            }
-        }
-    }
-
     /// Whether a song from a file can be played.
     pub fn is_sound(&self) -> bool {
-        let mut steps = self.steps.iter().flatten().flatten();
-        let mut notes = self.layers.iter().flat_map(|layer| &layer.notes);
-        let mut takes = self.layers.iter().filter_map(|layer| layer.take.as_ref());
-        let mut lines = self.layers.iter().flat_map(|layer| &layer.lines);
         (TEMPOS.0..=TEMPOS.1).contains(&self.tempo)
-            && (1..=MAX_BARS).contains(&self.bars)
             && self.parts.len() == PARTS
-            && self.steps.len() == PARTS
             && self.effects.is_sound()
             && self.parts.iter().all(Part::is_sound)
-            && steps.all(|note| *note < NOTES)
-            && notes.all(Note::is_sound)
-            && takes.all(Take::is_sound)
-            && lines.all(Line::is_sound)
             && self.easy.is_sound()
+            && self.has_sound_sections()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sections::STEP_LENGTH;
 
     fn note(at: i64, note: u8) -> Note {
         Note {
@@ -339,7 +308,8 @@ mod tests {
     }
 
     fn due(song: &Song, tick: i64) -> Vec<(u8, u8, i64)> {
-        song.due(tick)
+        song.open_round()
+            .due(tick)
             .map(|due| (due.part, due.note, due.length))
             .collect()
     }
@@ -354,7 +324,9 @@ mod tests {
     }
 
     fn pitch_at(song: &Song, tick: i64) -> Option<f32> {
-        song.hand_at(tick as f64).map(|hand| hand.pitch)
+        song.open_round()
+            .hand_at(tick as f64)
+            .map(|hand| hand.pitch)
     }
 
     #[test]

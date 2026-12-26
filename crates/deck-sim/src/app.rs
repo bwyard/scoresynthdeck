@@ -450,6 +450,8 @@ impl App {
                 Heard::Key { note } => window.tell("key", note),
                 Heard::Loop { part, note } => window.tell("loop", (part, note)),
                 Heard::Step { step } => window.tell("step", step),
+                Heard::Place { place } => window.tell("place", place),
+                Heard::End => window.tell("end", ()),
             }
         }
         while let Some(control) = self.wires.controls.pop() {

@@ -33,8 +33,10 @@ pub enum Order {
     Song(Arc<Song>),
     /// Another song, with its own sounds.
     Open(Arc<Song>),
+    /// Plays the open part round and round, or the whole song once.
     Run {
         count_in: bool,
+        whole: bool,
     },
     Stop,
     Click(bool),
@@ -49,8 +51,12 @@ pub enum Heard {
     Live { at: Option<i64>, event: Event },
     /// Played by the song, with the sound that the part has now. Older sounds are not told.
     Loop { part: u8, note: u8 },
-    /// The song came to a step. Below zero while it counts in.
+    /// The song came to a step of the part that plays. Below zero while it counts in.
     Step { step: i64 },
+    /// The whole song came to this place in its order.
+    Place { place: usize },
+    /// The whole song is over.
+    End,
 }
 
 #[derive(Debug)]
@@ -360,7 +366,7 @@ impl<H: Helper> Deck<H> {
                 player.set_parts(&song);
                 player.set_song(song);
             }
-            Order::Run { count_in } => player.run(count_in),
+            Order::Run { count_in, whole } => player.run(count_in, whole),
             Order::Stop => player.stop(),
             Order::Click(on) => click.on = on,
         }
@@ -473,7 +479,13 @@ mod tests {
     #[test]
     fn the_click_is_heard_only_when_it_is_on_or_counts_in() {
         let run = |on, count_in| {
-            let orders = [Order::Click(on), Order::Run { count_in }];
+            let orders = [
+                Order::Click(on),
+                Order::Run {
+                    count_in,
+                    whole: false,
+                },
+            ];
             played(&mut deck(), orders, RATE as usize)
         };
         assert!(loudest(&run(true, false)) > 0.1);
@@ -490,7 +502,14 @@ mod tests {
         let mut deck = deck();
         assert_eq!(deck.position(), None);
         // A second at 100 beats per minute.
-        played(&mut deck, [Order::Run { count_in: false }], RATE as usize);
+        played(
+            &mut deck,
+            [Order::Run {
+                count_in: false,
+                whole: false,
+            }],
+            RATE as usize,
+        );
         assert!(deck.position().is_some_and(|at| (at - 1_600).abs() <= 1));
         played(&mut deck, [Order::Stop], 1);
         assert_eq!(deck.position(), None);
@@ -507,7 +526,12 @@ mod tests {
 
     #[test]
     fn every_channel_gets_the_same_sound_however_it_is_asked_for() {
-        let run = || [Order::Run { count_in: false }];
+        let run = || {
+            [Order::Run {
+                count_in: false,
+                whole: false,
+            }]
+        };
         let whole = played(&mut deck(), run(), 4_800);
         assert!(loudest(&whole) > 0.1);
         for (channels, frames) in [(1, 7), (2, 100), (3, 1_600)] {
