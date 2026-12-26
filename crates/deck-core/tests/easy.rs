@@ -151,14 +151,14 @@ fn organ() -> Order {
     let sound = SOUNDS.iter().position(|sound| sound.name == "Organ");
     Order::Play(Event::Sound {
         part: KEYS,
-        sound: sound.unwrap() as u8,
+        sound: sound.unwrap_or_default() as u8,
     })
 }
 
 /// How loud it still is in the last of these seconds.
 fn loudness_after(deck: &mut Deck<Alone>, seconds: usize) -> f32 {
     let (sound, _) = listen(deck, vec![], RATE as usize * seconds);
-    loudest(&sound[RATE as usize * (seconds - 1)..])
+    loudest(sound.split_at(RATE as usize * (seconds - 1)).1)
 }
 
 #[test]
