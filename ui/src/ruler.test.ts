@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App.svelte';
-import { CARD, createRuler } from './ruler.svelte';
+import { CARD, createRuler, SCALES } from './ruler.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
 
@@ -25,12 +25,29 @@ describe('the ruler', () => {
     createRuler(store, () => small).keep(4.5);
     expect(createRuler(store, () => small).scale).toBe(4.5);
     expect(createRuler(store, () => large).scale).toBeUndefined();
+    expect(createRuler(store, () => ({ ...small, height: 800 })).scale).toBeUndefined();
   });
 
-  it.each(['', 'wide', '0', '-3', '900', 'NaN'])('forgets what can not be right: "%s"', (text) => {
-    const store = { getItem: () => text, setItem: () => undefined };
-    expect(createRuler(store, () => small).scale).toBeUndefined();
+  it.each([SCALES.least, SCALES.most])('takes the ends of the slider: %d', (scale) => {
+    const store = createStore();
+    createRuler(store, () => small).keep(scale);
+    expect(createRuler(store, () => small).scale).toBe(scale);
   });
+
+  it('knows the size until the window closes when nothing can be stored', () => {
+    const ruler = createRuler({ getItem: () => null, setItem: () => undefined }, () => small);
+    expect(ruler.scale).toBeUndefined();
+    ruler.keep(4.5);
+    expect(ruler.scale).toBe(4.5);
+  });
+
+  it.each(['', 'wide', '-3', '1.99', '14.01', 'NaN'])(
+    'forgets what can not be right: "%s"',
+    (text) => {
+      const store = { getItem: () => text, setItem: () => undefined };
+      expect(createRuler(store, () => small).scale).toBeUndefined();
+    },
+  );
 });
 
 describe('the real deck in three sizes', () => {

@@ -16,7 +16,6 @@ const open = async () => {
   const field = screen.getByRole('button', { name: 'Play the theremin here' });
   Object.assign(field, {
     setPointerCapture: () => undefined,
-    getBoundingClientRect: () => ({ width: 300 }),
   });
   Object.defineProperties(field, { offsetWidth: { value: 300 }, offsetHeight: { value: 100 } });
   const at = (type: 'pointerdown' | 'pointermove', x: number, y: number) =>
@@ -56,6 +55,7 @@ describe('the theremin', () => {
 
   it('stays within its three octaves', () => {
     expect(thereminFor({ right: 2, up: -1 })).toEqual({ kind: 'theremin', pitch: 84, volume: 0 });
+    expect(thereminFor({ right: -1, up: 2 })).toEqual({ kind: 'theremin', pitch: 48, volume: 1 });
   });
 });
 
@@ -72,7 +72,11 @@ it.each([
   Object.defineProperties(field, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
   field.getBoundingClientRect = () => new DOMRect(0, 0, width, 0);
   const { right, down } = placeIn({ currentTarget: field, offsetX: 80, offsetY: 20 });
+  field.style.zoom = '0.5';
+  const both = placeIn({ currentTarget: field, offsetX: 40, offsetY: 10 });
   outer.remove();
   expect(right).toBeCloseTo(0.5);
   expect(down).toBeCloseTo(0.25);
+  expect(both.right).toBeCloseTo(0.5);
+  expect(both.down).toBeCloseTo(0.25);
 });

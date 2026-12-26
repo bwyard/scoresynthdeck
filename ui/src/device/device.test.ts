@@ -59,11 +59,27 @@ describe('the check', () => {
   it('finds two things in one place, but lets them touch', () => {
     expect(collide(SCREEN, moved)).toBe(false);
     expect(collisions([SCREEN, { ...moved, x: moved.x - 1 }])).toEqual([['Screen', 'Other']]);
+    expect(collide(SCREEN, { ...SCREEN, y: SCREEN.y + SCREEN.height })).toBe(false);
     expect(collide(SCREEN, { ...SCREEN, z: SCREEN.depth })).toBe(false);
   });
 
   it('finds what sticks out of the case', () => {
-    expect(stickingOut([SCREEN, { ...moved, x: CASE.width - 10 }])).toEqual(['Other']);
+    const { wall, width, height } = CASE;
+    const inside = {
+      ...SCREEN,
+      x: wall,
+      y: wall,
+      width: width - 2 * wall,
+      height: height - 2 * wall,
+    };
+    expect(stickingOut([inside])).toEqual([]);
+    const out = [
+      { ...inside, name: 'Left', x: wall - 0.1 },
+      { ...inside, name: 'Top', y: wall - 0.1 },
+      { ...inside, name: 'Right', width: inside.width + 0.1 },
+      { ...inside, name: 'Bottom', height: inside.height + 0.1 },
+    ];
+    expect(stickingOut(out)).toEqual(['Left', 'Top', 'Right', 'Bottom']);
   });
 
   it('knows what makes the case thick', () => {
