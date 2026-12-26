@@ -206,7 +206,7 @@ impl Song {
             }
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Erase { from, to } => {
-                return self.with_lines(|layer| layer.without(&(from..=to)));
+                return self.with_lines(|layer| layer.without(&(from.min(to)..=from.max(to))));
             }
             Change::ClearLines => {
                 return self.with_lines(|layer| Layer {
@@ -342,6 +342,141 @@ mod tests {
         song.due(tick)
             .map(|due| (due.part, due.note, due.length))
             .collect()
+    }
+
+    fn line(from: i64, to: i64, pitch: f32) -> Line {
+        let point = |at| Point {
+            at,
+            pitch,
+            volume: 0.5,
+        };
+        Line::drawn(&[point(from), point(to)], BAR).unwrap()
+    }
+
+    fn pitch_at(song: &Song, tick: i64) -> Option<f32> {
+        song.hand_at(tick as f64).map(|hand| hand.pitch)
+    }
+
+    #[test]
+    fn where_two_lines_meet_the_last_one_that_is_on_counts() {
+        let layers = [line(0, 2 * BEAT, 60.0), line(BEAT, 3 * BEAT, 72.0)];
+        let song = Song {
+            layers: layers.map(|line| Layer::default().with_line(line)).to_vec(),
+            ..Song::default()
+        };
+        let heard = |song: &Song| [0, 1, 2, 3].map(|beat| pitch_at(song, beat * BEAT + STEP));
+        assert_eq!(heard(&song), [Some(60.0), Some(72.0), Some(72.0), None]);
+        let muted = song.changed(Change::Mute {
+            layer: 1,
+            muted: true,
+        });
+        assert_eq!(heard(&muted), [Some(60.0), Some(60.0), None, None]);
+    }
+
+    #[test]
+    fn erasing_and_clearing_lines_keep_the_notes_beside_them() {
+        let song = Song {
+            layers: vec![
+                Layer {
+                    notes: vec![note(0, 60)],
+                    ..Layer::default().with_line(line(0, BEAT, 60.0))
+                },
+                Layer::default().with_line(line(0, BEAT, 72.0)),
+            ],
+            ..Song::default()
+        };
+        for change in [Change::Erase { from: 0, to: BAR }, Change::ClearLines] {
+            let left = song.clone().changed(change);
+            assert_eq!(left.layers.len(), 1);
+            assert_eq!(left.layers[0].notes, [note(0, 60)]);
+            assert_eq!(left.layers[0].lines, []);
+        }
+    }
+
+    #[test]
+    fn a_drawing_never_goes_into_a_layer_with_notes() {
+        let song = Song {
+            layers: vec![
+                Layer::default().with_line(line(0, BEAT, 60.0)),
+                Layer {
+                    notes: vec![note(0, 60)],
+                    ..Layer::default().with_line(line(0, BEAT, 72.0))
+                },
+            ],
+            ..Song::default()
+        };
+        assert_eq!(pitch_at(&song, 0), Some(72.0));
+        let song = song.drawn(line(0, STEP, 64.0).points()).unwrap();
+        assert_eq!(song.layers.len(), 2);
+        assert_eq!(song.layers[0].notes.len(), 1);
+        assert_eq!(pitch_at(&song, 0), Some(64.0));
+        assert_eq!(pitch_at(&song, 2 * STEP), Some(60.0));
+        assert_eq!(song.drawn(&[]), None);
+    }
+
+    #[test]
+    fn a_song_with_something_broken_is_refused() {
+        let with = |layer| Song {
+            layers: vec![Layer::default(), layer],
+            ..Song::default()
+        };
+        let noted = |note| {
+            with(Layer {
+                notes: vec![note],
+                ..Layer::default()
+            })
+        };
+        let first = Song::default;
+        let good = note(0, 60);
+        assert!(first().is_sound() && noted(good).is_sound());
+        let broken_line = Line::unchecked(line(0, BEAT, 60.0).points().iter().rev().copied());
+        let mut steps = first().steps;
+        steps[2][3] = Some(NOTES);
+        let broken = [
+            with(Layer {
+                lines: vec![line(0, BEAT, 60.0), broken_line],
+                ..Layer::default()
+            }),
+            noted(Note { at: -1, ..good }),
+            noted(Note { length: 0, ..good }),
+            noted(Note {
+                note: NOTES,
+                ..good
+            }),
+            noted(Note {
+                part: PARTS as u8,
+                ..good
+            }),
+            noted(Note {
+                velocity: 1.1,
+                ..good
+            }),
+            Song {
+                tempo: f32::NAN,
+                ..first()
+            },
+            Song {
+                tempo: 39.0,
+                ..first()
+            },
+            Song { bars: 0, ..first() },
+            Song {
+                bars: MAX_BARS + 1,
+                ..first()
+            },
+            Song {
+                parts: vec![],
+                ..first()
+            },
+            Song {
+                steps: vec![],
+                ..first()
+            },
+            Song { steps, ..first() },
+        ];
+        for (at, song) in broken.iter().enumerate() {
+            assert!(!song.is_sound(), "number {at}");
+        }
     }
 
     #[test]

@@ -162,6 +162,47 @@ fn erasing_leaves_the_rest_and_clearing_leaves_the_beat() {
 }
 
 #[test]
+fn erasing_backwards_takes_away_the_same() {
+    let song = drawn(&[&[point(0, 60.0), point(BAR, 60.0)]]);
+    let (from, to) = (BEAT, 3 * BEAT);
+    let erased = song.clone().changed(Change::Erase { from, to });
+    let back = song.changed(Change::Erase { from: to, to: from });
+    assert_eq!(back, erased);
+}
+
+#[test]
+fn a_line_played_past_the_end_is_heard_on_both_sides() {
+    let hand = [point(3 * BEAT, 64.0), point(5 * BEAT, 64.0)];
+    let layer = Line::played(&hand, BAR)
+        .into_iter()
+        .fold(Layer::default(), Layer::with_line);
+    let song = Song {
+        layers: vec![layer],
+        ..empty()
+    };
+    let sound = sound(&song, 2);
+    near(note(beat(&sound, 0)), 64.0);
+    assert!(loudest(beat(&sound, 1)) < 1e-3 && loudest(beat(&sound, 2)) < 1e-3);
+    // No gap where the loop begins again.
+    let two_waves = RATE as usize / 150;
+    let quietest = 0.9 * loudest(beat(&sound, 0));
+    let seam = &sound[BAR_FRAMES * 7 / 8..BAR_FRAMES * 9 / 8];
+    assert!(
+        seam.chunks(two_waves)
+            .all(|part| loudest(part) > quietest || part.len() < two_waves)
+    );
+    near(note(seam), 64.0);
+}
+
+#[test]
+fn a_dot_is_heard_and_is_soon_over() {
+    let sound = sound(&drawn(&[&[point(BEAT, 72.0)]]), 1);
+    assert_eq!(loudest(beat(&sound, 0)), 0.0);
+    assert!(loudest(&sound[BAR_FRAMES / 4..BAR_FRAMES * 5 / 16]) > 0.1);
+    assert!(loudest(beat(&sound, 2)) < 1e-3);
+}
+
+#[test]
 fn a_muted_line_is_silent_and_stays_when_others_are_cleared() {
     let song = drawn(&[&[point(0, 60.0), point(BAR, 60.0)]]);
     let muted = song.changed(Change::Mute {
