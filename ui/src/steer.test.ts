@@ -13,6 +13,8 @@ describe('the next place', () => {
 
   it('is straight ahead when it can be', () => {
     expect(nextPlace(box(0, 0), [box(12, 30), box(60, 0)], [1, 0])).toBe(1);
+    expect(nextPlace(box(0, 0), [box(30, 12), box(0, 60)], [0, 1])).toBe(1);
+    expect(nextPlace(box(0, 0), [box(20, 5), box(60, 0)], [1, 0])).toBe(0);
   });
 
   it('is nowhere at the edge', () => {
@@ -44,6 +46,29 @@ describe('steering', () => {
     expect(pressed).not.toHaveBeenCalled();
     steer(screen, 'ok');
     expect(pressed).toHaveBeenCalledOnce();
+  });
+
+  it('leaves out a button that can not be pressed', () => {
+    const screen = screenWith(
+      '<button id="from"></button><button id="off" disabled></button><button id="on"></button>',
+    );
+    ['#from', '#off', '#on'].forEach((id, at) => {
+      putAt(screen.querySelector(id), at * 20);
+    });
+    screen.querySelector<HTMLElement>('#from')?.focus();
+    steer(screen, 'down');
+    expect(document.activeElement?.id).toBe('on');
+  });
+
+  it('turns a slider by its own step, and says so', () => {
+    const screen = screenWith('<input type="range" min="0" max="1" step="0.25" value="0.5">');
+    const slider = screen.querySelector('input');
+    const heard = vi.fn();
+    slider?.addEventListener('input', heard);
+    slider?.focus();
+    steer(screen, 'left');
+    expect(slider?.value).toBe('0.25');
+    expect(heard).toHaveBeenCalledOnce();
   });
 
   it('turns a slider and a list with left and right, up to their ends', () => {

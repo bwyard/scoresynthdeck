@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
 import { chordName } from './chords';
-import { chosenAt, listSlider, middleOf, optionsOf } from './dials';
+import { chosenAt, listSlider, middleOf, optionsOf, slidersOf } from './dials';
 import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
 import { isBlack, movedBy, noteName, pianoKeys } from './notes';
 import { setKnob, turned } from './parts';
 import { further } from './ready';
-import { barsText, placeText, stepInBar } from './song';
+import { barsText, placeText, stepInBar, stepsText } from './song';
+import type { Dial } from './types/Dial';
 
 const pressed = (code: string, held = {}) => ({
   code,
@@ -47,6 +48,26 @@ describe('chords', () => {
     ).toEqual(['C major', 'C major', 'A minor 7', 'C power chord']);
   });
 
+  it.each([
+    ['C major', [0, 4, 7]],
+    ['C minor', [0, 3, 7]],
+    ['C diminished', [0, 3, 6]],
+    ['C augmented', [0, 4, 8]],
+    ['C sus 2', [0, 2, 7]],
+    ['C sus 4', [0, 5, 7]],
+    ['C 7', [0, 4, 7, 10]],
+    ['C major 7', [0, 4, 7, 11]],
+    ['C minor 7', [0, 3, 7, 10]],
+    ['C half-diminished', [0, 3, 6, 10]],
+    ['C diminished 7', [0, 3, 6, 9]],
+    ['C add 9', [0, 4, 7, 14]],
+    ['C major 9', [0, 4, 7, 11, 14]],
+    ['C minor 9', [0, 3, 7, 10, 14]],
+    ['C 9', [0, 4, 7, 10, 14]],
+  ])('can be a %s', (name, above) => {
+    expect(chordName(above.map((far) => 60 + far).toReversed())).toBe(name);
+  });
+
   it('are not made up for one note or notes that make none', () => {
     expect([[], [60], [60, 72], [60, 61, 62]].map(chordName)).toEqual(Array(4).fill(undefined));
   });
@@ -64,6 +85,37 @@ describe('a dial that picks from a list', () => {
   });
 });
 
+describe('the third knob', () => {
+  const dial = (name: string, choices: Dial['choices'] = []): Dial => ({
+    name,
+    ends: ['', ''],
+    choices,
+  });
+  const lists = [
+    { name: 'Vowels', from: 0, words: [] },
+    { name: 'Numbers', from: 0.5, words: ['zero', 'one'] },
+  ];
+  const sound = {
+    name: '',
+    about: '',
+    dials: [dial('Says', lists), dial('Bright'), dial('Vowel')],
+  };
+  const shown = (says: number) =>
+    slidersOf(sound, {
+      sound: 0,
+      knobs: [says, 0.25, 0.75, 0.5],
+      note: 60,
+      volume: 0.5,
+      shape: PLAIN,
+      movement: STILL,
+    }).map(({ name, text }) => `${name}: ${text}`);
+
+  it('picks a word while the first one is at a list of words', () => {
+    expect(shown(0.1)).toEqual(['Says: Vowels', 'Bright: 25', 'Vowel: 75', 'Volume: 50']);
+    expect(shown(0.9)).toEqual(['Says: Numbers', 'Bright: 25', 'Word: one', 'Volume: 50']);
+  });
+});
+
 describe('computer keys', () => {
   it('play keys, pads and commands', () => {
     expect(actionOf(pressed('KeyA'))).toEqual({ kind: 'key', above: 0 });
@@ -74,7 +126,9 @@ describe('computer keys', () => {
   it('do nothing for other keys and for shortcuts of the computer', () => {
     expect(actionOf(pressed('F5'))).toBeUndefined();
     expect(actionOf(pressed('Digit9'))).toBeUndefined();
-    expect(actionOf(pressed('KeyR', { ctrlKey: true }))).toBeUndefined();
+    ['ctrlKey', 'altKey', 'metaKey'].forEach((held) => {
+      expect(actionOf(pressed('KeyR', { [held]: true }))).toBeUndefined();
+    });
   });
 
   it('are printed on the piano, as far as they reach', () => {
@@ -112,16 +166,30 @@ describe('knobs', () => {
 describe('the place in the song', () => {
   it('is said in words', () => {
     expect(placeText(null, 2)).toBe('Stopped');
-    expect([-16, -1].map((step) => placeText(step, 2))).toEqual(['Get ready 1', 'Get ready 4']);
-    expect(placeText(21, 2)).toBe('Bar 2 of 2  Beat 2');
+    expect([-16, -13, -12, -1].map((step) => placeText(step, 2))).toEqual([
+      'Get ready 1',
+      'Get ready 1',
+      'Get ready 2',
+      'Get ready 4',
+    ]);
+    expect([0, 15, 16, 21].map((step) => placeText(step, 2))).toEqual([
+      'Bar 1 of 2  Beat 1',
+      'Bar 1 of 2  Beat 4',
+      'Bar 2 of 2  Beat 1',
+      'Bar 2 of 2  Beat 2',
+    ]);
   });
 
   it('lights no step while it counts in', () => {
-    expect([null, -4, 17].map(stepInBar)).toEqual([null, null, 1]);
+    expect([null, -4, 0, 17].map(stepInBar)).toEqual([null, null, 0, 1]);
   });
 
   it('counts bars properly', () => {
     expect([1, 4].map(barsText)).toEqual(['1 bar', '4 bars']);
+  });
+
+  it('counts the steps of a part, also those with the lowest note', () => {
+    expect([[null], [null, 0], [60, null, 62]].map(stepsText)).toEqual(['', '1 step', '2 steps']);
   });
 });
 
