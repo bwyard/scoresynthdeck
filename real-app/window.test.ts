@@ -48,17 +48,13 @@ describe('the window on a computer', () => {
     await app.press('Pad 1');
     await hearNothing(app);
     await app.pressOnScreen('Beat');
-    // Now the pads are steps, and make no sound themselves.
-    app.ear.forget();
-    await app.press('Pad 1');
-    await app.press('Pad 9');
+    await app.pressOnScreen('Step 1 of pad 1');
+    await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    // The pads are still sounds, and hitting one changes nothing in the beat.
+    await hear(app, () => app.press('Pad 3'));
+    expect(await app.texts(STEPS_ON)).toHaveLength(2);
     await hearNothing(app);
-    expect(app.ear.most()).toBeLessThan(0.02);
-    await app.set('Pad', '3 ');
-    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(0);
-    await app.set('Pad', '1 ');
-    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     await app.pressOnScreen('Main');
     await expect.poll(() => app.text('[aria-label^="Pad 1,"]')).toContain('2 steps');
     await hearNothing(app);

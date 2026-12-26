@@ -26,9 +26,8 @@ afterEach(() => {
 });
 
 describe('following the deck', () => {
-  it('begins with pads that play, and looks for keyboards until it ends', async () => {
+  it('looks for keyboards until it ends', async () => {
     const { deck, session, end } = await begin();
-    expect(deck.padsMakeBeat.mock.calls).toEqual([[false]]);
     deck.keyboards.mockResolvedValue(['Small piano']);
     await vi.advanceTimersByTimeAsync(1999);
     expect(session.keyboards).toEqual([]);
@@ -162,14 +161,13 @@ describe('the pages', () => {
   });
 
   it('shows a song that was opened on Main, with its own sounds', async () => {
-    const { deck, session } = await begin();
+    const { session } = await begin();
     session.choose({ list: 'ready', at: 0 });
     await session.show('beat');
     await session.show('songs');
     expect(session.selected).toBe(1);
     await session.open('song-1766000000');
     expect(session.side).toBe('pads');
-    expect(deck.padsMakeBeat).toHaveBeenLastCalledWith(false);
     expect(session.nameFor(PIANO)).toBe('Classic synth');
   });
 
@@ -308,23 +306,40 @@ describe('the pads while the beat opens and closes', () => {
     expect(session.dials[0]?.choices.map(({ name }) => name)).not.toContain('Piano');
   });
 
-  it('stays with its pad while other pads and the piano play', async () => {
+  it('goes to the pad that is hit, and stays there while the piano plays', async () => {
     const { deck, session } = await begin();
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     await session.show('beat');
     deck.tell('live', { kind: 'noteOn', part: 5, note: 37, velocity: 1 });
     deck.tell('key', 60);
-    expect(session.selected).toBe(3);
+    expect(session.selected).toBe(5);
+  });
+});
+
+describe('the names of the pads', () => {
+  it('have their note only while another pad has the same sound', async () => {
+    const { session } = await begin();
+    expect([session.padName(1), session.padName(2)]).toEqual(['Kick A1', 'Kick A#1']);
+    session.hitPad('finger', 1);
+    session.choose({ list: 'ready', at: 0 });
+    expect(session.padName(1)).toBe('Grand piano');
+    session.hitPad('finger', 2);
+    session.choose({ list: 'ready', at: 0 });
+    expect([session.padName(1), session.padName(2)]).toEqual(['Grand piano A1', 'Grand piano A#1']);
+    expect(session.padName(PIANO)).toBe('Classic synth');
   });
 
-  it('ignores a hit of a real pad that comes just after the beat was closed', async () => {
+  it('stay when a knob is turned on a sound the deck began with', async () => {
     const { deck, session } = await begin();
-    await session.show('beat');
-    deck.tell('control', { kind: 'pad', pad: 5 });
-    expect(deck.edit).toHaveBeenCalledTimes(1);
-    session.commands.back();
-    deck.tell('control', { kind: 'pad', pad: 5 });
-    expect(deck.edit).toHaveBeenCalledTimes(1);
-    expect(deck.play).not.toHaveBeenCalled();
+    const all = await deck.everything();
+    const withKnob = (value: number) =>
+      all.parts.map((part, at) => (at === 1 ? { ...part, knobs: [value, 0.5, 0.5, 0.5] } : part));
+    deck.open.mockResolvedValue({ ...all, parts: withKnob(0.9) });
+    await session.open('song-1766000000');
+    expect(session.padName(1)).toBe('Big kick');
+    deck.tell('parts', withKnob(0.2));
+    expect(session.padName(1)).toBe('Big kick');
+    session.hitPad('finger', 1);
+    expect(session.isChanged).toBe(true);
   });
 });

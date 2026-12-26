@@ -173,20 +173,9 @@ pub fn sounds() -> Vec<ShownSound> {
 #[ts(export, rename = "Control")]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Touched {
-    Turn {
-        knob: u8,
-        by: i8,
-    },
-    Lowest {
-        note: u8,
-    },
-    Press {
-        button: &'static str,
-    },
-    /// A pad that makes the beat now. The first one is 1.
-    Pad {
-        pad: u8,
-    },
+    Turn { knob: u8, by: i8 },
+    Lowest { note: u8 },
+    Press { button: &'static str },
 }
 
 fn button_name(button: Button) -> &'static str {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import BeatOfAll from '../../sigils/pc/BeatOfAll.svelte';
   import Controls from '../../sigils/pc/Controls.svelte';
   import Pads from '../../sigils/pc/Pads.svelte';
   import Piano from '../../sigils/pc/Piano.svelte';
@@ -26,9 +27,9 @@
   <h1 class="unseen">Synth Deck</h1>
   <section>
     <div class="left">
-      <!-- The very same screen as on the real deck, so that there is only one to make. -->
+      <!-- The same screen as on the real deck. Only the beat has room here for all sounds at once. -->
       <div class="glass" style:--zoom={width / PICTURE.width} bind:clientWidth={width}>
-        <DeckScreen {session} />
+        <DeckScreen {session} beat={BeatOfAll} />
       </div>
       <Controls {session} />
     </div>

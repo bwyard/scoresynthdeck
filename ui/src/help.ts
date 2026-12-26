@@ -12,10 +12,10 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make your first song',
     steps: [
       'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
-      'Hit [Pad 1] again, then press [Beat]. Now every pad is one step of the beat. Hit [Pad 1] and [Pad 9].',
+      'Press [Beat]. Every sound has a row of 16 steps. In the first row, click the steps under 1 and 9.',
       'Press [Play]. The kick goes round and round.',
-      'Under the screen, pick pad 3 in the list Pad. Then hit [Pad 5] and [Pad 13]. Now there is a beat.',
-      'Press [Main], so that the pads play again. Press [Record] and play a few piano keys. What you play goes round too.',
+      'In the row of pad 3, click the steps under 5 and 13. Now there is a beat.',
+      'Press [Record] and play a few piano keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
       'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
     ],
@@ -78,11 +78,11 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make a beat',
     steps: [
-      'Hit [Pad 1], then press [Beat]. The 16 pads are now the 16 steps of the beat for that sound.',
-      'Hit [Pad 1]. It lights up, and the sound plays there. Hit it again to take it away.',
-      'Press [Play]. A white line shows where the beat is.',
-      'Pick another sound in the list Pad, under the screen, and give it steps too. All beats play together.',
-      'Press [Main] when you are done. The pads play again.',
+      'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
+      'Click a step to hear the sound there. It gets the colour of the sound. Click it again to take it away.',
+      'The pads are still your sounds. Hit [Pad 3] to hear it and to find its row.',
+      'Press [Play]. The white line shows where the beat is. The name of a sound lights up when it plays.',
+      'Two pads with the same sound have their note behind the name, like Cool chord C3 and Cool chord F3.',
       'For a tune on the piano, press [Record] and play it.',
     ],
   },
@@ -209,10 +209,10 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make a beat',
     steps: [
-      'Hit a pad, then press [Beat]. Now every pad is one step of the beat for that sound.',
-      'Hit the pads where you want to hear it. The screen shows which ones are on.',
-      'Press [Play]. Knob 1 picks another sound for the beat.',
-      'Press [Main], and the pads play again.',
+      'Press [Beat] and hit a pad. Its name is on the screen, with the 16 steps of its beat.',
+      'Touch the steps where you want to hear it. Touch one again to take it away.',
+      'Hit another pad and give it steps too. Dots show the steps where other sounds play.',
+      'Press [Play]. The white line shows where the beat is, and the names of the sounds light up as they play.',
     ],
   },
   {

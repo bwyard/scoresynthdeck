@@ -8,7 +8,6 @@ use crate::files;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, Order, Point};
-use std::sync::atomic::Ordering;
 use tauri::State;
 
 type Answer<T> = Result<T, String>;
@@ -37,12 +36,6 @@ pub fn keyboards(app: State<App>) -> Vec<String> {
 #[tauri::command]
 pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
-}
-
-/// Says whether the pads make the beat from now on, or play.
-#[tauri::command]
-pub fn pads_make_beat(app: State<App>, on: bool) {
-    app.wires.pads_make_beat.store(on, Ordering::Relaxed);
 }
 
 #[tauri::command]

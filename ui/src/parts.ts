@@ -10,6 +10,11 @@ export const TURN = 0.03;
 
 export const partName = (part: number) => (part === PIANO ? 'piano' : `pad ${String(part)}`);
 
+/** So far round the colours that pads beside each other never look the same. */
+const COLOUR_TURN = 137.5;
+/** Every part has its own colour, wherever it is shown. Dark words can be read on all of them. */
+export const colourOf = (part: number) => `hsl(${String((part * COLOUR_TURN) % 360)} 75% 74%)`;
+
 /** Sets one of the four sound knobs, or the last one: the volume. */
 export const setKnob = (part: number, knob: number, value: number): DeckEvent =>
   knob === VOLUME_KNOB

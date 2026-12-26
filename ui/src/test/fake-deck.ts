@@ -115,7 +115,6 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       tell('live', event);
       if (event.kind === 'noteOn' && event.part === PIANO) tell('key', event.note);
     }),
-    padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
     draw: vi.fn<Deck['draw']>((stroke) =>

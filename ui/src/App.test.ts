@@ -149,22 +149,22 @@ describe('what the computer can say on a button', () => {
     const { user } = await open();
     await user.keyboard('1');
     await user.click(button('Beat'));
-    await user.click(button('Step 1'));
-    await user.click(button('Step 5'));
+    await user.click(button('Step 1 of pad 1'));
+    await user.click(button('Step 5 of pad 1'));
     await user.click(button('Main'));
-    expect(button('Pad 1, Kick')).toHaveTextContent('2 steps');
+    expect(button('Pad 1, Kick A1')).toHaveTextContent('2 steps');
   });
 });
 
 it.each([true, false])(
-  'has one screen, the same on the deck and the computer: deck %s',
+  'has the same pages on the deck and the computer, and a beat that fits it: deck %s',
   async (device) => {
     const { user } = await open({ device });
     const shown = within(screen.getByRole('region', { name: 'Screen' }));
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
     expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help']);
     await user.click(shown.getByRole('button', { name: 'Beat' }));
-    expect(shown.getByText('Each pad is one step')).toBeVisible();
+    expect(shown.queryAllByRole('region', { name: /^Beat of pad/ })).toHaveLength(device ? 0 : 16);
   },
 );
 
@@ -178,9 +178,9 @@ it('lights a pad for a moment when the loop plays it', async () => {
   const { deck } = await open();
   deck.tell('loop', [1, 33]);
   await waitFor(() => {
-    expect(button('Pad 1, Kick')).toHaveClass('lit');
+    expect(button('Pad 1, Kick A1')).toHaveClass('lit');
   });
   await vi.advanceTimersByTimeAsync(200);
-  expect(button('Pad 1, Kick')).not.toHaveClass('lit');
+  expect(button('Pad 1, Kick A1')).not.toHaveClass('lit');
   vi.useRealTimers();
 });

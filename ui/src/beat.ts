@@ -37,6 +37,7 @@ export const createBeat = ({ selected, song, name, choose }: Around) => {
   };
 
   return {
+    parts,
     get dials() {
       return [dial()];
     },

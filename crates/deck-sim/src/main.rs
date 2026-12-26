@@ -42,7 +42,6 @@ fn main() -> tauri::Result<()> {
             commands::everything,
             commands::keyboards,
             commands::play,
-            commands::pads_make_beat,
             commands::edit,
             commands::draw,
             commands::undo,

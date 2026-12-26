@@ -6,7 +6,7 @@ use crossbeam_queue::ArrayQueue;
 use deck_core::{Deck, Heard, Helper, Order, Song};
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
 const WAITING: usize = 1_024;
@@ -31,8 +31,6 @@ pub struct Wires {
     pub drawing: ArrayQueue<f32>,
     /// Knobs and buttons of the deck itself.
     pub controls: ArrayQueue<Touched>,
-    /// Whether the pads make the beat now. Then they are touched, and make no sound.
-    pub pads_make_beat: AtomicBool,
     /// Only the latest are kept.
     pub moments: ArrayQueue<Moment>,
     position: AtomicI64,
@@ -45,7 +43,6 @@ impl Wires {
             heard: ArrayQueue::new(WAITING),
             drawing: ArrayQueue::new(WAITING),
             controls: ArrayQueue::new(WAITING),
-            pads_make_beat: AtomicBool::new(false),
             moments: ArrayQueue::new(MOMENTS),
             position: AtomicI64::new(STOPPED),
         }
