@@ -522,6 +522,19 @@ it('lights a pad for a moment when the loop plays it', async () => {
 });
 
 describe('the picture of the real deck', () => {
+  it('can be steered with the arrows, and so can the window after it', async () => {
+    const { deck, user } = await open();
+    const steer = () => {
+      deck.tell('control', { kind: 'press', button: 'ok' });
+    };
+    await user.click(button('See the real deck'));
+    steer();
+    expect(button('Main')).toHaveFocus();
+    await user.click(button('Back'));
+    steer();
+    expect(button('Main')).toHaveFocus();
+  });
+
   const openRealDeck = async () => {
     const opened = await open();
     await opened.user.click(button('See the real deck'));
