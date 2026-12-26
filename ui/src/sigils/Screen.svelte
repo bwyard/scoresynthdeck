@@ -5,6 +5,7 @@
   import { soundPath } from '../paths';
   import type { Session } from '../session.svelte';
 
+  import Button from '../sparks/Button.svelte';
   import Wave from '../sparks/Wave.svelte';
 
   type Props = { session: Session };
@@ -13,7 +14,8 @@
 
   const path = $derived(soundPath(session));
 
-  const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? '● REC ' : '');
+  const recordingKeys = $derived(tape.paused ? 'PAUSED ' : '● REC ');
+  const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
   const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
@@ -28,6 +30,11 @@
   </div>
   <div class="beside">
     <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
+    {#if tape.recording}
+      <Button size="tight" isOn={tape.paused} onclick={tape.togglePause}
+        >{tape.paused ? 'Go on' : 'Pause'}</Button
+      >
+    {/if}
   </div>
   {#if session.easy.text}
     <p>Keys: {session.easy.text}</p>
@@ -70,7 +77,12 @@
   .beside {
     display: flex;
     gap: 1.5rem;
+  }
+  .beside > span {
     opacity: 0.75;
+  }
+  .beside > :global(button) {
+    margin-left: auto;
   }
   .names {
     display: flex;

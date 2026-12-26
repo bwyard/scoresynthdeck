@@ -227,7 +227,7 @@ export const createSession = (deck: Deck, store: Store) => {
           }
         : { kind: 'sound', part: selected, sound: next.at },
     );
-    if (!tape.recording) preview();
+    if (!tape.recording || tape.paused) preview();
   };
   /** Goes on in the list the sound came from. */
   const pick = (by: number) => {
@@ -306,7 +306,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const hearPart = (at: number) => {
     fingers.letGo('preview');
     selected = at;
-    if (!tape.recording) preview();
+    if (!tape.recording || tape.paused) preview();
   };
   const tunePad = (pad: number, by: number) => {
     const settings = parts[pad];
@@ -352,6 +352,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: tape.toggleRecord,
+    pause: tape.togglePause,
     microphone: tape.toggleMicrophone,
     click: tape.toggleClick,
     undo: tape.undo,

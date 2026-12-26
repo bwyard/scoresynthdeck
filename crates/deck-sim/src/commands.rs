@@ -96,6 +96,19 @@ pub fn record(app: State<App>, on: bool) -> ShownSong {
     })
 }
 
+/// Lets somebody play without recording it, or goes on with the recording.
+#[tauri::command]
+pub fn pause(app: State<App>, on: bool) -> ShownSong {
+    let now = app.wires.position();
+    app.step(Order::Song, |recorder| {
+        if on {
+            recorder.let_go(now).paused()
+        } else {
+            recorder.resumed()
+        }
+    })
+}
+
 /// Opens the microphone for one round of the loop, or ends that early.
 #[tauri::command]
 pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {

@@ -43,7 +43,8 @@ export const readReleases = (changelog: string): readonly Release[] =>
     date: /\d{4}-\d{2}-\d{2}/.exec(heading)?.[0] ?? '',
     parts: under(lines.join('\n'), '###').map((part) => ({
       name: NAMES[part.heading] ?? part.heading,
-      items: part.lines.filter((line) => /^[*-] /.test(line)).map(plain),
+      // The same change can be in there twice, once for each commit.
+      items: [...new Set(part.lines.filter((line) => /^[*-] /.test(line)).map(plain))],
     })),
   }));
 

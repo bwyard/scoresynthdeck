@@ -73,6 +73,8 @@ export const deck = {
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
   undo: () => invoke<Song>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
+  /** While it is on, what is played is heard but not recorded. */
+  pause: (on: boolean) => invoke<Song>('pause', { on }),
   microphone: (on: boolean) => invoke<null>('microphone', { on }),
   /** The speakers and microphones there are, and which are used. */
   gear: () => invoke<Gear>('gear'),
