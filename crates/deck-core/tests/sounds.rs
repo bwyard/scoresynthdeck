@@ -5,7 +5,9 @@
     clippy::cast_precision_loss
 )]
 
-use deck_core::{BLOCK, Event, GROUPS, KEYS, Part, SOUNDS, Sound, Synth, first_parts, name_of};
+use deck_core::{
+    BLOCK, Event, GROUPS, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts, name_of,
+};
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
@@ -24,14 +26,36 @@ const NO_NOTE: [&str; 8] = [
 ];
 
 fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+    let knobs = dials.iter().map(|(knob, value)| Event::Knob {
+        part: KEYS,
+        knob: *knob,
+        value: *value,
+    });
+    let chosen = [Event::Sound { part: KEYS, sound }];
+    heard(chosen.into_iter().chain(knobs), note)
+}
+
+fn ready(preset: &Preset, note: u8) -> Vec<f32> {
+    let Preset {
+        sound,
+        knobs,
+        shape,
+        ..
+    } = *preset;
+    let chosen = Event::Ready {
+        part: KEYS,
+        sound,
+        knobs,
+        shape,
+    };
+    heard([chosen], note)
+}
+
+/// A key that is held for a second.
+fn heard(settings: impl IntoIterator<Item = Event>, note: u8) -> Vec<f32> {
     let mut synth = Synth::new(RATE, first_parts());
-    synth.apply(Event::Sound { part: KEYS, sound });
-    for (knob, value) in dials {
-        synth.apply(Event::Knob {
-            part: KEYS,
-            knob: *knob,
-            value: *value,
-        });
+    for setting in settings {
+        synth.apply(setting);
     }
     synth.apply(Event::NoteOn {
         part: KEYS,
@@ -257,8 +281,7 @@ fn a_key_sounds_the_same_every_time() {
 fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
     let mut bad = vec![];
     for preset in GROUPS.iter().flat_map(|group| group.presets) {
-        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
-        let sound = play(preset.sound, 60, &dials);
+        let sound = ready(preset, 60);
         let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
         // The deck softens short peaks above 1.
         if !(0.03..2.5).contains(&loudest) {
@@ -288,8 +311,7 @@ fn a_ready_made_sound_is_in_tune() {
         .flat_map(|group| group.presets)
         .filter(|preset| !METAL.contains(&preset.name))
     {
-        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
-        let played = play(preset.sound, 60, &dials);
+        let played = ready(preset, 60);
         let hz = 440.0 * (-9.0_f32 / 12.0).exp2();
         let best = [1.0, 2.0, 4.0]
             .map(|down| repeats(&played[SECOND / 10..], hz / down))
@@ -307,8 +329,7 @@ fn a_ready_made_sound_is_in_tune() {
 fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
     let mut bad = vec![];
     for preset in GROUPS.iter().flat_map(|group| group.presets) {
-        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
-        let played = play(preset.sound, 60, &dials);
+        let played = ready(preset, 60);
         let slow: Vec<f32> = played[..2 * SECOND]
             .chunks(SECOND / 10)
             .map(|part| part.iter().sum::<f32>() / part.len() as f32)
@@ -351,6 +372,7 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
                 part: 3,
                 sound,
                 knobs,
+                shape: Shape::PLAIN,
             },
         )
     };

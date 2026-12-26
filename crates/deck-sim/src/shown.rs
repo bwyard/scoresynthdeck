@@ -1,7 +1,9 @@
 //! What the window gets to see.
 
 use crate::recorder::Recorder;
-use deck_core::{Choice, Dial, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, name_of};
+use deck_core::{
+    Choice, Dial, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, Shape, name_of,
+};
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -59,6 +61,7 @@ struct ShownPreset {
     sound: u8,
     #[ts(type = "number[]")]
     knobs: [f32; KNOBS],
+    shape: Shape,
 }
 
 /// Ready-made sounds that belong together.
@@ -134,6 +137,7 @@ pub fn groups() -> Vec<ShownGroup> {
         name: preset.name,
         sound: preset.sound,
         knobs: preset.knobs,
+        shape: preset.shape,
     };
     GROUPS
         .iter()
