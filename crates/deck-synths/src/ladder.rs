@@ -20,7 +20,8 @@ pub(crate) fn tuned(cutoff: f32, edge: f32, rate: f32) -> [f32; 2] {
 }
 
 /// The end is worked out before the start, so that nothing is fed back a sample too late. That keeps the
-/// whistle in tune. The sound never goes past 1, whatever the edge is.
+/// whistle in tune. The sound stays within 1 up to a quarter of the sample rate. With a cutoff above that, a
+/// loud wave can go a little past it.
 pub(crate) fn ladder_step(
     LadderState(held): LadderState,
     input: f32,
