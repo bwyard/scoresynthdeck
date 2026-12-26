@@ -10,6 +10,7 @@
   import DeckEasy from './DeckEasy.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
+  import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
@@ -34,6 +35,7 @@
     { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
+    { side: 'build', command: 'build', content: DeckBuild },
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
@@ -51,6 +53,9 @@
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
+
+  /** The notes of a part are one step further than Build. */
+  const top = $derived(session.side === 'steps' ? 'build' : session.side);
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
@@ -79,8 +84,8 @@
   <nav>
     {#each VIEWS as { side, command } (side)}
       <Button
-        isOn={session.side === side}
-        aria-current={session.side === side ? 'page' : undefined}
+        isOn={top === side}
+        aria-current={top === side ? 'page' : undefined}
         onclick={() => session.commands[command]()}>{COMMANDS[command]}</Button
       >
     {/each}
@@ -125,7 +130,7 @@
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 0.3rem;
   }
   .knobs {

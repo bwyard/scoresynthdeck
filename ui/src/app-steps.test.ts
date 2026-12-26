@@ -17,7 +17,8 @@ const openSteps = async (layers: Layer[] = [TUNE]) => {
   const all = await openKnobs(true);
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
-  await all.session.show('steps');
+  await all.user.click(screen.getByRole('button', { name: 'Build' }));
+  await all.user.click(screen.getByRole('button', { name: 'Notes' }));
   await screen.findByRole('combobox', { name: 'What to show' });
   return {
     ...all,
@@ -39,6 +40,13 @@ describe('the list of steps', () => {
     expect(line('Bar 1, step 1, C4, loudness 80, length 1')).toHaveTextContent('Bar 1');
     expect(line('Bar 1, step 3, E4, loudness 50, length 1.7, a bit late')).toBeVisible();
     expect(line('Bar 2, step 1, empty')).toHaveTextContent('Bar 2');
+  });
+
+  it('is a page of Build, and goes back to the parts', async () => {
+    const { user } = await openSteps();
+    expect(line('Build')).toHaveAttribute('aria-current', 'page');
+    await user.click(line('All parts'));
+    expect(line('Copy this part and go on')).toBeVisible();
   });
 
   it('has lines that are thinner than the buttons, so that more of them fit', async () => {

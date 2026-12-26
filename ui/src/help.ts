@@ -28,7 +28,7 @@ const TIPS: readonly Guide[] = [
     kind: 'tip',
     isReading: true,
     steps: [
-      'There is a line for every step, from top to bottom. A note says its name, how loud it is and how many steps it lasts.',
+      'Press [Build], then Notes. There is a line for every step, from top to bottom. A note says its name, how loud it is and how many steps it lasts.',
       'Play a key or a pad first. An empty line gets that note, with the sound it has now.',
       'A bit late means that a note comes after its step. It stays there, also when you change it.',
       'Your voice and the theremin have no notes, so they are not changed here.',
@@ -235,10 +235,23 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Make a whole song',
+    steps: [
+      'First make one loop you like. Then press [Build].',
+      'Press Copy this part and go on. Now you work in the copy, and the first part stays as it was.',
+      'Change the copy: press [Beat] for its drums, or [Record] to add to it. Everything you do is for the part that is open.',
+      'Give the part a name on the Build page, such as Verse or Chorus.',
+      'Touch a part to open it. Earlier and Later move it. More often plays it more times before the next one begins.',
+      'Play it again later puts the same part in once more. When you change it, it changes in every place.',
+      'Take it out takes away one place. A part that is in no other place is gone then, and [Undo] brings it back.',
+      'Pick Whole song and press [Play]. It plays everything once and stops. With This part, only the open part goes round.',
+    ],
+  },
+  {
     title: 'Speed, loop and click',
     steps: [
       'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
-      '[Loop] is how long the song is before it starts again. A bar is 16 steps.',
+      '[Loop] is how long the open part is before it starts again. A bar is 16 steps.',
       '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
     ],
   },
@@ -253,7 +266,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Save and open songs',
     steps: [
-      '[Save] makes a sound file you can send to anyone. The loop is in it four times.',
+      '[Save] makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
       'You find it in the folder Music, Synth Deck.',
       'Press [Songs] to see your songs, with the newest first. Pick one to go on with it.',
       'A saved song keeps later changes by itself. The sound file does not, so press Save again for a new one.',
@@ -382,6 +395,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Make a whole song',
+    steps: [
+      'Make one loop. Then press [Build], and Copy this part and go on. Change the copy as you like.',
+      'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
+      'Play it again later puts the same part in once more. A change is heard in every place.',
+      'Pick Whole song and press [Play] to hear all of it once.',
     ],
   },
   {

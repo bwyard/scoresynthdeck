@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { titleOf } from '../../arranging';
   import StepRow from '../../glyphs/StepRow.svelte';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
@@ -52,7 +53,7 @@
 <div class="page">
   <Where
     message={session.message}
-    path={['Steps', tape.song.sections[tape.song.open]?.title]}
+    path={['Build', titleOf(tape.song, tape.song.open), 'Notes']}
     next={listing.closed ? '' : listing.about}
   >
     <div class="layer">
@@ -66,6 +67,7 @@
         }}
       />
     </div>
+    <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   {#if listing.closed}
     <p>{listing.closed}</p>

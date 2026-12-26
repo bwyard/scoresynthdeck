@@ -1,9 +1,11 @@
 import { vi } from 'vitest';
+import { orderOf } from '../arranging';
 import type { Deck, Listeners, News } from '../deck';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { EMPTY, STEPS } from '../song';
+import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
@@ -77,6 +79,45 @@ const withNote = (song: Song, how: NoteChange): Song => {
   return { ...song, layers };
 };
 
+/** Every part has the same beat here. */
+const arranged = (song: Song, how: Arrange): Song => {
+  const order = orderOf(song);
+  switch (how.kind) {
+    case 'open':
+      return { ...song, open: how.section };
+    case 'copy': {
+      const at = song.sections.length;
+      const copy = { name: null, title: `Part ${String(at + 1)}`, bars: song.bars };
+      return {
+        ...song,
+        sections: [...song.sections, copy],
+        open: at,
+        order: [...order, { section: at, times: 1 }],
+      };
+    }
+    case 'name': {
+      const title = how.name ?? `Part ${String(song.open + 1)}`;
+      const named = { name: how.name, title, bars: song.bars };
+      return { ...song, sections: song.sections.with(song.open, named) };
+    }
+    case 'again':
+      return { ...song, order: [...order, { section: how.section, times: 1 }] };
+    case 'move': {
+      const place = order.slice(how.from, how.from + 1);
+      return { ...song, order: order.toSpliced(how.from, 1).toSpliced(how.to, 0, ...place) };
+    }
+    case 'times':
+      return {
+        ...song,
+        order: order.map((place, at) =>
+          at === how.place ? { ...place, times: how.times } : place,
+        ),
+      };
+    case 'remove':
+      return { ...song, order: order.toSpliced(how.place, 1) };
+  }
+};
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Change): Song => {
   const next = { ...song, canUndo: true };
@@ -99,6 +140,8 @@ const changed = (song: Song, change: Change): Song => {
       };
     case 'clearLines':
       return { ...next, layers: song.layers.filter(({ lines }) => lines.length === 0) };
+    case 'arrange':
+      return arranged(next, change.how);
     case 'erase':
       return next;
     case 'clear':

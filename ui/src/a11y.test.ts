@@ -10,7 +10,7 @@ import { createFakeDeck } from './test/fake-deck';
 /** Contrast needs a real page with sizes and colours, which the pretend one here does not have. */
 const RULES = { 'color-contrast': { enabled: false } };
 
-const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help'] as const;
+const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help'] as const;
 /** What is one or more buttons further than Main, and the name of what is there then. */
 const FURTHER = [
   { page: 'Shape', way: ['Shape'], there: 'Start' },
@@ -27,6 +27,7 @@ const FURTHER = [
   { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
+  { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;

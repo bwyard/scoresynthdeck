@@ -3,11 +3,13 @@ import { until } from './until';
 
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
-const PAGES = ['Main', 'Beat', 'Songs', 'Settings', 'Help', 'Sounds'];
+const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
 export const SAVED = '.songs [data-scrolls] button';
+/** The parts of a song, in the order they play. */
+export const PLACES = '.device [aria-label*=", place "]';
 const FIND = 'Find a sound';
 export const STATUS = '.device [role=status]';
 /** On the screen, where every step has a button too. */
@@ -116,6 +118,17 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device .knobs')).includes('Room size'),
   );
   await app.pressOnScreen('Effects');
+  await app.pressOnScreen('Build');
+  const inParts = await lookBehind(
+    'Copy this part and go on',
+    async () => (await app.texts(PLACES)).length > 1,
+  );
+  const inNotes = await lookBehind('Notes', async () =>
+    (await app.text('.device')).includes('OK adds a note'),
+  );
+  await app.pressOnScreen('All parts');
+  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Main');
   return [
     ...onPages,
     ...inGroups,
@@ -131,5 +144,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inButtons,
     ...inNews,
     ...inEffects,
+    ...inParts,
+    ...inNotes,
   ];
 };

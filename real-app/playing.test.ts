@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, isInTune, SAVED, STATUS } from './checks';
+import { hear, hearNothing, isInTune, PLACES, SAVED, STATUS } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -187,5 +187,55 @@ describe('the theremin in a song', () => {
     await hearNothing(app);
     await app.pressOnScreen('Draw');
     await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+  });
+});
+
+describe('a song of two parts', () => {
+  const openLines = async () => {
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Theremin');
+  };
+  const drawAcross = async (height: number) => {
+    await draw(0.05, 0.95, height);
+    await app.letGo();
+    await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+    await hearNothing(app);
+  };
+
+  it('changes a copy, and leaves the first part as it was', async () => {
+    await app.press('New');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(0);
+    await drawAcross(0.5);
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Copy this part and go on');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+    await openLines();
+    await app.pressOnScreen('Clear');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(0);
+    await drawAcross(0.75);
+  });
+
+  it('plays one part after the other, and stops at the end', async () => {
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Whole song');
+    await app.pressOnScreen('Main');
+    app.ear.forget();
+    await app.press('Play');
+    await isInTune(app, 0.5);
+    await isInTune(app, 0.75);
+    await expect.poll(() => app.text('.screen')).toContain('Stopped');
+    await hearNothing(app);
+  });
+
+  it('keeps the parts in a saved song', async () => {
+    await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await app.press('New');
+    await app.pressOnScreen('Build');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(1);
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await app.pressOnScreen('Build');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
   });
 });

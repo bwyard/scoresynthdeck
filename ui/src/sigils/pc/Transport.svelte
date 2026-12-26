@@ -12,7 +12,7 @@
 
 <section>
   <Button
-    title="Plays the song round and round"
+    title={tape.isWhole ? 'Plays the whole song once' : 'Plays the song round and round'}
     note={tape.playing ? 'playing now' : 'the song'}
     isOn={tape.playing}
     onclick={tape.togglePlay}

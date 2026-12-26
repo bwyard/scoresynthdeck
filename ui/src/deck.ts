@@ -21,6 +21,10 @@ export type News = {
   /** A part and the note that the loop plays on it. */
   loop: readonly [part: number, note: number];
   step: number;
+  /** The whole song came to this place in its order. */
+  place: number;
+  /** The whole song is over. */
+  end: null;
   drawing: readonly number[];
   /** The microphone is closed again, and whether that added a layer. */
   microphone: boolean;
@@ -39,6 +43,8 @@ const NAMES = [
   'control',
   'loop',
   'step',
+  'place',
+  'end',
   'drawing',
   'microphone',
   'loudness',
@@ -83,7 +89,8 @@ export const deck = {
   useMicrophone: (id: string | null) => invoke<null>('use_microphone', { id }),
   /** Opens the microphone to see how loud it is. Nothing is recorded. */
   tryMicrophone: (on: boolean) => invoke<null>('try_microphone', { on }),
-  run: (countIn: boolean) => invoke<null>('run', { countIn }),
+  /** Plays the open part round and round, or the whole song once. */
+  run: (countIn: boolean, whole: boolean) => invoke<null>('run', { countIn, whole }),
   stop: () => invoke<null>('stop'),
   save: () => invoke<string>('save'),
   songs: () => invoke<readonly string[]>('songs'),
