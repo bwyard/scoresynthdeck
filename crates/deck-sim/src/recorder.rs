@@ -92,7 +92,7 @@ impl Recorder {
 
     pub fn edited(self, change: Change) -> Self {
         let song = Arc::new(Song::clone(&self.song).changed(change));
-        let before = if matches!(change, Change::Tempo { .. }) {
+        let before = if matches!(change, Change::Tempo { .. } | Change::Effect { .. }) {
             self.before
         } else {
             remembered(self.before, &self.song)
@@ -123,13 +123,14 @@ impl Recorder {
         }
     }
 
-    /// Goes back one change, but keeps the tempo.
+    /// Goes back one change, but keeps the tempo and the effects.
     pub fn undone(self) -> Self {
         let Some((last, before)) = self.before.split_last() else {
             return self;
         };
         let song = Arc::new(Song {
             tempo: self.song.tempo,
+            effects: self.song.effects,
             ..Song::clone(last)
         });
         Self {
@@ -271,7 +272,7 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{BAR, ShapeDial};
+    use deck_core::{BAR, EffectDial, ShapeDial};
     use proptest::prelude::*;
 
     fn on(note: u8) -> Event {
@@ -396,11 +397,16 @@ mod tests {
     }
 
     #[test]
-    fn undo_keeps_the_tempo_and_does_nothing_at_the_start() {
+    fn undo_keeps_the_tempo_and_the_effects_and_does_nothing_at_the_start() {
         let recorder = Recorder::default()
             .edited(Change::Bars { bars: 4 })
             .edited(Change::Tempo { tempo: 140.0 })
+            .edited(Change::Effect {
+                dial: EffectDial::Echo,
+                value: 1.0,
+            })
             .undone();
+        assert!((recorder.song().effects.echo - 1.0).abs() < f32::EPSILON);
         assert_eq!(recorder.song().bars, Song::default().bars);
         assert!((recorder.song().tempo - 140.0).abs() < f32::EPSILON);
         let song = Arc::clone(recorder.song());

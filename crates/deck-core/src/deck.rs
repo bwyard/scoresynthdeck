@@ -1,3 +1,4 @@
+use crate::effects::Rack;
 use crate::player::{Beat, Player};
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
@@ -78,6 +79,8 @@ pub struct SongHalf {
     player: Player,
     click: Click,
     sound: [f32; PIECE],
+    /// The part of it that is the click, which gets no effects.
+    clicks: [f32; PIECE],
     frames: usize,
     heard: Vec<Heard>,
 }
@@ -88,10 +91,12 @@ impl SongHalf {
             player,
             click,
             sound,
+            clicks,
             frames,
             heard,
         } = self;
-        for block in sound.chunks_mut(BLOCK).take(*frames / BLOCK) {
+        let blocks = sound.chunks_mut(BLOCK).zip(clicks.chunks_mut(BLOCK));
+        for (block, clicks) in blocks.take(*frames / BLOCK) {
             let mut mix = [0.0; BLOCK];
             let counting_in = player.position().is_some_and(|now| now < 0);
             let beat = player.render(&mut mix, &mut |what| {
@@ -104,8 +109,9 @@ impl SongHalf {
             {
                 click.start(beat);
             }
-            for (out, x) in block.iter_mut().zip(mix) {
-                *out = x + click.next();
+            for ((out, clicked), x) in block.iter_mut().zip(clicks).zip(mix) {
+                *clicked = click.next();
+                *out = x + *clicked;
             }
         }
     }
@@ -141,6 +147,7 @@ pub struct Deck<H> {
     /// Away only while the helper has it.
     song: Option<Box<SongHalf>>,
     helper: H,
+    rack: Rack,
     piece: [f32; PIECE],
     frames: usize,
     used: usize,
@@ -166,10 +173,12 @@ impl<H: Helper> Deck<H> {
                     sample_rate: sample_rate as f32,
                 },
                 sound: [0.0; PIECE],
+                clicks: [0.0; PIECE],
                 frames: 0,
                 heard: Vec::with_capacity(MOST_HEARD),
             })),
             helper,
+            rack: Rack::new(sample_rate),
             piece: [0.0; PIECE],
             frames: 0,
             used: 0,
@@ -256,8 +265,10 @@ impl<H: Helper> Deck<H> {
         }
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
-            for (x, song) in self.piece.iter_mut().zip(&song.sound).take(self.frames) {
-                *x = finish(*x + song);
+            let wanted = song.player.effects();
+            let played = song.sound.iter().zip(&song.clicks);
+            for (x, (song, click)) in self.piece.iter_mut().zip(played).take(self.frames) {
+                *x = finish(self.rack.after(*x + song, *click, &wanted));
             }
             song.heard.drain(..).for_each(heard);
         }

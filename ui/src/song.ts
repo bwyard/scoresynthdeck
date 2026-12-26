@@ -1,3 +1,4 @@
+import { NO_EFFECTS } from './effects';
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
@@ -5,7 +6,14 @@ export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
-export const EMPTY: Song = { tempo: 100, bars: 2, steps: [], layers: [], canUndo: false };
+export const EMPTY: Song = {
+  tempo: 100,
+  bars: 2,
+  steps: [],
+  layers: [],
+  effects: NO_EFFECTS,
+  canUndo: false,
+};
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
 

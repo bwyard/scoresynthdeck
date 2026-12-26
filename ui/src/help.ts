@@ -55,6 +55,16 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Add echo and reverb',
+    steps: [
+      'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
+      'Echo: the sound comes back a few times. Echo time says how soon, in beats, so it stays in time.',
+      'Reverb: it sounds like playing in a room. Room size goes from a small room to a hall.',
+      'All the way to Off takes them away. Press [Effects] again to get the other sliders back.',
+      'They are saved with the song, and are in the sound file too. The click gets none.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Hit [Pad 1], then press [Beat]. The 16 pads are now the 16 steps of the beat for that sound.',
@@ -185,6 +195,14 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Shape] on the screen. Now the first four knobs shape the sound.',
       'Start and Fade say how it comes and goes. Filter makes it darker, and Edge sharper.',
       'Press [Shape] again to get the other knobs back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
+    title: 'Add echo and reverb',
+    steps: [
+      'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
+      'Echo time goes with the beat. Room size goes from a small room to a hall.',
+      'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
     ],
   },
   {

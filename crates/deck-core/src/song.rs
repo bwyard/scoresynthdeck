@@ -1,3 +1,4 @@
+use crate::effects::{EffectDial, Effects};
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -68,6 +69,9 @@ pub struct Song {
     /// The note of every step of every part. The pattern is one bar and repeats.
     pub steps: Vec<[Option<u8>; STEPS]>,
     pub layers: Vec<Layer>,
+    /// Songs from before there were effects have none.
+    #[serde(default)]
+    pub effects: Effects,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,6 +93,10 @@ pub enum Change {
         layer: usize,
         muted: bool,
     },
+    Effect {
+        dial: EffectDial,
+        value: f32,
+    },
     Clear,
 }
 
@@ -100,6 +108,7 @@ impl Default for Song {
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
             layers: Vec::new(),
+            effects: Effects::default(),
         }
     }
 }
@@ -143,6 +152,7 @@ impl Song {
                     layer.muted = muted;
                 }
             }
+            Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Clear => {
                 self.layers.clear();
                 self.steps = vec![[None; STEPS]; PARTS];
@@ -202,6 +212,7 @@ impl Song {
             && (1..=MAX_BARS).contains(&self.bars)
             && self.parts.len() == PARTS
             && self.steps.len() == PARTS
+            && self.effects.is_sound()
             && self.parts.iter().all(Part::is_sound)
             && steps.all(|note| *note < NOTES)
             && notes.all(Note::is_sound)

@@ -15,6 +15,7 @@ types = ["dep:ts-rs"]
 mi-plaits-dsp.workspace = true
 prime-osc.workspace = true
 prime-signal.workspace = true
+score-effects.workspace = true
 serde.workspace = true
 ts-rs = { workspace = true, optional = true }
 
