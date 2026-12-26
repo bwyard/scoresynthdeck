@@ -22,7 +22,9 @@ import type { Group } from './types/Group';
 import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
+import { createGear } from './gear.svelte';
 import { createLights } from './lights.svelte';
+import { createLooks } from './looks.svelte';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
@@ -43,11 +45,25 @@ const MIDDLE_C = 60;
 const POINTS = 512;
 const PREVIEW = 500;
 const LOOK_EVERY = 2000;
+/** The notes a pad can have, from the lowest A to the highest C of a real piano. */
+const PAD_NOTES = { least: 21, most: 108 } as const;
 
 const FASTER = 5;
 
 /** What is on the screen now. `pads` is where it begins. */
-export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin' | 'easy';
+export type Side =
+  | 'pads'
+  | 'beat'
+  | 'sounds'
+  | 'songs'
+  | 'settings'
+  | 'help'
+  | 'theremin'
+  | 'easy'
+  | 'gear'
+  | 'looks'
+  | 'pad'
+  | 'buttons';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
@@ -134,6 +150,7 @@ export const createSession = (deck: Deck, store: Store) => {
     deck.play(event);
   });
   const buttons = createButtons(store);
+  const looks = createLooks(store);
   const coach = createCoach();
 
   /** While the beat is open, the piano keys play the sound that is chosen there. */
@@ -144,6 +161,16 @@ export const createSession = (deck: Deck, store: Store) => {
     toldKeys = keysPart;
     deck.keysPlay(keysPart);
   };
+  const gear = createGear({
+    deck,
+    say,
+    before: () => tape.stop(),
+    after: () => {
+      deck.click(tape.clicking);
+      deck.keysPlay(keysPart);
+      toldKeys = keysPart;
+    },
+  });
   const noteFor = (at: number) => heardNotes[at] ?? parts[at]?.note ?? MIDDLE_C;
   const hear = (at: number, note: number) => {
     heardNotes = { ...heardNotes, [at]: note };
@@ -218,9 +245,7 @@ export const createSession = (deck: Deck, store: Store) => {
     name: padName,
     browsing,
     choose: (next) => {
-      fingers.letGo('preview');
-      selected = next;
-      if (!tape.recording) preview();
+      hearPart(next);
     },
   });
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
@@ -276,7 +301,24 @@ export const createSession = (deck: Deck, store: Store) => {
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
   };
+  /** Picks a part and lets it be heard, unless that would end up in the recording. */
+  const hearPart = (at: number) => {
+    fingers.letGo('preview');
+    selected = at;
+    if (!tape.recording) preview();
+  };
+  const tunePad = (pad: number, by: number) => {
+    const settings = parts[pad];
+    if (!settings) return;
+    const note = inRange(settings.note + by, PAD_NOTES.least, PAD_NOTES.most);
+    deck.play({ kind: 'tune', part: pad, note });
+    // The deck says the same a moment later.
+    parts = parts.with(pad, { ...settings, note });
+    hear(pad, note);
+    hearPart(pad);
+  };
   const turnTheScreenTo = (next: Side) => {
+    if (next !== 'gear') void gear.close();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -284,6 +326,7 @@ export const createSession = (deck: Deck, store: Store) => {
     turnTheScreenTo(side === next ? 'pads' : next);
     if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
+    if (side === 'gear' || side === 'settings') await gear.look();
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -374,6 +417,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     step: tape.moveTo,
     microphone: tape.heard,
+    loudness: gear.hear,
     pen: drawing.press,
     drawing: (more) => {
       wave = [...wave, ...more].slice(-POINTS);
@@ -387,6 +431,16 @@ export const createSession = (deck: Deck, store: Store) => {
     lights,
     fingers,
     buttons,
+    /** The speaker and the microphone. */
+    gear,
+    /** The colours and the size of everything. */
+    looks,
+    /** Plays a note, to hear where the sound comes from. */
+    hearSpeaker: () => {
+      hearPart(PIANO);
+    },
+    hearPart,
+    tunePad,
     /** How large a millimetre is on this monitor. */
     ruler,
     coach,

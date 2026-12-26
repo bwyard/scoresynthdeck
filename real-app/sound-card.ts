@@ -73,7 +73,11 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   const environment = { ...process.env, ...settings };
   writeFileSync(
     alsa,
-    '</usr/share/alsa/alsa.conf>\npcm.!default { type pulse }\nctl.!default { type pulse }\n',
+    [
+      '</usr/share/alsa/alsa.conf>',
+      'pcm.!default { type pulse }',
+      'ctl.!default { type pulse }\n',
+    ].join('\n'),
   );
   const card = processes.start(
     'pulseaudio',

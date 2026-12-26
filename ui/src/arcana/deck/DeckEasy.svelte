@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SETTINGS } from '../../easy';
-  import Where from '../../glyphs/Where.svelte';
+  import SettingsHead from '../../sigils/SettingsHead.svelte';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
   import ChoiceBox from '../../sparks/ChoiceBox.svelte';
@@ -11,11 +11,7 @@
 </script>
 
 <div class="page">
-  <Where
-    message={session.message}
-    path={['Settings', 'Easier playing']}
-    next="For the piano keys"
-  />
+  <SettingsHead {session} page="easy" next="For the piano keys" />
   <section aria-label="Easier playing">
     {#each SETTINGS as setting (setting.name)}
       <div class="setting">

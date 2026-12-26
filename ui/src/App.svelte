@@ -8,6 +8,11 @@
   const { session }: Props = $props();
 
   onMount(() => session.start());
+  $effect(() => {
+    Object.entries(session.looks.colours).forEach(([name, colour]) => {
+      document.documentElement.style.setProperty(name, colour);
+    });
+  });
 </script>
 
 <!-- One app, two front pages. The deck has real keys, pads, knobs and buttons, so it only shows its screen.

@@ -5,6 +5,7 @@
 
 use crate::app::{App, is_device};
 use crate::files;
+use crate::gear::Gear;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, Order, Point};
@@ -23,7 +24,7 @@ pub fn everything(app: State<App>) -> Everything {
         groups: groups(),
         parts: *recorder.parts(),
         song: recorder.into(),
-        problem: app.problem.clone(),
+        problem: app.problem(),
         device: is_device(),
     })
 }
@@ -31,6 +32,29 @@ pub fn everything(app: State<App>) -> Everything {
 #[tauri::command]
 pub fn keyboards(app: State<App>) -> Vec<String> {
     app.keyboards()
+}
+
+/// The speakers and microphones there are, and which of them are used.
+#[tauri::command]
+pub async fn gear(app: State<'_, App>) -> Answer<Gear> {
+    Ok(app.gear())
+}
+
+/// Goes on with another speaker, or the one the computer uses itself.
+#[tauri::command]
+pub async fn use_speaker(app: State<'_, App>, id: Option<String>) -> Answer<()> {
+    app.use_speaker(id)
+}
+
+#[tauri::command]
+pub async fn use_microphone(app: State<'_, App>, id: Option<String>) -> Answer<()> {
+    app.use_microphone(id)
+}
+
+/// Opens the microphone to see how loud it is, or closes it again.
+#[tauri::command]
+pub async fn try_microphone(app: State<'_, App>, on: bool) -> Answer<()> {
+    app.try_microphone(on)
 }
 
 #[tauri::command]

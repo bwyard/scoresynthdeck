@@ -1,0 +1,58 @@
+<script lang="ts">
+  import Where from '../../glyphs/Where.svelte';
+  import type { Session } from '../../session.svelte';
+  import { PAGES } from '../../settings';
+  import Button from '../../sparks/Button.svelte';
+  import Scroll from '../../sparks/Scroll.svelte';
+
+  type Props = { session: Session };
+  const { session }: Props = $props();
+  const { gear, looks } = $derived(session);
+
+  const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
+
+  /** What is chosen now, or what the page is for. */
+  const now = $derived({
+    gear: isAutomatic ? 'Both automatic' : 'Chosen by you',
+    looks: `${looks.colour} on ${looks.ground}`,
+    pad: 'What each of the 16 plays',
+    buttons: 'What each of them does',
+    easy: session.easy.text || 'Off',
+  });
+</script>
+
+<div>
+  <Where message={session.message} path={['Settings']} next="What do you want to change?" />
+  <section aria-label="All settings">
+    <Scroll columns={2}>
+      {#each PAGES as { side, name } (side)}
+        <Button isLeft note={now[side]} onclick={() => session.show(side)}>{name}</Button>
+      {/each}
+    </Scroll>
+  </section>
+</div>
+
+<style>
+  div {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    min-height: 0;
+  }
+  section {
+    display: grid;
+    min-height: 0;
+  }
+  /* So high that five fit, and the next ones are reached by scrolling. */
+  section :global(button) {
+    min-height: 68px;
+    padding-inline: 0.9rem;
+    font-size: 1.15rem;
+  }
+  section :global(small) {
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+  }
+</style>

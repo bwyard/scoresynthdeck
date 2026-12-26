@@ -31,6 +31,27 @@ describe('the window on a computer', () => {
     await hearNothing(app);
   });
 
+  it('goes on with another speaker, and shows how loud a microphone is', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Speaker and microphone');
+    // After "Automatic" come the ones that Linux names itself. They all lead to the pretend card.
+    const firstOf = async (list: string) =>
+      (await app.texts(`.device [aria-label="${list}"] option`))[1] ?? '';
+    await expect.poll(() => firstOf('Speaker to use')).not.toBe('');
+    await app.setOnScreen('Speaker to use', await firstOf('Speaker to use'));
+    await expect.poll(() => app.text(STATUS)).toBe('The sound comes from here now');
+    await hear(app, () => app.pressOnScreen('Play a note'));
+    await hearNothing(app);
+    // The only microphone here hears what the speaker plays.
+    await app.setOnScreen('Microphone to use', await firstOf('Microphone to use'));
+    await app.pressOnScreen('Try it');
+    await expect.poll(() => app.text('.device')).toContain('Say something');
+    await hear(app, () => app.press('Pad 1'));
+    await expect.poll(() => app.text('.device')).toContain('It hears you');
+    await app.pressOnScreen('Main');
+    await hearNothing(app);
+  });
+
   it('gives a pad another sound, and plays it', async () => {
     await app.press('Pad 3');
     await hearNothing(app);

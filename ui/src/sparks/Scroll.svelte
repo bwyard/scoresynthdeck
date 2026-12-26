@@ -23,6 +23,13 @@
     overflow-y: auto;
     scrollbar-width: none;
   }
+  /* With a mouse it is seen that there is more. A finger needs the room more. */
+  @media (pointer: fine) {
+    div {
+      scrollbar-width: thin;
+      scrollbar-color: #6a6375 transparent;
+    }
+  }
   /* What comes into view brings a part of its neighbour, so that the list is seen to go on. */
   div > :global(*) {
     scroll-margin-block: 1.4rem;

@@ -18,7 +18,7 @@ describe('easier playing', () => {
   it('is opened in the settings, and the knobs choose there', async () => {
     const { session, press, turn, edited } = await open();
     await press('Settings');
-    await press('Open easier playing');
+    await press('Easier playing');
     expect(session.dials.map(({ name, text }) => [name, text])).toEqual([
       ['Scale', 'Every note'],
       ['Home', 'C'],
@@ -38,7 +38,7 @@ describe('easier playing', () => {
   it('does nothing at the end of a list', async () => {
     const { deck, session, press, turn } = await open();
     await press('Settings');
-    await press('Open easier playing');
+    await press('Easier playing');
     turn(0, -1);
     turn(3, -2);
     expect(deck.edit).not.toHaveBeenCalled();
@@ -50,7 +50,7 @@ describe('easier playing', () => {
     const { user, page, press, edited } = await open();
     expect(page.queryByText(/^Keys:/)).toBeNull();
     await press('Settings');
-    await press('Open easier playing');
+    await press('Easier playing');
     await user.selectOptions(page.getByRole('combobox', { name: 'Chord' }), 'Rich');
     await user.selectOptions(page.getByRole('combobox', { name: 'Strum' }), 'Slow');
     await user.selectOptions(page.getByRole('combobox', { name: 'Arpeggio speed' }), '4 a beat');
@@ -58,7 +58,7 @@ describe('easier playing', () => {
     await press('Main');
     expect(page.getByText('Keys: rich chords, strummed')).toBeVisible();
     await press('Settings');
-    await press('Open easier playing');
+    await press('Easier playing');
     await press('Turn all off');
     edited({});
     await press('Main');

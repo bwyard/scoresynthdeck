@@ -1,6 +1,7 @@
 <script lang="ts">
   import { type Button as PanelButton, BUTTONS } from '../buttons.svelte';
   import { ALL_COMMANDS, COMMANDS } from '../commands';
+  import SettingsHead from './SettingsHead.svelte';
   import type { Session } from '../session.svelte';
 
   import Button from '../sparks/Button.svelte';
@@ -16,10 +17,7 @@
 </script>
 
 <div>
-  <header>
-    <h2>Pick a button, then what it does</h2>
-    <Button size="tight" onclick={session.commands.easy}>Open easier playing</Button>
-  </header>
+  <SettingsHead {session} page="buttons" next="Pick a button, then what it does" />
   <section class="buttons" aria-label="Buttons">
     {#each BUTTONS as button, at (button)}
       <Button
@@ -63,11 +61,6 @@
     gap: 0.5rem;
     min-height: 0;
   }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
   section {
     display: grid;
     gap: 0.3rem;
@@ -81,7 +74,7 @@
   }
   /* So large that the last row in sight is cut off, and somebody sees that there are more. */
   .jobs :global(button) {
-    min-height: 52px;
+    min-height: 46px;
   }
   small {
     display: block;

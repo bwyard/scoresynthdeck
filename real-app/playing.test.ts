@@ -47,7 +47,7 @@ describe('easier playing', () => {
 
   it('plays the nearest note of a scale', async () => {
     await app.pressOnScreen('Settings');
-    await app.pressOnScreen('Open easier playing');
+    await app.pressOnScreen('Easier playing');
     await app.setOnScreen('Scale', 'Happy');
     await expect.poll(() => app.text('.device')).toContain('Now: Happy in C');
     await holdNote(61);

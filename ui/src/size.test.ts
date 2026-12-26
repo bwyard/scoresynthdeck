@@ -31,6 +31,10 @@ it.each([
   'Songs',
   'Settings',
   'Easier playing',
+  'Speaker and microphone',
+  'Screen and colours',
+  'Pads',
+  'Buttons',
   'Help',
   'Theremin',
   'Draw',
@@ -48,7 +52,11 @@ it.each([
   const ways: Readonly<Record<string, readonly string[]>> = {
     'Find a sound': ['Sounds', page],
     Draw: ['Theremin', page],
-    'Easier playing': ['Settings', 'Open easier playing'],
+    'Easier playing': ['Settings', 'Easier playing'],
+    'Speaker and microphone': ['Settings', 'Speaker and microphone'],
+    'Screen and colours': ['Settings', 'Screen and colours'],
+    Pads: ['Settings', 'Pads'],
+    Buttons: ['Settings', 'Buttons'],
   };
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {

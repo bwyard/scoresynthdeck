@@ -17,6 +17,8 @@
   }}
   onchange={(event) => {
     onchange(Number(event.currentTarget.value));
+    // It shows what is chosen, and that can stay the same when something does not work.
+    event.currentTarget.value = String(at);
     // So that the computer keys play the piano again.
     event.currentTarget.blur();
   }}

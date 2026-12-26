@@ -92,6 +92,7 @@ describe('the picture of the real deck', () => {
 describe('choosing what a button does', () => {
   const chooseFor = async (user: ReturnType<typeof userEvent.setup>, job: string) => {
     await user.click(button('Settings'));
+    await user.click(button('Buttons'));
     await user.click(button('Button 3 Click'));
     await user.click(
       within(screen.getByLabelText('What it does')).getByRole('button', { name: job }),
@@ -137,5 +138,5 @@ it('is steered with the arrows and OK, without touching the screen', async () =>
   expect(button('Main')).toHaveFocus();
   button('Settings').focus();
   press('ok');
-  expect(await screen.findByText('Pick a button, then what it does')).toBeVisible();
+  expect(await screen.findByText('What do you want to change?')).toBeVisible();
 });

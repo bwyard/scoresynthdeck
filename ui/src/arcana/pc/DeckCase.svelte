@@ -120,7 +120,7 @@
     box-sizing: border-box;
     flex: none;
     margin: 0 auto;
-    background: linear-gradient(#37333f, #2b2832);
+    background: var(--case);
     border-radius: var(--corner);
     box-shadow: 0 0 0 1px #5a5465;
   }

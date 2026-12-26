@@ -48,6 +48,33 @@ const TIPS: readonly Guide[] = [
   },
 ];
 
+const SETTINGS_GUIDES: readonly Guide[] = [
+  {
+    title: 'Choose a speaker or microphone',
+    steps: [
+      'Press [Settings], then Speaker and microphone.',
+      'Pick a speaker, and press Play a note to hear where the sound comes from. Automatic follows the computer.',
+      'Pick a microphone, press Try it and say something. When the bar moves, it hears you. Nothing is recorded.',
+      'A MIDI keyboard works by itself when you plug it in. Its name is on the same page.',
+    ],
+  },
+  {
+    title: 'Change what a pad plays',
+    steps: [
+      'Press [Settings], then Pads, and pick a pad.',
+      'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note.',
+      'Every pad keeps its own sound, note and knobs, also when you go to another pad.',
+    ],
+  },
+  {
+    title: 'Change the colours',
+    steps: [
+      'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
+      'On a computer you can also make everything larger or smaller.',
+    ],
+  },
+];
+
 /** For the window on a PC. A test presses along, so a name that no button has is an error. */
 export const GUIDES: readonly Guide[] = [
   {
@@ -154,7 +181,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Open easier playing on the screen. It is only for the piano keys.',
+      'Press [Settings], then Easier playing on the screen. It is only for the piano keys.',
       'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
       'Home is the note where a tune feels finished.',
       'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
@@ -218,6 +245,7 @@ export const GUIDES: readonly Guide[] = [
       'If you close the app without saving, the song is still there next time.',
     ],
   },
+  ...SETTINGS_GUIDES,
   ...TIPS,
   {
     title: 'Use a MIDI keyboard',
@@ -234,11 +262,11 @@ export const GUIDES: readonly Guide[] = [
     kind: 'more',
     isReading: true,
     steps: [
-      'No sound at all: look at the bottom line of the screen. It says so if there is no sound card.',
+      'No sound at all: press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
       'One sound is silent: turn up its Volume. Some sounds are also silent with a slider all the way down.',
       'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
       'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
-      'No microphone: check that it is plugged in, and that the computer lets apps use it.',
+      'No microphone: pick one on the same page and press Try it. The computer also has to let apps use it.',
     ],
   },
 ];
@@ -324,7 +352,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Open easier playing. Knobs 1 to 4 pick a scale, its home note, a chord and an arpeggio.',
+      'Press [Settings], then Easier playing. Knobs 1 to 4 pick a scale, its home note, a chord and an arpeggio.',
       'With a scale, every key plays a note that fits. With a chord, one key plays three or four.',
       'Strum plays a chord one note after another. An arpeggio does it again and again, in time with the song.',
       'Main says what is on, after Keys. Turn all off ends it.',
@@ -354,10 +382,11 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Change the buttons',
     steps: [
-      'Press [Settings], pick a button, and then what it does.',
+      'Press [Settings], then Buttons. Pick a button, and then what it does.',
       'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
+  ...SETTINGS_GUIDES,
   ...TIPS,
 ];
 

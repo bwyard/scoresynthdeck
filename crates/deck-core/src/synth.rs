@@ -85,6 +85,11 @@ pub enum Event {
         part: u8,
         value: f32,
     },
+    /// The note a pad plays from now on.
+    Tune {
+        part: u8,
+        note: u8,
+    },
     /// How it starts and fades, and its filter.
     Shape {
         part: u8,
@@ -135,6 +140,7 @@ impl Event {
                 | Self::Ready { .. }
                 | Self::Knob { .. }
                 | Self::Volume { .. }
+                | Self::Tune { .. }
                 | Self::Shape { .. }
                 | Self::Movement { .. }
         )
@@ -219,6 +225,13 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 && value.is_finite()
             {
                 part.volume = value.clamp(0.0, 1.0);
+            }
+        }
+        Event::Tune { part, note } => {
+            if let Some(part) = parts.get_mut(usize::from(part))
+                && note < NOTES
+            {
+                part.note = note;
             }
         }
         Event::Shape { part, dial, value } => {
@@ -515,6 +528,8 @@ impl Synth {
                 self.release(|slot| slot.plays(part, note));
             }
             Event::AllOff => self.release(|_| true),
+            // Whoever holds the pad lets go of its new note, so the old one ends here.
+            Event::Tune { part, .. } => self.release(|slot| slot.press.part == part),
             Event::Sound { .. }
             | Event::Ready { .. }
             | Event::Knob { .. }

@@ -17,7 +17,15 @@ const FURTHER = [
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
-  { page: 'Easier playing', way: ['Settings', 'Open easier playing'], there: 'Scale' },
+  { page: 'Easier playing', way: ['Settings', 'Easier playing'], there: 'Scale' },
+  {
+    page: 'Speaker and microphone',
+    way: ['Settings', 'Speaker and microphone'],
+    label: 'Speaker to use',
+  },
+  { page: 'Screen and colours', way: ['Settings', 'Screen and colours'], label: 'Background' },
+  { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
+  { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
