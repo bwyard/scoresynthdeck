@@ -75,6 +75,18 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Make the keys easier to play',
+    steps: [
+      'Press [Settings], then Open easier playing on the screen. It is only for the piano keys.',
+      'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
+      'Home is the note where a tune feels finished.',
+      'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
+      'With an Arpeggio, what you hold is played note by note, in time with the song. Strum does nothing then.',
+      'The screen says what is on, after Keys. Record keeps what you hear. Turn all off ends it.',
+      'In music books, Easy happy and Easy sad are the major and minor pentatonic, Happy and Sad are major and minor, Island is Ryukyu and Balinese, Blues is the major and minor blues scale, Folk is Dorian, Dreamy is Lydian, Desert is Phrygian dominant, and Spooky is harmonic minor.',
+    ],
+  },
+  {
     title: 'Record what you play',
     steps: [
       'Press [Record]. You hear four clicks, and then it records.',
@@ -199,6 +211,16 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Main], then [Theremin]. Slide a finger in the green field.',
       'Right is higher, and up is louder. Record does not keep it yet.',
+    ],
+  },
+  {
+    title: 'Make the keys easier to play',
+    steps: [
+      'Press [Settings], then Open easier playing. Knobs 1 to 4 pick a scale, its home note, a chord and an arpeggio.',
+      'With a scale, every key plays a note that fits. With a chord, one key plays three or four.',
+      'Strum plays a chord one note after another. An arpeggio does it again and again, in time with the song.',
+      'Main says what is on, after Keys. Turn all off ends it.',
+      'In music books, Easy happy and Easy sad are the major and minor pentatonic, Happy and Sad are major and minor, Island is Ryukyu and Balinese, Blues is the major and minor blues scale, Folk is Dorian, Dreamy is Lydian, Desert is Phrygian dominant, and Spooky is harmonic minor.',
     ],
   },
   {

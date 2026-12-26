@@ -9,7 +9,10 @@ import type { Song } from './types/Song';
 
 /** What the deck tells about, by name. */
 export type News = {
+  /** Everything that sounds or changes because of a hand. */
   live: DeckEvent;
+  /** The piano key that was pressed. What it plays comes as `live`. */
+  key: number;
   parts: readonly Part[];
   song: Song;
   control: Control;
@@ -24,6 +27,7 @@ export type Listeners = { readonly [Name in keyof News]: (news: News[Name]) => v
 
 const NAMES = [
   'live',
+  'key',
   'parts',
   'song',
   'control',
