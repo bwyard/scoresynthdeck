@@ -48,11 +48,15 @@ fn ready(preset: &Preset, note: u8) -> Vec<f32> {
         knobs,
         shape,
     };
-    heard([chosen], note)
+    heard_for(3, [chosen], note)
 }
 
-/// A key that is held for a second.
 fn heard(settings: impl IntoIterator<Item = Event>, note: u8) -> Vec<f32> {
+    heard_for(12, settings, note)
+}
+
+/// A key that is held for the first second.
+fn heard_for(seconds: usize, settings: impl IntoIterator<Item = Event>, note: u8) -> Vec<f32> {
     let mut synth = Synth::new(RATE, first_parts());
     for setting in settings {
         synth.apply(setting);
@@ -62,7 +66,7 @@ fn heard(settings: impl IntoIterator<Item = Event>, note: u8) -> Vec<f32> {
         note,
         velocity: 0.8,
     });
-    (0..12 * SECOND / BLOCK)
+    (0..seconds * SECOND / BLOCK)
         .flat_map(|block| {
             if block == SECOND / BLOCK {
                 synth.apply(Event::NoteOff { part: KEYS, note });
@@ -89,6 +93,37 @@ fn length(sound: &[f32]) -> f32 {
     let parts: Vec<f32> = sound.chunks(480).map(power).collect();
     let top = parts.iter().fold(0.0_f32, |a, b| a.max(*b));
     parts.iter().rposition(|x| *x > top * 1e-4).unwrap_or(0) as f32 / 100.0
+}
+
+/// How loud the loudest tenth of a second is, in dB. The ear hears less of what is very low.
+fn loudness(sound: &[f32]) -> f32 {
+    let follow = 1.0 - (-std::f32::consts::TAU * 200.0 / RATE as f32).exp();
+    let mut low = 0.0;
+    let heard: Vec<f32> = sound
+        .iter()
+        .map(|x| {
+            low += follow * (x - low);
+            x - low
+        })
+        .collect();
+    let loudest = heard
+        .chunks(SECOND / 10)
+        .map(power)
+        .fold(1e-12_f32, f32::max);
+    10.0 * loudest.log10()
+}
+
+/// How many cents a sound is above this many Hz, up to 60.
+fn cents_off(sound: &[f32], hz: f32) -> i16 {
+    // Eight waves show a small difference better than one.
+    let alike = |cents: i16| repeats(sound, hz / 8.0 * (f32::from(cents) / 1200.0).exp2());
+    (-60..=60)
+        .max_by(|a, b| alike(*a).total_cmp(&alike(*b)))
+        .unwrap()
+}
+
+fn ready_made() -> impl Iterator<Item = &'static Preset> {
+    GROUPS.iter().flat_map(|group| group.presets)
 }
 
 /// How alike the sound is to itself one wave of this many Hz later. 1 is the same.
@@ -280,27 +315,63 @@ fn a_key_sounds_the_same_every_time() {
 #[test]
 fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
     let mut bad = vec![];
-    for preset in GROUPS.iter().flat_map(|group| group.presets) {
-        let sound = ready(preset, 60);
-        let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
-        // The deck softens short peaks above 1.
-        if !(0.03..2.5).contains(&loudest) {
-            bad.push(format!("{} {loudest}", preset.name));
+    for preset in ready_made() {
+        for note in [36, 60, 84] {
+            let sound = ready(preset, note);
+            let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
+            // The deck softens short peaks above 1. High drops of rain can be higher still.
+            let most = if note == 60 { 2.5 } else { 8.0 };
+            if !(0.05..most).contains(&loudest) {
+                bad.push(format!("{} {note} {loudest}", preset.name));
+            }
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// Going from one to the next must not be a shock, and not sound broken.
+#[test]
+fn ready_made_sounds_are_about_as_loud_as_each_other() {
+    const NEAR: f32 = 17.0;
+    let level = |preset: &Preset| {
+        let all = (0..TIMES).map(|_| loudness(&ready(preset, 60)));
+        all.sum::<f32>() / TIMES as f32
+    };
+    let all: Vec<_> = ready_made()
+        .map(|preset| (preset.name, level(preset)))
+        .collect();
+    let mut levels: Vec<f32> = all.iter().map(|(_, level)| *level).collect();
+    levels.sort_by(f32::total_cmp);
+    let middle = levels[levels.len() / 2];
+    let bad: Vec<_> = all
+        .iter()
+        .filter(|(_, level)| (level - middle).abs() > NEAR)
+        .collect();
+    assert!(bad.is_empty(), "{middle}: {bad:#?}");
+}
+
 /// Noise, metal, drums and chords have no single note.
 const NOT_ONE_NOTE: [&str; 3] = ["Chords", "Effects", "Drums"];
 const METAL: [&str; 6] = [
-    "Bells",
+    "Handbells",
     "Big bell",
     "Tubular bells",
     "Gong",
     "Clanging metal",
     "Metal wave",
 ];
+
+/// These are up to a fifth of a semitone off in the banks they come from.
+const A_LITTLE_OFF: [&str; 6] = [
+    "Synth clavinet",
+    "Big church organ",
+    "Deep bass",
+    "Old film",
+    "Old synth",
+    "Texture",
+];
+/// Its waves drift so far apart that it has no steady pitch.
+const DRIFTS: &str = "Planets";
 
 #[test]
 fn a_ready_made_sound_is_in_tune() {
@@ -320,15 +391,37 @@ fn a_ready_made_sound_is_in_tune() {
         if best < 0.8 {
             bad.push(format!("{} {best:.2}", preset.name));
         }
+        let most = if A_LITTLE_OFF.contains(&preset.name) {
+            22
+        } else {
+            10
+        };
+        let cents = cents_off(&played[SECOND / 10..], hz);
+        if preset.name != DRIFTS && cents.abs() > most {
+            bad.push(format!("{} {cents} cents", preset.name));
+        }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A name that is gone would leave out nothing, and nobody would see it.
+#[test]
+fn what_is_left_out_is_still_there() {
+    let synths = SOUNDS.map(|sound| sound.name);
+    assert!(NO_NOTE.iter().all(|name| synths.contains(name)));
+    let groups = GROUPS.map(|group| group.name);
+    assert!(NOT_ONE_NOTE.iter().all(|name| groups.contains(name)));
+    let ready: Vec<_> = ready_made().map(|preset| preset.name).collect();
+    for name in METAL.iter().chain(&A_LITTLE_OFF).chain([&DRIFTS]) {
+        assert!(ready.contains(name), "{name}");
+    }
 }
 
 /// Only what somebody can hear may use up the loudness.
 #[test]
 fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
     let mut bad = vec![];
-    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+    for preset in ready_made() {
         let played = ready(preset, 60);
         let slow: Vec<f32> = played[..2 * SECOND]
             .chunks(SECOND / 10)
@@ -346,7 +439,7 @@ fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
 fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
     let mut names = std::collections::BTreeSet::new();
     let [first, ..] = first_parts();
-    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+    for preset in ready_made() {
         let part = Part {
             sound: preset.sound,
             knobs: preset.knobs,
@@ -359,6 +452,21 @@ fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
         assert_eq!(name_of(&turned), SOUNDS[usize::from(preset.sound)].name);
     }
     assert_eq!(name_of(&first), "Grand piano");
+}
+
+/// Both are in the list. A part with this name must not be one of two different sounds.
+#[test]
+fn a_ready_made_sound_has_the_name_of_a_synth_only_when_that_synth_makes_it() {
+    let mut names = std::collections::BTreeSet::new();
+    assert!(SOUNDS.iter().all(|sound| names.insert(sound.name)));
+    for preset in ready_made() {
+        let same = SOUNDS.iter().position(|sound| sound.name == preset.name);
+        assert!(
+            same.is_none_or(|synth| synth == usize::from(preset.sound)),
+            "{} is also another synth",
+            preset.name
+        );
+    }
 }
 
 #[test]
