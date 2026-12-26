@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PLAIN } from './test/fake-deck';
+import { PLAIN } from './shape';
 import { chordName } from './chords';
 import { chosenAt, middleOf } from './dials';
 import { createFingers } from './fingers';

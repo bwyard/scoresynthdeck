@@ -35,7 +35,7 @@ const listDial = (name: string, names: readonly string[]): Dial => ({
 const textAt = ({ choices }: Dial, value: number) =>
   choices[chosenAt(choices, value)]?.name ?? String(Math.round(value * 100));
 
-const sliderOf = (dial: Dial, knob: number, value: number): Slider => ({
+export const sliderOf = (dial: Dial, knob: number, value: number): Slider => ({
   ...dial,
   knob,
   value,

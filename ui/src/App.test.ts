@@ -5,7 +5,8 @@ import App from './App.svelte';
 import type { Store } from './buttons.svelte';
 import { buttonsIn, DECK_GUIDES, findButton, GUIDES, nameOf } from './help';
 import { createSession } from './session.svelte';
-import { PLAIN, createFakeDeck } from './test/fake-deck';
+import { PLAIN } from './shape';
+import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
 /** Keeps settings, like the window does. */
@@ -110,7 +111,11 @@ describe('choosing a sound', () => {
   it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
     const { user } = await open();
     const list = () => screen.getByRole('main');
-    const buttons = () => within(list()).getAllByRole('button').map(nameOf);
+    const buttons = () =>
+      within(list())
+        .getAllByRole('button')
+        .filter((it) => !it.closest('.device'))
+        .map(nameOf);
     const before = buttons();
     expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
     await user.click(button(name));

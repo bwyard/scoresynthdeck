@@ -45,6 +45,16 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Shape a sound',
+    steps: [
+      'Press [Shape] on the screen. The sliders under it now shape the sound of the chosen pad or the piano.',
+      'Start: all the way to Slow, the sound comes up in two seconds.',
+      'Fade: to Long, it goes on after you let go. To Short, it is cut off. In the middle it is as it was.',
+      'Filter: to Dark takes the bright part away. Edge makes what is left sing.',
+      'Press [Shape] again to get the other sliders back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Hit [Pad 1]. The row of 16 steps now belongs to that pad.',
@@ -156,6 +166,14 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
       'Press [Sounds] again. Now the knobs change the sound.',
+    ],
+  },
+  {
+    title: 'Shape a sound',
+    steps: [
+      'Press [Main], then [Shape] on the screen. Now the first four knobs shape the sound.',
+      'Start and Fade say how it comes and goes. Filter makes it darker, and Edge sharper.',
+      'Press [Shape] again to get the other knobs back. Picking a sound takes all shaping away.',
     ],
   },
   {
