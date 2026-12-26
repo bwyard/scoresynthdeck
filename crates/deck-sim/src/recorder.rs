@@ -1,10 +1,14 @@
-use deck_core::{Change, Event, Layer, Note, PARTS, Part, STEP, Song, Take, changed, first_parts};
+use deck_core::{
+    Change, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Take, changed, first_parts,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const MOST_UNDOS: usize = 200;
 /// A first note is often a little early.
 const EARLY: i64 = STEP / 2;
+/// After this long without news, in ticks, a hand on the theremin stood still and did not glide.
+const STILL: i64 = 48;
 
 type Key = (u8, u8);
 
@@ -14,6 +18,8 @@ struct Recording {
     layer: Option<usize>,
     /// The notes that are held, by part and note.
     held: BTreeMap<Key, Note>,
+    /// Where the hand on the theremin was, since it came.
+    hand: Vec<Point>,
 }
 
 /// The song, and what is being recorded into it. Every step gives the next one back.
@@ -45,8 +51,24 @@ fn remembered(before: Vec<Arc<Song>>, song: &Arc<Song>) -> Vec<Arc<Song>> {
         .collect()
 }
 
-/// The song with a note in this layer, or in a new one after the last.
-fn with_note(song: &Song, layer: usize, note: Note) -> Song {
+/// The hand at the next moment. Where it was not heard of for a while, it stayed where it was.
+fn followed(hand: Vec<Point>, next: Point) -> Vec<Point> {
+    let Some(last) = hand.last().copied() else {
+        return vec![next];
+    };
+    let stayed = Point {
+        at: next.at - STILL,
+        ..last
+    };
+    hand.into_iter()
+        .filter(|point| point.at < next.at)
+        .chain((stayed.at > last.at).then_some(stayed))
+        .chain([next])
+        .collect()
+}
+
+/// The song with this layer changed, or with a new one after the last.
+fn with_layer(song: &Song, layer: usize, change: impl Fn(Layer) -> Layer) -> Song {
     let missing = (layer + 1).saturating_sub(song.layers.len());
     let layers = song
         .layers
@@ -54,14 +76,7 @@ fn with_note(song: &Song, layer: usize, note: Note) -> Song {
         .cloned()
         .chain(std::iter::repeat_n(Layer::default(), missing))
         .enumerate()
-        .map(|(at, old)| Layer {
-            notes: old
-                .notes
-                .into_iter()
-                .chain((at == layer).then_some(note))
-                .collect(),
-            ..old
-        })
+        .map(|(at, old)| if at == layer { change(old) } else { old })
         .collect();
     Song {
         layers,
@@ -91,6 +106,10 @@ impl Recorder {
     }
 
     pub fn edited(self, change: Change) -> Self {
+        if let Change::Erase { .. } | Change::ClearLines = change {
+            let next = Song::clone(&self.song).changed(change);
+            return self.redrawn(next);
+        }
         let song = Arc::new(Song::clone(&self.song).changed(change));
         let before = if matches!(change, Change::Tempo { .. }) {
             self.before
@@ -104,6 +123,30 @@ impl Recorder {
             recording: self.recording,
         }
         .without_lost_layer()
+    }
+
+    /// Adds a line for the theremin, as it was drawn.
+    pub fn drawn(self, stroke: &[Point]) -> Self {
+        match self.song.drawn(stroke) {
+            Some(next) => self.redrawn(next),
+            None => self,
+        }
+    }
+
+    /// Goes on with other lines. Layers may have moved, so what is recorded next begins another one.
+    fn redrawn(self, next: Song) -> Self {
+        if next == *self.song {
+            return self;
+        }
+        Self {
+            before: remembered(self.before, &self.song),
+            song: Arc::new(next),
+            parts: self.parts,
+            recording: self.recording.map(|recording| Recording {
+                layer: None,
+                ..recording
+            }),
+        }
     }
 
     /// Adds what the microphone heard, as a layer of its own.
@@ -166,7 +209,8 @@ impl Recorder {
         let done = match now {
             Some(now) => held
                 .into_iter()
-                .fold(self, |recorder, key| recorder.released(key, now)),
+                .fold(self, |recorder, key| recorder.released(key, now))
+                .taken_away(Some(now)),
             None => self,
         };
         Self {
@@ -191,7 +235,78 @@ impl Recorder {
                 },
             ) if at >= -EARLY => next.pressed((part, note), velocity, at.max(0)),
             (Some(at), Event::NoteOff { part, note }) => next.released((part, note), at),
+            (Some(at), Event::Theremin { pitch, volume }) if at >= -EARLY && volume > 0.0 => next
+                .moved(Point {
+                    at: at.max(0),
+                    pitch,
+                    volume,
+                }),
+            (_, Event::Theremin { .. } | Event::AllOff) => next.taken_away(at),
             _ => next,
+        }
+    }
+
+    /// Follows a hand on the theremin.
+    fn moved(self, to: Point) -> Self {
+        let has_begun_again = self
+            .recording
+            .as_ref()
+            .and_then(|recording| recording.hand.last())
+            .is_some_and(|last| to.at < last.at);
+        let next = if has_begun_again {
+            self.taken_away(None)
+        } else {
+            self
+        };
+        Self {
+            recording: next.recording.map(|recording| Recording {
+                hand: followed(recording.hand, to),
+                ..recording
+            }),
+            ..next
+        }
+    }
+
+    /// Writes what a hand did on the theremin into the song, now that it is gone.
+    fn taken_away(mut self, at: Option<i64>) -> Self {
+        let hand = self
+            .recording
+            .as_mut()
+            .map_or_else(Vec::new, |recording| std::mem::take(&mut recording.hand));
+        let Some(last) = hand.last().copied() else {
+            return self;
+        };
+        let end = at.filter(|at| *at > last.at);
+        let hand = match end {
+            Some(at) => followed(hand, Point { at, ..last }),
+            None => hand,
+        };
+        let lines = Line::played(&hand, self.song.length());
+        if lines.is_empty() {
+            return self;
+        }
+        self.written(|layer| lines.iter().cloned().fold(layer, Layer::with_line))
+    }
+
+    /// Changes the layer that is recorded into. The first time, it is made.
+    fn written(self, change: impl Fn(Layer) -> Layer) -> Self {
+        let Some(recording) = self.recording else {
+            return self;
+        };
+        let layer = recording.layer.unwrap_or(self.song.layers.len());
+        let before = if recording.layer.is_some() {
+            self.before
+        } else {
+            remembered(self.before, &self.song)
+        };
+        Self {
+            parts: self.parts,
+            song: Arc::new(with_layer(&self.song, layer, change)),
+            before,
+            recording: Some(Recording {
+                layer: Some(layer),
+                ..recording
+            }),
         }
     }
 
@@ -219,11 +334,9 @@ impl Recorder {
     }
 
     /// Writes a held note into the song, now that its length is known.
-    fn released(self, key: Key, end: i64) -> Self {
-        let Some(recording) = &self.recording else {
-            return self;
-        };
-        let Some(note) = recording.held.get(&key).copied() else {
+    fn released(mut self, key: Key, end: i64) -> Self {
+        let recording = self.recording.as_mut();
+        let Some(note) = recording.and_then(|recording| recording.held.remove(&key)) else {
             return self;
         };
         let length = self.song.length();
@@ -232,27 +345,10 @@ impl Recorder {
             length: (end - note.at).clamp(1, length),
             ..note
         };
-        let layer = recording.layer.unwrap_or(self.song.layers.len());
-        let held = recording
-            .held
-            .iter()
-            .filter(|(other, _)| **other != key)
-            .map(|(other, note)| (*other, *note))
-            .collect();
-        let before = if recording.layer.is_some() {
-            self.before
-        } else {
-            remembered(self.before, &self.song)
-        };
-        Self {
-            parts: self.parts,
-            song: Arc::new(with_note(&self.song, layer, played)),
-            before,
-            recording: Some(Recording {
-                layer: Some(layer),
-                held,
-            }),
-        }
+        self.written(|layer| Layer {
+            notes: layer.notes.into_iter().chain([played]).collect(),
+            ..layer
+        })
     }
 
     /// Makes the next note begin another layer when the one that was recorded into is gone.
@@ -431,6 +527,123 @@ mod tests {
         Ok(())
     }
 
+    fn hand(pitch: f32) -> Event {
+        Event::Theremin { pitch, volume: 0.8 }
+    }
+
+    const AWAY: Event = Event::Theremin {
+        pitch: 60.0,
+        volume: 0.0,
+    };
+
+    fn point(at: i64, pitch: f32) -> Point {
+        Point {
+            at,
+            pitch,
+            volume: 0.8,
+        }
+    }
+
+    fn lines(recorder: &Recorder) -> Vec<Vec<(i64, f32)>> {
+        let line = |line: &Line| line.points().iter().map(|at| (at.at, at.pitch)).collect();
+        let layers = recorder.song().layers.iter();
+        layers.flat_map(|layer| &layer.lines).map(line).collect()
+    }
+
+    #[test]
+    fn the_theremin_is_recorded_as_a_line_in_the_layer_with_the_notes() {
+        let recorder = recording(&[
+            (0, on(60)),
+            (100, hand(60.0)),
+            (140, hand(64.0)),
+            (300, off(60)),
+            (500, AWAY),
+        ])
+        .finished(Some(800));
+        assert_eq!(recorder.song().layers.len(), 1);
+        assert_eq!(times(&recorder), [[(0, 300)]]);
+        assert_eq!(lines(&recorder), [[(100, 60.0), (140, 64.0), (500, 64.0)]]);
+        assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn a_hand_that_stood_still_did_not_glide() {
+        let recorder = recording(&[(0, hand(60.0)), (1_000, hand(72.0)), (1_010, AWAY)]);
+        let line = &recorder.song().layers[0].lines[0];
+        let pitch = line.at(1_000.0 - STILL as f64).expect("a sound").pitch;
+        assert!((pitch - 60.0).abs() < 0.05, "{pitch}");
+    }
+
+    #[test]
+    fn a_hand_that_stays_when_the_loop_begins_again_makes_a_line_for_each_side() {
+        let recorder = recording(&[(2 * BAR - 500, hand(60.0))]).finished(Some(2 * BAR + 700));
+        assert_eq!(
+            lines(&recorder),
+            [
+                [(2 * BAR - 500, 60.0), (2 * BAR, 60.0)],
+                [(0, 60.0), (700, 60.0)]
+            ]
+        );
+    }
+
+    #[test]
+    fn a_drawing_is_heard_but_only_its_line_is_kept() {
+        let drawing = Event::Drawing {
+            pitch: 60.0,
+            volume: 0.8,
+        };
+        let heard = recording(&[(0, drawing), (500, drawing)]).finished(Some(900));
+        assert!(heard.song().is_empty() && !heard.can_undo());
+        let drawn = heard.drawn(&[point(0, 60.0), point(500, 62.0)]);
+        assert_eq!(lines(&drawn), [[(0, 60.0), (500, 62.0)]]);
+    }
+
+    #[test]
+    fn undo_takes_back_the_last_line_or_brings_back_what_was_cleared() {
+        let one = Recorder::default().drawn(&[point(0, 60.0), point(900, 60.0)]);
+        let two = one.clone().drawn(&[point(2_000, 70.0), point(3_000, 70.0)]);
+        assert_eq!(lines(&two).len(), 2);
+        assert_eq!(lines(&two.clone().undone()), lines(&one));
+        let cleared = two.clone().edited(Change::ClearLines);
+        assert!(cleared.song().is_empty());
+        assert_eq!(cleared.undone().song(), two.song());
+    }
+
+    #[test]
+    fn rubbing_where_nothing_is_leaves_nothing_to_undo() {
+        let nothing = Recorder::default()
+            .edited(Change::Erase { from: 0, to: 500 })
+            .edited(Change::ClearLines)
+            .drawn(&[]);
+        assert!(!nothing.can_undo());
+    }
+
+    #[test]
+    fn a_song_with_lines_opens_the_same_and_a_broken_line_is_refused() {
+        let song = Recorder::default()
+            .drawn(&[point(0, 60.0), point(3_840, 60.0)])
+            .to_save();
+        let text = serde_json::to_string(&song).expect("text");
+        let read = |text: &str| serde_json::from_str::<Song>(text).expect("a song");
+        assert_eq!(read(&text), song);
+        for (whole, broken) in [
+            ("\"at\":0", "\"at\":-1"),
+            ("\"at\":3840", "\"at\":0"),
+            ("60.0", "500.0"),
+        ] {
+            assert!(text.contains(whole));
+            assert!(!read(&text.replace(whole, broken)).is_sound());
+        }
+    }
+
+    #[test]
+    fn a_song_without_lines_is_written_as_before() {
+        let song = recording(&[(0, on(60)), (10, off(60))]).to_save();
+        let text = serde_json::to_string(&song).expect("text");
+        assert!(!text.contains("lines"));
+        assert_eq!(serde_json::from_str::<Song>(&text).expect("a song"), song);
+    }
+
     #[derive(Clone, Debug)]
     enum Act {
         Edit(Change),
@@ -438,6 +651,7 @@ mod tests {
         Start,
         Finish(i64),
         Play(i64, Event),
+        Draw(Vec<Point>),
     }
 
     fn acts() -> impl Strategy<Value = Vec<Act>> {
@@ -462,18 +676,30 @@ mod tests {
                     },
                 )
             }),
-            (at, key).prop_map(|(at, (part, note))| Act::Play(at, Event::NoteOff { part, note })),
+            (at.clone(), key)
+                .prop_map(|(at, (part, note))| Act::Play(at, Event::NoteOff { part, note })),
+            (at.clone(), any::<f32>(), -0.5_f32..1.5)
+                .prop_map(|(at, pitch, volume)| Act::Play(at, Event::Theremin { pitch, volume })),
+            (at.clone(), at.clone()).prop_map(|(from, to)| Act::Edit(Change::Erase { from, to })),
+            Just(Act::Edit(Change::ClearLines)),
+            proptest::collection::vec((at, 0.0_f32..130.0, 0.0_f32..1.0), 0..9).prop_map(
+                |stroke| {
+                    let point = |(at, pitch, volume)| Point { at, pitch, volume };
+                    Act::Draw(stroke.into_iter().map(point).collect())
+                }
+            ),
         ];
         proptest::collection::vec(act, 0..60)
     }
 
     fn done(recorder: Recorder, act: &Act) -> Recorder {
-        match *act {
-            Act::Edit(change) => recorder.edited(change),
+        match act {
+            Act::Edit(change) => recorder.edited(*change),
             Act::Undo => recorder.undone(),
             Act::Start => recorder.started(),
-            Act::Finish(at) => recorder.finished(Some(at)),
-            Act::Play(at, event) => recorder.heard(Some(at), event),
+            Act::Finish(at) => recorder.finished(Some(*at)),
+            Act::Play(at, event) => recorder.heard(Some(*at), *event),
+            Act::Draw(stroke) => recorder.drawn(stroke),
         }
     }
 

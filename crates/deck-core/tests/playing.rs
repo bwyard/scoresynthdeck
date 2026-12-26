@@ -181,7 +181,7 @@ fn a_muted_layer_is_silent() {
     let layer = |muted| Layer {
         muted,
         notes: vec![note(0, 4)],
-        take: None,
+        ..Layer::default()
     };
     assert!(loudest(&play(song(vec![layer(false)]), 24_000).0) > 0.02);
     assert!(loudest(&play(song(vec![layer(true)]), 24_000).0) < 1e-6);
@@ -208,6 +208,7 @@ fn knock(muted: bool) -> Layer {
         muted,
         notes: vec![],
         take: Some(take),
+        ..Layer::default()
     }
 }
 
@@ -295,7 +296,7 @@ fn a_layer_keeps_its_sound_when_the_part_gets_another() {
     let layers = vec![Layer {
         muted: false,
         notes: vec![note(0, 4)],
-        take: None,
+        ..Layer::default()
     }];
     let plain = render(&Arc::new(song(layers.clone())), RATE, 1);
     let mut other = song(layers);
@@ -373,7 +374,7 @@ fn a_damaged_song_is_refused() {
     let layers = vec![Layer {
         muted: false,
         notes: vec![far],
-        take: None,
+        ..Layer::default()
     }];
     assert!(!song(layers).is_sound());
 }
@@ -448,6 +449,10 @@ mod anything {
             (part.clone(), any::<u8>()).prop_map(|(part, note)| on(part, note)),
             (part, any::<u8>()).prop_map(|(part, note)| off(part, note)),
             Just(Event::AllOff),
+            (any::<f32>(), any::<f32>())
+                .prop_map(|(pitch, volume)| Event::Theremin { pitch, volume }),
+            (any::<f32>(), any::<f32>())
+                .prop_map(|(pitch, volume)| Event::Drawing { pitch, volume }),
         ]
     }
 
@@ -459,6 +464,8 @@ mod anything {
                 .prop_map(|(part, step, note)| Change::Step { part, step, note }),
             (0_usize..5, any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
             Just(Change::Clear),
+            (any::<i64>(), any::<i64>()).prop_map(|(from, to)| Change::Erase { from, to }),
+            Just(Change::ClearLines),
         ]
     }
 

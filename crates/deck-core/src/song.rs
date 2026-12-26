@@ -1,6 +1,8 @@
+use crate::line::{Line, Point};
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
 /// Time in a song is counted in ticks, so that it follows the tempo.
 pub const STEP: i64 = 240;
@@ -56,6 +58,41 @@ pub struct Layer {
     /// What the microphone heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub take: Option<Take>,
+    /// What the theremin plays. No two of them at the same moment.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Line>,
+}
+
+impl Layer {
+    fn is_empty(&self) -> bool {
+        self.notes.is_empty() && self.take.is_none() && self.lines.is_empty()
+    }
+
+    /// Whether it is only for the theremin, so that another line can go in it.
+    fn is_drawing(&self) -> bool {
+        !self.muted && !self.lines.is_empty() && self.notes.is_empty() && self.take.is_none()
+    }
+
+    fn without(self, part: &RangeInclusive<i64>) -> Self {
+        Self {
+            lines: self
+                .lines
+                .iter()
+                .flat_map(|line| line.without(part))
+                .collect(),
+            ..self
+        }
+    }
+
+    /// With another line, which takes the place of what was there at the same moments.
+    #[must_use]
+    pub fn with_line(self, line: Line) -> Self {
+        let rest = self.without(&line.span());
+        Self {
+            lines: rest.lines.into_iter().chain([line]).collect(),
+            ..rest
+        }
+    }
 }
 
 /// A loop: a pattern of steps for every part, with played layers on top.
@@ -89,6 +126,15 @@ pub enum Change {
         layer: usize,
         muted: bool,
     },
+    /// Takes away what the theremin plays in this part of the loop, in ticks.
+    Erase {
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        from: i64,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        to: i64,
+    },
+    /// Takes away everything the theremin plays.
+    ClearLines,
     Clear,
 }
 
@@ -143,12 +189,59 @@ impl Song {
                     layer.muted = muted;
                 }
             }
+            Change::Erase { from, to } => {
+                return self.with_lines(|layer| layer.without(&(from..=to)));
+            }
+            Change::ClearLines => {
+                return self.with_lines(|layer| Layer {
+                    lines: Vec::new(),
+                    ..layer
+                });
+            }
             Change::Clear => {
                 self.layers.clear();
                 self.steps = vec![[None; STEPS]; PARTS];
             }
         }
         self
+    }
+
+    /// Changes the lines of every layer that can be heard. A layer that has nothing left goes away.
+    fn with_lines(self, change: impl Fn(Layer) -> Layer) -> Self {
+        let layers = self.layers.into_iter().filter_map(|layer| {
+            if layer.muted || layer.lines.is_empty() {
+                return Some(layer);
+            }
+            Some(change(layer)).filter(|layer| !layer.is_empty())
+        });
+        Self {
+            layers: layers.collect(),
+            ..self
+        }
+    }
+
+    /// With a line that was drawn. All of them share a layer, unless that one is turned off.
+    pub fn drawn(&self, stroke: &[Point]) -> Option<Self> {
+        let line = Line::drawn(stroke, self.length())?;
+        let mut layers = self.layers.clone();
+        let layer = match layers.iter().rposition(Layer::is_drawing) {
+            Some(at) => layers.remove(at),
+            None => Layer::default(),
+        };
+        // The newest drawing is heard, so its layer goes on top.
+        layers.push(layer.with_line(line));
+        Some(Self {
+            layers,
+            ..self.clone()
+        })
+    }
+
+    /// Where the hand is on the theremin. The last layer with a line at this moment counts.
+    pub(crate) fn hand_at(&self, tick: f64) -> Option<Point> {
+        let heard = self.layers.iter().rev().filter(|layer| !layer.muted);
+        heard
+            .flat_map(|layer| layer.lines.iter().rev())
+            .find_map(|line| line.at(tick))
     }
 
     /// The notes that begin at this tick of the loop.
@@ -198,6 +291,7 @@ impl Song {
         let mut steps = self.steps.iter().flatten().flatten();
         let mut notes = self.layers.iter().flat_map(|layer| &layer.notes);
         let mut takes = self.layers.iter().filter_map(|layer| layer.take.as_ref());
+        let mut lines = self.layers.iter().flat_map(|layer| &layer.lines);
         (TEMPOS.0..=TEMPOS.1).contains(&self.tempo)
             && (1..=MAX_BARS).contains(&self.bars)
             && self.parts.len() == PARTS
@@ -206,6 +300,7 @@ impl Song {
             && steps.all(|note| *note < NOTES)
             && notes.all(Note::is_sound)
             && takes.all(Take::is_sound)
+            && lines.all(Line::is_sound)
     }
 }
 
@@ -237,12 +332,12 @@ mod tests {
                 Layer {
                     muted: false,
                     notes: vec![note(STEP, 70), note(STEP + 1, 71)],
-                    take: None,
+                    ..Layer::default()
                 },
                 Layer {
                     muted: true,
                     notes: vec![note(STEP, 72)],
-                    take: None,
+                    ..Layer::default()
                 },
             ],
             ..Song::default().changed(Change::Step {

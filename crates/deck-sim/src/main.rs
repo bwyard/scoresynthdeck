@@ -7,6 +7,8 @@ mod files;
 mod keeper;
 mod mic;
 mod midi;
+#[cfg(target_os = "linux")]
+mod pen;
 mod recorder;
 mod second_core;
 mod shown;
@@ -42,6 +44,7 @@ fn main() -> tauri::Result<()> {
             commands::play,
             commands::pads_make_beat,
             commands::edit,
+            commands::draw,
             commands::undo,
             commands::run,
             commands::stop,
@@ -57,6 +60,10 @@ fn main() -> tauri::Result<()> {
                 && let Some(window) = app.get_webview_window("main")
             {
                 window.set_fullscreen(true)?;
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                pen::follow(&window)?;
             }
             deck.follow(app.handle().clone());
             Ok(())

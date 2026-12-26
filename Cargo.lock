@@ -681,6 +681,7 @@ dependencies = [
  "crossbeam-queue",
  "deck-core",
  "deck-panel",
+ "gtk",
  "hound",
  "midir",
  "proptest",

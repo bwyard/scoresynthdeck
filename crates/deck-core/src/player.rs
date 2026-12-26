@@ -1,6 +1,7 @@
 use crate::deck::{Heard, finish};
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::synth::{BLOCK, Event, Press, Synth};
+use crate::theremin::Theremin;
 use std::sync::Arc;
 
 const LONGEST_TAIL_SECONDS: usize = 8;
@@ -45,6 +46,8 @@ impl Seam {
 #[derive(Debug)]
 pub(crate) struct Player {
     synth: Synth,
+    /// Plays the lines.
+    theremin: Theremin,
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
@@ -56,6 +59,7 @@ impl Player {
     pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
         Self {
             synth: Synth::new(sample_rate, song.first()),
+            theremin: Theremin::new(sample_rate),
             song,
             now: None,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
@@ -106,8 +110,25 @@ impl Player {
             self.song.add_takes(now, ticks_per_frame, &mut takes);
         }
         self.seam.close(&mut takes);
-        mix.iter_mut().zip(takes).for_each(|(x, take)| *x += take);
+        self.follow_the_lines(now);
+        for (x, take) in mix.iter_mut().zip(takes) {
+            *x += take + self.theremin.next();
+        }
         beat
+    }
+
+    fn follow_the_lines(&mut self, now: Option<f64>) {
+        let hand = now
+            .filter(|now| *now >= 0.0)
+            .and_then(|now| self.song.hand_at(now % self.song.length() as f64));
+        match hand {
+            Some(hand) => self.theremin.follow(hand.pitch, hand.volume),
+            None => self.theremin.let_go(),
+        }
+    }
+
+    fn is_silent(&self) -> bool {
+        self.synth.is_silent() && self.theremin.is_silent()
     }
 
     fn ticks_per_block(&self) -> f64 {
@@ -179,7 +200,7 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     }
     player.stop();
     for _ in 0..LONGEST_TAIL_SECONDS * sample_rate as usize / BLOCK {
-        if player.synth.is_silent() {
+        if player.is_silent() {
             break;
         }
         block(&mut player);
