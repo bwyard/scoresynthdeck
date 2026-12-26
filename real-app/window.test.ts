@@ -150,7 +150,7 @@ describe('the window on a computer', () => {
 
   it('shows the real deck, which plays too', async () => {
     await app.press('See the real deck');
-    await expect.poll(() => app.text('.bar')).toContain('The real deck');
+    await expect.poll(() => app.text('.bar')).toContain('True size');
     expect(await textThatDoesNotFit(app)).toEqual([]);
     await hearNothing(app);
     await hear(app, () => app.press('Pad 1'));
