@@ -3,7 +3,7 @@
 use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS,
-    name_of,
+    Shape, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -63,6 +63,7 @@ struct ShownPreset {
     sound: u8,
     #[ts(type = "number[]")]
     knobs: [f32; KNOBS],
+    shape: Shape,
 }
 
 /// Ready-made sounds that belong together.
@@ -146,6 +147,7 @@ pub fn groups() -> Vec<ShownGroup> {
         name: preset.name,
         sound: preset.sound,
         knobs: preset.knobs,
+        shape: preset.shape,
     };
     GROUPS
         .iter()

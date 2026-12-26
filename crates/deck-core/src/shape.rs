@@ -55,18 +55,31 @@ pub enum ShapeDial {
 }
 
 impl Default for Shape {
-    /// Changes nothing.
     fn default() -> Self {
-        Self {
-            attack: 0.0,
-            release: OWN_RELEASE,
-            cutoff: 1.0,
-            resonance: 0.0,
-        }
+        Self::PLAIN
     }
 }
 
 impl Shape {
+    /// Changes nothing.
+    pub const PLAIN: Self = Self {
+        attack: 0.0,
+        release: OWN_RELEASE,
+        cutoff: 1.0,
+        resonance: 0.0,
+    };
+
+    /// Every value in its range, or nothing when one of them is no number.
+    pub(crate) fn in_range(self) -> Option<Self> {
+        let is_whole = self.values().iter().all(|x| x.is_finite());
+        is_whole.then(|| Self {
+            attack: self.attack.clamp(0.0, 1.0),
+            release: self.release.clamp(0.0, 1.0),
+            cutoff: self.cutoff.clamp(0.0, 1.0),
+            resonance: self.resonance.clamp(0.0, 1.0),
+        })
+    }
+
     #[must_use]
     pub(crate) fn with(self, dial: ShapeDial, value: f32) -> Self {
         if !value.is_finite() {

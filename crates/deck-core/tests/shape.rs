@@ -197,6 +197,7 @@ fn a_ready_made_fm_sound_never_ends_sooner_with_a_longer_release() {
                 part: KEYS,
                 sound: preset.sound,
                 knobs: preset.knobs,
+                shape: preset.shape,
             });
             synth.apply(turn(ShapeDial::Release, release));
             synth.apply(press(60));
@@ -416,6 +417,7 @@ fn no_ready_made_sound_gets_too_loud_with_the_filter() {
                 part: KEYS,
                 sound: preset.sound,
                 knobs: preset.knobs,
+                shape: preset.shape,
             });
             synth.apply(turn(ShapeDial::Cutoff, cutoff));
             synth.apply(turn(ShapeDial::Resonance, 1.0));
@@ -464,6 +466,7 @@ fn a_picked_sound_loses_the_shape_of_the_one_before() {
         part: KEYS,
         sound: 1,
         knobs: [0.5; 4],
+        shape: Shape::PLAIN,
     };
     for event in [
         ready,

@@ -7,9 +7,10 @@ import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN, shapeBy, shapeTo } from './shape';
 import { createFakeDeck } from './test/fake-deck';
+import type { Everything } from './types/Everything';
 
-const open = async (device: boolean) => {
-  const deck = createFakeDeck({ device });
+const open = async (device: boolean, start: Partial<Everything> = {}) => {
+  const deck = createFakeDeck({ device, ...start });
   const session = createSession(deck, { getItem: () => null, setItem: () => undefined });
   render(App, { session });
   await waitFor(() => {
@@ -76,6 +77,32 @@ describe('shaping a sound', () => {
     const { deck, session } = await open(true);
     const parts = session.parts.map((part) => ({ ...part, shape: { ...PLAIN, cutoff: 0.5 } }));
     deck.tell('parts', parts);
+    expect(session.isChanged).toBe(true);
+  });
+
+  it('picks a ready-made sound with its own shape, and does not call that changed', async () => {
+    const own = { ...PLAIN, cutoff: 0.6 };
+    const presets = [{ name: 'Dark tone', sound: 3, knobs: [0.1, 0.5, 0.5, 0.5], shape: own }];
+    const groups = [{ name: 'Leads', presets }];
+    const part = {
+      sound: 3,
+      knobs: [0.5, 0.5, 0.5, 0.5],
+      note: 60,
+      volume: 0.5,
+      shape: PLAIN,
+      movement: STILL,
+    };
+    const parts = Array.from({ length: 17 }, () => part);
+    const { deck, session, user } = await open(false, { groups, parts });
+    await user.click(screen.getByRole('button', { name: 'Next sound' }));
+    expect(deck.play).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'ready', sound: 3, shape: own }),
+    );
+    expect(session.isChanged).toBe(false);
+    deck.tell(
+      'parts',
+      session.parts.map((part) => ({ ...part, shape: PLAIN })),
+    );
     expect(session.isChanged).toBe(true);
   });
 

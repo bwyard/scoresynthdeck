@@ -35,5 +35,7 @@ The linter stops the deck from using anything that is only for the computer.
 ## Licence
 [Apache License 2.0](LICENSE). The sounds come from
 [mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT), a Rust version of Plaits by Mutable
-Instruments. The app lists the licences of its packages under "Licences". After changing a package, run
+Instruments. The settings of some of them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
+(MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). The app
+lists the licences under "Licences". After changing a package, run
 `pnpm licences` (needs Bun and `cargo-about`).
