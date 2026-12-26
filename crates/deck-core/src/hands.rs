@@ -550,14 +550,185 @@ mod tests {
         assert!(played.left().is_empty());
     }
 
+    #[test]
+    fn a_strum_keeps_the_same_gap_between_all_its_notes() {
+        for (strum, blocks) in [
+            (Strum::Quick, 100),
+            (Strum::Medium, 240),
+            (Strum::Slow, 560),
+        ] {
+            let mut played = Played::with(Easy {
+                strum,
+                chord: Chord::Rich,
+                ..chords()
+            });
+            played.press(60);
+            for count in 2..=4 {
+                played.wait(blocks - 5);
+                assert_eq!(played.begun().len(), count - 1, "{strum:?}");
+                played.wait(5 + usize::from(count == 2));
+                assert_eq!(played.begun().len(), count, "{strum:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn letting_go_of_one_key_leaves_the_strum_of_another() {
+        let mut played = Played::with(Easy {
+            strum: Strum::Slow,
+            ..chords()
+        });
+        played.press(48);
+        played.press(60);
+        played.lift(48);
+        played.wait(1_200);
+        assert_eq!(played.begun(), [48, 60, 64, 67]);
+        played.lift(60);
+        assert!(played.left().is_empty());
+    }
+
+    #[test]
+    fn more_strummed_notes_than_there_is_room_for_all_sound_and_end() {
+        let mut played = Played::with(Easy {
+            strum: Strum::Slow,
+            chord: Chord::Rich,
+            ..chords()
+        });
+        let keys = (0..20).map(|key| 30 + key * 3);
+        keys.clone().for_each(|key| played.press(key));
+        // The first of each, and those that found no room to wait.
+        assert_eq!(played.begun().len(), 20 * 4 - WAITING);
+        played.wait(1_800);
+        assert_eq!(played.begun().len(), 20 * 4);
+        keys.for_each(|key| played.lift(key));
+        assert!(played.left().is_empty());
+    }
+
+    #[test]
+    fn a_key_pressed_again_in_another_way_ends_what_it_no_longer_plays() {
+        let mut played = Played::with(chords());
+        played.press(60);
+        played.set(Easy {
+            scale: Scale::Minor,
+            ..chords()
+        });
+        assert_eq!(played.left().count(), 3);
+        played.press(60);
+        assert_eq!(played.left().each().collect::<Vec<_>>(), [60, 63, 67]);
+        played.lift(60);
+        assert!(played.left().is_empty());
+    }
+
+    #[test]
+    fn a_key_that_midi_does_not_have_does_nothing() {
+        for easy in [Easy::default(), chords(), walking(Arpeggio::Up)] {
+            let mut played = Played::with(easy);
+            played.press(NOTES);
+            played.press(u8::MAX);
+            played.wait(100);
+            assert_eq!(played.events, []);
+        }
+    }
+
+    #[test]
+    fn a_note_of_an_arpeggio_ends_before_the_next_one_begins() {
+        let mut played = Played::with(walking(Arpeggio::Up));
+        played.press(60);
+        played.wait(STEP_BLOCKS * 3 / 4);
+        assert_eq!(played.left().count(), 1);
+        played.wait(STEP_BLOCKS / 10);
+        assert!(played.left().is_empty());
+        assert_eq!(played.begun(), [60]);
+    }
+
+    #[test]
+    fn another_key_joins_an_arpeggio_that_goes_on() {
+        let mut played = Played::with(Easy {
+            chord: Chord::Off,
+            ..walking(Arpeggio::Up)
+        });
+        played.press(60);
+        played.wait(STEP_BLOCKS / 2);
+        played.press(67);
+        played.press(64);
+        played.wait(10);
+        assert_eq!(played.begun(), [60]);
+        played.wait(STEP_BLOCKS * 2);
+        assert_eq!(played.begun(), [60, 64, 67]);
+        played.lift(64);
+        played.wait(STEP_BLOCKS * 2);
+        assert_eq!(played.begun(), [60, 64, 67, 60, 67]);
+        played.lift(60);
+        played.lift(67);
+        assert!(played.left().is_empty());
+    }
+
+    #[test]
+    fn an_arpeggio_begins_at_once_and_from_the_start_when_all_keys_were_let_go() {
+        for (arpeggio, first) in [(Arpeggio::Up, 60), (Arpeggio::UpDown, 60)] {
+            let mut played = Played::with(walking(arpeggio));
+            played.press(60);
+            played.wait(STEP_BLOCKS * 3 + 100);
+            played.lift(60);
+            let before = played.begun().len();
+            played.press(60);
+            played.wait(1);
+            assert_eq!(played.begun()[before..], [first]);
+            played.wait(STEP_BLOCKS + 5);
+            assert_eq!(played.begun()[before..], [first, 64]);
+        }
+    }
+
+    #[test]
+    fn an_arpeggio_without_the_song_does_not_drift() {
+        let mut played = Played::with(Easy {
+            pace: Pace::Four,
+            ..walking(Arpeggio::Up)
+        });
+        // A step that is no whole number of blocks: 240 ticks in pieces of 7.
+        let mut times = Vec::new();
+        played.press(60);
+        for block in 0..4_000 {
+            let before = played.events.len();
+            let moment = Moment {
+                now: None,
+                ticks: 7.0,
+                seconds: 0.004,
+            };
+            let events = &mut played.events;
+            played.hands.pass(moment, &mut |event| events.push(event));
+            if matches!(played.events[before..], [.., Event::NoteOn { .. }]) {
+                times.push(f64::from(block) * 7.0);
+            }
+        }
+        assert!(times.len() > 100);
+        for (step, time) in times.iter().enumerate() {
+            let late = time - step as f64 * 240.0;
+            assert!((0.0..7.0).contains(&late), "{step}: {late}");
+        }
+    }
+
     fn any_easy() -> impl Strategy<Value = Easy> {
         (
             prop::sample::select(&Scale::ALL[..]),
             0_u8..12,
-            prop::sample::select(vec![Chord::Off, Chord::Simple, Chord::Rich, Chord::Wide]),
-            prop::sample::select(vec![Strum::Off, Strum::Quick, Strum::Slow]),
-            prop::sample::select(vec![Arpeggio::Off, Arpeggio::Up, Arpeggio::Random]),
-            prop::sample::select(vec![Pace::One, Pace::Four]),
+            prop::sample::select(vec![
+                Chord::Off,
+                Chord::Simple,
+                Chord::Rich,
+                Chord::Strong,
+                Chord::Wide,
+            ]),
+            prop::sample::select(vec![Strum::Off, Strum::Quick, Strum::Medium, Strum::Slow]),
+            prop::sample::select(vec![
+                Arpeggio::Off,
+                Arpeggio::Off,
+                Arpeggio::Up,
+                Arpeggio::Down,
+                Arpeggio::UpDown,
+                Arpeggio::Random,
+            ]),
+            prop::sample::select(vec![Pace::One, Pace::Two, Pace::Three, Pace::Four]),
         )
             .prop_map(|(scale, home, chord, strum, arpeggio, pace)| Easy {
                 scale,
@@ -575,61 +746,84 @@ mod tests {
         Lift(u8),
         Set(Easy),
         Wait(usize),
+        /// The song starts here, or stops.
+        Song(Option<f64>),
         LetAllGo,
+    }
+
+    /// Close together, so that their chords share notes, and at both ends.
+    fn any_key() -> impl Strategy<Value = u8> {
+        prop_oneof![6 => 60_u8..70, 1 => 0_u8..3, 1 => 125_u8..=NOTES]
     }
 
     fn anything() -> impl Strategy<Value = Doing> {
         prop_oneof![
-            4 => (0_u8..12).prop_map(|key| Doing::Press(key * 11 + 3)),
-            3 => (0_u8..12).prop_map(|key| Doing::Lift(key * 11 + 3)),
-            1 => any_easy().prop_map(Doing::Set),
+            5 => any_key().prop_map(Doing::Press),
+            4 => any_key().prop_map(Doing::Lift),
+            2 => prop_oneof![Just(Easy::default()), any_easy()].prop_map(Doing::Set),
             3 => (1_usize..700).prop_map(Doing::Wait),
+            1 => prop::option::of(-1_920.0..4_000.0).prop_map(Doing::Song),
             1 => Just(Doing::LetAllGo),
         ]
     }
 
+    impl Played {
+        /// Does it, and gives what sounds after that. Only letting go of a key may end a note that
+        /// does not sound, and only its own.
+        fn after(&mut self, doing: Doing, sounds: Notes) -> Notes {
+            self.events.clear();
+            match doing {
+                Doing::Press(key) => self.press(key),
+                Doing::Lift(key) => self.lift(key),
+                Doing::Set(easy) => self.set(easy),
+                Doing::Wait(blocks) => self.wait(blocks),
+                Doing::Song(now) => self.now = now,
+                Doing::LetAllGo => self.hands.let_all_go(&mut |event| self.events.push(event)),
+            }
+            self.events
+                .iter()
+                .fold(sounds, |sounds, event| match event {
+                    Event::NoteOn { note, .. } => sounds.with(Notes::of(*note)),
+                    Event::NoteOff { note, .. } => {
+                        let is_passed_on = matches!(doing, Doing::Lift(key) if key == *note);
+                        assert!(sounds.has(*note) || is_passed_on, "{note} did not sound");
+                        sounds.without(Notes::of(*note))
+                    }
+                    _ => sounds,
+                })
+        }
+    }
+
     proptest! {
+        #![proptest_config(ProptestConfig::with_cases(400))]
+
         #[test]
-        fn nothing_is_left_when_all_keys_are_let_go(
+        fn nothing_sounds_without_a_key_that_is_held(
             easy in any_easy(),
             all in prop::collection::vec(anything(), 1..60),
-            plays in any::<bool>(),
         ) {
             let mut played = Played::with(easy);
-            played.now = plays.then_some(0.0);
-            for doing in all {
-                match doing {
-                    Doing::Press(key) => played.press(key),
-                    // Letting go of a key nobody holds is passed on as it is.
-                    Doing::Lift(key) if !played.hands.held.has(key) => {}
-                    Doing::Lift(key) => {
-                        let is_silent = played.hands.sounding_for(key).is_empty();
-                        let events = played.events.len();
-                        played.lift(key);
-                        if is_silent && played.hands.easy == Easy::default() {
-                            played.events.truncate(events);
-                        }
-                    }
-                    Doing::Set(easy) => played.set(easy),
-                    Doing::Wait(blocks) => played.wait(blocks),
-                    Doing::LetAllGo => {
-                        let events = &mut played.events;
-                        played.hands.let_all_go(&mut |event| events.push(event));
-                    }
-                }
+            let mut fingers = Notes::NONE;
+            let mut sounds = Notes::NONE;
+            let lifts = (0..=NOTES).map(Doing::Lift);
+            for doing in all.into_iter().chain(lifts).chain([Doing::Wait(3_000)]) {
+                fingers = match doing {
+                    Doing::Press(key) => fingers.with(Notes::of(key)),
+                    Doing::Lift(key) => fingers.without(Notes::of(key)),
+                    Doing::LetAllGo => Notes::NONE,
+                    _ => fingers,
+                };
+                sounds = played.after(doing, sounds);
+                prop_assert!(
+                    !fingers.is_empty() || sounds.is_empty(),
+                    "{sounds:?} after {doing:?}"
+                );
+                let known = played.hands.sounding.iter().copied().fold(
+                    played.hands.walk.sounding.map_or(Notes::NONE, Notes::of),
+                    Notes::with,
+                );
+                prop_assert_eq!(known, sounds, "after {:?}", doing);
             }
-            for key in played.hands.held.each().collect::<Vec<_>>() {
-                let is_silent = played.hands.sounding_for(key).is_empty();
-                let events = played.events.len();
-                played.lift(key);
-                if is_silent && played.hands.easy == Easy::default() {
-                    played.events.truncate(events);
-                }
-            }
-            prop_assert!(played.left().is_empty());
-            let events = played.events.len();
-            played.wait(3_000);
-            prop_assert_eq!(played.events.len(), events);
         }
     }
 }

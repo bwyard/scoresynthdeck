@@ -211,13 +211,22 @@ impl Panel {
             if down {
                 *playing = self.lowest + number as u8;
             }
-            send([kind | KEYS_CHANNEL, *playing, velocity]);
+            let note = *playing;
+            if down || !self.is_held(note) {
+                send([kind | KEYS_CHANNEL, note, velocity]);
+            }
         } else if number < KEYS + PADS {
             let note = FIRST_PAD_NOTE + (number - KEYS) as u8;
             send([kind | PADS_CHANNEL, note, velocity]);
         } else if down {
             self.press(number - KEYS - PADS, send);
         }
+    }
+
+    /// After the keys were moved, two of them can play the same note.
+    fn is_held(&self, note: u8) -> bool {
+        let mut keys = self.switches.iter().zip(&self.playing);
+        keys.any(|(switch, playing)| switch.down && *playing == note)
     }
 
     fn press(&mut self, number: usize, send: &mut impl FnMut(Message)) {
@@ -292,15 +301,78 @@ mod tests {
     }
 
     #[test]
-    fn the_keys_stay_in_the_range_of_midi() {
-        for which in [Button::OctaveUp, Button::OctaveDown] {
+    fn a_note_of_two_keys_goes_on_until_both_are_let_go() {
+        let mut panel = Panel::default();
+        let high = 1 << OCTAVE;
+        assert_eq!(scans(&mut panel, high, 20), [[0x90, 60, 100]]);
+        scans(&mut panel, high | button(Button::OctaveUp), 20);
+        assert_eq!(scans(&mut panel, high | 1, 20), [[0x90, 60, 100]]);
+        assert_eq!(scans(&mut panel, 1, 20), NOTHING);
+        assert_eq!(scans(&mut panel, 0, 20), [[0x80, 60, 0]]);
+    }
+
+    #[test]
+    fn a_tap_shorter_than_the_bounce_still_ends() {
+        let mut panel = Panel::default();
+        assert_eq!(scans(&mut panel, 1, 1), [[0x90, 48, 100]]);
+        assert_eq!(scans(&mut panel, 0, usize::from(BOUNCE)), NOTHING);
+        assert_eq!(scans(&mut panel, 0, 1), [[0x80, 48, 0]]);
+    }
+
+    #[test]
+    fn nothing_sounds_when_all_is_let_go_whatever_was_pressed() {
+        let octaves = button(Button::OctaveUp) | button(Button::OctaveDown);
+        let mut panel = Panel::default();
+        let mut sounding = [[false; 128]; 2];
+        let mut random = 1_u64;
+        let mut begun = 0;
+        for scan in 0..60_000 {
+            if scan % 5 == 0 {
+                random = random
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+            }
+            let is_rest = scan % 1_000 > 960;
+            let down = if is_rest {
+                0
+            } else {
+                (random >> 7) & (random >> 11) & (((1 << (KEYS + PADS)) - 1) | octaves)
+            };
+            panel.scan(down, REST, |[kind, note, _]| {
+                let channel = usize::from(kind & 0x0F == PADS_CHANNEL);
+                match kind & 0xF0 {
+                    NOTE_ON => {
+                        begun += 1;
+                        sounding[channel][usize::from(note)] = true;
+                    }
+                    NOTE_OFF => sounding[channel][usize::from(note)] = false,
+                    _ => {}
+                }
+            });
+            if scan % 1_000 == 999 {
+                assert_eq!(sounding, [[false; 128]; 2], "after {scan} scans");
+            }
+        }
+        assert!(begun > 1_000);
+    }
+
+    #[test]
+    fn the_keys_stop_at_the_lowest_and_the_highest_octave() {
+        for (which, lowest) in [(Button::OctaveUp, 84), (Button::OctaveDown, 24)] {
             let mut panel = Panel::default();
+            let mut last = None;
             for _ in 0..20 {
-                scans(&mut panel, button(which), 20);
+                last = scans(&mut panel, button(which), 20).pop();
                 scans(&mut panel, 0, 20);
             }
+            let last = last.and_then(|message| read(&message));
+            assert_eq!(last, Some(Control::Lowest(lowest)));
             let notes = scans(&mut panel, (1 << KEYS) - 1, 20);
-            assert!(notes.iter().all(|[_, note, _]| *note <= 127));
+            let wanted: Vec<_> = (lowest..)
+                .take(KEYS)
+                .map(|note| [0x90, note, 100])
+                .collect();
+            assert_eq!(notes, wanted);
         }
     }
 
@@ -342,6 +414,22 @@ mod tests {
         assert_eq!(turn(&right), [Control::Turn { knob: 1, by: 1 }]);
         assert_eq!(turn(&left), [Control::Turn { knob: 1, by: -1 }]);
         assert_eq!(turn(&[0b10, 0b11, 0b10, 0b11, 0b10, 0b11]), []);
+        // Both contacts at once say nothing about the way it went.
+        assert_eq!(turn(&[0b00, 0b11, 0b00, 0b11, 0b00, 0b11]), []);
+        assert_eq!(turn(&[0b10, 0b00]), []);
+        assert_eq!(turn(&[0b01, 0b11]), [Control::Turn { knob: 1, by: 1 }]);
+    }
+
+    #[test]
+    fn every_knob_says_which_one_it_is() {
+        let mut panel = Panel::default();
+        let mut sent = Vec::new();
+        for pins in [0b10, 0b00, 0b01, 0b11] {
+            panel.scan(0, [pins; KNOBS], |message| sent.push(message));
+        }
+        let read: Vec<_> = sent.iter().filter_map(|message| read(message)).collect();
+        let wanted: Vec<_> = (0..5).map(|knob| Control::Turn { knob, by: 1 }).collect();
+        assert_eq!(read, wanted);
     }
 
     #[test]
@@ -349,7 +437,13 @@ mod tests {
         for message in [
             &[0x90, 60, 100][..],
             &[0xB0, 1, 5],
+            &[0xB0, 19, 65],
+            &[0xB0, 25, 65],
+            &[0xB0, 29, 127],
+            &[0xB0, 42, 127],
             &[0xB0, 45, 1],
+            &[0xB0, 20, 128],
+            &[0xB0, 20],
             &[0xB1, 20, 65],
             &[0xF8],
         ] {

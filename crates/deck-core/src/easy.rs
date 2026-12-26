@@ -327,6 +327,58 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_chord_takes_the_next_best_tone_when_the_best_is_not_in_the_scale() {
+        let of = |scale, chord, key| played(easy(scale, 0, chord), key);
+        assert_eq!(of(Scale::MajorPentatonic, Chord::Simple, 62), [62, 67, 69]);
+        assert_eq!(of(Scale::Ryukyu, Chord::Simple, 71), [71, 76, 77]);
+        assert_eq!(
+            of(Scale::MajorPentatonic, Chord::Rich, 60),
+            [60, 64, 67, 69]
+        );
+        assert_eq!(of(Scale::Minor, Chord::Wide, 60), [60, 67, 75]);
+        assert_eq!(of(Scale::MajorPentatonic, Chord::Wide, 62), [62, 69, 79]);
+    }
+
+    #[test]
+    fn at_the_top_a_chord_leaves_out_what_midi_does_not_have() {
+        let top = |chord, key| played(easy(Scale::Major, 0, chord), key);
+        assert_eq!(top(Chord::Rich, 120), [120, 124, 127]);
+        assert_eq!(top(Chord::Wide, 127), [127]);
+    }
+
+    #[test]
+    fn every_scale_has_its_own_steps() {
+        for (scale, wanted) in [
+            (Scale::Every, &[1; 12][..]),
+            (Scale::MajorPentatonic, &[2, 2, 3, 2, 3]),
+            (Scale::MinorPentatonic, &[3, 2, 2, 3, 2]),
+            (Scale::Major, &[2, 2, 1, 2, 2, 2, 1]),
+            (Scale::Minor, &[2, 1, 2, 2, 1, 2, 2]),
+            (Scale::Ryukyu, &[4, 1, 2, 4, 1]),
+            (Scale::Balinese, &[1, 2, 4, 1, 4]),
+            (Scale::MajorBlues, &[2, 1, 1, 3, 2, 3]),
+            (Scale::MinorBlues, &[3, 2, 1, 1, 3, 2]),
+            (Scale::Dorian, &[2, 1, 2, 2, 2, 1, 2]),
+            (Scale::Lydian, &[2, 2, 2, 1, 2, 2, 1]),
+            (Scale::PhrygianDominant, &[1, 3, 1, 2, 1, 2, 2]),
+            (Scale::HarmonicMinor, &[2, 1, 2, 2, 1, 3, 1]),
+        ] {
+            let easy = easy(scale, 4, Chord::Off);
+            let notes: Vec<u8> = (64..=76).filter(|note| easy.fits(*note)).collect();
+            let gaps: Vec<u8> = notes.windows(2).map(|two| two[1] - two[0]).collect();
+            assert_eq!(gaps, wanted, "{scale:?}");
+        }
+    }
+
+    #[test]
+    fn a_home_note_above_the_octave_is_not_sound_and_is_kept_inside() {
+        let at = |home| easy(Scale::Major, home, Chord::Off);
+        assert!(at(11).is_sound() && !at(12).is_sound());
+        assert_eq!(at(14).kept(), at(2));
+        assert_eq!(at(11).kept(), at(11));
+    }
+
     proptest! {
         #[test]
         fn as_it_begins_every_key_plays_its_own_note(key in 0..NOTES, home in 0..OCTAVE) {
