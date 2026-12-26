@@ -27,7 +27,7 @@ import { inRange, movedBy } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
-import { isPlain, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
+import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
@@ -158,12 +158,18 @@ export const createSession = (deck: Deck, store: Store) => {
         ...part,
         sound: preset.sound,
         knobs: preset.knobs,
-        shape: PLAIN,
+        shape: preset.shape,
         movement: STILL,
       });
     deck.play(
       preset
-        ? { kind: 'ready', part: selected, sound: preset.sound, knobs: preset.knobs }
+        ? {
+            kind: 'ready',
+            part: selected,
+            sound: preset.sound,
+            knobs: preset.knobs,
+            shape: preset.shape,
+          }
         : { kind: 'sound', part: selected, sound: next.at },
     );
     if (!tape.recording) preview();
@@ -393,7 +399,8 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {
       const isTurned = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
-      const isShaped = part && !isPlain(part.shape);
+      const made = (called && presetAt(shelf, called)?.shape) ?? PLAIN;
+      const isShaped = part && !isSameShape(part.shape, made);
       const isMoving = part && !isStill(part.movement);
       return [isTurned, isShaped, isMoving].some(Boolean);
     },

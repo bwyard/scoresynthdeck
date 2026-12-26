@@ -46,7 +46,7 @@ const names = () =>
 const MARK = 'Favourite';
 const isMarked = () => shown().getByRole('button', { name: MARK }).getAttribute('aria-pressed');
 
-const preset = (name: string) => ({ name, sound: 0, knobs: [] });
+const preset = (name: string) => ({ name, sound: 0, knobs: [], shape: PLAIN });
 const shelf = {
   groups: [
     { name: 'Bells and bars', presets: ['Marimba', 'Big bell', 'Bells'].map(preset) },
@@ -135,7 +135,8 @@ describe('favourites', () => {
   });
 
   it('can be a synth, also one with the name of a ready-made sound', async () => {
-    const groups = [{ name: 'Effects', presets: [{ name: 'Rain', sound: 2, knobs: [0.1] }] }];
+    const rain = { name: 'Rain', sound: 2, knobs: [0.1], shape: PLAIN };
+    const groups = [{ name: 'Effects', presets: [rain] }];
     const store = favourites(['ready', 'Rain'], ['own', 'Rain']);
     const { tap, deck } = await open(store, { device: true, groups });
     await tap('Favourites');

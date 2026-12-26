@@ -96,6 +96,7 @@ fn pick(name: &str) -> Order {
         part: KEYS,
         sound: preset.sound,
         knobs: preset.knobs,
+        shape: preset.shape,
     })
 }
 

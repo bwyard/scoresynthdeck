@@ -1,13 +1,15 @@
+use crate::shape::Shape;
 use crate::sounds::SOUNDS;
 use crate::synth::{KNOBS, Part};
 
-/// A sound that is ready to play: one of the synths, with its knobs set.
+/// A sound that is ready to play: one of the synths, with its knobs and its shape set.
 #[derive(Clone, Copy, Debug)]
 pub struct Preset {
     pub name: &'static str,
     /// Which of `SOUNDS` makes it.
     pub sound: u8,
     pub knobs: [f32; KNOBS],
+    pub shape: Shape,
 }
 
 /// Sounds that belong together.
@@ -32,7 +34,31 @@ const fn own(sound: u8, knobs: [f32; KNOBS]) -> Setting {
 }
 
 const fn preset(name: &'static str, (sound, knobs): Setting) -> Preset {
-    Preset { name, sound, knobs }
+    Preset {
+        name,
+        sound,
+        knobs,
+        shape: Shape::PLAIN,
+    }
+}
+
+/// The settings of these were worked out from the sounds of `BeepBox`. `docs/beepbox.md` says how near they are.
+const fn from_beepbox(
+    name: &'static str,
+    (sound, knobs): Setting,
+    [attack, cutoff, resonance]: [f32; 3],
+) -> Preset {
+    Preset {
+        name,
+        sound,
+        knobs,
+        shape: Shape {
+            attack,
+            cutoff,
+            resonance,
+            ..Shape::PLAIN
+        },
+    }
 }
 
 const fn group(name: &'static str, presets: &'static [Preset]) -> Group {
@@ -116,6 +142,11 @@ pub const GROUPS: [Group; 10] = [
             preset("Big strings", fm(2, 27)),
             preset("Orchestra", fm(2, 28)),
             preset("String machine", own(7, [0.045, 0.6, 0.4, 0.7])),
+            from_beepbox(
+                "Synth strings",
+                own(5, [0.508, 0.045, 0.56, 0.53]),
+                [0.19, 0.539, 0.04],
+            ),
             preset("Brass", fm(2, 29)),
             preset("Bright brass", fm(2, 30)),
             preset("Trumpet", fm(2, 31)),
@@ -129,6 +160,22 @@ pub const GROUPS: [Group; 10] = [
             preset("Harsh lead", own(4, [0.0, 0.8, 0.0, 0.4])),
             preset("Full lead", own(4, [0.7, 0.7, 0.5, 0.4])),
             preset("Fat saw", own(5, [0.515, 0.5, 0.1, 0.4])),
+            from_beepbox(
+                "Saw lead",
+                own(4, [0.2, 0.875, 0.25, 0.1]),
+                [0.0, 0.73, 0.0],
+            ),
+            from_beepbox(
+                "Reedy lead",
+                own(5, [0.5, 0.25, 1.0, 0.1]),
+                [0.0, 0.805, 0.77],
+            ),
+            from_beepbox(
+                "Triangle wave",
+                own(10, [0.7, 1.0, 0.875, 0.1]),
+                [0.0, 0.85, 0.0],
+            ),
+            from_beepbox("Ocarina", own(4, [0.6, 0.235, 0.5, 0.1]), [0.13, 1.0, 0.0]),
             preset("Old synth", fm(0, 13)),
             preset("Fat synth", fm(0, 16)),
             preset("Spiral", fm(0, 18)),
@@ -147,6 +194,16 @@ pub const GROUPS: [Group; 10] = [
         &[
             preset("Warm pad", own(4, [0.1, 0.5, 0.3, 0.9])),
             preset("Swarm pad", own(6, [0.2, 0.3, 0.9, 0.9])),
+            from_beepbox(
+                "Soft voice",
+                own(3, [0.508, 0.125, 0.0, 0.1]),
+                [0.13, 0.494, 0.0],
+            ),
+            from_beepbox(
+                "Synth voice",
+                own(11, [0.87, 0.425, 0.0, 0.47]),
+                [0.09, 0.73, 0.8],
+            ),
             preset("Soft touch", fm(2, 13)),
             preset("Clouds", fm(2, 15)),
             preset("Airy", fm(2, 20)),

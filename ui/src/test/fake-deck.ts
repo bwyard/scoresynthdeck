@@ -30,11 +30,14 @@ const GROUPS = [
   {
     name: 'Keys',
     presets: [
-      { name: 'Grand piano', sound: 1, knobs: [0.3, 0.5, 0.5, 0.5] },
-      { name: 'Church organ', sound: 1, knobs: [0.9, 0.5, 0.5, 0.5] },
+      { name: 'Grand piano', sound: 1, knobs: [0.3, 0.5, 0.5, 0.5], shape: PLAIN },
+      { name: 'Church organ', sound: 1, knobs: [0.9, 0.5, 0.5, 0.5], shape: PLAIN },
     ],
   },
-  { name: 'Drums', presets: [{ name: 'Big kick', sound: 3, knobs: [0.9, 0.5, 0.5, 0.5] }] },
+  {
+    name: 'Drums',
+    presets: [{ name: 'Big kick', sound: 3, knobs: [0.9, 0.5, 0.5, 0.5], shape: PLAIN }],
+  },
 ];
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   sound: part === 0 ? 0 : 3,

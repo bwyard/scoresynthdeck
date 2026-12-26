@@ -67,12 +67,13 @@ pub enum Event {
         part: u8,
         sound: u8,
     },
-    /// A sound and all its knobs at once, so that nobody hears it half chosen.
+    /// A sound with all its knobs and its shape at once, so that nobody hears it half chosen.
     Ready {
         part: u8,
         sound: u8,
         #[cfg_attr(feature = "types", ts(type = "number[]"))]
         knobs: [f32; KNOBS],
+        shape: Shape,
     },
     Knob {
         part: u8,
@@ -186,14 +187,19 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.movement = Movement::default();
             }
         }
-        Event::Ready { part, sound, knobs } => {
-            if let Some(part) = parts.get_mut(usize::from(part))
+        Event::Ready {
+            part,
+            sound,
+            knobs,
+            shape,
+        } => {
+            if let (Some(part), Some(shape)) = (parts.get_mut(usize::from(part)), shape.in_range())
                 && usize::from(sound) < SOUNDS.len()
                 && knobs.iter().all(|x| x.is_finite())
             {
                 part.sound = sound;
                 part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
-                part.shape = Shape::default();
+                part.shape = shape;
                 part.movement = Movement::default();
             }
         }

@@ -18,7 +18,7 @@ const DIALS: readonly (Omit<Dial, 'choices'> & { readonly dial: ShapeDial })[] =
   { dial: 'resonance', name: 'Edge', ends: ['Smooth', 'Sharp'] },
 ];
 
-export const isPlain = (shape: Shape) => DIALS.every(({ dial }) => shape[dial] === PLAIN[dial]);
+export const isSameShape = (a: Shape, b: Shape) => DIALS.every(({ dial }) => a[dial] === b[dial]);
 
 export const shapeSliders = (part: Part | undefined): readonly Slider[] =>
   DIALS.map(({ dial, name, ends }, knob) =>

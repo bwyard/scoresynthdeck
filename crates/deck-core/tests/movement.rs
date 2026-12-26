@@ -8,7 +8,7 @@
 
 use deck_core::{
     Alone, BLOCK, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, Part, SOUNDS,
-    STEP, Song, Synth, changed, first_parts, render,
+    STEP, Shape, Song, Synth, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -366,6 +366,7 @@ fn a_picked_sound_loses_the_movement_of_the_one_before() {
         part: KEYS,
         sound: 1,
         knobs: [0.5; 4],
+        shape: Shape::default(),
     };
     let sound = Event::Sound {
         part: KEYS,
