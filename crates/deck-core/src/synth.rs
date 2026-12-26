@@ -1,6 +1,7 @@
 use crate::easy::NOTES;
 use crate::fm::Rings;
 use crate::movement::{Clock, Movement, MovementDial, Mover};
+use crate::presets::name_of;
 use crate::score::{Instruments, Played, ScoreNote};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
 use crate::sounds::{Engine, GAME_CHIP, ORGAN, RAIN, SOUNDS, Sound, organ_brightness};
@@ -598,6 +599,13 @@ impl Synth {
     /// The note a pad plays when it is hit.
     pub(crate) fn note_of(&self, part: u8) -> Option<u8> {
         self.parts.get(usize::from(part)).map(|part| part.note)
+    }
+
+    /// Whether a part has the same sound now, by the name that somebody sees.
+    pub(crate) fn has_sound_of(&self, part: u8, other: &Part) -> bool {
+        self.parts
+            .get(usize::from(part))
+            .is_some_and(|now| now.sound == other.sound && name_of(now) == name_of(other))
     }
 
     pub fn set_parts(&mut self, parts: [Part; PARTS]) {

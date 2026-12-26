@@ -1,7 +1,7 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Heard, KEYS, KNOBS, Layer, MovementDial,
-    Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed, first_parts,
-    render,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Heard, KEYS, KNOBS, Layer,
+    MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed,
+    first_parts, name_of, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -178,6 +178,69 @@ fn steps_are_played_in_time_and_go_round() {
     assert!(loudest(&sound[..480]) > 0.02);
     assert!(loudest(&sound[second - 480..second - 24]) < 0.02);
     assert!(loudest(&sound[second..second + 480]) > 0.02);
+}
+
+#[test]
+fn a_recorded_note_lights_its_key_only_while_the_key_has_that_sound() {
+    let layer = Layer {
+        notes: vec![note(0, 4)],
+        ..Layer::default()
+    };
+    let sound = |sound| Order::Play(Event::Sound { part: KEYS, sound });
+    let turned = Order::Play(Event::Knob {
+        part: KEYS,
+        knob: 1,
+        value: 0.123,
+    });
+    let lights = |orders: Vec<Order>| {
+        let song = Arc::new(song(vec![layer.clone()]));
+        let mut deck = Deck::new(RATE, song, Alone::default());
+        let run = [Order::Click(false), Order::Run { count_in: false }];
+        let (played, heard) = listen(&mut deck, orders.into_iter().chain(run).collect(), 9_600);
+        assert!(loudest(&played) > 0.02);
+        heard.contains(&Heard::Loop {
+            part: KEYS,
+            note: 60,
+        })
+    };
+    assert!(lights(vec![sound(4)]));
+    assert!(!lights(vec![sound(9)]));
+    // Its name is still the same.
+    assert!(lights(vec![sound(4), turned]));
+    assert!(lights(vec![sound(9), sound(4)]));
+}
+
+#[test]
+fn a_recorded_note_lights_its_key_again_when_its_sound_is_picked_from_the_list() {
+    let first = first_parts()[usize::from(KEYS)];
+    let recorded = Note {
+        voice: first,
+        ..note(0, 4)
+    };
+    let song = song(vec![Layer {
+        notes: vec![recorded],
+        ..Layer::default()
+    }]);
+    let mut presets = GROUPS.iter().flat_map(|group| group.presets);
+    let picked = presets.find(|it| it.name == name_of(&first)).unwrap();
+    // Its knobs are not in exactly the same places as when the deck is turned on.
+    assert_ne!(picked.knobs, first.knobs);
+    let orders = vec![
+        Order::Click(false),
+        Order::Play(Event::Ready {
+            part: KEYS,
+            sound: picked.sound,
+            knobs: picked.knobs,
+            shape: picked.shape,
+        }),
+        Order::Run { count_in: false },
+    ];
+    let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
+    let (_, heard) = listen(&mut deck, orders, 9_600);
+    assert!(heard.contains(&Heard::Loop {
+        part: KEYS,
+        note: 60
+    }));
 }
 
 #[test]
@@ -529,7 +592,13 @@ fn nothing_of_the_song_is_played_while_it_counts_in() {
     let mut deck = Deck::new(RATE, song, Alone::default());
     let (_, heard) = listen(
         &mut deck,
-        vec![Order::Run { count_in: true }],
+        vec![
+            Order::Play(Event::Sound {
+                part: KEYS,
+                sound: 4,
+            }),
+            Order::Run { count_in: true },
+        ],
         4 * 48_000 - 480,
     );
     let begins = heard
