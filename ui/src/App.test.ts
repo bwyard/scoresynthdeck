@@ -700,16 +700,19 @@ describe('licences', () => {
 });
 
 describe('help', () => {
-  const missing = (guides: typeof GUIDES) =>
-    guides
-      .flatMap(({ steps }) => steps.flatMap(buttonsIn))
-      .filter((name) => !findButton(document, name));
+  const named = (guides: typeof GUIDES) => guides.flatMap(({ steps }) => steps.flatMap(buttonsIn));
+  const missing = (names: readonly string[]) => names.filter((name) => !findButton(document, name));
 
   it('only names buttons that are there', async () => {
     const { user } = await open();
-    expect(missing(GUIDES)).toEqual([]);
+    const notOnMain = missing(named(GUIDES));
+    await user.click(button('Theremin'));
+    await user.click(button('Draw'));
+    expect(missing(notOnMain)).toEqual([]);
     await user.click(button('See the real deck'));
-    expect(missing(DECK_GUIDES)).toEqual([]);
+    const notOnDraw = missing(named(DECK_GUIDES));
+    await user.click(button('Main'));
+    expect(missing(notOnDraw)).toEqual([]);
   });
 
   it('shows a guide step by step, and points at the buttons while they can be used', async () => {

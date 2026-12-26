@@ -70,8 +70,19 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Theremin] on the screen. Then press and slide in the green field.',
       'Right is higher, and up is louder. Let go to stop. The lines show every C.',
-      'It plays along with the song, but Record does not keep it yet.',
+      'It plays along with the song. While [Record] is on, it is recorded too.',
       'Press [Main] to go back.',
+    ],
+  },
+  {
+    title: 'Draw for the theremin',
+    steps: [
+      'Press [Theremin] on the screen, then [Draw]. The field is now the whole loop, from left to right.',
+      'Draw a line with a pen, a finger or the mouse. Up is higher. You hear it while you draw.',
+      'Press [Play], and the line goes round with the song. A new line takes the place of what was there.',
+      'Press harder with a drawing pen to make it louder.',
+      '[To notes] pulls your line towards real notes. [Erase] rubs out, and so does the back of a pen.',
+      '[Undo] takes the last line away. [Clear] takes all of them.',
     ],
   },
   {
@@ -198,7 +209,15 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Play the theremin',
     steps: [
       'Press [Main], then [Theremin]. Slide a finger in the green field.',
-      'Right is higher, and up is louder. Record does not keep it yet.',
+      'Right is higher, and up is louder. [Record] keeps it.',
+    ],
+  },
+  {
+    title: 'Draw for the theremin',
+    steps: [
+      'Press [Theremin], then [Draw]. From left to right is the loop, and up is higher.',
+      'Draw a line, and press [Play] to hear it go round.',
+      '[Undo] takes the last line away. [Erase] rubs out a part.',
     ],
   },
   {

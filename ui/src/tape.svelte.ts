@@ -1,6 +1,7 @@
 import type { Deck } from './deck';
 import { EMPTY, savedAt } from './song';
 import type { Change } from './types/Change';
+import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 
 /** The microphone can take a second to open. `unwanted` is when it was stopped before that. */
@@ -121,6 +122,18 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       return saved;
     },
     edit,
+    draw: async (stroke: readonly Point[]) => {
+      song = await deck.draw(stroke);
+      say('Undo takes the last line away');
+    },
+    erase: async (from: number, to: number) => {
+      await edit({ kind: 'erase', from, to });
+      say('Undo brings it back');
+    },
+    clearLines: async () => {
+      await edit({ kind: 'clearLines' });
+      say('No lines. Undo brings them back');
+    },
     stop,
     togglePlay: () => (playing ? stop() : start()),
     toggleRecord,

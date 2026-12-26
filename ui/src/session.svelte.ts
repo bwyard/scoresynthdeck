@@ -1,6 +1,7 @@
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
+import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { slidersOf, volumeSlider } from './dials';
 import { createFingers } from './fingers';
@@ -98,6 +99,7 @@ export const createSession = (deck: Deck, store: Store) => {
     message = next;
   };
   const tape = createTape(deck, say);
+  const drawing = createDrawing(deck, tape);
   const lights = createLights();
   const fingers = createFingers(deck.play);
   const buttons = createButtons(store);
@@ -296,6 +298,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     step: tape.moveTo,
     microphone: tape.heard,
+    pen: drawing.press,
     drawing: (more) => {
       wave = [...wave, ...more].slice(-POINTS);
     },
@@ -303,6 +306,8 @@ export const createSession = (deck: Deck, store: Store) => {
 
   return {
     tape,
+    /** Lines for the theremin. */
+    drawing,
     lights,
     fingers,
     buttons,

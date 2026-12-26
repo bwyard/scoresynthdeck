@@ -23,45 +23,55 @@ const isHelper = (element: Element) => element.matches('small, [role="status"]')
 const describeIt = (element: Element, size: string) =>
   `${element.tagName} ${element.textContent.trim().slice(0, 20)}: ${size}`;
 
-it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help', 'Theremin'])(
-  'can be read and touched on the real screen: %s',
-  async (page) => {
-    const session = createSession(createFakeDeck({ device: true }), {
-      getItem: () => null,
-      setItem: () => undefined,
-    });
-    render(App, { session });
-    const user = userEvent.setup();
-    await waitFor(() => {
-      expect(session.device).toBe(true);
-    });
-    const shown = within(screen.getByRole('region', { name: 'Screen' }));
-    const way = page === 'Find a sound' ? ['Sounds', page] : [page];
-    await way.reduce(async (before, name) => {
-      await before;
-      await user.click(shown.getByRole('button', { name }));
-    }, Promise.resolve());
+it.each([
+  'Main',
+  'Beat',
+  'Sounds',
+  'Find a sound',
+  'Songs',
+  'Settings',
+  'Help',
+  'Theremin',
+  'Draw',
+])('can be read and touched on the real screen: %s', async (page) => {
+  const session = createSession(createFakeDeck({ device: true }), {
+    getItem: () => null,
+    setItem: () => undefined,
+  });
+  render(App, { session });
+  const user = userEvent.setup();
+  await waitFor(() => {
+    expect(session.device).toBe(true);
+  });
+  const shown = within(screen.getByRole('region', { name: 'Screen' }));
+  const ways: Readonly<Record<string, readonly string[]>> = {
+    'Find a sound': ['Sounds', page],
+    Draw: ['Theremin', page],
+  };
+  const way = ways[page] ?? [page];
+  await way.reduce(async (before, name) => {
+    await before;
+    await user.click(shown.getByRole('button', { name }));
+  }, Promise.resolve());
 
-    const all = [...document.querySelectorAll('.device *')];
-    const small = all
-      .filter((element) => hasWords(element) && isShown(element))
-      .map((element) => ({ element, size: getComputedStyle(element).fontSize }))
-      .filter(
-        ({ element, size }) =>
-          millimetres(size) < (isHelper(element) ? LEAST.helpers : LEAST.words),
-      );
-    expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
+  const all = [...document.querySelectorAll('.device *')];
+  const small = all
+    .filter((element) => hasWords(element) && isShown(element))
+    .map((element) => ({ element, size: getComputedStyle(element).fontSize }))
+    .filter(
+      ({ element, size }) => millimetres(size) < (isHelper(element) ? LEAST.helpers : LEAST.words),
+    );
+  expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
 
-    const low = all
-      .filter((element) => element.matches('button, input, select'))
-      .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
-      .filter(
-        ({ element, size }) =>
-          !(
-            millimetres(size) >=
-            (element.closest('[aria-label="Letters"]') ? LEAST.letters : LEAST.touch)
-          ),
-      );
-    expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);
-  },
-);
+  const low = all
+    .filter((element) => element.matches('button, input, select'))
+    .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
+    .filter(
+      ({ element, size }) =>
+        !(
+          millimetres(size) >=
+          (element.closest('[aria-label="Letters"]') ? LEAST.letters : LEAST.touch)
+        ),
+    );
+  expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);
+});
