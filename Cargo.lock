@@ -667,6 +667,7 @@ dependencies = [
  "prime-signal",
  "proptest",
  "score-effects",
+ "score-voices",
  "serde",
  "ts-rs",
 ]
@@ -2853,7 +2854,22 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "score-effects"
 version = "0.0.1"
-source = "git+https://github.com/bwyard/score-studio?rev=453992d0c8543f250ba765c656136c6179919780#453992d0c8543f250ba765c656136c6179919780"
+source = "git+https://github.com/bwyard/score-studio?rev=850833fdc31f7c23129086d535fcf129c0b60dbe#850833fdc31f7c23129086d535fcf129c0b60dbe"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+]
+
+[[package]]
+name = "score-voices"
+version = "0.0.1"
+source = "git+https://github.com/bwyard/score-studio?rev=850833fdc31f7c23129086d535fcf129c0b60dbe#850833fdc31f7c23129086d535fcf129c0b60dbe"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "serde_json",
+]
 
 [[package]]
 name = "selectors"

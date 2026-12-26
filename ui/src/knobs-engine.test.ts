@@ -88,7 +88,7 @@ describe('the window names what the engine does', () => {
     expect(places.map(([, name, at]) => [name, Number(at)])).toEqual(
       targetsOf(undefined).map((name, at) => [name.toUpperCase(), at]),
     );
-    const moving = Number(found(sounds, /pub struct Sound \{[^}]*\bdials: \[Dial; (\d+)\]/));
+    const moving = Number(found(sounds, /\bPlaits\(usize, &'static \[Dial; (\d+)\]\)/));
     const dials = Array.from({ length: moving + 1 }, (_, at) => ({
       name: String(at),
       ends: ['', ''] as [string, string],

@@ -1,3 +1,4 @@
+use crate::fm::STRETCH;
 use crate::shape::Shape;
 use crate::sounds::SOUNDS;
 use crate::synth::{KNOBS, Part};
@@ -24,9 +25,14 @@ type Setting = (u8, [f32; KNOBS]);
 /// How far a knob may be from its place and still be the same sound.
 const CLOSE: f32 = 0.002;
 
-/// One of the 32 sounds of an FM synth, in the middle of its place on the dial.
+/// The middle of a place in a list, on its dial.
+const fn middle(at: u8, count: u8) -> f32 {
+    (at as f32 + 0.5) / (count as f32 * STRETCH)
+}
+
+/// One of the 32 sounds of an FM synth.
 const fn fm(sound: u8, at: u8) -> Setting {
-    (sound, [(at as f32 + 0.5) / 32.64, 0.5, 0.5, 0.5])
+    (sound, [middle(at, 32), 0.5, 0.5, 0.5])
 }
 
 const fn own(sound: u8, knobs: [f32; KNOBS]) -> Setting {
@@ -39,6 +45,14 @@ const fn preset(name: &'static str, (sound, knobs): Setting) -> Preset {
         sound,
         knobs,
         shape: Shape::PLAIN,
+    }
+}
+
+/// A sound with its own name and knobs. None has the number of one that is not there, which has no name either.
+const fn as_it_comes(sound: u8) -> Preset {
+    match SOUNDS.split_at(sound as usize) {
+        (_, [it, ..]) => preset(it.name, own(sound, it.knobs)),
+        _ => preset("", own(sound, [0.0; KNOBS])),
     }
 }
 
@@ -85,6 +99,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Sixties organ", fm(2, 3)),
             preset("Church organ", fm(2, 5)),
             preset("Big church organ", fm(2, 7)),
+            as_it_comes(30),
         ],
     ),
     group(
@@ -105,6 +120,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Clanging metal", own(20, [0.9, 0.6, 0.7, 0.5])),
             preset("Short bell", own(20, [0.3, 0.6, 0.3, 0.4])),
             preset("Clanging bell", own(20, [0.8, 0.5, 0.8, 0.8])),
+            preset("Soft bell", own(31, [middle(1, 5), 0.33, 0.5, 0.4])),
         ],
     ),
     group(
@@ -117,6 +133,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Harp", own(19, [0.2, 0.5, 0.8, 0.5])),
             preset("Koto", fm(1, 13)),
             preset("Sitar", fm(1, 12)),
+            preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
         ],
     ),
     group(
@@ -132,6 +149,10 @@ pub const GROUPS: [Group; 10] = [
             preset("Synth bass", fm(0, 10)),
             preset("Squelchy bass", fm(0, 3)),
             preset("Buzzy bass", own(5, [0.485, 0.5, 0.8, 0.3])),
+            preset("Round bass", own(31, [middle(2, 5), 0.33, 0.5, 0.2])),
+            as_it_comes(25),
+            as_it_comes(26),
+            as_it_comes(27),
         ],
     ),
     group(
@@ -152,6 +173,12 @@ pub const GROUPS: [Group; 10] = [
             preset("Brass", fm(2, 29)),
             preset("Bright brass", fm(2, 30)),
             preset("Trumpet", fm(2, 31)),
+            preset("Violin", own(32, [middle(0, 4), 0.4, 0.67, 0.35])),
+            preset("Viola", own(32, [middle(1, 4), 0.45, 0.6, 0.35])),
+            preset("Cello", own(32, [middle(2, 4), 0.4, 0.67, 0.4])),
+            preset("Double bass", own(32, [middle(3, 4), 0.5, 0.67, 0.4])),
+            preset("Flute", own(33, [middle(0, 2), 0.67, 0.3, 0.3])),
+            preset("Clarinet", own(33, [middle(1, 2), 0.67, 0.2, 0.3])),
         ],
     ),
     group(
@@ -189,6 +216,9 @@ pub const GROUPS: [Group; 10] = [
             preset("Hills", own(11, [0.3, 0.6, 0.5, 0.5])),
             preset("Metal wave", own(3, [0.7, 0.6, 0.5, 0.5])),
             preset("Bent wave", own(12, [0.6, 0.6, 0.5, 0.5])),
+            as_it_comes(24),
+            as_it_comes(28),
+            as_it_comes(29),
         ],
     ),
     group(
@@ -271,6 +301,21 @@ pub const GROUPS: [Group; 10] = [
             preset("Latin drum", fm(1, 28)),
             preset("Wood block", fm(1, 27)),
             preset("Synth drum", fm(1, 30)),
+            as_it_comes(34),
+            as_it_comes(35),
+            as_it_comes(36),
+            as_it_comes(37),
+            as_it_comes(38),
+            as_it_comes(39),
+            as_it_comes(40),
+            as_it_comes(41),
+            as_it_comes(42),
+            as_it_comes(43),
+            as_it_comes(44),
+            as_it_comes(45),
+            as_it_comes(46),
+            as_it_comes(47),
+            as_it_comes(48),
         ],
     ),
 ];

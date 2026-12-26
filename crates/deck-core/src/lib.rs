@@ -15,6 +15,8 @@ mod line;
 mod movement;
 mod player;
 mod presets;
+mod score;
+mod score_sounds;
 mod shape;
 mod song;
 mod sounds;

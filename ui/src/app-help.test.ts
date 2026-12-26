@@ -69,7 +69,7 @@ describe('help', () => {
   it('tells about every sound and every computer key', async () => {
     const { user } = await open();
     await user.keyboard('[F1]');
-    await user.click(button('The 24 synths'));
+    await user.click(button('All the synths'));
     expect(screen.getByText(/About Rain/)).toBeVisible();
     await user.click(button('Keys on your keyboard'));
     expect(screen.getByText('F1')).toBeVisible();
