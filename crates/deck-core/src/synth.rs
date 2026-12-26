@@ -1,4 +1,4 @@
-use crate::sounds::{GAME_CHIP, SOUNDS, Sound};
+use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,8 @@ const VOLUME_SECONDS: f32 = 0.01;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
 const QUIET_SECONDS: f32 = 0.05;
+/// The same for rain, which is quiet between its drops.
+const DRY_SECONDS: f32 = 2.0;
 /// A held note can start slowly, so it is given this long to be heard.
 const SLOW_START_SECONDS: f32 = 1.0;
 
@@ -152,6 +154,7 @@ struct Pace {
     block_seconds: f32,
     /// How many blocks a voice may be quiet.
     quiet: u32,
+    dry: u32,
     quiet_at_first: u32,
 }
 
@@ -216,7 +219,7 @@ impl Slot {
             &mut out,
             &mut aux,
         );
-        self.listen(&out, pace);
+        self.listen(&out, sound, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
@@ -243,11 +246,15 @@ impl Slot {
     }
 
     /// Notices when the voice is over.
-    fn listen(&mut self, sound: &[f32; BLOCK], pace: Pace) {
-        let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+    fn listen(&mut self, heard: &[f32; BLOCK], sound: &Sound, pace: Pace) {
+        let loudest = heard.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        self.sounding = self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first);
+        self.sounding = if sound.engine == RAIN {
+            self.held || self.quiet < pace.dry
+        } else {
+            self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first)
+        };
     }
 }
 
@@ -292,6 +299,7 @@ impl Synth {
             pace: Pace {
                 block_seconds: BLOCK as f32 / rate,
                 quiet: blocks(QUIET_SECONDS),
+                dry: blocks(DRY_SECONDS),
                 quiet_at_first: blocks(SLOW_START_SECONDS),
             },
         }

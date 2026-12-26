@@ -161,6 +161,50 @@ fn rain_and_wind_fade_as_slowly_as_the_dial_says() {
     }
 }
 
+/// It is quiet between its drops, and that must not end the note.
+#[test]
+fn rain_falls_for_as_long_as_the_key_is_held() {
+    let (rain, _) = sounds().find(|(_, sound)| sound.name == "Rain").unwrap();
+    for drops in [0.0, 0.25, 0.6] {
+        let mut synth = Synth::new(RATE, first_parts());
+        for event in [
+            Event::Sound {
+                part: KEYS,
+                sound: rain,
+            },
+            Event::Knob {
+                part: KEYS,
+                knob: 1,
+                value: drops,
+            },
+            Event::NoteOn {
+                part: KEYS,
+                note: 60,
+                velocity: 0.8,
+            },
+        ] {
+            synth.apply(event);
+        }
+        let mut heard = |seconds: usize| {
+            (0..seconds * SECOND / BLOCK).fold(0.0_f32, |loudest, _| {
+                let mut mix = [0.0; BLOCK];
+                synth.render(&mut mix);
+                mix.iter().fold(loudest, |a, b| a.max(b.abs()))
+            })
+        };
+        heard(10);
+        assert!(heard(10) > 0.01, "{drops}");
+        synth.apply(Event::NoteOff {
+            part: KEYS,
+            note: 60,
+        });
+        for _ in 0..20 * SECOND / BLOCK {
+            synth.render(&mut [0.0; BLOCK]);
+        }
+        assert!(synth.is_silent(), "{drops} never ends");
+    }
+}
+
 #[test]
 fn wind_goes_from_a_rumble_to_brighter() {
     let [rumble, whoosh] = [0.0, 1.0].map(|kind| average(17, &[(0, kind), (2, 0.0)], brightness));

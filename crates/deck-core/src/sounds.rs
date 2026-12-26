@@ -17,6 +17,8 @@ pub struct Sound {
 
 /// The last knob. It does nothing for a sound that fades by itself.
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
+/// Falls in drops, so it is quiet between them.
+pub(crate) const RAIN: usize = 18;
 pub(crate) const GAME_CHIP: usize = 7;
 
 impl Sound {
