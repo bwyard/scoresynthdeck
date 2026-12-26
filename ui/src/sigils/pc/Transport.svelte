@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Session } from '../session.svelte';
+  import type { Session } from '../../session.svelte';
   import SongFiles from './SongFiles.svelte';
-  import SongSettings from './SongSettings.svelte';
+  import SongSettings from '../SongSettings.svelte';
 
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -11,14 +11,25 @@
 </script>
 
 <section>
-  <Button title="Plays the song round and round" isOn={tape.playing} onclick={tape.togglePlay}>
+  <Button
+    title="Plays the song round and round"
+    note={tape.playing ? 'playing now' : 'the song'}
+    isOn={tape.playing}
+    onclick={tape.togglePlay}
+  >
     {tape.playing ? 'Stop' : 'Play'} <kbd>Space</kbd>
   </Button>
-  <Button title="Records what you play" isRecording={tape.recording} onclick={tape.toggleRecord}>
+  <Button
+    title="Records what you play"
+    note={tape.recording ? 'and keep it' : 'what you play'}
+    isRecording={tape.recording}
+    onclick={tape.toggleRecord}
+  >
     {tape.recording ? 'Finish' : 'Record'} <kbd>R</kbd>
   </Button>
   <Button
     title="Records what the microphone hears"
+    note={tape.listening ? 'and keep it' : 'your voice'}
     isRecording={tape.listening}
     onclick={tape.toggleMicrophone}
   >
@@ -26,6 +37,7 @@
   </Button>
   <Button
     title="Ticks along to keep you in time"
+    note={tape.clicking ? 'on' : 'off'}
     isOn={tape.clicking}
     aria-pressed={tape.clicking}
     onclick={tape.toggleClick}
@@ -33,8 +45,11 @@
     Click
   </Button>
   <SongSettings {tape} />
-  <Button title="Takes back the last change" disabled={!tape.song.canUndo} onclick={tape.undo}
-    >Undo</Button
+  <Button
+    title="Takes back the last change"
+    note="last change"
+    disabled={!tape.song.canUndo}
+    onclick={tape.undo}>Undo</Button
   >
   <SongFiles {session} />
 </section>

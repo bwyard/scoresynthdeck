@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = {
     keyboards: readonly string[];

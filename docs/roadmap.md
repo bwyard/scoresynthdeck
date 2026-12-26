@@ -3,8 +3,11 @@
 The goal: make whole songs, with effects, on a handheld of your own. The app comes first, and then the same
 thing in a case.
 
-**One rule for all of it:** pads, keys, knobs and buttons stay where they are and keep their names. Everything
-new happens on the screen, because the real deck cannot change its buttons.
+**Two rules for all of it:**
+- Pads, keys, knobs and buttons stay where they are and keep their names. Everything new happens on the screen,
+  because the real deck cannot change its buttons
+- The screen is the same on the computer and the deck. Around it, the computer may say more: sliders instead of
+  knobs, the name of the sound on each pad, a few words under a button
 
 | Step | What you can do when it is done | Waits for |
 |---|---|---|

@@ -7,23 +7,23 @@
     KEYS,
     KNOBS,
     PADS,
+    PICTURE,
     PICTURE_BOX,
     SCREEN,
-  } from '../device/measurements';
-  import { BUTTONS as CHOSEN } from '../buttons.svelte';
-  import { COMMANDS } from '../commands';
-  import Knob from '../sparks/Knob.svelte';
-  import { isBlack } from '../notes';
-  import DeckScreen from './DeckScreen.svelte';
-  import { knobValues, PIANO } from '../parts';
-  import type { Session } from '../session.svelte';
-  import { ARROWS } from '../steer';
+  } from '../../device/measurements';
+  import { BUTTONS as CHOSEN } from '../../buttons.svelte';
+  import { COMMANDS } from '../../commands';
+  import Knob from '../../sparks/Knob.svelte';
+  import { isBlack } from '../../notes';
+  import DeckScreen from '../deck/DeckScreen.svelte';
+  import { knobValues, PIANO } from '../../parts';
+  import type { Session } from '../../session.svelte';
+  import { ARROWS } from '../../steer';
 
   type Props = { session: Session; onback: () => void };
   const { session, onback }: Props = $props();
 
-  /** The width the picture is drawn at before it is made smaller, and the dial of a knob. */
-  const PICTURE_PIXELS = 800;
+  /** The width a dial is drawn at before it is made smaller. */
   const DIAL_PIXELS = 56;
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
 
@@ -68,7 +68,7 @@
   <div class="glass" style={place(SCREEN.window)}></div>
   <div
     class="picture"
-    style="{place(PICTURE_BOX)}; --zoom: {(PICTURE_BOX.width * perMillimetre) / PICTURE_PIXELS}"
+    style="{place(PICTURE_BOX)}; --zoom: {(PICTURE_BOX.width * perMillimetre) / PICTURE.width}"
   >
     <DeckScreen {session} />
   </div>

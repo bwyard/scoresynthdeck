@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { PIANO } from '../parts';
-  import type { Session } from '../session.svelte';
+  import { PIANO } from '../../parts';
+  import { stepsText } from '../../song';
+  import type { Session } from '../../session.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -10,6 +11,7 @@
       .map((settings, part) => ({
         part,
         name: session.nameFor(part),
+        steps: stepsText(session.tape.song.steps[part] ?? []),
         isLit: session.lights.isLit(part, settings.note),
       }))
       .filter(({ part }) => part !== PIANO),
@@ -17,7 +19,7 @@
 </script>
 
 <div>
-  {#each pads as { part, name, isLit } (part)}
+  {#each pads as { part, name, steps, isLit } (part)}
     <button
       type="button"
       aria-label="Pad {part}, {name}"
@@ -26,7 +28,7 @@
         session.hitPad(`p${String(event.pointerId)}`, part);
       }}
     >
-      <small>{part}</small>{name}
+      <small><span>{part}</span><span>{steps}</span></small>{name}
     </button>
   {/each}
 </div>
@@ -44,6 +46,10 @@
     text-align: left;
     font-size: 0.78rem;
     touch-action: none;
+  }
+  small {
+    display: flex;
+    justify-content: space-between;
   }
   .chosen {
     box-shadow: inset 0 0 0 2px var(--accent);

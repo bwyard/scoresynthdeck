@@ -7,8 +7,12 @@
 
   import Button from '../sparks/Button.svelte';
 
-  type Props = { session: Session; isDeck?: boolean };
-  const { session, isDeck = false }: Props = $props();
+  type Props = {
+    session: Session;
+    /** Goes back from the page. On the screen of the deck there is nothing to go back to. */ onback?: () => void;
+  };
+  const { session, onback }: Props = $props();
+  const isDeck = $derived(!onback);
 
   const guides = $derived(isDeck ? DECK_GUIDES : GUIDES);
   const pages = $derived([
@@ -22,7 +26,7 @@
 
   const show = (shown: Guide) => {
     session.coach.start(shown);
-    session.commands.back();
+    onback?.();
   };
 </script>
 
@@ -49,7 +53,7 @@
           }}>Show me on the deck</Button
         >
       {/if}
-      {#if !isDeck}<Button onclick={session.commands.back}>Back to the deck</Button>{/if}
+      {#if onback}<Button onclick={onback}>Back to the deck</Button>{/if}
     </header>
     {#if guide}
       <ol>

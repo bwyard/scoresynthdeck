@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Coach } from '../guiding.svelte';
-  import GuideStep from '../glyphs/GuideStep.svelte';
-  import { buttonsIn, findButton } from '../help';
+  import type { Coach } from '../../guiding.svelte';
+  import GuideStep from '../../glyphs/GuideStep.svelte';
+  import { buttonsIn, findButton } from '../../help';
 
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { coach: Coach };
   const { coach }: Props = $props();

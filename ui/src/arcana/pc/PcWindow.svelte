@@ -1,0 +1,76 @@
+<script lang="ts">
+  import { type Action, actionOf } from '../../keyboard';
+  import type { Session } from '../../session.svelte';
+  import Coach from '../../sigils/pc/Coach.svelte';
+  import Footer from '../../sigils/pc/Footer.svelte';
+  import Help from '../Help.svelte';
+  import Licences from './Licences.svelte';
+  import Panel from './Panel.svelte';
+  import RealDeck from './RealDeck.svelte';
+
+  type Props = { session: Session };
+  const { session }: Props = $props();
+  const { fingers } = $derived(session);
+  let view = $state<'panel' | 'realDeck' | 'licences' | 'help'>('panel');
+  const back = () => {
+    view = 'panel';
+  };
+
+  const openHelp = () => {
+    view = 'help';
+  };
+  /** Help and Back are about this window. All other keys are for the deck. */
+  const act = (by: string, action: Action) => {
+    const command = action.kind === 'command' ? action.command : undefined;
+    if (command === 'help') openHelp();
+    else if (command === 'back' && view !== 'panel') back();
+    else session.act(by, action);
+  };
+  const keydown = (event: KeyboardEvent) => {
+    const action = actionOf(event);
+    if (!action) return;
+    event.preventDefault();
+    if (!event.repeat) act(event.code, action);
+  };
+  const pointerEnd = (event: PointerEvent) => {
+    fingers.letGo(`p${String(event.pointerId)}`);
+  };
+</script>
+
+<!-- The computer's keys and the mouse play the keys and pads that the real deck has itself. -->
+<svelte:window
+  onkeydown={keydown}
+  onkeyup={(event) => {
+    fingers.letGo(event.code);
+  }}
+  onblur={fingers.letAllGo}
+  onpointerup={pointerEnd}
+  onpointercancel={pointerEnd}
+/>
+
+{#if view === 'realDeck'}
+  <RealDeck {session} onback={back} />
+{:else if view === 'licences'}
+  <Licences onback={back} />
+{:else if view === 'help'}
+  <Help {session} onback={back} />
+{:else}
+  <Panel {session}>
+    {#snippet footer()}
+      {#if session.coach.guide}
+        <Coach coach={session.coach} />
+      {:else}
+        <Footer
+          keyboards={session.keyboards}
+          onhelp={openHelp}
+          onlook={() => {
+            view = 'realDeck';
+          }}
+          onlicences={() => {
+            view = 'licences';
+          }}
+        />
+      {/if}
+    {/snippet}
+  </Panel>
+{/if}

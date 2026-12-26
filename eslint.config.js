@@ -29,25 +29,37 @@ const banned = [
 const LEVELS = ['sparks', 'glyphs', 'sigils', 'arcana'];
 /** Only the larger parts know the whole app. The small ones get what they show. */
 const SMALL = ['sparks', 'glyphs'];
-const levelRules = LEVELS.map((level, at) => ({
-  files: [`ui/src/${level}/*.svelte`],
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        patterns: [
-          ...LEVELS.slice(at + 1).map((larger) => ({
-            group: [`**/${larger}/*`],
-            message: `${level} are not made of ${larger}.`,
-          })),
-          ...(SMALL.includes(level)
-            ? [{ group: ['**/session.svelte'], message: 'Give it only what it shows.' }]
-            : []),
-        ],
-      },
-    ],
-  },
-})).filter(({ rules }) => rules['no-restricted-imports'][1].patterns.length);
+/** The app has two front pages. What is only for one of them is in a folder with its name. */
+const PC = { group: ['**/pc/*'], message: 'Only the window on a computer has this.' };
+const DECK = { group: ['**/deck/*'], message: 'Only the real deck has this.' };
+const PLACES = [
+  { folder: '', banned: [PC, DECK] },
+  { folder: 'deck/', banned: [PC] },
+  // The computer can show a picture of the real deck.
+  { folder: 'pc/', banned: [] },
+];
+const levelRules = LEVELS.flatMap((level, at) => PLACES.map((place) => ({ level, at, ...place })))
+  .map(({ level, at, folder, banned: others }) => ({
+    files: [`ui/src/${level}/${folder}*.svelte`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...others,
+            ...LEVELS.slice(at + 1).map((larger) => ({
+              group: [`**/${larger}/*`],
+              message: `${level} are not made of ${larger}.`,
+            })),
+            ...(SMALL.includes(level)
+              ? [{ group: ['**/session.svelte'], message: 'Give it only what it shows.' }]
+              : []),
+          ],
+        },
+      ],
+    },
+  }))
+  .filter(({ rules }) => rules['no-restricted-imports'][1].patterns.length);
 
 export default tseslint.config(
   {

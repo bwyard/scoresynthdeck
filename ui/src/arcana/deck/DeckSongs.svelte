@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { Session } from '../session.svelte';
-  import Songs from '../sigils/Songs.svelte';
+  import type { Session } from '../../session.svelte';
+  import Songs from '../../sigils/Songs.svelte';
 
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();

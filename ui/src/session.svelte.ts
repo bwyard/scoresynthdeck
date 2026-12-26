@@ -25,7 +25,7 @@ const LOOK_EVERY = 2000;
 
 const FASTER = 5;
 
-/** What takes the most room now. `pads` is where it begins. The PC window has no beat or settings. */
+/** What is on the screen now. `pads` is where it begins. */
 export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */

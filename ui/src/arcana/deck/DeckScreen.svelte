@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { KNOBS, PICTURE_BOX } from '../device/measurements';
-  import { slidersOf } from '../dials';
-  import type { Session, Side } from '../session.svelte';
-  import ButtonSettings from '../sigils/ButtonSettings.svelte';
-  import type { Command } from '../commands';
+  import { KNOBS, PICTURE_BOX } from '../../device/measurements';
+  import { slidersOf } from '../../dials';
+  import type { Session, Side } from '../../session.svelte';
+  import ButtonSettings from '../../sigils/ButtonSettings.svelte';
+  import type { Command } from '../../commands';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSongs from './DeckSongs.svelte';
-  import Sounds from '../sigils/Sounds.svelte';
-  import { steer } from '../steer';
-  import { COMMANDS } from '../commands';
+  import Sounds from '../../sigils/Sounds.svelte';
+  import { steer } from '../../steer';
+  import { COMMANDS } from '../../commands';
 
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -42,8 +42,9 @@
   );
 </script>
 
-<main
+<section
   class="device"
+  aria-label="Screen"
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -64,11 +65,11 @@
       <span style:left={knob === 0 ? '0.6rem' : `${String(middle)}%`}>{name} <b>{text}</b></span>
     {/each}
   </div>
-</main>
+</section>
 
 <style>
   /* The 5 inch screen: 1280 x 720 shown as 800 x 450, so that fingers can hit things. */
-  main {
+  section {
     zoom: var(--zoom, 1.6);
     box-sizing: border-box;
     width: 800px;
@@ -79,10 +80,10 @@
     gap: 0.5rem;
     background: #1d1b22;
   }
-  main > :global(:not(.knobs)) {
+  section > :global(:not(.knobs)) {
     margin: 0 0.6rem;
   }
-  main :global(:focus) {
+  section :global(:focus) {
     outline: 3px solid #fff;
     outline-offset: 1px;
   }

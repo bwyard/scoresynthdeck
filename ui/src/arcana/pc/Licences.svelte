@@ -1,10 +1,10 @@
 <script lang="ts">
-  import Button from '../sparks/Button.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { onback: () => void };
   const { onback }: Props = $props();
   // Only read when somebody looks, because it is long.
-  const text = import('../licences.txt?raw').then((it) => it.default);
+  const text = import('../../licences.txt?raw').then((it) => it.default);
 </script>
 
 <div>

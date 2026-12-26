@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import type { Store } from './buttons.svelte';
-import { buttonsIn, DECK_GUIDES, findButton, GUIDES } from './help';
+import { buttonsIn, DECK_GUIDES, findButton, GUIDES, nameOf } from './help';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
@@ -28,7 +28,14 @@ const open = async (start: Partial<Everything> = {}, store = createStore()) => {
   });
   return { deck, user: userEvent.setup() };
 };
-const button = (name: string | RegExp) => screen.getByRole('button', { name });
+/** The screen has some of the same names as the buttons beside it. Those beside it go first. */
+const button = (name: string | RegExp) => {
+  const all = screen.getAllByRole('button', { name });
+  const beside = all.filter((it) => !it.closest('.device'));
+  const [found, ...more] = beside.length ? beside : all;
+  if (!found || more.length) throw new Error(`${String(all.length)} buttons: ${String(name)}`);
+  return found;
+};
 const slideTo = (name: string, value: number) =>
   fireEvent.input(screen.getByRole('slider', { name }), { target: { value } });
 const status = () => screen.getByRole('status');
@@ -103,10 +110,7 @@ describe('choosing a sound', () => {
   it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
     const { user } = await open();
     const list = () => screen.getByRole('main');
-    const buttons = () =>
-      within(list())
-        .getAllByRole('button')
-        .map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
+    const buttons = () => within(list()).getAllByRole('button').map(nameOf);
     const before = buttons();
     expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
     await user.click(button(name));
@@ -441,7 +445,47 @@ describe('songs', () => {
   });
 });
 
+describe('what the computer can say on a button', () => {
+  it('says which part a sound is for, and what a button does now', async () => {
+    const { user } = await open();
+    expect(button('Sounds')).toHaveTextContent('for piano');
+    await user.keyboard('3');
+    expect(button('Sounds')).toHaveTextContent('for pad 3');
+    expect(button('Click')).toHaveTextContent('on');
+    await user.click(button('Click'));
+    expect(button('Click')).toHaveTextContent('off');
+  });
+
+  it('says on a pad how much of the beat it plays', async () => {
+    const { user } = await open();
+    await user.keyboard('1');
+    await user.click(button('Step 1'));
+    expect(button('Pad 1, Kick')).toHaveTextContent('1 step');
+    await user.click(button('Step 5'));
+    expect(button('Pad 1, Kick')).toHaveTextContent('2 steps');
+  });
+});
+
+it.each([true, false])(
+  'has one screen, the same on the deck and the computer: deck %s',
+  async (device) => {
+    const { user } = await open({ device });
+    const shown = within(screen.getByRole('region', { name: 'Screen' }));
+    const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
+    expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help']);
+    await user.click(shown.getByRole('button', { name: 'Beat' }));
+    expect(shown.getByText('Tap steps, or hit another pad')).toBeVisible();
+  },
+);
+
 describe('the deck itself', () => {
+  it('records from the microphone with a button on its screen', async () => {
+    const { deck, user } = await open({ device: true });
+    await user.click(button('Microphone'));
+    expect(deck.microphone).toHaveBeenLastCalledWith(true);
+    expect(button('Microphone')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('leaves out what it has as real keys, pads and knobs', async () => {
     await open({ device: true });
     expect(screen.queryByRole('button', { name: 'Note 48' })).not.toBeInTheDocument();

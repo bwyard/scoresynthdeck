@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { letter } from '../keyboard';
-  import { noteName, pianoKeys, shortName } from '../notes';
-  import { PIANO } from '../parts';
-  import type { Session } from '../session.svelte';
+  import { letter } from '../../keyboard';
+  import { noteName, pianoKeys, shortName } from '../../notes';
+  import { PIANO } from '../../parts';
+  import type { Session } from '../../session.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -15,7 +15,7 @@
 
 <section>
   <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
-    >−<br /><kbd>Z</kbd></button
+    >−<small>Lower</small><kbd>Z</kbd></button
   >
   <div class="piano" style:--whites={whites}>
     {#each keys as { note, isBlack, whitesBefore } (note)}
@@ -39,7 +39,7 @@
     {/each}
   </div>
   <button type="button" aria-label="Octave up" onclick={session.commands.octaveUp}
-    >+<br /><kbd>X</kbd></button
+    >+<small>Higher</small><kbd>X</kbd></button
   >
 </section>
 
@@ -48,6 +48,13 @@
     display: grid;
     grid-template-columns: 44px 1fr 44px;
     gap: 0.6rem;
+  }
+  section > button {
+    padding-inline: 0;
+  }
+  small {
+    display: block;
+    font-size: 0.68rem;
   }
   .piano {
     position: relative;

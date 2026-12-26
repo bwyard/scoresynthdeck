@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { soundPath } from '../paths';
-  import type { Session } from '../session.svelte';
-  import SongSettings from '../sigils/SongSettings.svelte';
-  import Steps from '../sigils/Steps.svelte';
-  import Where from '../glyphs/Where.svelte';
+  import { soundPath } from '../../paths';
+  import type { Session } from '../../session.svelte';
+  import SongSettings from '../../sigils/SongSettings.svelte';
+  import Steps from '../../sigils/Steps.svelte';
+  import Where from '../../glyphs/Where.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();

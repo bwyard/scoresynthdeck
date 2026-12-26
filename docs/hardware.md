@@ -31,5 +31,7 @@ The screen is the [Waveshare 5" DSI LCD (D)](https://www.waveshare.com/5inch-dsi
 - Battery, charging, turning off safely, cooling
 - A slot for an SD card with songs, and USB-C to a computer
 - Whether a Pi 4 is fast enough for the sound and the window
-- Recording from a microphone or cable
+- Recording from a microphone on the real deck. The app can do it, and it needs an audio board with a microphone.
+  It starts with a button on the screen, or with a real button that you give that job
+- Recording from a cable
 - Own USB numbers. The firmware uses test numbers
