@@ -1,0 +1,317 @@
+use crate::big::Big;
+use crate::comb::Comb;
+use crate::past::Past;
+use crate::ring::{self, Ring};
+use crate::slide::Slide;
+use crate::sounds::{Kind, Touch};
+use crate::source::{Moving, Place, Ramp, pairs, playable};
+use crate::sync::Sync;
+use crate::toy::Toy;
+use crate::{BLOCK, KNOBS};
+use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_curve_step};
+use prime_signal::low_pass;
+
+/// Much shorter than these is a click.
+const LOUDNESS: AdsrParams = AdsrParams {
+    attack: 0.003,
+    decay: 0.0,
+    sustain: 1.0,
+    release: 0.08,
+};
+const RELEASE_BEND: f32 = 4.0;
+/// How quickly a knob is followed.
+const KNOB_SECONDS: f32 = 0.01;
+/// How quickly a voice that is taken over leaves its old sound.
+const SEAM_SECONDS: f32 = 0.003;
+const SILENT: f32 = 1e-4;
+const USUAL_RATE: f32 = 48_000.0;
+const LOWEST_RATE: f32 = 8_000.0;
+const HIGHEST_RATE: f32 = 192_000.0;
+const FIRST_HZ: f32 = 440.0;
+
+/// A note that begins.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Note {
+    pub hz: f32,
+    /// From 0 to 1.
+    pub velocity: f32,
+    /// Seconds it takes to get here from the note before. See [`glide_seconds`](crate::glide_seconds).
+    pub glide: f32,
+    /// Notes with the same seed have the same noise in them.
+    pub seed: u32,
+}
+
+impl Note {
+    /// In range, or nothing when a value is no number.
+    fn checked(self, rate: f32) -> Option<Self> {
+        let is_whole = self.hz.is_finite() && self.velocity.is_finite() && self.glide.is_finite();
+        is_whole.then(|| Self {
+            hz: playable(self.hz, rate),
+            velocity: self.velocity.clamp(0.0, 1.0),
+            glide: self.glide.max(0.0),
+            ..self
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Maker {
+    Ring(Moving<Ring, 4>),
+    Comb(Moving<Comb, 6>),
+    Big(Moving<Big, 10>),
+    Sync(Moving<Sync, 3>),
+    Toy(Moving<Toy, 17>),
+}
+
+/// The same for every kind of voice.
+macro_rules! each {
+    ($maker:expr, $moving:ident => $after:expr) => {
+        match $maker {
+            Maker::Ring($moving) => Maker::Ring($after),
+            Maker::Comb($moving) => Maker::Comb($after),
+            Maker::Big($moving) => Maker::Big($after),
+            Maker::Sync($moving) => Maker::Sync($after),
+            Maker::Toy($moving) => Maker::Toy($after),
+        }
+    };
+}
+
+impl Maker {
+    fn new(kind: Kind, seed: u32) -> Self {
+        match kind {
+            Kind::Ring => Self::Ring(Moving::new(seed)),
+            Kind::Comb => Self::Comb(Moving::new(seed)),
+            Kind::BigAnalog => Self::Big(Moving::new(seed)),
+            Kind::SyncLead => Self::Sync(Moving::new(seed)),
+            Kind::Toy => Self::Toy(Moving::new(seed)),
+        }
+    }
+
+    fn toward(self, from: Place, to: Place, rate: f32) -> Self {
+        each!(self, moving => moving.toward(from, to, rate))
+    }
+
+    fn play(self, first: usize, out: &mut [f32], past: &mut Past, rate: f32) -> Self {
+        each!(self, moving => moving.play(first, out, past, rate))
+    }
+}
+
+/// Plays one note at a time. Every step gives the voice as it is after it, and what it plays depends on
+/// nothing else.
+#[derive(Clone, Debug)]
+pub struct Voice {
+    rate: f32,
+    kind: Kind,
+    maker: Maker,
+    past: Past,
+    /// Nothing before the first note, which has nowhere to slide from.
+    slide: Option<Slide>,
+    velocity: f32,
+    held: bool,
+    envelope: AdsrState,
+    /// What is left of a sound that dies away by itself.
+    strength: f32,
+    age: f32,
+    /// They follow the real ones. A new note begins right at them.
+    knobs: Option<[f32; KNOBS]>,
+    /// How loud the note is, and what is left of the sound that was here before.
+    levels: Ramp<2>,
+    /// The next sample of the block.
+    at: usize,
+    last: f32,
+}
+
+impl Voice {
+    /// The only step that takes memory.
+    pub fn new(rate: f32) -> Self {
+        let rate = if rate.is_finite() { rate } else { USUAL_RATE };
+        let rate = rate.clamp(LOWEST_RATE, HIGHEST_RATE);
+        Self {
+            rate,
+            kind: Kind::Ring,
+            maker: Maker::new(Kind::Ring, 0),
+            past: Past::new(rate),
+            slide: None,
+            velocity: 0.0,
+            held: false,
+            envelope: AdsrState::IDLE,
+            strength: 0.0,
+            age: 0.0,
+            knobs: None,
+            levels: starting(0.0),
+            at: 0,
+            last: 0.0,
+        }
+    }
+
+    /// Plays the next note. A held sound with glide slides on. Everything else begins again, from the
+    /// pitch it had when there is glide.
+    #[must_use]
+    pub fn play(self, kind: Kind, note: Note) -> Self {
+        let is_held = self.held && self.kind == kind && kind.sound().touch == Touch::Held;
+        if is_held && note.glide > 0.0 {
+            self.slide_to(note)
+        } else {
+            self.start(kind, note)
+        }
+    }
+
+    /// Begins a note, also when the voice still sounds.
+    #[must_use]
+    pub fn start(self, kind: Kind, note: Note) -> Self {
+        let Some(note) = note.checked(self.rate) else {
+            return self;
+        };
+        Self {
+            kind,
+            maker: Maker::new(kind, note.seed),
+            past: self.past.forgotten(),
+            slide: Some(toward(self.slide, note)),
+            velocity: note.velocity,
+            held: true,
+            envelope: AdsrState::IDLE,
+            strength: 1.0,
+            age: 0.0,
+            knobs: None,
+            levels: starting(self.last),
+            at: 0,
+            ..self
+        }
+    }
+
+    /// Goes to another pitch without a new attack, and stays as loud as it is.
+    #[must_use]
+    pub fn slide_to(self, note: Note) -> Self {
+        let slide = note
+            .checked(self.rate)
+            .map(|note| toward(self.slide, note))
+            .or(self.slide);
+        Self { slide, ..self }
+    }
+
+    /// Lets go of the key.
+    #[must_use]
+    pub fn release(self) -> Self {
+        Self {
+            held: false,
+            ..self
+        }
+    }
+
+    pub fn is_over(&self) -> bool {
+        let is_let_go = !self.held && self.envelope.stage == AdsrStage::Done;
+        let [_, seam] = self.levels.to;
+        self.at == 0 && (is_let_go || self.strength < SILENT) && seam.abs() < SILENT
+    }
+
+    /// Fills `out` with the next samples, as many as there are. The knobs go from 0 to 1. The voice looks at
+    /// them, and at a release or a slide, once in every [`BLOCK`] samples.
+    #[must_use]
+    pub fn render(mut self, knobs: [f32; KNOBS], out: &mut [f32]) -> Self {
+        let mut rest = out;
+        while !rest.is_empty() {
+            if self.is_over() {
+                rest.fill(0.0);
+                return Self { last: 0.0, ..self };
+            }
+            if self.at == 0 {
+                self = self.toward_next_block(knobs);
+            }
+            let (now, later) = rest.split_at_mut((BLOCK - self.at).min(rest.len()));
+            self = self.play_on(now);
+            rest = later;
+        }
+        self
+    }
+
+    fn play_on(self, out: &mut [f32]) -> Self {
+        let mut past = self.past;
+        let maker = self.maker.play(self.at, out, &mut past, self.rate);
+        let level = self.kind.sound().level;
+        for (at, x) in (self.at..).zip(out.iter_mut()) {
+            let [gain, seam] = self.levels.at(at);
+            *x = *x * level * gain + seam;
+        }
+        Self {
+            maker,
+            past,
+            at: (self.at + out.len()) % BLOCK,
+            last: out.last().copied().unwrap_or(self.last),
+            ..self
+        }
+    }
+
+    fn toward_next_block(self, knobs: [f32; KNOBS]) -> Self {
+        let seconds = BLOCK as f32 / self.rate;
+        let slide = self.slide.unwrap_or(Slide::at(FIRST_HZ));
+        let (before, knobs) = self.followed(knobs, seconds);
+        let from = Place {
+            hz: slide.hz(),
+            knobs: before,
+            age: self.age,
+        };
+        let slide = slide.after(seconds);
+        let to = Place {
+            hz: slide.hz(),
+            knobs,
+            age: self.age + seconds,
+        };
+        let (loudness, envelope) =
+            adsr_curve_step(self.envelope, &LOUDNESS, RELEASE_BEND, self.held, seconds);
+        let strength = self.strength * (-fading(self.kind, to) * seconds).exp();
+        let [_, seam] = self.levels.to;
+        Self {
+            maker: self.maker.toward(from, to, self.rate),
+            slide: Some(slide),
+            envelope,
+            strength,
+            age: to.age,
+            knobs: Some(knobs),
+            levels: Ramp {
+                from: self.levels.to,
+                to: [
+                    loudness * strength * self.velocity,
+                    low_pass(seam, 0.0, SEAM_SECONDS, seconds),
+                ],
+            },
+            ..self
+        }
+    }
+
+    /// The knobs as the voice hears them, before and after the next block.
+    fn followed(&self, wanted: [f32; KNOBS], seconds: f32) -> ([f32; KNOBS], [f32; KNOBS]) {
+        let known = self.knobs.unwrap_or(self.kind.sound().knobs);
+        let wanted = pairs(wanted, known, |wanted, known| {
+            if wanted.is_finite() {
+                wanted.clamp(0.0, 1.0)
+            } else {
+                known
+            }
+        });
+        let before = self.knobs.unwrap_or(wanted);
+        let after = pairs(before, wanted, |before, wanted| {
+            low_pass(before, wanted, KNOB_SECONDS, seconds)
+        });
+        (before, after)
+    }
+}
+
+fn starting(seam: f32) -> Ramp<2> {
+    Ramp {
+        from: [0.0, seam],
+        to: [0.0, seam],
+    }
+}
+
+fn toward(slide: Option<Slide>, note: Note) -> Slide {
+    slide.map_or(Slide::at(note.hz), |slide| {
+        slide.toward(note.hz, note.glide)
+    })
+}
+
+fn fading(kind: Kind, place: Place) -> f32 {
+    match kind {
+        Kind::Ring => ring::fading(place),
+        _ => 0.0,
+    }
+}
