@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Coach from './Coach.svelte';
-  import DeckScreen from './DeckScreen.svelte';
-  import Footer from './Footer.svelte';
-  import Help from './Help.svelte';
-  import Licences from './Licences.svelte';
+  import Coach from './sigils/Coach.svelte';
+  import DeckScreen from './arcana/DeckScreen.svelte';
+  import Footer from './sigils/Footer.svelte';
+  import Help from './arcana/Help.svelte';
+  import Licences from './arcana/Licences.svelte';
   import { actionOf } from './keyboard';
-  import Panel from './Panel.svelte';
-  import RealDeck from './RealDeck.svelte';
+  import Panel from './arcana/Panel.svelte';
+  import RealDeck from './arcana/RealDeck.svelte';
   import type { Session } from './session.svelte';
 
   type Props = { session: Session };

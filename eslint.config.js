@@ -25,6 +25,30 @@ const banned = [
   },
 ];
 
+/** Parts are made of smaller parts: sparks, glyphs, sigils and then arcana. Never the other way round. */
+const LEVELS = ['sparks', 'glyphs', 'sigils', 'arcana'];
+/** Only the larger parts know the whole app. The small ones get what they show. */
+const SMALL = ['sparks', 'glyphs'];
+const levelRules = LEVELS.map((level, at) => ({
+  files: [`ui/src/${level}/*.svelte`],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          ...LEVELS.slice(at + 1).map((larger) => ({
+            group: [`**/${larger}/*`],
+            message: `${level} are not made of ${larger}.`,
+          })),
+          ...(SMALL.includes(level)
+            ? [{ group: ['**/session.svelte'], message: 'Give it only what it shows.' }]
+            : []),
+        ],
+      },
+    ],
+  },
+})).filter(({ rules }) => rules['no-restricted-imports'][1].patterns.length);
+
 export default tseslint.config(
   {
     ignores: [
@@ -102,6 +126,7 @@ export default tseslint.config(
       'svelte/shorthand-directive': 'error',
       // The linter does not know the types of events and callbacks in the markup. svelte-check does.
       '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
     },
   },
@@ -125,4 +150,5 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
     rules: { 'no-console': 'off' },
   },
+  ...levelRules,
 );

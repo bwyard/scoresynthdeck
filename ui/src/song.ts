@@ -1,7 +1,7 @@
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
-export const LOOPS = [1, 2, 4, 8] as const;
+export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
