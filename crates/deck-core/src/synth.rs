@@ -267,8 +267,6 @@ struct Slot {
     press: Press,
     held: bool,
     sounding: bool,
-    /// Lets go of the trigger for one block, so that a voice that is taken over starts again.
-    restart: bool,
     /// Whether the trigger was on in the last block. It stays on when a held voice goes quiet.
     triggered: bool,
     started: u64,
@@ -295,7 +293,6 @@ impl Slot {
             press: Press::default(),
             held: false,
             sounding: false,
-            restart: false,
             triggered: false,
             started: 0,
             age: 0,
@@ -313,7 +310,12 @@ impl Slot {
     }
 
     fn begin(&mut self, press: Press, started: u64) {
-        self.restart = self.sounding || self.triggered;
+        // The trigger is off for one block, so that a voice that is taken over starts again.
+        self.least = if self.sounding || self.triggered {
+            2
+        } else {
+            1
+        };
         self.shaper.begin(self.sounding);
         self.mover.begin(self.sounding, started as u32);
         self.press = press;
@@ -321,7 +323,6 @@ impl Slot {
         self.sounding = true;
         self.started = started;
         self.age = 0;
-        self.least = 1 + u32::from(self.restart);
         self.quiet = 0;
         self.volume = None;
     }
@@ -348,7 +349,6 @@ impl Slot {
         self.shaper
             .follow(held, part.shape, rings, pace.block_seconds);
         let modulations = self.modulations(sound);
-        self.restart = false;
         self.triggered = modulations.trigger > 0.0;
         let mut out = [0.0; BLOCK];
         let mut aux = [0.0; BLOCK];
@@ -360,8 +360,7 @@ impl Slot {
         );
         let mut out = out.map(|x| self.heard(x, pace));
         let filtered = self.shaper.filtered(out, part.shape, pace.block_seconds);
-        let moves = part.movement.amount > 0.0;
-        self.listen(&out, &filtered, sound, moves, pace);
+        self.listen(&out, &filtered, sound, part.movement.amount > 0.0, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
@@ -384,6 +383,11 @@ impl Slot {
         heard
     }
 
+    /// Whether this block is the one without a trigger.
+    fn restarts(&self) -> bool {
+        self.age == 0 && self.least > 1
+    }
+
     fn count_down(&mut self) {
         self.press.blocks = self.press.blocks.map(|left| left.saturating_sub(1));
         self.held &= self.press.blocks != Some(0);
@@ -391,7 +395,7 @@ impl Slot {
 
     fn modulations(&self, sound: &Sound) -> Modulations {
         let lasting = self.shaper.lasting();
-        let on = lasting > 0.0 && !self.restart;
+        let on = lasting > 0.0 && !self.restarts();
         let lasting = if sound.fades { 1.0 } else { lasting };
         Modulations {
             trigger: f32::from(u8::from(on)),
