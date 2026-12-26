@@ -61,6 +61,10 @@ const changed = (song: Song, change: Change): Song => {
           at === change.layer ? { ...layer, muted: change.muted } : layer,
         ),
       };
+    case 'clearLines':
+      return { ...next, layers: song.layers.filter(({ lines }) => lines.length === 0) };
+    case 'erase':
+      return next;
     case 'clear':
       return { ...next, steps: emptySteps(), layers: [] };
     case 'effect':
@@ -96,7 +100,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     tell,
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      song = { ...song, layers: [...song.layers, { muted: false, sounds: ['Organ'] }] };
+      song = { ...song, layers: [...song.layers, { muted: false, sounds: ['Organ'], lines: [] }] };
       tell('song', song);
     },
     everything: vi.fn(() => Promise.resolve(everything())),
@@ -107,6 +111,13 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
+    draw: vi.fn<Deck['draw']>((stroke) =>
+      change({
+        ...song,
+        canUndo: true,
+        layers: [...song.layers, { muted: false, sounds: ['Theremin'], lines: [[...stroke]] }],
+      }),
+    ),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
     record: vi.fn(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),

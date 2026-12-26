@@ -5,6 +5,7 @@ import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
 import type { Part } from './types/Part';
+import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 
 /** What the deck tells about, by name. */
@@ -19,6 +20,8 @@ export type News = {
   drawing: readonly number[];
   /** The microphone is closed again, and whether that added a layer. */
   microphone: boolean;
+  /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
+  pen: readonly [pressure: number, isEraser: boolean] | null;
 };
 export type Listeners = { readonly [Name in keyof News]: (news: News[Name]) => void };
 
@@ -31,6 +34,7 @@ const NAMES = [
   'step',
   'drawing',
   'microphone',
+  'pen',
 ] as const;
 
 const listenTo = <Name extends keyof News>(name: Name, listeners: Pick<Listeners, Name>) =>
@@ -57,6 +61,8 @@ export const deck = {
     send('click', { on });
   },
   edit: (change: Change) => invoke<Song>('edit', { change }),
+  /** Adds a line for the theremin, as it was drawn. */
+  draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
   undo: () => invoke<Song>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
   microphone: (on: boolean) => invoke<null>('microphone', { on }),

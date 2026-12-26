@@ -211,6 +211,7 @@ mod tests {
                 muted: false,
                 notes: vec![],
                 take: Some(take),
+                ..Layer::default()
             }],
             ..Song::default()
         };

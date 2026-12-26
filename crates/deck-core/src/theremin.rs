@@ -54,6 +54,10 @@ impl Theremin {
         self.hand.1 = 0.0;
     }
 
+    pub fn is_silent(&self) -> bool {
+        self.hand.1 <= 0.0 && self.volume < SILENT
+    }
+
     pub fn next(&mut self) -> f32 {
         let (pitch, volume) = self.hand;
         if volume <= 0.0 && self.volume < SILENT {

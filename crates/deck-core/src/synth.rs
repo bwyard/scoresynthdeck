@@ -88,6 +88,11 @@ pub enum Event {
         pitch: f32,
         volume: f32,
     },
+    /// The same while a line is drawn, which is not recorded: the line itself is kept.
+    Drawing {
+        pitch: f32,
+        volume: f32,
+    },
     AllOff,
 }
 
@@ -196,7 +201,11 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.shape = part.shape.with(dial, value);
             }
         }
-        Event::NoteOn { .. } | Event::NoteOff { .. } | Event::Theremin { .. } | Event::AllOff => {}
+        Event::NoteOn { .. }
+        | Event::NoteOff { .. }
+        | Event::Theremin { .. }
+        | Event::Drawing { .. }
+        | Event::AllOff => {}
     }
     parts
 }
@@ -437,7 +446,8 @@ impl Synth {
             | Event::Knob { .. }
             | Event::Volume { .. }
             | Event::Shape { .. }
-            | Event::Theremin { .. } => {}
+            | Event::Theremin { .. }
+            | Event::Drawing { .. } => {}
         }
     }
 

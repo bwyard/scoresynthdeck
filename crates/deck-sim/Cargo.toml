@@ -23,6 +23,10 @@ thread-priority.workspace = true
 ts-rs.workspace = true
 tauri = { version = "2", features = [] }
 
+# The version that Tauri uses. Only for the pressure of a pen.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
 [features]
 # Tauri needs this name to use the built window instead of the development server.
 custom-protocol = ["tauri/custom-protocol"]
