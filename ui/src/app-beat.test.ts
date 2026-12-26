@@ -21,7 +21,7 @@ describe('the beat on the deck', () => {
     expect(screen.getByText('No other sound has a beat yet')).toBeVisible();
     await user.click(button('Step 5'));
     deck.tell('live', { kind: 'noteOn', part: 2, note: 34, velocity: 1 });
-    const other = await screen.findByText('Kick A1');
+    const other = await screen.findByText('Kick A1', { selector: 'span' });
     expect(button('Step 5')).toHaveAttribute('aria-pressed', 'false');
     expect(button('Step 5').querySelectorAll('i')).toHaveLength(1);
     expect(button('Step 6').querySelectorAll('i')).toHaveLength(0);
