@@ -97,7 +97,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
             preset("Music box", own(20, [0.27, 0.6, 0.6, 0.5])),
             preset("Tiny bell", own(20, [0.3, 0.85, 0.6, 0.5])),
-            preset("Bells", fm(1, 21)),
+            preset("Handbells", fm(1, 21)),
             preset("Big bell", fm(1, 20)),
             preset("Tubular bells", fm(1, 22)),
             preset("Gong", fm(1, 23)),
@@ -135,7 +135,7 @@ pub const GROUPS: [Group; 10] = [
     group(
         "Strings, brass",
         &[
-            preset("Strings", fm(2, 24)),
+            preset("String section", fm(2, 24)),
             preset("Soft strings", fm(2, 25)),
             preset("Bright strings", fm(2, 26)),
             preset("Dark strings", fm(2, 23)),
