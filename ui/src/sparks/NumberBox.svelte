@@ -51,6 +51,10 @@
     border-radius: 5px;
     user-select: text;
   }
+  /* The words of the deck are larger, and Linux does not make a `rem` larger with them. */
+  :global(.device) input {
+    width: 3.8em;
+  }
   input::-webkit-inner-spin-button {
     appearance: none;
   }

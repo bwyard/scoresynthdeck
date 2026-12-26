@@ -198,10 +198,16 @@ impl Player {
                 own: due.own,
                 blocks: Some((due.length as f64 / ticks_per_block).max(1.0) as u32),
             });
-            heard(Heard::Loop {
-                part: due.part,
-                note: due.note,
-            });
+            // A note that keeps an older sound would light a key that sounds different now.
+            if due
+                .own
+                .is_none_or(|own| self.synth.has_sound_of(due.part, &own))
+            {
+                heard(Heard::Loop {
+                    part: due.part,
+                    note: due.note,
+                });
+            }
         }
     }
 }

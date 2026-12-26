@@ -215,10 +215,12 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Turn layers off and on',
     steps: [
-      'Every recording is a button at the bottom of the screen, with a number and its sounds.',
+      'A layer is one recording. All layers play together, such as a bass, a piano and a voice.',
+      'Every layer is a button at the bottom of the screen, with a number and its sounds.',
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
       'The beat is not a layer. Press [Beat] to change it.',
+      'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
     ],
   },
   {

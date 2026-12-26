@@ -55,13 +55,17 @@ export const showsEmptyBeat = async (app: App) => {
 
 /** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
 export const textThatDoesNotFit = async (app: App) => {
+  const mistakesOn = async (name: string) =>
+    [...(await app.textThatDoesNotFit()), ...(await app.buttonsOnOthers())].map(
+      (mistake) => `${name}: ${mistake}`,
+    );
   const lookAt = async (name: string) => {
     await app.pressOnScreen(name);
     await until(
       async () => (await app.texts('.device nav [aria-current]')).includes(name),
       () => `the page ${name} does not open`,
     );
-    return (await app.textThatDoesNotFit()).map((mistake) => `${name}: ${mistake}`);
+    return mistakesOn(name);
   };
   /** One after the other, because there is only one window. */
   const lookAtAll = (names: readonly string[]) =>
@@ -75,7 +79,7 @@ export const textThatDoesNotFit = async (app: App) => {
   const lookBehind = async (name: string, isOpen: () => Promise<boolean>) => {
     await app.pressOnScreen(name);
     await until(isOpen, () => `${name} does not open`);
-    return (await app.textThatDoesNotFit()).map((mistake) => `${name}: ${mistake}`);
+    return mistakesOn(name);
   };
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');

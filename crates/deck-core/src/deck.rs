@@ -47,7 +47,7 @@ pub enum Heard {
     Key { note: u8 },
     /// What sounds or changes because of a hand, and where the song was, in ticks since it began to play.
     Live { at: Option<i64>, event: Event },
-    /// Played by the song.
+    /// Played by the song, with the sound that the part has now. Older sounds are not told.
     Loop { part: u8, note: u8 },
     /// The song came to a step. Below zero while it counts in.
     Step { step: i64 },

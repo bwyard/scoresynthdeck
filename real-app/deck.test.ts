@@ -51,6 +51,8 @@ describe('the deck itself', () => {
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    expect(await app.buttonsOnOthers()).toEqual([]);
+    expect(await app.textThatDoesNotFit()).toEqual([]);
     await app.pressOnScreen('New song');
     await expect.poll(() => app.text(STATUS)).toContain('The other one is in Songs');
     await showsEmptyBeat(app);

@@ -483,6 +483,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     toggleEffects: () => {
       turning = turning === 'effects' ? 'sound' : 'effects';
+      say(turning === 'effects' ? 'Echo and reverb for the whole song' : BEGIN);
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

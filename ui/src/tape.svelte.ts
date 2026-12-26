@@ -191,7 +191,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     },
     save: async () => {
       const message = await deck.save().then(
-        (name) => `Saved in Music, Synth Deck: ${name}.wav`,
+        (name) => `Saved in Music: ${name}.wav`,
         (problem: unknown) => `No sound file: ${String(problem)}`,
       );
       say(message);
