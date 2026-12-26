@@ -1,26 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import App from './App.svelte';
-import { easyText, NO_HELP } from './easy';
-import { createSession } from './session.svelte';
-import { createFakeDeck } from './test/fake-deck';
+import { easyText, NO_HELP, SETTINGS } from './easy';
+import { openKnobs } from './test/open-knobs';
 import type { Easy } from './types/Easy';
 
 const open = async (device = true) => {
-  const deck = createFakeDeck({ device });
-  const session = createSession(deck, { getItem: () => null, setItem: () => undefined });
-  render(App, { session });
-  await waitFor(() => {
-    expect(session.device).toBe(device);
-    expect(session.parts).not.toHaveLength(0);
-  });
-  const user = userEvent.setup();
+  const { deck, session, user, turn } = await openKnobs(device);
   const page = within(screen.getByRole('region', { name: 'Screen' }));
   const press = (name: string) => user.click(page.getByRole('button', { name }));
-  const turn = (knob: number, by: number) => {
-    deck.tell('control', { kind: 'turn', knob, by });
-  };
   const edited = (easy: Partial<Easy>) => {
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'easy', easy: { ...NO_HELP, ...easy } });
   };
@@ -89,6 +76,14 @@ describe('easier playing', () => {
     deck.tell('key', 60);
     expect(session.selected).toBe(0);
   });
+
+  it.each(SETTINGS)(
+    'has a name for every $name, and chooses the one that was picked',
+    ({ choices, choose, at }) => {
+      expect(new Set(choices).size).toBe(choices.length);
+      expect(choices.map((_, picked) => at(choose(NO_HELP, picked)))).toEqual([...choices.keys()]);
+    },
+  );
 
   it('says in a few words what is on', () => {
     const text = (easy: Partial<Easy>) => easyText({ ...NO_HELP, ...easy });
