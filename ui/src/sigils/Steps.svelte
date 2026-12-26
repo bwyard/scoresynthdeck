@@ -2,7 +2,7 @@
   import { noteName } from '../notes';
   import { colourOf, PIANO } from '../parts';
   import type { Session } from '../session.svelte';
-  import { stepInBar, stepOf } from '../song';
+  import { isTune, stepInBar, stepOf } from '../song';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -10,7 +10,13 @@
   /** More dots than this do not fit on a step. */
   const MOST_DOTS = 5;
   const now = $derived(stepInBar(session.tape.step));
-  const isNamed = $derived(session.selected === PIANO);
+  const isNamed = $derived(
+    session.selected === PIANO ||
+      isTune(
+        session.tape.song.steps[session.selected] ?? [],
+        session.parts[session.selected]?.note,
+      ),
+  );
   const steps = $derived(
     (session.tape.song.steps[session.selected] ?? []).map((note, at) => ({
       note,

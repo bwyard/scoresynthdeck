@@ -1,53 +1,51 @@
 import { chosenAt, listSlider, type Slider } from './dials';
 import { inRange } from './notes';
 import { PIANO } from './parts';
-import type { Song } from './types/Song';
 
+/** Looking through the sounds, which the beat hands its other knobs to. */
+type Browsing = {
+  readonly dials: readonly Slider[];
+  readonly turnBy: (knob: number, clicks: number) => void;
+  readonly turnTo: (knob: number, value: number) => void;
+};
 /** What the beat has to know about the rest. All but `choose` say how it is now. */
 type Around = {
   readonly selected: () => number;
-  readonly song: () => Song;
-  readonly name: (part: number) => string | undefined;
+  readonly parts: () => number;
+  readonly name: (part: number) => string;
   readonly choose: (part: number) => void;
+  readonly browsing: Browsing;
 };
 
-const PAD_KNOB = 0;
-const FIRST_PAD = 1;
+const ROW_KNOB = 0;
+/** The knobs after the first one go through the sounds, so that nobody has to leave the beat for it. */
+const SOUND_KNOBS = 1;
 
-/** Which pad the beat is for, picked with the first knob. */
-export const createBeat = ({ selected, song, name, choose }: Around) => {
-  /** The pads. The piano is only there to take away steps from an older song. */
-  const parts = () =>
-    song()
-      .steps.map((steps, part) => ({ part, isFilled: steps.some((note) => note !== null) }))
-      .filter(({ part, isFilled }) => part !== PIANO || isFilled || selected() === PIANO)
-      .map(({ part }) => part);
+/** Which row of the beat is chosen, and which sound it has. */
+export const createBeat = ({ selected, parts, name, choose, browsing }: Around) => {
   const dial = (): Slider => {
-    const all = parts();
-    const names = all.map((part) =>
-      part === PIANO ? 'Piano' : `${String(part)} ${name(part) ?? ''}`,
+    const names = Array.from({ length: parts() }, (_, part) =>
+      [part === PIANO ? 'Piano' : String(part), name(part)].join(' '),
     );
-    return listSlider({ name: 'Pad', knob: PAD_KNOB }, names, Math.max(all.indexOf(selected()), 0));
+    return listSlider({ name: 'Row', knob: ROW_KNOB }, names, selected());
   };
-  const goTo = (knob: number, next: (dial: Slider) => number) => {
-    if (knob !== PAD_KNOB) return;
-    const all = parts();
-    const part = all[inRange(next(dial()), 0, all.length - 1)];
-    if (part !== undefined && part !== selected()) choose(part);
+  const goTo = (next: (dial: Slider) => number) => {
+    const part = inRange(next(dial()), 0, parts() - 1);
+    if (part !== selected()) choose(part);
   };
 
   return {
-    parts,
     get dials() {
-      return [dial()];
+      const sounds = browsing.dials.map((one) => ({ ...one, knob: one.knob + SOUND_KNOBS }));
+      return [dial(), ...sounds];
     },
-    /** The part to begin with. */
-    start: () => (selected() === PIANO ? FIRST_PAD : selected()),
     turnBy: (knob: number, clicks: number) => {
-      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks);
+      if (knob === ROW_KNOB) goTo(({ choices, value }) => chosenAt(choices, value) + clicks);
+      else browsing.turnBy(knob - SOUND_KNOBS, clicks);
     },
     turnTo: (knob: number, value: number) => {
-      goTo(knob, ({ choices }) => chosenAt(choices, value));
+      if (knob === ROW_KNOB) goTo(({ choices }) => chosenAt(choices, value));
+      else browsing.turnTo(knob - SOUND_KNOBS, value);
     },
   };
 };

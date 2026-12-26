@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import BeatOfAll from '../../sigils/pc/BeatOfAll.svelte';
+  import BeatOfAll from './BeatOfAll.svelte';
   import Controls from '../../sigils/pc/Controls.svelte';
   import Pads from '../../sigils/pc/Pads.svelte';
   import Piano from '../../sigils/pc/Piano.svelte';

@@ -42,6 +42,16 @@ pub fn event(message: &[u8]) -> Option<Event> {
 /// Plays a note, or passes on what else was touched.
 fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
     let touched = match event(message) {
+        // Every controller has its own notes for its pads. What they play is up to the pad.
+        Some(Event::NoteOn { part, velocity, .. }) if part != KEYS => {
+            wires.order(Order::Hit { part, velocity });
+            None
+        }
+        Some(Event::NoteOff { part, .. }) if part != KEYS => {
+            let velocity = 0.0;
+            wires.order(Order::Hit { part, velocity });
+            None
+        }
         Some(event) => {
             wires.order(Order::Play(event));
             None
@@ -129,16 +139,20 @@ mod tests {
     }
 
     #[test]
-    fn pads_and_keys_play_and_touch_nothing_else() {
+    fn pads_are_hit_and_keys_play_and_neither_is_a_control() {
         let wires = Wires::new();
-        for played in [
-            [0x99, FIRST_PAD + 2, 100],
-            [0x89, FIRST_PAD + 2, 0],
-            [0x90, 60, 100],
+        for (message, is_down) in [
+            ([0x99, FIRST_PAD + 2, 127], true),
+            ([0x89, FIRST_PAD + 2, 64], false),
         ] {
-            hear(&wires, &played, true);
-            assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
+            hear(&wires, &message, true);
+            let hit = wires.orders.pop();
+            assert!(
+                matches!(hit, Some(Order::Hit { part: 3, velocity }) if (velocity > 0.0) == is_down)
+            );
         }
+        hear(&wires, &[0x90, 60, 100], true);
+        assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
         assert_eq!(wires.controls.pop(), None);
     }
 

@@ -57,6 +57,10 @@ export const deck = {
   play: (event: DeckEvent) => {
     send('play', { event });
   },
+  /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
+  keysPlay: (part: number) => {
+    send('keys_play', { part });
+  },
   click: (on: boolean) => {
     send('click', { on });
   },

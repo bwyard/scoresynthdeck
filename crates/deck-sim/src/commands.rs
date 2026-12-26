@@ -38,6 +38,12 @@ pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
 }
 
+/// Says which part the piano keys play from now on.
+#[tauri::command]
+pub fn keys_play(app: State<App>, part: u8) {
+    app.wires.order(Order::KeysPlay(part));
+}
+
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> ShownSong {
     app.step(Order::Song, |recorder| recorder.edited(change))

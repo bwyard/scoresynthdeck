@@ -22,7 +22,7 @@ describe('shaping a sound', () => {
     const { session, shape, user } = await open(true);
     await user.click(shape);
     await session.show('beat');
-    expect(session.dials[0]?.name).toBe('Pad');
+    expect(session.dials[0]?.name).toBe('Row');
     await session.show('sounds');
     expect(session.dials[0]?.name).toBe('Group');
   });

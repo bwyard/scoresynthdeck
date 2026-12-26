@@ -8,11 +8,11 @@
 
   const pads = $derived(
     session.parts
-      .map((settings, part) => ({
+      .map((_, part) => ({
         part,
         name: session.padName(part),
         steps: stepsText(session.tape.song.steps[part] ?? []),
-        isLit: session.lights.isLit(part, settings.note),
+        isLit: session.lights.isPlaying(part),
       }))
       .filter(({ part }) => part !== PIANO),
   );

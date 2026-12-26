@@ -352,12 +352,13 @@ fn ready_made_sounds_are_about_as_loud_as_each_other() {
 
 /// Noise, metal, drums and chords have no single note.
 const NOT_ONE_NOTE: [&str; 3] = ["Chords", "Effects", "Drums"];
-const METAL: [&str; 6] = [
+const METAL: [&str; 7] = [
     "Handbells",
     "Big bell",
     "Tubular bells",
     "Gong",
     "Clanging metal",
+    "Clanging bell",
     "Metal wave",
 ];
 

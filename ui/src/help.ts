@@ -1,10 +1,52 @@
 /** One thing somebody can learn. A name in square brackets is what a button says. */
 export type Guide = {
   readonly title: string;
+  /** Under which heading it is in the list. */
+  readonly kind?: 'tip' | 'more';
   readonly steps: readonly string[];
   /** Set for something to read, which has nothing to press along with. */
   readonly isReading?: true;
 };
+
+/** Short things that are good to know. They are true on the computer and on the deck. */
+const TIPS: readonly Guide[] = [
+  {
+    title: 'Tips for beats',
+    kind: 'tip',
+    isReading: true,
+    steps: [
+      'Start small: a kick on 1, 5, 9 and 13, and a snare on 5 and 13. That is already a beat.',
+      'Press Play first, and then add steps. You hear every change in time with the beat.',
+      'Leave steps empty. A beat often gets better when you take something away.',
+      'One row can play a tune. Play a key, add it to a step, play another key, add it to the next.',
+      'A step plays one note for each row. For more at the same time, pick a chord sound or use another row.',
+      'Just try things. Undo takes the last change back.',
+    ],
+  },
+  {
+    title: 'Tips for finding a sound',
+    kind: 'tip',
+    isReading: true,
+    steps: [
+      'You can stay in the beat. The arrows beside the name of a sound go to the sound before and after it, and you hear each one.',
+      'Try a sound low and high on the keys. Many are quite different there.',
+      'Find a sound, in Sounds, looks for a word, like soft or bell.',
+      'Make a sound a favourite when you like it. Then it is easy to find again.',
+      'Turn one knob all the way to both ends, to hear what it does.',
+    ],
+  },
+  {
+    title: 'Tips for playing and recording',
+    kind: 'tip',
+    isReading: true,
+    steps: [
+      'Easier playing, in Settings, leaves out the notes that do not fit. Then you can press any key.',
+      'Record a little at a time. Every recording is a layer of its own, and can be turned off and on.',
+      'A slower speed makes recording easier. The notes follow when you make the song faster again.',
+      'Save often. Every save is a new song, so an older one is never lost.',
+    ],
+  },
+];
 
 /** For the window on a PC. A test presses along, so a name that no button has is an error. */
 export const GUIDES: readonly Guide[] = [
@@ -12,10 +54,10 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make your first song',
     steps: [
       'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
-      'Press [Beat]. Every sound has a row of 16 steps. In the first row, click the steps under 1 and 9.',
+      'Press [Beat]. Every sound has a row of 16 steps. In the row of pad 1, click the steps under 1 and 9.',
       'Press [Play]. The kick goes round and round.',
       'In the row of pad 3, click the steps under 5 and 13. Now there is a beat.',
-      'Press [Record] and play a few piano keys. What you play goes round too.',
+      'Press [Main], so that the keys play the piano. Press [Record] and play a few keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
       'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
     ],
@@ -79,11 +121,14 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
-      'Click a step to hear the sound there. It gets the colour of the sound. Click it again to take it away.',
-      'The pads are still your sounds. Hit [Pad 3] to hear it and to find its row.',
+      'Click a step to add the sound there. It gets the colour of the sound. Click it again to take it away.',
+      'The pads are still your sounds. Hit [Pad 3] to hear it and to go to its row.',
+      'Want another sound? The arrows beside the name try one after another. The lists under the screen have all of them.',
+      'Now play the piano keys. They play the sound of the row you are in. Found a note you like? Click a step to add it.',
+      'The piano has a row too, at the top. Show one sound makes one row large, and Show all sounds goes back.',
       'Press [Play]. The white line shows where the beat is. The name of a sound lights up when it plays.',
       'Two pads with the same sound have their note behind the name, like Cool chord C3 and Cool chord F3.',
-      'For a tune on the piano, press [Record] and play it.',
+      'Press [Main] when you are done. Then the keys play the piano again.',
     ],
   },
   {
@@ -173,17 +218,20 @@ export const GUIDES: readonly Guide[] = [
       'If you close the app without saving, the song is still there next time.',
     ],
   },
+  ...TIPS,
   {
     title: 'Use a MIDI keyboard',
+    kind: 'more',
     isReading: true,
     steps: [
       'Plug it in. Its name appears at the bottom of the window within a few seconds.',
-      'Its keys play the piano. Pads that send on MIDI channel 10 play the pads.',
+      'Its keys play the piano, or the row you are in while Beat is open. Pads that send on MIDI channel 10 play the pads.',
       'The harder you hit, the louder it sounds.',
     ],
   },
   {
     title: 'When something is wrong',
+    kind: 'more',
     isReading: true,
     steps: [
       'No sound at all: look at the bottom line of the screen. It says so if there is no sound card.',
@@ -211,6 +259,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Beat] and hit a pad. Its name is on the screen, with the 16 steps of its beat.',
       'Touch the steps where you want to hear it. Touch one again to take it away.',
+      'The arrows beside the name try other sounds. Knobs 1 to 3 pick the row, the group and the sound.',
+      'Play the piano keys: they play this sound now. Touch a step to add the last note you heard.',
       'Hit another pad and give it steps too. Dots show the steps where other sounds play.',
       'Press [Play]. The white line shows where the beat is, and the names of the sounds light up as they play.',
     ],
@@ -308,6 +358,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
+  ...TIPS,
 ];
 
 export type Piece = { readonly text: string; readonly isButton: boolean };

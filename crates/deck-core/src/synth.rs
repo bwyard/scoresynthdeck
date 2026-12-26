@@ -482,6 +482,11 @@ impl Synth {
         }
     }
 
+    /// The note a pad plays when it is hit.
+    pub(crate) fn note_of(&self, part: u8) -> Option<u8> {
+        self.parts.get(usize::from(part)).map(|part| part.note)
+    }
+
     pub fn set_parts(&mut self, parts: [Part; PARTS]) {
         self.parts = parts;
     }

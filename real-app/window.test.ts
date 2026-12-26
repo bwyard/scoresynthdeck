@@ -55,6 +55,13 @@ describe('the window on a computer', () => {
     await hear(app, () => app.press('Pad 3'));
     expect(await app.texts(STEPS_ON)).toHaveLength(2);
     await hearNothing(app);
+    // The keys play the row of that pad now, and a step gets the last key.
+    await hear(app, () => app.press('Note 60'));
+    await app.pressOnScreen('Step 2 of pad 3');
+    await expect.poll(() => app.texts(STEPS_ON)).toContain('C4');
+    await app.pressOnScreen('Step 2 of pad 3');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    await hearNothing(app);
     await app.pressOnScreen('Main');
     await expect.poll(() => app.text('[aria-label^="Pad 1,"]')).toContain('2 steps');
     await hearNothing(app);

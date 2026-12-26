@@ -3,11 +3,13 @@
 
   type Props = {
     keyboards: readonly string[];
+    /** What the keys do now. */
+    tip: string;
     onhelp: () => void;
     onlook: () => void;
     onlicences: () => void;
   };
-  const { keyboards, onhelp, onlook, onlicences }: Props = $props();
+  const { keyboards, tip, onhelp, onlook, onlicences }: Props = $props();
   const plugged = $derived(
     keyboards.length ? `Plugged in: ${keyboards.join(', ')}` : 'No MIDI keyboard plugged in',
   );
@@ -15,7 +17,7 @@
 
 <footer>
   <Button size="small" isOn onclick={onhelp}>Help</Button>
-  <span>To change a pad or the piano, play it first. Then pick a sound, or press Beat.</span>
+  <span>{tip}</span>
   <span>{plugged}</span>
   <Button size="small" onclick={onlicences}>Licences</Button>
   <Button size="small" onclick={onlook}>See the real deck</Button>

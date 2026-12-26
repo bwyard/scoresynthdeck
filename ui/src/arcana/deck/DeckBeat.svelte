@@ -1,13 +1,19 @@
 <script lang="ts">
   import { colourOf, partName } from '../../parts';
+  import { noteName } from '../../notes';
+  import Button from '../../sparks/Button.svelte';
   import { capital } from '../../paths';
   import type { Session } from '../../session.svelte';
   import SongSettings from '../../sigils/SongSettings.svelte';
   import Steps from '../../sigils/Steps.svelte';
   import Where from '../../glyphs/Where.svelte';
 
-  type Props = { session: Session };
-  const { session }: Props = $props();
+  type Props = {
+    session: Session;
+    /** Shows all sounds at once, where there is room for them. */
+    onall?: () => void;
+  };
+  const { session, onall }: Props = $props();
 
   const others = $derived(
     session.beatParts.filter(
@@ -21,14 +27,24 @@
   <Where
     message={session.message}
     path={['Beat', capital(partName(session.selected))]}
-    next="Hit a pad to pick its sound"
+    next="Hit a pad to go to its beat"
   />
-  <strong
-    style:color={colourOf(session.selected)}
-    class={{ playing: session.lights.isPlaying(session.selected) }}
-    >{session.padName(session.selected)}</strong
-  >
-  <p>Touch the steps where it plays</p>
+  <header>
+    <Button size="tight" aria-label="Sound before" onclick={session.commands.previousSound}
+      >◀</Button
+    >
+    <strong
+      style:color={colourOf(session.selected)}
+      class={{ playing: session.lights.isPlaying(session.selected) }}
+      >{session.padName(session.selected)}</strong
+    >
+    <Button size="tight" aria-label="Sound after" onclick={session.commands.nextSound}>▶</Button>
+    <p>
+      {session.stepNote === undefined
+        ? 'Touch a step to add it'
+        : `Touch a step to add ${noteName(session.stepNote)}`}
+    </p>
+  </header>
   <Steps {session} />
   <p class="others">
     {#if others.length}
@@ -42,28 +58,27 @@
       No other sound has a beat yet
     {/if}
   </p>
-  <footer><SongSettings tape={session.tape} /></footer>
+  <footer>
+    <SongSettings tape={session.tape} />
+    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
+  </footer>
 </div>
 
 <style>
   div {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 0.3rem 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
   }
-  div > :global(section),
-  .others,
-  footer {
-    grid-column: 1 / -1;
-  }
-  div > :global(section) {
-    align-self: stretch;
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
   }
   strong {
     padding: 0 0.4rem;
-    margin-left: -0.4rem;
     border-radius: 6px;
     font-size: 1.5rem;
     line-height: 1.2;

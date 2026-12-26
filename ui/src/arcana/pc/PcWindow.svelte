@@ -16,6 +16,12 @@
     view = 'panel';
   };
 
+  const tip = $derived(
+    session.side === 'beat'
+      ? `The keys play ${session.nameFor(session.selected) ?? 'this sound'} now. Click a step to add the last one you heard.`
+      : 'To change a pad or the piano, play it first. Then pick a sound, or press Beat.',
+  );
+
   const openHelp = () => {
     view = 'help';
   };
@@ -62,6 +68,7 @@
       {:else}
         <Footer
           keyboards={session.keyboards}
+          {tip}
           onhelp={openHelp}
           onlook={() => {
             view = 'realDeck';

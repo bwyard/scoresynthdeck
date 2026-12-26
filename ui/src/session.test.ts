@@ -107,11 +107,11 @@ describe('hearing what was chosen', () => {
     expect(session.nameFor(PIANO)).toBe('Kick');
   });
 
-  it('plays no pad that is picked for the beat while recording', async () => {
+  it('plays no row that is picked in the beat while recording', async () => {
     const { deck, session } = await begin();
     await session.show('beat');
     await session.commands.record();
-    deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
+    deck.tell('control', { kind: 'turn', knob: 0, by: 2 });
     expect(session.selected).toBe(2);
     expect(deck.play).not.toHaveBeenCalled();
   });
@@ -165,7 +165,6 @@ describe('the pages', () => {
     session.choose({ list: 'ready', at: 0 });
     await session.show('beat');
     await session.show('songs');
-    expect(session.selected).toBe(1);
     await session.open('song-1766000000');
     expect(session.side).toBe('pads');
     expect(session.nameFor(PIANO)).toBe('Classic synth');
@@ -274,36 +273,55 @@ describe('the tape', () => {
   });
 });
 
-describe('the pad for the beat', () => {
-  it('is picked with the first knob only, and stays between the ends', async () => {
+describe('the row of the beat', () => {
+  it('is picked with the first knob, and stays between the ends', async () => {
     const { deck, session } = await begin();
     await session.show('beat');
     const turn = (knob: number, by: number) => {
       deck.tell('control', { kind: 'turn', knob, by });
     };
     turn(0, -1);
-    turn(1, 3);
-    expect(session.selected).toBe(1);
+    expect(session.selected).toBe(PIANO);
     expect(deck.play).not.toHaveBeenCalled();
     turn(0, 99);
     expect(session.selected).toBe(16);
+    turn(0, -99);
+    expect(session.selected).toBe(PIANO);
+  });
+
+  it('leaves the knobs after it to the sounds', async () => {
+    const { session } = await begin();
+    session.hitPad('finger', 2);
+    await session.show('beat');
+    expect(session.dials.map(({ name, knob }) => [name, knob])).toEqual([
+      ['Row', 0],
+      ['Group', 1],
+      ['Sound', 2],
+      ['Volume', 4],
+    ]);
   });
 });
 
-describe('the pads while the beat opens and closes', () => {
-  it('keeps the piano in the list after its last step was taken away', async () => {
+describe('the keys while the beat is open', () => {
+  it('play the row that was just picked, and never the one before', async () => {
     const { deck, session } = await begin();
-    const { song } = session.tape;
-    const steps = song.steps.with(PIANO, song.steps[PIANO]?.with(0, 52) ?? []);
-    deck.tell('song', { ...song, steps });
+    session.hitPad('finger', 2);
     await session.show('beat');
-    session.turnTo(0, 0);
+    session.hitKey('key', 60);
+    session.hitRow('finger', 4);
+    session.hitKey('key', 62);
+    const order = [
+      ...deck.keysPlay.mock.invocationCallOrder,
+      ...deck.play.mock.invocationCallOrder,
+    ];
+    expect(deck.keysPlay.mock.calls).toEqual([[2], [4]]);
+    expect(deck.play).toHaveBeenLastCalledWith(expect.objectContaining({ part: PIANO, note: 62 }));
+    expect(Math.max(...order)).toBe(deck.play.mock.invocationCallOrder.at(-1));
+    expect([session.selected, session.stepNote]).toEqual([4, 62]);
+    session.commands.back();
+    session.hitKey('key', 64);
+    expect(deck.keysPlay).toHaveBeenLastCalledWith(PIANO);
     expect(session.selected).toBe(PIANO);
-    await session.toggleStep(0);
-    expect(session.dials[0]?.text).toBe('Piano');
-    deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
-    expect(session.selected).toBe(1);
-    expect(session.dials[0]?.choices.map(({ name }) => name)).not.toContain('Piano');
   });
 
   it('goes to the pad that is hit, and stays there while the piano plays', async () => {
