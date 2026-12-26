@@ -27,7 +27,7 @@ describe('the speaker and the microphone', () => {
     await user.selectOptions(list('Microphone to use'), 'Webcam');
     expect(deck.useMicrophone).toHaveBeenLastCalledWith('webcam');
     await user.click(button('Settings'));
-    expect(await screen.findByText('Headphones, Webcam')).toBeVisible();
+    expect(await screen.findByText('Chosen by you')).toBeVisible();
     await user.click(button('Speaker and microphone'));
     await user.selectOptions(list('Speaker to use'), 'Automatic');
     expect(deck.useSpeaker).toHaveBeenLastCalledWith(null);

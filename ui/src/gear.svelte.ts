@@ -46,10 +46,6 @@ export const createGear = ({ deck, say, before, after }: Around) => {
       say(`No microphone: ${String(problem)}`);
     });
   };
-  const nameOf = (devices: Gear['speakers'], chosen: string | null) =>
-    chosen === null
-      ? AUTOMATIC
-      : (devices.find(({ id }) => id === chosen)?.name ?? 'Not plugged in');
 
   return {
     get speakers() {
@@ -63,12 +59,6 @@ export const createGear = ({ deck, say, before, after }: Around) => {
     },
     get microphone() {
       return gear.microphone;
-    },
-    get speakerName() {
-      return nameOf(gear.speakers, gear.speaker);
-    },
-    get microphoneName() {
-      return nameOf(gear.microphones, gear.microphone);
     },
     get isTrying() {
       return isTrying;

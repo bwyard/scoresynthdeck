@@ -13,7 +13,7 @@
 
   /** What is chosen now, or what the page is for. */
   const now = $derived({
-    gear: isAutomatic ? 'Both automatic' : `${gear.speakerName}, ${gear.microphoneName}`,
+    gear: isAutomatic ? 'Both automatic' : 'Chosen by you',
     looks: `${looks.colour} on ${looks.ground}`,
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',

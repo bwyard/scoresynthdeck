@@ -68,8 +68,9 @@
   }
   section {
     display: grid;
-    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-    gap: 0.9rem;
+    /* So wide that a number and a long word fit on one line, also in the wider letters of Linux. */
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+    gap: 0.8rem;
     min-height: 0;
   }
   .pads {
@@ -79,7 +80,7 @@
     gap: 0.35rem;
   }
   .pads > :global(button) {
-    padding: 0 0.3rem;
+    padding: 0 0.1rem;
   }
   /* The colour of its row in the beat. */
   b {
