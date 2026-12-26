@@ -43,7 +43,7 @@ const TIPS: readonly Guide[] = [
       'Easier playing, in Settings, leaves out the notes that do not fit. Then you can press any key.',
       'Record a little at a time. Every recording is a layer of its own, and can be turned off and on.',
       'A slower speed makes recording easier. The notes follow when you make the song faster again.',
-      'Save often. Every save is a new song, so an older one is never lost.',
+      'Try things. A song you saved keeps every change by itself, and beginning another one never throws it away.',
     ],
   },
 ];
@@ -231,7 +231,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Undo and start again',
     steps: [
       '[Undo] takes back the last change to the song. Press it more often to go back further.',
-      '[New] empties the song. Changed your mind? Undo brings it back.',
+      '[New] begins another song. The old one stays in Songs.',
       'Undo does not change the speed back.',
     ],
   },
@@ -240,8 +240,9 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       '[Save] makes a sound file you can send to anyone. The loop is in it four times.',
       'You find it in the folder Music, Synth Deck.',
-      'Press [Songs] to see what you saved, with the newest first. Pick one to go on with it.',
-      'Opening a song replaces the one you are making. Save that one first.',
+      'Press [Songs] to see your songs, with the newest first. Pick one to go on with it.',
+      'A saved song keeps later changes by itself. The sound file does not, so press Save again for a new one.',
+      'Open another song or begin a new one when you like. The one you were making stays in Songs.',
       'If you close the app without saving, the song is still there next time.',
     ],
   },

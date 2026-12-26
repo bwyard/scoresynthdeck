@@ -159,6 +159,11 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     save: vi.fn(() => Promise.resolve('song-1766000000')),
     songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
     open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
+    begin: vi.fn<Deck['begin']>(() => {
+      const hasMusic = song.layers.length > 0 || song.steps.flat().some((note) => note !== null);
+      song = { ...song, steps: emptySteps(), layers: [], canUndo: false };
+      return Promise.resolve(hasMusic ? 'song-1766000000' : null);
+    }),
     follow: vi.fn((next: Listeners) => {
       listeners = next;
       return () => {

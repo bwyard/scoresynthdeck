@@ -1,4 +1,5 @@
 use deck_core::{Layer, Song, Take, render};
+use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::fs::File;
 use std::io::Write;
@@ -18,6 +19,8 @@ const WAV: hound::WavSpec = hound::WavSpec {
 const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
+/// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
+const FORMAT: u32 = 1;
 
 /// The song is saved by hand and by itself, maybe at the same moment.
 static WRITING_TAKES: Mutex<()> = Mutex::new(());
@@ -35,9 +38,35 @@ pub fn folder() -> Result<PathBuf> {
         .ok_or_else(|| "no home folder".into())
 }
 
-pub fn name_for_now() -> Result<String> {
-    let seconds = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    Ok(format!("song-{seconds}"))
+/// What stands in the file next to the song.
+#[derive(Deserialize, Serialize)]
+struct Head {
+    #[serde(default)]
+    format: u32,
+    /// The saved song that the one being made belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    saved_as: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Page<'a> {
+    #[serde(flatten)]
+    head: Head,
+    #[serde(flatten)]
+    song: &'a Song,
+}
+
+/// A name that no song has yet. It is the time in seconds, or the next one that is free.
+pub fn new_name(folder: &Path) -> Result<String> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    (now..u64::MAX)
+        .map(|seconds| format!("song-{seconds}"))
+        .find(|name| !notes_file(folder, name).exists())
+        .ok_or_else(|| "no name is free".into())
+}
+
+fn is_song(name: &str) -> bool {
+    name.starts_with("song-") && Path::new(name).file_name().is_some_and(|file| file == name)
 }
 
 fn notes_file(folder: &Path, name: &str) -> PathBuf {
@@ -49,10 +78,14 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 }
 
 /// Puts the notes beside the old ones first, so that a power cut or a full disk never leaves half a song.
-fn write_notes(folder: &Path, name: &str, song: &Song) -> Result<()> {
+fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
     let new = folder.join(format!("{name}.new"));
     let mut file = File::create(&new)?;
-    file.write_all(serde_json::to_string(song)?.as_bytes())?;
+    let head = Head {
+        format: FORMAT,
+        saved_as: saved_as.map(str::to_owned),
+    };
+    file.write_all(serde_json::to_string(&Page { head, song })?.as_bytes())?;
     file.sync_all()?;
     Ok(std::fs::rename(new, notes_file(folder, name))?)
 }
@@ -103,8 +136,13 @@ fn with_sound(folder: &Path, take: &Take) -> Take {
     }
 }
 
-fn read(folder: &Path, name: &str) -> Result<Song> {
-    let song: Song = serde_json::from_str(&std::fs::read_to_string(notes_file(folder, name))?)?;
+fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
+    let text = std::fs::read_to_string(notes_file(folder, name))?;
+    let Head { format, saved_as } = serde_json::from_str(&text)?;
+    if format > FORMAT {
+        return Err("it was made with a newer version of Synth Deck".into());
+    }
+    let song: Song = serde_json::from_str(&text)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
@@ -112,17 +150,19 @@ fn read(folder: &Path, name: &str) -> Result<Song> {
         take: layer.take.map(|take| with_sound(folder, &take)),
         ..layer
     });
-    Ok(Song {
+    let song = Song {
         layers: layers.collect(),
         ..song
-    })
+    };
+    Ok((song, saved_as.filter(|name| is_song(name))))
 }
 
-/// Keeps the song that is being made, for the next start.
-pub fn keep(folder: &Path, song: &Song) -> Result<()> {
+/// Keeps the song that is being made, for the next start, and also where it is saved.
+pub fn keep(folder: &Path, song: &Song, saved_as: Option<&str>) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     write_takes(folder, song)?;
-    write_notes(folder, CURRENT, song)
+    write_notes(folder, CURRENT, song, saved_as)?;
+    saved_as.map_or(Ok(()), |name| save(folder, name, song))
 }
 
 /// Moves a song that can't be read out of the way of the next one, so that it is not lost.
@@ -132,21 +172,27 @@ pub fn set_aside(folder: &Path) -> Result<()> {
     Ok(std::fs::rename(notes_file(folder, CURRENT), aside)?)
 }
 
-/// The song that was being made the last time.
-pub fn kept(folder: &Path) -> Result<Song> {
+/// The song that was being made the last time, and where it is saved.
+pub fn kept(folder: &Path) -> Result<(Song, Option<String>)> {
     read(folder, CURRENT)
 }
 
-/// Saves a song as sound and as notes.
-pub fn save(folder: &Path, name: &str, song: Song) -> Result<()> {
+/// Puts a song in the list of saved ones.
+pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
     std::fs::create_dir_all(folder)?;
-    write_takes(folder, &song)?;
-    write_notes(folder, name, &song)?;
-    let mut wav = hound::WavWriter::create(folder.join(format!("{name}.wav")), WAV)?;
+    write_takes(folder, song)?;
+    write_notes(folder, name, song, None)
+}
+
+/// Makes the sound file of a saved song. The one from before stays until the new one is whole.
+pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
+    let new = folder.join(format!("{name}.wav.new"));
+    let mut wav = hound::WavWriter::create(&new, WAV)?;
     render(&Arc::new(song), WAV.sample_rate, TIMES)
         .into_iter()
         .try_for_each(|x| wav.write_sample((x * LOUDEST) as i32))?;
-    Ok(wav.finalize()?)
+    wav.finalize()?;
+    Ok(std::fs::rename(new, folder.join(format!("{name}.wav")))?)
 }
 
 /// The names of the saved songs, newest first.
@@ -157,7 +203,7 @@ pub fn names(folder: &Path) -> Vec<String> {
         .filter_map(|file| {
             let name = file.ok()?.file_name().into_string().ok()?;
             let name = name.strip_suffix(".json")?;
-            name.starts_with("song-").then(|| name.to_owned())
+            is_song(name).then(|| name.to_owned())
         })
         .collect();
     names.sort_unstable_by(|a, b| b.cmp(a));
@@ -169,7 +215,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
     if !names(folder).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
-    read(folder, name)
+    Ok(read(folder, name)?.0)
 }
 
 #[cfg(test)]
@@ -191,8 +237,8 @@ mod tests {
     fn a_saved_song_is_listed_newest_first_and_opens_the_same() -> Result<()> {
         let place = tempfile::tempdir()?;
         let folder = place.path().join("not made yet");
-        save(&folder, "song-1", Song::default())?;
-        save(&folder, "song-2", beat())?;
+        save(&folder, "song-1", &Song::default())?;
+        save(&folder, "song-2", &beat())?;
         assert_eq!(names(&folder), ["song-2", "song-1"]);
         assert_eq!(open(&folder, "song-2")?, beat());
         Ok(())
@@ -201,7 +247,7 @@ mod tests {
     #[test]
     fn the_sound_file_has_four_loops_that_can_be_heard() -> Result<()> {
         let place = tempfile::tempdir()?;
-        save(place.path(), "song-1", beat())?;
+        save_sound(place.path(), "song-1", beat())?;
         let mut wav = hound::WavReader::open(place.path().join("song-1.wav"))?;
         assert_eq!(wav.spec(), WAV);
         let loop_seconds = 4.8;
@@ -250,9 +296,9 @@ mod tests {
         let place = tempfile::tempdir()?;
         let folder = place.path().join("not made yet");
         assert!(kept(&folder).is_err());
-        keep(&folder, &Song::default())?;
-        keep(&folder, &beat())?;
-        assert_eq!(kept(&folder)?, beat());
+        keep(&folder, &Song::default(), None)?;
+        keep(&folder, &beat(), None)?;
+        assert_eq!(kept(&folder)?.0, beat());
         assert_eq!(names(&folder), Vec::<String>::new());
         assert!(!folder.join("current.new").exists());
         Ok(())
@@ -283,10 +329,10 @@ mod tests {
     #[test]
     fn what_the_microphone_heard_is_saved_with_the_song() -> Result<()> {
         let place = tempfile::tempdir()?;
-        save(place.path(), "song-1", sung())?;
+        save(place.path(), "song-1", &sung())?;
         assert_eq!(heard(&open(place.path(), "song-1")?), [0.25, -0.5]);
-        keep(place.path(), &sung())?;
-        assert_eq!(heard(&kept(place.path())?), [0.25, -0.5]);
+        keep(place.path(), &sung(), None)?;
+        assert_eq!(heard(&kept(place.path())?.0), [0.25, -0.5]);
         assert_eq!(names(place.path()), ["song-1"]);
         Ok(())
     }
@@ -294,7 +340,7 @@ mod tests {
     #[test]
     fn a_song_opens_without_a_recording_that_is_gone() -> Result<()> {
         let place = tempfile::tempdir()?;
-        save(place.path(), "song-1", sung())?;
+        save(place.path(), "song-1", &sung())?;
         std::fs::write(place.path().join("microphone-5.wav"), "no sound")?;
         let song = open(place.path(), "song-1")?;
         assert_eq!((song.layers.len(), heard(&song)), (1, vec![]));
@@ -368,14 +414,14 @@ mod tests {
     fn a_song_that_can_not_be_written_leaves_the_old_one_whole() -> Result<()> {
         let place = tempfile::tempdir()?;
         let folder = place.path();
-        keep(folder, &beat())?;
-        save(folder, "song-1", beat())?;
+        keep(folder, &beat(), None)?;
+        save(folder, "song-1", &beat())?;
         for name in ["current.new", "song-1.new"] {
             std::fs::create_dir(folder.join(name))?;
         }
-        assert!(keep(folder, &sung()).is_err());
-        assert!(save(folder, "song-1", sung()).is_err());
-        assert_eq!(kept(folder)?, beat());
+        assert!(keep(folder, &sung(), None).is_err());
+        assert!(save(folder, "song-1", &sung()).is_err());
+        assert_eq!(kept(folder)?.0, beat());
         assert_eq!(open(folder, "song-1")?, beat());
         Ok(())
     }
@@ -385,8 +431,8 @@ mod tests {
         let place = tempfile::tempdir()?;
         let folder = place.path().join("a file");
         std::fs::write(&folder, "")?;
-        assert!(keep(&folder, &beat()).is_err());
-        assert!(save(&folder, "song-1", beat()).is_err());
+        assert!(keep(&folder, &beat(), None).is_err());
+        assert!(save(&folder, "song-1", &beat()).is_err());
         Ok(())
     }
 
@@ -395,8 +441,8 @@ mod tests {
         let place = tempfile::tempdir()?;
         let folder = place.path();
         std::fs::create_dir(folder.join("microphone-5.new"))?;
-        assert!(save(folder, "song-1", sung()).is_err());
-        assert!(keep(folder, &sung()).is_err());
+        assert!(save(folder, "song-1", &sung()).is_err());
+        assert!(keep(folder, &sung(), None).is_err());
         assert_eq!(names(folder), Vec::<String>::new());
         assert!(kept(folder).is_err());
         Ok(())
@@ -406,16 +452,16 @@ mod tests {
     fn a_recording_that_is_gone_from_memory_does_not_replace_its_file() -> Result<()> {
         let place = tempfile::tempdir()?;
         let folder = place.path();
-        save(folder, "song-1", sung())?;
+        save(folder, "song-1", &sung())?;
         let mut silent = sung();
         silent.layers[0].take = silent.layers[0].take.take().map(|take| Take {
             sound: vec![].into(),
             ..take
         });
-        keep(folder, &silent)?;
+        keep(folder, &silent, None)?;
         assert_eq!(heard(&open(folder, "song-1")?), [0.25, -0.5]);
         std::fs::remove_file(folder.join("microphone-5.wav"))?;
-        keep(folder, &silent)?;
+        keep(folder, &silent, None)?;
         assert!(!folder.join("microphone-5.wav").exists());
         Ok(())
     }
@@ -428,7 +474,7 @@ mod tests {
             sound: vec![0.5, f32::NAN].into(),
             ..take
         });
-        save(place.path(), "song-1", song)?;
+        save(place.path(), "song-1", &song)?;
         assert_eq!(heard(&open(place.path(), "song-1")?), Vec::<f32>::new());
         Ok(())
     }
@@ -445,7 +491,7 @@ mod tests {
     fn only_songs_in_the_folder_can_be_opened() -> Result<()> {
         let place = tempfile::tempdir()?;
         let folder = place.path().join("songs");
-        save(&folder, "song-1", beat())?;
+        save(&folder, "song-1", &beat())?;
         std::fs::copy(folder.join("song-1.json"), place.path().join("song-9.json"))?;
         assert!(open(&folder, "../song-9").is_err());
         assert!(open(&folder, "song-2").is_err());
@@ -481,7 +527,7 @@ mod tests {
             cutoff: 0.3,
             resonance: 0.4,
         });
-        save(place.path(), "song-1", song.clone())?;
+        save(place.path(), "song-1", &song)?;
         assert_eq!(open(place.path(), "song-1")?, song);
         Ok(())
     }
@@ -509,7 +555,7 @@ mod tests {
         };
         let mut song = beat();
         song.parts[1].movement = movement;
-        save(place.path(), "song-1", song.clone())?;
+        save(place.path(), "song-1", &song)?;
         assert_eq!(open(place.path(), "song-1")?, song);
         let part = |movement| {
             serde_json::Result::Ok(format!(
@@ -536,7 +582,7 @@ mod tests {
             room: 0.4,
         };
         let song = Song { effects, ..beat() };
-        save(place.path(), "song-1", song.clone())?;
+        save(place.path(), "song-1", &song)?;
         assert_eq!(open(place.path(), "song-1")?, song);
         let part = format!(",\"effects\":{}", serde_json::to_string(&effects)?);
         let old = serde_json::to_string(&song)?.replace(&part, "");
@@ -558,13 +604,68 @@ mod tests {
             pace: Pace::Three,
         };
         let song = beat().changed(Change::Easy { easy });
-        save(place.path(), "song-1", song.clone())?;
+        save(place.path(), "song-1", &song)?;
         assert_eq!(open(place.path(), "song-1")?, song);
         let part = format!(",\"easy\":{}", serde_json::to_string(&easy)?);
         let old = serde_json::to_string(&song)?.replace(&part, "");
         assert!(!old.contains("easy"));
         std::fs::write(place.path().join("song-2.json"), old)?;
         assert_eq!(open(place.path(), "song-2")?, beat());
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_from_a_newer_version_is_refused_and_left_whole() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let file = place.path().join("song-1.json");
+        save(place.path(), "song-1", &beat())?;
+        let text = std::fs::read_to_string(&file)?;
+        let newer = text.replace("\"format\":1", "\"format\":2");
+        assert_ne!(text, newer);
+        std::fs::write(&file, &newer)?;
+        let problem = open(place.path(), "song-1").err().map(|e| e.to_string());
+        assert!(problem.is_some_and(|text| text.contains("newer version")));
+        assert_eq!(std::fs::read_to_string(&file)?, newer);
+        Ok(())
+    }
+
+    #[test]
+    fn a_saved_song_that_is_being_made_keeps_its_changes_in_both_places() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        keep(place.path(), &beat(), Some("song-1"))?;
+        assert_eq!(kept(place.path())?, (beat(), Some("song-1".into())));
+        assert_eq!(open(place.path(), "song-1")?, beat());
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        for name in ["../song-1", "song-/../../x", "settings"] {
+            write_notes(place.path(), CURRENT, &beat(), Some(name))?;
+            assert_eq!(kept(place.path())?.1, None, "{name}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn two_songs_in_the_same_second_get_different_names() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        for _ in 0..3 {
+            save(place.path(), &new_name(place.path())?, &beat())?;
+        }
+        assert_eq!(names(place.path()).len(), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn a_sound_file_that_can_not_be_made_leaves_the_old_one() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        save_sound(place.path(), "song-1", beat())?;
+        let sound = std::fs::read(place.path().join("song-1.wav"))?;
+        std::fs::create_dir(place.path().join("song-1.wav.new"))?;
+        assert!(save_sound(place.path(), "song-1", Song::default()).is_err());
+        assert_eq!(std::fs::read(place.path().join("song-1.wav"))?, sound);
         Ok(())
     }
 

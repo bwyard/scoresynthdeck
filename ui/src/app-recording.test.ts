@@ -119,7 +119,7 @@ describe('songs', () => {
     deck.save.mockRejectedValue('there is nothing in the song yet');
     deck.open.mockRejectedValue('the file is damaged');
     await user.click(button('Save'));
-    expect(status()).toHaveTextContent('Not saved: there is nothing in the song yet');
+    expect(status()).toHaveTextContent('No sound file: there is nothing in the song yet');
     await user.click(button('Songs'));
     const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
@@ -127,12 +127,24 @@ describe('songs', () => {
     expect(screen.getByRole('heading', { name: 'Songs' })).toBeVisible();
   });
 
-  it('can be emptied, and undone', async () => {
-    const { user } = await open();
-    expect(button('Undo')).toBeDisabled();
+  it('make room for a new one, and say where the old one is', async () => {
+    const { deck, user } = await open();
     await user.click(button('New'));
-    expect(status()).toHaveTextContent('Undo brings the song back');
-    await user.click(button('Undo'));
-    expect(status()).toHaveTextContent('Undone');
+    expect(status()).toHaveTextContent('A new song');
+    expect(status()).not.toHaveTextContent('Songs');
+    deck.addLayer();
+    await user.click(button('New'));
+    expect(status()).toHaveTextContent('A new song. The other one is in Songs');
+    expect(document.querySelector('.screen [title="Turn this layer off"]')).toBeNull();
+    expect(button('Undo')).toBeDisabled();
+  });
+
+  it('stay when a new one can not begin', async () => {
+    const { deck, user } = await open();
+    deck.addLayer();
+    deck.begin.mockRejectedValue('the disk is full');
+    await user.click(button('New'));
+    expect(status()).toHaveTextContent('No new song: the disk is full');
+    expect(await screen.findByTitle('Turn this layer off')).toBeVisible();
   });
 });

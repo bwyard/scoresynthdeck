@@ -6,7 +6,7 @@ use crate::mic::{self, Catch, Microphone};
 use crate::midi;
 use crate::recorder::Recorder;
 use crate::shown::ShownSong;
-use deck_core::{BEAT, Event, Heard, Order, Song, Take};
+use deck_core::{BEAT, Change, Event, Heard, Order, Song, Take};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -53,14 +53,22 @@ struct Wanted {
     tell: Sender<Result<(), String>>,
 }
 
+/// The song as it was last written down.
+#[derive(Default)]
+struct Kept {
+    /// Nothing when it has to be written again.
+    song: Option<Song>,
+    /// Its name in the list of saved songs. From then on it saves itself.
+    name: Option<String>,
+}
+
 /// The sound, the keyboards and the song that is being made.
 #[derive(Clone)]
 pub struct App {
     pub wires: Arc<Wires>,
     keeper: Arc<Mutex<Keeper>>,
     keyboards: Arc<Mutex<Vec<String>>>,
-    /// The song as it was last written down by itself.
-    kept: Arc<Mutex<Option<Song>>>,
+    kept: Arc<Mutex<Kept>>,
     listening: Arc<Mutex<Option<Listening>>>,
     /// A microphone that is only tried, to see how loud it is.
     trying: Arc<Mutex<Option<Microphone>>>,
@@ -221,29 +229,61 @@ impl App {
     }
 
     fn bring_back(&self, folder: &Path) {
+        let mut kept = locked(&self.kept);
         match files::kept(folder) {
-            Ok(song) => {
+            Ok((song, name)) => {
                 self.step(Order::Open, |recorder| recorder.opened(song));
+                kept.name = name;
             }
             // It also fails when there is no song yet, and then there is nothing to move.
             Err(_) => {
                 let _ = files::set_aside(folder);
             }
         }
-        *locked(&self.kept) = Some(self.look(Recorder::to_save));
+        // The app may have stopped before the saved one was written too, so that is done again.
+        kept.song = kept.name.is_none().then(|| self.look(Recorder::to_save));
     }
 
     fn keep_in(&self, folder: &Path) {
-        let mut kept = locked(&self.kept);
-        let song = Some(self.look(Recorder::to_save));
         // When it can't be written now, the next time tries again.
-        if *kept != song
-            && song
-                .as_ref()
-                .is_some_and(|song| files::keep(folder, song).is_ok())
-        {
-            *kept = song;
+        let _ = self.write(&mut locked(&self.kept), folder);
+    }
+
+    fn write(&self, kept: &mut Kept, folder: &Path) -> Result<(), String> {
+        let song = self.look(Recorder::to_save);
+        if kept.song.as_ref() == Some(&song) {
+            return Ok(());
         }
+        files::keep(folder, &song, kept.name.as_deref()).map_err(|error| error.to_string())?;
+        kept.song = Some(song);
+        Ok(())
+    }
+
+    /// Puts the song that is being made in the list of saved ones, where it keeps itself from now on.
+    /// Gives its name, or nothing when there is no song yet.
+    fn put_away(&self, kept: &mut Kept, folder: &Path) -> Result<Option<String>, String> {
+        if kept.name.is_none() {
+            if self.look(|recorder| recorder.song().is_empty()) {
+                return Ok(None);
+            }
+            let name = files::new_name(folder).map_err(|error| error.to_string())?;
+            kept.name = Some(name);
+            kept.song = None;
+        }
+        self.write(kept, folder)?;
+        Ok(kept.name.clone())
+    }
+
+    /// Saves the song, and gives its name and the song for its sound file.
+    pub fn save_in(&self, folder: &Path) -> Result<(String, Song), String> {
+        let mut kept = locked(&self.kept);
+        let song = self.look(Recorder::to_save);
+        if song.is_empty() {
+            return Err("there is nothing in the song yet".into());
+        }
+        let name = self.put_away(&mut kept, folder)?;
+        name.map(|name| (name, song))
+            .ok_or_else(|| "there is nothing in the song yet".into())
     }
 
     pub fn keyboards(&self) -> Vec<String> {
@@ -318,8 +358,31 @@ impl App {
         });
     }
 
-    /// Goes on with another song. What the microphone was recording belonged to the old one.
-    pub fn open(&self, song: Song) {
+    /// Goes on with a saved song. The one that was being made is saved first, and stays when that fails.
+    pub fn open_in(&self, folder: &Path, name: &str) -> Result<(), String> {
+        let mut kept = locked(&self.kept);
+        self.put_away(&mut kept, folder)?;
+        let song = files::open(folder, name).map_err(|error| error.to_string())?;
+        self.go_on_with(song);
+        *kept = Kept {
+            song: None,
+            name: Some(name.to_owned()),
+        };
+        Ok(())
+    }
+
+    /// Begins another song with the same sounds and speed. The old one is saved first, and stays when
+    /// that fails. Gives the name of the old one, if there was anything in it.
+    pub fn begin_in(&self, folder: &Path) -> Result<Option<String>, String> {
+        let mut kept = locked(&self.kept);
+        let old = self.put_away(&mut kept, folder)?;
+        self.go_on_with(self.look(Recorder::to_save).changed(Change::Clear));
+        *kept = Kept::default();
+        Ok(old)
+    }
+
+    /// What the microphone was recording belonged to the old song.
+    fn go_on_with(&self, song: Song) {
         let mut listening = locked(&self.listening);
         *listening = None;
         self.step(Order::Open, |recorder| recorder.opened(song));
@@ -453,7 +516,6 @@ mod tests {
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
-    use deck_core::Change;
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::time::Instant;
@@ -538,7 +600,7 @@ mod tests {
             recorder.edited(Change::Bars { bars: 4 })
         });
         app.keep_in(place.path());
-        assert_eq!(files::kept(place.path()).unwrap().bars, 4);
+        assert_eq!(files::kept(place.path()).unwrap().0.bars, 4);
         let texts: Vec<String> = std::fs::read_dir(place.path())
             .unwrap()
             .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
@@ -560,7 +622,96 @@ mod tests {
         assert!(files::kept(&folder).is_err());
         std::fs::remove_file(&folder).unwrap();
         app.keep_in(&folder);
-        assert_eq!(files::kept(&folder).unwrap().bars, 4);
+        assert_eq!(files::kept(&folder).unwrap().0.bars, 4);
+    }
+
+    fn with_bars(app: &App, bars: u8) {
+        app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Bars { bars })
+        });
+    }
+
+    fn with_beat(app: &App) {
+        let (part, step, note) = (1, 0, Some(33));
+        app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Step { part, step, note })
+        });
+    }
+
+    #[test]
+    fn a_saved_song_keeps_later_changes_by_itself_also_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        with_beat(&app);
+        let (name, _) = app.save_in(place.path()).unwrap();
+        with_bars(&app, 4);
+        app.keep_in(place.path());
+        assert_eq!(files::open(place.path(), &name).unwrap().bars, 4);
+
+        let later = quiet();
+        later.bring_back(place.path());
+        with_bars(&later, 8);
+        later.keep_in(place.path());
+        assert_eq!(files::open(place.path(), &name).unwrap().bars, 8);
+        assert_eq!(later.save_in(place.path()).unwrap().0, name);
+        assert_eq!(files::names(place.path()), [name]);
+    }
+
+    #[test]
+    fn another_song_never_replaces_one_that_was_not_saved() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        with_beat(&app);
+        with_bars(&app, 4);
+        let first = app.begin_in(place.path()).unwrap().unwrap();
+        assert!(app.look(|recorder| recorder.song().is_empty() && !recorder.can_undo()));
+        with_beat(&app);
+        with_bars(&app, 8);
+        app.open_in(place.path(), &first).unwrap();
+        assert_eq!(app.look(|recorder| recorder.song().bars), 4);
+        let songs = files::names(place.path());
+        let bars = songs
+            .iter()
+            .map(|name| files::open(place.path(), name).unwrap().bars);
+        assert_eq!(bars.collect::<Vec<_>>(), [8, 4]);
+    }
+
+    #[test]
+    fn a_new_song_does_not_empty_the_saved_one_and_an_empty_one_is_not_kept() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        assert_eq!(app.begin_in(place.path()).unwrap(), None);
+        assert!(app.save_in(place.path()).is_err());
+        assert_eq!(files::names(place.path()), Vec::<String>::new());
+        with_beat(&app);
+        let (name, song) = app.save_in(place.path()).unwrap();
+        app.begin_in(place.path()).unwrap();
+        app.keep_in(place.path());
+        assert_eq!(files::open(place.path(), &name).unwrap(), song);
+        assert_eq!(files::names(place.path()), [name]);
+    }
+
+    #[test]
+    fn a_song_that_can_not_be_put_away_or_opened_leaves_everything_as_it_is() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = place.path().join("songs");
+        let app = quiet();
+        with_beat(&app);
+        let song = app.look(Recorder::to_save);
+        std::fs::write(&folder, "in the way").unwrap();
+        assert!(app.begin_in(&folder).is_err());
+        assert!(app.open_in(&folder, "song-1").is_err());
+        assert_eq!(app.look(Recorder::to_save), song);
+        std::fs::remove_file(&folder).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("song-1.json"), "{ half").unwrap();
+        assert!(app.open_in(&folder, "song-1").is_err());
+        assert_eq!(app.look(Recorder::to_save), song);
+        with_bars(&app, 8);
+        app.keep_in(&folder);
+        let text = std::fs::read_to_string(folder.join("song-1.json")).unwrap();
+        assert_eq!(text, "{ half");
+        assert_eq!(files::names(&folder).len(), 2);
     }
 
     /// An open microphone that hears this from now on, for one round.
@@ -623,7 +774,7 @@ mod tests {
         (0..8_000).for_each(|_| ear.sound.push(0.5).unwrap());
         assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
         app.close_microphone();
-        app.open(Song::default());
+        app.go_on_with(Song::default());
         assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
         assert!(app.look(|recorder| recorder.song().is_empty()));
     }

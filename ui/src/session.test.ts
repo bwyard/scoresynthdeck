@@ -176,6 +176,15 @@ describe('the pages', () => {
     expect(session.tape.saved).toEqual(['song-1766000000']);
   });
 
+  it('closes the microphone and stops for a new song', async () => {
+    const { deck, session } = await begin();
+    await session.commands.microphone();
+    await session.tape.begin();
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    expect([session.tape.listening, session.tape.playing]).toEqual([false, false]);
+    expect(session.tape.saved).toEqual(['song-1766000000']);
+  });
+
   it('goes slower, but not slower than the song can', async () => {
     const { deck, session } = await begin();
     await session.commands.slower();

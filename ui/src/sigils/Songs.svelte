@@ -16,7 +16,7 @@
     {#each session.tape.saved as name (name)}
       <Button onclick={() => session.open(name)}>{savedAt(name)}</Button>
     {:else}
-      <p>No saved songs yet. Save puts this one here.</p>
+      <p>No other songs yet. Save or New puts this one here.</p>
     {/each}
   </Scroll>
 </div>

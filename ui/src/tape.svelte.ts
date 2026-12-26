@@ -18,6 +18,10 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   let microphone = $state<Microphone>('closed');
   let saved = $state.raw<readonly string[]>([]);
 
+  const look = async () => {
+    saved = await deck.songs();
+  };
+
   const edit = async (change: Change) => {
     song = await deck.edit(change);
   };
@@ -154,20 +158,28 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       song = await deck.undo();
       say('Undone');
     },
-    clear: async () => {
-      await edit({ kind: 'clear' });
-      say('Empty. Undo brings the song back');
+    /** Begins another song. The old one is kept in the list. */
+    begin: async () => {
+      await stop();
+      const message = await deck.begin().then(
+        (old) => {
+          if (microphone === 'open') microphone = 'closed';
+          return old ? 'A new song. The other one is in Songs' : 'A new song';
+        },
+        (problem: unknown) => `No new song: ${String(problem)}`,
+      );
+      ({ song } = await deck.everything());
+      await look();
+      say(message);
     },
     save: async () => {
       const message = await deck.save().then(
         (name) => `Saved in Music, Synth Deck: ${name}.wav`,
-        (problem: unknown) => `Not saved: ${String(problem)}`,
+        (problem: unknown) => `No sound file: ${String(problem)}`,
       );
       say(message);
     },
-    look: async () => {
-      saved = await deck.songs();
-    },
+    look,
     /** Gives everything about the song that was opened, or nothing if it could not be. */
     open: async (name: string) => {
       await stop();

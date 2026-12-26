@@ -52,7 +52,7 @@ describe('the deck itself', () => {
     await app.pressOnScreen('Save this song');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     await app.pressOnScreen('New song');
-    await expect.poll(() => app.text(STATUS)).toContain('Undo brings the song back');
+    await expect.poll(() => app.text(STATUS)).toContain('The other one is in Songs');
     await showsEmptyBeat(app);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(SAVED));

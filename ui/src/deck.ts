@@ -86,6 +86,8 @@ export const deck = {
   save: () => invoke<string>('save'),
   songs: () => invoke<readonly string[]>('songs'),
   open: (name: string) => invoke<Everything>('open', { name }),
+  /** Begins another song, and gives the name of the old one if there was anything in it. */
+  begin: () => invoke<string | null>('begin'),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

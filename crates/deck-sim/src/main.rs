@@ -58,7 +58,8 @@ fn main() -> tauri::Result<()> {
             commands::microphone,
             commands::save,
             commands::songs,
-            commands::open
+            commands::open,
+            commands::begin
         ])
         .setup(move |app| {
             if is_device()

@@ -9,14 +9,14 @@
   const songsOpen = $derived(session.side === 'songs');
 </script>
 
-<Button title="Empties the song. Undo brings it back" note="empty song" onclick={tape.clear}
+<Button title="Begins another song. This one stays in Songs" note="empty song" onclick={tape.begin}
   >New</Button
 >
 <Button title="Makes a sound file of the song" note="sound file" onclick={session.commands.save}
   >Save</Button
 >
 <Button
-  title="Opens a song you saved"
+  title="Opens another song. This one stays in the list"
   note={songsOpen ? 'close' : 'open one'}
   isOn={songsOpen}
   aria-expanded={songsOpen}
