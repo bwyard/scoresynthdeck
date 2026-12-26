@@ -5,11 +5,22 @@
 | What | Where |
 |---|---|
 | The window, with a pretend deck | `ui/src/App.test.ts` |
+| Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld | `ui/src/device/device.test.ts` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
+
+`pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
+in `ui/vite.config.ts`. The mistakes axe finds today are listed in its test, so only new ones fail. It does
+not look at colours.
+
+`pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
+screen. It listens to what is played, saves and opens a song, and checks that all text fits. It uses a screen
+and a sound card that are not real, and never a microphone. It only runs on Linux, and needs
+`tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
+`pnpm vitest run --root real-app` is enough.
 
 The Rust tests also write the types in `ui/src/types`. Change those in the Rust code.
 
@@ -18,4 +29,4 @@ The Rust tests also write the types in `ui/src/types`. Change those in the Rust 
   see `firmware/panel/simulate`
 - `cargo run --release --example speed -p deck-core` measures how much time the sound takes
 
-Not tested: sound on Linux, a MIDI keyboard, a real Pi, Pico or screen.
+Not tested: a real sound card on Linux, a MIDI keyboard, a real Pi, Pico or screen.
