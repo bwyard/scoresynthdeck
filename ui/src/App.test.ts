@@ -89,14 +89,133 @@ describe('playing', () => {
 });
 
 describe('choosing a sound', () => {
-  it('shows the list, plays the choice and goes back to the pads', async () => {
+  it('shows the list, plays the choice and closes again', async () => {
     const { deck, user } = await open();
     await user.click(button('Sounds'));
     await user.click(button('Organ'));
     expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 1 });
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 60 }));
-    await user.click(button('Done'));
-    expect(screen.queryByText('Pick a sound for the piano')).not.toBeInTheDocument();
+    await user.click(button('Sounds'));
+    expect(screen.queryByText('Pick a sound, or hit another pad')).not.toBeInTheDocument();
+  });
+
+  /** The deck has real pads and buttons. They cannot go away or get another name. */
+  it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
+    const { user } = await open();
+    const list = () => screen.getByRole('main');
+    const buttons = () =>
+      within(list())
+        .getAllByRole('button')
+        .map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
+    const before = buttons();
+    expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
+    await user.click(button(name));
+    const after = buttons();
+    expect(before.filter((it) => !after.includes(it))).toEqual([]);
+  });
+
+  it('has ready-made sounds in groups, and calls the piano what it plays', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Keys'));
+    await user.click(button('Church organ'));
+    const knobs = [0.9, 0.5, 0.5, 0.5];
+    expect(deck.play).toHaveBeenCalledWith({ kind: 'ready', part: 0, sound: 1, knobs });
+    const all = await deck.everything();
+    deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5 }));
+    await waitFor(() => {
+      expect(button('Church organ')).toHaveAttribute('aria-pressed', 'true');
+    });
+    await user.click(button('Sounds'));
+    expect(screen.getByText('Church organ')).toBeVisible();
+    deck.play.mockClear();
+    await user.click(button('Next sound'));
+    expect(deck.play).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'ready', part: 0, sound: 3 }),
+    );
+  });
+
+  const where = () => screen.getByRole('heading', { level: 2 }).textContent.trim();
+
+  it('says which pad it is for, and where the sound comes from', async () => {
+    const { user } = await open();
+    await user.click(button('Pad 3, Kick'));
+    await user.click(button('Sounds'));
+    await user.click(button('Drums'));
+    await user.click(button('Big kick'));
+    expect(where()).toBe('Pad 3 › Drums › Big kick');
+    await user.click(button('Pad 5, Kick'));
+    expect(where()).toMatch(/^Pad 5 › /);
+  });
+
+  it('remembers where a sound came from when a knob is turned', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Keys'));
+    await user.click(button('Grand piano'));
+    const all = await deck.everything();
+    const part = { sound: 1, knobs: [0.3, 0.9, 0.5, 0.5], note: 60, volume: 0.5 };
+    deck.tell('parts', all.parts.with(0, part));
+    await waitFor(() => {
+      expect(where()).toBe('Piano › Keys › Grand piano, changed');
+    });
+    deck.play.mockClear();
+    await user.click(button('Next sound'));
+    expect(deck.play).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'ready', sound: 1, knobs: [0.9, 0.5, 0.5, 0.5] }),
+    );
+  });
+
+  it('keeps the name when a knob is turned that does nothing', async () => {
+    const { deck } = await open();
+    const all = await deck.everything();
+    const part = { sound: 1, knobs: [0.3, 0.5, 0.5, 0.9], note: 60, volume: 0.5 };
+    deck.tell('parts', all.parts.with(0, part));
+    expect(await screen.findByText('Grand piano')).toBeVisible();
+  });
+
+  it('goes through the synths after one of those was picked, also when pressed quickly', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Make your own'));
+    await user.click(button('Classic synth'));
+    deck.play.mockClear();
+    await user.click(button('Next sound'));
+    await user.click(button('Next sound'));
+    const picked = deck.play.mock.calls
+      .map(([event]) => event)
+      .filter(({ kind }) => kind === 'sound');
+    expect(picked.map((event) => 'sound' in event && event.sound)).toEqual([1, 2]);
+    expect(where()).toBe('Piano › Make your own › Rain');
+  });
+
+  it('opens the next group when Next goes there', async () => {
+    const { user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Keys'));
+    await user.click(button('Church organ'));
+    await user.click(button('Next sound'));
+    expect(button('Big kick')).toHaveAttribute('aria-pressed', 'true');
+    expect(where()).toBe('Piano › Drums › Big kick');
+  });
+
+  it('shows what comes before and after', async () => {
+    const { user } = await open();
+    await user.click(button('Sounds'));
+    await user.click(button('Keys'));
+    await user.click(button('Church organ'));
+    await user.click(button('Sounds'));
+    expect(screen.getByText('◀ Grand piano')).toBeVisible();
+    expect(screen.getByText('Big kick ▶')).toBeVisible();
+  });
+
+  it('begins in the group of the pad that was hit', async () => {
+    const { user } = await open();
+    await user.click(button('Pad 1, Kick'));
+    await user.click(button('Sounds'));
+    expect(button('Big kick')).toBeVisible();
+    await user.click(button('Make your own'));
+    expect(button('Rain')).toBeVisible();
   });
 
   it('plays nothing extra while recording', async () => {
@@ -293,7 +412,7 @@ describe('songs', () => {
     await user.click(button('Save'));
     expect(status()).toHaveTextContent('song-1766000000.wav');
     await user.click(button('Songs'));
-    const list = screen.getByRole('heading', { name: 'Open a song' }).parentElement;
+    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
     expect(deck.open).toHaveBeenCalledWith('song-1766000000');
     expect(status()).toHaveTextContent('Opened the song of');
@@ -306,10 +425,10 @@ describe('songs', () => {
     await user.click(button('Save'));
     expect(status()).toHaveTextContent('Not saved: there is nothing in the song yet');
     await user.click(button('Songs'));
-    const list = screen.getByRole('heading', { name: 'Open a song' }).parentElement;
+    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
     expect(status()).toHaveTextContent('Not opened: the file is damaged');
-    expect(screen.getByRole('heading', { name: 'Open a song' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Songs' })).toBeVisible();
   });
 
   it('can be emptied, and undone', async () => {
@@ -336,7 +455,7 @@ describe('the deck itself', () => {
     deck.tell('control', { kind: 'press', button: 'play' });
     expect(deck.run).toHaveBeenCalledWith(false);
     deck.tell('control', { kind: 'press', button: 'sounds' });
-    expect(await screen.findByText('Pick a sound for the piano')).toBeVisible();
+    expect(await screen.findByText('Pick a sound, or hit another pad')).toBeVisible();
     deck.tell('control', { kind: 'press', button: 'something new' });
   });
 });
@@ -392,7 +511,7 @@ describe('the picture of the real deck', () => {
     await pressNamed('Undo');
     expect(deck.undo).toHaveBeenCalled();
     await user.click(screen.getAllByRole('button', { name: 'Sounds' }).at(-1) ?? document.body);
-    expect(screen.getByText('Pick a sound for the piano')).toBeVisible();
+    expect(screen.getByText('Pick a sound, or hit another pad')).toBeVisible();
   });
 
   it('shows no second set of knobs, and says what the real ones do', async () => {
@@ -527,7 +646,7 @@ describe('help', () => {
   it('tells about every sound and every computer key', async () => {
     const { user } = await open();
     await user.keyboard('[F1]');
-    await user.click(button('The 24 sounds'));
+    await user.click(button('The 24 synths'));
     expect(screen.getByText(/About Rain/)).toBeVisible();
     await user.click(button('Keys on your keyboard'));
     expect(screen.getByText('F1')).toBeVisible();

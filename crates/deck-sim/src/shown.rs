@@ -1,7 +1,7 @@
 //! What the window gets to see.
 
 use crate::recorder::Recorder;
-use deck_core::{Choice, Dial, Layer, PARTS, Part, SOUNDS, STEPS};
+use deck_core::{Choice, Dial, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, name_of};
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -53,9 +53,27 @@ pub struct ShownSound {
 }
 
 #[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Preset")]
+struct ShownPreset {
+    name: &'static str,
+    sound: u8,
+    #[ts(type = "number[]")]
+    knobs: [f32; KNOBS],
+}
+
+/// Ready-made sounds that belong together.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Group")]
+pub struct ShownGroup {
+    name: &'static str,
+    presets: Vec<ShownPreset>,
+}
+
+#[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct Everything {
     pub sounds: Vec<ShownSound>,
+    pub groups: Vec<ShownGroup>,
     #[ts(as = "Vec<Part>")]
     pub parts: [Part; PARTS],
     pub song: ShownSong,
@@ -91,8 +109,7 @@ impl From<&Layer> for ShownLayer {
             sounds: layer
                 .notes
                 .iter()
-                .filter_map(|note| SOUNDS.get(usize::from(note.voice.sound)))
-                .map(|sound| sound.name)
+                .map(|note| name_of(&note.voice))
                 .chain(layer.take.iter().map(|_| MICROPHONE))
                 .collect(),
         }
@@ -110,6 +127,21 @@ impl From<&Recorder> for ShownSong {
             can_undo: recorder.can_undo(),
         }
     }
+}
+
+pub fn groups() -> Vec<ShownGroup> {
+    let shown = |preset: &Preset| ShownPreset {
+        name: preset.name,
+        sound: preset.sound,
+        knobs: preset.knobs,
+    };
+    GROUPS
+        .iter()
+        .map(|group| ShownGroup {
+            name: group.name,
+            presets: group.presets.iter().map(shown).collect(),
+        })
+        .collect()
 }
 
 pub fn sounds() -> Vec<ShownSound> {

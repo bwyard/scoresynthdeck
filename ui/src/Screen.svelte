@@ -1,12 +1,14 @@
 <script lang="ts">
   import NotesPlayed from './NotesPlayed.svelte';
   import { placeText } from './song';
-  import { partName } from './parts';
+  import { soundPath } from './paths';
   import type { Session } from './session.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tape, wave } = $derived(session);
+
+  const path = $derived(soundPath(session));
 
   const MIDDLE = 20;
   const points = $derived(
@@ -18,12 +20,15 @@
 
 <div class="screen">
   <div class="line">
-    <span>{partName(session.selected).toUpperCase()}</span>
+    <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
     <span class={{ hot: recording }}>{recording}{place}</span>
   </div>
   <div class="names">
-    <strong>{session.sound?.name ?? '...'}</strong>
+    <strong>{session.nameFor(session.selected) ?? '...'}</strong>
     <NotesPlayed lights={session.lights} />
+  </div>
+  <div class="beside">
+    <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
   </div>
   <div class="wave">
     <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"
@@ -51,7 +56,7 @@
 <style>
   .screen {
     display: grid;
-    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-rows: auto auto auto 1fr auto auto;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
     min-height: 0;
@@ -66,6 +71,13 @@
     display: flex;
     justify-content: space-between;
     white-space: pre;
+  }
+  /* Where Previous and Next go. */
+  .beside {
+    display: flex;
+    gap: 1.5rem;
+    font-size: 0.75rem;
+    opacity: 0.65;
   }
   .names {
     display: flex;

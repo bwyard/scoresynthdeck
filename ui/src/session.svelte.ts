@@ -1,12 +1,14 @@
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
 import { createFingers } from './fingers';
+import { further, groupAt, isExactly, nameAt, type Place, placeOf, presetAt } from './ready';
+import type { Group } from './types/Group';
 import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createLights } from './lights.svelte';
 import { inRange, movedBy } from './notes';
-import { PIANO, setKnob, soundFurther, turned } from './parts';
+import { PIANO, setKnob, turned } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
@@ -29,6 +31,7 @@ export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
   let sounds = $state.raw<readonly Sound[]>([]);
+  let groups = $state.raw<readonly Group[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
   let device = $state(false);
   let selected = $state(PIANO);
@@ -44,6 +47,26 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const part = $derived(parts[selected]);
   const sound = $derived(part && sounds[part.sound]);
+  const shelf = $derived({ groups, sounds });
+  /** What was picked for each part. Turning a knob does not change where it came from. */
+  let picked = $state.raw<Readonly<Record<number, Place>>>({});
+  const placeFor = (at: number): Place | undefined => {
+    const settings = parts[at];
+    return picked[at] ?? (settings && placeOf(shelf, settings));
+  };
+  /** Whether a part still sounds exactly like the ready-made sound it came from. */
+  const isAsMade = (at: number) => {
+    const settings = parts[at];
+    const place = placeFor(at);
+    const preset = place && presetAt(shelf, place);
+    return Boolean(settings && preset && isExactly(shelf, settings, preset));
+  };
+  const nameFor = (at: number) => {
+    const place = placeFor(at);
+    const isKnown = picked[at] !== undefined || isAsMade(at);
+    return place && isKnown ? nameAt(shelf, place) : sounds[parts[at]?.sound ?? -1]?.name;
+  };
+  const place = $derived(placeFor(selected));
 
   const say = (next: string) => {
     message = next;
@@ -71,13 +94,23 @@ export const createSession = (deck: Deck, store: Store) => {
     }, PREVIEW);
   };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
-  const choose = (next: number) => {
+  const choose = (next: Place) => {
     fingers.letGo('preview');
-    deck.play({ kind: 'sound', part: selected, sound: next });
+    const preset = presetAt(shelf, next);
+    picked = { ...picked, [selected]: next };
+    // The deck says the same a moment later. Until then the screen would call it changed.
+    if (part && preset)
+      parts = parts.with(selected, { ...part, sound: preset.sound, knobs: preset.knobs });
+    deck.play(
+      preset
+        ? { kind: 'ready', part: selected, sound: preset.sound, knobs: preset.knobs }
+        : { kind: 'sound', part: selected, sound: next.at },
+    );
     if (!tape.recording) preview();
   };
+  /** Goes on in the list the sound came from. */
   const pick = (by: number) => {
-    if (part) choose(soundFurther(part.sound, by, sounds.length));
+    if (place) choose(further(shelf, place, by));
   };
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
@@ -96,7 +129,8 @@ export const createSession = (deck: Deck, store: Store) => {
     await tape.look();
   };
   const take = (all: Everything) => {
-    ({ sounds, parts, device } = all);
+    ({ sounds, groups, parts, device } = all);
+    picked = {};
     tape.show(all.song);
   };
 
@@ -176,6 +210,26 @@ export const createSession = (deck: Deck, store: Store) => {
     pressButton,
     get sounds() {
       return sounds;
+    },
+    get groups() {
+      return groups;
+    },
+    /** Where the sound of the chosen part came from. */
+    get place() {
+      return place;
+    },
+    /** The group of that sound. */
+    get home() {
+      return place ? groupAt(shelf, place) : 0;
+    },
+    /** Whether a knob was turned since a ready-made sound was picked. */
+    get isChanged() {
+      return Boolean(picked[selected] && place?.list === 'ready' && !isAsMade(selected));
+    },
+    nameFor,
+    /** The names of the sounds that Previous and Next go to. */
+    get beside() {
+      return place && [-1, 1].map((by) => nameAt(shelf, further(shelf, place, by)));
     },
     get parts() {
       return parts;

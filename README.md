@@ -1,7 +1,7 @@
 # Synth deck
 
 A handheld for playing with sounds and making music. Today it is an app for Windows and Linux. The handheld
-itself is [a plan](docs/hardware.md).
+itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/roadmap.md).
 
 ## Run it
 - `pnpm install`, then `pnpm start`, or `pnpm tauri build --no-bundle` for the app

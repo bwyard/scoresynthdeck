@@ -1,6 +1,6 @@
 use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
-use prime_signal::low_pass;
+use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -17,6 +17,8 @@ const FIRST_VOLUME: f32 = 0.5;
 const VOICES: usize = 12;
 /// How quickly a volume follows its knob. A jump would crackle.
 const VOLUME_SECONDS: f32 = 0.01;
+/// Takes away what is below about 20 Hz. Nobody hears it, and it makes the rest distort.
+const RUMBLE_SECONDS: f32 = 0.008;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
 const QUIET_SECONDS: f32 = 0.05;
@@ -41,11 +43,35 @@ pub struct Part {
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export, rename = "DeckEvent"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Event {
-    NoteOn { part: u8, note: u8, velocity: f32 },
-    NoteOff { part: u8, note: u8 },
-    Sound { part: u8, sound: u8 },
-    Knob { part: u8, knob: u8, value: f32 },
-    Volume { part: u8, value: f32 },
+    NoteOn {
+        part: u8,
+        note: u8,
+        velocity: f32,
+    },
+    NoteOff {
+        part: u8,
+        note: u8,
+    },
+    Sound {
+        part: u8,
+        sound: u8,
+    },
+    /// A sound and all its knobs at once, so that nobody hears it half chosen.
+    Ready {
+        part: u8,
+        sound: u8,
+        #[cfg_attr(feature = "types", ts(type = "number[]"))]
+        knobs: [f32; KNOBS],
+    },
+    Knob {
+        part: u8,
+        knob: u8,
+        value: f32,
+    },
+    Volume {
+        part: u8,
+        value: f32,
+    },
     AllOff,
 }
 
@@ -66,7 +92,7 @@ impl Event {
     pub fn is_setting(self) -> bool {
         matches!(
             self,
-            Self::Sound { .. } | Self::Knob { .. } | Self::Volume { .. }
+            Self::Sound { .. } | Self::Ready { .. } | Self::Knob { .. } | Self::Volume { .. }
         )
     }
 }
@@ -113,6 +139,15 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
             ) {
                 part.sound = sound;
                 part.knobs = picked.knobs;
+            }
+        }
+        Event::Ready { part, sound, knobs } => {
+            if let Some(part) = parts.get_mut(usize::from(part))
+                && usize::from(sound) < SOUNDS.len()
+                && knobs.iter().all(|x| x.is_finite())
+            {
+                part.sound = sound;
+                part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
             }
         }
         Event::Knob { part, knob, value } => {
@@ -170,6 +205,8 @@ struct Slot {
     quiet: u32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
+    /// What is too low to hear.
+    rumble: f32,
 }
 
 impl Slot {
@@ -188,6 +225,7 @@ impl Slot {
             age: 0,
             quiet: 0,
             volume: None,
+            rumble: 0.0,
         }
     }
 
@@ -219,12 +257,22 @@ impl Slot {
             &mut out,
             &mut aux,
         );
+        let out = out.map(|x| self.heard(x, pace));
         self.listen(&out, sound, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
-        let volume = now / FIRST_VOLUME;
-        out.map(|x| if x.is_finite() { x * volume } else { 0.0 })
+        let volume = sound.level() * now / FIRST_VOLUME;
+        out.map(|x| x * volume)
+    }
+
+    /// The part of a sample that can be heard.
+    fn heard(&mut self, x: f32, pace: Pace) -> f32 {
+        let x = if x.is_finite() { x } else { 0.0 };
+        let sample_seconds = pace.block_seconds / BLOCK as f32;
+        let (heard, rumble) = high_pass(self.rumble, x, RUMBLE_SECONDS, sample_seconds);
+        self.rumble = rumble;
+        heard
     }
 
     fn count_down(&mut self) {
@@ -333,7 +381,10 @@ impl Synth {
                 self.release(|slot| slot.plays(part, note));
             }
             Event::AllOff => self.release(|_| true),
-            Event::Sound { .. } | Event::Knob { .. } | Event::Volume { .. } => {}
+            Event::Sound { .. }
+            | Event::Ready { .. }
+            | Event::Knob { .. }
+            | Event::Volume { .. } => {}
         }
     }
 

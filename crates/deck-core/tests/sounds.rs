@@ -5,7 +5,7 @@
     clippy::cast_precision_loss
 )]
 
-use deck_core::{BLOCK, Event, KEYS, SOUNDS, Sound, Synth, first_parts};
+use deck_core::{BLOCK, Event, GROUPS, KEYS, Part, SOUNDS, Sound, Synth, first_parts, name_of};
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
@@ -251,4 +251,111 @@ fn a_key_sounds_the_same_every_time() {
         heard.iter().all(|one| (one / heard[0] - 1.0).abs() < 0.1),
         "{heard:?}"
     );
+}
+
+#[test]
+fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
+    let mut bad = vec![];
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let sound = play(preset.sound, 60, &dials);
+        let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
+        // The deck softens short peaks above 1.
+        if !(0.03..2.5).contains(&loudest) {
+            bad.push(format!("{} {loudest}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Noise, metal, drums and chords have no single note.
+const NOT_ONE_NOTE: [&str; 3] = ["Chords", "Effects", "Drums"];
+const METAL: [&str; 6] = [
+    "Bells",
+    "Big bell",
+    "Tubular bells",
+    "Gong",
+    "Clanging metal",
+    "Metal wave",
+];
+
+#[test]
+fn a_ready_made_sound_is_in_tune() {
+    let mut bad = vec![];
+    for preset in GROUPS
+        .iter()
+        .filter(|group| !NOT_ONE_NOTE.contains(&group.name))
+        .flat_map(|group| group.presets)
+        .filter(|preset| !METAL.contains(&preset.name))
+    {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let played = play(preset.sound, 60, &dials);
+        let hz = 440.0 * (-9.0_f32 / 12.0).exp2();
+        let best = [1.0, 2.0, 4.0]
+            .map(|down| repeats(&played[SECOND / 10..], hz / down))
+            .into_iter()
+            .fold(0.0, f32::max);
+        if best < 0.8 {
+            bad.push(format!("{} {best:.2}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Only what somebody can hear may use up the loudness.
+#[test]
+fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
+    let mut bad = vec![];
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let dials: Vec<_> = (0..).zip(preset.knobs).collect();
+        let played = play(preset.sound, 60, &dials);
+        let slow: Vec<f32> = played[..2 * SECOND]
+            .chunks(SECOND / 10)
+            .map(|part| part.iter().sum::<f32>() / part.len() as f32)
+            .collect();
+        let share = power(&slow) / power(&played[..2 * SECOND]);
+        if share > 0.03 {
+            bad.push(format!("{} {share:.3}", preset.name));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
+    let mut names = std::collections::BTreeSet::new();
+    let [first, ..] = first_parts();
+    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+        let part = Part {
+            sound: preset.sound,
+            knobs: preset.knobs,
+            ..first
+        };
+        assert_eq!(name_of(&part), preset.name);
+        assert!(names.insert(preset.name), "{} is there twice", preset.name);
+        let mut turned = part;
+        turned.knobs[1] = (turned.knobs[1] - 0.5).abs() / 2.0 + 0.11;
+        assert_eq!(name_of(&turned), SOUNDS[usize::from(preset.sound)].name);
+    }
+    assert_eq!(name_of(&first), "Grand piano");
+}
+
+#[test]
+fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
+    let before = first_parts();
+    let ready = |sound, knob| {
+        let knobs = [knob; 4];
+        deck_core::changed(
+            before,
+            Event::Ready {
+                part: 3,
+                sound,
+                knobs,
+            },
+        )
+    };
+    let after = ready(2, 2.0);
+    assert_eq!((after[3].sound, after[3].knobs), (2, [1.0; 4]));
+    assert_eq!(ready(99, 0.5), before);
+    assert_eq!(ready(2, f32::NAN), before);
 }
