@@ -60,13 +60,10 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
+    grid-template-columns: 7em minmax(0, 1fr);
     align-items: center;
     gap: 0.6rem;
-  }
-  /* Room for letters that are taller than their line. */
-  .row > span {
-    padding-block: 0.2rem;
   }
   .choices {
     display: flex;
