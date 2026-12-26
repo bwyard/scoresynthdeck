@@ -158,7 +158,7 @@ describe('the theremin in a song', () => {
   it('keeps the lines in a saved song', async () => {
     await app.press('Save');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
-    await app.pressOnScreen('Clear');
+    await app.press('New');
     await expect.poll(() => app.texts(LINES)).toHaveLength(0);
     await app.press('Songs');
     await expect.poll(() => app.texts(SAVED)).toHaveLength(1);
