@@ -2,7 +2,7 @@
 
 use crate::audio::Moment;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::Take;
 use std::error::Error;
@@ -27,7 +27,7 @@ pub struct Ear {
     pub sound: ArrayQueue<f32>,
     /// When the first sample was in the air.
     pub began: OnceLock<Instant>,
-    /// The microphone was unplugged.
+    /// The microphone stopped, because it was unplugged for example.
     pub lost: AtomicBool,
 }
 
@@ -124,9 +124,19 @@ where
         },
         move |error| {
             eprintln!("microphone: {error}");
-            loses.lost.store(true, Ordering::Relaxed);
+            if is_the_end(error.kind()) {
+                loses.lost.store(true, Ordering::Relaxed);
+            }
         },
         None,
+    )
+}
+
+/// Whether nothing comes from the microphone any more. After a hiccup it goes on.
+fn is_the_end(kind: ErrorKind) -> bool {
+    !matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
     )
 }
 
@@ -174,6 +184,15 @@ impl Catch {
     pub fn hear(&mut self, began: Option<Instant>, sound: impl IntoIterator<Item = f32>) {
         self.began = self.began.or(began);
         self.sound.extend(sound);
+    }
+
+    /// Waits for the next round when the loop got another length.
+    pub fn fit(&mut self, ticks: i64) {
+        let ticks = ticks.max(1);
+        if self.ticks != ticks {
+            self.ticks = ticks;
+            self.round = None;
+        }
     }
 
     /// Follows the loop. The round is the first one that begins from now on.
@@ -309,6 +328,31 @@ mod tests {
         see(0, 0, PER_TICK);
         see(1_000, 1_000, PER_TICK * 2.0);
         assert_eq!(catch.samples(), Some((0, 3_000)));
+    }
+
+    #[test]
+    fn a_loop_of_another_length_begins_a_new_round() {
+        let start = Instant::now();
+        let mut catch = knock(start, 4_500, 8_000);
+        let seen = |tick: i64| Moment {
+            heard: after(start, tick as u64),
+            tick,
+        };
+        catch.follow(seen(0), PER_TICK);
+        catch.follow(seen(1_000), PER_TICK);
+        catch.fit(LOOP * 2);
+        catch.follow(seen(1_100), PER_TICK);
+        assert_eq!(catch.samples(), Some((4_000, 8_000)));
+        let take = catch.take(1).unwrap();
+        assert_eq!((take.ticks, loudest_at(&take)), (LOOP * 2, Some(500)));
+    }
+
+    #[test]
+    fn a_hiccup_does_not_end_the_recording_but_unplugging_does() {
+        assert!(!is_the_end(ErrorKind::Xrun));
+        assert!(!is_the_end(ErrorKind::DeviceChanged));
+        assert!(is_the_end(ErrorKind::DeviceNotAvailable));
+        assert!(is_the_end(ErrorKind::StreamInvalidated));
     }
 
     #[test]

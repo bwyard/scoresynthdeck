@@ -198,8 +198,10 @@ const nameOf = (element: Element) => {
 };
 
 /** Finds what a guide points at. `Pad 1` is also found as `Pad 1, Kick`. */
-export const findButton = (page: ParentNode, name: string) =>
-  [...page.querySelectorAll<HTMLElement>('button, select, input')].find((element) => {
-    const own = nameOf(element);
-    return own === name || own.startsWith(`${name},`);
-  });
+export const findButton = (page: ParentNode, name: string) => {
+  const all = [...page.querySelectorAll<HTMLElement>('button, select, input')];
+  return (
+    all.find((element) => nameOf(element) === name) ??
+    all.find((element) => nameOf(element).startsWith(`${name},`))
+  );
+};

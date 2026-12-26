@@ -12,10 +12,12 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{park, sleep, spawn};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
+/// The song plays while the microphone records. When it is quiet for so long, it won't play any more.
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
 /// Every how many of those the picture of the sound is sent.
 const DRAW_EVERY: u32 = 6;
 
@@ -33,6 +35,8 @@ struct Listening {
     catch: Catch,
     /// Somebody ended it early.
     ending: bool,
+    /// When the song was last heard to play.
+    playing: Instant,
 }
 
 /// How a round from the microphone ended.
@@ -163,6 +167,9 @@ impl App {
 
     /// Records the next round of the loop.
     pub fn open_microphone(&self) -> Result<(), String> {
+        if self.problem.is_some() {
+            return Err("the deck has no sound to sing along with".into());
+        }
         let microphone = mic::open()?;
         self.listen_to(microphone);
         Ok(())
@@ -177,7 +184,15 @@ impl App {
             microphone,
             catch,
             ending: false,
+            playing: Instant::now(),
         });
+    }
+
+    /// Goes on with another song. What the microphone was recording belonged to the old one.
+    pub fn open(&self, song: Song) {
+        let mut listening = locked(&self.listening);
+        *listening = None;
+        self.step(Order::Open, |recorder| recorder.opened(song));
     }
 
     /// Ends the round early, with what was heard until now.
@@ -188,22 +203,28 @@ impl App {
     }
 
     /// Follows the microphone, and gives what it recorded when the round is over.
-    fn listen(&self) -> Option<Caught> {
-        let mut place = locked(&self.listening);
+    fn listen(&self, place: &mut Option<Listening>) -> Option<Caught> {
         let Listening {
             microphone,
             catch,
             ending,
+            playing,
         } = place.as_mut()?;
         let ear = &microphone.ear;
-        let tempo = self.look(|recorder| recorder.song().tempo);
+        let (tempo, ticks) = self.look(|recorder| {
+            let song = recorder.song();
+            (song.tempo, song.length())
+        });
+        catch.fit(ticks);
         let seconds_per_tick = 60.0 / (f64::from(tempo) * BEAT as f64);
         while let Some(seen) = self.wires.moments.pop() {
             catch.follow(seen, seconds_per_tick);
+            *playing = Instant::now();
         }
         let sound: Vec<f32> = std::iter::from_fn(|| ear.sound.pop()).collect();
         catch.hear(ear.began.get().copied(), sound);
-        if !*ending && !ear.lost.load(Ordering::Relaxed) && !catch.is_done() {
+        let is_cut_off = ear.lost.load(Ordering::Relaxed) || playing.elapsed() > LONGEST_WAIT;
+        if !*ending && !is_cut_off && !catch.is_done() {
             return None;
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -213,9 +234,10 @@ impl App {
         Some(caught)
     }
 
-    /// Passes on everything that happened since the last time.
-    fn pass_on(&self, window: &impl Window) {
-        match self.listen() {
+    /// Adds a finished round to the song. No other song can be opened in between.
+    fn catch_round(&self, window: &impl Window) {
+        let mut listening = locked(&self.listening);
+        match self.listen(&mut listening) {
             Some(Caught::Sound(take)) => {
                 let song = self.step(Order::Song, |recorder| recorder.with_take(take));
                 window.tell("song", song);
@@ -224,6 +246,11 @@ impl App {
             Some(Caught::Silence) => window.tell("microphone", false),
             None => {}
         }
+    }
+
+    /// Passes on everything that happened since the last time.
+    fn pass_on(&self, window: &impl Window) {
+        self.catch_round(window);
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
@@ -403,6 +430,44 @@ mod tests {
         app.listen_to(Microphone::pretend(Arc::clone(&ear)));
         ear.lost.store(true, Ordering::Relaxed);
         assert_eq!(names(&told(&app, [])), ["microphone"]);
+    }
+
+    #[test]
+    fn a_round_never_ends_up_in_a_song_that_was_opened_meanwhile() {
+        let app = quiet();
+        let ear = Arc::new(Ear::new(8_000));
+        app.listen_to(Microphone::pretend(Arc::clone(&ear)));
+        let now = Instant::now();
+        ear.began.set(now).unwrap();
+        app.wires.moments.force_push(Moment {
+            heard: now,
+            tick: 0,
+        });
+        (0..8_000).for_each(|_| ear.sound.push(0.5).unwrap());
+        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        app.close_microphone();
+        app.open(Song::default());
+        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    #[test]
+    fn the_microphone_closes_when_the_song_does_not_play() {
+        let app = quiet();
+        app.listen_to(Microphone::pretend(Arc::new(Ear::new(8_000))));
+        let long_ago = Instant::now().checked_sub(LONGEST_WAIT + LISTEN_EVERY);
+        locked(&app.listening).as_mut().unwrap().playing = long_ago.unwrap();
+        assert_eq!(names(&told(&app, [])), ["microphone"]);
+        assert!(locked(&app.listening).is_none());
+    }
+
+    #[test]
+    fn without_sound_the_microphone_stays_closed() {
+        let app = App {
+            problem: Some("no speakers".into()),
+            ..quiet()
+        };
+        assert!(app.open_microphone().is_err());
     }
 
     #[test]

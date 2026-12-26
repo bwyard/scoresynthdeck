@@ -248,6 +248,36 @@ describe('the microphone', () => {
     expect(deck.stop).toHaveBeenCalled();
   });
 
+  it('stays off when it is stopped while it opens', async () => {
+    const { deck, user } = await open();
+    let finishOpening: (done: null) => void = () => undefined;
+    deck.microphone.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishOpening = resolve;
+      }),
+    );
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('Opening the microphone');
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('The microphone stays off');
+    finishOpening(null);
+    await vi.waitFor(() => {
+      expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    });
+    expect(deck.run).not.toHaveBeenCalled();
+    deck.tell('microphone', false);
+    await user.keyboard('m');
+    expect(await screen.findByText(/● MIC/)).toBeVisible();
+  });
+
+  it('does not record keys at the same time', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.keyboard('r');
+    expect(deck.record).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('The microphone is recording. Finish that first');
+  });
+
   it('says why it can not be opened, and does not begin to play', async () => {
     const { deck, user } = await open();
     deck.microphone.mockRejectedValue('no microphone found');
@@ -438,6 +468,11 @@ it('is steered with the arrows and OK, without touching the screen', async () =>
 });
 
 describe('licences', () => {
+  it('points at the slider and not at the number beside it', async () => {
+    await open();
+    expect(findButton(document, 'Speed')).toHaveAttribute('type', 'range');
+  });
+
   it('shows who made the sounds, and goes back', async () => {
     const { user } = await open();
     await user.click(button('Licences'));

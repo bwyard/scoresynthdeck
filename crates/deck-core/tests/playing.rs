@@ -242,6 +242,37 @@ fn what_the_microphone_heard_can_be_muted_and_is_not_heard_in_the_count_in() {
     assert!(loudest(&sound[3 * RATE as usize - 480..]) > 0.1);
 }
 
+/// The biggest step from one sample to the next.
+fn roughest(sound: &[f32]) -> f32 {
+    sound
+        .iter()
+        .zip(sound.iter().skip(1))
+        .map(|(one, next)| (next - one).abs())
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn a_recording_stops_and_is_muted_without_a_click() {
+    let hum = |muted| {
+        let mut layer = knock(muted);
+        layer.take = layer.take.map(|take| Take {
+            sound: vec![0.5; take.sound.len()].into(),
+            ..take
+        });
+        Arc::new(song(vec![layer]))
+    };
+    for order in [Order::Stop, Order::Song(hum(true))] {
+        let mut deck = Deck::new(RATE, hum(false), Alone::default());
+        let orders = vec![Order::Click(false), Order::Run { count_in: false }];
+        let (before, _) = listen(&mut deck, orders, 4_800);
+        let (after, _) = listen(&mut deck, vec![order], 4_800);
+        let sound = [before, after].concat();
+        assert!(loudest(&sound) > 0.2);
+        assert!(roughest(&sound) < 0.02, "{}", roughest(&sound));
+        assert!(loudest(&sound[8_000..]) < 1e-3);
+    }
+}
+
 #[test]
 fn a_recording_with_impossible_sizes_is_refused() {
     let with = |ticks, sample_rate| {

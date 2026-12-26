@@ -1,7 +1,7 @@
 use deck_core::{Layer, Song, Take, render};
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// How often the loop is played in the sound file.
@@ -16,6 +16,9 @@ const WAV: hound::WavSpec = hound::WavSpec {
 const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
+
+/// The song is saved by hand and by itself, maybe at the same moment.
+static WRITING_TAKES: Mutex<()> = Mutex::new(());
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -45,6 +48,7 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 
 /// Writes what the microphone heard, unless that was done before. A recording never changes.
 fn write_takes(folder: &Path, song: &Song) -> Result<()> {
+    let _alone = WRITING_TAKES.lock().unwrap_or_else(PoisonError::into_inner);
     let takes = song.layers.iter().filter_map(|layer| layer.take.as_ref());
     for take in takes.filter(|take| !take.sound.is_empty()) {
         let file = take_file(folder, take);
@@ -190,6 +194,35 @@ mod tests {
             .filter_map(std::result::Result::ok)
             .max();
         assert!(loudest > Some(100_000));
+        Ok(())
+    }
+
+    #[test]
+    fn a_recording_can_be_written_twice_at_the_same_moment() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let take = Take {
+            id: 5,
+            ticks: 100,
+            sample_rate: 8_000,
+            sound: vec![0.25; 100_000].into(),
+        };
+        let song = Song {
+            layers: vec![Layer {
+                muted: false,
+                notes: vec![],
+                take: Some(take),
+            }],
+            ..Song::default()
+        };
+        let went_well = std::thread::scope(|threads| {
+            let writers: Vec<_> = (0..8)
+                .map(|_| threads.spawn(|| write_takes(place.path(), &song).is_ok()))
+                .collect();
+            writers
+                .into_iter()
+                .all(|writer| writer.join().unwrap_or(false))
+        });
+        assert!(went_well);
         Ok(())
     }
 

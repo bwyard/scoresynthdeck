@@ -107,6 +107,6 @@ pub fn open(app: State<App>, name: String) -> Answer<Everything> {
     let song = files::folder()
         .and_then(|folder| files::open(&folder, &name))
         .map_err(in_words)?;
-    app.step(Order::Open, |recorder| recorder.opened(song));
+    app.open(song);
     Ok(everything(app))
 }
