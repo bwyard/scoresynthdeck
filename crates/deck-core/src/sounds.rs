@@ -33,7 +33,7 @@ const STRING_MACHINE: usize = 6;
 const ROBOT: usize = 15;
 const STRING: usize = 19;
 pub(crate) const GAME_CHIP: usize = 7;
-const ORGAN: usize = 12;
+pub(crate) const ORGAN: usize = 12;
 const WAVETABLE: usize = 13;
 const CHORDS: usize = 14;
 const NOISE: usize = 17;
@@ -126,13 +126,21 @@ impl Sound {
     }
 }
 
+/// The brightness of the organ, as far as this key can have it. It chooses which of 24 overtones is the loudest,
+/// and one that is too high to hear would leave a high key silent.
+pub(crate) fn organ_brightness(brightness: f32, note: f32) -> f32 {
+    const HIGHEST: f32 = 12_000.0;
+    const OVERTONES: f32 = 23.0;
+    let hz = 440.0 * ((note - 69.0) / 12.0).exp2();
+    brightness.min(((HIGHEST / hz - 1.0) / OVERTONES).max(0.0))
+}
+
 /// Decibels to add at the `LIFTED` keys, measured over all their knobs. No knob makes a high key much louder than a middle one.
 fn lift(engine: Engine, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
     match engine {
         Engine::Plaits(ROBOT, _) if knobs[0] <= ROBOT_SINGS => [0.0, 0.0, 1.0, 2.0, 5.0, 6.0],
         Engine::Plaits(ROBOT, _) => [0.0, 0.0, 0.0, 0.0, 5.0, 10.0],
         Engine::Plaits(STRING_MACHINE, _) => [0.0, 1.0, 2.0, 4.0, 7.0, 10.0],
-        Engine::Plaits(ORGAN, _) => [0.0, 3.0, 5.0, 8.0, 9.0, 10.0],
         Engine::Plaits(WAVETABLE, _) => [0.0, 1.0, 2.0, 3.0, 4.0, 6.0],
         Engine::Plaits(CHORDS, _) => [0.0, 0.0, 1.0, 2.0, 4.0, 7.0],
         Engine::Plaits(NOISE, _) => [0.0, 1.0, 2.0, 4.0, 5.0, 6.0],

@@ -683,6 +683,20 @@ fn the_highest_keys_are_about_as_loud_as_the_middle_ones() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// Its tones are up to 24 times higher than the key, so on a high key they can be out of reach.
+#[test]
+fn every_key_of_the_organ_is_heard_however_bright_it_is() {
+    let (organ, _) = sounds().find(|(_, sound)| sound.name == "Organ").unwrap();
+    for bright in [0.0, 0.3, 0.6, 1.0] {
+        let level = |note: u8| loudness(&play(organ, note, &[(1, bright)]));
+        let middle = level(60);
+        for note in [84, 96, 102, 108] {
+            let change = level(note) - middle;
+            assert!(change > -20.0, "{bright} {note}: {change}");
+        }
+    }
+}
+
 /// Going from one to the next must not be a shock, and not sound broken.
 #[test]
 fn ready_made_sounds_are_about_as_loud_as_each_other() {
