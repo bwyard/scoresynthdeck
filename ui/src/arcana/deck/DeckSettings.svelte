@@ -1,5 +1,6 @@
 <script lang="ts">
   import Where from '../../glyphs/Where.svelte';
+  import { RELEASES } from '../../releases';
   import type { Session } from '../../session.svelte';
   import { PAGES } from '../../settings';
   import Button from '../../sparks/Button.svelte';
@@ -18,6 +19,7 @@
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',
     easy: session.easy.text || 'Off',
+    news: `This is version ${RELEASES[0]?.version ?? '?'}`,
   });
 </script>
 

@@ -103,7 +103,7 @@ describe('the way through the settings', () => {
       await user.click(button('Next'));
       return [...names, name];
     }, Promise.resolve([]));
-    expect(seen).toHaveLength(5);
+    expect(seen).toHaveLength(6);
     expect(title()).toContain('Speaker and microphone');
     await user.click(button('All settings'));
     expect(screen.getByText('What do you want to change?')).toBeVisible();
