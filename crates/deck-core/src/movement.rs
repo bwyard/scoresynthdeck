@@ -344,4 +344,212 @@ mod tests {
             }
         }
     }
+
+    const BLOCK_SECONDS: f32 = 0.000_25;
+    const STILL: Clock = Clock {
+        beat: None,
+        beats_per_block: 0.000_5,
+    };
+
+    fn moving(what: f32, kind: f32) -> Movement {
+        Movement {
+            what,
+            amount: 1.0,
+            speed: 0.0,
+            kind,
+        }
+    }
+
+    fn classic(movement: Movement) -> Part {
+        let sound = &SOUNDS[4];
+        Part {
+            sound: 4,
+            knobs: sound.knobs,
+            movement,
+            ..crate::synth::first_parts()[0]
+        }
+    }
+
+    #[test]
+    fn every_kind_has_its_own_way_through_a_round() {
+        let way = |kind: f32| {
+            [0.0, 0.125, 0.25, 0.375, 0.5, 0.75, 0.875, 1.125]
+                .map(|rounds| moving(0.0, kind).place(rounds, 1))
+        };
+        let half = 0.5_f32.sqrt();
+        let ways = [
+            (0.0, [0.0, half, 1.0, half, 0.0, -1.0, -half, half]),
+            (0.25, [0.0, 0.5, 1.0, 0.5, 0.0, -1.0, -0.5, 0.5]),
+            (0.5, [1.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0]),
+        ];
+        for (kind, expected) in ways {
+            for kind in [kind, kind + 0.24] {
+                let found = way(kind);
+                let near = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-5;
+                assert!(found.iter().zip(&expected).all(near), "{kind} {found:?}");
+            }
+        }
+        for kind in [0.75, 1.0] {
+            let drifting = moving(0.0, kind);
+            assert_eq!(drifting.place(2.25, 7), drift(7, 2, 0.25));
+            // The count-in is before the first beat.
+            assert_eq!(drifting.place(-0.75, 7), drift(7, u32::MAX, 0.25));
+        }
+    }
+
+    #[test]
+    fn every_speed_takes_as_long_as_its_name_says() {
+        let after_a_second = [0.1, 0.4, 1.5, 5.0, 9.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
+        let second = 4_000;
+        let playing = Clock {
+            beat: Some(3.0),
+            ..STILL
+        };
+        for (at, expected) in after_a_second.into_iter().enumerate() {
+            let movement = Movement {
+                speed: (at as f32 + 0.5) / 11.0,
+                ..Movement::default()
+            };
+            let rounds = |clock| movement.rounds(second, clock, BLOCK_SECONDS);
+            assert!((rounds(STILL) - expected).abs() < 1e-3, "{at}");
+            // The song has gone on for 3 beats, and the note for 2.
+            let with_song = if at < 5 { expected } else { expected * 1.5 };
+            assert!((rounds(playing) - with_song).abs() < 1e-3, "{at}");
+        }
+    }
+
+    #[test]
+    fn every_place_of_the_first_dial_moves_one_thing() {
+        for sound in &SOUNDS {
+            let knobs: Vec<_> = sound.moving_knobs().map(|knob| FIRST_KNOB + knob).collect();
+            let all = [vec![PITCH, FILTER, LOUDNESS], knobs].concat();
+            for (at, target) in all.iter().enumerate() {
+                let what = (at as f32 + 0.5) / all.len() as f32;
+                assert_eq!(moving(what, 0.0).target(sound), *target, "{}", sound.name);
+            }
+            assert_eq!(moving(1.0, 0.0).target(sound), all[all.len() - 1]);
+        }
+    }
+
+    #[test]
+    fn only_what_is_picked_moves_and_as_far_as_the_amount() {
+        let sound = &SOUNDS[4];
+        let ends = |at: usize, cutoff: f32, amount: f32| {
+            let what = (at as f32 + 0.5) / 6.0;
+            let mut part = classic(Movement {
+                amount,
+                ..moving(what, 0.0)
+            });
+            part.shape.cutoff = cutoff;
+            [-1.0, 1.0].map(|place| {
+                let Moved(all) = Moved::wanted(&part, sound, place);
+                let others = all.iter().enumerate().filter(|(other, _)| *other != at);
+                assert!(others.map(|(_, by)| *by).all(|by| by == 0.0));
+                all[at]
+            })
+        };
+        let cases = [
+            (PITCH, 1.0, 1.0, [-5.0, 5.0]),
+            (PITCH, 1.0, 0.5, [-1.25, 1.25]),
+            (FILTER, 1.0, 1.0, [-0.801, -0.001]),
+            (FILTER, 0.5, 0.5, [-0.2, 0.2]),
+            (FILTER, 0.0, 0.5, [0.0, 0.4]),
+            (LOUDNESS, 1.0, 1.0, [-1.0, 0.0]),
+            (LOUDNESS, 1.0, 0.5, [-0.5, 0.0]),
+            // The knobs of the classic synth are at 0.3, 0.6 and 0.3.
+            (FIRST_KNOB, 1.0, 0.4, [-0.2, 0.2]),
+            (FIRST_KNOB + 1, 1.0, 1.0, [-0.6, 0.4]),
+            (FIRST_KNOB + 2, 1.0, 0.8, [-0.3, 0.5]),
+        ];
+        for (at, cutoff, amount, expected) in cases {
+            let found = ends(at, cutoff, amount);
+            let near = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-5;
+            assert!(found.iter().zip(&expected).all(near), "{at} {found:?}");
+        }
+    }
+
+    #[test]
+    fn what_moved_is_added_to_the_dial_and_stops_at_its_ends() {
+        let mut part = classic(Movement::default());
+        part.shape.cutoff = 0.5;
+        assert_eq!(Moved::default().applied(part), part);
+        let by = |filter, knob| {
+            let mut all = [0.0; TARGETS];
+            (all[FILTER], all[FIRST_KNOB + 1]) = (filter, knob);
+            let after = Moved(all).applied(part);
+            assert_eq!([after.knobs[0], after.knobs[2]], [0.3, 0.3]);
+            [after.shape.cutoff, after.knobs[1]]
+        };
+        assert_eq!(by(0.25, 0.25), [0.75, 0.85]);
+        assert_eq!(by(-0.25, -0.5), [0.25, 0.6 - 0.5]);
+        assert_eq!(by(2.0, 2.0), [1.0, 1.0]);
+        assert_eq!(by(-2.0, -2.0), [0.0, 0.0]);
+    }
+
+    /// What a note does at first, and then in every block after its movement is turned off.
+    fn left_behind(at: usize, taken_over: bool) -> (f32, Vec<f32>) {
+        let sound = &SOUNDS[4];
+        let mut part = classic(moving((at as f32 + 0.5) / 6.0, 0.75));
+        let mut mover = Mover::default();
+        mover.begin(taken_over, 3);
+        let first = mover.step(&part, sound, 0, STILL, BLOCK_SECONDS).0[at];
+        part.movement.amount = 0.0;
+        let rest = (1..=2_000)
+            .map(|block| mover.step(&part, sound, block, STILL, BLOCK_SECONDS).0[at])
+            .collect();
+        (first, rest)
+    }
+
+    #[test]
+    fn a_note_begins_where_it_should_and_a_knob_takes_longer_than_the_rest() {
+        for (at, blocks) in [
+            (PITCH, 16),
+            (FILTER, 16),
+            (LOUDNESS, 16),
+            (FIRST_KNOB, 80),
+            (FIRST_KNOB + 1, 80),
+        ] {
+            let (first, rest) = left_behind(at, false);
+            let part = classic(moving((at as f32 + 0.5) / 6.0, 0.75));
+            let wanted = Moved::wanted(&part, &SOUNDS[4], drift(3, 0, 0.0)).0[at];
+            assert!((first - wanted).abs() < 1e-6 && wanted.abs() > 0.05);
+            // As long as it is given, it has come 63% of the way.
+            let left = rest[blocks - 1] / first;
+            assert!((left - (-1.0_f32).exp()).abs() < 0.01, "{at} {left}");
+            assert_eq!(rest[1_999], 0.0, "{at}");
+        }
+    }
+
+    #[test]
+    fn only_the_loudness_goes_on_from_the_note_that_was_taken_over() {
+        let (first, _) = left_behind(LOUDNESS, true);
+        let (wanted, _) = left_behind(LOUDNESS, false);
+        assert!(first.abs() < wanted.abs() * 0.1, "{first} {wanted}");
+        for at in [PITCH, FILTER, FIRST_KNOB] {
+            assert_eq!(left_behind(at, true).0, left_behind(at, false).0);
+        }
+    }
+
+    #[test]
+    fn the_loudness_is_only_ever_turned_down() {
+        for kind in [0.0, 0.25, 0.5, 0.75] {
+            let movement = Movement {
+                speed: 0.4,
+                ..moving(2.5 / 6.0, kind)
+            };
+            let part = classic(movement);
+            let mut mover = Mover::default();
+            mover.begin(false, 5);
+            let gains: Vec<_> = (0..40_000)
+                .map(|block| {
+                    let now = mover.step(&part, &SOUNDS[4], block, STILL, BLOCK_SECONDS);
+                    assert_eq!(now.gain(), mover.gain());
+                    now.gain()
+                })
+                .collect();
+            assert!(gains.iter().all(|gain| (0.0..=1.0).contains(gain)));
+            assert!(gains.iter().any(|gain| *gain > 0.85), "{kind}");
+            assert!(gains.iter().any(|gain| *gain < 0.15), "{kind}");
+        }
+    }
 }
