@@ -50,6 +50,7 @@ describe('the parts of a song', () => {
     await user.click(button('Whole song'));
     await user.click(button(/^Play/));
     expect(deck.run).toHaveBeenLastCalledWith(false, true);
+    expect(button(/^Stop/)).toHaveAttribute('title', 'Plays the whole song once');
     deck.tell('place', 0);
     deck.tell('step', 17);
     await user.click(button('Main'));
