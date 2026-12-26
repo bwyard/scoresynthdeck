@@ -313,6 +313,7 @@ impl Shaper {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
 
@@ -374,6 +375,212 @@ mod tests {
         assert_eq!(
             at(ShapeDial::Release, 0.0).shorter_seconds(),
             SHORTEST_RELEASE
+        );
+    }
+
+    const RATE: f32 = 48_000.0;
+
+    fn blocks(seconds: f32) -> usize {
+        (seconds / BLOCK_SECONDS).round() as usize
+    }
+
+    /// The loudness at the end of a time.
+    fn gain_after(shaper: &mut Shaper, shape: Shape, held: bool, seconds: f32) -> f32 {
+        (0..blocks(seconds)).fold(f32::NAN, |_, _| {
+            shaper.follow(held, shape, None, BLOCK_SECONDS);
+            shaper.gains(shape, BLOCK_SECONDS).last().unwrap()
+        })
+    }
+
+    fn begun(taken_over: bool) -> Shaper {
+        let mut shaper = Shaper::new();
+        shaper.begin(taken_over);
+        shaper
+    }
+
+    /// How many times louder the filter makes a tone.
+    fn lift(shape: Shape, hz: f32, rate: f32) -> f32 {
+        let block_seconds = BLOCK as f32 / rate;
+        let mut shaper = Shaper::new();
+        shaper.begin(false);
+        shaper.follow(true, shape, None, block_seconds);
+        let out: Vec<f32> = (0..rate as usize / BLOCK)
+            .flat_map(|block| {
+                let sound = std::array::from_fn(|at| {
+                    let turns = f64::from(hz) * (block * BLOCK + at) as f64 / f64::from(rate);
+                    (std::f64::consts::TAU * turns).sin() as f32
+                });
+                shaper.filtered(sound, shape, block_seconds)
+            })
+            .collect();
+        let late = &out[out.len() / 2..];
+        (2.0 * late.iter().map(|x| x * x).sum::<f32>() / late.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_shape_from_outside_is_brought_into_range() {
+        let of = |[attack, release, cutoff, resonance]: [f32; 4]| Shape {
+            attack,
+            release,
+            cutoff,
+            resonance,
+        };
+        let inside = [0.1, 0.2, 0.3, 0.4];
+        assert_eq!(of(inside).in_range(), Some(of(inside)));
+        assert_eq!(of([-0.1; 4]).in_range(), Some(of([0.0; 4])));
+        assert_eq!(of([1.1; 4]).in_range(), Some(of([1.0; 4])));
+        for at in 0..4 {
+            for wrong in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                let mut values = inside;
+                values[at] = wrong;
+                assert_eq!(of(values).in_range(), None, "{values:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_dial_stops_at_its_ends_and_turns_nothing_else() {
+        let dials = [
+            ShapeDial::Attack,
+            ShapeDial::Release,
+            ShapeDial::Cutoff,
+            ShapeDial::Resonance,
+        ];
+        let start = Shape::PLAIN.values();
+        for (at, dial) in dials.into_iter().enumerate() {
+            for (value, wanted) in [(-7.0, 0.0), (0.3, 0.3), (7.0, 1.0)] {
+                let mut values = start;
+                values[at] = wanted;
+                assert_eq!(Shape::PLAIN.with(dial, value).values(), values);
+            }
+            for wrong in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                assert_eq!(Shape::PLAIN.with(dial, wrong), Shape::PLAIN);
+            }
+        }
+    }
+
+    #[test]
+    fn an_attack_is_half_way_at_half_its_time_and_full_at_its_end() {
+        // Half of the dial is half a second, a quarter of the longest attack.
+        for (dial, seconds) in [(0.5, 0.5), (1.0, 2.0)] {
+            let shape = Shape::PLAIN.with(ShapeDial::Attack, dial);
+            let mut shaper = begun(false);
+            let quarter = gain_after(&mut shaper, shape, true, seconds / 4.0);
+            let half = gain_after(&mut shaper, shape, true, seconds / 4.0);
+            let end = gain_after(&mut shaper, shape, true, seconds / 2.0 + BLOCK_SECONDS);
+            assert!((quarter - 0.156).abs() < 0.01, "{dial} {quarter}");
+            assert!((half - 0.5).abs() < 0.01, "{dial} {half}");
+            assert_eq!(end, 1.0);
+        }
+    }
+
+    #[test]
+    fn a_short_release_is_60_db_down_at_its_end() {
+        // At 0.25 that is 30 ms and an eighth of the longest release, twice.
+        for (dial, seconds) in [(0.0, 0.03), (0.25, 1.03)] {
+            let shape = Shape::PLAIN.with(ShapeDial::Release, dial);
+            let mut shaper = begun(false);
+            assert_eq!(gain_after(&mut shaper, shape, true, 0.1), 1.0);
+            let half = gain_after(&mut shaper, shape, false, seconds / 2.0);
+            let end = gain_after(&mut shaper, shape, false, seconds / 2.0);
+            assert!((20.0 * half.log10() + 30.0).abs() < 1.0, "{dial} {half}");
+            assert!((20.0 * end.log10() + 60.0).abs() < 1.5, "{dial} {end}");
+            assert!(!shaper.is_cut_off());
+            gain_after(&mut shaper, shape, false, seconds / 2.0);
+            assert!(shaper.is_cut_off());
+        }
+    }
+
+    #[test]
+    fn a_long_release_holds_the_key_on_for_its_time() {
+        // Half way above the middle is a quarter of the longest release.
+        let shape = Shape::PLAIN.with(ShapeDial::Release, 0.75);
+        let lasting = |rings, seconds: f32| {
+            let mut shaper = begun(false);
+            for _ in 0..blocks(seconds) {
+                shaper.follow(false, shape, rings, BLOCK_SECONDS);
+            }
+            (shaper.lasting(), shaper.cut)
+        };
+        let (half, cut) = lasting(None, 0.5);
+        assert!((20.0 * half.log10() + 30.0).abs() < 1.0, "{half}");
+        assert_eq!(cut, 1.0);
+        assert!(lasting(None, 0.98).0 > 0.0);
+        assert_eq!(lasting(None, 1.02).0, 0.0);
+        // An FM sound plays at full strength, so it is faded here as well.
+        assert_eq!(lasting(Some(0.9), 0.5), (half, half));
+        // One that rings about as long by itself is left alone.
+        for rings in [0.92, 5.0] {
+            assert_eq!(lasting(Some(rings), 0.5), (0.0, 1.0));
+        }
+    }
+
+    #[test]
+    fn a_voice_that_is_taken_over_leaves_its_loudness_smoothly_and_soon() {
+        let shape = Shape::PLAIN.with(ShapeDial::Attack, 1.0);
+        let mut shaper = begun(false);
+        gain_after(&mut shaper, Shape::PLAIN, true, 0.1);
+        shaper.begin(true);
+        shaper.follow(true, shape, None, BLOCK_SECONDS);
+        let first = shaper.gains(shape, BLOCK_SECONDS).next().unwrap();
+        assert!((0.97..1.0).contains(&first), "{first}");
+        let soon = gain_after(&mut shaper, shape, true, 0.003);
+        assert!((0.2..0.45).contains(&soon), "{soon}");
+        assert!(gain_after(&mut shaper, shape, true, 0.03) < 2e-3);
+        // A new voice has nothing to leave.
+        shaper.begin(false);
+        shaper.follow(true, shape, None, BLOCK_SECONDS);
+        assert!(shaper.gains(shape, BLOCK_SECONDS).all(|gain| gain < 1e-4));
+    }
+
+    #[test]
+    fn the_filter_is_3_db_down_at_its_cutoff_at_every_rate() {
+        for rate in [44_100.0, RATE, 96_000.0] {
+            for (dial, hz) in [(0.0, 60.0), (0.5, 1_095.4), (0.8, 6_256.0)] {
+                let shape = Shape::PLAIN.with(ShapeDial::Cutoff, dial);
+                let at_cutoff = lift(shape, hz, rate);
+                assert!((at_cutoff - FLAT).abs() < 0.01, "{rate} {hz} {at_cutoff}");
+                let below = lift(shape, hz / 8.0, rate);
+                assert!((below - 1.0).abs() < 0.03, "{rate} {hz} {below}");
+            }
+        }
+    }
+
+    /// The lift of a resonance is shared: what is at the cutoff rises, all that is low sinks.
+    #[test]
+    fn resonance_lifts_the_cutoff_as_much_as_it_lowers_the_rest() {
+        let shape = Shape::PLAIN
+            .with(ShapeDial::Cutoff, 0.5)
+            .with(ShapeDial::Resonance, 1.0);
+        let top = (90..=110)
+            .map(|at| lift(shape, 1_095.4 * at as f32 / 100.0, RATE))
+            .fold(0.0, f32::max);
+        let low = lift(shape, 60.0, RATE);
+        assert!((top * low - 1.0).abs() < 0.02, "{top} {low}");
+        assert!((top / low - 3.04).abs() < 0.05, "{top} {low}");
+    }
+
+    #[test]
+    fn a_filter_that_is_opened_during_a_note_goes_away() {
+        let dark = Shape::PLAIN.with(ShapeDial::Cutoff, 0.3);
+        let sound: [f32; BLOCK] = std::array::from_fn(|at| if at % 2 == 0 { 0.5 } else { -0.5 });
+        let mut shaper = begun(false);
+        shaper.follow(true, Shape::PLAIN, None, BLOCK_SECONDS);
+        // It comes in slowly, and does not start at once.
+        let first = shaper.filtered(sound, dark, BLOCK_SECONDS);
+        assert!((first[0] - sound[0]).abs() < 0.01);
+        for _ in 0..blocks(0.1) {
+            shaper.filtered(sound, dark, BLOCK_SECONDS);
+        }
+        let closed = shaper.filtered(sound, dark, BLOCK_SECONDS);
+        assert!(closed.iter().all(|x| x.abs() < 0.01));
+        for _ in 0..blocks(0.11) {
+            shaper.filtered(sound, Shape::PLAIN, BLOCK_SECONDS);
+        }
+        assert!(shaper.filter.is_none());
+        assert_eq!(
+            bits(shaper.filtered(sound, Shape::PLAIN, BLOCK_SECONDS)),
+            bits(sound)
         );
     }
 }

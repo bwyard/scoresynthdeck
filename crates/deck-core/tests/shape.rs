@@ -64,6 +64,14 @@ fn listen(synth: &mut Synth, seconds: f32) -> Vec<f32> {
         .collect()
 }
 
+/// Like `listen`, but it stops when nothing is left to hear.
+fn listen_to_the_end(synth: &mut Synth, seconds: f32) -> Vec<f32> {
+    (0..(seconds * 10.0) as usize)
+        .map_while(|_| (!synth.is_silent()).then(|| listen(synth, 0.1)))
+        .flatten()
+        .collect()
+}
+
 /// A key held for a while, and what is heard after it.
 fn play(sound: u8, turned: Turned, held: f32, after: f32) -> [Vec<f32>; 2] {
     let mut synth = synth(RATE, sound, turned);
@@ -171,13 +179,17 @@ fn every_sound_can_be_cut_short() {
 fn a_sound_fades_as_slowly_as_the_release_says() {
     let mut bad = vec![];
     for sound in numbers().filter(|sound| *sound > FM_PADS && !rings(*sound)) {
-        let lengths = [0.1, 0.3, 0.5, 0.75, 1.0].map(|value| {
+        let lengths = [0.1, 0.5, 0.75, 1.0].map(|value| {
             average(|| {
-                let [during, after] = play(sound, &[(ShapeDial::Release, value)], 0.5, 12.0);
+                let mut synth = synth(RATE, sound, &[(ShapeDial::Release, value)]);
+                synth.apply(press(60));
+                let during = listen(&mut synth, 0.5);
+                synth.apply(Event::AllOff);
+                let after = listen_to_the_end(&mut synth, 12.0);
                 length(&after, power(&during[during.len() / 2..]).sqrt())
             })
         });
-        let [shortest, _, own, longer, longest] = lengths;
+        let [shortest, own, longer, longest] = lengths;
         if !(shortest <= 0.2 && own < longer && longer + 0.5 < longest && longest > 2.0) {
             bad.push(format!("{} {lengths:?}", name(sound)));
         }
@@ -203,7 +215,7 @@ fn a_ready_made_fm_sound_never_ends_sooner_with_a_longer_release() {
             synth.apply(press(60));
             let during = listen(&mut synth, 0.3);
             synth.apply(Event::AllOff);
-            length(&listen(&mut synth, 12.0), loudest(&during) / 2.0)
+            length(&listen_to_the_end(&mut synth, 12.0), loudest(&during) / 2.0)
         });
         let [shortest, own, longer, longest] = lengths;
         let is_organ = preset.name.contains("organ");
@@ -499,9 +511,45 @@ fn a_shape_stays_in_range() {
     }
     let high = changed(parts, turn(ShapeDial::Attack, 7.0));
     assert_eq!(high[0].shape.attack, 1.0);
-    let mut song = Song::default();
-    song.parts[3].shape.cutoff = 1.5;
-    assert!(!song.is_sound());
+}
+
+#[test]
+fn a_song_with_a_shape_out_of_range_is_not_played() {
+    assert!(Song::default().is_sound());
+    let turns: [fn(&mut Shape) -> &mut f32; 4] = [
+        |shape| &mut shape.attack,
+        |shape| &mut shape.release,
+        |shape| &mut shape.cutoff,
+        |shape| &mut shape.resonance,
+    ];
+    for turn in turns {
+        for wrong in [-0.1, 1.1, f32::NAN] {
+            let mut song = Song::default();
+            *turn(&mut song.parts[3].shape) = wrong;
+            assert!(!song.is_sound(), "{:?}", song.parts[3].shape);
+        }
+    }
+}
+
+#[test]
+fn a_ready_made_sound_with_a_wrong_shape_is_kept_out_or_brought_into_range() {
+    let parts = first_parts();
+    let picked = |cutoff| {
+        let shape = Shape {
+            cutoff,
+            ..Shape::PLAIN
+        };
+        let ready = Event::Ready {
+            part: KEYS,
+            sound: 1,
+            knobs: [0.5; 4],
+            shape,
+        };
+        changed(parts, ready)
+    };
+    assert_eq!(picked(f32::NAN), parts);
+    assert_eq!(picked(-3.0)[0].shape.cutoff, 0.0);
+    assert_eq!(picked(3.0)[0].shape, Shape::PLAIN);
 }
 
 #[test]
