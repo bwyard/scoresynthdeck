@@ -218,9 +218,10 @@ export const createSession = (deck: Deck, store: Store) => {
     get place() {
       return place;
     },
-    /** The group of that sound. */
-    get home() {
-      return place ? groupAt(shelf, place) : 0;
+    /** The group the sound of a part is in. */
+    homeOf: (at: number) => {
+      const from = placeFor(at);
+      return from ? groupAt(shelf, from) : 0;
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

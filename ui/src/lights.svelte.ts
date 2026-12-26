@@ -21,7 +21,7 @@ export const createLights = () => {
       .filter((light) => light.part === part)
       .map(({ note }) => note)
       .filter((note, at, all) => all.indexOf(note) === at)
-      .sort((one, other) => one - other);
+      .toSorted((one, other) => one - other);
 
   return {
     isLit: (part: number, note: number) => [...live, ...loop].some(isSame({ part, note })),

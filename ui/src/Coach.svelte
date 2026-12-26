@@ -25,9 +25,9 @@
 <aside aria-label="Step by step">
   <small>{coach.guide?.title}<br />{coach.at + 1} of {count}</small>
   <p aria-live="polite"><GuideStep step={coach.step} /></p>
-  <button disabled={coach.at === 0} onclick={coach.back}>Back</button>
-  {#if !isLast}<button onclick={coach.end}>Close</button>{/if}
-  <button class="on" onclick={coach.next}>{isLast ? 'Done' : 'Next'}</button>
+  <button type="button" disabled={coach.at === 0} onclick={coach.back}>Back</button>
+  {#if !isLast}<button type="button" onclick={coach.end}>Close</button>{/if}
+  <button type="button" class="on" onclick={coach.next}>{isLast ? 'Done' : 'Next'}</button>
 </aside>
 
 <style>

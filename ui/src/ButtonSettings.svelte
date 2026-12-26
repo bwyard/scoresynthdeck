@@ -16,6 +16,7 @@
   <section class="buttons" aria-label="Buttons">
     {#each BUTTONS as button, at (button)}
       <button
+        type="button"
         class={{ on: chosen === button }}
         aria-pressed={chosen === button}
         onclick={() => {
@@ -26,11 +27,12 @@
         {COMMANDS[buttons.jobOf(button) ?? 'play']}
       </button>
     {/each}
-    <button onclick={buttons.reset}>Put all back</button>
+    <button type="button" onclick={buttons.reset}>Put all back</button>
   </section>
   <section class="jobs" aria-label="What it does">
     {#each ALL_COMMANDS as command (command)}
       <button
+        type="button"
         class={{ on: job === command }}
         aria-pressed={job === command}
         onclick={() => {

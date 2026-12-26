@@ -9,10 +9,8 @@
 
   const names = $derived([...session.groups.map(({ name }) => name), OWN]);
   /** Follows the sound that is picked. In between, it stays where somebody looks. */
-  let open = $derived.by(() => {
-    void session.selected;
-    return session.home;
-  });
+  const home = $derived(session.homeOf(session.selected));
+  let open = $derived(session.homeOf(session.selected));
   const group = $derived(session.groups[open]);
 
   const choices = $derived.by(() => {
@@ -34,7 +32,8 @@
   <nav aria-label="Groups of sounds">
     {#each names as name, at (name)}
       <button
-        class={{ on: open === at, home: session.home === at }}
+        type="button"
+        class={{ on: open === at, home: home === at }}
         aria-current={open === at ? 'true' : undefined}
         onclick={() => {
           open = at;
@@ -45,6 +44,7 @@
   <div class={{ sounds: true, many: !group }}>
     {#each choices as { name, ...place } (name)}
       <button
+        type="button"
         class={{ on: isOn(place) }}
         aria-pressed={isOn(place)}
         onclick={() => {

@@ -50,6 +50,7 @@
   <nav>
     {#each VIEWS as { side, command } (side)}
       <button
+        type="button"
         class={{ on: session.side === side }}
         aria-current={session.side === side ? 'page' : undefined}
         onclick={() => session.commands[command]()}>{COMMANDS[command]}</button

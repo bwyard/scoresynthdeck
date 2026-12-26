@@ -56,7 +56,7 @@
   <span>
     The real deck: {CASE.width / 10} by {CASE.height / 10} cm. Everything is in its true place and proportion.
   </span>
-  <button onclick={onback}>Back</button>
+  <button type="button" onclick={onback}>Back</button>
 </div>
 
 <div
@@ -73,10 +73,11 @@
     <DeckScreen {session} />
   </div>
   {#each buttons as { box, label, press } (box.name)}
-    <button style={place(box)} onclick={() => press()}>{label}</button>
+    <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
   {/each}
   {#each ARROW_KEYS as arrow, at (arrow.name)}
     <button
+      type="button"
       style={place(arrow)}
       onmousedown={(event) => {
         // The place on the screen stays chosen.
@@ -89,6 +90,7 @@
   {/each}
   {#each PADS as pad, at (pad.name)}
     <button
+      type="button"
       style={place(pad)}
       aria-label={pad.name}
       class={{ lit: session.lights.isLit(at + 1, session.parts[at + 1]?.note ?? 0) }}
@@ -112,6 +114,7 @@
   {/each}
   {#each keys as { key, note } (key.name)}
     <button
+      type="button"
       style={place(key)}
       aria-label={key.name}
       class={[isBlack(note) ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}

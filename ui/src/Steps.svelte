@@ -16,6 +16,7 @@
   <span>Beat for {partName(session.selected)}</span>
   {#each steps as note, at (at)}
     <button
+      type="button"
       class={{ strong: at % 4 === 0, on: note !== null, now: now === at }}
       aria-label="Step {at + 1}"
       aria-pressed={note !== null}

@@ -6,6 +6,24 @@ import svelteParser from 'svelte-eslint-parser';
 import tseslint from 'typescript-eslint';
 
 const NO_CLASS = 'Prefer functions and plain values over classes.';
+const NO_LOOP = 'Prefer map, filter, find or flatMap over a loop.';
+const NO_CHANGE = 'Make a new value and keep the old one as it is.';
+/** The window's code has stricter rules than the scripts. */
+const banned = [
+  { selector: 'ClassDeclaration', message: NO_CLASS },
+  { selector: 'ClassExpression', message: NO_CLASS },
+  {
+    selector:
+      ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)',
+    message: NO_LOOP,
+  },
+  { selector: 'UpdateExpression', message: NO_CHANGE },
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(push|pop|shift|unshift|splice|sort|reverse)$/]',
+    message: NO_CHANGE,
+  },
+];
 
 export default tseslint.config(
   {
@@ -58,9 +76,34 @@ export default tseslint.config(
     rules: { 'prefer-const': 'off' },
   },
   {
-    // svelte-check looks after the types in here.
-    files: ['**/*.svelte'],
-    extends: [tseslint.configs.disableTypeChecked],
+    files: ['ui/src/**/*.{ts,svelte}'],
+    rules: {
+      eqeqeq: 'error',
+      'no-restricted-syntax': ['error', ...banned],
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+  {
+    files: ['ui/src/**/*.svelte'],
+    rules: {
+      'svelte/block-lang': ['error', { script: 'ts' }],
+      'svelte/button-has-type': 'error',
+      'svelte/derived-has-same-inputs-outputs': 'error',
+      'svelte/no-add-event-listener': 'error',
+      'svelte/no-ignored-unsubscribe': 'error',
+      'svelte/no-target-blank': 'error',
+      'svelte/no-top-level-browser-globals': 'error',
+      'svelte/require-event-prefix': 'error',
+      'svelte/shorthand-attribute': 'error',
+      'svelte/shorthand-directive': 'error',
+      // The linter does not know the types of events and callbacks in the markup. svelte-check does.
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+    },
   },
   {
     // A command, so it prints what it found.

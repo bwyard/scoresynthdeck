@@ -38,6 +38,7 @@
   <div class="layers">
     {#each tape.song.layers as layer, at (at)}
       <button
+        type="button"
         class={{ muted: layer.muted }}
         aria-pressed={!layer.muted}
         title={layer.muted ? 'Turn this layer on' : 'Turn this layer off'}

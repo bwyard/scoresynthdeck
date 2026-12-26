@@ -9,8 +9,8 @@
 <div>
   <Songs {session} />
   <section>
-    <button onclick={session.tape.clear}>New song</button>
-    <button onclick={session.commands.save}>Save this song</button>
+    <button type="button" onclick={session.tape.clear}>New song</button>
+    <button type="button" onclick={session.commands.save}>Save this song</button>
   </section>
 </div>
 

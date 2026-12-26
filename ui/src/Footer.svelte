@@ -12,13 +12,13 @@
 </script>
 
 <footer>
-  <button class="on" onclick={onhelp}>Help</button>
+  <button type="button" class="on" onclick={onhelp}>Help</button>
   <span
     >To change a pad or the piano, play it first. Then pick a sound, or tap steps to make a beat.</span
   >
   <span>{plugged}</span>
-  <button onclick={onlicences}>Licences</button>
-  <button onclick={onlook}>See the real deck</button>
+  <button type="button" onclick={onlicences}>Licences</button>
+  <button type="button" onclick={onlook}>See the real deck</button>
 </footer>
 
 <style>

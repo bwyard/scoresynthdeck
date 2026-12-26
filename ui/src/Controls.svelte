@@ -11,11 +11,18 @@
 
 <div class="controls">
   <div class="sound">
-    <button class={{ on: isOpen }} aria-expanded={isOpen} onclick={session.commands.sounds}>
+    <button
+      type="button"
+      class={{ on: isOpen }}
+      aria-expanded={isOpen}
+      onclick={session.commands.sounds}
+    >
       Sounds
     </button>
-    <button aria-label="Previous sound" onclick={session.commands.previousSound}>◀</button>
-    <button aria-label="Next sound" onclick={session.commands.nextSound}>▶</button>
+    <button type="button" aria-label="Previous sound" onclick={session.commands.previousSound}
+      >◀</button
+    >
+    <button type="button" aria-label="Next sound" onclick={session.commands.nextSound}>▶</button>
   </div>
   {#each slidersOf(session.sound, session.part) as slider (slider.knob)}
     <Slider

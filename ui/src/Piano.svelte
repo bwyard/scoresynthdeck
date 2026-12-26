@@ -14,11 +14,13 @@
 </script>
 
 <section>
-  <button aria-label="Octave down" onclick={session.commands.octaveDown}>−<br /><kbd>Z</kbd></button
+  <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
+    >−<br /><kbd>Z</kbd></button
   >
   <div class="piano" style:--whites={whites}>
     {#each keys as { note, isBlack, whitesBefore } (note)}
       <button
+        type="button"
         class={[isBlack ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
         style:--at={whitesBefore}
         aria-label="Note {note}"
@@ -36,7 +38,9 @@
       >
     {/each}
   </div>
-  <button aria-label="Octave up" onclick={session.commands.octaveUp}>+<br /><kbd>X</kbd></button>
+  <button type="button" aria-label="Octave up" onclick={session.commands.octaveUp}
+    >+<br /><kbd>X</kbd></button
+  >
 </section>
 
 <style>

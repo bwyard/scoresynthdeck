@@ -28,6 +28,7 @@
   <nav aria-label="Help">
     {#each pages as title, at (title)}
       <button
+        type="button"
         class={{ on: page === at }}
         aria-current={page === at ? 'page' : undefined}
         onclick={() => {
@@ -41,13 +42,15 @@
       <h1>{pages[page]}</h1>
       {#if guide && !guide.isReading && !isDeck}
         <button
+          type="button"
           class="on"
           onclick={() => {
             show(guide);
           }}>Show me on the deck</button
         >
       {/if}
-      {#if !isDeck}<button onclick={session.commands.back}>Back to the deck</button>{/if}
+      {#if !isDeck}<button type="button" onclick={session.commands.back}>Back to the deck</button
+        >{/if}
     </header>
     {#if guide}
       <ol>

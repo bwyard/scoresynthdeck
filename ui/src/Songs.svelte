@@ -11,7 +11,7 @@
   <Where {session} path={['Songs']} next="Pick a song to open it" />
   <div class="list">
     {#each session.tape.saved as name (name)}
-      <button onclick={() => session.open(name)}>{savedAt(name)}</button>
+      <button type="button" onclick={() => session.open(name)}>{savedAt(name)}</button>
     {:else}
       <p>No saved songs yet. Save puts this one here.</p>
     {/each}

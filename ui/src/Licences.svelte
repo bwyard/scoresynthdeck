@@ -8,7 +8,7 @@
 <div>
   <header>
     <h1>Licences</h1>
-    <button onclick={onback}>Back</button>
+    <button type="button" onclick={onback}>Back</button>
   </header>
   {#await text then shown}
     <pre>{shown}</pre>
