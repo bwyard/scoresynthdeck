@@ -11,6 +11,7 @@ mod song;
 mod sounds;
 mod synth;
 mod take;
+mod theremin;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};

@@ -148,7 +148,12 @@ describe('choosing a sound', () => {
   it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
     const { user } = await open();
     const list = () => screen.getByRole('main');
-    const buttons = () => within(list()).getAllByRole('button').map(nameOf);
+    // What is on the screen may change with its page. The real pads and buttons may not.
+    const buttons = () =>
+      within(list())
+        .getAllByRole('button')
+        .filter((it) => !it.closest('.device'))
+        .map(nameOf);
     const before = buttons();
     expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
     await user.click(button(name));

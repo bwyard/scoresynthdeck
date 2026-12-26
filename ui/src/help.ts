@@ -56,6 +56,15 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Play the theremin',
+    steps: [
+      'Press [Theremin] on the screen. Then press and slide in the green field.',
+      'Right is higher, and up is louder. Let go to stop. The lines show every C.',
+      'It plays along with the song, but Record does not keep it yet.',
+      'Press [Main] to go back.',
+    ],
+  },
+  {
     title: 'Record what you play',
     steps: [
       'Press [Record]. You hear four clicks, and then it records.',
@@ -165,6 +174,13 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Sounds], then ☆ Favourite, to keep the sound you hear. The group Favourites has all of them.',
       'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
+    ],
+  },
+  {
+    title: 'Play the theremin',
+    steps: [
+      'Press [Main], then [Theremin]. Slide a finger in the green field.',
+      'Right is higher, and up is louder. Record does not keep it yet.',
     ],
   },
   {

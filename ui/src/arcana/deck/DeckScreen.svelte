@@ -7,6 +7,7 @@
   import DeckBeat from './DeckBeat.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSongs from './DeckSongs.svelte';
+  import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
@@ -25,7 +26,12 @@
     { side: 'settings', command: 'settings', content: ButtonSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ];
-  const Content = $derived(VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain);
+  /** The theremin is opened on Main, so it has no button at the top. */
+  const Content = $derived(
+    session.side === 'theremin'
+      ? DeckTheremin
+      : (VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain),
+  );
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);

@@ -25,6 +25,7 @@ import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
+import { type Hand, thereminFor } from './theremin';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
@@ -39,7 +40,7 @@ const LOOK_EVERY = 2000;
 const FASTER = 5;
 
 /** What is on the screen now. `pads` is where it begins. */
-export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
+export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
@@ -162,18 +163,24 @@ export const createSession = (deck: Deck, store: Store) => {
     },
   });
   /** On these pages the knobs choose something. On the others they change the sound. */
-  const choosing = $derived({ sounds: browsing, beat }[side as string]);
+  const choosing = $derived.by(() => {
+    if (side === 'sounds') return browsing;
+    return side === 'beat' ? beat : undefined;
+  });
   /** What every knob does now. */
-  const dials = $derived(
-    choosing ? [...choosing.dials, volumeSlider(part)] : slidersOf(sound, part),
-  );
+  const dials = $derived.by(() => {
+    if (side === 'theremin') return [];
+    return choosing ? [...choosing.dials, volumeSlider(part)] : slidersOf(sound, part);
+  });
   const chooserFor = (knob: number) => (knob === VOLUME_KNOB ? undefined : choosing);
   const turnTo = (knob: number, value: number) => {
+    if (side === 'theremin') return;
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnTo(knob, value);
     else deck.play(setKnob(selected, knob, value));
   };
   const turnBy = (knob: number, clicks: number) => {
+    if (side === 'theremin') return;
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnBy(knob, clicks);
     else if (part) deck.play(turned(selected, part, knob, clicks));
@@ -217,6 +224,7 @@ export const createSession = (deck: Deck, store: Store) => {
     songs: () => show('songs'),
     settings: () => show('settings'),
     help: () => show('help'),
+    theremin: () => show('theremin'),
     save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
@@ -353,6 +361,10 @@ export const createSession = (deck: Deck, store: Store) => {
     show,
     turnTo,
     toggleStep,
+    /** Plays the theremin where a hand is. Without a hand it lets go. */
+    theremin: (hand: Hand | undefined) => {
+      deck.play(thereminFor(hand));
+    },
     open: async (name: string) => {
       const all = await tape.open(name);
       if (!all) return;
