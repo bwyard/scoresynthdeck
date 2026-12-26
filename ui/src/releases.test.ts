@@ -59,4 +59,15 @@ describe("What's new", () => {
     const [first] = RELEASES[0]?.parts[0]?.items ?? [];
     expect(screen.getByText(first ?? '')).toBeVisible();
   });
+
+  it('says a change once that is in there for two commits', () => {
+    const twice = `## 0.2.0 (2027-01-02)
+
+### Bug Fixes
+
+* a late note ([1234567](https://example.com/1))
+* a late note ([89abcde](https://example.com/2))
+`;
+    expect(readReleases(twice)[0]?.parts[0]?.items).toEqual(['A late note']);
+  });
 });
