@@ -159,7 +159,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{Change, Effects, Note, Shape};
+    use deck_core::{Change, Effects, Movement, Note, Shape};
 
     fn beat() -> Song {
         Song::default().changed(Change::Step {
@@ -344,6 +344,34 @@ mod tests {
         assert!(!old.contains("shape"));
         std::fs::write(place.path().join("song-1.json"), old)?;
         assert_eq!(open(place.path(), "song-1")?, song);
+        Ok(())
+    }
+
+    #[test]
+    fn the_movement_is_saved_and_older_songs_have_none() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let movement = Movement {
+            what: 0.1,
+            amount: 0.2,
+            speed: 0.3,
+            kind: 0.4,
+        };
+        let mut song = beat();
+        song.parts[1].movement = movement;
+        save(place.path(), "song-1", song.clone())?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        let part = |movement| {
+            serde_json::Result::Ok(format!(
+                ",\"movement\":{}",
+                serde_json::to_string(&movement)?
+            ))
+        };
+        let old = serde_json::to_string(&song)?
+            .replace(&part(movement)?, "")
+            .replace(&part(Movement::default())?, "");
+        assert!(!old.contains("movement"));
+        std::fs::write(place.path().join("song-2.json"), old)?;
+        assert_eq!(open(place.path(), "song-2")?, beat());
         Ok(())
     }
 

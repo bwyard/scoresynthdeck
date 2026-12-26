@@ -5,26 +5,22 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-
-  const TURNINGS = [
-    ['shape', 'Shape'],
-    ['effects', 'Effects'],
-  ] as const;
+  const isMoving = $derived(session.turning === 'move');
+  const isShaping = $derived(isMoving || session.turning === 'shape');
+  const isEffects = $derived(session.turning === 'effects');
 </script>
 
 <div>
   <Screen {session} />
   <footer>
     <p role="status">{session.message}</p>
-    {#each TURNINGS as [turning, name] (turning)}
-      <Button
-        isOn={session.turning === turning}
-        aria-pressed={session.turning === turning}
-        onclick={() => {
-          session.toggleTurning(turning);
-        }}>{name}</Button
-      >
-    {/each}
+    <!-- Two pages behind one button, and its name says which one it is. -->
+    <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
+      >{isMoving ? 'Move' : 'Shape'}</Button
+    >
+    <Button isOn={isEffects} aria-pressed={isEffects} onclick={session.toggleEffects}
+      >Effects</Button
+    >
     <Button onclick={session.commands.theremin}>Theremin</Button>
     <!-- The microphone has no button of its own beside the screen. -->
     <Button

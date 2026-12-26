@@ -1,5 +1,6 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
+use crate::movement::Clock;
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::synth::{BLOCK, Event, Press, Synth};
 use std::sync::Arc;
@@ -76,6 +77,14 @@ impl Player {
         Wanted::of(self.song.effects, self.song.tempo)
     }
 
+    /// Where the next block is in the song.
+    pub fn clock(&self) -> Clock {
+        Clock {
+            beat: self.now.map(|now| now / BEAT as f64),
+            beats_per_block: self.ticks_per_block() / BEAT as f64,
+        }
+    }
+
     pub fn set_song(&mut self, song: Arc<Song>) {
         self.song = song;
         self.seam.is_cut = true;
@@ -107,8 +116,9 @@ impl Player {
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
         let now = self.now;
+        let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        self.synth.render(mix);
+        self.synth.render_at(clock, mix);
         let mut takes = [0.0; BLOCK];
         if let Some(now) = now {
             let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;

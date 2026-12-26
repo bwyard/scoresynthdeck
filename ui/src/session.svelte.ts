@@ -22,6 +22,7 @@ import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createLights } from './lights.svelte';
 import { inRange, movedBy } from './notes';
+import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { isPlain, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
@@ -45,7 +46,14 @@ const FASTER = 5;
 /** What is on the screen now. `pads` is where it begins. */
 export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin';
 /** What the first four knobs change on the main page. */
-export type Turning = 'sound' | 'shape' | 'effects';
+export type Turning = 'sound' | 'shape' | 'move' | 'effects';
+/** Where the button Shape goes from here. From anywhere else it begins with the shape. */
+const AFTER_SHAPE: Partial<Record<Turning, Turning>> = { shape: 'move', move: 'sound' };
+const BEGIN = 'Play something!';
+const SHAPING_SAYS: Partial<Record<Turning, string>> = {
+  shape: 'Press again: let it move',
+  move: 'Now turn up How much',
+};
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
@@ -58,7 +66,7 @@ export const createSession = (deck: Deck, store: Store) => {
   /** What a step on the piano plays: the last key that was pressed. */
   let pianoNote = $state(MIDDLE_C);
   let side = $state<Side>('pads');
-  let message = $state('Play something!');
+  let message = $state(BEGIN);
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let steering: ((arrow: Arrow) => void) | undefined;
@@ -143,6 +151,7 @@ export const createSession = (deck: Deck, store: Store) => {
         sound: preset.sound,
         knobs: preset.knobs,
         shape: PLAIN,
+        movement: STILL,
       });
     deck.play(
       preset
@@ -183,6 +192,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const ownDials: Readonly<Record<Turning, () => readonly Slider[]>> = {
     sound: () => slidersOf(sound, part),
     shape: () => [...shapeSliders(part), volumeSlider(part)],
+    move: () => [...movementSliders(part, sound), volumeSlider(part)],
     effects: () => [...effectSliders(tape.song.effects), volumeSlider(part)],
   };
   const own = $derived(ownDials[turningNow]());
@@ -191,6 +201,15 @@ export const createSession = (deck: Deck, store: Store) => {
     if (turningNow !== 'effects' || !change) return false;
     void tape.edit(change);
     return true;
+  };
+  /** What a knob does to the sound itself, when it is not only turned. */
+  const shapedTo = (knob: number, value: number) => {
+    if (turningNow === 'shape') return shapeTo(selected, knob, value);
+    return turningNow === 'move' ? moveTo(selected, knob, value) : undefined;
+  };
+  const shapedBy = (settings: Part, knob: number, clicks: number) => {
+    if (turningNow === 'shape') return shapeBy(selected, settings, knob, clicks);
+    return turningNow === 'move' ? moveBy(selected, settings, knob, clicks) : undefined;
   };
   /** What every knob does now. */
   const dials = $derived.by(() => {
@@ -203,20 +222,14 @@ export const createSession = (deck: Deck, store: Store) => {
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnTo(knob, value);
     else if (!tookEffect(effectTo(knob, value)))
-      deck.play(
-        (turningNow === 'shape' ? shapeTo(selected, knob, value) : undefined) ??
-          setKnob(selected, knob, value),
-      );
+      deck.play(shapedTo(knob, value) ?? setKnob(selected, knob, value));
   };
   const turnBy = (knob: number, clicks: number) => {
     if (side === 'theremin') return;
     const chooser = chooserFor(knob);
     if (chooser) chooser.turnBy(knob, clicks);
     else if (part && !tookEffect(effectBy(tape.song.effects, knob, clicks)))
-      deck.play(
-        (turningNow === 'shape' ? shapeBy(selected, part, knob, clicks) : undefined) ??
-          turned(selected, part, knob, clicks),
-      );
+      deck.play(shapedBy(part, knob, clicks) ?? turned(selected, part, knob, clicks));
   };
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
@@ -344,19 +357,24 @@ export const createSession = (deck: Deck, store: Store) => {
     toggleFavourite: () => {
       if (called) favourites.toggle(shelf, called);
     },
-    /** What the knobs change on the main page: the sound, its shape, or the effects of the song. */
+    /** What the knobs change on the main page: the sound, its shape, its movement, or the effects of the song. */
     get turning() {
       return turning;
     },
-    /** Lets the knobs change this, or the sound again when they already did. */
-    toggleTurning: (next: Turning) => {
-      turning = turning === next ? 'sound' : next;
+    /** First the shape, then the movement, and then the sound again. */
+    nextShaping: () => {
+      turning = AFTER_SHAPE[turning] ?? 'shape';
+      say(SHAPING_SAYS[turning] ?? BEGIN);
+    },
+    toggleEffects: () => {
+      turning = turning === 'effects' ? 'sound' : 'effects';
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {
       const isTurned = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
       const isShaped = part && !isPlain(part.shape);
-      return [isTurned, isShaped].some(Boolean);
+      const isMoving = part && !isStill(part.movement);
+      return [isTurned, isShaped, isMoving].some(Boolean);
     },
     nameFor,
     /** The names of the sounds that Previous and Next go to. */

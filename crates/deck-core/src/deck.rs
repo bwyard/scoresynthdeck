@@ -1,4 +1,5 @@
 use crate::effects::Rack;
+use crate::movement::Clock;
 use crate::player::{Beat, Player};
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
@@ -252,13 +253,18 @@ impl<H: Helper> Deck<H> {
     fn next_piece(&mut self, wanted: usize, heard: &mut impl FnMut(Heard)) {
         self.frames = wanted.next_multiple_of(BLOCK).clamp(BLOCK, PIECE);
         self.used = 0;
+        let mut clock = self.song.as_ref().map(|song| song.player.clock());
         if let Some(mut song) = self.song.take() {
             song.frames = self.frames;
             self.helper.start(song);
         }
         for block in self.piece.chunks_mut(BLOCK).take(self.frames / BLOCK) {
             let mut mix = [0.0; BLOCK];
-            self.live.render(&mut mix);
+            match clock {
+                Some(now) => self.live.render_at(now, &mut mix),
+                None => self.live.render(&mut mix),
+            }
+            clock = clock.map(Clock::next);
             for (out, x) in block.iter_mut().zip(mix) {
                 *out = x + self.theremin.next();
             }

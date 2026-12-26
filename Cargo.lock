@@ -663,6 +663,7 @@ dependencies = [
  "hound",
  "mi-plaits-dsp",
  "prime-osc",
+ "prime-random",
  "prime-signal",
  "proptest",
  "score-effects",
@@ -2538,6 +2539,11 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "prime-osc"
+version = "1.1.1"
+source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
+
+[[package]]
+name = "prime-random"
 version = "1.1.1"
 source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
 
