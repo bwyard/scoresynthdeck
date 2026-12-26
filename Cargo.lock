@@ -673,6 +673,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-models"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "proptest",
+]
+
+[[package]]
 name = "deck-panel"
 version = "0.1.0"
 
