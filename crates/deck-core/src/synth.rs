@@ -3,7 +3,7 @@ use crate::fm::Rings;
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::score::{Instruments, Played, ScoreNote};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
-use crate::sounds::{Engine, GAME_CHIP, RAIN, SOUNDS, Sound};
+use crate::sounds::{Engine, GAME_CHIP, ORGAN, RAIN, SOUNDS, Sound, organ_brightness};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
@@ -384,7 +384,7 @@ impl Slot {
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
-        let volume = sound.level() * now / FIRST_VOLUME;
+        let volume = sound.level_at(part.knobs, self.press.note) * now / FIRST_VOLUME;
         let gains = self.shaper.gains(part.shape, pace.block_seconds);
         let moving = glide(gain_before, moved.gain());
         out.iter_mut()
@@ -540,6 +540,11 @@ impl Slot {
 
 fn patch(note: f32, part: Part, engine: usize) -> Patch {
     let [harmonics, timbre, morph, decay] = part.knobs;
+    let timbre = if engine == ORGAN {
+        organ_brightness(timbre, note)
+    } else {
+        timbre
+    };
     Patch {
         note,
         harmonics,
