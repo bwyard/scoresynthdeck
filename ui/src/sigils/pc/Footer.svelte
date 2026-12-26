@@ -15,9 +15,7 @@
 
 <footer>
   <Button size="small" isOn onclick={onhelp}>Help</Button>
-  <span
-    >To change a pad or the piano, play it first. Then pick a sound, or tap steps to make a beat.</span
-  >
+  <span>To change a pad or the piano, play it first. Then pick a sound, or press Beat.</span>
   <span>{plugged}</span>
   <Button size="small" onclick={onlicences}>Licences</Button>
   <Button size="small" onclick={onlook}>See the real deck</Button>

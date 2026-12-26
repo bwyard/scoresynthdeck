@@ -40,8 +40,12 @@ const place = ({ columns, pitch, from: [x, y] }: Grid, at: number) => {
 const many = (count: number, make: (at: number) => Item): readonly Item[] =>
   Array.from({ length: count }, (_, at) => make(at));
 
-/** The 1280 x 720 screen is drawn as 800 x 450, so that fingers can hit things. */
-export const PICTURE = { width: 800, height: 450 };
+export const PIXELS = { width: 1280, height: 720 } as const;
+/**
+ * The size everything on the screen is drawn at, before it is made larger. A smaller one makes all words and
+ * buttons larger. This is the only place that says so.
+ */
+export const PICTURE = { width: 640, height: 360 } as const;
 /** The part of the screen that lights up. */
 export const PICTURE_BOX: Area = { x: EDGE + 8.29, y: EDGE + 4.21, width: 110.32, height: 62.28 };
 /** How far the hole in the front stays away from the picture on each side. */

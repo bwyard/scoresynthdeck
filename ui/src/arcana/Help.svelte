@@ -6,6 +6,7 @@
   import type { Session } from '../session.svelte';
 
   import Button from '../sparks/Button.svelte';
+  import Scroll from '../sparks/Scroll.svelte';
 
   type Props = {
     session: Session;
@@ -30,31 +31,34 @@
   };
 </script>
 
-<div class={{ whole: !isDeck }}>
+<div class={isDeck ? 'narrow' : 'whole'}>
   <nav aria-label="Help">
-    {#each pages as title, at (title)}
-      <Button
-        isOn={page === at}
-        aria-current={page === at ? 'page' : undefined}
-        onclick={() => {
-          page = at;
-        }}>{title}</Button
-      >
-    {/each}
-  </nav>
-  <article>
-    <header>
-      <h1>{pages[page]}</h1>
-      {#if guide && !guide.isReading && !isDeck}
+    <Scroll>
+      {#each pages as title, at (title)}
         <Button
-          isOn
+          isOn={page === at}
+          aria-current={page === at ? 'page' : undefined}
           onclick={() => {
-            show(guide);
-          }}>Show me on the deck</Button
+            page = at;
+          }}>{title}</Button
         >
-      {/if}
-      {#if onback}<Button onclick={onback}>Back to the deck</Button>{/if}
-    </header>
+      {/each}
+    </Scroll>
+  </nav>
+  <!-- The arrows move a text that is longer than its place. -->
+  <article data-reads>
+    {#if !isDeck}<header>
+        <h1>{pages[page]}</h1>
+        {#if guide && !guide.isReading && !isDeck}
+          <Button
+            isOn
+            onclick={() => {
+              show(guide);
+            }}>Show me on the deck</Button
+          >
+        {/if}
+        {#if onback}<Button onclick={onback}>Back to the deck</Button>{/if}
+      </header>{/if}
     {#if guide}
       <ol>
         {#each guide.steps as step (step)}<li><GuideStep {step} /></li>{/each}
@@ -96,17 +100,19 @@
     height: 100vh;
     padding: 1rem;
   }
-  nav,
-  article {
-    overflow-y: auto;
+  .narrow {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0.7rem;
   }
   nav {
     display: grid;
-    align-content: start;
-    gap: 0.35rem;
-    padding: 3px;
+    min-height: 0;
   }
-  nav > :global(button) {
+  article {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  nav :global(button) {
     padding: 0.4rem 0.7rem;
     text-align: left;
   }
@@ -128,6 +134,13 @@
     margin-bottom: 0.8rem;
     line-height: 1.5;
   }
+  .narrow ol {
+    margin: 0.2rem 0 0;
+  }
+  .narrow li {
+    margin-bottom: 0.5rem;
+    line-height: 1.35;
+  }
   dl {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -138,6 +151,14 @@
   }
   dd {
     margin: 0;
+  }
+  .narrow dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+    margin: 0;
+  }
+  .narrow dd {
+    margin-bottom: 0.6rem;
   }
   small {
     display: block;

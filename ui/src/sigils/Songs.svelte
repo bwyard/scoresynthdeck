@@ -4,6 +4,7 @@
   import Where from '../glyphs/Where.svelte';
 
   import Button from '../sparks/Button.svelte';
+  import Scroll from '../sparks/Scroll.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -11,13 +12,13 @@
 
 <div class="songs">
   <Where message={session.message} path={['Songs']} next="Pick a song to open it" />
-  <div class="list">
+  <Scroll>
     {#each session.tape.saved as name (name)}
       <Button onclick={() => session.open(name)}>{savedAt(name)}</Button>
     {:else}
       <p>No saved songs yet. Save puts this one here.</p>
     {/each}
-  </div>
+  </Scroll>
 </div>
 
 <style>
@@ -26,11 +27,5 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.4rem;
     min-height: 0;
-  }
-  .list {
-    display: grid;
-    align-content: start;
-    gap: 0.4rem;
-    overflow-y: auto;
   }
 </style>

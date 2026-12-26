@@ -1,7 +1,9 @@
 use crate::audio::Wires;
+use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
@@ -33,6 +35,27 @@ pub fn event(message: &[u8]) -> Option<Event> {
     }
 }
 
+/// Plays a note, or passes on what else was touched. Letting go of a pad always reaches the sound, so
+/// that a pad that was held when the beat was opened does not go on.
+fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
+    let touched = match event(message) {
+        Some(Event::NoteOn { part, .. })
+            if part != KEYS && wires.pads_make_beat.load(Ordering::Relaxed) =>
+        {
+            Some(Touched::Pad { pad: part })
+        }
+        Some(event) => {
+            wires.order(Order::Play(event));
+            None
+        }
+        None if is_panel => deck_panel::read(message).map(Touched::from),
+        None => None,
+    };
+    if let Some(touched) = touched {
+        let _ = wires.controls.push(touched);
+    }
+}
+
 fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnection<()>>) {
     let Ok(input) = MidiInput::new("synth deck") else {
         return;
@@ -53,11 +76,7 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, MidiInputConnecti
         let wires = Arc::clone(wires);
         let is_panel = name.contains(deck_panel::NAME);
         let heard = move |_: u64, message: &[u8], (): &mut ()| {
-            if let Some(event) = event(message) {
-                wires.order(Order::Play(event));
-            } else if is_panel && let Some(control) = deck_panel::read(message) {
-                let _ = wires.controls.push(control);
-            }
+            hear(&wires, message, is_panel);
         };
         if let Ok(connection) = input.connect(&port, "keys", heard, ()) {
             connected.insert(name, connection);
@@ -102,6 +121,26 @@ mod tests {
             })
             .collect();
         assert_eq!(played, wanted);
+    }
+
+    #[test]
+    fn pads_that_make_the_beat_are_silent_and_the_keys_still_play() {
+        let wires = Wires::new();
+        let pad_three = [0x99, FIRST_PAD + 2, 100];
+        hear(&wires, &pad_three, true);
+        assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
+        assert_eq!(wires.controls.pop(), None);
+
+        wires.pads_make_beat.store(true, Ordering::Relaxed);
+        hear(&wires, &pad_three, true);
+        assert!(wires.orders.is_empty());
+        assert_eq!(wires.controls.pop(), Some(Touched::Pad { pad: 3 }));
+
+        for still_played in [[0x89, FIRST_PAD + 2, 0], [0x90, 60, 100]] {
+            hear(&wires, &still_played, true);
+            assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
+        }
+        assert_eq!(wires.controls.pop(), None);
     }
 
     #[test]

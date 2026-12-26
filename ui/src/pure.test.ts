@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chordName } from './chords';
-import { chosenAt, middleOf } from './dials';
+import { chosenAt, listSlider, middleOf, optionsOf } from './dials';
 import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
 import { isBlack, movedBy, noteName, pianoKeys } from './notes';
@@ -143,5 +143,36 @@ describe('fingers', () => {
     expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 0, note: 60 });
     expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 3, note: 48 });
     expect(fingers.partOf('p1')).toBeUndefined();
+  });
+});
+
+describe('a list to pick from', () => {
+  const names = ['Organ 10', 'organ 2', 'Bell'];
+  const shown = (name: string, isElsewhere: boolean) => {
+    const { options, count } = optionsOf({
+      ...listSlider({ name, knob: 0 }, names, 0),
+      isElsewhere,
+    });
+    return { names: options.map((option) => option.name), at: options.map(({ at }) => at), count };
+  };
+
+  it('has sounds from A to Z, and remembers which one each is', () => {
+    expect(shown('Sound', false)).toEqual({
+      names: ['Bell', 'organ 2', 'Organ 10'],
+      at: [2, 1, 0],
+      count: 3,
+    });
+  });
+
+  it('starts with what plays now when that is from another list, and does not count it', () => {
+    expect(shown('Sound', true)).toEqual({
+      names: ['Organ 10', 'Bell', 'organ 2'],
+      at: [0, 2, 1],
+      count: 2,
+    });
+  });
+
+  it('keeps the order of other lists', () => {
+    expect(shown('Chord', false).at).toEqual([0, 1, 2]);
   });
 });
