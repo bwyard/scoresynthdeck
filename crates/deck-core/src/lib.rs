@@ -5,17 +5,21 @@
 
 mod deck;
 mod dials;
+mod fm;
 mod player;
 mod presets;
+mod shape;
 mod song;
 mod sounds;
 mod synth;
 mod take;
+mod theremin;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
 pub use player::render;
 pub use presets::{GROUPS, Group, Preset, name_of};
+pub use shape::{Shape, ShapeDial};
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound};
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};

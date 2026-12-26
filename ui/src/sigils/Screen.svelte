@@ -34,21 +34,20 @@
     layers={tape.song.layers}
     onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
   />
-  <div class="message" role="status">{session.message}</div>
 </div>
 
 <style>
   .screen {
     display: grid;
-    grid-template-rows: auto auto auto 1fr auto auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35rem;
+    gap: 0.3rem;
     min-height: 0;
     background: #0c1412;
     color: #9ff2cf;
     border: 3px solid #100e13;
     border-radius: 12px;
-    padding: 0.7rem 1.1rem;
+    padding: 0.4rem 0.8rem;
     font-family: ui-monospace, Consolas, monospace;
   }
   .line {
@@ -60,8 +59,7 @@
   .beside {
     display: flex;
     gap: 1.5rem;
-    font-size: 0.75rem;
-    opacity: 0.65;
+    opacity: 0.75;
   }
   .names {
     display: flex;
@@ -76,9 +74,5 @@
   }
   .hot {
     color: #ff8080;
-  }
-  .message {
-    font-size: 0.8rem;
-    min-height: 1.3em;
   }
 </style>

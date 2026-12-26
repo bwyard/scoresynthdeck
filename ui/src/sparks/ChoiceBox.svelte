@@ -1,7 +1,8 @@
 <script lang="ts">
   type Props = {
     label: string;
-    choices: readonly { readonly name: string }[];
+    /** `at` says which one it is, when they are not in their own order. */
+    choices: readonly { readonly name: string; readonly at?: number }[];
     at: number;
     onchange: (at: number) => void;
   };
@@ -20,8 +21,8 @@
     event.currentTarget.blur();
   }}
 >
-  {#each choices as { name }, place (place)}
-    <option value={place}>{name}</option>
+  {#each choices as { name, at: own }, place (own ?? place)}
+    <option value={own ?? place}>{name}</option>
   {/each}
 </select>
 
@@ -29,11 +30,17 @@
   select {
     appearance: none;
     max-width: 100%;
-    padding: 0 0.3rem;
+    padding: 0 1.3em 0 0.3rem;
     font: inherit;
     color: inherit;
     text-overflow: ellipsis;
-    background: var(--button);
+    /* A small arrow down, drawn as two triangles. */
+    background:
+      linear-gradient(45deg, transparent 50%, currentColor 50%) right 0.65em center / 0.35em 0.35em
+        no-repeat,
+      linear-gradient(-45deg, transparent 50%, currentColor 50%) right 0.3em center / 0.35em 0.35em
+        no-repeat,
+      var(--button);
     border: 1px solid #6a6375;
     border-radius: 5px;
   }

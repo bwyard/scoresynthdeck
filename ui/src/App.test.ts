@@ -5,6 +5,7 @@ import App from './App.svelte';
 import type { Store } from './buttons.svelte';
 import { buttonsIn, DECK_GUIDES, findButton, GUIDES, nameOf } from './help';
 import { createSession } from './session.svelte';
+import { PLAIN } from './shape';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
@@ -44,7 +45,7 @@ describe('making a beat', () => {
   it('puts the chosen pad on the steps that are tapped, and takes it off again', async () => {
     const { deck, user } = await open();
     await user.keyboard('1');
-    expect(screen.getByText('Beat for pad 1')).toBeVisible();
+    await user.click(button('Beat'));
     await user.click(button('Step 5'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 1, step: 4, note: 33 });
     expect(button('Step 5')).toHaveAttribute('aria-pressed', 'true');
@@ -52,11 +53,49 @@ describe('making a beat', () => {
     expect(button('Step 5')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('uses the last piano key for a step, and shows its name', async () => {
-    const { user } = await open();
-    await user.keyboard('d');
-    await user.click(button('Step 1'));
+  it('makes every pad a step, without a sound, until the page is left', async () => {
+    const { deck, user } = await open();
+    await user.keyboard('3');
+    await user.click(button('Beat'));
+    expect(deck.padsMakeBeat).toHaveBeenLastCalledWith(true);
+    deck.play.mockClear();
+    await user.click(button(/^Pad 5,/));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 4, note: 35 });
+    expect(button(/^Pad 5,/)).toHaveAttribute('aria-pressed', 'true');
+    deck.tell('control', { kind: 'pad', pad: 16 });
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 15, note: 35 });
+    expect(deck.play).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(deck.padsMakeBeat).toHaveBeenLastCalledWith(false);
+    await user.click(button(/^Pad 5,/));
+    expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 5 }));
+  });
+
+  it('begins with a pad, and picks another with the first knob', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Beat'));
+    const pads = screen.getByRole('combobox', { name: 'Pad' });
+    expect(pads).toHaveDisplayValue('1 Kick');
+    expect(within(pads).queryByRole('option', { name: 'Piano' })).not.toBeInTheDocument();
+    deck.tell('control', { kind: 'turn', knob: 0, by: 2 });
+    await waitFor(() => {
+      expect(pads).toHaveDisplayValue('3 Kick');
+    });
+    expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 3 }));
+    await user.keyboard('a');
+    expect(pads).toHaveDisplayValue('3 Kick');
+  });
+
+  it('can still take away steps of the piano from an older song', async () => {
+    const { deck, user } = await open();
+    const { song } = await deck.everything();
+    const steps = song.steps.with(0, song.steps[0]?.with(0, 52) ?? []);
+    deck.tell('song', { ...song, steps });
+    await user.click(button('Beat'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Pad' }), 'Piano');
     expect(button('Step 1')).toHaveTextContent('E3');
+    await user.click(button('Step 1'));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 0, step: 0, note: null });
   });
 });
 
@@ -103,14 +142,19 @@ describe('choosing a sound', () => {
     expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 1 });
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 60 }));
     await user.click(button('Sounds'));
-    expect(screen.queryByText('Pick a sound, or hit another pad')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Find a sound' })).not.toBeInTheDocument();
   });
 
   /** The deck has real pads and buttons. They cannot go away or get another name. */
   it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
     const { user } = await open();
     const list = () => screen.getByRole('main');
-    const buttons = () => within(list()).getAllByRole('button').map(nameOf);
+    // What is on the screen may change with its page. The real pads and buttons may not.
+    const buttons = () =>
+      within(list())
+        .getAllByRole('button')
+        .filter((it) => !it.closest('.device'))
+        .map(nameOf);
     const before = buttons();
     expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
     await user.click(button(name));
@@ -126,7 +170,7 @@ describe('choosing a sound', () => {
     const knobs = [0.9, 0.5, 0.5, 0.5];
     expect(deck.play).toHaveBeenCalledWith({ kind: 'ready', part: 0, sound: 1, knobs });
     const all = await deck.everything();
-    deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5 }));
+    deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5, shape: PLAIN }));
     await waitFor(() => {
       expect(button('Church organ')).toHaveAttribute('aria-pressed', 'true');
     });
@@ -158,7 +202,7 @@ describe('choosing a sound', () => {
     await user.click(button('Keys'));
     await user.click(button('Grand piano'));
     const all = await deck.everything();
-    const part = { sound: 1, knobs: [0.3, 0.9, 0.5, 0.5], note: 60, volume: 0.5 };
+    const part = { sound: 1, knobs: [0.3, 0.9, 0.5, 0.5], note: 60, volume: 0.5, shape: PLAIN };
     deck.tell('parts', all.parts.with(0, part));
     await waitFor(() => {
       expect(where()).toBe('Piano › Keys › Grand piano, changed');
@@ -173,7 +217,7 @@ describe('choosing a sound', () => {
   it('keeps the name when a knob is turned that does nothing', async () => {
     const { deck } = await open();
     const all = await deck.everything();
-    const part = { sound: 1, knobs: [0.3, 0.5, 0.5, 0.9], note: 60, volume: 0.5 };
+    const part = { sound: 1, knobs: [0.3, 0.5, 0.5, 0.9], note: 60, volume: 0.5, shape: PLAIN };
     deck.tell('parts', all.parts.with(0, part));
     expect(await screen.findByText('Grand piano')).toBeVisible();
   });
@@ -238,16 +282,18 @@ describe('choosing a sound', () => {
 
 describe('the sliders', () => {
   it('pick from a list by name, and then which word is said', async () => {
-    const { deck } = await open();
-    const says = screen.getByRole('slider', { name: 'Says' });
-    expect(says).toHaveAttribute('aria-valuetext', 'Vowels');
-    await slideTo('Says', 1);
+    const { deck, user } = await open();
+    const says = screen.getByRole('combobox', { name: 'Says' });
+    expect(says).toHaveDisplayValue('Vowels');
+    await user.selectOptions(says, 'Numbers');
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
-    deck.tell('parts', [{ sound: 0, knobs: [0.8, 0.5, 0.5, 0.5], note: 60, volume: 0.5 }]);
+    deck.tell('parts', [
+      { sound: 0, knobs: [0.8, 0.5, 0.5, 0.5], note: 60, volume: 0.5, shape: PLAIN },
+    ]);
     await waitFor(() => {
-      expect(says).toHaveAttribute('aria-valuetext', 'Numbers');
+      expect(says).toHaveDisplayValue('Numbers');
     });
-    expect(screen.getByRole('slider', { name: 'Word' })).toHaveAttribute('aria-valuetext', 'one');
+    expect(screen.getByRole('combobox', { name: 'Word' })).toHaveDisplayValue('one');
   });
 
   it('take an exact number, and keep to their range', async () => {
@@ -263,7 +309,7 @@ describe('the sliders', () => {
     await type('Volume, exact', '33');
     expect(deck.play.mock.calls).toEqual([[{ kind: 'volume', part: 0, value: 0.33 }]]);
     await user.keyboard('1');
-    expect(screen.getByText('Beat for pad 1')).toBeVisible();
+    expect(button('Sounds')).toHaveTextContent('for pad 1');
   });
 
   it('stay as they were when nothing useful is typed', async () => {
@@ -275,12 +321,6 @@ describe('the sliders', () => {
     await user.type(box, '7{Escape}');
     expect(box).toHaveValue(50);
     expect(deck.play).not.toHaveBeenCalled();
-  });
-
-  it('that pick from a list can also be chosen by name', async () => {
-    const { deck, user } = await open();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Says, by name' }), 'Numbers');
-    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.8 });
   });
 
   it('leave the keys of the piano working', async () => {
@@ -459,9 +499,10 @@ describe('what the computer can say on a button', () => {
   it('says on a pad how much of the beat it plays', async () => {
     const { user } = await open();
     await user.keyboard('1');
+    await user.click(button('Beat'));
     await user.click(button('Step 1'));
-    expect(button('Pad 1, Kick')).toHaveTextContent('1 step');
     await user.click(button('Step 5'));
+    await user.click(button('Main'));
     expect(button('Pad 1, Kick')).toHaveTextContent('2 steps');
   });
 });
@@ -474,7 +515,7 @@ it.each([true, false])(
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
     expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help']);
     await user.click(shown.getByRole('button', { name: 'Beat' }));
-    expect(shown.getByText('Tap steps, or hit another pad')).toBeVisible();
+    expect(shown.getByText('Each pad is one step')).toBeVisible();
   },
 );
 
@@ -499,7 +540,7 @@ describe('the deck itself', () => {
     deck.tell('control', { kind: 'press', button: 'play' });
     expect(deck.run).toHaveBeenCalledWith(false);
     deck.tell('control', { kind: 'press', button: 'sounds' });
-    expect(await screen.findByText('Pick a sound, or hit another pad')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Find a sound' })).toBeVisible();
     deck.tell('control', { kind: 'press', button: 'something new' });
   });
 });
@@ -522,6 +563,19 @@ it('lights a pad for a moment when the loop plays it', async () => {
 });
 
 describe('the picture of the real deck', () => {
+  it('can be steered with the arrows, and so can the window after it', async () => {
+    const { deck, user } = await open();
+    const steer = () => {
+      deck.tell('control', { kind: 'press', button: 'ok' });
+    };
+    await user.click(button('See the real deck'));
+    steer();
+    expect(button('Main')).toHaveFocus();
+    await user.click(button('Back'));
+    steer();
+    expect(button('Main')).toHaveFocus();
+  });
+
   const openRealDeck = async () => {
     const opened = await open();
     await opened.user.click(button('See the real deck'));
@@ -555,7 +609,7 @@ describe('the picture of the real deck', () => {
     await pressNamed('Undo');
     expect(deck.undo).toHaveBeenCalled();
     await user.click(screen.getAllByRole('button', { name: 'Sounds' }).at(-1) ?? document.body);
-    expect(screen.getByText('Pick a sound, or hit another pad')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Find a sound' })).toBeVisible();
   });
 
   it('shows no second set of knobs, and says what the real ones do', async () => {
@@ -664,13 +718,14 @@ describe('help', () => {
     await user.click(button('Make a beat'));
     await user.click(button('Show me on the deck'));
     expect(button('Pad 1, Kick')).toHaveAttribute('data-pointed');
+    expect(button('Beat')).toHaveAttribute('data-pointed');
+    await user.click(button('Beat'));
     await user.click(button('Next'));
-    expect(button('Pad 1, Kick')).not.toHaveAttribute('data-pointed');
-    expect(button('Step 1')).toHaveAttribute('data-pointed');
-    await user.click(button('Step 1'));
+    expect(button('Beat')).not.toHaveAttribute('data-pointed');
+    await user.click(button(/^Pad 1,/));
     expect(deck.edit).toHaveBeenCalled();
     await user.click(button('Close'));
-    expect(button('Step 1')).not.toHaveAttribute('data-pointed');
+    expect(button(/^Pad 1,/)).not.toHaveAttribute('data-pointed');
     expect(button('Help')).toBeVisible();
   });
 
@@ -695,7 +750,7 @@ describe('help', () => {
     await user.click(button('Keys on your keyboard'));
     expect(screen.getByText('F1')).toBeVisible();
     await user.keyboard('{Escape}');
-    expect(button('Step 1')).toBeVisible();
+    expect(button('Beat')).toBeVisible();
   });
 
   it('is on the deck too', async () => {

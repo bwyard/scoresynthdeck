@@ -6,14 +6,13 @@
   import { PICTURE } from '../../device/measurements';
   import DeckScreen from '../deck/DeckScreen.svelte';
   import type { Session } from '../../session.svelte';
-  import Steps from '../../sigils/Steps.svelte';
   import Transport from '../../sigils/pc/Transport.svelte';
 
   type Props = { session: Session; footer: Snippet };
   const { session, footer }: Props = $props();
 
   /** How high a window has to be to show the whole deck. In a lower one all of it gets smaller. */
-  const WHOLE = 790;
+  const WHOLE = 738;
   let height = $state(WHOLE);
   let width = $state(0);
 </script>
@@ -32,7 +31,6 @@
     <Pads {session} />
   </section>
 
-  <Steps {session} />
   <Transport {session} />
 
   <Piano {session} />

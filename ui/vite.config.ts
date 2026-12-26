@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     setupFiles: './src/test/setup.ts',
+    // With the styles, so that a test can see how large everything is.
+    css: true,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],

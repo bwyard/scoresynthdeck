@@ -20,15 +20,12 @@
   div {
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 1rem;
+    gap: 0.7rem;
     min-height: 0;
   }
   section {
     display: grid;
     align-content: start;
     gap: 0.5rem;
-  }
-  section > :global(button) {
-    min-height: 44px;
   }
 </style>

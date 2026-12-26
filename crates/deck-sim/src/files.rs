@@ -159,7 +159,7 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::Change;
+    use deck_core::{Change, Note, Shape};
 
     fn beat() -> Song {
         Song::default().changed(Change::Step {
@@ -298,6 +298,52 @@ mod tests {
         std::fs::copy(folder.join("song-1.json"), place.path().join("song-9.json"))?;
         assert!(open(&folder, "../song-9").is_err());
         assert!(open(&folder, "song-2").is_err());
+        Ok(())
+    }
+
+    fn shaped(shape: Shape) -> Song {
+        let mut song = beat();
+        song.parts[1].shape = shape;
+        let note = Note {
+            at: 0,
+            length: 100,
+            part: 1,
+            note: 33,
+            velocity: 0.5,
+            voice: song.parts[1],
+        };
+        Song {
+            layers: vec![Layer {
+                notes: vec![note],
+                ..Layer::default()
+            }],
+            ..song
+        }
+    }
+
+    #[test]
+    fn a_song_is_saved_with_its_shapes() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let song = shaped(Shape {
+            attack: 0.1,
+            release: 0.2,
+            cutoff: 0.3,
+            resonance: 0.4,
+        });
+        save(place.path(), "song-1", song.clone())?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_from_before_there_were_shapes_still_opens() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let song = shaped(Shape::default());
+        let shape = format!(",\"shape\":{}", serde_json::to_string(&Shape::default())?);
+        let old = serde_json::to_string(&song)?.replace(&shape, "");
+        assert!(!old.contains("shape"));
+        std::fs::write(place.path().join("song-1.json"), old)?;
+        assert_eq!(open(place.path(), "song-1")?, song);
         Ok(())
     }
 

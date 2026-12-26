@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { KNOBS, PICTURE_BOX } from '../../device/measurements';
-  import { slidersOf } from '../../dials';
+  import { KNOBS, PICTURE, PICTURE_BOX, PIXELS } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import type { Command } from '../../commands';
@@ -8,6 +7,7 @@
   import DeckBeat from './DeckBeat.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSongs from './DeckSongs.svelte';
+  import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
@@ -26,25 +26,32 @@
     { side: 'settings', command: 'settings', content: ButtonSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ];
-  const Content = $derived(VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain);
+  /** The theremin is opened on Main, so it has no button at the top. */
+  const Content = $derived(
+    session.side === 'theremin'
+      ? DeckTheremin
+      : (VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain),
+  );
 
-  /** What every real knob does now, right above it. */
+  /** Halfway between two knobs, a place on the screen goes from the one to the other. */
+  const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
+  const edges = [0, ...middles.slice(1).map((middle, at) => (middle + (middles[at] ?? 0)) / 2), 1];
+  /** What every real knob does now, right above it. One that does nothing leaves its room to the others. */
   const knobs = $derived(
-    slidersOf(session.sound, session.part).map(({ knob, name, text }) => {
-      const { x, width } = KNOBS[knob] ?? { x: 0, width: 0 };
-      return {
-        knob,
-        name,
-        text,
-        middle: ((x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width) * 100,
-      };
-    }),
+    KNOBS.map(({ name }, at) => ({
+      name,
+      share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
+      dial: session.dials.find(({ knob }) => knob === at),
+    })),
   );
 </script>
 
 <section
   class="device"
   aria-label="Screen"
+  style:width="{PICTURE.width}px"
+  style:height="{PICTURE.height}px"
+  style:--fit={PIXELS.width / PICTURE.width}
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -61,50 +68,61 @@
   </nav>
   <Content {session} />
   <div class="knobs">
-    {#each knobs as { knob, name, text, middle } (knob)}
-      <span style:left={knob === 0 ? '0.6rem' : `${String(middle)}%`}>{name} <b>{text}</b></span>
+    {#each knobs as { name, share, dial } (name)}
+      <span style:flex-basis="{share}%"
+        >{#if dial}{dial.name} <b>{dial.text}</b>{/if}</span
+      >
     {/each}
   </div>
 </section>
 
 <style>
-  /* The 5 inch screen: 1280 x 720 shown as 800 x 450, so that fingers can hit things. */
   section {
-    zoom: var(--zoom, 1.6);
+    zoom: var(--zoom, var(--fit));
     box-sizing: border-box;
-    width: 800px;
-    height: 450px;
-    padding: 0.5rem 0 0.3rem;
+    padding: 0.35rem 0 0.25rem;
     display: grid;
-    grid-template-rows: 42px minmax(0, 1fr) auto;
-    gap: 0.5rem;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    font-size: 1rem;
     background: #1d1b22;
   }
   section > :global(:not(.knobs)) {
-    margin: 0 0.6rem;
+    margin: 0 0.5rem;
   }
   section :global(:focus) {
     outline: 3px solid #fff;
     outline-offset: 1px;
   }
+  /* Large enough for a finger. */
+  section :global(:is(button, input, select)) {
+    min-height: 44px;
+  }
+  /* 26 letters do not fit at that size. */
+  section :global([aria-label='Letters'] button) {
+    min-height: 40px;
+  }
   nav {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 0.4rem;
+    gap: 0.3rem;
   }
   .knobs {
-    position: relative;
-    height: 1.4rem;
+    display: flex;
+    gap: 0.7rem;
+    padding: 0 0.5rem;
+    white-space: nowrap;
+    text-align: center;
   }
   .knobs span {
-    position: absolute;
-    translate: -50% 0;
-    white-space: nowrap;
-    font-size: 0.85rem;
+    flex-shrink: 9;
   }
-  /* The first knob is so near the edge that a long name would fall off the screen. */
+  .knobs span:has(b) {
+    flex-shrink: 1;
+    min-width: max-content;
+  }
   .knobs span:first-child {
-    translate: none;
+    text-align: left;
   }
   b {
     color: var(--accent);

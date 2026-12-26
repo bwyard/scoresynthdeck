@@ -63,4 +63,37 @@ describe('steering', () => {
     steer(screen, 'right');
     expect(list?.selectedIndex).toBe(1);
   });
+
+  /** Nothing has a size in these tests, so they say where everything is. */
+  const putAt = (element: Element | null, top: number, height = 10) => {
+    vi.spyOn(element ?? document.body, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, top, 10, height),
+    );
+  };
+
+  it('does not go to what is out of sight in a list, unless it is in that list already', () => {
+    const screen = screenWith(
+      '<button id="tab"></button><div data-scrolls><button id="hidden"></button><button id="seen"></button></div>',
+    );
+    putAt(screen.querySelector('#tab'), 0);
+    putAt(screen.querySelector('[data-scrolls]'), 40, 40);
+    putAt(screen.querySelector('#hidden'), 20);
+    putAt(screen.querySelector('#seen'), 45);
+    screen.querySelector<HTMLElement>('#tab')?.focus();
+    steer(screen, 'down');
+    expect(document.activeElement?.id).toBe('seen');
+    steer(screen, 'up');
+    expect(document.activeElement?.id).toBe('hidden');
+  });
+
+  it('moves the text beside a menu with right and left', () => {
+    const screen = screenWith(
+      '<div data-scrolls><button aria-current="page">One</button></div><article data-reads></article>',
+    );
+    steer(screen, 'down');
+    steer(screen, 'right');
+    expect(screen.querySelector('article')?.scrollTop).toBeGreaterThan(0);
+    steer(screen, 'left');
+    expect(screen.querySelector('article')?.scrollTop).toBe(0);
+  });
 });

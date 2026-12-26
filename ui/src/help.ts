@@ -12,10 +12,10 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make your first song',
     steps: [
       'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
-      'Hit [Pad 1] again, so that the beat is for that pad. Then tap [Step 1] and [Step 9].',
+      'Hit [Pad 1] again, then press [Beat]. Now every pad is one step of the beat. Hit [Pad 1] and [Pad 9].',
       'Press [Play]. The kick goes round and round.',
-      'Hit [Pad 3], then tap [Step 5] and [Step 13]. Now there is a beat.',
-      'Press [Record] and play a few piano keys. What you play goes round too.',
+      'Under the screen, pick pad 3 in the list Pad. Then hit [Pad 5] and [Pad 13]. Now there is a beat.',
+      'Press [Main], so that the pads play again. Press [Record] and play a few piano keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
       'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
     ],
@@ -34,21 +34,44 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
+      'Group and Sound, the first two sliders under the screen, do the same.',
+      'Looking for one? Press Find a sound, above the groups. Tap a few letters, or type them.',
+      'Press ☆ Favourite to keep the sound you hear. The group Favourites has all of them.',
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
-      'Move the sliders under the screen to change it. You can also type a number.',
+      'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the 24 synths that all the sounds are made with.',
       'Volume makes only this pad or the piano louder.',
     ],
   },
   {
+    title: 'Shape a sound',
+    steps: [
+      'Press [Shape] on the screen. The sliders under it now shape the sound of the chosen pad or the piano.',
+      'Start: all the way to Slow, the sound comes up in two seconds.',
+      'Fade: to Long, it goes on after you let go. To Short, it is cut off. In the middle it is as it was.',
+      'Filter: to Dark takes the bright part away. Edge makes what is left sing.',
+      'Press [Shape] again to get the other sliders back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
-      'Hit [Pad 1]. The row of 16 steps now belongs to that pad.',
-      'Tap [Step 1]. It lights up. Tap it again to take it away.',
+      'Hit [Pad 1], then press [Beat]. The 16 pads are now the 16 steps of the beat for that sound.',
+      'Hit [Pad 1]. It lights up, and the sound plays there. Hit it again to take it away.',
       'Press [Play]. A white line shows where the beat is.',
-      'Hit another pad and give it steps too. All beats play together.',
-      'The piano can have steps as well. Press a key first: every step you tap gets that note.',
+      'Pick another sound in the list Pad, under the screen, and give it steps too. All beats play together.',
+      'Press [Main] when you are done. The pads play again.',
+      'For a tune on the piano, press [Record] and play it.',
+    ],
+  },
+  {
+    title: 'Play the theremin',
+    steps: [
+      'Press [Theremin] on the screen. Then press and slide in the green field.',
+      'Right is higher, and up is louder. Let go to stop. The lines show every C.',
+      'It plays along with the song, but Record does not keep it yet.',
+      'Press [Main] to go back.',
     ],
   },
   {
@@ -77,7 +100,7 @@ export const GUIDES: readonly Guide[] = [
       'Every recording is a button at the bottom of the screen, with a number and its sounds.',
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
-      'Steps are not a layer. Tap them again to take them away.',
+      'The beat is not a layer. Press [Beat] to change it.',
     ],
   },
   {
@@ -134,23 +157,48 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Find your way',
     steps: [
       'The buttons beside the screen do what they say. The arrows move over the screen, and OK presses.',
-      'You can also touch the screen.',
+      'You can also touch the screen. A list that is cut off goes on: drag it, or go down with the arrows.',
+      'In Help, ▶ moves on in a long text, and ◀ goes back.',
       'The words at the bottom of the screen say what the knobs do now.',
     ],
   },
   {
     title: 'Make a beat',
     steps: [
-      'Press [Beat], then hit a pad.',
-      'Tap the steps where you want to hear it.',
-      'Press [Play]. Hit another pad to give it steps too.',
+      'Hit a pad, then press [Beat]. Now every pad is one step of the beat for that sound.',
+      'Hit the pads where you want to hear it. The screen shows which ones are on.',
+      'Press [Play]. Knob 1 picks another sound for the beat.',
+      'Press [Main], and the pads play again.',
     ],
   },
   {
     title: 'Change a sound',
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
-      'Press [Sounds]. Pick a group, then a sound. Turn the knobs to change it.',
+      'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
+      'Press [Sounds] again. Now the knobs change the sound.',
+    ],
+  },
+  {
+    title: 'Shape a sound',
+    steps: [
+      'Press [Main], then [Shape] on the screen. Now the first four knobs shape the sound.',
+      'Start and Fade say how it comes and goes. Filter makes it darker, and Edge sharper.',
+      'Press [Shape] again to get the other knobs back. Picking a sound takes all shaping away.',
+    ],
+  },
+  {
+    title: 'Find it again',
+    steps: [
+      'Press [Sounds], then ☆ Favourite, to keep the sound you hear. The group Favourites has all of them.',
+      'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
+    ],
+  },
+  {
+    title: 'Play the theremin',
+    steps: [
+      'Press [Main], then [Theremin]. Slide a finger in the green field.',
+      'Right is higher, and up is louder. Record does not keep it yet.',
     ],
   },
   {

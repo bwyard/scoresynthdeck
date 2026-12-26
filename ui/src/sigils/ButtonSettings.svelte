@@ -4,6 +4,8 @@
   import type { Session } from '../session.svelte';
 
   import Button from '../sparks/Button.svelte';
+  import Scroll from '../sparks/Scroll.svelte';
+  import { comeIntoView } from '../steer';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -32,18 +34,22 @@
     <Button size="tight" onclick={buttons.reset}>Put all back</Button>
   </section>
   <section class="jobs" aria-label="What it does">
-    {#each ALL_COMMANDS as command (command)}
-      <Button
-        size="tight"
-        isOn={job === command}
-        aria-pressed={job === command}
-        onclick={() => {
-          buttons.choose(chosen, command);
-        }}
-      >
-        {COMMANDS[command]}
-      </Button>
-    {/each}
+    <Scroll columns={3}>
+      {#each ALL_COMMANDS as command (command)}
+        {const isJob = $derived(job === command)}
+        <Button
+          size="tight"
+          isOn={isJob}
+          aria-pressed={isJob}
+          onclick={() => {
+            buttons.choose(chosen, command);
+          }}
+          {@attach isJob && comeIntoView}
+        >
+          {COMMANDS[command]}
+        </Button>
+      {/each}
+    </Scroll>
   </section>
 </div>
 
@@ -51,20 +57,26 @@
   div {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
-    gap: 0.6rem;
+    gap: 0.5rem;
+    min-height: 0;
   }
   section {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.3rem;
+    min-height: 0;
   }
   .buttons {
     grid-template-columns: repeat(6, 1fr);
   }
-  .jobs {
-    grid-template-columns: repeat(4, 1fr);
+  .buttons > :global(button) {
+    padding-inline: 0.2rem;
+  }
+  /* So large that the last row in sight is cut off, and somebody sees that there are more. */
+  .jobs :global(button) {
+    min-height: 52px;
   }
   small {
     display: block;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
   }
 </style>

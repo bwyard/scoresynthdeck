@@ -1,6 +1,6 @@
 <script lang="ts">
   import { noteName } from '../notes';
-  import { partName, PIANO } from '../parts';
+  import { PIANO } from '../parts';
   import type { Session } from '../session.svelte';
   import { stepInBar } from '../song';
 
@@ -12,8 +12,8 @@
   const isNamed = $derived(session.selected === PIANO);
 </script>
 
-<section>
-  <span>Beat for {partName(session.selected)}</span>
+<!-- In the same places as the pads, because every pad is one of them. -->
+<section aria-label="Beat">
   {#each steps as note, at (at)}
     <button
       type="button"
@@ -21,7 +21,7 @@
       aria-label="Step {at + 1}"
       aria-pressed={note !== null}
       onclick={() => session.toggleStep(at)}
-      >{note !== null && isNamed ? noteName(note) : ''}</button
+      >{note !== null && isNamed ? noteName(note) : at + 1}</button
     >
   {/each}
 </section>
@@ -29,26 +29,13 @@
 <style>
   section {
     display: grid;
-    grid-template-columns: 84px repeat(16, 1fr);
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
     gap: 0.35rem;
-    align-items: center;
-    font-size: 0.8rem;
-  }
-  /* Two rows on the small screen, so that a finger hits the right one. */
-  :global(.device) section {
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-  }
-  :global(.device) button {
-    height: 100%;
-  }
-  :global(.device) span {
-    display: none;
   }
   button {
-    height: 40px;
     padding: 0;
-    font-size: 0.72rem;
+    font-size: 1rem;
   }
   .strong:not(.on) {
     background: #5d5669;

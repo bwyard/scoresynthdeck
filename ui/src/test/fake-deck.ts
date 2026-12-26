@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Deck, Listeners, News } from '../deck';
+import { PLAIN } from '../shape';
 import { EMPTY, STEPS } from '../song';
 import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
@@ -38,6 +39,7 @@ const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   knobs: [0.5, 0.5, 0.5, 0.5],
   note: 32 + part,
   volume: 0.5,
+  shape: PLAIN,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 
@@ -100,6 +102,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     play: vi.fn((event: DeckEvent) => {
       tell('live', event);
     }),
+    padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),

@@ -58,9 +58,35 @@ const adjust = (element: Element | null, by: number) => {
   return false;
 };
 
+const READ_BY = 60;
+/** Moves the text beside a menu, when it is longer than its place. Says whether it could go on. */
+const read = (screen: HTMLElement, current: HTMLElement, by: number) => {
+  const text = current.closest('[data-scrolls]') && screen.querySelector('[data-reads]');
+  if (!text) return false;
+  const before = text.scrollTop;
+  text.scrollTop = before + by * READ_BY;
+  return text.scrollTop !== before;
+};
+
+/** A list shows what is chosen, also when a knob or a pad chose it. */
+export const comeIntoView = (element: HTMLElement) => {
+  element.scrollIntoView({ block: 'nearest' });
+};
+
+/** Whether it can be seen, or is in the list somebody already moves through. */
+const isInReach = (element: HTMLElement, current: HTMLElement) => {
+  const list = element.closest('[data-scrolls]');
+  if (!list || list.contains(current)) return true;
+  const { top, bottom } = list.getBoundingClientRect();
+  const [, y] = middle(element.getBoundingClientRect());
+  return top <= y && y <= bottom;
+};
+
+const TOUCHED = 'button:not(:disabled), input, select';
+
 /** Moves over everything in `screen` that can be touched, or presses it. */
 export const steer = (screen: HTMLElement, arrow: Arrow) => {
-  const all = [...screen.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')];
+  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
   const current = all.find((element) => element === document.activeElement);
   if (!current) {
     screen.querySelector<HTMLElement>('[aria-current]')?.focus();
@@ -71,8 +97,8 @@ export const steer = (screen: HTMLElement, arrow: Arrow) => {
     return;
   }
   const way = WAYS[arrow];
-  if (way[0] !== 0 && adjust(current, way[0])) return;
-  const others = all.filter((element) => element !== current);
+  if (way[0] !== 0 && (adjust(current, way[0]) || read(screen, current, way[0]))) return;
+  const others = all.filter((element) => element !== current && isInReach(element, current));
   const next = nextPlace(
     current.getBoundingClientRect(),
     others.map((element) => element.getBoundingClientRect()),
