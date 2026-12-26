@@ -27,7 +27,10 @@ impl Past {
     }
 
     #[must_use]
-    pub fn forgotten(self) -> Self {
+    pub fn forgotten(mut self) -> Self {
+        if cfg!(feature = "delay") {
+            self.memory.fill(0.0);
+        }
         Self { known: 0, ..self }
     }
 
@@ -50,6 +53,10 @@ impl Past {
     /// Between samples, along the curve through the four around it. A straight line would take away
     /// the top end of some notes and not of others.
     pub fn read(&self, delay: f32) -> f32 {
+        if cfg!(feature = "delay") {
+            let newest = self.now.wrapping_sub(1) & (self.memory.len() - 1);
+            return prime_signal::delay_read(&self.memory, newest, delay - 1.0);
+        }
         let whole = delay as usize;
         let x = delay - whole as f32;
         let (before, after, last) = (x + 1.0, x - 1.0, x - 2.0);

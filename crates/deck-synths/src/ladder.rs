@@ -7,7 +7,7 @@ const MOST_BACK: f32 = 3.9;
 
 /// What the four filters hold, from the first.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct LadderState([f32; 4]);
+pub(crate) struct LadderState(pub [f32; 4]);
 
 impl LadderState {
     pub const REST: Self = Self([0.0; 4]);

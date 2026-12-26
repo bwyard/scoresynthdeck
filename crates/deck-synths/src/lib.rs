@@ -30,6 +30,8 @@ mod sync;
 mod toy;
 mod voice;
 mod waves;
+#[cfg(test)]
+mod zz;
 
 pub use slide::{GLIDE, Slide, glide_seconds};
 pub use sounds::{Dial, KINDS, Kind, Sound, Touch};

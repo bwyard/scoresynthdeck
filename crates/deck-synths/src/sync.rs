@@ -45,7 +45,11 @@ impl Source<3> for Sync {
     }
 
     fn step(self, [hz, times, cutoff]: [f32; 3], _: &Past, rate: f32) -> (f32, Self) {
-        let (wave, phase) = falls_step(self.phase, hz, rate, falls(times));
+        let (wave, phase) = if cfg!(feature = "sync") {
+            prime_osc::sync_saw_step(self.phase, hz, times, rate)
+        } else {
+            falls_step(self.phase, hz, rate, falls(times))
+        };
         let (sound, filter) = svf_step(self.filter, wave, cutoff, FLAT, rate);
         (sound.low, Self { phase, filter })
     }

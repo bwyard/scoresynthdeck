@@ -42,7 +42,7 @@ impl Source<10> for Big {
         let [triangle, saw, pulse] = blend(wave);
         let opened = OPENS * (-place.age / OPEN_SECONDS).exp();
         let cutoff = above(place.hz, OCTAVES * brightness + opened, rate);
-        let [step, back] = tuned(cutoff, edge, rate);
+        let [step, back] = if cfg!(feature = "ladder") { [cutoff, 0.975 * edge] } else { tuned(cutoff, edge, rate) };
         // Waves that are not in step add up by their squares.
         let all = 1.0 + (2.0 * SIDES * SIDES + BELOW * BELOW) * body * body;
         let wide = (WIDEST * body).exp2();
@@ -80,7 +80,13 @@ impl Source<10> for Big {
         let (under, lower) = blend_step(self.lower, hz / wide, rate, shape);
         let (deep, below) = pulse_step(self.below, hz / 2.0, rate, 0.5);
         let waves = centre + body * (SIDES * (above + under) + BELOW * deep);
-        let (sound, ladder) = ladder_step(self.ladder, quieter * waves, [step, back]);
+        let (sound, ladder) = if cfg!(feature = "ladder") {
+            let state = prime_signal::LadderState { stages: self.ladder.0 };
+            let (out, after) = prime_signal::ladder_step(state, quieter * waves, step, back, rate);
+            (out.low_24, LadderState(after.stages))
+        } else {
+            ladder_step(self.ladder, quieter * waves, [step, back])
+        };
         let after = Self {
             middle,
             higher,
