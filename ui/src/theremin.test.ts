@@ -18,10 +18,10 @@ const open = async () => {
     setPointerCapture: () => undefined,
   });
   Object.defineProperties(field, { offsetWidth: { value: 300 }, offsetHeight: { value: 100 } });
-  const at = (type: 'pointerdown' | 'pointermove', x: number, y: number) =>
+  const at = (type: string, x: number, y: number, pointerId = 1) =>
     fireEvent(
       field,
-      Object.assign(new Event(type, { bubbles: true }), { pointerId: 1, offsetX: x, offsetY: y }),
+      Object.assign(new Event(type, { bubbles: true }), { pointerId, offsetX: x, offsetY: y }),
     );
   return { deck, session, user, field, at };
 };
@@ -37,9 +37,24 @@ describe('the theremin', () => {
     expect(field).toHaveTextContent('C4');
     await at('pointermove', 200, 0);
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'theremin', pitch: 72, volume: 1 });
-    await fireEvent.pointerUp(field);
+    await at('pointerup', 200, 0);
     expect(deck.play).toHaveBeenLastCalledWith(silent);
   });
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+    'follows the second of two fingers, also when the first is gone: %s',
+    async (gone) => {
+      const { deck, at } = await open();
+      await at('pointerdown', 0, 50);
+      await at('pointerdown', 100, 50, 2);
+      await at(gone, 0, 50);
+      expect(deck.play).toHaveBeenLastCalledWith({ kind: 'theremin', pitch: 60, volume: 0.5 });
+      await at('pointermove', 200, 50, 2);
+      expect(deck.play).toHaveBeenLastCalledWith({ kind: 'theremin', pitch: 72, volume: 0.5 });
+      await at(gone, 200, 50, 2);
+      expect(deck.play).toHaveBeenLastCalledWith(silent);
+    },
+  );
 
   it('stops when the page is left, and the knobs do nothing there', async () => {
     const { deck, session, at } = await open();
