@@ -181,7 +181,7 @@ mod tests {
         let mut output = vec![9.0_f32; frames * usize::from(channels)];
         speakers(channels).fill(&mut output, &wires, (Instant::now(), LATE));
         for frame in output.chunks(usize::from(channels)) {
-            assert!(frame.iter().all(|x| *x == frame[0]));
+            assert!(frame.iter().all(|x| x.to_bits() == frame[0].to_bits()));
         }
         let one = output.iter().step_by(usize::from(channels)).copied();
         (one.collect(), wires)
@@ -222,7 +222,7 @@ mod tests {
     fn it_tells_where_the_song_is_and_when_that_is_heard() {
         let wires = Wires::new();
         let mut speakers = speakers(2);
-        let mut output = [0.0_f32; 9_600];
+        let mut output = vec![0.0_f32; 9_600];
         let now = Instant::now();
         speakers.fill(&mut output, &wires, (now, LATE));
         assert_eq!(wires.position(), None);

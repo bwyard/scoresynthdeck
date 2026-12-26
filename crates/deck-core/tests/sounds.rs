@@ -396,12 +396,19 @@ fn a_ready_made_sound_is_in_tune() {
         } else {
             10
         };
-        let cents = cents_off(&played[SECOND / 10..], hz);
+        let cents = usual_cents_off(preset, hz);
         if preset.name != DRIFTS && cents.abs() > most {
             bad.push(format!("{} {cents} cents", preset.name));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// The middle of a few plays, because a plucked string begins with other noise every time.
+fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
+    let mut all = [(); 5].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    all.sort_unstable();
+    all[2]
 }
 
 /// A name that is gone would leave out nothing, and nobody would see it.
