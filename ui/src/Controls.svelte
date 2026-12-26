@@ -12,7 +12,7 @@
 <div class="controls">
   <div class="sound">
     <button class={{ on: isOpen }} aria-expanded={isOpen} onclick={session.commands.sounds}>
-      {isOpen ? 'Done' : 'Sounds'}
+      Sounds
     </button>
     <button aria-label="Previous sound" onclick={session.commands.previousSound}>◀</button>
     <button aria-label="Next sound" onclick={session.commands.nextSound}>▶</button>

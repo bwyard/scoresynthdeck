@@ -89,14 +89,29 @@ describe('playing', () => {
 });
 
 describe('choosing a sound', () => {
-  it('shows the list, plays the choice and goes back to the pads', async () => {
+  it('shows the list, plays the choice and closes again', async () => {
     const { deck, user } = await open();
     await user.click(button('Sounds'));
     await user.click(button('Organ'));
     expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 1 });
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 60 }));
-    await user.click(button('Done'));
+    await user.click(button('Sounds'));
     expect(screen.queryByText('Pick a sound for the piano')).not.toBeInTheDocument();
+  });
+
+  /** The deck has real pads and buttons. They cannot go away or get another name. */
+  it.each(['Sounds', 'Songs'])('keeps every pad and button when %s is open', async (name) => {
+    const { user } = await open();
+    const list = () => screen.getByRole('main');
+    const buttons = () =>
+      within(list())
+        .getAllByRole('button')
+        .map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
+    const before = buttons();
+    expect(before.filter((it) => it.startsWith('Pad '))).toHaveLength(16);
+    await user.click(button(name));
+    const after = buttons();
+    expect(before.filter((it) => !after.includes(it))).toEqual([]);
   });
 
   it('has ready-made sounds in groups, and calls the piano what it plays', async () => {
@@ -112,7 +127,7 @@ describe('choosing a sound', () => {
     await waitFor(() => {
       expect(button('Church organ')).toHaveAttribute('aria-pressed', 'true');
     });
-    await user.click(button('Done'));
+    await user.click(button('Sounds'));
     expect(screen.getByText('Church organ')).toBeVisible();
     deck.play.mockClear();
     await user.click(button('Next sound'));

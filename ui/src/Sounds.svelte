@@ -62,7 +62,7 @@
 <style>
   .picker {
     display: grid;
-    grid-template-columns: 116px minmax(0, 1fr);
+    grid-template-columns: 5fr 9fr;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.35rem 0.7rem;
     min-height: 0;
@@ -70,34 +70,19 @@
   h2 {
     grid-column: 1 / -1;
   }
+  /* Two columns, so that they are large enough for a finger. */
   nav,
   .sounds {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(0, 1fr));
     gap: 0.3rem;
     min-height: 0;
   }
-  nav {
-    grid-auto-rows: minmax(0, 1fr);
-  }
   .sounds {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .many {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  :global(.device) .picker {
-    grid-template-columns: 250px minmax(0, 1fr);
-  }
-  /* Large enough for a finger. */
-  :global(.device) nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  :global(.device) .sounds {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(6, minmax(0, 1fr));
-  }
-  :global(.device) .many {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   button {
@@ -106,7 +91,7 @@
     line-height: 1.05;
   }
   nav button {
-    padding: 0 0.5rem;
+    padding: 0 0.4rem;
     text-align: left;
   }
 </style>

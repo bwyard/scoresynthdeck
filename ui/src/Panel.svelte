@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Controls from './Controls.svelte';
+  import Pads from './Pads.svelte';
   import Piano from './Piano.svelte';
   import Picker from './Picker.svelte';
-  import Screen from './Screen.svelte';
   import type { Session } from './session.svelte';
   import Steps from './Steps.svelte';
   import Transport from './Transport.svelte';
@@ -15,10 +15,10 @@
 <main>
   <section>
     <div class="left">
-      <Screen {session} />
+      <Picker {session} />
       <Controls {session} />
     </div>
-    <Picker {session} />
+    <Pads {session} />
   </section>
 
   <Steps {session} />

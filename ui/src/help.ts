@@ -34,7 +34,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
-      'The same button now says Done. Press it to see the pads again.',
+      'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'Move the sliders under the screen to change it. You can also type a number.',
       'Make your own, the last group, has the 24 synths that all the sounds are made with.',
