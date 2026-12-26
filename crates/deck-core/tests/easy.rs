@@ -1,7 +1,8 @@
 use deck_core::{
-    Alone, Arpeggio, BEAT, Change, Chord, Deck, Easy, Event, Heard, KEYS, Order, Pace, Scale, Song,
-    Strum,
+    Alone, Arpeggio, BEAT, Change, Chord, Deck, Easy, Event, Heard, KEYS, Order, Pace, SOUNDS,
+    Scale, Song, Strum,
 };
+use proptest::prelude::*;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -145,6 +146,37 @@ fn left(heard: &[Heard]) -> i32 {
         .sum()
 }
 
+/// A sound that goes on for as long as its key is held.
+fn organ() -> Order {
+    let sound = SOUNDS.iter().position(|sound| sound.name == "Organ");
+    Order::Play(Event::Sound {
+        part: KEYS,
+        sound: sound.unwrap_or_default() as u8,
+    })
+}
+
+/// How loud it still is in the last of these seconds.
+fn loudness_after(deck: &mut Deck<Alone>, seconds: usize) -> f32 {
+    let (sound, _) = listen(deck, vec![], RATE as usize * seconds);
+    loudest(sound.split_at(RATE as usize * (seconds - 1)).1)
+}
+
+#[test]
+fn a_held_chord_goes_on_until_its_key_is_let_go() {
+    let mut deck = Deck::new(RATE, with(chords()), Alone::default());
+    let orders = vec![organ(), Order::Play(on(KEYS, 60)), Order::Stop];
+    listen(&mut deck, orders, 960);
+    assert!(loudness_after(&mut deck, 4) > 0.01);
+    // A keyboard may let go with a note that has no loudness.
+    let silent = Event::NoteOn {
+        part: KEYS,
+        note: 60,
+        velocity: 0.0,
+    };
+    listen(&mut deck, vec![Order::Play(silent)], 960);
+    assert!(loudness_after(&mut deck, 4) < 1e-3);
+}
+
 #[test]
 fn everything_ends_with_all_off_another_song_and_another_way_to_play() {
     let slow = Easy {
@@ -169,7 +201,8 @@ fn everything_ends_with_all_off_another_song_and_another_way_to_play() {
         for end in ends() {
             let is_only_a_change = matches!(end, Order::Song(_));
             let mut deck = Deck::new(RATE, with(easy), Alone::default());
-            let (_, mut heard) = listen(&mut deck, vec![Order::Play(on(KEYS, 60))], 12_000);
+            let (_, mut heard) =
+                listen(&mut deck, vec![organ(), Order::Play(on(KEYS, 60))], 12_000);
             let (_, more) = listen(&mut deck, vec![end], 48_000);
             heard.extend(more);
             if is_only_a_change && easy == slow {
@@ -178,8 +211,72 @@ fn everything_ends_with_all_off_another_song_and_another_way_to_play() {
                 heard.extend(listen(&mut deck, vec![Order::Play(off(KEYS, 60))], 960).1);
             }
             assert_eq!(left(&heard), 0, "{easy:?}");
-            let (sound, _) = listen(&mut deck, vec![], RATE as usize * 12);
-            assert!(loudest(&sound[RATE as usize * 11..]) < 1e-3);
+            assert!(loudness_after(&mut deck, 4) < 1e-3);
         }
+    }
+}
+
+fn any_way() -> impl Strategy<Value = Arc<Song>> {
+    (
+        prop::sample::select(vec![Chord::Off, Chord::Simple, Chord::Wide]),
+        prop::sample::select(vec![Strum::Off, Strum::Quick, Strum::Slow]),
+        prop::sample::select(vec![
+            Arpeggio::Off,
+            Arpeggio::Off,
+            Arpeggio::Up,
+            Arpeggio::Random,
+        ]),
+        prop::sample::select(vec![Scale::Every, Scale::Major]),
+    )
+        .prop_map(|(chord, strum, arpeggio, scale)| {
+            with(Easy {
+                chord,
+                strum,
+                arpeggio,
+                scale,
+                pace: Pace::Four,
+                ..Easy::default()
+            })
+        })
+}
+
+fn any_order() -> impl Strategy<Value = Order> {
+    prop_oneof![
+        6 => (60_u8..68).prop_map(|note| Order::Play(on(KEYS, note))),
+        4 => (60_u8..68).prop_map(|note| Order::Play(off(KEYS, note))),
+        2 => any_way().prop_map(Order::Song),
+        1 => any_way().prop_map(Order::Open),
+        1 => any::<bool>().prop_map(|count_in| Order::Run { count_in }),
+        1 => Just(Order::Stop),
+        1 => Just(Order::Play(Event::AllOff)),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    #[test]
+    fn no_order_of_things_leaves_a_note_behind(
+        song in any_way(),
+        all in prop::collection::vec((any_order(), 0_usize..6_000), 1..30),
+    ) {
+        let mut deck = Deck::new(RATE, song, Alone::default());
+        let mut heard = listen(&mut deck, vec![organ()], 240).1;
+        for (order, frames) in all {
+            heard.extend(listen(&mut deck, vec![order], frames + 240).1);
+        }
+        let lifts = (60..68).map(|note| Order::Play(off(KEYS, note))).collect();
+        heard.extend(listen(&mut deck, [lifts, vec![Order::Stop]].concat(), 240).1);
+        let sounding = live(&heard).iter().fold([false; 128], |mut sounding, event| {
+            match event {
+                Event::NoteOn { note, .. } => sounding[usize::from(*note)] = true,
+                Event::NoteOff { note, .. } => sounding[usize::from(*note)] = false,
+                _ => {}
+            }
+            sounding
+        });
+        prop_assert_eq!(sounding, [false; 128]);
+        prop_assert_eq!(live(&listen(&mut deck, vec![], 24_000).1), []);
+        prop_assert!(loudness_after(&mut deck, 2) < 1e-3);
     }
 }
