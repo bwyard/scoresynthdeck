@@ -5,6 +5,7 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Part } from '../types/Part';
+import type { Shape } from '../types/Shape';
 import type { Song } from '../types/Song';
 
 const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
@@ -33,11 +34,14 @@ const GROUPS = [
   },
   { name: 'Drums', presets: [{ name: 'Big kick', sound: 3, knobs: [0.9, 0.5, 0.5, 0.5] }] },
 ];
+/** How a part sounds before somebody shapes it. */
+export const PLAIN: Shape = { attack: 0, release: 0.5, cutoff: 1, resonance: 0 };
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   sound: part === 0 ? 0 : 3,
   knobs: [0.5, 0.5, 0.5, 0.5],
   note: 32 + part,
   volume: 0.5,
+  shape: PLAIN,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 

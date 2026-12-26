@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PLAIN } from './test/fake-deck';
 import { chordName } from './chords';
 import { chosenAt, middleOf } from './dials';
 import { createFingers } from './fingers';
@@ -81,7 +82,7 @@ describe('computer keys', () => {
 });
 
 describe('knobs', () => {
-  const settings = { sound: 0, knobs: [0.5, 0.5, 0.5, 0.99], note: 60, volume: 0.01 };
+  const settings = { sound: 0, knobs: [0.5, 0.5, 0.5, 0.99], note: 60, volume: 0.01, shape: PLAIN };
 
   it('move a little for every click and stop at the ends', () => {
     expect(turned(2, settings, 3, 5)).toEqual({ kind: 'knob', part: 2, knob: 3, value: 1 });

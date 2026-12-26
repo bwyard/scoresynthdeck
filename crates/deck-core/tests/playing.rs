@@ -1,6 +1,6 @@
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP,
-    Song, Synth, Take, changed, first_parts, render,
+    ShapeDial, Song, Synth, Take, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -416,6 +416,15 @@ mod anything {
     use super::*;
     use proptest::prelude::*;
 
+    fn dials() -> impl Strategy<Value = ShapeDial> {
+        prop_oneof![
+            Just(ShapeDial::Attack),
+            Just(ShapeDial::Release),
+            Just(ShapeDial::Cutoff),
+            Just(ShapeDial::Resonance),
+        ]
+    }
+
     fn events() -> impl Strategy<Value = Event> {
         let part = 0_u8..20;
         prop_oneof![
@@ -426,6 +435,16 @@ mod anything {
                 value
             }),
             (part.clone(), any::<f32>()).prop_map(|(part, value)| Event::Volume { part, value }),
+            (part.clone(), dials(), any::<f32>()).prop_map(|(part, dial, value)| Event::Shape {
+                part,
+                dial,
+                value
+            }),
+            (part.clone(), dials(), 0.0..=1.0_f32).prop_map(|(part, dial, value)| Event::Shape {
+                part,
+                dial,
+                value
+            }),
             (part.clone(), any::<u8>()).prop_map(|(part, note)| on(part, note)),
             (part, any::<u8>()).prop_map(|(part, note)| off(part, note)),
             Just(Event::AllOff),
