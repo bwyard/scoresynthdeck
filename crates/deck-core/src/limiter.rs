@@ -72,6 +72,13 @@ mod tests {
 
     const RATE: f32 = 48_000.0;
 
+    #[test]
+    fn it_eases_in_and_out_the_same_way() {
+        for (x, wanted) in [(0.0, 0.0), (0.25, 0.156_25), (0.5, 0.5), (1.0, 1.0)] {
+            assert_eq!(eased(x), wanted);
+        }
+    }
+
     fn limited(sound: impl Iterator<Item = f32>) -> Vec<f32> {
         let mut limiter = Limiter::new(RATE);
         sound.map(|x| limiter.next(x)).collect()
