@@ -12,18 +12,50 @@ const RATE = 48_000;
 /** How much sound is kept to hear how high it is: half a second. */
 const KEPT = (RATE / 2) * BYTES;
 
-const loudest = (sound: Buffer) =>
+const valuesOf = (sound: Buffer) =>
   Array.from({ length: Math.floor(sound.length / BYTES) }, (_, at) =>
-    Math.abs(sound.readFloatLE(at * BYTES)),
-  ).reduce((most, value) => Math.max(most, value), 0);
+    sound.readFloatLE(at * BYTES),
+  );
+
+const loudest = (sound: Buffer) =>
+  valuesOf(sound).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
 
 /** How often in a second the sound goes up through the middle. For a pure tone that is its pitch in Hz. */
 const pitchOf = (sound: Buffer) => {
-  const values = Array.from({ length: Math.floor(sound.length / BYTES) }, (_, at) =>
-    sound.readFloatLE(at * BYTES),
-  );
+  const values = valuesOf(sound);
   const ups = values.filter((value, at) => value >= 0 && (values[at - 1] ?? 0) < 0).length;
   return (ups * RATE) / values.length;
+};
+
+/** How much sound is needed to tell two notes next to each other apart: a quarter of a second. */
+const FOR_NOTES = (RATE / 4) * BYTES;
+/** How strong a note is next to the strongest one, before it counts. */
+const COUNTS = 0.25;
+const FAINT = 0.002;
+
+const strengthOf = (values: readonly number[], note: number) => {
+  const turn = (2 * Math.PI * 440 * 2 ** ((note - 69) / 12)) / RATE;
+  const fade = (2 * Math.PI) / values.length;
+  const [across, up] = values.reduce(
+    ([x, y], value, at) => {
+      const part = value * (1 - Math.cos(fade * at));
+      return [x + part * Math.cos(turn * at), y + part * Math.sin(turn * at)] as const;
+    },
+    [0, 0] as const,
+  );
+  return (2 * Math.hypot(across, up)) / values.length;
+};
+
+/** The notes that are heard, of those from `low` to `high`. Middle C is 60. */
+const notesIn = (sound: Buffer, low: number, high: number) => {
+  if (sound.length < FOR_NOTES) return [];
+  const values = valuesOf(sound.subarray(-FOR_NOTES));
+  const all = Array.from({ length: high - low + 1 }, (_, at) => ({
+    note: low + at,
+    strength: strengthOf(values, low + at),
+  }));
+  const most = Math.max(FAINT, ...all.map(({ strength }) => strength));
+  return all.filter(({ strength }) => strength > most * COUNTS).map(({ note }) => note);
 };
 
 /**
@@ -95,10 +127,12 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
     ear: {
       now: () => Math.max(0, ...now),
       pitch: () => pitchOf(kept),
+      notes: (low: number, high: number) => notesIn(kept, low, high),
       /** The loudest since `forget`. */
       most: () => most,
       forget: () => {
         most = 0;
+        kept = Buffer.alloc(0);
       },
     },
   };

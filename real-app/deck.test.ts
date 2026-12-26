@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, SAVED, SOUNDS, STATUS, STEPS_ON, textThatDoesNotFit } from './checks';
+import {
+  hear,
+  hearNothing,
+  SAVED,
+  showsEmptyBeat,
+  SOUNDS,
+  STATUS,
+  STEPS_ON,
+  textThatDoesNotFit,
+} from './checks';
 
 /** The size of the screen in the handheld. */
 const SCREEN = { width: 1280, height: 720 };
@@ -44,6 +53,8 @@ describe('the deck itself', () => {
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     await app.pressOnScreen('New song');
     await expect.poll(() => app.text(STATUS)).toContain('Undo brings the song back');
+    await showsEmptyBeat(app);
+    await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(SAVED));
     await app.pressOnScreen('Beat');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);

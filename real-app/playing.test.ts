@@ -1,0 +1,191 @@
+import { setTimeout as pause } from 'node:timers/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type App, createApp } from './app';
+import { hear, hearNothing, isInTune, SAVED, STATUS } from './checks';
+
+const real = createApp({ width: 1280, height: 900 });
+let app: App;
+beforeAll(async () => {
+  app = await real.open();
+});
+afterAll(() => real.close(app));
+
+const DRAW = 'Draw for the theremin here';
+const PLAY = 'Play the theremin here';
+const LINES = `[aria-label="${DRAW}"] svg g:not(.new)`;
+const KNOBS = '.device .knobs';
+
+/** Draws a line from left to right. `height` goes from 0 to 1. */
+const draw = async (from: number, to: number, height: number) => {
+  await app.holdOnScreen(DRAW, from, 1 - height);
+  await app.slideOnScreen(DRAW, to, 1 - height);
+};
+
+/** How loud it still is, from one second after a short note. */
+const leftOfNote = async () => {
+  await hearNothing(app);
+  await hear(app, () => app.press('Note 60'));
+  await pause(1200);
+  app.ear.forget();
+  await pause(1200);
+  return app.ear.most();
+};
+
+describe('easier playing', () => {
+  const heardNotes = () => app.ear.notes(57, 71);
+  const holdNote = async (note: number) => {
+    await hearNothing(app);
+    app.ear.forget();
+    await app.hold(`Note ${String(note)}`);
+  };
+
+  it('plays the note of the key when it is off', async () => {
+    await holdNote(61);
+    await expect.poll(heardNotes).toEqual([61]);
+    await app.letGo();
+  });
+
+  it('plays the nearest note of a scale', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Open easier playing');
+    await app.setOnScreen('Scale', 'Happy');
+    await expect.poll(() => app.text('.device')).toContain('Now: Happy in C');
+    await holdNote(61);
+    await expect.poll(heardNotes).toEqual([60]);
+    await app.letGo();
+  });
+
+  it('plays a chord with one key', async () => {
+    await app.setOnScreen('Chord', 'Simple');
+    await holdNote(60);
+    await expect.poll(heardNotes).toEqual([60, 64, 67]);
+    await app.letGo();
+    await holdNote(62);
+    await expect.poll(heardNotes).toEqual([62, 65, 69]);
+    await app.letGo();
+  });
+
+  it('plays a chord one note after another, and stops when the key is let go', async () => {
+    await app.setOnScreen('Arpeggio speed', '1 a beat');
+    await app.setOnScreen('Arpeggio', 'Up');
+    await holdNote(60);
+    await expect.poll(heardNotes).toEqual([60]);
+    await expect.poll(heardNotes).toEqual([64]);
+    await expect.poll(heardNotes).toEqual([67]);
+    await expect.poll(heardNotes).toEqual([60]);
+    await app.letGo();
+    await hearNothing(app);
+  });
+
+  it('can be turned off again', async () => {
+    await app.pressOnScreen('Turn all off');
+    await holdNote(61);
+    await expect.poll(heardNotes).toEqual([61]);
+    await app.letGo();
+    await app.pressOnScreen('Main');
+  });
+});
+
+describe('echo and reverb', () => {
+  it('leave nothing of a short note when they are off', async () => {
+    expect(await leftOfNote()).toBeLessThan(0.001);
+    await app.pressOnScreen('Effects');
+    await expect.poll(() => app.text(KNOBS)).toContain('Room size');
+  });
+
+  it.each([
+    { name: 'Echo', least: 0.01 },
+    { name: 'Reverb', least: 0.003 },
+  ])('$name is heard after a short note, and ends', async ({ name, least }) => {
+    await app.set(name, '60');
+    expect(await leftOfNote()).toBeGreaterThan(least);
+    await hearNothing(app);
+    await app.set(name, '0');
+    expect(await leftOfNote()).toBeLessThan(0.001);
+  });
+});
+
+describe('Move', () => {
+  it('moves the pitch of a note that is held', async () => {
+    const heardNotes = () => app.ear.notes(53, 67);
+    await app.pressOnScreen('Effects');
+    await app.pressOnScreen('Shape');
+    await app.pressOnScreen('Shape');
+    await app.set('Moves', 'Pitch');
+    await app.set('How', 'Jump');
+    await app.set('How fast', 'Slow');
+    await hearNothing(app);
+    app.ear.forget();
+    await app.hold('Note 60');
+    await expect.poll(heardNotes).toEqual([60]);
+    await app.set('How much', '100');
+    await expect.poll(heardNotes).toEqual([65]);
+    await expect.poll(heardNotes).toEqual([55]);
+    await expect.poll(heardNotes).toEqual([65]);
+    await app.set('How much', '0');
+    await expect.poll(heardNotes).toEqual([60]);
+    await app.letGo();
+    await hearNothing(app);
+    await app.pressOnScreen('Move');
+  });
+});
+
+describe('the theremin in a song', () => {
+  it('plays a line while it is drawn', async () => {
+    await app.pressOnScreen('Theremin');
+    await app.pressOnScreen('Draw');
+    await hear(app, () => draw(0.05, 0.45, 0.5));
+    await isInTune(app, 0.5);
+    await app.letGo();
+    await hearNothing(app);
+    await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+    await draw(0.55, 0.95, 0.75);
+    await app.letGo();
+    await expect.poll(() => app.texts(LINES)).toHaveLength(2);
+    await hearNothing(app);
+  });
+
+  it('plays what is drawn round and round', async () => {
+    app.ear.forget();
+    await app.press('Play');
+    await isInTune(app, 0.5);
+    await isInTune(app, 0.75);
+    await isInTune(app, 0.5);
+    await app.press('Stop');
+    await hearNothing(app);
+  });
+
+  it('keeps the lines in a saved song', async () => {
+    await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await app.pressOnScreen('Clear');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(0);
+    await app.press('Songs');
+    await expect.poll(() => app.texts(SAVED)).toHaveLength(1);
+    await app.pressOnScreen(await app.text(SAVED));
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Theremin');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(2);
+  });
+
+  it('records what is played on it', async () => {
+    await app.pressOnScreen('Clear');
+    await app.pressOnScreen('Draw');
+    await app.pressOnScreen('Main');
+    await app.press('Click');
+    await app.press('Record');
+    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await app.pressOnScreen('Theremin');
+    await app.holdOnScreen(PLAY, 0.25, 0.1);
+    await isInTune(app, 0.25);
+    await app.letGo();
+    await app.press('Finish');
+    await hearNothing(app);
+    app.ear.forget();
+    await isInTune(app, 0.25);
+    await app.press('Stop');
+    await hearNothing(app);
+    await app.pressOnScreen('Draw');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+  });
+});

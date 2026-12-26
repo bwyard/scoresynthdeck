@@ -37,14 +37,15 @@ export const findSpot = (name: string, place: Place, right: number, down: number
   return spot ?? { problem: `"${name}" is behind something or outside the window` };
 };
 
-/** Moves a slider under the screen, or picks from a list there by how its words begin. */
-export const setTo = (name: string, value: string) => {
+/** Moves a slider, or picks from a list by how its words begin. */
+export const setTo = (name: string, value: string, place: Place) => {
   const controls = [...document.querySelectorAll('input[type=range], select')].filter(
     (it): it is HTMLInputElement | HTMLSelectElement =>
-      it.getAttribute('aria-label') === name && !it.closest('.device'),
+      it.getAttribute('aria-label') === name &&
+      Boolean(it.closest('.device')) === (place === 'screen'),
   );
   const [control] = controls;
-  if (!control) return `nothing under the screen is called "${name}"`;
+  if (!control) return `nothing in the ${place} is called "${name}"`;
   if (control instanceof HTMLSelectElement) {
     const option = [...control.options].find(({ text }) => text.startsWith(value));
     if (!option) return `"${name}" has no "${value}"`;

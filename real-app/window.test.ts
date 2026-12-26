@@ -2,8 +2,17 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, SAVED, SOUNDS, STATUS, STEPS_ON, textThatDoesNotFit } from './checks';
-import { until } from './until';
+import {
+  hear,
+  hearNothing,
+  isInTune,
+  SAVED,
+  showsEmptyBeat,
+  SOUNDS,
+  STATUS,
+  STEPS_ON,
+  textThatDoesNotFit,
+} from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -80,7 +89,8 @@ describe('the window on a computer', () => {
 
     await app.press('New');
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(0);
-    expect(await app.texts(STEPS_ON)).toHaveLength(0);
+    await app.press('Pad 1');
+    await showsEmptyBeat(app);
 
     await app.press('Songs');
     await expect.poll(() => app.texts(SAVED)).toHaveLength(1);
@@ -101,10 +111,13 @@ describe('the window on a computer', () => {
     await app.pressOnScreen('Shape');
     await app.set('Filter', '10');
     await expect.poll(() => app.text('.screen .line')).toContain('changed');
+    await hearNothing(app);
     app.ear.forget();
     await app.press('Note 60', 'window', 300);
     await hearNothing(app);
     expect(app.ear.most()).toBeLessThan(open / 2);
+    // Soft, but not gone.
+    expect(app.ear.most()).toBeGreaterThan(0.002);
     await app.set('Filter', '100');
     await app.pressOnScreen('Shape');
     await app.pressOnScreen('Move');
@@ -119,17 +132,10 @@ describe('the window on a computer', () => {
     await expect.poll(app.sizes).toMatchObject({ window: { height } });
     await app.pressOnScreen('Theremin');
     await hearNothing(app);
-    /** The field goes over three octaves, from C3. */
-    const notesOff = (right: number) => 12 * Math.log2(app.ear.pitch() / 130.81) - right * 36;
-    const isInTune = (right: number) =>
-      until(
-        () => Math.abs(notesOff(right)) < 0.4,
-        () => `at ${String(right)} it is ${notesOff(right).toFixed(2)} notes off`,
-      );
     await hear(app, () => app.holdOnScreen(FIELD, 0.25, 0.1));
-    await isInTune(0.25);
+    await isInTune(app, 0.25);
     await app.slideOnScreen(FIELD, 0.75, 0.1);
-    await isInTune(0.75);
+    await isInTune(app, 0.75);
     await app.letGo();
     await hearNothing(app);
     await app.pressOnScreen('Main');
@@ -149,13 +155,26 @@ describe('the window on a computer', () => {
     expect(await textThatDoesNotFit(app)).toEqual([]);
   });
 
-  it('shows the real deck, which plays too', async () => {
+  it('shows the real deck', async () => {
     await app.press('See the real deck');
     await expect.poll(() => app.text('.bar')).toContain('True size');
+  });
+
+  it.each([
+    { inches: 5, wide: '22' },
+    { inches: 7, wide: '28.2' },
+    { inches: 8, wide: '28.7' },
+  ])('plays and has room for all text with a screen of $inches inch', async ({ inches, wide }) => {
+    await app.press(`${String(inches)} inch`);
+    await expect.poll(() => app.text('p')).toContain(`The case is ${wide} by`);
     expect(await textThatDoesNotFit(app)).toEqual([]);
     await hearNothing(app);
     await hear(app, () => app.press('Pad 1'));
+  });
+
+  it('goes back to the window', async () => {
     await app.press('Back');
+    await expect.poll(() => app.texts('.bar')).toEqual([]);
   });
 
   it('still shows everything in the lowest window', async () => {
