@@ -324,6 +324,17 @@ impl App {
         self.shown_song()
     }
 
+    /// Changes the song. One note that was added or changed is heard once.
+    pub fn edit(&self, change: Change) -> ShownSong {
+        let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
+        if is_new && let Change::Note { how } = change {
+            self.look(|recorder| recorder.song().changed_note(how))
+                .into_iter()
+                .for_each(|note| self.wires.order(Order::Hear(note)));
+        }
+        self.shown_song()
+    }
+
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
         if self.change(Order::Song, |recorder| recorder.heard(at, event)) {
             window.tell("song", self.shown_song());
@@ -518,6 +529,7 @@ mod tests {
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
+    use deck_core::NoteChange;
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::time::Instant;
@@ -568,6 +580,27 @@ mod tests {
         });
         assert_eq!(shown, app.shown_song());
         assert!(matches!(app.wires.orders.pop(), Some(Order::Song(song)) if song.bars == 4));
+    }
+
+    #[test]
+    fn a_note_is_heard_when_it_is_added_or_changed_and_not_while_recording() {
+        let app = quiet();
+        let edit = |note| {
+            let (part, step) = (1, 0);
+            let how = NoteChange::Step { part, step, note };
+            app.edit(Change::Note { how });
+            std::iter::from_fn(|| app.wires.orders.pop())
+                .filter_map(|order| match order {
+                    Order::Hear(note) => Some(note.note),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(edit(33), [33]);
+        assert_eq!(edit(34), [34]);
+        assert_eq!(edit(34), [] as [u8; 0]);
+        app.step(Order::Song, Recorder::started);
+        assert_eq!(edit(35), [] as [u8; 0]);
     }
 
     #[test]

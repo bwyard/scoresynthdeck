@@ -2,8 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Place, Preset, SOUNDS,
-    STEPS, SectionName, Shape, Song, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, Note, PARTS, Part, Place, Preset,
+    SOUNDS, STEPS, SectionName, Shape, Song, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -107,11 +107,38 @@ pub struct ShownSong {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Note")]
+struct ShownNote {
+    /// In ticks, like the length.
+    #[ts(type = "number")]
+    at: i64,
+    #[ts(type = "number")]
+    length: i64,
+    note: u8,
+    loudness: f32,
+    /// The name of its sound.
+    sound: &'static str,
+}
+
+impl From<&Note> for ShownNote {
+    fn from(note: &Note) -> Self {
+        Self {
+            at: note.at,
+            length: note.length,
+            note: note.note,
+            loudness: note.velocity,
+            sound: name_of(&note.voice),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, rename = "Layer")]
 struct ShownLayer {
     muted: bool,
     /// The names of the sounds in it.
     sounds: BTreeSet<&'static str>,
+    notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
 }
@@ -155,15 +182,16 @@ fn shown_sections(song: &Song) -> Vec<ShownSection> {
 
 impl From<&Layer> for ShownLayer {
     fn from(layer: &Layer) -> Self {
+        let notes: Vec<_> = layer.notes.iter().map(ShownNote::from).collect();
         Self {
             muted: layer.muted,
-            sounds: layer
-                .notes
+            sounds: notes
                 .iter()
-                .map(|note| name_of(&note.voice))
+                .map(|note| note.sound)
                 .chain(layer.take.iter().map(|_| MICROPHONE))
                 .chain(layer.lines.first().map(|_| THEREMIN))
                 .collect(),
+            notes,
             lines: layer.lines.clone(),
         }
     }
@@ -284,10 +312,17 @@ mod tests {
     fn a_layer_names_each_of_its_sounds_once() -> Result<(), serde_json::Error> {
         let song = to_value(ShownSong::from(&recorded(&[3, 5, 3])))?;
         let names = BTreeSet::from([SOUNDS[3].name, SOUNDS[5].name]);
+        let layer = &song["layers"][0];
+        assert_eq!(layer["sounds"], json!(names));
         assert_eq!(
-            song["layers"],
-            json!([{ "muted": false, "sounds": names, "lines": [] }])
+            (&layer["muted"], &layer["lines"]),
+            (&json!(false), &json!([]))
         );
+        assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
+        let first = json!({
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+        });
+        assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));
         Ok(())
     }

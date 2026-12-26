@@ -1,6 +1,6 @@
 use deck_core::{
-    Arrange, Change, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Take, changed,
-    first_parts,
+    Arrange, Change, Event, Layer, Line, Note, NoteChange, PARTS, Part, Point, STEP, Song, Take,
+    changed, first_parts,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,6 +36,8 @@ pub struct Recorder {
     song: Arc<Song>,
     before: Vec<Arc<Song>>,
     recording: Option<Recording>,
+    /// The last turn of a knob for a note, and the song after it.
+    turned: Option<(NoteChange, Arc<Song>)>,
 }
 
 impl Default for Recorder {
@@ -45,6 +47,7 @@ impl Default for Recorder {
             song: Arc::default(),
             before: Vec::new(),
             recording: None,
+            turned: None,
         }
     }
 }
@@ -127,6 +130,9 @@ impl Recorder {
         if matches!(change, Change::Arrange { .. }) && self.recording.is_some() {
             return self;
         }
+        if let Change::Note { how } = change {
+            return self.with_note(how);
+        }
         if let Change::Erase { .. } | Change::ClearLines = change {
             let next = Song::clone(&self.song).changed(change);
             return self.redrawn(next);
@@ -149,8 +155,36 @@ impl Recorder {
             before: remembered(self.before, &self.song),
             parts: self.parts,
             recording: self.recording.map(Recording::interrupted),
+            turned: None,
         }
         .without_lost_layer()
+    }
+
+    /// Changes one note, but not while it records. All of one turn of a knob is one change.
+    fn with_note(self, how: NoteChange) -> Self {
+        if self.recording.is_some() {
+            return self;
+        }
+        let next = self.to_save().changed(Change::Note { how });
+        if next.layers == self.song.layers && next.steps == self.song.steps {
+            return self;
+        }
+        // Whatever else is done makes another song, and then a new turn begins.
+        let goes_on = self
+            .turned
+            .as_ref()
+            .is_some_and(|(last, song)| how.goes_on_from(*last) && Arc::ptr_eq(song, &self.song));
+        let song = Arc::new(next);
+        Self {
+            turned: how.is_turn(&self.song).then(|| (how, Arc::clone(&song))),
+            before: if goes_on {
+                self.before
+            } else {
+                remembered(self.before, &self.song)
+            },
+            song,
+            ..self
+        }
     }
 
     /// Adds a line for the theremin, as it was drawn.
@@ -175,6 +209,7 @@ impl Recorder {
                 steps: Vec::new(),
                 ..recording
             }),
+            turned: None,
         }
     }
 
@@ -233,6 +268,7 @@ impl Recorder {
             song: Arc::new(song),
             before: Vec::new(),
             recording: None,
+            turned: None,
         }
     }
 
@@ -382,6 +418,7 @@ impl Recorder {
                 steps,
                 ..recording
             }),
+            turned: None,
         }
     }
 
@@ -554,6 +591,106 @@ mod tests {
         assert_eq!(bars(&undone), (1, 2));
         let one = undone.undone();
         assert!(!one.song().is_arranged() && !one.can_undo());
+    }
+
+    fn pitch(index: usize, note: u8) -> Change {
+        let how = NoteChange::Pitch {
+            layer: 0,
+            index,
+            note,
+        };
+        Change::Note { how }
+    }
+
+    fn pitches(recorder: &Recorder) -> Vec<u8> {
+        let notes = recorder.song().layers[0].notes.iter();
+        notes.map(|note| note.note).collect()
+    }
+
+    fn two_notes() -> Recorder {
+        recording(&[(0, on(60)), (10, off(60)), (20, on(62)), (30, off(62))]).finished(None)
+    }
+
+    #[test]
+    fn turning_a_knob_on_one_note_is_undone_at_once() {
+        let turn = |recorder, index| {
+            (70..90).fold(recorder, |recorder: Recorder, note| {
+                recorder.edited(pitch(index, note))
+            })
+        };
+        let first = turn(two_notes(), 0);
+        let both = turn(first, 1);
+        assert_eq!(pitches(&both), [89, 89]);
+        let one = both.undone();
+        assert_eq!(pitches(&one), [89, 62]);
+        let again = one.clone().edited(pitch(0, 40));
+        assert_eq!(pitches(&again.undone()), [89, 62]);
+        let none = one.undone();
+        assert_eq!(pitches(&none), [60, 62]);
+        assert!(none.undone().song().is_empty());
+    }
+
+    #[test]
+    fn another_change_in_between_begins_a_new_turn() {
+        let mute = |muted| Change::Mute { layer: 0, muted };
+        let turned = two_notes()
+            .edited(pitch(0, 70))
+            .edited(mute(true))
+            .edited(pitch(0, 71));
+        assert_eq!(pitches(&turned.clone().undone()), [70, 62]);
+        assert_eq!(pitches(&turned.undone().undone().undone()), [60, 62]);
+    }
+
+    #[test]
+    fn a_turn_that_changes_nothing_leaves_nothing_to_undo() {
+        let same = two_notes().edited(pitch(0, 60)).edited(pitch(9, 60));
+        assert!(same.undone().song().is_empty());
+    }
+
+    #[test]
+    fn adding_a_note_to_the_beat_and_turning_it_are_two_changes() {
+        let step = |note| Change::Note {
+            how: NoteChange::Step {
+                part: 1,
+                step: 2,
+                note,
+            },
+        };
+        let first = |recorder: &Recorder| recorder.song().steps[1][2];
+        let turned = [33, 34, 35]
+            .into_iter()
+            .fold(Recorder::default(), |recorder, note| {
+                recorder.edited(step(note))
+            });
+        assert_eq!(first(&turned), Some(35));
+        let added = turned.undone();
+        assert_eq!(first(&added), Some(33));
+        assert_eq!(first(&added.undone()), None);
+    }
+
+    #[test]
+    fn a_note_that_is_added_has_the_sound_of_now() {
+        let how = NoteChange::Add {
+            layer: 0,
+            at: STEP,
+            part: 0,
+            note: 64,
+        };
+        let added = two_notes()
+            .heard(None, Event::Sound { part: 0, sound: 9 })
+            .edited(Change::Note { how });
+        let notes = &added.song().layers[0].notes;
+        assert_eq!((notes[2].voice.sound, notes.len()), (9, 3));
+        assert_ne!(notes[0].voice.sound, 9);
+    }
+
+    #[test]
+    fn no_note_is_changed_while_it_records() {
+        let waiting = two_notes().started();
+        let song = Arc::clone(waiting.song());
+        for recorder in [waiting.clone(), waiting.paused()] {
+            assert!(Arc::ptr_eq(recorder.edited(pitch(0, 70)).song(), &song));
+        }
     }
 
     #[test]
@@ -873,6 +1010,23 @@ mod tests {
             any::<u8>().prop_map(|bars| Act::Edit(Change::Bars { bars })),
             any::<f32>().prop_map(|tempo| Act::Edit(Change::Tempo { tempo })),
             Just(Act::Edit(Change::Clear)),
+            (0_usize..3, 0_usize..4, 0_u8..128).prop_map(|(layer, index, note)| {
+                let how = NoteChange::Pitch { layer, index, note };
+                Act::Edit(Change::Note { how })
+            }),
+            (0_usize..3, 0_usize..4).prop_map(|(layer, index)| {
+                let how = NoteChange::Remove { layer, index };
+                Act::Edit(Change::Note { how })
+            }),
+            (0_usize..3, at.clone(), 0_u8..20, 0_u8..128).prop_map(|(layer, at, part, note)| {
+                let how = NoteChange::Add {
+                    layer,
+                    at,
+                    part,
+                    note,
+                };
+                Act::Edit(Change::Note { how })
+            }),
             Just(Act::Undo),
             Just(Act::Start),
             at.clone().prop_map(Act::Finish),

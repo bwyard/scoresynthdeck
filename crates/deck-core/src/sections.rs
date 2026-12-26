@@ -84,7 +84,7 @@ pub(crate) struct Round<'a> {
     layers: &'a [Layer],
 }
 
-const STEP_VELOCITY: f32 = 0.8;
+pub(crate) const STEP_VELOCITY: f32 = 0.8;
 pub(crate) const STEP_LENGTH: i64 = STEP * 9 / 10;
 
 impl<'a> Round<'a> {

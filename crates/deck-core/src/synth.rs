@@ -4,6 +4,7 @@ use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::score::{Instruments, Played, ScoreNote};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
+use crate::song::Note;
 use crate::sounds::{Engine, GAME_CHIP, ORGAN, RAIN, SOUNDS, Sound, organ_brightness};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
@@ -647,6 +648,18 @@ impl Synth {
             | Event::Theremin { .. }
             | Event::Drawing { .. } => {}
         }
+    }
+
+    /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
+    pub(crate) fn hear(&mut self, note: &Note, blocks: u32) {
+        self.release(|slot| slot.press.own.is_some());
+        self.start(Press {
+            part: note.part,
+            note: note.note,
+            velocity: note.velocity,
+            own: Some(note.voice),
+            blocks: Some(blocks),
+        });
     }
 
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {

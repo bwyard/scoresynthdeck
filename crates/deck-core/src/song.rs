@@ -1,6 +1,7 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
+use crate::notes::NoteChange;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
@@ -159,6 +160,10 @@ pub enum Change {
     Easy {
         easy: Easy,
     },
+    /// Changes one note, or adds one or takes one away.
+    Note {
+        how: NoteChange,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -235,6 +240,7 @@ impl Song {
                 });
             }
             Change::Easy { easy } => self.easy = easy.kept(),
+            Change::Note { how } => return self.with_note(how),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {

@@ -70,7 +70,7 @@ pub fn keys_play(app: State<App>, part: u8) {
 
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> ShownSong {
-    app.step(Order::Song, |recorder| recorder.edited(change))
+    app.edit(change)
 }
 
 /// Adds a line for the theremin, as it was drawn.
