@@ -6,17 +6,29 @@ import type { Sound } from './types/Sound';
 /** How far a knob may be from its place and still be the same sound. */
 const CLOSE = 0.002;
 
+/** Where a sound was picked: among the ready-made ones, or among the synths of "Make your own". */
+export type Place = {
+  readonly list: 'ready' | 'own';
+  readonly at: number;
+  /** Set when it was picked in the favourites, so that Previous and Next stay there. */
+  readonly inFavourites?: true;
+};
 /** Everything there is to pick from. */
 export type Shelf = {
   readonly groups: readonly Group[];
   readonly sounds: readonly Sound[];
+  readonly favourites?: readonly Place[];
 };
-/** Where a sound was picked: among the ready-made ones, or among the synths of "Make your own". */
-export type Place = { readonly list: 'ready' | 'own'; readonly at: number };
+/** A sound to pick, and the group it is in. */
+export type Entry = { readonly place: Place; readonly name: string; readonly group: string };
 
 export const OWN = 'Make your own';
+export const FAVOURITES = 'Favourites';
 
-export const allOf = (groups: readonly Group[]) => groups.flatMap(({ presets }) => presets);
+export const isSame = (a: Place | undefined, b: Place | undefined) =>
+  a?.list === b?.list && a?.at === b?.at;
+
+const allOf = (groups: readonly Group[]) => groups.flatMap(({ presets }) => presets);
 
 /** How far the knobs of a part are from a ready-made sound. Knobs that do nothing do not count. */
 const distance = ({ sounds }: Shelf, part: Part, { sound, knobs }: Preset) =>
@@ -48,15 +60,47 @@ export const presetAt = ({ groups }: Shelf, { list, at }: Place) =>
 
 export const nameAt = (shelf: Shelf, place: Place) => listOf(shelf, place)[place.at]?.name;
 
+/** Which favourite a place is, if it was picked there and still is one. */
+const favouriteAt = ({ favourites = [] }: Shelf, place: Place) =>
+  place.inFavourites ? favourites.findIndex((favourite) => isSame(favourite, place)) : -1;
+
 /** The place a number of sounds further, round and round. */
-export const further = (shelf: Shelf, { list, at }: Place, by: number): Place => {
-  const count = Math.max(listOf(shelf, { list, at }).length, 1);
+export const further = (shelf: Shelf, place: Place, by: number): Place => {
+  const { favourites = [] } = shelf;
+  const favourite = favouriteAt(shelf, place);
+  const next = favourites[(favourite + by + favourites.length) % favourites.length];
+  if (favourite >= 0 && next) return next;
+  const { list, at } = place;
+  const count = Math.max(listOf(shelf, place).length, 1);
   return { list, at: (at + by + count) % count };
 };
 
-/** The number of the group a place is in. "Make your own" comes after all the others. */
-export const groupAt = (shelf: Shelf, place: Place) => {
-  const preset = presetAt(shelf, place);
-  const at = shelf.groups.findIndex(({ presets }) => preset && presets.includes(preset));
-  return at < 0 ? shelf.groups.length : at;
+/** Every sound once, group by group, with the synths of "Make your own" at the end. */
+export const allEntries = ({ groups, sounds }: Shelf): readonly Entry[] => [
+  ...groups
+    .flatMap(({ name: group, presets }) => presets.map(({ name }) => ({ name, group })))
+    .map((entry, at) => ({ ...entry, place: { list: 'ready', at } as const })),
+  ...sounds.map(({ name }, at) => ({ name, group: OWN, place: { list: 'own', at } as const })),
+];
+
+/** What is in a group. A favourite keeps the name of the group it comes from. */
+export const entriesIn = (shelf: Shelf, group: string): readonly Entry[] => {
+  const all = allEntries(shelf);
+  if (group !== FAVOURITES) return all.filter((entry) => entry.group === group);
+  return (shelf.favourites ?? []).flatMap((place) =>
+    all.filter((entry) => isSame(entry.place, place)).map((entry) => ({ ...entry, place })),
+  );
 };
+
+/** The names of all groups, in the order of the screen. */
+export const groupNames = ({ groups }: Shelf) => [
+  FAVOURITES,
+  ...groups.map(({ name }) => name),
+  OWN,
+];
+
+/** The name of the group a place is in. */
+export const groupAt = (shelf: Shelf, place: Place) =>
+  favouriteAt(shelf, place) >= 0
+    ? FAVOURITES
+    : (allEntries(shelf).find((entry) => isSame(entry.place, place))?.group ?? OWN);

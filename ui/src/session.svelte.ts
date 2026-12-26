@@ -1,7 +1,19 @@
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
 import { createFingers } from './fingers';
-import { further, groupAt, isExactly, nameAt, type Place, placeOf, presetAt } from './ready';
+import { createFavourites } from './favourites.svelte';
+import {
+  further,
+  groupAt,
+  isExactly,
+  isSame,
+  nameAt,
+  OWN,
+  type Place,
+  placeOf,
+  presetAt,
+  type Shelf,
+} from './ready';
 import type { Group } from './types/Group';
 import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
@@ -47,7 +59,12 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const part = $derived(parts[selected]);
   const sound = $derived(part && sounds[part.sound]);
-  const shelf = $derived({ groups, sounds });
+  const favourites = createFavourites(store);
+  const shelf: Shelf = $derived({
+    groups,
+    sounds,
+    favourites: favourites.placesOn({ groups, sounds }),
+  });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
   const placeFor = (at: number): Place | undefined => {
@@ -61,12 +78,18 @@ export const createSession = (deck: Deck, store: Store) => {
     const preset = place && presetAt(shelf, place);
     return Boolean(settings && preset && isExactly(shelf, settings, preset));
   };
-  const nameFor = (at: number) => {
-    const place = placeFor(at);
+  /** The sound that a part is called after. */
+  const calledFor = (at: number): Place | undefined => {
+    const settings = parts[at];
     const isKnown = picked[at] !== undefined || isAsMade(at);
-    return place && isKnown ? nameAt(shelf, place) : sounds[parts[at]?.sound ?? -1]?.name;
+    return isKnown ? placeFor(at) : settings && { list: 'own', at: settings.sound };
+  };
+  const nameFor = (at: number) => {
+    const called = calledFor(at);
+    return called && nameAt(shelf, called);
   };
   const place = $derived(placeFor(selected));
+  const called = $derived(calledFor(selected));
 
   const say = (next: string) => {
     message = next;
@@ -211,17 +234,28 @@ export const createSession = (deck: Deck, store: Store) => {
     get sounds() {
       return sounds;
     },
-    get groups() {
-      return groups;
+    /** Every sound there is to pick from. */
+    get shelf() {
+      return shelf;
     },
     /** Where the sound of the chosen part came from. */
     get place() {
       return place;
     },
-    /** The group the sound of a part is in. */
+    /** The sound that can be a favourite now, and whether it is one. */
+    get favourite() {
+      return {
+        name: called && nameAt(shelf, called),
+        isFavourite: Boolean(shelf.favourites?.some((favourite) => isSame(favourite, called))),
+      };
+    },
+    toggleFavourite: () => {
+      if (called) favourites.toggle(shelf, called);
+    },
+    /** The name of the group the sound of a part is in. */
     homeOf: (at: number) => {
       const from = placeFor(at);
-      return from ? groupAt(shelf, from) : 0;
+      return from ? groupAt(shelf, from) : OWN;
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

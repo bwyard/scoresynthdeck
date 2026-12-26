@@ -34,6 +34,8 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
+      'Looking for one? Press Find a sound and tap a few letters, or type them.',
+      'Add to favourites keeps the sound you hear. All of them are in Favourites, the first group.',
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'Move the sliders under the screen to change it. You can also type a number.',
@@ -151,6 +153,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Pick a group, then a sound. Turn the knobs to change it.',
+      'Looking for one? Press Find a sound and tap a few letters.',
+      'Add to favourites keeps the sound you hear. All of them are in Favourites, the first group.',
     ],
   },
   {

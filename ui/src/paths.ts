@@ -1,12 +1,15 @@
 import { partName } from './parts';
-import { OWN } from './ready';
 import type { Session } from './session.svelte';
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** The pad or the piano, the group its sound is in, and the sound. */
-export const soundPath = (session: Session) => [
+const pathThrough = (session: Session, middle: string) => [
   capital(partName(session.selected)),
-  session.groups[session.homeOf(session.selected)]?.name ?? OWN,
+  middle,
   `${session.nameFor(session.selected) ?? '...'}${session.isChanged ? ', changed' : ''}`,
 ];
+
+/** The pad or the piano, the group its sound is in, and the sound. */
+export const soundPath = (session: Session) =>
+  pathThrough(session, session.homeOf(session.selected));
+
+export const findPath = (session: Session) => pathThrough(session, 'Find a sound');
