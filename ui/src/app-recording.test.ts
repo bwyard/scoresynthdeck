@@ -24,6 +24,31 @@ describe('recording', () => {
     expect(status()).toHaveTextContent('No notes, so nothing was added');
   });
 
+  it('can wait while something is tried, and goes on', async () => {
+    const { deck, user } = await open();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    await user.click(button(/^Record/));
+    await user.click(button('Pause'));
+    expect(deck.pause).toHaveBeenLastCalledWith(true);
+    expect(screen.getByText(/PAUSED/)).toBeVisible();
+    expect(status()).toHaveTextContent('Try anything. Nothing is recorded');
+    await user.click(button('Go on'));
+    expect(deck.pause).toHaveBeenLastCalledWith(false);
+    expect(screen.getByText(/● REC/)).toBeVisible();
+    await user.click(button('Pause'));
+    await user.click(button(/^Finish/));
+    expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull();
+    await user.click(button(/^Record/));
+    expect(button('Pause')).toBeVisible();
+  });
+
+  it('says that undo can take away more while it records', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Record/));
+    deck.tell('control', { kind: 'press', button: 'undo' });
+    expect(await screen.findByText('Undone. Again takes the one before')).toBeVisible();
+  });
+
   it('ends when the song is stopped', async () => {
     const { deck, user } = await open();
     await user.click(button(/^Record/));

@@ -195,6 +195,8 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Record]. You hear four clicks, and then it records.',
       'Play the piano or the pads. When the loop is over it starts again, and you hear what you played.',
+      'A wrong note? [Undo] takes away the last one. Press it again for the one before.',
+      'Want another sound first? Press Pause on the screen. Try anything, nothing is recorded. Then press Go on.',
       'Keep playing to add more, or press the same button again to finish.',
       'All of it is now one layer on the screen. Record again to add another.',
       'If you do not like it, press [Undo].',
@@ -364,7 +366,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Record what you play',
     steps: [
       'Press [Record]. After four clicks it records what you play.',
-      'Press it again to finish. [Undo] takes it away.',
+      '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
+      'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
     ],
   },

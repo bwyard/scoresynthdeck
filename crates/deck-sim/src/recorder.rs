@@ -22,6 +22,10 @@ struct Recording {
     held: BTreeMap<Key, Note>,
     /// Where the hand on the theremin was, since it came.
     hand: Vec<Point>,
+    /// The song before each thing that was played, but not before the first. Undo goes back through them.
+    steps: Vec<Arc<Song>>,
+    /// Whether what is played now is only heard.
+    is_paused: bool,
 }
 
 /// The song, and what is being recorded into it. Every step gives the next one back.
@@ -90,6 +94,7 @@ impl Recording {
     fn interrupted(self) -> Self {
         Self {
             interrupted: true,
+            steps: Vec::new(),
             ..self
         }
     }
@@ -157,6 +162,7 @@ impl Recorder {
             parts: self.parts,
             recording: self.recording.map(|recording| Recording {
                 layer: None,
+                steps: Vec::new(),
                 ..recording
             }),
         }
@@ -180,19 +186,30 @@ impl Recorder {
         }
     }
 
-    /// Goes back one change, but keeps the tempo, the effects and how the keys are played.
-    pub fn undone(self) -> Self {
-        let Some((last, before)) = self.before.split_last() else {
-            return self;
-        };
-        let song = Arc::new(Song {
+    /// This song with the tempo, the effects and the way the keys are played of now.
+    fn as_now(&self, song: &Song) -> Arc<Song> {
+        Arc::new(Song {
             tempo: self.song.tempo,
             effects: self.song.effects,
             easy: self.song.easy,
-            ..Song::clone(last)
-        });
+            ..song.clone()
+        })
+    }
+
+    /// Goes back one change. While it records, that is the last thing that was played.
+    pub fn undone(mut self) -> Self {
+        let played = self.recording.as_mut().and_then(|now| now.steps.pop());
+        if let Some(last) = played {
+            return Self {
+                song: self.as_now(&last),
+                ..self
+            };
+        }
+        let Some((last, before)) = self.before.split_last() else {
+            return self;
+        };
         Self {
-            song,
+            song: self.as_now(last),
             before: before.to_vec(),
             recording: self.recording.map(Recording::interrupted),
             ..self
@@ -218,21 +235,45 @@ impl Recorder {
 
     /// Ends the recording, with the notes that are still held.
     pub fn finished(self, now: Option<i64>) -> Self {
+        Self {
+            recording: None,
+            ..self.let_go(now)
+        }
+    }
+
+    /// What is played after this is only heard, until it goes on. What is held now ends here.
+    pub fn paused(self) -> Self {
+        self.with_pause(true)
+    }
+
+    /// Records again, into the same layer.
+    pub fn resumed(self) -> Self {
+        self.with_pause(false)
+    }
+
+    fn with_pause(self, is_paused: bool) -> Self {
+        Self {
+            recording: self.recording.map(|recording| Recording {
+                is_paused,
+                ..recording
+            }),
+            ..self
+        }
+    }
+
+    /// Writes what is held into the song.
+    pub fn let_go(self, now: Option<i64>) -> Self {
         let held: Vec<Key> = self
             .recording
             .iter()
             .flat_map(|recording| recording.held.keys().copied())
             .collect();
-        let done = match now {
+        match now {
             Some(now) => held
                 .into_iter()
                 .fold(self, |recorder, key| recorder.released(key, now))
                 .taken_away(Some(now)),
             None => self,
-        };
-        Self {
-            recording: None,
-            ..done
         }
     }
 
@@ -242,6 +283,9 @@ impl Recorder {
             parts: changed(self.parts, event),
             ..self
         };
+        if next.recording.as_ref().is_some_and(|now| now.is_paused) {
+            return next;
+        }
         match (at, event) {
             (
                 Some(at),
@@ -311,10 +355,12 @@ impl Recorder {
             return self;
         };
         let layer = recording.layer.unwrap_or(self.song.layers.len());
-        let before = if recording.layer.is_some() && !recording.interrupted {
-            self.before
+        // All of it is one change afterwards. Until then every step of it can be undone.
+        let goes_on = recording.layer.is_some() && !recording.interrupted;
+        let (before, steps) = if goes_on {
+            (self.before, remembered(recording.steps, &self.song))
         } else {
-            remembered(self.before, &self.song)
+            (remembered(self.before, &self.song), Vec::new())
         };
         Self {
             parts: self.parts,
@@ -323,6 +369,7 @@ impl Recorder {
             recording: Some(Recording {
                 layer: Some(layer),
                 interrupted: false,
+                steps,
                 ..recording
             }),
         }
@@ -485,6 +532,61 @@ mod tests {
     }
 
     #[test]
+    fn undo_while_recording_takes_away_the_last_note_and_then_the_one_before() {
+        let three = recording(&[
+            (0, on(60)),
+            (10, off(60)),
+            (20, on(62)),
+            (30, off(62)),
+            (40, on(64)),
+            (50, off(64)),
+        ])
+        .edited(Change::Tempo { tempo: 140.0 });
+        let two = three.clone().undone();
+        assert_eq!(times(&two), [[(0, 10), (20, 10)]]);
+        assert!((two.song().tempo - 140.0).abs() < f32::EPSILON);
+        let one = two.undone();
+        assert_eq!(times(&one), [[(0, 10)]]);
+        assert!(one.clone().undone().song().is_empty());
+        let other = played(one, &[(60, on(65)), (90, off(65))]).finished(None);
+        assert_eq!(times(&other), [[(0, 10), (60, 30)]]);
+        assert!(other.undone().song().is_empty());
+        assert!(three.finished(None).undone().song().is_empty());
+    }
+
+    #[test]
+    fn nothing_is_kept_while_it_is_paused_and_then_it_goes_on_in_the_same_layer() {
+        let sound = |sound| Event::Sound { part: 0, sound };
+        let paused = recording(&[(0, sound(5)), (0, on(60))])
+            .let_go(Some(40))
+            .paused();
+        let tried = played(
+            paused,
+            &[
+                (45, off(60)),
+                (50, sound(9)),
+                (60, on(62)),
+                (70, off(62)),
+                (80, hand(60.0)),
+                (90, on(67)),
+            ],
+        );
+        assert_eq!(times(&tried), [[(0, 40)]]);
+        let on_again = played(
+            tried.resumed(),
+            &[(100, off(67)), (110, on(64)), (130, off(64))],
+        )
+        .finished(Some(200));
+        assert_eq!(times(&on_again), [[(0, 40), (110, 20)]]);
+        let sounds = on_again.song().layers[0].notes.iter();
+        assert_eq!(
+            sounds.map(|note| note.voice.sound).collect::<Vec<_>>(),
+            [5, 9]
+        );
+        assert!(on_again.undone().song().is_empty());
+    }
+
+    #[test]
     fn a_note_is_recorded_with_the_shape_it_began_with() {
         let dark = |value| Event::Shape {
             part: 0,
@@ -530,7 +632,7 @@ mod tests {
                 &[(20, on(62)), (50, off(62)), (60, on(64)), (70, off(64))],
             );
             assert_eq!(times(&later)[0], [(0, 10), (20, 30), (60, 10)]);
-            let undone = later.undone();
+            let undone = later.undone().undone();
             assert_eq!(undone.song(), &song);
             let again = played(undone, &[(80, on(65)), (90, off(65))]).undone();
             assert_eq!(again.song(), &song);
@@ -719,6 +821,8 @@ mod tests {
         Undo,
         Start,
         Finish(i64),
+        Pause(i64),
+        Resume,
         Play(i64, Event),
         Draw(Vec<Point>),
     }
@@ -735,6 +839,8 @@ mod tests {
             Just(Act::Undo),
             Just(Act::Start),
             at.clone().prop_map(Act::Finish),
+            at.clone().prop_map(Act::Pause),
+            Just(Act::Resume),
             (at.clone(), key.clone(), 0.0_f32..2.0).prop_map(|(at, (part, note), velocity)| {
                 Act::Play(
                     at,
@@ -767,6 +873,8 @@ mod tests {
             Act::Undo => recorder.undone(),
             Act::Start => recorder.started(),
             Act::Finish(at) => recorder.finished(Some(*at)),
+            Act::Pause(at) => recorder.let_go(Some(*at)).paused(),
+            Act::Resume => recorder.resumed(),
             Act::Play(at, event) => recorder.heard(Some(*at), *event),
             Act::Draw(stroke) => recorder.drawn(stroke),
         }

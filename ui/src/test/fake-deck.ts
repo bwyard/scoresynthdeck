@@ -143,6 +143,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     ),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
     record: vi.fn(() => Promise.resolve(song)),
+    pause: vi.fn<Deck['pause']>(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
     gear: vi.fn(() => Promise.resolve(gear)),
     useSpeaker: vi.fn<Deck['useSpeaker']>((speaker) => {

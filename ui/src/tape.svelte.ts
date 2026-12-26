@@ -15,6 +15,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   let step = $state<number | null>(null);
   /** How many layers there were when the recording began. */
   let layersBefore = $state<number | null>(null);
+  let paused = $state(false);
   let microphone = $state<Microphone>('closed');
   let saved = $state.raw<readonly string[]>([]);
 
@@ -28,6 +29,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
 
   const finishRecording = async (before: number) => {
     layersBefore = null;
+    paused = false;
     song = await deck.record(false);
     say(
       song.layers.length > before
@@ -91,6 +93,16 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     return undefined;
   };
 
+  const togglePause = async () => {
+    if (layersBefore === null) {
+      say('Pause is for while you record');
+      return;
+    }
+    paused = !paused;
+    say(paused ? 'Try anything. Nothing is recorded' : 'It records again');
+    song = await deck.pause(paused);
+  };
+
   const stop = async () => {
     await stopListening();
     if (layersBefore !== null) await finishRecording(layersBefore);
@@ -115,6 +127,10 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     },
     get recording() {
       return layersBefore !== null;
+    },
+    /** Whether the recording waits, so that anything can be tried. */
+    get paused() {
+      return paused;
     },
     get listening() {
       return isListening();
@@ -141,6 +157,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     stop,
     togglePlay: () => (playing ? stop() : start()),
     toggleRecord,
+    togglePause,
     toggleMicrophone: () => pressMicrophone[microphone](),
     /** The microphone closed by itself, or because it was asked to. */
     heard: (isAdded: boolean) => {
@@ -156,7 +173,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     },
     undo: async () => {
       song = await deck.undo();
-      say('Undone');
+      say(layersBefore === null ? 'Undone' : 'Undone. Again takes the one before');
     },
     /** Begins another song. The old one is kept in the list. */
     begin: async () => {

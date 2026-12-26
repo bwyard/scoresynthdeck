@@ -2,6 +2,7 @@
 export const COMMANDS = {
   play: 'Play',
   record: 'Record',
+  pause: 'Pause',
   microphone: 'Microphone',
   click: 'Click',
   undo: 'Undo',

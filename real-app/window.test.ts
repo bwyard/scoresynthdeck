@@ -105,6 +105,27 @@ describe('the window on a computer', () => {
     await app.press('Stop');
   });
 
+  it('records nothing while it is paused, and undoes one note at a time', async () => {
+    await app.press('Record');
+    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await app.pressOnScreen('Pause');
+    await expect.poll(() => app.text('.screen .hot')).toContain('PAUSED');
+    await app.press('Note 62', 'window', 300);
+    expect(await app.texts(LAYERS)).toHaveLength(1);
+    await app.pressOnScreen('Go on');
+    await expect.poll(() => app.text('.screen .hot')).toContain('● REC');
+    await app.press('Note 64', 'window', 300);
+    await expect.poll(() => app.texts(LAYERS)).toHaveLength(2);
+    await app.press('Note 65', 'window', 300);
+    await app.press('Undo');
+    await expect.poll(() => app.text(STATUS)).toBe('Undone. Again takes the one before');
+    expect(await app.texts(LAYERS)).toHaveLength(2);
+    await app.press('Undo');
+    await expect.poll(() => app.texts(LAYERS)).toHaveLength(1);
+    await app.press('Finish');
+    await app.press('Stop');
+  });
+
   it('saves the song as a sound file, and opens it again', async () => {
     await app.press('Save');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
