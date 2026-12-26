@@ -72,6 +72,11 @@ pub enum Event {
         part: u8,
         value: f32,
     },
+    /// Where a hand is on the theremin. The pitch is a note, with everything between two notes too.
+    Theremin {
+        pitch: f32,
+        volume: f32,
+    },
     AllOff,
 }
 
@@ -166,7 +171,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.volume = value.clamp(0.0, 1.0);
             }
         }
-        Event::NoteOn { .. } | Event::NoteOff { .. } | Event::AllOff => {}
+        Event::NoteOn { .. } | Event::NoteOff { .. } | Event::Theremin { .. } | Event::AllOff => {}
     }
     parts
 }
@@ -384,7 +389,8 @@ impl Synth {
             Event::Sound { .. }
             | Event::Ready { .. }
             | Event::Knob { .. }
-            | Event::Volume { .. } => {}
+            | Event::Volume { .. }
+            | Event::Theremin { .. } => {}
         }
     }
 

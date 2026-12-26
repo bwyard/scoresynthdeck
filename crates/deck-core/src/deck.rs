@@ -1,6 +1,7 @@
 use crate::player::{Beat, Player};
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
+use crate::theremin::Theremin;
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 
@@ -136,6 +137,7 @@ impl Helper for Alone {
 #[derive(Debug)]
 pub struct Deck<H> {
     live: Synth,
+    theremin: Theremin,
     /// Away only while the helper has it.
     song: Option<Box<SongHalf>>,
     helper: H,
@@ -153,6 +155,7 @@ impl<H: Helper> Deck<H> {
     pub fn new(sample_rate: u32, song: Arc<Song>, helper: H) -> Self {
         Self {
             live: Synth::new(sample_rate, song.first()),
+            theremin: Theremin::new(sample_rate),
             song: Some(Box::new(SongHalf {
                 player: Player::new(sample_rate, song),
                 click: Click {
@@ -208,6 +211,11 @@ impl<H: Helper> Deck<H> {
         match order {
             Order::Play(event) => {
                 self.live.apply(event);
+                match event {
+                    Event::Theremin { pitch, volume } => self.theremin.follow(pitch, volume),
+                    Event::AllOff => self.theremin.let_go(),
+                    _ => {}
+                }
                 if event.is_setting() {
                     player.apply(event);
                 }
@@ -220,6 +228,7 @@ impl<H: Helper> Deck<H> {
             Order::Open(song) => {
                 player.stop();
                 self.live.apply(Event::AllOff);
+                self.theremin.let_go();
                 self.live.set_parts(song.first());
                 player.set_parts(&song);
                 player.set_song(song);
@@ -241,7 +250,9 @@ impl<H: Helper> Deck<H> {
         for block in self.piece.chunks_mut(BLOCK).take(self.frames / BLOCK) {
             let mut mix = [0.0; BLOCK];
             self.live.render(&mut mix);
-            block.copy_from_slice(&mix);
+            for (out, x) in block.iter_mut().zip(mix) {
+                *out = x + self.theremin.next();
+            }
         }
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {

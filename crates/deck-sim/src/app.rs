@@ -4,7 +4,7 @@ use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
 use crate::midi;
 use crate::recorder::Recorder;
-use crate::shown::{ShownSong, Touched};
+use crate::shown::ShownSong;
 use deck_core::{BEAT, Event, Heard, Order, Song, Take};
 use serde::Serialize;
 use std::path::Path;
@@ -259,7 +259,7 @@ impl App {
             }
         }
         while let Some(control) = self.wires.controls.pop() {
-            window.tell("control", Touched::from(control));
+            window.tell("control", control);
         }
     }
 
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn the_loop_and_the_buttons_reach_the_window() {
         let app = quiet();
-        let _ = app.wires.controls.push(Control::Press(Button::Undo));
+        let _ = app.wires.controls.push(Control::Press(Button::Undo).into());
         let told = told(
             &app,
             [Heard::Step { step: -3 }, Heard::Loop { part: 1, note: 33 }],

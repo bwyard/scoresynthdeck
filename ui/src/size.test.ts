@@ -23,7 +23,7 @@ const isHelper = (element: Element) => element.matches('small, [role="status"]')
 const describeIt = (element: Element, size: string) =>
   `${element.tagName} ${element.textContent.trim().slice(0, 20)}: ${size}`;
 
-it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help'])(
+it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help', 'Theremin'])(
   'can be read and touched on the real screen: %s',
   async (page) => {
     const session = createSession(createFakeDeck({ device: true }), {
