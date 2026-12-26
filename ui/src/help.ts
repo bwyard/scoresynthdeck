@@ -162,6 +162,14 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Record your voice',
+    steps: [
+      'Put on headphones. Otherwise the microphone hears the music too.',
+      'Press [Main], then [Microphone] on the screen. After four clicks it records.',
+      'It stops by itself after one round of the loop. [Undo] takes it away.',
+    ],
+  },
+  {
     title: 'Save and open songs',
     steps: ['Press [Songs]. There you can save this song, open another or make a new one.'],
   },
@@ -169,7 +177,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Change the buttons',
     steps: [
       'Press [Settings], pick a button, and then what it does.',
-      'There are more jobs than buttons. Microphone is one of them.',
+      'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
 ];
@@ -188,10 +196,12 @@ export const buttonsIn = (step: string): readonly string[] =>
     .filter(({ isButton }) => isButton)
     .map(({ text }) => text);
 
-const nameOf = (element: Element) => {
+/** What is on a button beside its name: a computer key, and a few words about it. */
+const EXTRA = ['KBD', 'SMALL'];
+export const nameOf = (element: Element) => {
   const label = element.getAttribute('aria-label');
   if (label !== null) return label;
-  const words = [...element.childNodes].filter((node) => node.nodeName !== 'KBD');
+  const words = [...element.childNodes].filter((node) => !EXTRA.includes(node.nodeName));
   return words
     .map((node) => node.textContent ?? '')
     .join('')
@@ -201,8 +211,10 @@ const nameOf = (element: Element) => {
 /** Finds what a guide points at. `Pad 1` is also found as `Pad 1, Kick`. */
 export const findButton = (page: ParentNode, name: string) => {
   const all = [...page.querySelectorAll<HTMLElement>('button, select, input')];
-  return (
-    all.find((element) => nameOf(element) === name) ??
-    all.find((element) => nameOf(element).startsWith(`${name},`))
-  );
+  const exact = all.filter((element) => nameOf(element) === name);
+  const found = exact.length
+    ? exact
+    : all.filter((element) => nameOf(element).startsWith(`${name},`));
+  // The screen has some of the same names. The button beside it is the one that is meant.
+  return found.find((element) => !element.closest('.device')) ?? found[0];
 };

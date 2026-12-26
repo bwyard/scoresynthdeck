@@ -25,7 +25,7 @@ const LOOK_EVERY = 2000;
 
 const FASTER = 5;
 
-/** What takes the most room now. `pads` is where it begins. The PC window has no beat or settings. */
+/** What is on the screen now. `pads` is where it begins. */
 export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
@@ -218,9 +218,10 @@ export const createSession = (deck: Deck, store: Store) => {
     get place() {
       return place;
     },
-    /** The group of that sound. */
-    get home() {
-      return place ? groupAt(shelf, place) : 0;
+    /** The group the sound of a part is in. */
+    homeOf: (at: number) => {
+      const from = placeFor(at);
+      return from ? groupAt(shelf, from) : 0;
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

@@ -24,13 +24,13 @@ const CHORDS: ReadonlyMap<string, string> = new Map([
 const above = (root: number, notes: readonly number[]) =>
   [...new Set(notes.map((note) => (((note - root) % OCTAVE) + OCTAVE) % OCTAVE))]
     .filter((distance) => distance > 0)
-    .sort((one, other) => one - other)
+    .toSorted((one, other) => one - other)
     .join(',');
 
 /** The name of a chord, if these notes are one. The lowest note is tried as its root first. */
 export const chordName = (notes: readonly number[]) =>
-  [...notes]
-    .sort((one, other) => one - other)
+  notes
+    .toSorted((one, other) => one - other)
     .flatMap((root) => {
       const kind = CHORDS.get(above(root, notes));
       return kind ? [`${shortName(root)} ${kind}`] : [];

@@ -6,6 +6,60 @@ import svelteParser from 'svelte-eslint-parser';
 import tseslint from 'typescript-eslint';
 
 const NO_CLASS = 'Prefer functions and plain values over classes.';
+const NO_LOOP = 'Prefer map, filter, find or flatMap over a loop.';
+const NO_CHANGE = 'Make a new value and keep the old one as it is.';
+/** The window's code has stricter rules than the scripts. */
+const banned = [
+  { selector: 'ClassDeclaration', message: NO_CLASS },
+  { selector: 'ClassExpression', message: NO_CLASS },
+  {
+    selector:
+      ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)',
+    message: NO_LOOP,
+  },
+  { selector: 'UpdateExpression', message: NO_CHANGE },
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(push|pop|shift|unshift|splice|sort|reverse)$/]',
+    message: NO_CHANGE,
+  },
+];
+
+/** Parts are made of smaller parts: sparks, glyphs, sigils and then arcana. Never the other way round. */
+const LEVELS = ['sparks', 'glyphs', 'sigils', 'arcana'];
+/** Only the larger parts know the whole app. The small ones get what they show. */
+const SMALL = ['sparks', 'glyphs'];
+/** The app has two front pages. What is only for one of them is in a folder with its name. */
+const PC = { group: ['**/pc/*'], message: 'Only the window on a computer has this.' };
+const DECK = { group: ['**/deck/*'], message: 'Only the real deck has this.' };
+const PLACES = [
+  { folder: '', banned: [PC, DECK] },
+  { folder: 'deck/', banned: [PC] },
+  // The computer can show a picture of the real deck.
+  { folder: 'pc/', banned: [] },
+];
+const levelRules = LEVELS.flatMap((level, at) => PLACES.map((place) => ({ level, at, ...place })))
+  .map(({ level, at, folder, banned: others }) => ({
+    files: [`ui/src/${level}/${folder}*.svelte`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...others,
+            ...LEVELS.slice(at + 1).map((larger) => ({
+              group: [`**/${larger}/*`],
+              message: `${level} are not made of ${larger}.`,
+            })),
+            ...(SMALL.includes(level)
+              ? [{ group: ['**/session.svelte'], message: 'Give it only what it shows.' }]
+              : []),
+          ],
+        },
+      ],
+    },
+  }))
+  .filter(({ rules }) => rules['no-restricted-imports'][1].patterns.length);
 
 export default tseslint.config(
   {
@@ -58,9 +112,35 @@ export default tseslint.config(
     rules: { 'prefer-const': 'off' },
   },
   {
-    // svelte-check looks after the types in here.
-    files: ['**/*.svelte'],
-    extends: [tseslint.configs.disableTypeChecked],
+    files: ['ui/src/**/*.{ts,svelte}'],
+    rules: {
+      eqeqeq: 'error',
+      'no-restricted-syntax': ['error', ...banned],
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+    },
+  },
+  {
+    files: ['ui/src/**/*.svelte'],
+    rules: {
+      'svelte/block-lang': ['error', { script: 'ts' }],
+      'svelte/button-has-type': 'error',
+      'svelte/derived-has-same-inputs-outputs': 'error',
+      'svelte/no-add-event-listener': 'error',
+      'svelte/no-ignored-unsubscribe': 'error',
+      'svelte/no-target-blank': 'error',
+      'svelte/no-top-level-browser-globals': 'error',
+      'svelte/require-event-prefix': 'error',
+      'svelte/shorthand-attribute': 'error',
+      'svelte/shorthand-directive': 'error',
+      // The linter does not know the types of events and callbacks in the markup. svelte-check does.
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+    },
   },
   {
     // A command, so it prints what it found.
@@ -82,4 +162,5 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
     rules: { 'no-console': 'off' },
   },
+  ...levelRules,
 );

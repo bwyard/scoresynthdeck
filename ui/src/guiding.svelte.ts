@@ -22,7 +22,7 @@ export const createCoach = () => {
       at = 0;
     },
     next: () => {
-      if (at + 1 < (guide?.steps.length ?? 0)) at += 1;
+      if (at + 1 < (guide?.steps.length ?? 0)) at = at + 1;
       else end();
     },
     back: () => {

@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Synth Deck", "width": 1080, "height": 700, "minWidth": 960, "minHeight": 660 }
+      { "title": "Synth Deck", "width": 1080, "height": 800, "minWidth": 960, "minHeight": 660 }
     ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"

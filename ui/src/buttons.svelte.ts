@@ -14,8 +14,8 @@ type Jobs = Readonly<Record<Button, Command>>;
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const KEY = 'buttons';
-export const BUTTONS = Object.keys(FIRST) as readonly Button[];
-const isButton = (name: string): name is Button => name in FIRST;
+const isButton = (name: string): name is Button => Object.hasOwn(FIRST, name);
+export const BUTTONS: readonly Button[] = Object.keys(FIRST).filter(isButton);
 
 /** The jobs that were kept, without anything that is unknown or damaged. */
 const read = (text: string | null): Jobs => {

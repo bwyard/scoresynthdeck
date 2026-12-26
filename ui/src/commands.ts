@@ -21,5 +21,5 @@ export const COMMANDS = {
 } as const;
 
 export type Command = keyof typeof COMMANDS;
-export const ALL_COMMANDS = Object.keys(COMMANDS) as readonly Command[];
 export const isCommand = (name: string): name is Command => Object.hasOwn(COMMANDS, name);
+export const ALL_COMMANDS: readonly Command[] = Object.keys(COMMANDS).filter(isCommand);

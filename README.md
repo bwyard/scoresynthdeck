@@ -20,6 +20,16 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
 | `case` | `pnpm case` makes a 3D model and a drawing from the sizes in `ui/src/device` |
 
+The app has two front pages, and both use the same screen:
+
+| Folder in `ui/src` | What is in it |
+|---|---|
+| `arcana/pc`, `sigils/pc` | Only for the computer: pads, piano, sliders and buttons to click |
+| `arcana/deck` | The screen of the deck. The computer shows it too |
+| `sparks`, `glyphs`, `sigils`, `arcana` | Shared parts, from small to large. Each is made of smaller ones |
+
+The linter stops the deck from using anything that is only for the computer.
+
 `pnpm check` runs all checks. See [TESTING.md](TESTING.md).
 
 ## Licence

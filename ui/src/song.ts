@@ -1,7 +1,7 @@
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
-export const LOOPS = [1, 2, 4, 8] as const;
+export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
@@ -29,3 +29,10 @@ export const savedAt = (name: string) =>
     dateStyle: 'medium',
     timeStyle: 'medium',
   });
+
+/** How much of the beat a part plays, in words. Nothing when it plays none of it. */
+export const stepsText = (steps: readonly (number | null)[]) => {
+  const count = steps.filter((note) => note !== null).length;
+  if (count === 0) return '';
+  return count === 1 ? '1 step' : `${String(count)} steps`;
+};
