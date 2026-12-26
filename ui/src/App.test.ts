@@ -168,7 +168,13 @@ describe('choosing a sound', () => {
     await user.click(button('Keys'));
     await user.click(button('Church organ'));
     const knobs = [0.9, 0.5, 0.5, 0.5];
-    expect(deck.play).toHaveBeenCalledWith({ kind: 'ready', part: 0, sound: 1, knobs });
+    expect(deck.play).toHaveBeenCalledWith({
+      kind: 'ready',
+      part: 0,
+      sound: 1,
+      knobs,
+      shape: PLAIN,
+    });
     const all = await deck.everything();
     deck.tell('parts', all.parts.with(0, { sound: 1, knobs, note: 60, volume: 0.5, shape: PLAIN }));
     await waitFor(() => {
@@ -694,6 +700,7 @@ describe('licences', () => {
     const { user } = await open();
     await user.click(button('Licences'));
     expect(await screen.findByText(/mi-plaits-dsp, a Rust version of Plaits/)).toBeVisible();
+    expect(screen.getByText(/2012-2024 John Nesky and contributing authors/)).toBeVisible();
     await user.click(button('Back'));
     expect(button('Licences')).toBeVisible();
   });

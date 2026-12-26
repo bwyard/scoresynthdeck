@@ -13,7 +13,8 @@ const LINE = '='.repeat(64);
 const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
 The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments.
-Its licence and all the others are below. Synth Deck itself has the Apache License 2.0.
+The settings of some of them were worked out from BeepBox by John Nesky.
+Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 `;
 
 const ofRust = async () => {
@@ -24,6 +25,12 @@ const ofRust = async () => {
     { maxBuffer: 64 * 1024 * 1024 },
   );
   return stdout;
+};
+
+/** What was taken over by hand, so that no list of packages names it. */
+const ofBeepBox = async () => {
+  const text = await readFile(path('beepbox.txt'), 'utf8');
+  return [LINE, 'Used by: settings of sounds from BeepBox', '', text].join('\n');
 };
 
 /** All licence files of a package, in the same order on every system. */
@@ -50,7 +57,9 @@ const ofWindow = async () => {
 };
 
 const target = path('../ui/src/licences.txt');
-const text = [HEAD, await ofRust(), await ofWindow()].join('\n').replaceAll('\r\n', '\n');
+const text = [HEAD, await ofBeepBox(), await ofRust(), await ofWindow()]
+  .join('\n')
+  .replaceAll('\r\n', '\n');
 const before = await readFile(target, 'utf8').catch(() => '');
 await writeFile(target, text);
 console.log(before === text ? 'Nothing changed' : 'Changed: ui/src/licences.txt');

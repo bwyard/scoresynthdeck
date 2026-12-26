@@ -3,6 +3,7 @@
 //! Nothing here knows about a screen, a sound card or an operating system, so the same code can run
 //! in the PC window and on the device.
 
+pub mod beepbox;
 mod deck;
 mod dials;
 mod fm;
