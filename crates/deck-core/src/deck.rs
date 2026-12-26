@@ -331,3 +331,138 @@ impl<H: Helper> Deck<H> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 48_000;
+
+    fn loudest(sound: &[f32]) -> f32 {
+        sound.iter().fold(0.0, |top, x| top.max(x.abs()))
+    }
+
+    fn deck() -> Deck<Alone> {
+        Deck::new(RATE, Arc::default(), Alone::default())
+    }
+
+    fn played(
+        deck: &mut Deck<Alone>,
+        orders: impl IntoIterator<Item = Order>,
+        frames: usize,
+    ) -> Vec<f32> {
+        let mut orders = orders.into_iter();
+        let mut sound = vec![0.0; frames];
+        deck.fill(&mut sound, 1, || orders.next(), |_| {});
+        sound
+    }
+
+    #[test]
+    fn a_click_is_short_and_higher_on_the_first_beat() {
+        let frames = (CLICK_SECONDS * RATE as f32) as usize;
+        for (beat, pitch) in [(Beat::First, 1_600.0), (Beat::Other, 1_100.0)] {
+            let mut click = Click {
+                on: true,
+                pitch: 0.0,
+                phase: 0.3,
+                loudness: 0.0,
+                sample_rate: RATE as f32,
+            };
+            assert_eq!(click.next(), 0.0);
+            click.start(beat);
+            let sound: Vec<f32> = (0..frames).map(|_| click.next()).collect();
+            let ups = sound.windows(2).filter(|x| x[0] < 0.0 && x[1] >= 0.0);
+            let expected = pitch * CLICK_SECONDS;
+            assert!((ups.count() as f32 - expected).abs() <= 1.0, "{beat:?}");
+            assert!((0.3..=CLICK_VOLUME).contains(&loudest(&sound)));
+            // It has come down to a third.
+            assert!((click.loudness - CLICK_VOLUME * 0.367_9).abs() < 1e-3);
+            for _ in 0..frames * 10 {
+                click.next();
+            }
+            let left = click.loudness;
+            assert!(left < 1e-4);
+            assert_eq!([click.next(), click.loudness], [0.0, left]);
+        }
+    }
+
+    #[test]
+    fn the_click_is_heard_only_when_it_is_on_or_counts_in() {
+        let run = |on, count_in| {
+            let orders = [Order::Click(on), Order::Run { count_in }];
+            played(&mut deck(), orders, RATE as usize)
+        };
+        assert!(loudest(&run(true, false)) > 0.1);
+        assert!(loudest(&run(false, true)) > 0.1);
+        assert_eq!(loudest(&run(false, false)), 0.0);
+        assert_eq!(
+            loudest(&played(&mut deck(), [Order::Click(true)], 480)),
+            0.0
+        );
+    }
+
+    #[test]
+    fn it_says_where_the_song_is() {
+        let mut deck = deck();
+        assert_eq!(deck.position(), None);
+        // A second at 100 beats per minute.
+        played(&mut deck, [Order::Run { count_in: false }], RATE as usize);
+        assert!(deck.position().is_some_and(|at| (at - 1_600).abs() <= 1));
+        played(&mut deck, [Order::Stop], 1);
+        assert_eq!(deck.position(), None);
+    }
+
+    #[test]
+    fn it_works_ahead_no_further_than_it_has_to() {
+        let mut deck = deck();
+        for (asked, frames) in [(1, BLOCK), (BLOCK + 1, BLOCK * 2), (PIECE * 9, PIECE)] {
+            deck.next_piece(asked, &mut |_| {});
+            assert_eq!(deck.frames, frames);
+        }
+    }
+
+    #[test]
+    fn every_channel_gets_the_same_sound_however_it_is_asked_for() {
+        let run = || [Order::Run { count_in: false }];
+        let whole = played(&mut deck(), run(), 4_800);
+        assert!(loudest(&whole) > 0.1);
+        for (channels, frames) in [(1, 7), (2, 100), (3, 1_600)] {
+            let mut deck = deck();
+            let mut orders = run().into_iter();
+            let mut wide = vec![0.0; 4_800 * channels];
+            for part in wide.chunks_mut(frames * channels) {
+                deck.fill(part, channels, || orders.next(), |_| {});
+            }
+            for (frame, x) in wide.chunks(channels).zip(&whole) {
+                assert_eq!(frame, vec![*x; channels], "{channels} channels");
+            }
+        }
+    }
+
+    #[test]
+    fn a_key_without_force_is_let_go() {
+        let press = |velocity| {
+            Order::Play(Event::NoteOn {
+                part: KEYS,
+                note: 60,
+                velocity,
+            })
+        };
+        let mut heard = Vec::new();
+        let mut orders = [press(0.8), press(0.0)].into_iter();
+        deck().fill(&mut [0.0; 12], 1, || orders.next(), |what| heard.push(what));
+        let keys = heard
+            .iter()
+            .filter(|what| matches!(what, Heard::Key { .. }));
+        assert_eq!(keys.count(), 1);
+        let off = Event::NoteOff {
+            part: KEYS,
+            note: 60,
+        };
+        let last = Heard::Live {
+            at: None,
+            event: off,
+        };
+        assert_eq!(heard.last(), Some(&last));
+    }
+}
