@@ -299,6 +299,8 @@ describe('the row of the beat', () => {
       ['Sound', 2],
       ['Volume', 4],
     ]);
+    // Its name is above the steps already. Here it would push the last knob off the screen.
+    expect(session.dials[0]?.text).toBe('2');
   });
 });
 

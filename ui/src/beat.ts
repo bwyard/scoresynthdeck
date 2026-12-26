@@ -23,11 +23,14 @@ const SOUND_KNOBS = 1;
 
 /** Which row of the beat is chosen, and which sound it has. */
 export const createBeat = ({ selected, parts, name, choose, browsing }: Around) => {
+  const rowName = (part: number) => (part === PIANO ? 'Piano' : String(part));
   const dial = (): Slider => {
-    const names = Array.from({ length: parts() }, (_, part) =>
-      [part === PIANO ? 'Piano' : String(part), name(part)].join(' '),
-    );
-    return listSlider({ name: 'Row', knob: ROW_KNOB }, names, selected());
+    const names = Array.from({ length: parts() }, (_, part) => `${rowName(part)} ${name(part)}`);
+    // The page says the name of the sound already, and with it the row of knobs is too long.
+    return {
+      ...listSlider({ name: 'Row', knob: ROW_KNOB }, names, selected()),
+      text: rowName(selected()),
+    };
   };
   const goTo = (next: (dial: Slider) => number) => {
     const part = inRange(next(dial()), 0, parts() - 1);
