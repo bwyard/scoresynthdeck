@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
+import { placeIn } from './pointing';
 import { thereminFor } from './theremin';
 
 const open = async () => {
@@ -13,7 +14,10 @@ const open = async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Theremin' }));
   const field = screen.getByRole('button', { name: 'Play the theremin here' });
-  Object.assign(field, { setPointerCapture: () => undefined });
+  Object.assign(field, {
+    setPointerCapture: () => undefined,
+    getBoundingClientRect: () => ({ width: 300 }),
+  });
   Object.defineProperties(field, { offsetWidth: { value: 300 }, offsetHeight: { value: 100 } });
   const at = (type: 'pointerdown' | 'pointermove', x: number, y: number) =>
     fireEvent(
@@ -53,4 +57,22 @@ describe('the theremin', () => {
   it('stays within its three octaves', () => {
     expect(thereminFor({ right: 2, up: -1 })).toEqual({ kind: 'theremin', pitch: 84, volume: 0 });
   });
+});
+
+/** The same finger, halfway and a quarter down, in something that is drawn at 0.8 of its size. */
+it.each([
+  { browser: 'Chrome', width: 160, offsetX: 100, offsetY: 25 },
+  { browser: 'WebKit', width: 200, offsetX: 80, offsetY: 20 },
+])('finds a finger in something with zoom, in $browser', ({ width, offsetX, offsetY }) => {
+  const outer = document.createElement('div');
+  const field = document.createElement('div');
+  outer.append(field);
+  outer.style.zoom = '0.8';
+  document.body.append(outer);
+  Object.defineProperties(field, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
+  field.getBoundingClientRect = () => new DOMRect(0, 0, width, 0);
+  const { right, down } = placeIn({ currentTarget: field, offsetX, offsetY });
+  outer.remove();
+  expect(right).toBeCloseTo(0.5);
+  expect(down).toBeCloseTo(0.25);
 });

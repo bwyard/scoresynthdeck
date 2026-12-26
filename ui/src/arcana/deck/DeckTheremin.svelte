@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Where from '../../glyphs/Where.svelte';
   import { noteName } from '../../notes';
+  import { placeIn } from '../../pointing';
   import type { Session } from '../../session.svelte';
   import { type Hand, MARKS, noteAt, placeOfNote } from '../../theremin';
 
@@ -14,8 +15,8 @@
 
   const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
     if (event.pointerId !== finger) return;
-    const { offsetWidth, offsetHeight } = event.currentTarget;
-    hand = { right: event.offsetX / offsetWidth, up: 1 - event.offsetY / offsetHeight };
+    const { right, down } = placeIn(event);
+    hand = { right, up: 1 - down };
     session.theremin(hand);
   };
   const letGo = () => {
