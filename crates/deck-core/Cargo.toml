@@ -17,6 +17,7 @@ prime-osc.workspace = true
 prime-random.workspace = true
 prime-signal.workspace = true
 score-effects.workspace = true
+score-voices.workspace = true
 serde.workspace = true
 ts-rs = { workspace = true, optional = true }
 
