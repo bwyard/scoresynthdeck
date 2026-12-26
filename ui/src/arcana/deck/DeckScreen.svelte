@@ -70,7 +70,7 @@
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
       <span style:flex-basis="{share}%"
-        >{#if dial}{dial.name} <b>{dial.text}</b>{/if}</span
+        >{#if dial}{dial.isPlainAlone ? '' : dial.name} <b>{dial.text}</b>{/if}</span
       >
     {/each}
   </div>
@@ -83,6 +83,8 @@
     padding: 0.35rem 0 0.25rem;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
+    /* A long name in the last row never makes the screen wider. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     font-size: 1rem;
     background: #1d1b22;

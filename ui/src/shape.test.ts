@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
+import { STILL } from './movement';
 import { PLAIN, shapeBy, shapeTo } from './shape';
 import { createFakeDeck } from './test/fake-deck';
 
@@ -44,6 +45,7 @@ describe('shaping a sound', () => {
     turn(4, 1);
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.53 });
     await user.click(shape);
+    await user.click(shape);
     turn(0, 1);
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 0, value: 0.53 });
   });
@@ -78,7 +80,7 @@ describe('shaping a sound', () => {
   });
 
   it('stays between the ends, and has no more than four knobs', () => {
-    const part = { sound: 0, knobs: [], note: 60, volume: 0.5, shape: PLAIN };
+    const part = { sound: 0, knobs: [], note: 60, volume: 0.5, shape: PLAIN, movement: STILL };
     expect(shapeBy(1, part, 2, 5)).toMatchObject({ dial: 'cutoff', value: 1 });
     expect(shapeTo(1, 4, 0.5)).toBeUndefined();
   });

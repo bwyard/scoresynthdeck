@@ -133,7 +133,7 @@ fn smooth(x: f32) -> f32 {
 }
 
 /// From one value to another in the course of a block. Exact when they are the same.
-fn glide(from: f32, to: f32) -> impl Iterator<Item = f32> {
+pub(crate) fn glide(from: f32, to: f32) -> impl Iterator<Item = f32> {
     (1_u8..=BLOCK as u8).map(move |at| from + (to - from) * f32::from(at) / BLOCK as f32)
 }
 

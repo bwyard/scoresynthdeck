@@ -13,6 +13,8 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly counts?: readonly (number | undefined)[];
   /** Set when the first choice is what plays now, and not one of this list. */
   readonly isElsewhere?: boolean;
+  /** Set when what it says is clear without its name, which the narrow row on the deck leaves out. */
+  readonly isPlainAlone?: boolean;
 };
 
 const VOLUME: Dial = { name: 'Volume', ends: ['Quiet', 'Loud'], choices: [] };

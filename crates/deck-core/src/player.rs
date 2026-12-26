@@ -1,5 +1,6 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
+use crate::movement::Clock;
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::synth::{BLOCK, Event, Press, Synth};
 use crate::theremin::Theremin;
@@ -81,8 +82,17 @@ impl Player {
     }
 
     /// Where the song is now, and how much of it goes by in a block.
-    pub fn clock(&self) -> (Option<f64>, f64) {
+    pub fn ticks(&self) -> (Option<f64>, f64) {
         (self.now, self.ticks_per_block())
+    }
+
+    /// The same in beats, for what moves by itself.
+    pub fn clock(&self) -> Clock {
+        let (now, ticks) = self.ticks();
+        Clock {
+            beat: now.map(|now| now / BEAT as f64),
+            beats_per_block: ticks / BEAT as f64,
+        }
     }
 
     pub fn set_song(&mut self, song: Arc<Song>) {
@@ -116,8 +126,9 @@ impl Player {
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
         let now = self.now;
+        let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        self.synth.render(mix);
+        self.synth.render_at(clock, mix);
         let mut takes = [0.0; BLOCK];
         if let Some(now) = now {
             let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;

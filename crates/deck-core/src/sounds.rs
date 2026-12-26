@@ -25,6 +25,9 @@ const STRING_MACHINE: usize = 6;
 const ROBOT: usize = 15;
 const STRING: usize = 19;
 pub(crate) const GAME_CHIP: usize = 7;
+const CHORDS: usize = 14;
+/// The last dial of the chords goes from one kind of tone to another here, with a thump.
+const CHORDS_CHANGE: (usize, f32, f32) = (2, 0.46, 0.58);
 
 impl Sound {
     /// Some engines are far quieter or louder than the others.
@@ -42,6 +45,27 @@ impl Sound {
     pub fn dials(&self) -> impl Iterator<Item = Dial> {
         let fade = (!self.fades).then_some(FADE);
         self.dials.into_iter().chain(fade)
+    }
+
+    /// The knobs that can move by themselves. A list would jump from one sound to another.
+    pub(crate) fn moving_knobs(&self) -> impl Iterator<Item = usize> + Clone {
+        let dials = self.dials.iter().enumerate();
+        dials
+            .filter(|(_, dial)| !dial.is_list())
+            .map(|(knob, _)| knob)
+    }
+
+    /// How far a knob that is at `value` can move by itself.
+    pub(crate) fn moving_range(&self, knob: usize, value: f32) -> (f32, f32) {
+        let (changing, below, above) = CHORDS_CHANGE;
+        if self.engine != CHORDS || knob != changing {
+            return (0.0, 1.0);
+        }
+        if value < f32::midpoint(below, above) {
+            (0.0, below)
+        } else {
+            (above, 1.0)
+        }
     }
 }
 

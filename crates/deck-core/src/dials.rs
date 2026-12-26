@@ -160,6 +160,10 @@ fn speech() -> Vec<Choice> {
 }
 
 impl Dial {
+    pub(crate) fn is_list(&self) -> bool {
+        self.list.is_some()
+    }
+
     /// What it picks from. Empty when it turns smoothly between its ends.
     pub fn choices(&self) -> Vec<Choice> {
         match self.list {

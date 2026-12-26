@@ -1,5 +1,6 @@
 use crate::fm::Rings;
-use crate::shape::{Shape, ShapeDial, Shaper};
+use crate::movement::{Clock, Movement, MovementDial, Mover};
+use crate::shape::{Shape, ShapeDial, Shaper, glide};
 use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
@@ -28,6 +29,8 @@ const QUIET_SECONDS: f32 = 0.05;
 const DRY_SECONDS: f32 = 2.0;
 /// A held note can start slowly, so it is given this long to be heard.
 const SLOW_START_SECONDS: f32 = 1.0;
+/// Beats in a second when there is no song: 120 in a minute.
+const STANDING_BEATS: f64 = 2.0;
 
 /// What the keys or one pad play.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,6 +45,9 @@ pub struct Part {
     /// How it starts and fades, and its filter. Songs from before there were shapes have none.
     #[serde(default)]
     pub shape: Shape,
+    /// How it moves by itself. Songs from before there was movement have none.
+    #[serde(default)]
+    pub movement: Movement,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,6 +89,12 @@ pub enum Event {
         dial: ShapeDial,
         value: f32,
     },
+    /// How it moves by itself.
+    Movement {
+        part: u8,
+        dial: MovementDial,
+        value: f32,
+    },
     /// Where a hand is on the theremin. The pitch is a note, with everything between two notes too.
     Theremin {
         pitch: f32,
@@ -106,6 +118,7 @@ impl Part {
                 .copied()
                 .chain([self.volume])
                 .chain(self.shape.values())
+                .chain(self.movement.values())
                 .all(|x| (0.0..=1.0).contains(&x))
     }
 }
@@ -120,6 +133,7 @@ impl Event {
                 | Self::Knob { .. }
                 | Self::Volume { .. }
                 | Self::Shape { .. }
+                | Self::Movement { .. }
         )
     }
 }
@@ -134,6 +148,7 @@ pub fn first_parts() -> [Part; PARTS] {
             .unwrap_or_default(),
         volume: FIRST_VOLUME,
         shape: Shape::default(),
+        movement: Movement::default(),
     };
     [
         part(1, 60, None),
@@ -168,6 +183,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.sound = sound;
                 part.knobs = picked.knobs;
                 part.shape = Shape::default();
+                part.movement = Movement::default();
             }
         }
         Event::Ready { part, sound, knobs } => {
@@ -178,6 +194,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.sound = sound;
                 part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
                 part.shape = Shape::default();
+                part.movement = Movement::default();
             }
         }
         Event::Knob { part, knob, value } => {
@@ -199,6 +216,11 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
         Event::Shape { part, dial, value } => {
             if let Some(part) = parts.get_mut(usize::from(part)) {
                 part.shape = part.shape.with(dial, value);
+            }
+        }
+        Event::Movement { part, dial, value } => {
+            if let Some(part) = parts.get_mut(usize::from(part)) {
+                part.movement = part.movement.with(dial, value);
             }
         }
         Event::NoteOn { .. }
@@ -247,6 +269,7 @@ struct Slot {
     /// What is too low to hear.
     rumble: f32,
     shaper: Shaper,
+    mover: Mover,
 }
 
 impl Slot {
@@ -267,6 +290,7 @@ impl Slot {
             volume: None,
             rumble: 0.0,
             shaper: Shaper::new(),
+            mover: Mover::default(),
         }
     }
 
@@ -277,6 +301,7 @@ impl Slot {
     fn begin(&mut self, press: Press, started: u64) {
         self.restart = self.sounding;
         self.shaper.begin(self.sounding);
+        self.mover.begin(self.sounding, started as u32);
         self.press = press;
         self.held = true;
         self.sounding = true;
@@ -287,11 +312,23 @@ impl Slot {
     }
 
     /// The next block, as this part sounds now.
-    fn render(&mut self, part: Part, sound: &Sound, rings: &Rings, pace: Pace) -> [f32; BLOCK] {
+    fn render(
+        &mut self,
+        part: Part,
+        sound: &Sound,
+        rings: &Rings,
+        clock: Clock,
+        pace: Pace,
+    ) -> [f32; BLOCK] {
         self.count_down();
         let rings = (!self.held && part.shape.lasts_longer())
             .then(|| rings.seconds(sound.engine, &part, self.press.note))
             .flatten();
+        let gain_before = self.mover.gain();
+        let moved = self
+            .mover
+            .step(&part, sound, self.age, clock, pace.block_seconds);
+        let part = moved.applied(part);
         self.shaper
             .follow(self.held, part.shape, rings, pace.block_seconds);
         let modulations = self.modulations(sound);
@@ -299,7 +336,7 @@ impl Slot {
         let mut out = [0.0; BLOCK];
         let mut aux = [0.0; BLOCK];
         self.voice.render(
-            &patch(self.press.note, part, sound),
+            &patch(f32::from(self.press.note) + moved.notes(), part, sound),
             &modulations,
             &mut out,
             &mut aux,
@@ -312,10 +349,11 @@ impl Slot {
         self.volume = Some(now);
         let volume = sound.level() * now / FIRST_VOLUME;
         let gains = self.shaper.gains(part.shape, pace.block_seconds);
+        let moving = glide(gain_before, moved.gain());
         out.iter_mut()
             .zip(filtered)
-            .zip(gains)
-            .for_each(|((out, x), gain)| *out = x * gain * volume);
+            .zip(gains.zip(moving))
+            .for_each(|((out, x), (gain, moving))| *out = x * gain * volume * moving);
         out
     }
 
@@ -364,10 +402,10 @@ impl Slot {
     }
 }
 
-fn patch(note: u8, part: Part, sound: &Sound) -> Patch {
+fn patch(note: f32, part: Part, sound: &Sound) -> Patch {
     let [harmonics, timbre, morph, decay] = part.knobs;
     Patch {
-        note: f32::from(note),
+        note,
         harmonics,
         timbre,
         morph,
@@ -446,6 +484,7 @@ impl Synth {
             | Event::Knob { .. }
             | Event::Volume { .. }
             | Event::Shape { .. }
+            | Event::Movement { .. }
             | Event::Theremin { .. }
             | Event::Drawing { .. } => {}
         }
@@ -469,8 +508,17 @@ impl Synth {
         }
     }
 
-    /// Adds the next block to `mix`.
+    /// Adds the next block to `mix`, without a song to keep time with.
     pub fn render(&mut self, mix: &mut [f32; BLOCK]) {
+        let clock = Clock {
+            beat: None,
+            beats_per_block: f64::from(self.pace.block_seconds) * STANDING_BEATS,
+        };
+        self.render_at(clock, mix);
+    }
+
+    /// Adds the next block to `mix`, while the song is here.
+    pub(crate) fn render_at(&mut self, clock: Clock, mix: &mut [f32; BLOCK]) {
         for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
             let part = slot
                 .press
@@ -481,7 +529,7 @@ impl Synth {
             else {
                 continue;
             };
-            let played = slot.render(part, sound, &self.rings, self.pace);
+            let played = slot.render(part, sound, &self.rings, clock, self.pace);
             mix.iter_mut()
                 .zip(played)
                 .for_each(|(mixed, x)| *mixed += x);
@@ -520,7 +568,7 @@ mod tests {
                 };
                 let mut out = [0.0; BLOCK];
                 voice.render(
-                    &patch(60, part, sound),
+                    &patch(60.0, part, sound),
                     &modulations,
                     &mut out,
                     &mut [0.0; BLOCK],

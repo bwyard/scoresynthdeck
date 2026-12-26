@@ -107,6 +107,7 @@ describe('the window on a computer', () => {
     expect(app.ear.most()).toBeLessThan(open / 2);
     await app.set('Filter', '100');
     await app.pressOnScreen('Shape');
+    await app.pressOnScreen('Move');
   });
 
   it.each([
