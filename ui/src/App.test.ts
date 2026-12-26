@@ -162,7 +162,7 @@ it.each([true, false])(
     const { user } = await open({ device });
     const shown = within(screen.getByRole('region', { name: 'Screen' }));
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
-    expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Settings', 'Help']);
+    expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
     await user.click(shown.getByRole('button', { name: 'Beat' }));
     expect(shown.queryAllByRole('region', { name: /^Beat of pad/ })).toHaveLength(device ? 0 : 16);
   },

@@ -1,3 +1,4 @@
+import { inRange } from './notes';
 import { knobValues, VOLUME_KNOB } from './parts';
 import type { Choice } from './types/Choice';
 import type { Dial } from './types/Dial';
@@ -71,6 +72,37 @@ export const listSlider = (
 ) => {
   const dial = listDial(name, names);
   return sliderOf(dial, knob, middleOf(dial.choices, at));
+};
+
+/** One thing to choose from a list, which a knob can do too. */
+export type Listed = {
+  readonly name: string;
+  readonly choices: readonly string[];
+  readonly at: number;
+  readonly choose: (at: number) => unknown;
+};
+
+/** Gives the first knobs a list each. */
+export const listKnobs = (lists: () => readonly Listed[]) => {
+  const sliderFor = ({ name, choices, at }: Listed, knob: number) =>
+    listSlider({ name, knob }, choices, at);
+  const goTo = (knob: number, next: (slider: Slider) => number) => {
+    const list = lists()[knob];
+    if (!list) return;
+    const at = inRange(next(sliderFor(list, knob)), 0, list.choices.length - 1);
+    if (at !== list.at) list.choose(at);
+  };
+  return {
+    get dials() {
+      return lists().map(sliderFor);
+    },
+    turnBy: (knob: number, clicks: number) => {
+      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks);
+    },
+    turnTo: (knob: number, value: number) => {
+      goTo(knob, ({ choices }) => chosenAt(choices, value));
+    },
+  };
 };
 
 export const volumeSlider = (part: Part | undefined) =>

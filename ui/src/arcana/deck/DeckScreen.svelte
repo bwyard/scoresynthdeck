@@ -10,6 +10,7 @@
   import DeckEasy from './DeckEasy.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
+  import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
@@ -33,6 +34,7 @@
     { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
+    { side: 'build', command: 'build', content: DeckBuild },
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
@@ -123,7 +125,7 @@
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 0.3rem;
   }
   .knobs {

@@ -9,6 +9,7 @@ export const COMMANDS = {
   sounds: 'Sounds',
   beat: 'Beat',
   songs: 'Songs',
+  build: 'Build',
   settings: 'Settings',
   help: 'Help',
   back: 'Main',

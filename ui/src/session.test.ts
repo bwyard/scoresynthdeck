@@ -230,7 +230,7 @@ describe('the tape', () => {
     const { deck, session } = await begin();
     await session.commands.play();
     await session.commands.record();
-    expect(deck.run.mock.calls).toEqual([[false]]);
+    expect(deck.run.mock.calls).toEqual([[false, false]]);
     expect(session.tape.recording).toBe(true);
   });
 
@@ -277,7 +277,7 @@ describe('the tape', () => {
     opened(null);
     await vi.advanceTimersByTimeAsync(0);
     expect(deck.microphone.mock.calls).toEqual([[true]]);
-    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true, false);
     expect(session.tape.listening).toBe(true);
   });
 });

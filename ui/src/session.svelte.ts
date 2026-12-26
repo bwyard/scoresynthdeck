@@ -1,3 +1,4 @@
+import { createArranging } from './arranging';
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
@@ -56,6 +57,7 @@ export type Side =
   | 'beat'
   | 'sounds'
   | 'songs'
+  | 'build'
   | 'settings'
   | 'help'
   | 'theremin'
@@ -250,7 +252,16 @@ export const createSession = (deck: Deck, store: Store) => {
     },
   });
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
-  const choosers = { sounds: browsing, beat, easy } as const;
+  /** The place in the order that was chosen last. */
+  let workingAt = $state(0);
+  const arranging = createArranging({
+    tape,
+    chosen: () => workingAt,
+    choose: (next) => {
+      workingAt = next;
+    },
+  });
+  const choosers = { sounds: browsing, beat, easy, build: arranging } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
   const choosing = $derived(canChoose(side) ? choosers[side] : undefined);
@@ -359,6 +370,7 @@ export const createSession = (deck: Deck, store: Store) => {
     sounds: () => show('sounds'),
     beat: () => show('beat'),
     songs: () => show('songs'),
+    build: () => show('build'),
     settings: () => show('settings'),
     help: () => show('help'),
     theremin: () => show('theremin'),
@@ -418,6 +430,8 @@ export const createSession = (deck: Deck, store: Store) => {
       lights.flash(to, note);
     },
     step: tape.moveTo,
+    place: tape.reach,
+    end: tape.end,
     microphone: tape.heard,
     loudness: gear.hear,
     pen: drawing.press,
@@ -461,6 +475,8 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     /** The groups of sounds, and which one is open. */
     browsing,
+    /** The order of the parts. */
+    arranging,
     /** What makes the piano keys easier to play. */
     easy,
     get dials() {

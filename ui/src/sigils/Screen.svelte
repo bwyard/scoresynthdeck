@@ -1,7 +1,6 @@
 <script lang="ts">
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
-  import { placeText } from '../song';
   import { soundPath } from '../paths';
   import type { Session } from '../session.svelte';
 
@@ -16,13 +15,12 @@
 
   const recordingKeys = $derived(tape.paused ? 'PAUSED ' : '● REC ');
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
-  const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
 <div class={{ screen: true, helped: session.easy.text }}>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
-    <span class={{ hot: recording }}>{recording}{place}</span>
+    <span class={{ hot: recording }}>{recording}{tape.where}</span>
   </div>
   <div class="names">
     <strong>{session.nameFor(session.selected) ?? '...'}</strong>
