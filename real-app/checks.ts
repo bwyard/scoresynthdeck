@@ -94,9 +94,18 @@ export const textThatDoesNotFit = async (app: App) => {
   );
   await app.pressOnScreen('Draw');
   await app.pressOnScreen('Settings');
-  const inEasier = await lookBehind('Open easier playing', async () =>
+  const inEasier = await lookBehind('Easier playing', async () =>
     (await app.text('.device')).includes('Every key plays its own note'),
   );
+  /** From here on, every page of Settings is opened from its list. */
+  const lookInSettings = async (name: string, words: string) => {
+    await app.pressOnScreen('Settings');
+    return lookBehind(name, async () => (await app.text('.device')).includes(words));
+  };
+  const inGear = await lookInSettings('Speaker and microphone', 'Another speaker stops the song');
+  const inLooks = await lookInSettings('Screen and colours', 'Background');
+  const inPads = await lookInSettings('Pads', 'Its note');
+  const inButtons = await lookInSettings('Buttons', 'Put all back');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
@@ -111,6 +120,10 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inTheremin,
     ...inDraw,
     ...inEasier,
+    ...inGear,
+    ...inLooks,
+    ...inPads,
+    ...inButtons,
     ...inEffects,
   ];
 };

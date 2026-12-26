@@ -7,6 +7,7 @@ import { EMPTY, STEPS } from '../song';
 import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
+import type { Gear } from '../types/Gear';
 import type { Part } from '../types/Part';
 import type { Song } from '../types/Song';
 
@@ -85,6 +86,16 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
+  let gear: Gear = {
+    speakers: [
+      { id: 'speakers', name: 'Loudspeakers' },
+      { id: 'headphones', name: 'Headphones' },
+    ],
+    microphones: [{ id: 'webcam', name: 'Webcam' }],
+    speaker: null,
+    microphone: null,
+    problem: null,
+  };
   const tell = <Name extends keyof News>(name: Name, news: News[Name]) => {
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
@@ -133,6 +144,16 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
     record: vi.fn(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
+    gear: vi.fn(() => Promise.resolve(gear)),
+    useSpeaker: vi.fn<Deck['useSpeaker']>((speaker) => {
+      gear = { ...gear, speaker };
+      return Promise.resolve(null);
+    }),
+    useMicrophone: vi.fn<Deck['useMicrophone']>((microphone) => {
+      gear = { ...gear, microphone };
+      return Promise.resolve(null);
+    }),
+    tryMicrophone: vi.fn<Deck['tryMicrophone']>(() => Promise.resolve(null)),
     run: vi.fn(() => Promise.resolve(null)),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),

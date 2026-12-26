@@ -13,6 +13,7 @@ import {
   STEPS_ON,
   textThatDoesNotFit,
 } from './checks';
+import { CARD } from './sound-card';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -28,6 +29,24 @@ describe('the window on a computer', () => {
     await expect.poll(() => app.texts('[aria-label^="Pad "]')).toHaveLength(16);
     await hearNothing(app);
     await hear(app, () => app.press('Pad 1'));
+    await hearNothing(app);
+  });
+
+  it('goes on with another speaker, and shows how loud a microphone is', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Speaker and microphone');
+    await expect.poll(() => app.text('.device [aria-label="Speaker to use"]')).toContain(CARD);
+    await app.setOnScreen('Speaker to use', CARD);
+    await expect.poll(() => app.text(STATUS)).toBe('The sound comes from here now');
+    await hear(app, () => app.pressOnScreen('Play a note'));
+    await hearNothing(app);
+    // The only microphone here hears what the speaker plays.
+    await app.setOnScreen('Microphone to use', CARD);
+    await app.pressOnScreen('Try it');
+    await expect.poll(() => app.text('.device')).toContain('Say something');
+    await hear(app, () => app.press('Pad 1'));
+    await expect.poll(() => app.text('.device')).toContain('It hears you');
+    await app.pressOnScreen('Main');
     await hearNothing(app);
   });
 

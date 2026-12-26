@@ -106,3 +106,39 @@ fn a_pad_that_is_hit_plays_its_own_note() {
         assert_eq!(played(vec![hit(part, 1.0), hit(part, 0.0)]), wanted);
     }
 }
+
+#[test]
+fn a_pad_plays_the_note_it_was_given_and_the_held_one_ends() {
+    let mut deck = Deck::new(48_000, Arc::default(), Alone::default());
+    let tune = |note| Order::Play(Event::Tune { part: 3, note });
+    let mut sound = |orders: Vec<Order>| {
+        let mut orders = orders.into_iter();
+        let mut notes = vec![];
+        let mut output = vec![0.0; 96_000];
+        deck.fill(
+            &mut output,
+            1,
+            || orders.next(),
+            |what| {
+                if let Heard::Live {
+                    event: Event::NoteOn { note, .. },
+                    ..
+                } = what
+                {
+                    notes.push(note);
+                }
+            },
+        );
+        let end = output.iter().skip(90_000);
+        (notes, end.fold(0.0_f32, |most, x| most.max(x.abs())))
+    };
+    // An organ goes on for as long as it is held.
+    let organ = Order::Play(Event::Sound { part: 3, sound: 9 });
+    let (notes, held) = sound(vec![organ, tune(50), hit(3, 0.8)]);
+    assert_eq!(notes, [50]);
+    assert!(held > 0.01, "{held}");
+    let (_, after) = sound(vec![tune(52)]);
+    assert!(after < 0.01, "{after}");
+    // A note that does not exist changes nothing.
+    assert_eq!(sound(vec![tune(200), hit(3, 0.8)]).0, [52]);
+}

@@ -1,5 +1,6 @@
 use crate::audio::{self, Wires};
 use crate::files;
+use crate::gear::{self, Chosen, Gear, Kind};
 use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
 use crate::midi;
@@ -9,9 +10,9 @@ use deck_core::{BEAT, Event, Heard, Order, Song, Take};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread::{park, sleep, spawn};
+use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
@@ -45,6 +46,13 @@ enum Caught {
     Silence,
 }
 
+/// Asks the sound thread to go on with another speaker.
+struct Wanted {
+    speaker: Option<String>,
+    song: Arc<Song>,
+    tell: Sender<Result<(), String>>,
+}
+
 /// The sound, the keyboards and the song that is being made.
 #[derive(Clone)]
 pub struct App {
@@ -54,24 +62,139 @@ pub struct App {
     /// The song as it was last written down by itself.
     kept: Arc<Mutex<Option<Song>>>,
     listening: Arc<Mutex<Option<Listening>>>,
+    /// A microphone that is only tried, to see how loud it is.
+    trying: Arc<Mutex<Option<Microphone>>>,
+    chosen: Arc<Mutex<Chosen>>,
+    sound: Sender<Wanted>,
     /// Why there is no sound.
-    pub problem: Option<String>,
+    problem: Arc<Mutex<Option<String>>>,
 }
 
 impl App {
     pub fn start() -> Self {
         let wires = Arc::new(Wires::new());
-        let mut keeper = Keeper::default();
-        let problem = start_sound(&wires, keeper.lend()).err();
+        let (sound, wanted) = channel();
+        keep_sound(Arc::clone(&wires), wanted);
         let keyboards = Arc::default();
         midi::listen(Arc::clone(&wires), Arc::clone(&keyboards));
-        Self {
+        let chosen = files::folder().map_or_default(|folder| gear::read(&folder));
+        let app = Self {
             wires,
-            keeper: Arc::new(Mutex::new(keeper)),
+            keeper: Arc::default(),
             keyboards,
             kept: Arc::default(),
             listening: Arc::default(),
-            problem,
+            trying: Arc::default(),
+            chosen: Arc::new(Mutex::new(chosen)),
+            sound,
+            problem: Arc::default(),
+        };
+        app.first_sound();
+        app
+    }
+
+    /// Without the speaker of the last time, there is still sound from the usual one.
+    fn first_sound(&self) {
+        let speaker = locked(&self.chosen).speaker.clone();
+        let has_chosen = speaker.is_some();
+        let mut sound = self.sound_from(speaker);
+        if has_chosen && sound.is_err() {
+            sound = self.sound_from(None);
+        }
+        *locked(&self.problem) = sound.err();
+    }
+
+    fn sound_from(&self, speaker: Option<String>) -> Result<(), String> {
+        let (tell, told) = channel();
+        let song = locked(&self.keeper).lend();
+        let wanted = Wanted {
+            speaker,
+            song,
+            tell,
+        };
+        self.sound.send(wanted).map_err(|error| error.to_string())?;
+        told.recv().unwrap_or_else(|error| Err(error.to_string()))
+    }
+
+    pub fn problem(&self) -> Option<String> {
+        locked(&self.problem).clone()
+    }
+
+    pub fn gear(&self) -> Gear {
+        let Chosen {
+            speaker,
+            microphone,
+        } = locked(&self.chosen).clone();
+        Gear {
+            speakers: gear::all(Kind::Speaker),
+            microphones: gear::all(Kind::Microphone),
+            speaker,
+            microphone,
+            problem: self.problem(),
+        }
+    }
+
+    /// Remembers what was chosen. It works until the app closes, also when it can't be written.
+    fn remember_gear(&self, change: impl FnOnce(&mut Chosen)) {
+        let mut chosen = locked(&self.chosen);
+        change(&mut chosen);
+        let written = files::folder().and_then(|folder| gear::write(&folder, &chosen));
+        if let Err(error) = written {
+            eprintln!("the settings were not kept: {error}");
+        }
+    }
+
+    /// Goes on with another speaker. The song stops. When it doesn't work, the old one is used again.
+    pub fn use_speaker(&self, speaker: Option<String>) -> Result<(), String> {
+        let before = locked(&self.chosen).speaker.clone();
+        if let Err(problem) = self.sound_from(speaker.clone()) {
+            *locked(&self.problem) = self.sound_from(before).err();
+            return Err(problem);
+        }
+        *locked(&self.problem) = None;
+        self.remember_gear(|chosen| chosen.speaker = speaker);
+        Ok(())
+    }
+
+    /// The next recording is from this microphone. One that is being tried makes room for it.
+    pub fn use_microphone(&self, microphone: Option<String>) -> Result<(), String> {
+        let was_trying = locked(&self.trying).take().is_some();
+        self.remember_gear(|chosen| chosen.microphone = microphone);
+        if was_trying {
+            self.try_microphone(true)?;
+        }
+        Ok(())
+    }
+
+    fn microphone(&self) -> Result<Microphone, String> {
+        mic::open(locked(&self.chosen).microphone.clone())
+    }
+
+    /// Opens the microphone only to show how loud it is. Nothing of it is kept.
+    pub fn try_microphone(&self, on: bool) -> Result<(), String> {
+        if on && locked(&self.listening).is_some() {
+            return Err("it is recording now".into());
+        }
+        *locked(&self.trying) = None;
+        if on {
+            let microphone = self.microphone()?;
+            *locked(&self.trying) = Some(microphone);
+        }
+        Ok(())
+    }
+
+    /// Says how loud the microphone was since the last time, or that it is gone.
+    fn tell_loudness(&self, window: &impl Window) {
+        let mut trying = locked(&self.trying);
+        let Some(Microphone { ear, .. }) = trying.as_ref() else {
+            return;
+        };
+        let sound = std::iter::from_fn(|| ear.sound.pop());
+        let loudest = sound.fold(0.0_f32, |most, x| most.max(x.abs()));
+        let is_lost = ear.lost.load(Ordering::Relaxed);
+        window.tell("loudness", (!is_lost).then_some(loudest));
+        if is_lost {
+            *trying = None;
         }
     }
 
@@ -173,10 +296,11 @@ impl App {
 
     /// Records the next round of the loop.
     pub fn open_microphone(&self) -> Result<(), String> {
-        if self.problem.is_some() {
+        if self.problem().is_some() {
             return Err("the deck has no sound to sing along with".into());
         }
-        let microphone = mic::open()?;
+        *locked(&self.trying) = None;
+        let microphone = self.microphone()?;
         self.listen_to(microphone);
         Ok(())
     }
@@ -276,6 +400,7 @@ impl App {
             for turn in (0..DRAW_EVERY).cycle() {
                 self.pass_on(&window);
                 if turn == 0 {
+                    self.tell_loudness(&window);
                     let drawing: Vec<f32> =
                         std::iter::from_fn(|| self.wires.drawing.pop()).collect();
                     window.tell("drawing", drawing);
@@ -298,23 +423,29 @@ impl Window for tauri::AppHandle {
     }
 }
 
-/// Starts the sound on a thread that keeps it, because not every system lets it move.
-fn start_sound(wires: &Arc<Wires>, song: Arc<Song>) -> Result<(), String> {
-    let (tell, told) = channel();
-    let wires = Arc::clone(wires);
-    spawn(move || match audio::start(&wires, song) {
-        Ok(stream) => {
-            let _ = tell.send(Ok(()));
-            let _kept = stream;
-            loop {
-                park();
-            }
-        }
-        Err(error) => {
-            let _ = tell.send(Err(error.to_string()));
+/// Keeps the sound on a thread of its own, because not every system lets it move.
+fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
+    spawn(move || {
+        let mut playing = None;
+        for Wanted {
+            speaker,
+            song,
+            tell,
+        } in asked
+        {
+            // Two at once would both take what is played.
+            drop(playing.take());
+            wires.stopped();
+            let started = audio::start(&wires, song, speaker.as_deref());
+            let _ = tell.send(match started {
+                Ok(stream) => {
+                    playing = Some(stream);
+                    Ok(())
+                }
+                Err(error) => Err(error.to_string()),
+            });
         }
     });
-    told.recv().unwrap_or_else(|error| Err(error.to_string()))
 }
 
 #[cfg(test)]
@@ -335,7 +466,10 @@ mod tests {
             keyboards: Arc::default(),
             kept: Arc::default(),
             listening: Arc::default(),
-            problem: None,
+            trying: Arc::default(),
+            chosen: Arc::default(),
+            sound: channel().0,
+            problem: Arc::default(),
         }
     }
 
@@ -507,10 +641,49 @@ mod tests {
     #[test]
     fn without_sound_the_microphone_stays_closed() {
         let app = App {
-            problem: Some("no speakers".into()),
+            problem: Arc::new(Mutex::new(Some("no speakers".into()))),
             ..quiet()
         };
         assert!(app.open_microphone().is_err());
+    }
+
+    #[test]
+    fn a_microphone_that_is_tried_says_how_loud_it_is_and_records_nothing() {
+        let app = quiet();
+        let loudness = |app: &App| {
+            let window = Notebook::default();
+            app.tell_loudness(&window);
+            locked(&window.0).clone()
+        };
+        assert_eq!(loudness(&app), []);
+        let ear = Arc::new(Ear::new(8_000));
+        *locked(&app.trying) = Some(Microphone::pretend(Arc::clone(&ear)));
+        for x in [0.25, -0.5, 0.125] {
+            ear.sound.push(x).unwrap();
+        }
+        assert_eq!(loudness(&app), [("loudness".to_owned(), json!(0.5))]);
+        assert_eq!(loudness(&app), [("loudness".to_owned(), json!(0.0))]);
+        ear.lost.store(true, Ordering::Relaxed);
+        assert_eq!(loudness(&app), [("loudness".to_owned(), json!(null))]);
+        assert_eq!(loudness(&app), []);
+        assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    #[test]
+    fn a_knob_stays_where_it_was_when_another_pad_is_hit() {
+        let app = quiet();
+        let live = |event| Heard::Live { at: None, event };
+        let (part, knob, value) = (1, 0, 0.9);
+        let kick = live(Event::Knob { part, knob, value });
+        let bell = live(Event::NoteOn {
+            part: 7,
+            note: 72,
+            velocity: 1.0,
+        });
+        told(&app, [kick, bell]);
+        let kept = app.look(Recorder::to_save).parts;
+        assert_eq!(kept[1].knobs[0].to_bits(), value.to_bits());
+        assert_eq!(kept[7], deck_core::first_parts()[7]);
     }
 
     #[test]

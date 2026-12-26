@@ -4,6 +4,7 @@ import type { Change } from './types/Change';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
+import type { Gear } from './types/Gear';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
@@ -23,6 +24,8 @@ export type News = {
   drawing: readonly number[];
   /** The microphone is closed again, and whether that added a layer. */
   microphone: boolean;
+  /** How loud a microphone is that is only tried. Nothing when it is gone. */
+  loudness: number | null;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };
@@ -38,6 +41,7 @@ const NAMES = [
   'step',
   'drawing',
   'microphone',
+  'loudness',
   'pen',
 ] as const;
 
@@ -70,6 +74,13 @@ export const deck = {
   undo: () => invoke<Song>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
   microphone: (on: boolean) => invoke<null>('microphone', { on }),
+  /** The speakers and microphones there are, and which are used. */
+  gear: () => invoke<Gear>('gear'),
+  /** Without an id it is the one the computer uses itself. */
+  useSpeaker: (id: string | null) => invoke<null>('use_speaker', { id }),
+  useMicrophone: (id: string | null) => invoke<null>('use_microphone', { id }),
+  /** Opens the microphone to see how loud it is. Nothing is recorded. */
+  tryMicrophone: (on: boolean) => invoke<null>('try_microphone', { on }),
   run: (countIn: boolean) => invoke<null>('run', { countIn }),
   stop: () => invoke<null>('stop'),
   save: () => invoke<string>('save'),

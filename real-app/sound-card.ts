@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { vi } from 'vitest';
 import type { Processes } from './processes';
 
+/** What the only speaker and microphone are called. */
+export const CARD = 'Pretend card';
 const BYTES = 4;
 /** How many pieces of sound are "now". Together they are about a third of a second. */
 const NOW = 16;
@@ -73,7 +75,12 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   const environment = { ...process.env, ...settings };
   writeFileSync(
     alsa,
-    '</usr/share/alsa/alsa.conf>\npcm.!default { type pulse }\nctl.!default { type pulse }\n',
+    [
+      '</usr/share/alsa/alsa.conf>',
+      // With a name, so that it is in the list of speakers and microphones.
+      `pcm.!default { type pulse hint { show on description "${CARD}" } }`,
+      'ctl.!default { type pulse }\n',
+    ].join('\n'),
   );
   const card = processes.start(
     'pulseaudio',

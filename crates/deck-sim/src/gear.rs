@@ -1,0 +1,180 @@
+//! The speakers and microphones there are, and which of them somebody chose.
+
+use cpal::traits::{DeviceTrait, HostTrait};
+use cpal::{Device, DeviceId, Host};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+use std::str::FromStr;
+use ts_rs::TS;
+
+const FILE: &str = "settings.json";
+/// Linux has a dozen names for every sound card. These work for everybody.
+const USEFUL_ON_LINUX: [&str; 4] = ["default", "pipewire", "pulse", "plughw"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Speaker,
+    Microphone,
+}
+
+/// What somebody chose, by its id. Without one it is whatever the computer uses itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Chosen {
+    pub speaker: Option<String>,
+    pub microphone: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export, rename = "Device")]
+pub struct ShownDevice {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Gear {
+    pub speakers: Vec<ShownDevice>,
+    pub microphones: Vec<ShownDevice>,
+    pub speaker: Option<String>,
+    pub microphone: Option<String>,
+    /// Why there is no sound.
+    pub problem: Option<String>,
+}
+
+/// What was chosen the last time. Without the file, or with a damaged one, nothing was.
+pub fn read(folder: &Path) -> Chosen {
+    std::fs::read_to_string(folder.join(FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn write(folder: &Path, chosen: &Chosen) -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(folder)?;
+    Ok(std::fs::write(
+        folder.join(FILE),
+        serde_json::to_string(chosen)?,
+    )?)
+}
+
+fn default_of(host: &Host, kind: Kind) -> Result<Device, String> {
+    match kind {
+        Kind::Speaker => host
+            .default_output_device()
+            .ok_or("no speakers or headphones found"),
+        Kind::Microphone => host.default_input_device().ok_or("no microphone found"),
+    }
+    .map_err(String::from)
+}
+
+/// The device with this id, or the one the computer uses itself.
+pub fn find(kind: Kind, id: Option<&str>) -> Result<Device, String> {
+    let host = cpal::default_host();
+    let Some(id) = id else {
+        return default_of(&host, kind);
+    };
+    DeviceId::from_str(id)
+        .ok()
+        .and_then(|id| host.device_by_id(&id))
+        .ok_or_else(|| "it is not plugged in".into())
+}
+
+/// Whether a device belongs in the list, by its id such as `alsa:plughw:CARD=0,DEV=0`.
+fn is_useful(id: &str) -> bool {
+    let Some(name) = id.strip_prefix("alsa:") else {
+        return true;
+    };
+    let kind = name.split(':').next().unwrap_or(name);
+    USEFUL_ON_LINUX.contains(&kind)
+}
+
+/// The devices worth showing, each once. Two that have the same name get a number.
+fn listed(all: impl IntoIterator<Item = ShownDevice>) -> Vec<ShownDevice> {
+    let mut listed: Vec<ShownDevice> = Vec::new();
+    for device in all {
+        if !is_useful(&device.id) || listed.iter().any(|one| one.id == device.id) {
+            continue;
+        }
+        let is_taken = |name: &str| listed.iter().any(|one| one.name == name);
+        let mut name = device.name.clone();
+        let mut number = 1;
+        while is_taken(&name) {
+            number += 1;
+            name = format!("{} {number}", device.name);
+        }
+        listed.push(ShownDevice {
+            name,
+            id: device.id,
+        });
+    }
+    listed
+}
+
+fn shown(device: &Device) -> Option<ShownDevice> {
+    Some(ShownDevice {
+        id: device.id().ok()?.to_string(),
+        name: device.description().ok()?.name().to_owned(),
+    })
+}
+
+pub fn all(kind: Kind) -> Vec<ShownDevice> {
+    let host = cpal::default_host();
+    let found: Vec<Device> = match kind {
+        Kind::Speaker => host.output_devices().map(Iterator::collect),
+        Kind::Microphone => host.input_devices().map(Iterator::collect),
+    }
+    .unwrap_or_default();
+    listed(found.iter().filter_map(shown))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn device(id: &str, name: &str) -> ShownDevice {
+        ShownDevice {
+            id: id.into(),
+            name: name.into(),
+        }
+    }
+
+    #[test]
+    fn what_was_chosen_is_there_the_next_time() {
+        let place = tempfile::tempdir().unwrap();
+        assert_eq!(read(place.path()), Chosen::default());
+        let chosen = Chosen {
+            speaker: Some("wasapi:headphones".into()),
+            microphone: None,
+        };
+        write(place.path(), &chosen).unwrap();
+        assert_eq!(read(place.path()), chosen);
+        std::fs::write(place.path().join(FILE), "{ half").unwrap();
+        assert_eq!(read(place.path()), Chosen::default());
+    }
+
+    #[test]
+    fn linux_shows_every_sound_card_once() {
+        let all = [
+            device("alsa:default", "Default"),
+            device("alsa:hw:CARD=0,DEV=0", "USB"),
+            device("alsa:plughw:CARD=0,DEV=0", "USB"),
+            device("alsa:surround51:CARD=0", "USB"),
+            device("alsa:default", "Default"),
+        ];
+        let ids: Vec<String> = listed(all).into_iter().map(|one| one.id).collect();
+        assert_eq!(ids, ["alsa:default", "alsa:plughw:CARD=0,DEV=0"]);
+    }
+
+    #[test]
+    fn two_of_the_same_kind_can_be_told_apart() {
+        let all = [
+            device("wasapi:a", "Headset"),
+            device("wasapi:b", "Headset"),
+            device("wasapi:c", "Headset"),
+        ];
+        let names: Vec<String> = listed(all).into_iter().map(|one| one.name).collect();
+        assert_eq!(names, ["Headset", "Headset 2", "Headset 3"]);
+    }
+}

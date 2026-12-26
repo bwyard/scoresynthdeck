@@ -1,7 +1,8 @@
 //! Records one round of the loop from the microphone.
 
 use crate::audio::Moment;
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use crate::gear::{self, Kind};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::Take;
@@ -70,10 +71,10 @@ impl Microphone {
 }
 
 /// Opens it on a thread that keeps it, because not every system lets it move.
-pub fn open() -> Result<Microphone, String> {
+pub fn open(chosen: Option<String>) -> Result<Microphone, String> {
     let (tell, told) = channel();
     let (keep_open, closed) = channel::<()>();
-    spawn(move || match start() {
+    spawn(move || match start(chosen.as_deref()) {
         Ok((ear, stream)) => {
             let _ = tell.send(Ok(ear));
             let _kept = stream;
@@ -91,10 +92,8 @@ pub fn open() -> Result<Microphone, String> {
     })
 }
 
-fn start() -> Result<(Arc<Ear>, Stream), Box<dyn Error>> {
-    let device = cpal::default_host()
-        .default_input_device()
-        .ok_or("no microphone found")?;
+fn start(chosen: Option<&str>) -> Result<(Arc<Ear>, Stream), Box<dyn Error>> {
+    let device = gear::find(Kind::Microphone, chosen)?;
     let config = device.default_input_config()?;
     let ear = Arc::new(Ear::new(config.sample_rate()));
     let stream = match config.sample_format() {

@@ -1,6 +1,7 @@
+use crate::gear::{self, Kind};
 use crate::second_core::SecondCore;
 use crate::shown::Touched;
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::{Deck, Heard, Helper, Order, Song};
@@ -48,6 +49,11 @@ impl Wires {
         }
     }
 
+    /// Says that nothing plays, while there is no sound.
+    pub fn stopped(&self) {
+        self.position.store(STOPPED, Ordering::Relaxed);
+    }
+
     /// Asks the sound thread for something. It is lost when far too much is waiting.
     pub fn order(&self, order: Order) {
         let _ = self.orders.push(order);
@@ -60,10 +66,12 @@ impl Wires {
 }
 
 /// Starts the sound. It stops when the stream is dropped.
-pub fn start(wires: &Arc<Wires>, song: Arc<Song>) -> Result<Stream, Box<dyn Error>> {
-    let device = cpal::default_host()
-        .default_output_device()
-        .ok_or("no speakers or headphones found")?;
+pub fn start(
+    wires: &Arc<Wires>,
+    song: Arc<Song>,
+    speaker: Option<&str>,
+) -> Result<Stream, Box<dyn Error>> {
+    let device = gear::find(Kind::Speaker, speaker)?;
     let config = device.default_output_config()?;
     let wires = Arc::clone(wires);
     let stream = match config.sample_format() {

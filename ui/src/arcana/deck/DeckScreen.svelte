@@ -2,11 +2,15 @@
   import { KNOBS, PICTURE, PICTURE_BOX, PIXELS } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
+  import GearSettings from '../../sigils/GearSettings.svelte';
+  import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
   import DeckEasy from './DeckEasy.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckMain from './DeckMain.svelte';
+  import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
@@ -28,11 +32,18 @@
     { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
-    { side: 'settings', command: 'settings', content: ButtonSettings },
+    { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin is opened on Main and easier playing in Settings, so they have no button at the top. */
-  const INNER: Partial<Record<Side, typeof DeckMain>> = { theremin: DeckTheremin, easy: DeckEasy };
+  /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
+  const INNER: Partial<Record<Side, typeof DeckMain>> = {
+    theremin: DeckTheremin,
+    easy: DeckEasy,
+    gear: GearSettings,
+    looks: LooksSettings,
+    pad: PadSettings,
+    buttons: ButtonSettings,
+  };
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
@@ -91,7 +102,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     font-size: 1rem;
-    background: #1d1b22;
+    background: var(--ground);
   }
   section > :global(:not(.knobs)) {
     margin: 0 0.5rem;

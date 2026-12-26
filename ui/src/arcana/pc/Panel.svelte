@@ -12,7 +12,7 @@
   type Props = { session: Session; footer: Snippet };
   const { session, footer }: Props = $props();
 
-  /** How high a window has to be to show the whole deck. In a lower one all of it gets smaller. */
+  /** How high a window has to be to show the whole deck. It never gets larger than that. */
   const WHOLE = 738;
   /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
   const NARROWEST = 960;
@@ -23,7 +23,7 @@
 
 <svelte:window bind:innerHeight={height} bind:innerWidth={across} />
 
-<main style:zoom={Math.min(1, height / WHOLE, across / NARROWEST)}>
+<main style:zoom={Math.min(session.looks.zoom, height / WHOLE, across / NARROWEST)}>
   <h1 class="unseen">Synth Deck</h1>
   <section>
     <div class="left">
@@ -50,7 +50,7 @@
     padding: 1rem 1.2rem;
     display: grid;
     gap: 0.75rem;
-    background: linear-gradient(#37333f, #2b2832);
+    background: var(--case);
     border: 2px solid #47424f;
     border-radius: 22px;
   }
