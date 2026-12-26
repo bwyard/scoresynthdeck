@@ -7,7 +7,7 @@ use crate::app::{App, is_device};
 use crate::files;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
-use deck_core::{Change, Event, Order};
+use deck_core::{Change, Event, Order, Point};
 use std::sync::atomic::Ordering;
 use tauri::State;
 
@@ -48,6 +48,12 @@ pub fn pads_make_beat(app: State<App>, on: bool) {
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> ShownSong {
     app.step(Order::Song, |recorder| recorder.edited(change))
+}
+
+/// Adds a line for the theremin, as it was drawn.
+#[tauri::command]
+pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
+    app.step(Order::Song, |recorder| recorder.drawn(&stroke))
 }
 
 #[tauri::command]

@@ -61,9 +61,9 @@ describe('the theremin', () => {
 
 /** The same finger, halfway and a quarter down, in something that is drawn at 0.8 of its size. */
 it.each([
-  { browser: 'Chrome', width: 160, offsetX: 100, offsetY: 25 },
-  { browser: 'WebKit', width: 200, offsetX: 80, offsetY: 20 },
-])('finds a finger in something with zoom, in $browser', ({ width, offsetX, offsetY }) => {
+  { browser: 'Edge', width: 160 },
+  { browser: 'WebKit', width: 200 },
+])('finds a finger in something with zoom, in $browser', ({ width }) => {
   const outer = document.createElement('div');
   const field = document.createElement('div');
   outer.append(field);
@@ -71,7 +71,7 @@ it.each([
   document.body.append(outer);
   Object.defineProperties(field, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
   field.getBoundingClientRect = () => new DOMRect(0, 0, width, 0);
-  const { right, down } = placeIn({ currentTarget: field, offsetX, offsetY });
+  const { right, down } = placeIn({ currentTarget: field, offsetX: 80, offsetY: 20 });
   outer.remove();
   expect(right).toBeCloseTo(0.5);
   expect(down).toBeCloseTo(0.25);

@@ -221,7 +221,9 @@ impl<H: Helper> Deck<H> {
             Order::Play(event) => {
                 self.live.apply(event);
                 match event {
-                    Event::Theremin { pitch, volume } => self.theremin.follow(pitch, volume),
+                    Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
+                        self.theremin.follow(pitch, volume);
+                    }
                     Event::AllOff => self.theremin.let_go(),
                     _ => {}
                 }

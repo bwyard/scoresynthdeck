@@ -5,15 +5,17 @@ const zoomOf = (element: Element | null): number =>
 type Pointing = Pick<PointerEvent, 'offsetX' | 'offsetY'> & { readonly currentTarget: HTMLElement };
 
 /**
- * Where in an element a finger is, from 0 to 1 to the right and down.
- *
- * With zoom, browsers do not agree. Chrome counts both the finger and the size of the element before
- * the zoom. WebKit, on Linux and the deck, counts the finger after it. There the measured box is also
- * the one without zoom, and that tells them apart.
+ * How large an element is for a finger. With zoom, the browsers count the finger after the zoom, and the
+ * size of the element before it. The measured box is not used: WebKit, on Linux and the deck, gives it
+ * without the zoom, and Edge with it.
  */
-export const placeIn = ({ currentTarget: element, offsetX, offsetY }: Pointing) => {
-  const { offsetWidth, offsetHeight } = element;
-  const drawn = element.getBoundingClientRect().width / offsetWidth;
-  const scale = zoomOf(element) / drawn;
-  return { right: offsetX / (offsetWidth * scale), down: offsetY / (offsetHeight * scale) };
+export const sizeOf = (element: HTMLElement) => {
+  const scale = zoomOf(element);
+  return { width: element.offsetWidth * scale, height: element.offsetHeight * scale };
+};
+
+/** Where in an element a finger is, from 0 to 1 to the right and down. */
+export const placeIn = ({ currentTarget, offsetX, offsetY }: Pointing) => {
+  const { width, height } = sizeOf(currentTarget);
+  return { right: offsetX / width, down: offsetY / height };
 };

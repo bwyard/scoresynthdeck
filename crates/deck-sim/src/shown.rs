@@ -2,7 +2,7 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Effects, GROUPS, KNOBS, Layer, PARTS, Part, Preset, SOUNDS, STEPS, name_of,
+    Choice, Dial, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use ts_rs::TS;
 
 const MICROPHONE: &str = "Microphone";
+const THEREMIN: &str = "Theremin";
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Choice")]
@@ -103,6 +104,8 @@ struct ShownLayer {
     muted: bool,
     /// The names of the sounds in it.
     sounds: BTreeSet<&'static str>,
+    /// What the theremin plays in it.
+    lines: Vec<Line>,
 }
 
 impl From<&Layer> for ShownLayer {
@@ -114,7 +117,9 @@ impl From<&Layer> for ShownLayer {
                 .iter()
                 .map(|note| name_of(&note.voice))
                 .chain(layer.take.iter().map(|_| MICROPHONE))
+                .chain(layer.lines.first().map(|_| THEREMIN))
                 .collect(),
+            lines: layer.lines.clone(),
         }
     }
 }
@@ -240,7 +245,10 @@ mod tests {
     fn a_layer_names_each_of_its_sounds_once() -> Result<(), serde_json::Error> {
         let song = to_value(ShownSong::from(&recorded(&[3, 5, 3])))?;
         let names = BTreeSet::from([SOUNDS[3].name, SOUNDS[5].name]);
-        assert_eq!(song["layers"], json!([{ "muted": false, "sounds": names }]));
+        assert_eq!(
+            song["layers"],
+            json!([{ "muted": false, "sounds": names, "lines": [] }])
+        );
         assert_eq!(song["canUndo"], json!(true));
         Ok(())
     }

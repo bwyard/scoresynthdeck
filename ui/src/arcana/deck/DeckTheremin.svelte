@@ -1,98 +1,53 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
   import Where from '../../glyphs/Where.svelte';
-  import { noteName } from '../../notes';
-  import { placeIn } from '../../pointing';
   import type { Session } from '../../session.svelte';
-  import { type Hand, MARKS, noteAt, placeOfNote } from '../../theremin';
+  import DrawField from '../../sigils/DrawField.svelte';
+  import PlayField from '../../sigils/PlayField.svelte';
+  import Button from '../../sparks/Button.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
-
-  let hand = $state.raw<Hand | undefined>();
-  let finger: number | undefined;
-  const percent = (part: number) => `${String(part * 100)}%`;
-
-  const move = (event: PointerEvent & { currentTarget: HTMLElement }) => {
-    if (event.pointerId !== finger) return;
-    const { right, down } = placeIn(event);
-    hand = { right, up: 1 - down };
-    session.theremin(hand);
-  };
-  const letGo = () => {
-    if (!hand) return;
-    finger = undefined;
-    hand = undefined;
-    session.theremin(undefined);
-  };
-  onDestroy(letGo);
+  const drawing = $derived(session.drawing);
 </script>
 
-<div class="page">
+<div>
   <Where
     message={session.message}
-    path={['Theremin']}
-    next="Slide: right is higher, up is louder"
-  />
-  <button
-    type="button"
-    aria-label="Play the theremin here"
-    onpointerdown={(event) => {
-      event.currentTarget.setPointerCapture(event.pointerId);
-      finger = event.pointerId;
-      move(event);
-    }}
-    onpointermove={move}
-    onpointerup={letGo}
-    onpointercancel={letGo}
-    onlostpointercapture={letGo}
+    path={['Theremin', drawing.isOn ? 'Draw' : undefined]}
+    next={drawing.isOn ? 'Right is later, up is higher' : 'Slide: right is higher, up is louder'}
   >
-    {#each MARKS.slice(0, -1) as note (note)}
-      <span class="mark" style:left={percent(placeOfNote(note))}>{noteName(note)}</span>
-    {/each}
-    {#if hand}
-      <strong>{noteName(Math.round(noteAt(hand)))}</strong>
-      <i style:left={percent(hand.right)} style:top={percent(1 - hand.up)}></i>
+    {#if drawing.isOn}
+      <Button
+        size="tight"
+        isOn={drawing.toNotes}
+        aria-pressed={drawing.toNotes}
+        onclick={drawing.togglePull}>To notes</Button
+      >
+      <Button
+        size="tight"
+        isOn={drawing.isErasing}
+        aria-pressed={drawing.isErasing}
+        onclick={drawing.toggleErasing}>Erase</Button
+      >
+      <Button size="tight" disabled={drawing.lines.length === 0} onclick={drawing.clear}
+        >Clear</Button
+      >
     {/if}
-  </button>
+    <Button size="tight" isOn={drawing.isOn} aria-pressed={drawing.isOn} onclick={drawing.toggle}
+      >Draw</Button
+    >
+  </Where>
+  {#if drawing.isOn}
+    <DrawField {drawing} tape={session.tape} />
+  {:else}
+    <PlayField {session} />
+  {/if}
 </div>
 
 <style>
-  .page {
+  div {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-  button {
-    position: relative;
-    overflow: hidden;
-    padding: 0;
-    color: #a5f0cd;
-    background: linear-gradient(#17352a, #0b1512);
-    touch-action: none;
-  }
-  /* So that the place of a finger is always counted from the corner of the button. */
-  button > * {
-    position: absolute;
-    pointer-events: none;
-  }
-  .mark {
-    top: 0;
-    bottom: 0;
-    padding: 0.3rem 0.4rem;
-    border-left: 2px solid #2f6b55;
-    font-size: 1rem;
-  }
-  strong {
-    top: 0.5rem;
-    right: 0.8rem;
-    font-size: 2rem;
-  }
-  i {
-    width: 34px;
-    height: 34px;
-    margin: -17px;
-    background: var(--accent);
-    border-radius: 50%;
+    gap: 0.4rem;
   }
 </style>
