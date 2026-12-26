@@ -339,3 +339,23 @@ fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
     }
     assert_eq!(name_of(&first), "Grand piano");
 }
+
+#[test]
+fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
+    let before = first_parts();
+    let ready = |sound, knob| {
+        let knobs = [knob; 4];
+        deck_core::changed(
+            before,
+            Event::Ready {
+                part: 3,
+                sound,
+                knobs,
+            },
+        )
+    };
+    let after = ready(2, 2.0);
+    assert_eq!((after[3].sound, after[3].knobs), (2, [1.0; 4]));
+    assert_eq!(ready(99, 0.5), before);
+    assert_eq!(ready(2, f32::NAN), before);
+}

@@ -4,7 +4,8 @@ import { chosenAt, middleOf } from './dials';
 import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
 import { isBlack, movedBy, noteName, pianoKeys } from './notes';
-import { setKnob, soundFurther, turned } from './parts';
+import { setKnob, turned } from './parts';
+import { further } from './ready';
 import { barsText, placeText, stepInBar } from './song';
 
 const pressed = (code: string, held = {}) => ({
@@ -92,7 +93,10 @@ describe('knobs', () => {
   });
 
   it('go round the list of sounds both ways', () => {
-    expect([soundFurther(23, 1, 24), soundFurther(0, -1, 24)]).toEqual([0, 23]);
+    const sounds = ['a', 'b', 'c'].map((name) => ({ name, about: '', dials: [] }));
+    const from = (at: number, by: number) =>
+      further({ groups: [], sounds }, { list: 'own', at }, by).at;
+    expect([from(2, 1), from(0, -1)]).toEqual([0, 2]);
   });
 });
 

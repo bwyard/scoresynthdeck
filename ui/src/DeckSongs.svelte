@@ -11,7 +11,6 @@
   <section>
     <button onclick={session.tape.clear}>New song</button>
     <button onclick={session.commands.save}>Save this song</button>
-    <p role="status">{session.message}</p>
   </section>
 </div>
 

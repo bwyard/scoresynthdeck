@@ -1,18 +1,16 @@
 <script lang="ts">
-  import { partName } from './parts';
+  import { soundPath } from './paths';
   import type { Session } from './session.svelte';
   import SongSettings from './SongSettings.svelte';
   import Steps from './Steps.svelte';
+  import Where from './Where.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
 </script>
 
 <div>
-  <h2>
-    {session.nameOf(session.part) ?? ''} on {partName(session.selected)}. Hit another pad to change
-    it.
-  </h2>
+  <Where {session} path={[...soundPath(session), 'Beat']} next="Tap steps, or hit another pad" />
   <Steps {session} />
   <section><SongSettings tape={session.tape} /></section>
 </div>

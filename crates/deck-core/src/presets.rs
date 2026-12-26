@@ -215,14 +215,16 @@ pub const GROUPS: [Group; 10] = [
 
 /// What a part is called: the ready-made sound it plays, or else its synth.
 pub fn name_of(part: &Part) -> &'static str {
+    let synth = SOUNDS.get(usize::from(part.sound));
+    // A knob that does nothing does not change the name either.
+    let dials = synth.map_or(0, |sound| sound.dials().count());
     let is_it = |preset: &&Preset| {
-        let mut knobs = preset.knobs.iter().zip(&part.knobs);
+        let mut knobs = preset.knobs.iter().zip(&part.knobs).take(dials);
         preset.sound == part.sound && knobs.all(|(a, b)| (a - b).abs() < CLOSE)
     };
     let ready = GROUPS.iter().flat_map(|group| group.presets).find(is_it);
-    let synth = || SOUNDS.get(usize::from(part.sound)).map(|sound| sound.name);
     ready
         .map(|preset| preset.name)
-        .or_else(synth)
+        .or_else(|| synth.map(|sound| sound.name))
         .unwrap_or_default()
 }

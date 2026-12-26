@@ -20,7 +20,3 @@ export const knobValues = (part: Part | undefined) => [...(part?.knobs ?? []), p
 /** What turning a real knob by some clicks does. */
 export const turned = (part: number, settings: Part, knob: number, clicks: number) =>
   setKnob(part, knob, (knobValues(settings)[knob] ?? 0) + clicks * TURN);
-
-/** The sound a number of places further, round and round. */
-export const soundFurther = (sound: number, by: number, count: number) =>
-  (sound + by + count) % count;

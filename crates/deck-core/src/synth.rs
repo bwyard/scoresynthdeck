@@ -43,11 +43,35 @@ pub struct Part {
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export, rename = "DeckEvent"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Event {
-    NoteOn { part: u8, note: u8, velocity: f32 },
-    NoteOff { part: u8, note: u8 },
-    Sound { part: u8, sound: u8 },
-    Knob { part: u8, knob: u8, value: f32 },
-    Volume { part: u8, value: f32 },
+    NoteOn {
+        part: u8,
+        note: u8,
+        velocity: f32,
+    },
+    NoteOff {
+        part: u8,
+        note: u8,
+    },
+    Sound {
+        part: u8,
+        sound: u8,
+    },
+    /// A sound and all its knobs at once, so that nobody hears it half chosen.
+    Ready {
+        part: u8,
+        sound: u8,
+        #[cfg_attr(feature = "types", ts(type = "number[]"))]
+        knobs: [f32; KNOBS],
+    },
+    Knob {
+        part: u8,
+        knob: u8,
+        value: f32,
+    },
+    Volume {
+        part: u8,
+        value: f32,
+    },
     AllOff,
 }
 
@@ -68,7 +92,7 @@ impl Event {
     pub fn is_setting(self) -> bool {
         matches!(
             self,
-            Self::Sound { .. } | Self::Knob { .. } | Self::Volume { .. }
+            Self::Sound { .. } | Self::Ready { .. } | Self::Knob { .. } | Self::Volume { .. }
         )
     }
 }
@@ -115,6 +139,15 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
             ) {
                 part.sound = sound;
                 part.knobs = picked.knobs;
+            }
+        }
+        Event::Ready { part, sound, knobs } => {
+            if let Some(part) = parts.get_mut(usize::from(part))
+                && usize::from(sound) < SOUNDS.len()
+                && knobs.iter().all(|x| x.is_finite())
+            {
+                part.sound = sound;
+                part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
             }
         }
         Event::Knob { part, knob, value } => {
@@ -348,7 +381,10 @@ impl Synth {
                 self.release(|slot| slot.plays(part, note));
             }
             Event::AllOff => self.release(|_| true),
-            Event::Sound { .. } | Event::Knob { .. } | Event::Volume { .. } => {}
+            Event::Sound { .. }
+            | Event::Ready { .. }
+            | Event::Knob { .. }
+            | Event::Volume { .. } => {}
         }
     }
 

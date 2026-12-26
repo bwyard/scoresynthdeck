@@ -1,50 +1,40 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { partName, PIANO } from './parts';
-  import { homeOf } from './ready';
+  import { soundPath } from './paths';
+  import { allOf, OWN, type Place } from './ready';
   import type { Session } from './session.svelte';
+  import Where from './Where.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const OWN = 'Make your own';
 
-  const target = $derived(session.selected === PIANO ? 'the piano' : partName(session.selected));
   const names = $derived([...session.groups.map(({ name }) => name), OWN]);
-  const homeFor = (part: number) =>
-    untrack(() => {
-      const home = homeOf(session.groups, session.parts[part]);
-      return home < 0 ? session.groups.length : home;
-    });
-  /** Another pad begins at its own group. After that it stays where somebody looks. */
-  let open = $derived(homeFor(session.selected));
+  /** Follows the sound that is picked. In between, it stays where somebody looks. */
+  let open = $derived.by(() => {
+    void session.selected;
+    return session.home;
+  });
   const group = $derived(session.groups[open]);
 
-  type Choice = { name: string; isOn: boolean; pick: () => void };
-  const choices = $derived<readonly Choice[]>(
-    group
+  const choices = $derived.by(() => {
+    const all = allOf(session.groups);
+    const places: readonly (Place & { name: string })[] = group
       ? group.presets.map((preset) => ({
+          list: 'ready',
+          at: all.indexOf(preset),
           name: preset.name,
-          isOn: session.ready === preset,
-          pick: () => {
-            session.chooseReady(preset);
-          },
         }))
-      : session.sounds.map(({ name }, at) => ({
-          name,
-          isOn: session.part?.sound === at,
-          pick: () => {
-            session.choose(at);
-          },
-        })),
-  );
+      : session.sounds.map(({ name }, at) => ({ list: 'own', at, name }));
+    return places;
+  });
+  const isOn = ({ list, at }: Place) => session.place?.list === list && session.place.at === at;
 </script>
 
 <div class="picker">
-  <h2>Pick a sound for {target}</h2>
+  <Where {session} path={soundPath(session)} next="Pick a sound, or hit another pad" />
   <nav aria-label="Groups of sounds">
     {#each names as name, at (name)}
       <button
-        class={{ on: open === at }}
+        class={{ on: open === at, home: session.home === at }}
         aria-current={open === at ? 'true' : undefined}
         onclick={() => {
           open = at;
@@ -53,8 +43,14 @@
     {/each}
   </nav>
   <div class={{ sounds: true, many: !group }}>
-    {#each choices as { name, isOn, pick } (name)}
-      <button class={{ on: isOn }} aria-pressed={isOn} onclick={pick}>{name}</button>
+    {#each choices as { name, ...place } (name)}
+      <button
+        class={{ on: isOn(place) }}
+        aria-pressed={isOn(place)}
+        onclick={() => {
+          session.choose(place);
+        }}>{name}</button
+      >
     {/each}
   </div>
 </div>
@@ -66,9 +62,6 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.35rem 0.7rem;
     min-height: 0;
-  }
-  h2 {
-    grid-column: 1 / -1;
   }
   /* Two columns, so that they are large enough for a finger. */
   nav,
@@ -93,5 +86,9 @@
   nav button {
     padding: 0 0.4rem;
     text-align: left;
+  }
+  /* The same line as around the chosen pad: the sound that plays now is in here. */
+  .home {
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
 </style>

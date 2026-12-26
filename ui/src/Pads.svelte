@@ -9,7 +9,7 @@
     session.parts
       .map((settings, part) => ({
         part,
-        name: session.nameOf(settings),
+        name: session.nameFor(part),
         isLit: session.lights.isLit(part, settings.note),
       }))
       .filter(({ part }) => part !== PIANO),
