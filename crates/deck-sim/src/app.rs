@@ -98,8 +98,14 @@ impl App {
     }
 
     fn bring_back(&self, folder: &Path) {
-        if let Ok(song) = files::kept(folder) {
-            self.step(Order::Open, |recorder| recorder.opened(song));
+        match files::kept(folder) {
+            Ok(song) => {
+                self.step(Order::Open, |recorder| recorder.opened(song));
+            }
+            // It also fails when there is no song yet, and then there is nothing to move.
+            Err(_) => {
+                let _ = files::set_aside(folder);
+            }
         }
         *locked(&self.kept) = Some(self.look(Recorder::to_save));
     }
@@ -385,6 +391,42 @@ mod tests {
         let song = later.look(Recorder::to_save);
         assert_eq!((song.bars, song.parts[0].sound), (4, 7));
         assert!(matches!(later.wires.orders.pop(), Some(Order::Open(_))));
+    }
+
+    #[test]
+    fn a_damaged_song_is_not_written_over_by_the_next_one() {
+        let place = tempfile::tempdir().unwrap();
+        let damaged = "{\"tempo\":100.0, half a song";
+        std::fs::write(place.path().join("current.json"), damaged).unwrap();
+        let app = quiet();
+        app.bring_back(place.path());
+        app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Bars { bars: 4 })
+        });
+        app.keep_in(place.path());
+        assert_eq!(files::kept(place.path()).unwrap().bars, 4);
+        let texts: Vec<String> = std::fs::read_dir(place.path())
+            .unwrap()
+            .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
+            .collect();
+        assert_eq!(texts.len(), 2);
+        assert!(texts.iter().any(|text| text == damaged));
+    }
+
+    #[test]
+    fn a_song_that_could_not_be_written_is_tried_again() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = place.path().join("songs");
+        std::fs::write(&folder, "in the way").unwrap();
+        let app = quiet();
+        app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Bars { bars: 4 })
+        });
+        app.keep_in(&folder);
+        assert!(files::kept(&folder).is_err());
+        std::fs::remove_file(&folder).unwrap();
+        app.keep_in(&folder);
+        assert_eq!(files::kept(&folder).unwrap().bars, 4);
     }
 
     /// An open microphone that hears this from now on, for one round.
