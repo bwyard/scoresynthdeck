@@ -2,7 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS,
+    name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -95,6 +96,7 @@ pub struct ShownSong {
     steps: Vec<[Option<u8>; STEPS]>,
     layers: Vec<ShownLayer>,
     effects: Effects,
+    easy: Easy,
     can_undo: bool,
 }
 
@@ -133,6 +135,7 @@ impl From<&Recorder> for ShownSong {
             steps: song.steps.clone(),
             layers: song.layers.iter().map(ShownLayer::from).collect(),
             effects: song.effects,
+            easy: song.easy,
             can_undo: recorder.can_undo(),
         }
     }

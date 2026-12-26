@@ -1,3 +1,4 @@
+import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
 import type { Song } from './types/Song';
 
@@ -12,6 +13,7 @@ export const EMPTY: Song = {
   steps: [],
   layers: [],
   effects: NO_EFFECTS,
+  easy: NO_HELP,
   canUndo: false,
 };
 

@@ -5,6 +5,7 @@ import { createCoach } from './guiding.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { type Slider, slidersOf, volumeSlider } from './dials';
+import { createEasy } from './easy';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
@@ -44,7 +45,7 @@ const LOOK_EVERY = 2000;
 const FASTER = 5;
 
 /** What is on the screen now. `pads` is where it begins. */
-export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin';
+export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help' | 'theremin' | 'easy';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'effects';
 
@@ -177,11 +178,11 @@ export const createSession = (deck: Deck, store: Store) => {
       if (!tape.recording) preview();
     },
   });
+  const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
+  const choosers = { sounds: browsing, beat, easy } as const;
+  const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
-  const choosing = $derived.by(() => {
-    if (side === 'sounds') return browsing;
-    return side === 'beat' ? beat : undefined;
-  });
+  const choosing = $derived(canChoose(side) ? choosers[side] : undefined);
   let turning = $state<Turning>('sound');
   /** Only on the main page, where the buttons for it are. */
   const turningNow = $derived(side === 'pads' ? turning : 'sound');
@@ -264,6 +265,7 @@ export const createSession = (deck: Deck, store: Store) => {
     settings: () => show('settings'),
     help: () => show('help'),
     theremin: () => show('theremin'),
+    easy: () => show('easy'),
     save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
@@ -291,10 +293,13 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const follow = (event: DeckEvent) => {
     lights.follow(event);
-    if (event.kind !== 'noteOn') return;
-    if (event.part === PIANO) pianoNote = event.note;
+    // The keys say so themselves. An arpeggio goes on while somebody hits a pad.
+    if (event.kind === 'noteOn' && event.part !== PIANO && side !== 'beat') selected = event.part;
+  };
+  const followKey = (note: number) => {
+    pianoNote = note;
     // Playing along on the piano does not take the beat away from its pad.
-    if (side !== 'beat') selected = event.part;
+    if (side !== 'beat') selected = PIANO;
   };
   const touched = (control: Control) => {
     if (control.kind === 'lowest') lowest = control.note;
@@ -305,6 +310,7 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const listeners: Listeners = {
     live: follow,
+    key: followKey,
     parts: (next) => {
       parts = next;
     },
@@ -344,6 +350,8 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     /** The groups of sounds, and which one is open. */
     browsing,
+    /** What makes the piano keys easier to play. */
+    easy,
     get dials() {
       return dials;
     },

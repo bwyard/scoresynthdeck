@@ -1,3 +1,4 @@
+use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
 use crate::synth::{PARTS, Part, first_parts};
@@ -12,8 +13,6 @@ pub const BEAT: i64 = STEP * 4;
 pub const BAR: i64 = BEAT * 4;
 
 pub(crate) const MAX_BARS: u8 = 8;
-/// MIDI has this many notes.
-const NOTES: u8 = 128;
 const STEP_VELOCITY: f32 = 0.8;
 const STEP_LENGTH: i64 = STEP * 9 / 10;
 const TEMPOS: (f32, f32) = (40.0, 240.0);
@@ -109,6 +108,9 @@ pub struct Song {
     /// Songs from before there were effects have none.
     #[serde(default)]
     pub effects: Effects,
+    /// How the piano keys are played. Songs from before there was help with that have none.
+    #[serde(default)]
+    pub easy: Easy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -143,6 +145,9 @@ pub enum Change {
     },
     /// Takes away everything the theremin plays.
     ClearLines,
+    Easy {
+        easy: Easy,
+    },
     Clear,
 }
 
@@ -155,6 +160,7 @@ impl Default for Song {
             steps: vec![[None; STEPS]; PARTS],
             layers: Vec::new(),
             effects: Effects::default(),
+            easy: Easy::default(),
         }
     }
 }
@@ -208,6 +214,7 @@ impl Song {
                     ..layer
                 });
             }
+            Change::Easy { easy } => self.easy = easy.kept(),
             Change::Clear => {
                 self.layers.clear();
                 self.steps = vec![[None; STEPS]; PARTS];
@@ -312,6 +319,7 @@ impl Song {
             && notes.all(Note::is_sound)
             && takes.all(Take::is_sound)
             && lines.all(Line::is_sound)
+            && self.easy.is_sound()
     }
 }
 

@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Deck, Listeners, News } from '../deck';
+import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { EMPTY, STEPS } from '../song';
 import type { Change } from '../types/Change';
@@ -107,6 +108,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {
       tell('live', event);
+      if (event.kind === 'noteOn' && event.part === PIANO) tell('key', event.note);
     }),
     padsMakeBeat: vi.fn<Deck['padsMakeBeat']>(),
     click: vi.fn<Deck['click']>(),

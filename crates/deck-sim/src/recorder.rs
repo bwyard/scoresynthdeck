@@ -111,7 +111,11 @@ impl Recorder {
             return self.redrawn(next);
         }
         let song = Arc::new(Song::clone(&self.song).changed(change));
-        let before = if matches!(change, Change::Tempo { .. } | Change::Effect { .. }) {
+        let is_kept = matches!(
+            change,
+            Change::Tempo { .. } | Change::Effect { .. } | Change::Easy { .. }
+        );
+        let before = if is_kept {
             self.before
         } else {
             remembered(self.before, &self.song)
@@ -166,7 +170,7 @@ impl Recorder {
         }
     }
 
-    /// Goes back one change, but keeps the tempo and the effects.
+    /// Goes back one change, but keeps the tempo, the effects and how the keys are played.
     pub fn undone(self) -> Self {
         let Some((last, before)) = self.before.split_last() else {
             return self;
@@ -174,6 +178,7 @@ impl Recorder {
         let song = Arc::new(Song {
             tempo: self.song.tempo,
             effects: self.song.effects,
+            easy: self.song.easy,
             ..Song::clone(last)
         });
         Self {
