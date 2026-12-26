@@ -24,6 +24,7 @@ import { inRange, movedBy } from './notes';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { isPlain, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
+import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
@@ -66,6 +67,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const part = $derived(parts[selected]);
   const sound = $derived(part && sounds[part.sound]);
   const favourites = createFavourites(store);
+  const ruler = createRuler(store);
   const shelf: Shelf = $derived({
     groups,
     sounds,
@@ -310,6 +312,8 @@ export const createSession = (deck: Deck, store: Store) => {
     lights,
     fingers,
     buttons,
+    /** How large a millimetre is on this monitor. */
+    ruler,
     coach,
     commands,
     pressButton,
