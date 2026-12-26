@@ -14,6 +14,8 @@
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     align-content: start;
+    /* WebKit makes a row too low for a name of two lines. */
+    grid-auto-rows: max-content;
     gap: 0.3rem;
     min-height: 0;
     margin: -4px;

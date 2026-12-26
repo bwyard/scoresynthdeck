@@ -7,7 +7,7 @@
   const text = import('../../licences.txt?raw').then((it) => it.default);
 </script>
 
-<div>
+<main>
   <header>
     <h1>Licences</h1>
     <Button size="small" onclick={onback}>Back</Button>
@@ -15,10 +15,10 @@
   {#await text then shown}
     <pre>{shown}</pre>
   {/await}
-</div>
+</main>
 
 <style>
-  div {
+  main {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.6rem;

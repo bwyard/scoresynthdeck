@@ -9,6 +9,8 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const isPiano = $derived(session.selected === PIANO);
+  /** Only the computer has a list under the screen. */
+  const picker = $derived(session.device ? 'Knob 1' : 'Knob 1 or the list Pad');
 </script>
 
 <div>
@@ -20,7 +22,7 @@
   <Steps {session} />
   <section>
     <strong>{session.nameFor(session.selected)}</strong>
-    <p>Hit the pads where you want to hear it. Knob 1 picks another.</p>
+    <p>Hit the pads where you want to hear it. {picker} picks another.</p>
     <SongSettings tape={session.tape} />
   </section>
 </div>

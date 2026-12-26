@@ -35,7 +35,7 @@ it.each(['Main', 'Beat', 'Sounds', 'Find a sound', 'Songs', 'Settings', 'Help', 
     await waitFor(() => {
       expect(session.device).toBe(true);
     });
-    const shown = within(screen.getByRole('region', { name: 'Screen' }));
+    const shown = within(await screen.findByRole('region', { name: 'Screen' }));
     const way = page === 'Find a sound' ? ['Sounds', page] : [page];
     await way.reduce(async (before, name) => {
       await before;

@@ -33,7 +33,8 @@
   .letters {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0.3rem;
+    /* Narrow between the letters, so that Delete fits in wide letters too. */
+    gap: 0.3rem 0.12rem;
     min-height: 0;
   }
   .letters > :global(button) {

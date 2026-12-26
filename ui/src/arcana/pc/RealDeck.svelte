@@ -52,84 +52,87 @@
   const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
-<div class="bar">
-  <span>
-    The real deck: {CASE.width / 10} by {CASE.height / 10} cm. Everything is in its true place and proportion.
-  </span>
-  <button type="button" onclick={onback}>Back</button>
-</div>
-
-<div
-  class="case"
-  style:--shape={CASE.width / CASE.height}
-  style:--corner="{CASE.corner * perMillimetre}px"
-  bind:clientWidth={width}
->
-  <div class="glass" style={place(SCREEN.window)}></div>
-  <div
-    class="picture"
-    style="{place(PICTURE_BOX)}; --zoom: {(PICTURE_BOX.width * perMillimetre) / PICTURE.width}"
-  >
-    <DeckScreen {session} />
+<main>
+  <h1 class="unseen">The real deck</h1>
+  <div class="bar">
+    <span>
+      The real deck: {CASE.width / 10} by {CASE.height / 10} cm. Everything is in its true place and proportion.
+    </span>
+    <button type="button" onclick={onback}>Back</button>
   </div>
-  {#each buttons as { box, label, press } (box.name)}
-    <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
-  {/each}
-  {#each ARROW_KEYS as arrow, at (arrow.name)}
-    <button
-      type="button"
-      style={place(arrow)}
-      onmousedown={(event) => {
-        // The place on the screen stays chosen.
-        event.preventDefault();
-      }}
-      onclick={() => {
-        session.pressButton(ARROWS[at] ?? 'ok');
-      }}>{arrow.name}</button
+
+  <div
+    class="case"
+    style:--shape={CASE.width / CASE.height}
+    style:--corner="{CASE.corner * perMillimetre}px"
+    bind:clientWidth={width}
+  >
+    <div class="glass" style={place(SCREEN.window)}></div>
+    <div
+      class="picture"
+      style="{place(PICTURE_BOX)}; --zoom: {(PICTURE_BOX.width * perMillimetre) / PICTURE.width}"
     >
-  {/each}
-  {#each PADS as pad, at (pad.name)}
-    <button
-      type="button"
-      style={place(pad)}
-      aria-label={pad.name}
-      class={{ lit: session.lights.isLit(at + 1, session.parts[at + 1]?.note ?? 0) }}
-      onpointerdown={(event) => {
-        session.hitPad(finger(event), at + 1);
-      }}>{at + 1}</button
-    >
-  {/each}
-  {#each KNOBS as knob, at (knob.name)}
-    <div class="knob" style={place(knob)}>
-      <div style:zoom={(knob.width * perMillimetre) / DIAL_PIXELS}>
-        <Knob
-          label={knob.name}
-          value={dials[at]?.value ?? 0}
-          text={dials[at] && `${dials[at].name} ${dials[at].text}`}
-          places={dials[at]?.choices.length}
-          onchange={(value) => {
-            session.turnTo(at, value);
-          }}
-        />
-      </div>
+      <DeckScreen {session} />
     </div>
-  {/each}
-  {#each keys as { key, note } (key.name)}
-    <button
-      type="button"
-      style={place(key)}
-      aria-label={key.name}
-      class={[isBlack(note) ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
-      onpointerdown={(event) => {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-        session.hitKey(finger(event), note);
-      }}
-      onpointerenter={(event) => {
-        session.slide(finger(event), note);
-      }}
-    ></button>
-  {/each}
-</div>
+    {#each buttons as { box, label, press } (box.name)}
+      <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
+    {/each}
+    {#each ARROW_KEYS as arrow, at (arrow.name)}
+      <button
+        type="button"
+        style={place(arrow)}
+        onmousedown={(event) => {
+          // The place on the screen stays chosen.
+          event.preventDefault();
+        }}
+        onclick={() => {
+          session.pressButton(ARROWS[at] ?? 'ok');
+        }}>{arrow.name}</button
+      >
+    {/each}
+    {#each PADS as pad, at (pad.name)}
+      <button
+        type="button"
+        style={place(pad)}
+        aria-label={pad.name}
+        class={{ lit: session.lights.isLit(at + 1, session.parts[at + 1]?.note ?? 0) }}
+        onpointerdown={(event) => {
+          session.hitPad(finger(event), at + 1);
+        }}>{at + 1}</button
+      >
+    {/each}
+    {#each KNOBS as knob, at (knob.name)}
+      <div class="knob" style={place(knob)}>
+        <div style:zoom={(knob.width * perMillimetre) / DIAL_PIXELS}>
+          <Knob
+            label={knob.name}
+            value={dials[at]?.value ?? 0}
+            text={dials[at] && `${dials[at].name} ${dials[at].text}`}
+            places={dials[at]?.choices.length}
+            onchange={(value) => {
+              session.turnTo(at, value);
+            }}
+          />
+        </div>
+      </div>
+    {/each}
+    {#each keys as { key, note } (key.name)}
+      <button
+        type="button"
+        style={place(key)}
+        aria-label={key.name}
+        class={[isBlack(note) ? 'black' : 'white', { lit: session.lights.isLit(PIANO, note) }]}
+        onpointerdown={(event) => {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+          session.hitKey(finger(event), note);
+        }}
+        onpointerenter={(event) => {
+          session.slide(finger(event), note);
+        }}
+      ></button>
+    {/each}
+  </div>
+</main>
 
 <style>
   .bar {

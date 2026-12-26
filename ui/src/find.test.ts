@@ -28,7 +28,7 @@ const open = async (store = createStore(), start: Partial<Everything> = { device
   const deck = createFakeDeck(start);
   render(App, { session: createSession(deck, store) });
   const user = userEvent.setup();
-  await shown().findByRole('button', { name: 'Beat' });
+  await screen.findByRole('region', { name: 'Screen' });
   await user.click(shown().getByRole('button', { name: 'Sounds' }));
   const tap = (name: string) => user.click(shown().getByRole('button', { name }));
   return { deck, user, tap, store };

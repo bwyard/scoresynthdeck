@@ -12,7 +12,7 @@
   const chord = $derived(chordName(held));
 </script>
 
-<div aria-label="Notes that play">
+<div role="group" aria-label="Notes that play">
   {#if chord}<em>{chord}</em>{/if}
   {#each held as note (note)}<b>{noteName(note)}</b>{/each}
   {#each looped as note (note)}<span title="From the loop">{noteName(note)}</span>{/each}

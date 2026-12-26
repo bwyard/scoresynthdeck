@@ -10,9 +10,13 @@
   onMount(() => session.start());
 </script>
 
-<!-- One app, two front pages. The deck has real keys, pads, knobs and buttons, so it only shows its screen. -->
-{#if session.device}
-  <main><DeckScreen {session} /></main>
-{:else}
+<!-- One app, two front pages. The deck has real keys, pads, knobs and buttons, so it only shows its screen.
+     Until the deck has said which one it is, there is nothing to see. -->
+{#if session.front === 'deck'}
+  <main>
+    <h1 class="unseen">Synth Deck</h1>
+    <DeckScreen {session} />
+  </main>
+{:else if session.front === 'computer'}
   <PcWindow {session} />
 {/if}
