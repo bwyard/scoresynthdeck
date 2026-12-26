@@ -67,8 +67,8 @@ export const createApp = (options: Options) => {
     };
     const press = async (name: string, place: Place = 'window', hold = HOLD) =>
       browser.clickAt(await spotOf(name, place), hold);
-    const set = async (name: string, value: string) => {
-      const problem = await browser.run(setTo, name, value);
+    const set = async (name: string, value: string, place: Place = 'window') => {
+      const problem = await browser.run(setTo, name, value, place);
       if (problem) throw new Error(problem);
     };
     return {
@@ -77,6 +77,9 @@ export const createApp = (options: Options) => {
       press,
       pressOnScreen: (name: string) => press(name, 'screen'),
       set,
+      setOnScreen: (name: string, value: string) => set(name, value, 'screen'),
+      /** Keeps a button around the screen down, until `letGo`. */
+      hold: async (name: string) => browser.holdAt(await spotOf(name, 'window')),
       /** Puts a finger on a button of the screen, and leaves it there. */
       holdOnScreen: async (name: string, right: number, down: number) =>
         browser.holdAt(await spotOf(name, 'screen', right, down)),

@@ -11,6 +11,7 @@ export const SAVED = '.songs [data-scrolls] button';
 const FIND = 'Find a sound';
 export const STATUS = '.device [role=status]';
 /** On the screen, where every step has a button too. */
+export const STEPS = '.device [aria-label^="Step "]';
 export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
 
 /** Does something, and waits until there is a sound. */
@@ -27,6 +28,30 @@ export const hearNothing = ({ ear }: App) =>
     () => ear.now() < SILENT,
     () => `it does not get quiet, but stays at ${String(ear.now())}`,
   );
+
+/** How many notes above C3 it is, when only one pure tone is heard. */
+export const notesAboveC3 = ({ ear }: App) => 12 * Math.log2(ear.pitch() / 130.81);
+/** The theremin and what is drawn for it go over three octaves, from C3. */
+export const isInTune = (app: App, place: number) => {
+  const off = () => notesAboveC3(app) - place * 36;
+  return until(
+    () => Math.abs(off()) < 0.4,
+    () => `at ${String(place)} it is ${off().toFixed(2)} notes off`,
+  );
+};
+
+/** The steps can only be counted on the page that shows them. */
+export const showsEmptyBeat = async (app: App) => {
+  await app.pressOnScreen('Beat');
+  await until(
+    async () => (await app.texts(STEPS)).length > 0,
+    () => 'the page Beat shows no steps',
+  );
+  await until(
+    async () => (await app.texts(STEPS_ON)).length === 0,
+    () => 'the steps are not empty',
+  );
+};
 
 /** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
 export const textThatDoesNotFit = async (app: App) => {
@@ -64,6 +89,28 @@ export const textThatDoesNotFit = async (app: App) => {
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
+  const inDraw = await lookBehind('Draw', async () =>
+    (await app.text('.device')).includes('Right is later'),
+  );
+  await app.pressOnScreen('Draw');
+  await app.pressOnScreen('Settings');
+  const inEasier = await lookBehind('Open easier playing', async () =>
+    (await app.text('.device')).includes('Every key plays its own note'),
+  );
   await app.pressOnScreen('Main');
-  return [...onPages, ...inGroups, ...inFind, ...inShape, ...inMove, ...inTheremin];
+  const inEffects = await lookBehind('Effects', async () =>
+    (await app.text('.device .knobs')).includes('Room size'),
+  );
+  await app.pressOnScreen('Effects');
+  return [
+    ...onPages,
+    ...inGroups,
+    ...inFind,
+    ...inShape,
+    ...inMove,
+    ...inTheremin,
+    ...inDraw,
+    ...inEasier,
+    ...inEffects,
+  ];
 };
