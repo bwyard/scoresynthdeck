@@ -216,8 +216,7 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
     } else {
         LONGEST_TAIL_SECONDS
     };
-    let is_over =
-        |player: &Player, rack: &Rack| player.is_silent() && rack.is_silent(&wanted);
+    let is_over = |player: &Player, rack: &Rack| player.is_silent() && rack.is_silent(&wanted);
     for _ in 0..longest * sample_rate as usize / BLOCK {
         if is_over(&player, &rack) {
             break;
