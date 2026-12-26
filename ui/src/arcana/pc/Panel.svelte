@@ -13,13 +13,16 @@
 
   /** How high a window has to be to show the whole deck. In a lower one all of it gets smaller. */
   const WHOLE = 738;
+  /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
+  const NARROWEST = 960;
   let height = $state(WHOLE);
+  let across = $state(NARROWEST);
   let width = $state(0);
 </script>
 
-<svelte:window bind:innerHeight={height} />
+<svelte:window bind:innerHeight={height} bind:innerWidth={across} />
 
-<main style:zoom={Math.min(1, height / WHOLE)}>
+<main style:zoom={Math.min(1, height / WHOLE, across / NARROWEST)}>
   <h1 class="unseen">Synth Deck</h1>
   <section>
     <div class="left">
