@@ -12,10 +12,10 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make your first song',
     steps: [
       'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
-      'Hit [Pad 1] again, so that the beat is for that pad. Then tap [Step 1] and [Step 9].',
+      'Hit [Pad 1] again, then press [Beat]. Now every pad is one step of the beat. Hit [Pad 1] and [Pad 9].',
       'Press [Play]. The kick goes round and round.',
-      'Hit [Pad 3], then tap [Step 5] and [Step 13]. Now there is a beat.',
-      'Press [Record] and play a few piano keys. What you play goes round too.',
+      'Under the screen, pick pad 3 in the list Pad. Then hit [Pad 5] and [Pad 13]. Now there is a beat.',
+      'Press [Main], so that the pads play again. Press [Record] and play a few piano keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
       'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
     ],
@@ -47,11 +47,12 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make a beat',
     steps: [
-      'Hit [Pad 1]. The row of 16 steps now belongs to that pad.',
-      'Tap [Step 1]. It lights up. Tap it again to take it away.',
+      'Hit [Pad 1], then press [Beat]. The 16 pads are now the 16 steps of the beat for that sound.',
+      'Hit [Pad 1]. It lights up, and the sound plays there. Hit it again to take it away.',
       'Press [Play]. A white line shows where the beat is.',
-      'Hit another pad and give it steps too. All beats play together.',
-      'The piano can have steps as well. Press a key first: every step you tap gets that note.',
+      'Pick another sound in the list Pad, under the screen, and give it steps too. All beats play together.',
+      'Press [Main] when you are done. The pads play again.',
+      'For a tune on the piano, press [Record] and play it.',
     ],
   },
   {
@@ -80,7 +81,7 @@ export const GUIDES: readonly Guide[] = [
       'Every recording is a button at the bottom of the screen, with a number and its sounds.',
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
-      'Steps are not a layer. Tap them again to take them away.',
+      'The beat is not a layer. Press [Beat] to change it.',
     ],
   },
   {
@@ -145,9 +146,10 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make a beat',
     steps: [
-      'Press [Beat], then hit a pad.',
-      'Tap the steps where you want to hear it.',
-      'Press [Play]. Hit another pad to give it steps too.',
+      'Hit a pad, then press [Beat]. Now every pad is one step of the beat for that sound.',
+      'Hit the pads where you want to hear it. The screen shows which ones are on.',
+      'Press [Play]. Knob 1 picks another sound for the beat.',
+      'Press [Main], and the pads play again.',
     ],
   },
   {

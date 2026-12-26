@@ -1,6 +1,7 @@
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { createCoach } from './guiding.svelte';
+import { createBeat } from './beat';
 import { slidersOf, volumeSlider } from './dials';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
@@ -101,7 +102,15 @@ export const createSession = (deck: Deck, store: Store) => {
   const coach = createCoach();
 
   const ownNote = () => (selected === PIANO ? pianoNote : (part?.note ?? MIDDLE_C));
+  const toggleStep = (step: number) => {
+    const isFilled = stepOf(tape.song, selected, step) !== null;
+    return tape.edit({ kind: 'step', part: selected, step, note: isFilled ? null : ownNote() });
+  };
   const hitPad = (by: string, pad: number) => {
+    if (side === 'beat') {
+      void toggleStep(pad - 1);
+      return;
+    }
     const note = parts[pad]?.note;
     if (note !== undefined) fingers.press(by, pad, note);
   };
@@ -142,24 +151,43 @@ export const createSession = (deck: Deck, store: Store) => {
     name: () => nameFor(selected),
     choose,
   });
-  /** What every knob does now. While somebody looks for a sound, the first two choose it. */
+  const beat = createBeat({
+    selected: () => selected,
+    song: () => tape.song,
+    name: nameFor,
+    choose: (next) => {
+      fingers.letGo('preview');
+      selected = next;
+      if (!tape.recording) preview();
+    },
+  });
+  /** On these pages the knobs choose something. On the others they change the sound. */
+  const choosing = $derived({ sounds: browsing, beat }[side as string]);
+  /** What every knob does now. */
   const dials = $derived(
-    side === 'sounds' ? [...browsing.dials, volumeSlider(part)] : slidersOf(sound, part),
+    choosing ? [...choosing.dials, volumeSlider(part)] : slidersOf(sound, part),
   );
-  const isBrowsedWith = (knob: number) => side === 'sounds' && knob !== VOLUME_KNOB;
+  const chooserFor = (knob: number) => (knob === VOLUME_KNOB ? undefined : choosing);
   const turnTo = (knob: number, value: number) => {
-    if (isBrowsedWith(knob)) browsing.turnTo(knob, value);
+    const chooser = chooserFor(knob);
+    if (chooser) chooser.turnTo(knob, value);
     else deck.play(setKnob(selected, knob, value));
   };
   const turnBy = (knob: number, clicks: number) => {
-    if (isBrowsedWith(knob)) browsing.turnBy(knob, clicks);
+    const chooser = chooserFor(knob);
+    if (chooser) chooser.turnBy(knob, clicks);
     else if (part) deck.play(turned(selected, part, knob, clicks));
   };
   const moveKeys = (octaves: number) => {
     lowest = movedBy(lowest, octaves);
   };
+  const turnTheScreenTo = (next: Side) => {
+    side = next;
+    deck.padsMakeBeat(next === 'beat');
+    if (next === 'beat') selected = beat.start();
+  };
   const show = async (next: Side) => {
-    side = side === next ? 'pads' : next;
+    turnTheScreenTo(side === next ? 'pads' : next);
     if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
   };
@@ -193,7 +221,7 @@ export const createSession = (deck: Deck, store: Store) => {
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
     back: () => {
-      side = 'pads';
+      turnTheScreenTo('pads');
     },
     octaveDown: () => {
       moveKeys(-1);
@@ -217,13 +245,15 @@ export const createSession = (deck: Deck, store: Store) => {
   const follow = (event: DeckEvent) => {
     lights.follow(event);
     if (event.kind !== 'noteOn') return;
-    selected = event.part;
     if (event.part === PIANO) pianoNote = event.note;
+    // Playing along on the piano does not take the beat away from its pad.
+    if (side !== 'beat') selected = event.part;
   };
   const touched = (control: Control) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressButton(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
+    if (control.kind === 'pad') hitPad('pad', control.pad);
   };
 
   const listeners: Listeners = {
@@ -322,15 +352,12 @@ export const createSession = (deck: Deck, store: Store) => {
     choose,
     show,
     turnTo,
-    toggleStep: (step: number) => {
-      const isFilled = stepOf(tape.song, selected, step) !== null;
-      return tape.edit({ kind: 'step', part: selected, step, note: isFilled ? null : ownNote() });
-    },
+    toggleStep,
     open: async (name: string) => {
       const all = await tape.open(name);
       if (!all) return;
       take(all);
-      side = 'pads';
+      turnTheScreenTo('pads');
     },
     act: (by: string, action: Action) => {
       if (action.kind === 'key') hitKey(by, lowest + action.above);
@@ -340,6 +367,7 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Begins to follow the deck, until the function it gives back is called. */
     start: () => {
       const end = deck.follow(listeners);
+      deck.padsMakeBeat(false);
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);

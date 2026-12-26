@@ -49,6 +49,10 @@ export const deck = {
   play: (event: DeckEvent) => {
     send('play', { event });
   },
+  /** Whether the pads make the beat from now on, or play. */
+  padsMakeBeat: (on: boolean) => {
+    send('pads_make_beat', { on });
+  },
   click: (on: boolean) => {
     send('click', { on });
   },
