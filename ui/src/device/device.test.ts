@@ -93,6 +93,8 @@ describe('the drawings', () => {
   it('cut one hole in the front for everything that shows', () => {
     const front = /module front\(\) \{[^]*?\n\}/.exec(caseModel())?.[0] ?? '';
     expect(front.match(/\/\/ /g)).toHaveLength(FRONT.length);
+    const covered = FRONT.filter(({ window }) => window);
+    expect(front.match(/hull()/g)).toHaveLength(covered.length);
   });
 
   it('are at real size on paper that is large enough', () => {
