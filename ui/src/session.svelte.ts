@@ -1,4 +1,5 @@
 import type { Deck, Listeners } from './deck';
+import { createCoach } from './guiding.svelte';
 import { createFingers } from './fingers';
 import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
@@ -23,7 +24,7 @@ const LOOK_EVERY = 2000;
 const FASTER = 5;
 
 /** What takes the most room now. `pads` is where it begins. The PC window has no beat or settings. */
-export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings';
+export type Side = 'pads' | 'beat' | 'sounds' | 'songs' | 'settings' | 'help';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
@@ -51,6 +52,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const lights = createLights();
   const fingers = createFingers(deck.play);
   const buttons = createButtons(store);
+  const coach = createCoach();
 
   const ownNote = () => (selected === PIANO ? pianoNote : (part?.note ?? MIDDLE_C));
   const hitPad = (by: string, pad: number) => {
@@ -101,12 +103,14 @@ export const createSession = (deck: Deck, store: Store) => {
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: tape.toggleRecord,
+    microphone: tape.toggleMicrophone,
     click: tape.toggleClick,
     undo: tape.undo,
     sounds: () => show('sounds'),
     beat: () => show('beat'),
     songs: () => show('songs'),
     settings: () => show('settings'),
+    help: () => show('help'),
     save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
@@ -156,6 +160,7 @@ export const createSession = (deck: Deck, store: Store) => {
       lights.flash(to, note);
     },
     step: tape.moveTo,
+    microphone: tape.heard,
     drawing: (more) => {
       wave = [...wave, ...more].slice(-POINTS);
     },
@@ -166,6 +171,7 @@ export const createSession = (deck: Deck, store: Store) => {
     lights,
     fingers,
     buttons,
+    coach,
     commands,
     pressButton,
     get sounds() {

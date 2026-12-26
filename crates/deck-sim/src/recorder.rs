@@ -1,4 +1,4 @@
-use deck_core::{Change, Event, Layer, Note, PARTS, Part, STEP, Song, changed, first_parts};
+use deck_core::{Change, Event, Layer, Note, PARTS, Part, STEP, Song, Take, changed, first_parts};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -104,6 +104,23 @@ impl Recorder {
             recording: self.recording,
         }
         .without_lost_layer()
+    }
+
+    /// Adds what the microphone heard, as a layer of its own.
+    pub fn with_take(self, take: Take) -> Self {
+        let layer = Layer {
+            take: Some(take),
+            ..Layer::default()
+        };
+        let layers = self.song.layers.iter().cloned().chain([layer]).collect();
+        Self {
+            song: Arc::new(Song {
+                layers,
+                ..Song::clone(&self.song)
+            }),
+            before: remembered(self.before, &self.song),
+            ..self
+        }
     }
 
     /// Goes back one change, but keeps the tempo.

@@ -5,6 +5,8 @@ use crate::synth::KNOBS;
 #[derive(Clone, Copy, Debug)]
 pub struct Sound {
     pub name: &'static str,
+    /// What it is, and what is good to know about it.
+    pub about: &'static str,
     /// What the first three knobs do.
     dials: [Dial; 3],
     pub knobs: [f32; KNOBS],
@@ -13,21 +15,30 @@ pub struct Sound {
     pub(crate) fades: bool,
 }
 
-/// The last knob. It does nothing for a sound that fades by itself, or for the game chip.
+/// The last knob. It does nothing for a sound that fades by itself.
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
+/// Falls in drops, so it is quiet between them.
+pub(crate) const RAIN: usize = 18;
 pub(crate) const GAME_CHIP: usize = 7;
 
 impl Sound {
     /// What every knob does, from the first. A sound can have fewer than there are knobs.
     pub fn dials(&self) -> impl Iterator<Item = Dial> {
-        let fade = (!self.fades && self.engine != GAME_CHIP).then_some(FADE);
+        let fade = (!self.fades).then_some(FADE);
         self.dials.into_iter().chain(fade)
     }
 }
 
-const fn held(engine: usize, name: &'static str, dials: [Dial; 3], knobs: [f32; KNOBS]) -> Sound {
+const fn held(
+    engine: usize,
+    name: &'static str,
+    about: &'static str,
+    dials: [Dial; 3],
+    knobs: [f32; KNOBS],
+) -> Sound {
     Sound {
         name,
+        about,
         dials,
         knobs,
         engine,
@@ -35,10 +46,16 @@ const fn held(engine: usize, name: &'static str, dials: [Dial; 3], knobs: [f32; 
     }
 }
 
-const fn fading(engine: usize, name: &'static str, dials: [Dial; 3], knobs: [f32; KNOBS]) -> Sound {
+const fn fading(
+    engine: usize,
+    name: &'static str,
+    about: &'static str,
+    dials: [Dial; 3],
+    knobs: [f32; KNOBS],
+) -> Sound {
     Sound {
         fades: true,
-        ..held(engine, name, dials, knobs)
+        ..held(engine, name, about, dials, knobs)
     }
 }
 
@@ -54,24 +71,45 @@ const fn fm(bank: usize) -> [Dial; 3] {
 }
 
 pub const SOUNDS: [Sound; 24] = [
-    fading(2, "FM basses", fm(0), [0.0, 0.5, 0.5, 0.5]),
-    fading(3, "FM keys", fm(1), [0.0, 0.5, 0.5, 0.5]),
-    fading(4, "FM pads", fm(2), [0.0, 0.5, 0.5, 0.5]),
+    fading(
+        2,
+        "FM basses",
+        "32 bass and synth sounds. Many of them play an octave below the key.",
+        fm(0),
+        [0.0, 0.5, 0.5, 0.5],
+    ),
+    fading(
+        3,
+        "FM keys",
+        "32 pianos, bells and plucked strings, with a few drums at the end of the list.",
+        fm(1),
+        [0.29, 0.5, 0.5, 0.5],
+    ),
+    fading(
+        4,
+        "FM pads",
+        "32 organs, strings, brass and slow, soft sounds. A few organs have no brightness to change.",
+        fm(2),
+        [0.75, 0.5, 0.5, 0.5],
+    ),
     held(
         10,
         "Simple FM",
+        "Two waves that bend each other. It is cleanest with Grit in the middle.",
         [OVERTONES, BRIGHTNESS, between("Grit", "Wild", "Rough")],
         [0.5, 0.4, 0.5, 0.5],
     ),
     held(
         0,
         "Classic synth",
+        "The sound of an old synth. All the way to Dark it is almost silent.",
         [between("Filter", "Gentle", "Harsh"), BRIGHTNESS, WAVE],
         [0.3, 0.6, 0.3, 0.5],
     ),
     held(
         8,
         "Two waves",
+        "Two waves at once. They drift apart when Tuning goes up.",
         [
             between("Tuning", "Together", "Apart"),
             between("Buzz", "Soft", "Sharp"),
@@ -82,28 +120,32 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         16,
         "Swarm",
+        "Eight small buzzing waves together, for thick and restless sounds.",
         [
             between("Tuning", "Together", "Apart"),
-            between("Voices", "Few", "Many"),
-            between("Pieces", "Short", "Long"),
+            between("Pieces", "Few", "Many"),
+            between("Each piece", "Short", "Long"),
         ],
         [0.4, 0.5, 0.9, 0.6],
     ),
     held(
         6,
         "Strings",
+        "An old string machine. One key plays the whole chord.",
         [CHORD, BRIGHTNESS, WAVE],
         [0.0, 0.6, 0.4, 0.7],
     ),
     held(
         14,
         "Chords",
+        "One key plays the whole chord.",
         [CHORD, between("Height", "Low", "High"), WAVE],
         [0.4, 0.4, 0.4, 0.6],
     ),
     held(
         12,
         "Organ",
+        "Many pure tones added together, like an organ.",
         [
             between("Peaks", "One", "Many"),
             BRIGHTNESS,
@@ -114,12 +156,14 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         13,
         "Wavetable",
+        "A collection of different waves to slide through.",
         [between("Group", "A", "B"), BRIGHTNESS, WAVE],
         [0.2, 0.4, 0.4, 0.5],
     ),
     held(
         5,
         "Terrain",
+        "A wave made by going round over hills and valleys.",
         [
             between("Landscape", "A", "B"),
             between("Size", "Small", "Large"),
@@ -130,28 +174,32 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         1,
         "Phase",
+        "A pure wave that is pulled out of shape.",
         [OVERTONES, between("Amount", "Little", "Lots"), LEAN],
         [0.4, 0.4, 0.5, 0.5],
     ),
     held(
         9,
         "Folded wave",
+        "A wave that is folded over itself, like paper.",
         [WAVE, between("Folds", "Few", "Many"), LEAN],
         [0.4, 0.4, 0.5, 0.5],
     ),
     held(
         GAME_CHIP,
         "Game chip",
+        "The beeps of old games. With the chord on Octaves it plays a single note.",
         [
             CHORD,
-            between("Next note", "Upward", "Random"),
+            between("Height", "Low", "High"),
             between("Buzz", "Soft", "Sharp"),
         ],
-        [0.3, 0.4, 0.5, 0.4],
+        [0.0, 0.4, 0.5, 0.4],
     ),
     held(
         15,
         "Robot voice",
+        "Sings vowels, or says words. Pick a list with Says, then a word.",
         [
             picks("Says", List::Speech),
             between("Voice", "Deep", "Squeaky"),
@@ -162,6 +210,7 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         11,
         "Grains",
+        "A buzzing sound, a little like a voice.",
         [
             between("Second tone", "Low", "High"),
             between("Tone", "Low", "High"),
@@ -172,16 +221,18 @@ pub const SOUNDS: [Sound; 24] = [
     held(
         17,
         "Wind",
+        "Noise that follows the keys. It hisses with Kind in the middle, and Whistle gives it a clear note.",
         [
-            between("Kind", "Rumble", "Hiss"),
+            between("Kind", "Rumble", "Whoosh"),
             between("Speed", "Slow", "Fast"),
             between("Whistle", "Little", "Lots"),
         ],
-        [0.5, 0.8, 0.7, 0.5],
+        [0.5, 0.8, 0.3, 0.5],
     ),
     held(
         18,
         "Rain",
+        "Drops of noise. It is different every time.",
         [
             between("Scatter", "Little", "Lots"),
             between("Drops", "Few", "Many"),
@@ -192,24 +243,28 @@ pub const SOUNDS: [Sound; 24] = [
     fading(
         19,
         "Plucked string",
+        "A string that is plucked and dies away by itself.",
         [between("String", "Soft", "Stiff"), BRIGHTNESS, LENGTH],
         [0.3, 0.5, 0.6, 0.6],
     ),
     fading(
         20,
         "Bells",
+        "Something hard that is hit: a bell, a bar or a tube.",
         [between("Metal", "Pure", "Clanging"), BRIGHTNESS, LENGTH],
         [0.5, 0.5, 0.6, 0.6],
     ),
     fading(
         21,
         "Kick",
+        "The big drum at the bottom of a beat. Lower keys make it lower.",
         [between("Punch", "Soft", "Hard"), BRIGHTNESS, LENGTH],
         [0.4, 0.5, 0.5, 0.5],
     ),
     fading(
         22,
         "Snare",
+        "The sharp drum that answers the kick.",
         [
             between("Rattle", "Little", "Lots"),
             between("Tone", "Low", "High"),
@@ -220,6 +275,7 @@ pub const SOUNDS: [Sound; 24] = [
     fading(
         23,
         "Hi-hat",
+        "Two small cymbals. Short is closed, long is open.",
         [between("Kind", "Metal", "Noise"), BRIGHTNESS, LENGTH],
         [0.4, 0.6, 0.3, 0.4],
     ),

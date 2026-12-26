@@ -9,6 +9,7 @@ import type { Song } from '../types/Song';
 
 const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
   name,
+  about: `About ${name}`,
   dials: [
     {
       name: 'Says',
@@ -92,6 +93,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     edit: vi.fn((next: Change) => change(changed(song, next))),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
     record: vi.fn(() => Promise.resolve(song)),
+    microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
     run: vi.fn(() => Promise.resolve(null)),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),

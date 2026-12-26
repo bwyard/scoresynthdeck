@@ -1,19 +1,23 @@
 use crate::audio::{self, Wires};
 use crate::files;
 use crate::keeper::Keeper;
+use crate::mic::{self, Catch, Microphone};
 use crate::midi;
 use crate::recorder::Recorder;
 use crate::shown::{ShownSong, Touched};
-use deck_core::{Event, Heard, Order, Song};
+use deck_core::{BEAT, Event, Heard, Order, Song, Take};
 use serde::Serialize;
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{park, sleep, spawn};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
+/// The song plays while the microphone records. When it is quiet for so long, it won't play any more.
+const LONGEST_WAIT: Duration = Duration::from_secs(10);
 /// Every how many of those the picture of the sound is sent.
 const DRAW_EVERY: u32 = 6;
 
@@ -25,6 +29,22 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A round of the loop that is being recorded from the microphone.
+struct Listening {
+    microphone: Microphone,
+    catch: Catch,
+    /// Somebody ended it early.
+    ending: bool,
+    /// When the song was last heard to play.
+    playing: Instant,
+}
+
+/// How a round from the microphone ended.
+enum Caught {
+    Sound(Take),
+    Silence,
+}
+
 /// The sound, the keyboards and the song that is being made.
 #[derive(Clone)]
 pub struct App {
@@ -33,6 +53,7 @@ pub struct App {
     keyboards: Arc<Mutex<Vec<String>>>,
     /// The song as it was last written down by itself.
     kept: Arc<Mutex<Option<Song>>>,
+    listening: Arc<Mutex<Option<Listening>>>,
     /// Why there is no sound.
     pub problem: Option<String>,
 }
@@ -49,6 +70,7 @@ impl App {
             keeper: Arc::new(Mutex::new(keeper)),
             keyboards,
             kept: Arc::default(),
+            listening: Arc::default(),
             problem,
         }
     }
@@ -143,8 +165,92 @@ impl App {
         }
     }
 
+    /// Records the next round of the loop.
+    pub fn open_microphone(&self) -> Result<(), String> {
+        if self.problem.is_some() {
+            return Err("the deck has no sound to sing along with".into());
+        }
+        let microphone = mic::open()?;
+        self.listen_to(microphone);
+        Ok(())
+    }
+
+    fn listen_to(&self, microphone: Microphone) {
+        let ticks = self.look(|recorder| recorder.song().length());
+        let catch = Catch::new(microphone.ear.sample_rate, ticks);
+        let mut listening = locked(&self.listening);
+        while self.wires.moments.pop().is_some() {}
+        *listening = Some(Listening {
+            microphone,
+            catch,
+            ending: false,
+            playing: Instant::now(),
+        });
+    }
+
+    /// Goes on with another song. What the microphone was recording belonged to the old one.
+    pub fn open(&self, song: Song) {
+        let mut listening = locked(&self.listening);
+        *listening = None;
+        self.step(Order::Open, |recorder| recorder.opened(song));
+    }
+
+    /// Ends the round early, with what was heard until now.
+    pub fn close_microphone(&self) {
+        if let Some(listening) = locked(&self.listening).as_mut() {
+            listening.ending = true;
+        }
+    }
+
+    /// Follows the microphone, and gives what it recorded when the round is over.
+    fn listen(&self, place: &mut Option<Listening>) -> Option<Caught> {
+        let Listening {
+            microphone,
+            catch,
+            ending,
+            playing,
+        } = place.as_mut()?;
+        let ear = &microphone.ear;
+        let (tempo, ticks) = self.look(|recorder| {
+            let song = recorder.song();
+            (song.tempo, song.length())
+        });
+        catch.fit(ticks);
+        let seconds_per_tick = 60.0 / (f64::from(tempo) * BEAT as f64);
+        while let Some(seen) = self.wires.moments.pop() {
+            catch.follow(seen, seconds_per_tick);
+            *playing = Instant::now();
+        }
+        let sound: Vec<f32> = std::iter::from_fn(|| ear.sound.pop()).collect();
+        catch.hear(ear.began.get().copied(), sound);
+        let is_cut_off = ear.lost.load(Ordering::Relaxed) || playing.elapsed() > LONGEST_WAIT;
+        if !*ending && !is_cut_off && !catch.is_done() {
+            return None;
+        }
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let id = now.map_or(0, |now| now.as_millis() as u64);
+        let caught = catch.take(id).map_or(Caught::Silence, Caught::Sound);
+        *place = None;
+        Some(caught)
+    }
+
+    /// Adds a finished round to the song. No other song can be opened in between.
+    fn catch_round(&self, window: &impl Window) {
+        let mut listening = locked(&self.listening);
+        match self.listen(&mut listening) {
+            Some(Caught::Sound(take)) => {
+                let song = self.step(Order::Song, |recorder| recorder.with_take(take));
+                window.tell("song", song);
+                window.tell("microphone", true);
+            }
+            Some(Caught::Silence) => window.tell("microphone", false),
+            None => {}
+        }
+    }
+
     /// Passes on everything that happened since the last time.
     fn pass_on(&self, window: &impl Window) {
+        self.catch_round(window);
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
@@ -207,9 +313,12 @@ fn start_sound(wires: &Arc<Wires>, song: Arc<Song>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::Moment;
+    use crate::mic::Ear;
     use deck_core::Change;
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
+    use std::time::Instant;
 
     /// An app without a sound card or keyboards.
     fn quiet() -> App {
@@ -218,6 +327,7 @@ mod tests {
             keeper: Arc::default(),
             keyboards: Arc::default(),
             kept: Arc::default(),
+            listening: Arc::default(),
             problem: None,
         }
     }
@@ -274,6 +384,90 @@ mod tests {
         let song = later.look(Recorder::to_save);
         assert_eq!((song.bars, song.parts[0].sound), (4, 7));
         assert!(matches!(later.wires.orders.pop(), Some(Order::Open(_))));
+    }
+
+    /// An open microphone that hears this from now on, for one round.
+    fn heard_by(app: &App, level: f32) -> Vec<(String, Value)> {
+        let ear = Arc::new(Ear::new(8_000));
+        app.listen_to(Microphone::pretend(Arc::clone(&ear)));
+        assert_eq!(names(&told(app, [])), Vec::<&str>::new());
+        let now = Instant::now();
+        ear.began.set(now).unwrap();
+        app.wires.moments.force_push(Moment {
+            heard: now,
+            tick: 0,
+        });
+        // Two bars at 100 beats per minute are 4.8 seconds.
+        (0..5)
+            .flat_map(|_| {
+                for _ in 0..8_000 {
+                    ear.sound.push(level).unwrap();
+                }
+                told(app, [])
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_round_from_the_microphone_becomes_a_layer_and_can_be_undone() {
+        let app = quiet();
+        let told = heard_by(&app, 0.5);
+        assert_eq!(names(&told), ["song", "microphone"]);
+        assert_eq!(told[0].1["layers"][0]["sounds"], json!(["Microphone"]));
+        assert_eq!(told[1].1, json!(true));
+        assert!(locked(&app.listening).is_none());
+        app.step(Order::Song, Recorder::undone);
+        assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    #[test]
+    fn silence_or_a_lost_microphone_adds_nothing() {
+        let app = quiet();
+        let told_of_silence = heard_by(&app, 0.0);
+        assert_eq!(told_of_silence, [("microphone".to_owned(), json!(false))]);
+
+        let ear = Arc::new(Ear::new(8_000));
+        app.listen_to(Microphone::pretend(Arc::clone(&ear)));
+        ear.lost.store(true, Ordering::Relaxed);
+        assert_eq!(names(&told(&app, [])), ["microphone"]);
+    }
+
+    #[test]
+    fn a_round_never_ends_up_in_a_song_that_was_opened_meanwhile() {
+        let app = quiet();
+        let ear = Arc::new(Ear::new(8_000));
+        app.listen_to(Microphone::pretend(Arc::clone(&ear)));
+        let now = Instant::now();
+        ear.began.set(now).unwrap();
+        app.wires.moments.force_push(Moment {
+            heard: now,
+            tick: 0,
+        });
+        (0..8_000).for_each(|_| ear.sound.push(0.5).unwrap());
+        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        app.close_microphone();
+        app.open(Song::default());
+        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    #[test]
+    fn the_microphone_closes_when_the_song_does_not_play() {
+        let app = quiet();
+        app.listen_to(Microphone::pretend(Arc::new(Ear::new(8_000))));
+        let long_ago = Instant::now().checked_sub(LONGEST_WAIT + LISTEN_EVERY);
+        locked(&app.listening).as_mut().unwrap().playing = long_ago.unwrap();
+        assert_eq!(names(&told(&app, [])), ["microphone"]);
+        assert!(locked(&app.listening).is_none());
+    }
+
+    #[test]
+    fn without_sound_the_microphone_stays_closed() {
+        let app = App {
+            problem: Some("no speakers".into()),
+            ..quiet()
+        };
+        assert!(app.open_microphone().is_err());
     }
 
     #[test]

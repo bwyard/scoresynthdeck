@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Coach from './Coach.svelte';
   import DeckScreen from './DeckScreen.svelte';
   import Footer from './Footer.svelte';
+  import Help from './Help.svelte';
   import Licences from './Licences.svelte';
   import { actionOf } from './keyboard';
   import Panel from './Panel.svelte';
@@ -45,18 +47,25 @@
   <RealDeck {session} onback={back} />
 {:else if view === 'licences'}
   <Licences onback={back} />
+{:else if session.side === 'help'}
+  <Help {session} />
 {:else}
   <Panel {session}>
     {#snippet footer()}
-      <Footer
-        keyboards={session.keyboards}
-        onlook={() => {
-          view = 'realDeck';
-        }}
-        onlicences={() => {
-          view = 'licences';
-        }}
-      />
+      {#if session.coach.guide}
+        <Coach coach={session.coach} />
+      {:else}
+        <Footer
+          keyboards={session.keyboards}
+          onhelp={session.commands.help}
+          onlook={() => {
+            view = 'realDeck';
+          }}
+          onlicences={() => {
+            view = 'licences';
+          }}
+        />
+      {/if}
     {/snippet}
   </Panel>
 {/if}

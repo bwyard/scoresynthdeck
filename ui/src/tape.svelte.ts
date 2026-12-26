@@ -3,6 +3,9 @@ import { EMPTY, savedAt } from './song';
 import type { Change } from './types/Change';
 import type { Song } from './types/Song';
 
+/** The microphone can take a second to open. `unwanted` is when it was stopped before that. */
+type Microphone = 'closed' | 'opening' | 'unwanted' | 'open';
+
 /** The song: playing, recording and changing it. `say` puts a message on the screen. */
 export const createTape = (deck: Deck, say: (message: string) => void) => {
   let song = $state.raw<Song>(EMPTY);
@@ -11,6 +14,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   let step = $state<number | null>(null);
   /** How many layers there were when the recording began. */
   let layersBefore = $state<number | null>(null);
+  let microphone = $state<Microphone>('closed');
   let saved = $state.raw<readonly string[]>([]);
 
   const edit = async (change: Change) => {
@@ -34,7 +38,56 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     say('What you play goes round in the loop');
   };
 
+  /** Whether it is open, and still wanted. */
+  const openMicrophone = async () => {
+    try {
+      await deck.microphone(true);
+    } catch (problem) {
+      microphone = 'closed';
+      say(`No microphone: ${String(problem)}`);
+      return false;
+    }
+    if (microphone === 'opening') return true;
+    await deck.microphone(false);
+    return false;
+  };
+  const startListening = async () => {
+    microphone = 'opening';
+    if (layersBefore !== null) await finishRecording(layersBefore);
+    say('Opening the microphone');
+    if (!(await openMicrophone())) return;
+    microphone = 'open';
+    if (!playing) await deck.run(true);
+    playing = true;
+    say('It records one round of the loop. Use headphones');
+  };
+  const stopListening = async () => {
+    if (microphone === 'open') await deck.microphone(false);
+    if (microphone !== 'opening') return;
+    microphone = 'unwanted';
+    say('The microphone stays off');
+  };
+  const wantMicrophone = () => {
+    microphone = 'opening';
+    say('Opening the microphone');
+  };
+  const pressMicrophone: Readonly<Record<Microphone, () => unknown>> = {
+    closed: startListening,
+    opening: stopListening,
+    unwanted: wantMicrophone,
+    open: stopListening,
+  };
+  const isListening = () => microphone === 'opening' || microphone === 'open';
+
+  const toggleRecord = () => {
+    if (layersBefore !== null) return finishRecording(layersBefore);
+    if (!isListening()) return startRecording();
+    say('The microphone is recording. Finish that first');
+    return undefined;
+  };
+
   const stop = async () => {
+    await stopListening();
     if (layersBefore !== null) await finishRecording(layersBefore);
     await deck.stop();
     playing = false;
@@ -58,6 +111,9 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     get recording() {
       return layersBefore !== null;
     },
+    get listening() {
+      return isListening();
+    },
     get step() {
       return step;
     },
@@ -67,7 +123,15 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     edit,
     stop,
     togglePlay: () => (playing ? stop() : start()),
-    toggleRecord: () => (layersBefore === null ? startRecording() : finishRecording(layersBefore)),
+    toggleRecord,
+    toggleMicrophone: () => pressMicrophone[microphone](),
+    /** The microphone closed by itself, or because it was asked to. */
+    heard: (isAdded: boolean) => {
+      const wasWanted = microphone !== 'unwanted';
+      microphone = 'closed';
+      if (wasWanted)
+        say(isAdded ? 'Undo takes the last layer away' : 'The microphone heard nothing');
+    },
     toggleClick: () => {
       clicking = !clicking;
       deck.click(clicking);
@@ -96,6 +160,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       await stop();
       return deck.open(name).then(
         (all) => {
+          if (microphone === 'open') microphone = 'closed';
           say(`Opened the song of ${savedAt(name)}`);
           return all;
         },

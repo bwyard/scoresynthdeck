@@ -12,20 +12,24 @@
   const points = $derived(
     wave.map((x, at) => `${String((at * 100) / wave.length)},${String(MIDDLE - x * 19)}`).join(' '),
   );
+  const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? '● REC ' : '');
   const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
 <div class="screen">
   <div class="line">
     <span>{partName(session.selected).toUpperCase()}</span>
-    <span class={{ hot: tape.recording }}>{tape.recording ? '● REC ' : ''}{place}</span>
+    <span class={{ hot: recording }}>{recording}{place}</span>
   </div>
   <div class="names">
     <strong>{session.sound?.name ?? '...'}</strong>
     <NotesPlayed lights={session.lights} />
   </div>
-  <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline {points} /></svg
-  >
+  <div class="wave">
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"
+      ><polyline {points} /></svg
+    >
+  </div>
   <div class="layers">
     {#each tape.song.layers as layer, at (at)}
       <button
@@ -38,7 +42,7 @@
         {layer.sounds.join(', ')}
       </button>
     {:else}
-      <span>No layers yet. Press Record and play.</span>
+      <span>No layers yet. Press Record and play, or sing into the Microphone.</span>
     {/each}
   </div>
   <div class="message" role="status">{session.message}</div>
@@ -74,11 +78,16 @@
     font-size: 1.9rem;
     line-height: 1.1;
   }
+  .wave {
+    position: relative;
+    min-height: 0;
+  }
+  /* Out of the flow, because WebKit otherwise makes it as tall as its own proportions ask. */
   svg {
-    display: block;
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    min-height: 0;
   }
   polyline {
     fill: none;

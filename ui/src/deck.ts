@@ -17,10 +17,21 @@ export type News = {
   loop: readonly [part: number, note: number];
   step: number;
   drawing: readonly number[];
+  /** The microphone is closed again, and whether that added a layer. */
+  microphone: boolean;
 };
 export type Listeners = { readonly [Name in keyof News]: (news: News[Name]) => void };
 
-const NAMES = ['live', 'parts', 'song', 'control', 'loop', 'step', 'drawing'] as const;
+const NAMES = [
+  'live',
+  'parts',
+  'song',
+  'control',
+  'loop',
+  'step',
+  'drawing',
+  'microphone',
+] as const;
 
 const listenTo = <Name extends keyof News>(name: Name, listeners: Pick<Listeners, Name>) =>
   listen<News[Name]>(name, ({ payload }) => {
@@ -44,6 +55,7 @@ export const deck = {
   edit: (change: Change) => invoke<Song>('edit', { change }),
   undo: () => invoke<Song>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
+  microphone: (on: boolean) => invoke<null>('microphone', { on }),
   run: (countIn: boolean) => invoke<null>('run', { countIn }),
   stop: () => invoke<null>('stop'),
   save: () => invoke<string>('save'),

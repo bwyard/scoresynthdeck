@@ -59,6 +59,17 @@ pub fn record(app: State<App>, on: bool) -> ShownSong {
     })
 }
 
+/// Opens the microphone for one round of the loop, or ends that early.
+#[tauri::command]
+pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
+    if on {
+        app.open_microphone()
+    } else {
+        app.close_microphone();
+        Ok(())
+    }
+}
+
 #[tauri::command]
 pub fn run(app: State<App>, count_in: bool) {
     app.wires.order(Order::Run { count_in });
@@ -96,6 +107,6 @@ pub fn open(app: State<App>, name: String) -> Answer<Everything> {
     let song = files::folder()
         .and_then(|folder| files::open(&folder, &name))
         .map_err(in_words)?;
-    app.step(Order::Open, |recorder| recorder.opened(song));
+    app.open(song);
     Ok(everything(app))
 }

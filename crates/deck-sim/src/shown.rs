@@ -7,6 +7,8 @@ use serde::Serialize;
 use std::collections::BTreeSet;
 use ts_rs::TS;
 
+const MICROPHONE: &str = "Microphone";
+
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Choice")]
 struct ShownChoice {
@@ -46,6 +48,7 @@ impl From<Dial> for ShownDial {
 #[ts(export, rename = "Sound")]
 pub struct ShownSound {
     name: &'static str,
+    about: &'static str,
     dials: Vec<ShownDial>,
 }
 
@@ -90,6 +93,7 @@ impl From<&Layer> for ShownLayer {
                 .iter()
                 .filter_map(|note| SOUNDS.get(usize::from(note.voice.sound)))
                 .map(|sound| sound.name)
+                .chain(layer.take.iter().map(|_| MICROPHONE))
                 .collect(),
         }
     }
@@ -113,6 +117,7 @@ pub fn sounds() -> Vec<ShownSound> {
         .iter()
         .map(|sound| ShownSound {
             name: sound.name,
+            about: sound.about,
             dials: sound.dials().map(ShownDial::from).collect(),
         })
         .collect()

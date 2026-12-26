@@ -8,6 +8,7 @@
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld | `ui/src/device/device.test.ts` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
+| Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
 
 The Rust tests also write the types in `ui/src/types`. Change those in the Rust code.

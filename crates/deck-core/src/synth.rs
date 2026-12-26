@@ -1,4 +1,4 @@
-use crate::sounds::{GAME_CHIP, SOUNDS, Sound};
+use crate::sounds::{GAME_CHIP, RAIN, SOUNDS, Sound};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,8 @@ const VOLUME_SECONDS: f32 = 0.01;
 const SILENT: f32 = 1e-4;
 /// How long a voice is quiet before it counts as over.
 const QUIET_SECONDS: f32 = 0.05;
+/// The same for rain, which is quiet between its drops.
+const DRY_SECONDS: f32 = 2.0;
 /// A held note can start slowly, so it is given this long to be heard.
 const SLOW_START_SECONDS: f32 = 1.0;
 
@@ -80,7 +82,7 @@ pub fn first_parts() -> [Part; PARTS] {
         volume: FIRST_VOLUME,
     };
     [
-        part(0, 60, None),
+        part(1, 60, None),
         part(21, 33, None),
         part(21, 28, Some([0.7, 0.7, 0.8, 0.5])),
         part(22, 48, None),
@@ -152,6 +154,7 @@ struct Pace {
     block_seconds: f32,
     /// How many blocks a voice may be quiet.
     quiet: u32,
+    dry: u32,
     quiet_at_first: u32,
 }
 
@@ -165,8 +168,6 @@ struct Slot {
     started: u64,
     age: u32,
     quiet: u32,
-    /// Only for the game chip, which does not end by itself.
-    fade: f32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
 }
@@ -186,7 +187,6 @@ impl Slot {
             started: 0,
             age: 0,
             quiet: 0,
-            fade: 1.0,
             volume: None,
         }
     }
@@ -203,14 +203,12 @@ impl Slot {
         self.started = started;
         self.age = 0;
         self.quiet = 0;
-        self.fade = 1.0;
         self.volume = None;
     }
 
     /// The next block, as this part sounds now.
     fn render(&mut self, part: Part, sound: &Sound, pace: Pace) -> [f32; BLOCK] {
         self.count_down();
-        let is_game_chip = sound.engine == GAME_CHIP;
         let modulations = self.modulations(sound);
         self.restart = false;
         let mut out = [0.0; BLOCK];
@@ -221,16 +219,12 @@ impl Slot {
             &mut out,
             &mut aux,
         );
-        if is_game_chip && !self.held {
-            self.fade *= 0.99;
-        }
-        let faded = out.map(|x| x * self.fade);
-        self.listen(&faded, pace);
+        self.listen(&out, sound, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
         let volume = now / FIRST_VOLUME;
-        faded.map(|x| if x.is_finite() { x * volume } else { 0.0 })
+        out.map(|x| if x.is_finite() { x * volume } else { 0.0 })
     }
 
     fn count_down(&mut self) {
@@ -244,20 +238,23 @@ impl Slot {
         Modulations {
             trigger: f32::from(u8::from(on)),
             level: if is_loud { self.press.velocity } else { 0.0 },
-            trigger_patched: true,
-            // Keeps the game chip from adding an envelope of its own. It gets `fade` instead.
-            timbre_patched: sound.engine == GAME_CHIP,
+            // With a trigger the game chip plays the next note of a chord, and not the key.
+            trigger_patched: sound.engine != GAME_CHIP,
             level_patched: true,
             ..Modulations::default()
         }
     }
 
     /// Notices when the voice is over.
-    fn listen(&mut self, sound: &[f32; BLOCK], pace: Pace) {
-        let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+    fn listen(&mut self, heard: &[f32; BLOCK], sound: &Sound, pace: Pace) {
+        let loudest = heard.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        self.sounding = self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first);
+        self.sounding = if sound.engine == RAIN {
+            self.held || self.quiet < pace.dry
+        } else {
+            self.quiet < pace.quiet || (self.held && self.age < pace.quiet_at_first)
+        };
     }
 }
 
@@ -302,6 +299,7 @@ impl Synth {
             pace: Pace {
                 block_seconds: BLOCK as f32 / rate,
                 quiet: blocks(QUIET_SECONDS),
+                dry: blocks(DRY_SECONDS),
                 quiet_at_first: blocks(SLOW_START_SECONDS),
             },
         }

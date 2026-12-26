@@ -6,6 +6,7 @@ itself is [a plan](docs/hardware.md).
 ## Run it
 - `pnpm install`, then `pnpm start`, or `pnpm tauri build --no-bundle` for the app
 - Linux needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libasound2-dev` and `librsvg2-dev`
+- **Help** in the app, or F1, explains every part and shows it step by step on the deck
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
 - `SYNTH_DECK_FOLDER` changes where songs are saved. Otherwise that is `Music/Synth Deck`
 

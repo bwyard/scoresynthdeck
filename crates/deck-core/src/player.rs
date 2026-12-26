@@ -12,6 +12,35 @@ pub(crate) enum Beat {
     Other,
 }
 
+/// How much of a jump is left after every sample. It is gone within about 15 ms.
+const JUMP_LEFT: f32 = 0.99;
+const NOTHING: f32 = 1e-6;
+
+/// Lets a recording that is suddenly cut off, or begins, do so without a click.
+#[derive(Debug, Default)]
+struct Seam {
+    last: f32,
+    jump: f32,
+    is_cut: bool,
+}
+
+impl Seam {
+    fn close(&mut self, takes: &mut [f32; BLOCK]) {
+        if self.is_cut {
+            self.jump = self.last - takes[0];
+            self.is_cut = false;
+        }
+        for x in takes {
+            *x += self.jump;
+            self.last = *x;
+            self.jump *= JUMP_LEFT;
+            if self.jump.abs() < NOTHING {
+                self.jump = 0.0;
+            }
+        }
+    }
+}
+
 /// Plays a song round and round, with voices of its own.
 #[derive(Debug)]
 pub(crate) struct Player {
@@ -20,6 +49,7 @@ pub(crate) struct Player {
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
     blocks_per_minute: f64,
+    seam: Seam,
 }
 
 impl Player {
@@ -29,6 +59,7 @@ impl Player {
             song,
             now: None,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
+            seam: Seam::default(),
         }
     }
 
@@ -38,6 +69,7 @@ impl Player {
 
     pub fn set_song(&mut self, song: Arc<Song>) {
         self.song = song;
+        self.seam.is_cut = true;
     }
 
     pub fn set_parts(&mut self, song: &Song) {
@@ -50,10 +82,12 @@ impl Player {
 
     pub fn run(&mut self, count_in: bool) {
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
+        self.seam.is_cut = true;
     }
 
     pub fn stop(&mut self) {
         self.now = None;
+        self.seam.is_cut = true;
         self.synth.apply(Event::AllOff);
     }
 
@@ -63,14 +97,26 @@ impl Player {
         mix: &mut [f32; BLOCK],
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
-        let beat = self.now.and_then(|now| self.advance(now, heard));
+        let now = self.now;
+        let beat = now.and_then(|now| self.advance(now, heard));
         self.synth.render(mix);
+        let mut takes = [0.0; BLOCK];
+        if let Some(now) = now {
+            let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
+            self.song.add_takes(now, ticks_per_frame, &mut takes);
+        }
+        self.seam.close(&mut takes);
+        mix.iter_mut().zip(takes).for_each(|(x, take)| *x += take);
         beat
+    }
+
+    fn ticks_per_block(&self) -> f64 {
+        f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute
     }
 
     /// Moves on by one block, and starts what begins in it.
     fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
-        let ticks_per_block = f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute;
+        let ticks_per_block = self.ticks_per_block();
         let next = now + ticks_per_block;
         let ticks = now.ceil() as i64..next.ceil() as i64;
         self.now = Some(next);

@@ -7,11 +7,20 @@ use deck_panel::Control;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Instant;
 
 const WAITING: usize = 1_024;
+const MOMENTS: usize = 64;
 /// One in this many frames goes to the picture of the sound on the screen.
 const DRAW_EVERY: usize = 16;
 const STOPPED: i64 = i64::MIN;
+
+/// Where the song is at a moment that somebody hears.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment {
+    pub heard: Instant,
+    pub tick: i64,
+}
 
 /// What the sound thread shares with the rest. None of it ever waits.
 pub struct Wires {
@@ -20,6 +29,8 @@ pub struct Wires {
     pub drawing: ArrayQueue<f32>,
     /// Knobs and buttons of the deck itself.
     pub controls: ArrayQueue<Control>,
+    /// Only the latest are kept.
+    pub moments: ArrayQueue<Moment>,
     position: AtomicI64,
 }
 
@@ -30,6 +41,7 @@ impl Wires {
             heard: ArrayQueue::new(WAITING),
             drawing: ArrayQueue::new(WAITING),
             controls: ArrayQueue::new(WAITING),
+            moments: ArrayQueue::new(MOMENTS),
             position: AtomicI64::new(STOPPED),
         }
     }
@@ -75,7 +87,12 @@ fn open<T: SizedSample + FromSample<f32>>(
     let mut sound = vec![0.0_f32; 4_096];
     device.build_output_stream(
         config,
-        move |output: &mut [T], _: &cpal::OutputCallbackInfo| {
+        move |output: &mut [T], info: &cpal::OutputCallbackInfo| {
+            if let Some(tick) = deck.position() {
+                let times = info.timestamp();
+                let heard = Instant::now() + times.playback.duration_since(times.callback);
+                wires.moments.force_push(Moment { heard, tick });
+            }
             for part in output.chunks_mut(sound.len() * channels) {
                 let count = part.len() / channels;
                 let Some(sound) = sound.get_mut(..count) else {

@@ -1,6 +1,6 @@
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, Event, Heard, KEYS, Layer, Note, Order, PADS, SOUNDS, STEP,
-    Song, Synth, changed, first_parts, render,
+    Song, Synth, Take, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -181,9 +181,113 @@ fn a_muted_layer_is_silent() {
     let layer = |muted| Layer {
         muted,
         notes: vec![note(0, 4)],
+        take: None,
     };
     assert!(loudest(&play(song(vec![layer(false)]), 24_000).0) > 0.02);
     assert!(loudest(&play(song(vec![layer(true)]), 24_000).0) < 1e-6);
+}
+
+/// One bar from the microphone, with a knock halfway.
+fn knock(muted: bool) -> Layer {
+    let samples = 2 * RATE as usize;
+    let take = Take {
+        id: 1,
+        ticks: BAR,
+        sample_rate: RATE,
+        sound: (0..samples)
+            .map(|at| {
+                if at.abs_diff(samples / 2) < 50 {
+                    0.5
+                } else {
+                    0.0
+                }
+            })
+            .collect(),
+    };
+    Layer {
+        muted,
+        notes: vec![],
+        take: Some(take),
+    }
+}
+
+fn quiet_until(sound: &[f32]) -> usize {
+    sound.iter().take_while(|x| x.abs() < 0.1).count()
+}
+
+#[test]
+fn what_the_microphone_heard_goes_round_in_time_at_every_tempo() {
+    for (tempo, wanted) in [(120.0, 48_000), (60.0, 96_000)] {
+        let song = Song {
+            tempo,
+            ..song(vec![knock(false)])
+        };
+        let sound = render(&Arc::new(song), RATE, 2);
+        let round = wanted * 2;
+        let (one, two) = sound.split_at(round);
+        assert!(quiet_until(one).abs_diff(wanted) <= 120);
+        assert!(quiet_until(two).abs_diff(wanted) <= 120);
+    }
+}
+
+#[test]
+fn what_the_microphone_heard_can_be_muted_and_is_not_heard_in_the_count_in() {
+    assert!(loudest(&render(&Arc::new(song(vec![knock(true)])), RATE, 1)) < 1e-6);
+    let mut deck = Deck::new(RATE, Arc::new(song(vec![knock(false)])), Alone::default());
+    let orders = vec![Order::Click(false), Order::Run { count_in: true }];
+    let (sound, _) = listen(&mut deck, orders, 3 * RATE as usize + 480);
+    // Between two clicks of the count-in.
+    let quiet = RATE as usize + 4_800..RATE as usize + 20_000;
+    assert!(loudest(&sound[quiet]) < 1e-3);
+    assert!(loudest(&sound[3 * RATE as usize - 480..]) > 0.1);
+}
+
+/// The biggest step from one sample to the next.
+fn roughest(sound: &[f32]) -> f32 {
+    sound
+        .iter()
+        .zip(sound.iter().skip(1))
+        .map(|(one, next)| (next - one).abs())
+        .fold(0.0, f32::max)
+}
+
+#[test]
+fn a_recording_stops_and_is_muted_without_a_click() {
+    let hum = |muted| {
+        let mut layer = knock(muted);
+        layer.take = layer.take.map(|take| Take {
+            sound: vec![0.5; take.sound.len()].into(),
+            ..take
+        });
+        Arc::new(song(vec![layer]))
+    };
+    for order in [Order::Stop, Order::Song(hum(true))] {
+        let mut deck = Deck::new(RATE, hum(false), Alone::default());
+        let orders = vec![Order::Click(false), Order::Run { count_in: false }];
+        let (before, _) = listen(&mut deck, orders, 4_800);
+        let (after, _) = listen(&mut deck, vec![order], 4_800);
+        let sound = [before, after].concat();
+        assert!(loudest(&sound) > 0.2);
+        assert!(roughest(&sound) < 0.02, "{}", roughest(&sound));
+        assert!(loudest(&sound[8_000..]) < 1e-3);
+    }
+}
+
+#[test]
+fn a_recording_with_impossible_sizes_is_refused() {
+    let with = |ticks, sample_rate| {
+        let mut layer = knock(false);
+        layer.take = layer.take.map(|take| Take {
+            ticks,
+            sample_rate,
+            ..take
+        });
+        song(vec![layer])
+    };
+    assert!(with(BAR, RATE).is_sound());
+    assert!(!with(0, RATE).is_sound());
+    assert!(!with(BAR * 9, RATE).is_sound());
+    assert!(!with(BAR, 0).is_sound());
 }
 
 #[test]
@@ -191,6 +295,7 @@ fn a_layer_keeps_its_sound_when_the_part_gets_another() {
     let layers = vec![Layer {
         muted: false,
         notes: vec![note(0, 4)],
+        take: None,
     }];
     let plain = render(&Arc::new(song(layers.clone())), RATE, 1);
     let mut other = song(layers);
@@ -268,6 +373,7 @@ fn a_damaged_song_is_refused() {
     let layers = vec![Layer {
         muted: false,
         notes: vec![far],
+        take: None,
     }];
     assert!(!song(layers).is_sound());
 }

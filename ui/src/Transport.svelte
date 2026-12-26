@@ -9,17 +9,35 @@
 </script>
 
 <section>
-  <button class={{ on: tape.playing }} onclick={tape.togglePlay}>
+  <button
+    title="Plays the song round and round"
+    class={{ on: tape.playing }}
+    onclick={tape.togglePlay}
+  >
     {tape.playing ? 'Stop' : 'Play'} <kbd>Space</kbd>
   </button>
-  <button class={{ rec: tape.recording }} onclick={tape.toggleRecord}>
+  <button title="Records what you play" class={{ rec: tape.recording }} onclick={tape.toggleRecord}>
     {tape.recording ? 'Finish' : 'Record'} <kbd>R</kbd>
   </button>
-  <button class={{ on: tape.clicking }} aria-pressed={tape.clicking} onclick={tape.toggleClick}>
+  <button
+    title="Records what the microphone hears"
+    class={{ rec: tape.listening }}
+    onclick={tape.toggleMicrophone}
+  >
+    {tape.listening ? 'Finish' : 'Microphone'} <kbd>M</kbd>
+  </button>
+  <button
+    title="Ticks along to keep you in time"
+    class={{ on: tape.clicking }}
+    aria-pressed={tape.clicking}
+    onclick={tape.toggleClick}
+  >
     Click
   </button>
   <SongSettings {tape} />
-  <button disabled={!tape.song.canUndo} onclick={tape.undo}>Undo</button>
+  <button title="Takes back the last change" disabled={!tape.song.canUndo} onclick={tape.undo}
+    >Undo</button
+  >
   <SongFiles {session} />
 </section>
 

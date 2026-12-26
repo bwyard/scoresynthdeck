@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import type { Store } from './buttons.svelte';
+import { buttonsIn, DECK_GUIDES, findButton, GUIDES } from './help';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
@@ -218,6 +219,74 @@ describe('recording', () => {
   });
 });
 
+describe('the microphone', () => {
+  it('counts in, shows that it is open, and says how to undo what it added', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    expect(deck.microphone).toHaveBeenLastCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(await screen.findByText(/● MIC/)).toBeVisible();
+    deck.tell('microphone', true);
+    expect(await screen.findByText('Undo takes the last layer away')).toBeVisible();
+    expect(button(/^Microphone/)).toBeVisible();
+  });
+
+  it('can be ended early, and says so when nothing was heard', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.keyboard('m');
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    deck.tell('microphone', false);
+    expect(await screen.findByText('The microphone heard nothing')).toBeVisible();
+  });
+
+  it('closes when the song is stopped', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.click(button(/^Stop/));
+    expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    expect(deck.stop).toHaveBeenCalled();
+  });
+
+  it('stays off when it is stopped while it opens', async () => {
+    const { deck, user } = await open();
+    let finishOpening: (done: null) => void = () => undefined;
+    deck.microphone.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishOpening = resolve;
+      }),
+    );
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('Opening the microphone');
+    await user.keyboard('m');
+    expect(status()).toHaveTextContent('The microphone stays off');
+    finishOpening(null);
+    await vi.waitFor(() => {
+      expect(deck.microphone).toHaveBeenLastCalledWith(false);
+    });
+    expect(deck.run).not.toHaveBeenCalled();
+    deck.tell('microphone', false);
+    await user.keyboard('m');
+    expect(await screen.findByText(/● MIC/)).toBeVisible();
+  });
+
+  it('does not record keys at the same time', async () => {
+    const { deck, user } = await open();
+    await user.click(button(/^Microphone/));
+    await user.keyboard('r');
+    expect(deck.record).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('The microphone is recording. Finish that first');
+  });
+
+  it('says why it can not be opened, and does not begin to play', async () => {
+    const { deck, user } = await open();
+    deck.microphone.mockRejectedValue('no microphone found');
+    await user.click(button(/^Microphone/));
+    expect(status()).toHaveTextContent('No microphone: no microphone found');
+    expect(deck.run).not.toHaveBeenCalled();
+  });
+});
+
 describe('songs', () => {
   it('are saved, listed and opened again', async () => {
     const { deck, user } = await open();
@@ -282,10 +351,10 @@ it('lights a pad for a moment when the loop plays it', async () => {
   const { deck } = await open();
   deck.tell('loop', [1, 33]);
   await waitFor(() => {
-    expect(button('1 Kick')).toHaveClass('lit');
+    expect(button('Pad 1, Kick')).toHaveClass('lit');
   });
   await vi.advanceTimersByTimeAsync(200);
-  expect(button('1 Kick')).not.toHaveClass('lit');
+  expect(button('Pad 1, Kick')).not.toHaveClass('lit');
   vi.useRealTimers();
 });
 
@@ -399,11 +468,77 @@ it('is steered with the arrows and OK, without touching the screen', async () =>
 });
 
 describe('licences', () => {
+  it('points at the slider and not at the number beside it', async () => {
+    await open();
+    expect(findButton(document, 'Speed')).toHaveAttribute('type', 'range');
+  });
+
   it('shows who made the sounds, and goes back', async () => {
     const { user } = await open();
     await user.click(button('Licences'));
     expect(await screen.findByText(/mi-plaits-dsp, a Rust version of Plaits/)).toBeVisible();
     await user.click(button('Back'));
     expect(button('Licences')).toBeVisible();
+  });
+});
+
+describe('help', () => {
+  const missing = (guides: typeof GUIDES) =>
+    guides
+      .flatMap(({ steps }) => steps.flatMap(buttonsIn))
+      .filter((name) => !findButton(document, name));
+
+  it('only names buttons that are there', async () => {
+    const { user } = await open();
+    expect(missing(GUIDES)).toEqual([]);
+    await user.click(button('See the real deck'));
+    expect(missing(DECK_GUIDES)).toEqual([]);
+  });
+
+  it('shows a guide step by step, and points at the buttons while they can be used', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Help'));
+    await user.click(button('Make a beat'));
+    await user.click(button('Show me on the deck'));
+    expect(button('Pad 1, Kick')).toHaveAttribute('data-pointed');
+    await user.click(button('Next'));
+    expect(button('Pad 1, Kick')).not.toHaveAttribute('data-pointed');
+    expect(button('Step 1')).toHaveAttribute('data-pointed');
+    await user.click(button('Step 1'));
+    expect(deck.edit).toHaveBeenCalled();
+    await user.click(button('Close'));
+    expect(button('Step 1')).not.toHaveAttribute('data-pointed');
+    expect(button('Help')).toBeVisible();
+  });
+
+  it('ends after the last step', async () => {
+    const { user } = await open();
+    await user.click(button('Help'));
+    await user.click(button('Undo and start again'));
+    await user.click(button('Show me on the deck'));
+    await user.click(button('Next'));
+    await user.click(button('Back'));
+    await user.click(button('Next'));
+    await user.click(button('Next'));
+    await user.click(button('Done'));
+    expect(button('Help')).toBeVisible();
+  });
+
+  it('tells about every sound and every computer key', async () => {
+    const { user } = await open();
+    await user.keyboard('[F1]');
+    await user.click(button('The 24 sounds'));
+    expect(screen.getByText(/About Rain/)).toBeVisible();
+    await user.click(button('Keys on your keyboard'));
+    expect(screen.getByText('F1')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(button('Step 1')).toBeVisible();
+  });
+
+  it('is on the deck too', async () => {
+    const { user } = await open({ device: true });
+    await user.click(button('Help'));
+    await user.click(button('Change the buttons'));
+    expect(screen.getByText(/There are more jobs than buttons/)).toBeVisible();
   });
 });
