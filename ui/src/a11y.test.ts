@@ -56,6 +56,14 @@ describe('the window has no accessibility mistakes', () => {
     expect(await mistakes()).toEqual([]);
   });
 
+  it('while a bank card is held to the screen', async () => {
+    const { user } = await open(false);
+    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name: 'True size' }));
+    expect(screen.getByRole('button', { name: 'It fits' })).toBeVisible();
+    expect(await mistakes()).toEqual([]);
+  });
+
   it.each(['Shape', 'Theremin'])('with %s open', async (name) => {
     const { shown, user } = await open(false);
     await user.click(shown.getByRole('button', { name }));
