@@ -96,25 +96,25 @@
   .narrow,
   .whole {
     display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
-    gap: 1.2rem;
+    grid-template-columns: 15em minmax(0, 1fr);
+    gap: 1.2em;
     min-height: 0;
   }
   .whole {
     box-sizing: border-box;
     height: 100vh;
-    padding: 1rem;
+    padding: 1em;
   }
   .narrow {
-    grid-template-columns: 12.5rem minmax(0, 1fr);
-    gap: 0.7rem;
+    grid-template-columns: 12.5em minmax(0, 1fr);
+    gap: 0.7em;
   }
   nav {
     display: grid;
     min-height: 0;
   }
   h2 {
-    margin-top: 0.4rem;
+    margin-top: 0.4em;
     color: var(--accent);
   }
   h2:first-child {
@@ -125,13 +125,13 @@
     overflow-y: auto;
   }
   nav :global(button) {
-    padding: 0.4rem 0.7rem;
+    padding: 0.4em 0.7em;
     text-align: left;
   }
   header {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.6em;
   }
   h1 {
     flex: 1;
@@ -139,24 +139,24 @@
     font-size: 1.3rem;
   }
   ol {
-    max-width: 42rem;
-    padding-left: 1.5rem;
+    max-width: 42em;
+    padding-left: 1.5em;
   }
   li {
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.8em;
     line-height: 1.5;
   }
   .narrow ol {
-    margin: 0.2rem 0 0;
+    margin: 0.2em 0 0;
   }
   .narrow li {
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.5em;
     line-height: 1.35;
   }
   dl {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 1.2rem;
+    gap: 0.5em 1.2em;
   }
   dt {
     font-weight: 600;
@@ -166,11 +166,11 @@
   }
   .narrow dl {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
+    gap: 0.2em;
     margin: 0;
   }
   .narrow dd {
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.6em;
   }
   small {
     display: block;

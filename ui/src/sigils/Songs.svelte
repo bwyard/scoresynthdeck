@@ -25,6 +25,8 @@
   .songs {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+    /* Long news never makes the list wider. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
     min-height: 0;
   }

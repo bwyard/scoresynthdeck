@@ -101,6 +101,36 @@ export const textThatDoesNotFit = () => {
   );
 };
 
+/** Buttons of the deck's screen that lie on another one. What is scrolled away does not count. */
+export const buttonsOnOthers = () => {
+  type Box = Readonly<{ left: number; right: number; top: number; bottom: number }>;
+  const both = (a: Box, b: Box): Box => ({
+    left: Math.max(a.left, b.left),
+    right: Math.min(a.right, b.right),
+    top: Math.max(a.top, b.top),
+    bottom: Math.min(a.bottom, b.bottom),
+  });
+  const seen = (part: Element, box: Box): Box => {
+    const around = part.parentElement;
+    if (!around) return box;
+    const isWhole = getComputedStyle(around).overflowY === 'visible';
+    return seen(around, isWhole ? box : both(box, around.getBoundingClientRect()));
+  };
+  const buttons = [...document.querySelectorAll('.device button')].map((button) => ({
+    name: button.textContent.trim(),
+    box: seen(button, button.getBoundingClientRect()),
+  }));
+  return buttons.flatMap(({ name, box }, at) =>
+    buttons
+      .slice(at + 1)
+      .filter((other) => {
+        const { left, right, top, bottom } = both(box, other.box);
+        return right - left > 1 && bottom - top > 1;
+      })
+      .map((other) => `"${name}" and "${other.name}" lie on each other`),
+  );
+};
+
 /** How far the page and the deck's screen reach, next to the size of the window. */
 export const sizes = () => {
   const { scrollWidth, scrollHeight } = document.documentElement;

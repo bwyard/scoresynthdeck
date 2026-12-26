@@ -56,7 +56,11 @@
   }
   section {
     display: grid;
-    align-content: space-evenly;
+    align-content: safe space-evenly;
+    gap: 0.3em;
+    /* In the lowest window there is not room for all of them. */
+    min-height: 0;
+    overflow-y: auto;
   }
   .row {
     display: grid;

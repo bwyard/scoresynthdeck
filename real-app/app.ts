@@ -3,7 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
-import { findSpot, type Place, setTo, sizes, textOf, textThatDoesNotFit } from './inside';
+import {
+  buttonsOnOthers,
+  findSpot,
+  type Place,
+  setTo,
+  sizes,
+  textOf,
+  textThatDoesNotFit,
+} from './inside';
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
 import { until } from './until';
@@ -91,6 +99,7 @@ export const createApp = (options: Options) => {
       texts: (selector: string) => browser.run(textOf, selector),
       text,
       textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
+      buttonsOnOthers: () => browser.run(buttonsOnOthers),
       closeWindow: browser.close,
     };
   };

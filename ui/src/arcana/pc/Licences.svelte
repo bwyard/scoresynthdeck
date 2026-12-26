@@ -4,7 +4,8 @@
   type Props = { onback: () => void };
   const { onback }: Props = $props();
   // Only read when somebody looks, because it is long.
-  const text = import('../../licences.txt?raw').then((it) => it.default);
+  // One piece for each licence, because Linux does not draw one text as long as this.
+  const pieces = import('../../licences.txt?raw').then((it) => it.default.split(/(?=^={9,}$)/m));
 </script>
 
 <main>
@@ -12,8 +13,10 @@
     <h1>Licences</h1>
     <Button size="small" onclick={onback}>Back</Button>
   </header>
-  {#await text then shown}
-    <pre>{shown}</pre>
+  {#await pieces then shown}
+    <article>
+      {#each shown as licence, at (at)}<pre>{licence}</pre>{/each}
+    </article>
   {/await}
 </main>
 
@@ -35,9 +38,11 @@
     margin: 0;
     font-size: 1.1rem;
   }
+  article {
+    overflow: auto;
+  }
   pre {
     margin: 0;
-    overflow: auto;
     font-size: 0.75rem;
     white-space: pre-wrap;
     user-select: text;
