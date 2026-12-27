@@ -144,6 +144,9 @@
   section :global(:is(button, input, select)) {
     min-height: 44px;
   }
+  section :global(button) {
+    min-width: 44px;
+  }
   /* 26 letters do not fit at that size. */
   section :global([aria-label='Letters'] button) {
     min-height: 42px;
