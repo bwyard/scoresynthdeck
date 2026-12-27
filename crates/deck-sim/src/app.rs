@@ -8,8 +8,8 @@ use crate::recorder::Recorder;
 use crate::shown::ShownSong;
 use deck_core::{BEAT, Change, Event, Heard, Order, Song, Take};
 use serde::Serialize;
-use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{sleep, spawn};
@@ -50,6 +50,7 @@ enum Caught {
 struct Wanted {
     speaker: Option<String>,
     song: Arc<Song>,
+    volume: f32,
     tell: Sender<Result<(), String>>,
 }
 
@@ -73,6 +74,8 @@ pub struct App {
     /// A microphone that is only tried, to see how loud it is.
     trying: Arc<Mutex<Option<Microphone>>>,
     chosen: Arc<Mutex<Chosen>>,
+    /// Whether the volume still has to be written down.
+    volume_moved: Arc<AtomicBool>,
     sound: Sender<Wanted>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
@@ -94,6 +97,7 @@ impl App {
             listening: Arc::default(),
             trying: Arc::default(),
             chosen: Arc::new(Mutex::new(chosen)),
+            volume_moved: Arc::default(),
             sound,
             problem: Arc::default(),
         };
@@ -118,6 +122,7 @@ impl App {
         let wanted = Wanted {
             speaker,
             song,
+            volume: self.volume(),
             tell,
         };
         self.sound.send(wanted).map_err(|error| error.to_string())?;
@@ -132,6 +137,7 @@ impl App {
         let Chosen {
             speaker,
             microphone,
+            ..
         } = locked(&self.chosen).clone();
         Gear {
             speakers: gear::all(Kind::Speaker),
@@ -144,11 +150,36 @@ impl App {
 
     /// Remembers what was chosen. It works until the app closes, also when it can't be written.
     fn remember_gear(&self, change: impl FnOnce(&mut Chosen)) {
-        let mut chosen = locked(&self.chosen);
-        change(&mut chosen);
-        let written = files::folder().and_then(|folder| gear::write(&folder, &chosen));
+        change(&mut locked(&self.chosen));
+        self.write_gear(files::folder());
+    }
+
+    fn write_gear(&self, folder: Result<PathBuf, Box<dyn std::error::Error>>) {
+        let chosen = locked(&self.chosen);
+        let written = folder.and_then(|folder| gear::write(&folder, &chosen));
         if let Err(error) = written {
             eprintln!("the settings were not kept: {error}");
+        }
+    }
+
+    pub fn volume(&self) -> f32 {
+        locked(&self.chosen).volume
+    }
+
+    /// How loud everything is. A slider says this many times a second, so it is written down later.
+    pub fn set_volume(&self, volume: f32) {
+        if !volume.is_finite() {
+            return;
+        }
+        let volume = volume.clamp(0.0, 1.0);
+        locked(&self.chosen).volume = volume;
+        self.wires.order(Order::Volume(volume));
+        self.volume_moved.store(true, Ordering::Relaxed);
+    }
+
+    fn keep_volume_in(&self, folder: &Path) {
+        if self.volume_moved.swap(false, Ordering::Relaxed) {
+            self.write_gear(Ok(folder.to_owned()));
         }
     }
 
@@ -217,14 +248,16 @@ impl App {
             loop {
                 sleep(KEEP_EVERY);
                 app.keep_in(&folder);
+                app.keep_volume_in(&folder);
             }
         });
     }
 
-    /// Writes the song down before the app closes.
+    /// Writes the song and the volume down before the app closes.
     pub fn keep(&self) {
         if let Ok(folder) = files::folder() {
             self.keep_in(&folder);
+            self.keep_volume_in(&folder);
         }
     }
 
@@ -495,13 +528,14 @@ fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
         for Wanted {
             speaker,
             song,
+            volume,
             tell,
         } in asked
         {
             // Two at once would both take what is played.
             drop(playing.take());
             wires.stopped();
-            let started = audio::start(&wires, song, speaker.as_deref());
+            let started = audio::start(&wires, song, volume, speaker.as_deref());
             let _ = tell.send(match started {
                 Ok(stream) => {
                     playing = Some(stream);
@@ -532,6 +566,7 @@ mod tests {
             listening: Arc::default(),
             trying: Arc::default(),
             chosen: Arc::default(),
+            volume_moved: Arc::default(),
             sound: channel().0,
             problem: Arc::default(),
         }
@@ -837,6 +872,46 @@ mod tests {
         let kept = app.look(Recorder::to_save).parts;
         assert_eq!(kept[1].knobs[0].to_bits(), value.to_bits());
         assert_eq!(kept[7], deck_core::first_parts()[7]);
+    }
+
+    #[test]
+    fn the_volume_is_for_every_song_and_never_in_undo() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        with_beat(&app);
+        let song = app.look(Recorder::to_save);
+        while app.wires.orders.pop().is_some() {}
+        for (asked, volume) in [(0.25, 0.25), (7.0, 1.0), (-1.0, 0.0), (0.5, 0.5)] {
+            app.set_volume(asked);
+            assert_eq!(app.volume(), volume);
+            let order = app.wires.orders.pop();
+            assert!(
+                matches!(order, Some(Order::Volume(told)) if told.to_bits() == volume.to_bits())
+            );
+        }
+        app.set_volume(f32::NAN);
+        assert_eq!(app.volume(), 0.5);
+        assert!(app.wires.orders.is_empty());
+        assert_eq!(app.look(Recorder::to_save), song);
+
+        app.step(Order::Song, Recorder::undone);
+        assert!(app.look(|recorder| recorder.song().is_empty()));
+        app.begin_in(place.path()).unwrap();
+        assert_eq!(app.volume(), 0.5);
+    }
+
+    #[test]
+    fn the_volume_is_written_down_once_after_it_moved() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        app.keep_volume_in(place.path());
+        assert!(std::fs::read_dir(place.path()).unwrap().next().is_none());
+        app.set_volume(0.3);
+        app.keep_volume_in(place.path());
+        assert_eq!(gear::read(place.path()).volume, 0.3);
+        gear::write(place.path(), &Chosen::default()).unwrap();
+        app.keep_volume_in(place.path());
+        assert_eq!(gear::read(place.path()).volume, 1.0);
     }
 
     #[test]

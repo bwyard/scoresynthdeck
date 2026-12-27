@@ -54,6 +54,7 @@ fn main() -> tauri::Result<()> {
             commands::run,
             commands::stop,
             commands::click,
+            commands::volume,
             commands::record,
             commands::pause,
             commands::microphone,

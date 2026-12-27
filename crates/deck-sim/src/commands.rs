@@ -25,6 +25,7 @@ pub fn everything(app: State<App>) -> Everything {
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
+        volume: app.volume(),
         device: is_device(),
     })
 }
@@ -133,6 +134,12 @@ pub fn stop(app: State<App>) {
 #[tauri::command]
 pub fn click(app: State<App>, on: bool) {
     app.wires.order(Order::Click(on));
+}
+
+/// How loud everything is that is heard, from 0 to 1.
+#[tauri::command]
+pub fn volume(app: State<App>, value: f32) {
+    app.set_volume(value);
 }
 
 #[tauri::command]

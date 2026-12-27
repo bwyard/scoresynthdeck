@@ -41,6 +41,8 @@ pub enum Order {
     },
     Stop,
     Click(bool),
+    /// How loud everything is that is heard, from 0 to 1. It is not a part of any song.
+    Volume(f32),
 }
 
 /// Something the deck did.
@@ -214,6 +216,9 @@ pub struct Deck<H> {
     song: Option<Box<SongHalf>>,
     helper: H,
     rack: Rack,
+    /// How loud all of it is. At 1 it changes nothing.
+    volume: f32,
+    volume_gain: Gain,
     piece: [Frame; PIECE],
     frames: usize,
     used: usize,
@@ -222,6 +227,11 @@ pub struct Deck<H> {
 /// Keeps loud chords from crackling.
 pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
+}
+
+/// A volume from outside, or nothing when it is no number.
+fn level(volume: f32) -> Option<f32> {
+    volume.is_finite().then(|| volume.clamp(0.0, 1.0))
 }
 
 impl<H: Helper> Deck<H> {
@@ -253,10 +263,19 @@ impl<H: Helper> Deck<H> {
             })),
             helper,
             rack: Rack::new(sample_rate),
+            volume: 1.0,
+            volume_gain: Gain::default(),
             piece: [SILENCE; PIECE],
             frames: 0,
             used: 0,
         }
+    }
+
+    /// Begins at this volume, without a glide from another one.
+    #[must_use]
+    pub fn at_volume(mut self, volume: f32) -> Self {
+        self.volume = level(volume).unwrap_or(self.volume);
+        self
     }
 
     /// Write the next frames. The first two channels are left and right. One channel alone, and those after
@@ -392,6 +411,7 @@ impl<H: Helper> Deck<H> {
             Order::Run { count_in, whole } => player.run(count_in, whole),
             Order::Stop => player.stop(),
             Order::Click(on) => click.on = on,
+            Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
         }
     }
 
@@ -436,10 +456,17 @@ impl<H: Helper> Deck<H> {
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
             let wanted = song.player.effects();
-            let played = song.sound.iter().zip(&song.clicks);
-            for (out, (song, click)) in self.piece.iter_mut().zip(played).take(self.frames) {
-                let both = [out[0] + song[0], out[1] + song[1]];
-                *out = self.rack.after(both, *click, &wanted).map(finish);
+            let played = song.sound.chunks(BLOCK).zip(song.clicks.chunks(BLOCK));
+            let blocks = self.piece.chunks_mut(BLOCK).zip(played);
+            for (block, (sound, clicks)) in blocks.take(self.frames / BLOCK) {
+                let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
+                for (((out, song), click), gain) in
+                    block.iter_mut().zip(sound).zip(clicks).zip(gains)
+                {
+                    let both = [out[0] + song[0], out[1] + song[1]];
+                    let [left, right] = self.rack.after(both, *click, &wanted);
+                    *out = [finish(left * gain[0]), finish(right * gain[1])];
+                }
             }
             song.heard.drain(..).for_each(heard);
         }
