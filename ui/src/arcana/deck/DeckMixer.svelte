@@ -138,12 +138,12 @@
     gap: 0.6em;
   }
   .sound {
-    grid-template-columns: 11em minmax(0, 1fr) 4.4em 3.2em 3.6em;
+    grid-template-columns: 11em minmax(0, 1fr) 5.6em 3.2em 3.6em;
     gap: 0.4em;
   }
   .room {
     display: grid;
-    grid-template-columns: 11em minmax(0, 1fr) 4.4em;
+    grid-template-columns: auto minmax(0, 1fr) 4.4em;
     align-items: center;
     gap: 0.6em;
   }

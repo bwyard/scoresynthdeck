@@ -10,7 +10,7 @@ beforeAll(async () => {
 afterAll(() => real.close(app));
 
 const KICK = '1 Kick';
-const SNARE = '2 Snare';
+const OTHER = '3 Snare';
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
 
@@ -49,13 +49,13 @@ describe('the mixer', () => {
   it('lets one pad alone be heard in the beat, until the page is left', async () => {
     await app.press('Pad 1');
     await app.pressOnScreen('Beat');
-    await app.press('Step 1');
+    await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Mixer');
     await hear(app, () => app.press('Play'));
     await app.press('Click');
-    await app.pressOnScreen(`Only ${SNARE}`);
-    await expect.poll(() => app.text(STATUS)).toContain(SNARE);
+    await app.pressOnScreen(`Only ${OTHER}`);
+    await expect.poll(() => app.text(STATUS)).toContain(OTHER);
     await hearNothing(app);
     await app.pressOnScreen('Main');
     await hear(app);
@@ -71,6 +71,11 @@ describe('the mixer', () => {
     await app.pressOnScreen('Place');
     await app.setOnScreen(KICK, '100');
     await expect.poll(() => app.texts(`.device [aria-label="${KICK}"] b`)).toEqual(['Right 100']);
+    await hasRoom();
+    // Otherwise the screen still has the name of the first file.
+    await app.pressOnScreen(`Only ${OTHER}`);
+    await app.pressOnScreen(`Only ${OTHER}`);
+    await expect.poll(() => app.text(STATUS)).toContain('Everything is heard again');
     const after = await saveSong(app);
     expect(after.file.channels).toBe(2);
     expect(after.file.most(0, 1)).toBeLessThan(SILENT);
