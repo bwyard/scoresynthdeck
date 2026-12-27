@@ -12,6 +12,10 @@
   const { session }: Props = $props();
   const { layering, tape } = $derived(session);
   const row = $derived(layering.row);
+  /** A knob can choose a layer that is further down than the list shows. */
+  const showWhen = (isChosen: boolean) => (row: Element) => {
+    if (isChosen) row.scrollIntoView({ block: 'nearest' });
+  };
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -30,7 +34,7 @@
       {#each layering.rows as one, at (at)}
         {const { name, muted, volume } = $derived(one)}
         {const about = $derived(aboutRow(one))}
-        <div class="row" role="group" aria-label={name}>
+        <div class="row" role="group" aria-label={name} {@attach showWhen(at === layering.at)}>
           <Button
             isLeft
             isOn={at === layering.at}

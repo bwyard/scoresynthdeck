@@ -360,7 +360,7 @@ describe('a whole song with only Build and what it opens', () => {
     await waitForRecording(app, 'Bar 1 of');
     await app.press('Note 60', 'window', 200);
     await app.press('Pad 1');
-    await app.press('Pad 3');
+    await app.press('Pad 2');
     await app.press('Note 64', 'window', 200);
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');

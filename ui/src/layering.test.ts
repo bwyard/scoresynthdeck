@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
 import { EMPTY } from './song';
 import { button } from './test/app';
@@ -222,6 +222,17 @@ describe('the page Layers', () => {
       await waitFor(() => {
         expect(splitButton()).toBeVisible();
       });
+    });
+
+    it('brings the layer into view that a knob chooses', async () => {
+      const { session, turn, row } = await openPlayed();
+      const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+      turn(0, 3);
+      await waitFor(() => {
+        expect(session.layering.at).toBe(3);
+        expect(shown.mock.contexts).toEqual([row('3 Kick, Marimba, Open hat')]);
+      });
+      shown.mockRestore();
     });
 
     it('says why it does nothing while the deck is locked', async () => {
