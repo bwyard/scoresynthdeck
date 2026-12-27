@@ -1,6 +1,6 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
 import { inRange, noteName } from './notes';
-import { STEP_TICKS, STEPS } from './song';
+import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
@@ -14,6 +14,8 @@ export type Listed = {
   readonly note: number;
   /** Which note of the layer it is. */
   readonly index?: number;
+  /** When it begins, in ticks. */
+  readonly at?: number;
   /** From 0 to 1. */
   readonly loudness?: number;
   /** In steps. */
@@ -44,11 +46,16 @@ export const lateText = (at: number) => {
   return late <= 0.5 ? 'a bit late' : 'near the next';
 };
 
+/** The moment of the nearest step. After the last one that is the first, because the loop goes round. */
+export const straight = (at: number, bars: number) =>
+  (Math.floor((at + STEP_TICKS / 2 - 1) / STEP_TICKS) * STEP_TICKS) % (bars * TICKS_IN_BAR);
+
 const listed = (note: Note, index: number, showsSound: boolean): Listed => {
   const late = lateText(note.at);
   return {
     note: note.note,
     index,
+    at: note.at,
     loudness: note.loudness,
     length: note.length / STEP_TICKS,
     ...(showsSound ? { sound: note.sound } : {}),

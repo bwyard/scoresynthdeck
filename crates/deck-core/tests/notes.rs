@@ -155,6 +155,45 @@ fn a_layer_that_stays_empty_changes_nothing_that_is_heard() {
 }
 
 #[test]
+fn a_moved_note_stays_the_same_note_and_does_not_leave_the_loop() {
+    let (layer, index) = (1, 0);
+    let to = |at| NoteChange::Move { layer, index, at };
+    for at in [0, STEP, 2 * BAR - STEP, 2 * BAR - 1] {
+        let moved = after(song(), to(at));
+        assert_eq!(moved.layers[1].notes, [note(at, 60), note(0, 64)]);
+        assert_eq!(moved.changed_note(to(at)), Some(note(at, 60)));
+    }
+    let index = 2;
+    let nothing = [
+        to(-1),
+        to(2 * BAR),
+        NoteChange::Move {
+            layer,
+            index,
+            at: 0,
+        },
+    ];
+    for how in nothing {
+        assert_eq!(after(song(), how), song(), "{how:?}");
+    }
+}
+
+#[test]
+fn a_note_of_the_beat_only_moves_to_a_step_without_one() {
+    let (part, note) = (2, 40);
+    let put = |song, step| after(song, NoteChange::Step { part, step, note });
+    let beat = put(put(song(), 0), 5);
+    let to = |from, to| NoteChange::MoveStep { part, from, to };
+    let moved = after(beat.clone(), to(0, 15));
+    assert_eq!((moved.steps[2][0], moved.steps[2][15]), (None, Some(note)));
+    let heard = moved.changed_note(to(0, 15)).unwrap();
+    assert_eq!((heard.at, heard.note), (15 * STEP, note));
+    for how in [to(0, 5), to(0, 0), to(0, 16), to(1, 2), to(16, 2)] {
+        assert_eq!(after(beat.clone(), how), beat, "{how:?}");
+    }
+}
+
+#[test]
 fn an_empty_layer_has_no_note_to_change_or_to_hear() {
     let (layer, index) = (0, 0);
     let nothing = [
@@ -298,6 +337,16 @@ fn note_changes() -> impl Strategy<Value = NoteChange> {
             layer,
             index,
             length
+        }),
+        (place(), -BAR..10 * BAR).prop_map(|((layer, index), at)| NoteChange::Move {
+            layer,
+            index,
+            at
+        }),
+        (0_u8..20, 0_u8..20, 0_u8..20).prop_map(|(part, from, to)| NoteChange::MoveStep {
+            part,
+            from,
+            to
         }),
         (0_u8..20, 0_u8..20, any::<u8>()).prop_map(|(part, step, note)| NoteChange::Step {
             part,

@@ -83,6 +83,13 @@ export const writesNotes = async (app: App) => {
   await app.press('Stop');
   await hearNote('Add C4', 60);
   await shows(['C4']);
+  await hearNote('Later', 60);
+  await until(
+    async () => (await app.texts('.device [data-chosen] .number'))[0] === '2',
+    () => 'Later does not move the note to step 2',
+  );
+  await app.press('Undo');
+  await hearNothing(app);
   await hear(app, () => app.press('Play'));
   await app.press('Stop');
   await app.press('Undo');

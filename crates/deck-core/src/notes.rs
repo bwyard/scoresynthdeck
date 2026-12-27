@@ -2,7 +2,7 @@
 
 use crate::easy::NOTES;
 use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
-use crate::song::{Change, Note, STEP, Song};
+use crate::song::{Change, Note, STEP, STEPS, Song};
 use serde::{Deserialize, Serialize};
 
 /// Changes one note of the open part. A note of a layer is counted from the first one in it.
@@ -40,6 +40,20 @@ pub enum NoteChange {
         #[cfg_attr(feature = "types", ts(type = "number"))]
         length: i64,
     },
+    /// Lets a note begin at another moment.
+    Move {
+        layer: usize,
+        index: usize,
+        /// In ticks.
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        at: i64,
+    },
+    /// Moves a note of the beat to a step that has none.
+    MoveStep {
+        part: u8,
+        from: u8,
+        to: u8,
+    },
     /// Puts a note on a step of the beat, also when there is one already.
     Step {
         part: u8,
@@ -52,7 +66,9 @@ impl NoteChange {
     /// Whether it changes a note that is in the song already.
     pub fn is_turn(self, song: &Song) -> bool {
         match self {
-            Self::Add { .. } | Self::Remove { .. } => false,
+            Self::Add { .. } | Self::Remove { .. } | Self::Move { .. } | Self::MoveStep { .. } => {
+                false
+            }
             Self::Pitch { .. } | Self::Loudness { .. } | Self::Length { .. } => true,
             Self::Step { part, step, .. } => song.step(part, step).is_some(),
         }
@@ -158,6 +174,18 @@ impl Song {
                     played.length = wanted.clamp(1, length);
                 }
             }
+            NoteChange::Move { layer, index, at } if (0..length).contains(&at) => {
+                if let Some(played) = self.note_mut(layer, index) {
+                    played.at = at;
+                }
+            }
+            NoteChange::MoveStep { part, from, to } => {
+                let is_free = usize::from(to) < STEPS && self.step(part, to).is_none();
+                if let Some(note) = self.step(part, from).filter(|_| is_free) {
+                    let step = |step, note| Change::Step { part, step, note };
+                    return self.changed(step(from, None)).changed(step(to, Some(note)));
+                }
+            }
             NoteChange::Step { part, step, note } if note < NOTES => {
                 let note = Some(note);
                 return self.changed(Change::Step { part, step, note });
@@ -174,17 +202,25 @@ impl Song {
             NoteChange::Add { layer, .. } => self.layers.get(layer)?.notes.last().copied(),
             NoteChange::Pitch { layer, index, .. }
             | NoteChange::Loudness { layer, index, .. }
-            | NoteChange::Length { layer, index, .. } => {
+            | NoteChange::Length { layer, index, .. }
+            | NoteChange::Move { layer, index, .. } => {
                 self.layers.get(layer)?.notes.get(index).copied()
             }
-            NoteChange::Step { part, step, .. } => Some(Note {
-                at: i64::from(step) * STEP,
-                length: STEP_LENGTH,
-                part,
-                note: self.step(part, step)?,
-                velocity: STEP_VELOCITY,
-                voice: *self.parts.get(usize::from(part))?,
-            }),
+            NoteChange::Step { part, step, .. } | NoteChange::MoveStep { part, to: step, .. } => {
+                self.note_of_step(part, step)
+            }
         }
+    }
+
+    /// What the beat plays on this step.
+    fn note_of_step(&self, part: u8, step: u8) -> Option<Note> {
+        Some(Note {
+            at: i64::from(step) * STEP,
+            length: STEP_LENGTH,
+            part,
+            note: self.step(part, step)?,
+            velocity: STEP_VELOCITY,
+            voice: *self.parts.get(usize::from(part))?,
+        })
     }
 }

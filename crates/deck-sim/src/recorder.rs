@@ -667,6 +667,22 @@ mod tests {
     }
 
     #[test]
+    fn every_move_of_a_note_is_undone_by_itself() {
+        let to = |at| Change::Note {
+            how: NoteChange::Move {
+                layer: 0,
+                index: 0,
+                at,
+            },
+        };
+        let at = |recorder: &Recorder| recorder.song().layers[0].notes[0].at;
+        let moved = two_notes().edited(to(STEP)).edited(to(2 * STEP));
+        assert_eq!(at(&moved), 2 * STEP);
+        assert_eq!(at(&moved.clone().edited(to(-1)).undone()), STEP);
+        assert_eq!(at(&moved.undone().undone()), 0);
+    }
+
+    #[test]
     fn a_new_layer_and_its_first_note_are_undone_one_by_one() {
         let first = Change::Note {
             how: NoteChange::Add {

@@ -64,6 +64,15 @@ const withNote = (song: Song, how: NoteChange): Song => {
         part === how.part ? steps.with(how.step, how.note) : steps,
       ),
     };
+  if (how.kind === 'moveStep')
+    return {
+      ...song,
+      steps: song.steps.map((steps, part) =>
+        part === how.part
+          ? steps.with(how.to, steps[how.from] ?? null).with(how.from, null)
+          : steps,
+      ),
+    };
   const layers = song.layers.map((layer, at) => {
     if (at !== how.layer) return layer;
     if (how.kind === 'remove')

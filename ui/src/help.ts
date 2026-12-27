@@ -31,7 +31,7 @@ const TIPS: readonly Guide[] = [
       'Press [Build], then Notes. There is a line for every step, from top to bottom. A note says its name, how loud it is and how many steps it lasts.',
       'New layer gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
-      'A bit late means that a note comes after its step. It stays there, also when you change it.',
+      'Earlier and Later move a note by one step. A bit late means that a note comes after its step. Put on step puts it right on it.',
       'Your voice and the theremin have no notes, so they are not changed here.',
     ],
   },

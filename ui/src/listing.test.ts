@@ -8,6 +8,7 @@ import {
   noteSliders,
   rowAt,
   rowText,
+  straight,
   turnedBy,
   turnedTo,
 } from './listing';
@@ -50,6 +51,13 @@ describe('the lines of a layer', () => {
     const [first, second] = layerRows(layer([note(60), note(470)]), 1);
     expect(first?.played?.late).toBe('a bit late');
     expect(second?.played?.late).toBe('near the next');
+  });
+
+  it('knows the nearest step of a note between two, and that the loop goes round', () => {
+    expect([0, 60, 120, 121, 470].map((at) => straight(at, 1))).toEqual([0, 0, 0, 240, 480]);
+    expect(straight(3700, 1)).toBe(3600);
+    expect(straight(3800, 1)).toBe(0);
+    expect(straight(3800, 2)).toBe(3840);
   });
 
   it('names the sounds only when there is more than one', () => {

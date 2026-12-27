@@ -13,6 +13,7 @@ import {
   type Shown,
   type Spot,
   spotText,
+  straight,
   type Turned,
   turnedBy,
   turnedTo,
@@ -66,7 +67,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
   const closed = $derived(layer && closedText(layer));
   /** Nothing in an empty layer says yet how it will sound. */
   const about = $derived.by(() => {
-    if (!layer) return 'The same beat goes round every bar';
+    if (!layer) return 'This beat goes round every bar';
     return isWaiting(layer) ? `A note here gets ${name(selected())}` : hiddenText(layer, bars);
   });
 
@@ -166,6 +167,39 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
       return undefined;
     });
 
+  /** Goes along with a note that moved, unless somebody went to another line meanwhile. */
+  const follow = async (how: NoteChange, isIt: (row: Row) => boolean) => {
+    const before = spot;
+    await change(how);
+    const moved = rows.find(isIt);
+    if (moved && spot === before) spot = { step: moved.step, nth: moved.nth };
+  };
+  const moveTo = (at: number, { index = 0 }: Listed) => {
+    if (shown.kind !== 'layer') return undefined;
+    const how = { kind: 'move', layer: shown.layer, index, at } as const;
+    return follow(how, (one) => one.played?.index === index);
+  };
+  const moveStep = (part: number, from: number, to: number) => {
+    if (typeof beat[to] === 'number') {
+      say(`Step ${String(to + 1)} has a note already`);
+      return undefined;
+    }
+    return follow({ kind: 'moveStep', part, from, to }, ({ step }) => step === to);
+  };
+  const move = (by: number) =>
+    onLine(({ step, played }) => {
+      const to = step + by;
+      if (!played || to < 0 || to > (rows.at(-1)?.step ?? 0)) return undefined;
+      return shown.kind === 'beat'
+        ? moveStep(shown.part, step, to)
+        : moveTo((played.at ?? 0) + by * STEP_TICKS, played);
+    });
+  const straighten = () =>
+    onLine(({ played }) => {
+      if (!played?.late || played.at === undefined) return undefined;
+      return moveTo(straight(played.at, bars), played);
+    });
+
   const goTo = (next: number) => {
     const to = rows[inRange(next, 0, rows.length - 1)];
     if (!to) return;
@@ -253,6 +287,16 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     add: () => onLine(add),
     /** Adds a note to an empty line, or takes the one of this line away. */
     toggle: () => onLine((mine) => (mine.played ? takeAway(mine, mine.played) : add(mine))),
+    /** Lets the note of this line begin some steps later, or earlier. */
+    move,
+    /** Which step a note goes to that is between two, when it is put right on one. */
+    get rightStep() {
+      const { played } = row;
+      return played?.late && played.at !== undefined
+        ? (straight(played.at, bars) / STEP_TICKS) % STEPS
+        : undefined;
+    },
+    straighten,
     nudge: (what: Turned, clicks: number) =>
       turn(what, (played) => turnedBy(played, what, clicks, steps)),
     get dials() {

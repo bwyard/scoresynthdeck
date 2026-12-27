@@ -9,8 +9,10 @@
     less: string;
     more: string;
     onturn: (by: number) => void;
+    /** Something to press in the place of how it is now. */
+    fix?: { readonly name: string; readonly onclick: () => void } | undefined;
   };
-  const { name, text, less, more, onturn }: Props = $props();
+  const { name, text, less, more, onturn, fix }: Props = $props();
   const isOff = $derived(text === undefined);
 </script>
 
@@ -22,7 +24,11 @@
       onturn(-1);
     }}>−</Button
   >
-  <span>{name} <b>{text ?? ''}</b></span>
+  {#if fix}
+    <Button onclick={fix.onclick}>{fix.name}</Button>
+  {:else}
+    <span>{name} <b>{text ?? ''}</b></span>
+  {/if}
   <Button
     aria-label={more}
     disabled={isOff}
@@ -39,6 +45,7 @@
     align-items: center;
     gap: 0.4em;
     text-align: center;
+    white-space: nowrap;
   }
   b {
     color: var(--accent);

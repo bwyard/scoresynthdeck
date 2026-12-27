@@ -188,6 +188,59 @@ describe('the list of steps', () => {
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Undone');
   });
 
+  it('moves a note to another step, one at a time, and not out of the loop', async () => {
+    const { deck, user } = await openSteps();
+    await user.click(line('Earlier'));
+    expect(deck.edit).not.toHaveBeenCalled();
+    await user.click(line('Later'));
+    await user.click(line('Later'));
+    expect(deck.edit.mock.calls).toEqual([
+      [{ kind: 'note', how: { kind: 'move', layer: 0, index: 0, at: 240 } }],
+      [{ kind: 'note', how: { kind: 'move', layer: 0, index: 0, at: 480 } }],
+    ]);
+    expect(chosen()).toHaveAccessibleName(/^Bar 1, step 3, C4/);
+    await user.click(line('Bar 1, step 1, empty'));
+    expect(line('Later')).toBeDisabled();
+  });
+
+  it('puts a late note right on its step', async () => {
+    const { deck, user } = await openSteps();
+    expect(screen.queryByRole('button', { name: /^Put on step/ })).toBeNull();
+    await user.click(line(/step 3, E4/));
+    await user.click(line('Put on step 3'));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'move', layer: 0, index: 1, at: 480 },
+    });
+    expect(chosen()).toHaveAccessibleName('Bar 1, step 3, E4, loudness 50, length 1.7');
+    expect(screen.queryByRole('button', { name: /^Put on step/ })).toBeNull();
+  });
+
+  it('puts a note that is early for the first step on it, over the end of the loop', async () => {
+    const early: Note = { at: 7600, length: 240, note: 60, loudness: 0.8, sound: 'Organ' };
+    const { user } = await openSteps([{ ...TUNE, notes: [early] }]);
+    await user.click(line(/^Bar 2, step 16, C4/));
+    await user.click(line('Put on step 1'));
+    expect(chosen()).toHaveAccessibleName('Bar 1, step 1, C4, loudness 80, length 1');
+  });
+
+  it('moves a note of the beat, but not over another one', async () => {
+    const { deck, user } = await openSteps([]);
+    await user.click(line('Add C4'));
+    await user.click(line('Later'));
+    const part = 0;
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'moveStep', part, from: 0, to: 1 },
+    });
+    expect(chosen()).toHaveAccessibleName('Bar 1, step 2, C4');
+    await user.click(line('Bar 1, step 1, empty'));
+    await user.click(line('Add C4'));
+    await user.click(line('Later'));
+    expect(screen.getByRole('status')).toHaveTextContent('Step 2 has a note already');
+    expect(deck.edit).toHaveBeenCalledTimes(3);
+  });
+
   it('writes a tune from nothing, in a new layer', async () => {
     const { deck, session, user } = await openSteps([]);
     await user.click(line('New layer'));

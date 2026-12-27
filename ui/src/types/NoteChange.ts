@@ -11,4 +11,8 @@ at: number, part: number, note: number, } | { "kind": "remove", layer: number, i
 /**
  * In ticks.
  */
-length: number, } | { "kind": "step", part: number, step: number, note: number, };
+length: number, } | { "kind": "move", layer: number, index: number, 
+/**
+ * In ticks.
+ */
+at: number, } | { "kind": "moveStep", part: number, from: number, to: number, } | { "kind": "step", part: number, step: number, note: number, };

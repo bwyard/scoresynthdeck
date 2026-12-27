@@ -6,6 +6,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { lengthText, loudnessText } from '../../listing';
   import { noteName } from '../../notes';
+  import { STEPS } from '../../song';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
   import ChoiceBox from '../../sparks/ChoiceBox.svelte';
@@ -40,6 +41,9 @@
       more: 'Longer',
     },
   ] as const);
+
+  const { step } = $derived(listing.row);
+  const { rightStep } = $derived(listing);
 
   let list = $state<HTMLElement>();
   /** A line can be gone after OK. The arrows then go on from the one that is chosen. */
@@ -98,23 +102,37 @@
           {/each}
         </Scroll>
       </div>
+      <div class="ways">
+        <Button
+          aria-label="Line before"
+          note="line"
+          onclick={() => {
+            listing.goTo(listing.at - 1);
+          }}>▲</Button
+        >
+        <Button
+          aria-label="Next line"
+          note="line"
+          onclick={() => {
+            listing.goTo(listing.at + 1);
+          }}>▼</Button
+        >
+      </div>
       <div class="change">
+        <Turner
+          name="Step"
+          text={played && String((step % STEPS) + 1)}
+          less="Earlier"
+          more="Later"
+          onturn={listing.move}
+          fix={rightStep === undefined
+            ? undefined
+            : { name: `Put on step ${String(rightStep + 1)}`, onclick: listing.straighten }}
+        />
         {#each turners as { what, ...turner } (what)}
           <Turner {...turner} onturn={(by) => listing.nudge(what, by)} />
         {/each}
         <div class="line">
-          <Button
-            aria-label="Line before"
-            onclick={() => {
-              listing.goTo(listing.at - 1);
-            }}>▲</Button
-          >
-          <Button
-            aria-label="Next line"
-            onclick={() => {
-              listing.goTo(listing.at + 1);
-            }}>▼</Button
-          >
           {#if !played || listing.hasChords}
             <Button onclick={listing.add}>Add {listing.adds}</Button>
           {/if}
@@ -136,12 +154,12 @@
     min-height: 0;
   }
   .layer {
-    max-width: 14em;
+    max-width: 11.5em;
   }
   section {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 0.8em;
+    grid-template-columns: minmax(0, 1.25fr) 2.9em minmax(0, 1fr);
+    gap: 0.6em;
     min-height: 0;
   }
   .list {
@@ -151,13 +169,17 @@
   .list > :global([data-scrolls]) {
     gap: 1px;
   }
+  .ways {
+    display: grid;
+    align-content: center;
+    gap: 0.3em;
+  }
   .change {
     display: grid;
     align-content: space-between;
   }
   .line {
     display: grid;
-    grid-template-columns: 2.8em 2.8em;
     grid-auto-columns: auto;
     grid-auto-flow: column;
     gap: 0.3em;
