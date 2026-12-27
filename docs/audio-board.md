@@ -11,7 +11,8 @@ marked "calculated" come from `board/limits.ts`, and its tests fail when one of 
   board can come later
 - They need about three times the room that is in the case now
 
-**Where it stands:** the parts and values for the converter board are checked, see [`board`](../board/README.md). Its schematic is not begun.
+**Where it stands:** the converter board has a complete schematic and every part has its place, both as code in [`board`](../board/README.md).
+KiCad finds no errors in the schematic. The wires between the parts are not drawn yet, and nobody else has looked at it.
 Nothing is bought for now. [The next step](#the-next-step) is below.
 
 ## What it must do
@@ -215,6 +216,16 @@ In watts. The Pi is from its maker, the rest are estimates:
 | +5 V and -5 V, clean | On the microphone board | The PGA2505 does not work with 4.5 V |
 | 48 V, 20 mA | On the microphone board. TI has [a tested circuit](https://ti.com/document-viewer/lit/html/tidt235) | Microphone |
 
+### The converter board in numbers
+All calculated, or read in data sheets:
+
+- 190 parts on one side of 100 x 56.5 mm, 4 layers. Four screws of M2.5, without metal around them
+- The filter behind the converters takes 0.3 dB off at 20 000 Hz. That is part of the 0.5 dB of nr 20
+- **5 V has to be 4.81 V or more at the plug for a steady -4.5 V.** Between 4.75 and 4.81 V that supply sinks a little, and 0.3 V are still
+  left before a grounded contact clips. More noise may come through then, so a short, thick wire for 5 V is worth it
+- The fuse (0.52 A in a warm case) comes back by itself after a short circuit. The board takes about 0.33 A (estimate)
+- Nine test points: all six supplies, ground, and two spare contacts of the converter for the inputs
+
 ## How it hangs together
 ```
 Pi 5 --sound pins------> A: converters --> relays --> XLR left, XLR right
@@ -321,8 +332,7 @@ A Pi 5 costs more than a Pi 4, look up today's price before buying. The first bo
 Nothing has to be bought for the first two:
 
 1. The app opens 6 channels, on any sound card that has them
-2. The schematic of board A as code, with KiCad's check at 0 errors, then the placement. The values are in `board/limits.ts`, the chips in
-   `board/parts.ts`. Still missing there: the plugs, the resistors and capacitors with their numbers, a fuse and the protection of the supplies
+2. Somebody with experience looks at the schematic of board A and the places of its parts (done, see [`board`](../board/README.md)). Then the wires
 3. A Pi 5 alone, still without a board: load the setting, open 6 in and 6 out, join GPIO21 to 20 and GPIO23 to 22 with a wire, and see
    whether what goes out comes back. That proves the driver for the price of a Pi
 4. Only then order board A
@@ -332,5 +342,9 @@ Nothing has to be bought for the first two:
 - How restless the clock of the Pi 5 is, and what that does to nr 20
 - Everything that needs a real board: hum, noise, heat, distortion with a grounded contact
 - Whether the LM27762 can be had where the boards are made. It was not in the list of that shop
-- The drawing of the JST plugs
+- The drawing of the JST plugs. Their pads are those of KiCad's library. The same for the PCM1865 and the large protection diodes
+- Which contact is nr 1 on the two small parts with three legs (BAT54S, MMBT3904): their data sheets draw them without numbers
+- The number of the spare oscillator. It is put together from a table
+- Whether all parts of board A can be had, and what they cost together
+- The height of board A with the plugs in (nr 35)
 - What Linux does with sound out of `Computer` and the converters at the same time. Those have two clocks, so the program has to even them out
