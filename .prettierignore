@@ -8,3 +8,4 @@ pnpm-lock.yaml
 case/out
 *.hbs
 board/out
+board/spike
