@@ -3,6 +3,11 @@ import { inRange } from './notes';
 /** The arrows and OK of the deck, which move over its screen without touching it. */
 export const ARROWS = ['up', 'left', 'ok', 'right', 'down'] as const;
 export type Arrow = (typeof ARROWS)[number];
+/** Moves over a screen, by one step or to another group. Says the name of the group it jumped to. */
+export type Steering = {
+  step: (arrow: Arrow) => void;
+  jump: (arrow: 'up' | 'down' | 'ok') => string | undefined;
+};
 export const isArrow = (name: string): name is Arrow => ARROWS.some((arrow) => arrow === name);
 
 type Way = Exclude<Arrow, 'ok'>;
@@ -219,6 +224,51 @@ export const openTab = (tab: HTMLElement) => {
     other.removeAttribute(AT);
   });
   if (tabs.some((other) => other === document.activeElement)) tab.focus();
+};
+
+/** What belongs together on a page, and has a name for who can't see it. */
+const NAMED = ':is(nav, header, section, footer, [role=group])[aria-label]';
+
+/** The largest part of the screen around it. A list is one of its own, and so is what stands alone. */
+const groupOf = (screen: HTMLElement, element: HTMLElement) => {
+  const around = [...screen.querySelectorAll<HTMLElement>(NAMED)];
+  return listOf(element) ?? around.find((part) => part.contains(element)) ?? element;
+};
+
+/** Where somebody comes into a group: what is open or chosen in it, or else its first place. */
+const wayIn = (screen: HTMLElement, group: HTMLElement, elements: readonly HTMLElement[]) => {
+  const first = firstPlace(screen);
+  if (first && group.contains(first)) return first;
+  return (group.matches('[data-scrolls]') ? inSight(group, elements)[0] : undefined) ?? elements[0];
+};
+
+const nextGroup = (screen: HTMLElement, current: HTMLElement, by: number) => {
+  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
+  const groups = [...new Set(all.map((element) => groupOf(screen, element)))];
+  const group = groups[groups.indexOf(groupOf(screen, current)) + by];
+  return (
+    group &&
+    wayIn(
+      screen,
+      group,
+      all.filter((element) => groupOf(screen, element) === group),
+    )
+  );
+};
+
+/**
+ * Goes to the next group on the page, or to the one before, or with OK back to the bar at the top.
+ * Says the name of the group.
+ */
+export const jump = (screen: HTMLElement, arrow: 'up' | 'down' | 'ok') => {
+  const current = placeNow(screen);
+  if (!current) return undefined;
+  const next =
+    arrow === 'ok' ? firstPlace(screen) : nextGroup(screen, current, arrow === 'up' ? -1 : 1);
+  if (!next) return undefined;
+  next.focus();
+  stayAt(screen, next);
+  return groupOf(screen, next).closest('[aria-label]')?.getAttribute('aria-label') ?? undefined;
 };
 
 /** Moves over everything in `screen` that can be touched, or presses it. */

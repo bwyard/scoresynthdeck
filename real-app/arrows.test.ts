@@ -55,6 +55,24 @@ describe('the arrows and OK', () => {
     await expect.poll(() => app.text(TITLE)).toBe(first);
   });
 
+  it('jump to the next group when they are held, and back to the top bar with OK', async () => {
+    await app.pressOnScreen('Main');
+    const holdDown = async (arrow: string, there: string) => {
+      await app.hold(arrow);
+      await expect.poll(() => app.framed()).toContain(there);
+      await app.letGo();
+      expect(await app.framed()).toContain(there);
+    };
+    await holdDown('▼', 'Sound before');
+    await holdDown('▼', 'Shape');
+    expect(await app.text('.device footer [role=status]')).toBe('Bottom bar');
+    await holdDown('▲', 'Sound before');
+    await holdDown('▼', 'Shape');
+    await holdDown('OK', 'Main');
+    await holdDown('▼', 'Sound before');
+    expect(await walk('▲')).toEqual(['Main']);
+  });
+
   it('leave room for a finger on the names of the other sounds', async () => {
     const sizes = [
       ...(await app.fingerRoom('Sound before')),

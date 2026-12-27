@@ -78,6 +78,8 @@ pub enum Control {
         by: i8,
     },
     Press(Button),
+    /// It was let go. The octave buttons do not say so.
+    Release(Button),
     /// The keys were moved. This is the note of the first one.
     Lowest(u8),
 }
@@ -96,8 +98,12 @@ pub fn read(message: &[u8]) -> Option<Control> {
         let by = value.cast_signed() - NO_TURN;
         return Some(Control::Turn { knob, by });
     }
-    let button = ALL_BUTTONS.get(usize::from(number.checked_sub(FIRST_BUTTON)?))?;
-    Some(Control::Press(*button))
+    let button = *ALL_BUTTONS.get(usize::from(number.checked_sub(FIRST_BUTTON)?))?;
+    Some(if value == 0 {
+        Control::Release(button)
+    } else {
+        Control::Press(button)
+    })
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -218,8 +224,8 @@ impl Panel {
         } else if number < KEYS + PADS {
             let note = FIRST_PAD_NOTE + (number - KEYS) as u8;
             send([kind | PADS_CHANNEL, note, velocity]);
-        } else if down {
-            self.press(number - KEYS - PADS, send);
+        } else {
+            self.press(number - KEYS - PADS, down, send);
         }
     }
 
@@ -229,13 +235,16 @@ impl Panel {
         keys.any(|(switch, playing)| switch.down && *playing == note)
     }
 
-    fn press(&mut self, number: usize, send: &mut impl FnMut(Message)) {
+    fn press(&mut self, number: usize, down: bool, send: &mut impl FnMut(Message)) {
         let (low, high) = LOWEST_RANGE;
         match ALL_BUTTONS.get(number) {
-            Some(Button::OctaveDown) => self.lowest = (self.lowest - OCTAVE).max(low),
-            Some(Button::OctaveUp) => self.lowest = (self.lowest + OCTAVE).min(high),
-            Some(_) => return send([CONTROL, FIRST_BUTTON + number as u8, 127]),
-            None => return,
+            Some(Button::OctaveDown) if down => self.lowest = (self.lowest - OCTAVE).max(low),
+            Some(Button::OctaveUp) if down => self.lowest = (self.lowest + OCTAVE).min(high),
+            Some(Button::OctaveDown | Button::OctaveUp) | None => return,
+            Some(_) => {
+                let value = if down { 127 } else { 0 };
+                return send([CONTROL, FIRST_BUTTON + number as u8, value]);
+            }
         }
         send([CONTROL, LOWEST, self.lowest]);
     }
@@ -386,12 +395,26 @@ mod tests {
     }
 
     #[test]
-    fn every_button_but_the_octaves_says_its_own_name() {
+    fn every_button_but_the_octaves_says_its_own_name_and_when_it_is_let_go() {
         let octaves = [Button::OctaveDown, Button::OctaveUp];
         for which in ALL_BUTTONS.into_iter().filter(|it| !octaves.contains(it)) {
-            let sent = scans(&mut Panel::default(), button(which), 20);
-            let read: Vec<_> = sent.iter().filter_map(|message| read(message)).collect();
-            assert_eq!(read, [Control::Press(which)]);
+            let mut panel = Panel::default();
+            let mut told = |down| {
+                let sent = scans(&mut panel, down, 20);
+                let read = sent.iter().filter_map(|message| read(message));
+                read.collect::<Vec<_>>()
+            };
+            assert_eq!(told(button(which)), [Control::Press(which)]);
+            assert_eq!(told(0), [Control::Release(which)]);
+        }
+    }
+
+    #[test]
+    fn an_octave_button_says_nothing_when_it_is_let_go() {
+        for which in [Button::OctaveDown, Button::OctaveUp] {
+            let mut panel = Panel::default();
+            assert_eq!(scans(&mut panel, button(which), 20).len(), 1);
+            assert_eq!(scans(&mut panel, 0, 20), NOTHING);
         }
     }
 

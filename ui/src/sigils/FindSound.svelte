@@ -12,7 +12,7 @@
 </script>
 
 <div class="page">
-  <div class="asked">
+  <div class="asked" role="group" aria-label="Type to find">
     <div class="line">
       <Button size="tight" onclick={onback}>◀ Groups</Button>
       <TextBox

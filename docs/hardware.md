@@ -23,6 +23,9 @@ The Pico shows up as a MIDI keyboard called "Synth Deck Panel".
 Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record, Click, Undo, Sounds,
 Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. Knob 5 is the volume.
 
+A button sends 127 when it goes down and 0 when it is let go, so that the deck knows how long it was held.
+The octave buttons only send the new lowest note.
+
 ## Sizes
 The plan is a deck with the 8 inch screen. There are three designs of it. `modules` is the favourite now:
 

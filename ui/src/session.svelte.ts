@@ -42,7 +42,8 @@ import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
-import { type Arrow, isArrow } from './steer';
+import { createHolding } from './holding';
+import { type Arrow, isArrow, type Steering } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
 import { createCapture } from './capture.svelte';
@@ -138,7 +139,7 @@ export const createSession = (deck: Deck, store: Store) => {
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
-  let steering: ((arrow: Arrow) => void) | undefined;
+  let steering: Steering | undefined;
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
@@ -599,10 +600,29 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     nextPart: arranging.pickNext,
   };
+  const arrows = createHolding<Arrow>(
+    (arrow) => steering?.step(arrow),
+    (arrow) => {
+      if (arrow === 'left' || arrow === 'right') return;
+      const group = steering?.jump(arrow);
+      if (group !== undefined) say(group);
+    },
+  );
+  /** Left and right have nothing to wait for. */
+  const pressArrow = (arrow: Arrow) => {
+    if (arrow === 'left' || arrow === 'right') steering?.step(arrow);
+    else arrows.press(arrow);
+  };
   const pressButton = (button: string) => {
-    if (isArrow(button)) steering?.(button);
+    if (isArrow(button)) steering?.step(button);
     const job = buttons.jobOf(button);
     if (job) commands[job]();
+  };
+
+  /** The panel also says when a button is let go. */
+  const pressPanel = (button: string) => {
+    if (isArrow(button)) pressArrow(button);
+    else pressButton(button);
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */
@@ -623,7 +643,8 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const touched = (control: Control) => {
     if (control.kind === 'lowest') lowest = control.note;
-    if (control.kind === 'press') pressButton(control.button);
+    if (control.kind === 'press') pressPanel(control.button);
+    if (control.kind === 'release' && isArrow(control.button)) arrows.letGo(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
     if (control.kind === 'do' && isCommand(control.command)) commands[control.command]();
   };
@@ -833,12 +854,14 @@ export const createSession = (deck: Deck, store: Store) => {
       return wave;
     },
     /** Sends the arrows to a screen, until the function it gives back is called. */
-    steerWith: (screen: (arrow: Arrow) => void) => {
+    steerWith: (screen: Steering) => {
       steering = screen;
       return () => {
         steering = undefined;
       };
     },
+    /** An arrow or OK while a finger is on it. */
+    arrows: { press: pressArrow, letGo: arrows.letGo, forget: arrows.forget },
     hitPad,
     hitRow,
     hitKey,

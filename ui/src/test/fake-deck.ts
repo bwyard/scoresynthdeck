@@ -497,6 +497,11 @@ export const createFakeDeck = (
   return {
     ...sampler,
     tell,
+    /** What the panel says when one of its buttons is only tapped. */
+    tap: (button: string) => {
+      tell('control', { kind: 'press', button });
+      tell('control', { kind: 'release', button });
+    },
     /** What is on the list of kept sounds. */
     setKept,
     /** Goes on with this song. */

@@ -12,7 +12,7 @@
 
 <div>
   <Screen {session} />
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <p role="status">{session.message}</p>
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}

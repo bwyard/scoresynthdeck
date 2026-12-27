@@ -28,7 +28,7 @@
   import SampleFiles from '../../sigils/SampleFiles.svelte';
   import SamplePage from '../../sigils/SamplePage.svelte';
   import StopsPage from '../../sigils/StopsPage.svelte';
-  import { openTab, stayAt, steer } from '../../steer';
+  import { jump, openTab, stayAt, steer } from '../../steer';
   import { COMMANDS } from '../../commands';
   import { dialsOf } from '../../dials';
 
@@ -126,11 +126,14 @@
     stayAt(currentTarget, target);
   }}
   {@attach (screen) =>
-    session.steerWith((arrow) => {
-      steer(screen, arrow);
+    session.steerWith({
+      step: (arrow) => {
+        steer(screen, arrow);
+      },
+      jump: (arrow) => jump(screen, arrow),
     })}
 >
-  <nav>
+  <nav aria-label="Top bar">
     {#each VIEWS as { side, command } (side)}
       <Button
         isOn={top === side}

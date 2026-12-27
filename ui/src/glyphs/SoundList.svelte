@@ -20,7 +20,7 @@
 </script>
 
 {#if entries.length > 0}
-  <Scroll {columns}>
+  <Scroll {columns} name="Sounds">
     {#each entries as { name, group, problem, place: here } (`${here.list} ${String(here.at)}`)}
       {const isChosen = $derived(isSame(here, place))}
       <Button

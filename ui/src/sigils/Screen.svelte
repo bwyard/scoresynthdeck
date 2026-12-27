@@ -20,7 +20,11 @@
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
 </script>
 
-<div class={{ screen: true, helped: session.easy.text }}>
+<div
+  class={{ screen: true, helped: session.easy.text }}
+  role="group"
+  aria-label="The sound and its layers"
+>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
     <span class={{ hot: recording }}>{recording}{tape.where}</span>

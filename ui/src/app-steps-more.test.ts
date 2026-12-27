@@ -36,7 +36,7 @@ const openMore = async (layers: Layer[] = [TUNE]) => {
     ...all,
     status: () => screen.getAllByRole('status')[0],
     press: (arrow: Arrow) => {
-      deck.tell('control', { kind: 'press', button: arrow });
+      deck.tap(arrow);
     },
     /** Presses a key or a pad, some time after the last one. */
     play: async (note: number, { part = 0, after = 500, velocity = 0.7 } = {}) => {
