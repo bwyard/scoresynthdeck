@@ -46,8 +46,12 @@ describe('own samples', () => {
     await pick(3);
     await user.click(press('Open a sample'));
     await user.click(await page().findByRole('button', { name: 'Music' }));
-    expect(await page().findByText(/2 other sound files can't be opened/)).toBeVisible();
+    const others = await page().findByText(/2 other sound files can't be opened/);
     await user.click(press(/^Rain drop/));
+    await page().findByRole('button', { name: 'Use it for pad 3' });
+    // In the list, the picture of the file would hide a part of it.
+    expect(others).toBeVisible();
+    expect(others.closest('[data-scrolls]')).toBeNull();
     expect(deck.tryFile).toHaveBeenCalledWith('/music/rain');
     expect(deck.useFile).not.toHaveBeenCalled();
     await user.click(await page().findByRole('button', { name: 'Use it for pad 3' }));

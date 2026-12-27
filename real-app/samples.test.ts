@@ -14,6 +14,8 @@ afterAll(() => real.close(app));
 const RATE = 44_100;
 const TITLE = '.screen strong';
 const PIECE = '.device [aria-label="Piece"]';
+/** What is said below the list of files, where nothing hides a part of it. */
+const OUTSIDE_LIST = '.device p:not([data-scrolls] *)';
 const FILES = '.device [aria-label^="Files in"] button';
 
 const pitchOf = (note: number) => 440 * 2 ** ((note - 69) / 12);
@@ -76,11 +78,13 @@ describe('a sample', () => {
     writeFileSync(join(app.songs, 'Glass.wav'), recordingOf([60], 3));
     writeFileSync(join(app.songs, 'Three.wav'), recordingOf([60, 67, 72], 1));
     writeFileSync(join(app.songs, 'Broken.wav'), 'this is no sound');
+    writeFileSync(join(app.songs, 'Other.ogg'), 'another kind');
     await app.press('Note 60');
     await openOwn();
     await hasRoom();
     await openFile('Glass.wav');
     await hasRoom();
+    expect(await app.text(OUTSIDE_LIST)).toContain("1 other sound file can't be opened");
     await useIt('the piano');
     await hasRoom();
     await app.pressOnScreen('More');
