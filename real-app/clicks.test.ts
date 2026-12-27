@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readNotes } from '../ui/src/click-report';
 import { type App, createApp } from './app';
@@ -20,15 +21,15 @@ const press = (names: readonly string[]) =>
   }, Promise.resolve());
 
 it('writes click notes to one file, only while they are on, until they are thrown away', async () => {
-  await press(['Shape', 'Settings', 'Click notes']);
+  await press(['Effects', 'Settings', 'Click notes']);
   expect(existsSync(file())).toBe(false);
-  await press(['Write click notes: off', 'Main', 'Shape']);
+  await press(['Write click notes: off', 'Main', 'Effects']);
   await app.press('▼');
   await app.press('Play');
   await expect.poll(() => notes().map(({ name }) => name)).toContain('Play');
   const seen = notes().map(({ page, name, by, did }) => [page, name, by, did].join(' / '));
-  expect(seen).toContain('Click notes / Main / touch / true');
-  expect(seen).toContain('Main / Shape / touch / true');
+  expect(seen[0]).toBe('Click notes / Main / touch / true');
+  expect(seen).toContain('Main / Effects / touch / true');
   expect(seen).toContain('Main / Play / touch / true');
   expect(notes().filter(({ by }) => by === 'arrows')).toHaveLength(1);
 
@@ -37,6 +38,8 @@ it('writes click notes to one file, only while they are on, until they are throw
   await expect.poll(() => notes().at(-1)?.name).toBe('Click notes');
   await press(['Throw the notes away', 'Yes, throw away']);
   await expect.poll(() => existsSync(file())).toBe(false);
-  await press(['Main', 'Shape']);
+  await press(['Main', 'Effects']);
+  // Longer than it takes until notes are written.
+  await setTimeout(3_000);
   expect(existsSync(file())).toBe(false);
 });
