@@ -21,6 +21,7 @@
     path={['Build', whereText(tape.song), 'Layers']}
     next="100 is as loud as it was made"
   >
+    <Button onclick={() => session.show('loops')}>Kept loops</Button>
     <Button onclick={() => session.show('steps')}>Notes</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>

@@ -19,6 +19,8 @@ const BAR = 2.4;
 /** Every part has four bars. */
 const PART = 4 * BAR;
 const ROWS = '.device [data-scrolls] [role=group] button';
+const KEEP = '.device .change button:first-child';
+const PUT = '.device .change button:nth-child(2)';
 const FILES = '.device [aria-label="Files of this song"] li';
 
 const record = async (note: number) => {
@@ -149,5 +151,30 @@ describe('a whole song with only Build and what it opens', () => {
   it('takes the last change back with Undo', async () => {
     await app.press('Undo');
     await expect.poll(async () => (await app.texts(PLACES))[2]).toContain('only here');
+  });
+
+  it('gives a loop to another song, with its sound and at another speed', async () => {
+    await openBuild();
+    await app.pressOnScreen('Verse, place 1');
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Kept loops');
+    await app.pressOnScreen(await app.text(KEEP));
+    await expect.poll(() => app.text(STATUS)).toContain('It is here in every song');
+    await app.press('New');
+    await app.set('Speed', '120');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Kept loops');
+    await expect.poll(() => app.text('.device')).toContain('It was made at speed 100');
+    await app.pressOnScreen(await app.text(PUT));
+    await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
+    const { file } = await saveSong(app);
+    // Four times four bars of two seconds, and the loop has one bar.
+    expect(file.seconds).toBeGreaterThan(32);
+    const strengths = Array.from({ length: 16 }, (_, bar) =>
+      Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
+    );
+    expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);
   });
 });

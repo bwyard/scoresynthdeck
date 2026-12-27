@@ -141,7 +141,7 @@ fn write_all(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::names;
+    use crate::files::{Saved, names};
     use deck_core::{
         Arrange, BAR, Change, Event, GROUPS, Layer, Note, SOUNDS, SoundGroup, Source, Speakers,
         Take, first_parts, name_of,
@@ -365,7 +365,7 @@ mod tests {
         save(place.path(), "song-7", &song, |_, _| true)?;
         assert_eq!(there(place.path()), ["song-7 layers", "song-7 layers 2"]);
         assert_eq!(there(&place.path().join("song-7 layers 2")).len(), 2);
-        assert_eq!(names(place.path()), [] as [String; 0]);
+        assert_eq!(names(place.path(), Saved::Song), [] as [String; 0]);
         // A file is where the folder has to be.
         let file = place.path().join("file");
         fs::write(&file, "")?;

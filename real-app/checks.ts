@@ -223,6 +223,10 @@ export const textThatDoesNotFit = async (app: App) => {
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
+  const inLoops = await lookBehind('Kept loops', async () =>
+    (await app.text('.device')).includes('Nothing is kept yet'),
+  );
+  await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
   const inOnlyHere = await lookBehind('Play it again later', async () =>
     (await app.text('.device')).includes('Only here'),
@@ -259,6 +263,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inNotes,
     ...inNewLayer,
     ...inLayers,
+    ...inLoops,
     ...inOnlyHere,
     ...inHere,
     ...inApart,

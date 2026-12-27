@@ -14,6 +14,7 @@ import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { Handle } from '../types/Handle';
 import type { Midi } from '../types/Midi';
+import type { KeptLoop } from '../types/KeptLoop';
 import type { Layer } from '../types/Layer';
 import type { Note } from '../types/Note';
 import type { NoteChange } from '../types/NoteChange';
@@ -370,6 +371,9 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
   let clip: readonly Note[] = [];
+  let loops: readonly KeptLoop[] = [
+    { name: 'loop-1766000000', title: 'Microphone', bars: 2, tempo: 80, hasVoice: true },
+  ];
   let gear: Gear = {
     speakers: [
       { id: 'speakers', name: 'Loudspeakers' },
@@ -518,6 +522,27 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       Promise.resolve({ folder: 'song-1766000000 layers', files: 2, leftOut: [] }),
     ),
     stopApart: vi.fn<Deck['stopApart']>(),
+    keepLoop: vi.fn<Deck['keepLoop']>((layer) => {
+      const one = layer === null ? undefined : song.layers[layer];
+      const kept = {
+        name: `loop-${String(1766000000 + loops.length)}`,
+        title: one ? layerName(one) : 'Beat',
+        bars: one ? (one.bars ?? song.bars) : 1,
+        tempo: song.tempo,
+        hasVoice: false,
+      };
+      loops = [kept, ...loops];
+      return Promise.resolve(kept);
+    }),
+    keptLoops: vi.fn(() => Promise.resolve(loops)),
+    putLoop: vi.fn<Deck['putLoop']>((name) => {
+      const sounds = loops.filter((kept) => kept.name === name).map(({ title }) => title);
+      return change({
+        ...song,
+        canUndo: true,
+        layers: [...song.layers, { ...NEW_LAYER, sounds }],
+      });
+    }),
     songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
     open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
     begin: vi.fn<Deck['begin']>(() => {

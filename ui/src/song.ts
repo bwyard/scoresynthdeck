@@ -54,9 +54,9 @@ export const stepInRound = (step: number | null, bars: number) =>
 /** The step of the bar that plays now. */
 export const stepInBar = (step: number | null) => stepInRound(step, 1);
 
-/** When a song was saved, from its name. */
+/** When a song or a loop was saved, from its name. */
 export const savedAt = (name: string) =>
-  new Date(Number(name.replace('song-', '')) * 1000).toLocaleString([], {
+  new Date(Number(name.replace(/^[a-z]+-/, '')) * 1000).toLocaleString([], {
     dateStyle: 'medium',
     timeStyle: 'medium',
   });

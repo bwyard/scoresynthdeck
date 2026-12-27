@@ -322,6 +322,24 @@ impl Recorder {
         }
     }
 
+    /// With a kept loop as one more layer, but not while it records.
+    pub fn with_kept(self, kept: Song) -> Self {
+        let next = Song::clone(&self.song).with_kept(kept);
+        let Some(next) = next.filter(|_| self.recording.is_none()) else {
+            return self;
+        };
+        Self {
+            song: self.next(next),
+            before: remembered(self.before, &self.song),
+            turned: None,
+            ..self
+        }
+    }
+
+    pub fn is_recording(&self) -> bool {
+        self.recording.is_some()
+    }
+
     /// This song with the tempo, the effects, the sliders and the way the keys are played of now.
     fn as_now(&self, song: &Song) -> Arc<Song> {
         Arc::new(Song {

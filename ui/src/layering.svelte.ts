@@ -201,3 +201,5 @@ export const createLayering = ({ tape, say }: Around) => {
     },
   };
 };
+
+export type Layering = ReturnType<typeof createLayering>;

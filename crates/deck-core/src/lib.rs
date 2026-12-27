@@ -11,6 +11,7 @@ mod easy;
 mod effects;
 mod fm;
 mod hands;
+mod kept;
 mod limiter;
 mod line;
 mod mix;

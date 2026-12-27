@@ -1,6 +1,6 @@
 use crate::apart::{self, SavedApart};
 use crate::audio::{self, Wires};
-use crate::files;
+use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
 use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::keeper::Keeper;
@@ -423,7 +423,7 @@ impl App {
             if self.look(|recorder| recorder.song().is_empty()) {
                 return Ok(None);
             }
-            let name = files::new_name(folder).map_err(|error| error.to_string())?;
+            let name = files::new_name(folder, Saved::Song).map_err(|error| error.to_string())?;
             kept.name = Some(name);
             kept.song = None;
         }
@@ -734,7 +734,7 @@ fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
@@ -743,7 +743,7 @@ mod tests {
     use std::time::Instant;
 
     /// An app without a sound card or keyboards.
-    fn quiet() -> App {
+    pub(crate) fn quiet() -> App {
         App {
             wires: Arc::new(Wires::new()),
             keeper: Arc::default(),
@@ -984,7 +984,7 @@ mod tests {
         later.keep_in(place.path());
         assert_eq!(files::open(place.path(), &name).unwrap().bars, 8);
         assert_eq!(later.save_in(place.path()).unwrap().0, name);
-        assert_eq!(files::names(place.path()), [name]);
+        assert_eq!(files::names(place.path(), Saved::Song), [name]);
     }
 
     #[test]
@@ -999,7 +999,7 @@ mod tests {
         with_bars(&app, 8);
         app.open_in(place.path(), &first).unwrap();
         assert_eq!(app.look(|recorder| recorder.song().bars), 4);
-        let songs = files::names(place.path());
+        let songs = files::names(place.path(), Saved::Song);
         let bars = songs
             .iter()
             .map(|name| files::open(place.path(), name).unwrap().bars);
@@ -1012,13 +1012,16 @@ mod tests {
         let app = quiet();
         assert_eq!(app.begin_in(place.path()).unwrap(), None);
         assert!(app.save_in(place.path()).is_err());
-        assert_eq!(files::names(place.path()), Vec::<String>::new());
+        assert_eq!(
+            files::names(place.path(), Saved::Song),
+            Vec::<String>::new()
+        );
         with_beat(&app);
         let (name, song) = app.save_in(place.path()).unwrap();
         app.begin_in(place.path()).unwrap();
         app.keep_in(place.path());
         assert_eq!(files::open(place.path(), &name).unwrap(), song);
-        assert_eq!(files::names(place.path()), [name]);
+        assert_eq!(files::names(place.path(), Saved::Song), [name]);
     }
 
     #[test]
@@ -1041,7 +1044,7 @@ mod tests {
         app.keep_in(&folder);
         let text = std::fs::read_to_string(folder.join("song-1.json")).unwrap();
         assert_eq!(text, "{ half");
-        assert_eq!(files::names(&folder).len(), 2);
+        assert_eq!(files::names(&folder, Saved::Song).len(), 2);
     }
 
     /// An open microphone that hears this from now on, for one round.

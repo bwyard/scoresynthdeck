@@ -13,6 +13,7 @@
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckLayers from './DeckLayers.svelte';
+  import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
@@ -53,6 +54,7 @@
     theremin: DeckTheremin,
     steps: DeckSteps,
     layers: DeckLayers,
+    loops: DeckLoops,
     apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
@@ -68,7 +70,7 @@
   );
 
   /** The notes and the layers of a part are one step further than Build. */
-  const isInBuild = $derived(session.side === 'steps' || session.side === 'layers');
+  const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
   const top = $derived.by(() => {
     if (session.side === 'apart') return 'songs';
     return isInBuild ? 'build' : session.side;

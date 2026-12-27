@@ -46,13 +46,37 @@ pub fn folder() -> Result<PathBuf> {
 }
 
 /// What stands in the file next to the song.
-#[derive(Deserialize, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 struct Head {
     #[serde(default)]
     format: u32,
     /// The saved song that the one being made belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     saved_as: Option<String>,
+    /// What a kept loop is called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+}
+
+/// What a file is of, which is how its name begins.
+#[derive(Clone, Copy)]
+pub enum Saved {
+    Song,
+    Loop,
+}
+
+impl Saved {
+    fn start(self) -> &'static str {
+        match self {
+            Self::Song => "song-",
+            Self::Loop => "loop-",
+        }
+    }
+
+    fn has(self, name: &str) -> bool {
+        name.starts_with(self.start())
+            && Path::new(name).file_name().is_some_and(|file| file == name)
+    }
 }
 
 #[derive(Serialize)]
@@ -67,17 +91,13 @@ struct Page<'a> {
 /// and right differ.
 const MOST_MINUTES: f64 = 30.0;
 
-/// A name that no song has yet. It is the time in seconds, or the next one that is free.
-pub fn new_name(folder: &Path) -> Result<String> {
+/// A name that nothing has yet. It is the time in seconds, or the next one that is free.
+pub fn new_name(folder: &Path, kind: Saved) -> Result<String> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     (now..u64::MAX)
-        .map(|seconds| format!("song-{seconds}"))
+        .map(|seconds| format!("{}{seconds}", kind.start()))
         .find(|name| !notes_file(folder, name).exists())
         .ok_or_else(|| "no name is free".into())
-}
-
-fn is_song(name: &str) -> bool {
-    name.starts_with("song-") && Path::new(name).file_name().is_some_and(|file| file == name)
 }
 
 fn notes_file(folder: &Path, name: &str) -> PathBuf {
@@ -102,12 +122,12 @@ fn format_of(song: &Song) -> u32 {
 }
 
 /// Puts the notes beside the old ones first, so that a power cut or a full disk never leaves half a song.
-fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
+fn write_notes(folder: &Path, name: &str, song: &Song, head: Head) -> Result<()> {
     let new = folder.join(format!("{name}.new"));
     let mut file = File::create(&new)?;
     let head = Head {
         format: format_of(song),
-        saved_as: saved_as.map(str::to_owned),
+        ..head
     };
     file.write_all(serde_json::to_string(&Page { head, song })?.as_bytes())?;
     file.sync_all()?;
@@ -164,32 +184,49 @@ fn take_sounds(folder: &Path, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
         .collect()
 }
 
-fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
+/// A song without what the microphone heard, which is in other files.
+fn read_notes(folder: &Path, name: &str) -> Result<(Head, Song)> {
     let text = std::fs::read_to_string(notes_file(folder, name))?;
-    let Head { format, saved_as } = serde_json::from_str(&text)?;
-    if format > FORMAT {
+    let head: Head = serde_json::from_str(&text)?;
+    if head.format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());
     }
     let song: Song = serde_json::from_str(&text)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
+    Ok((head, song))
+}
+
+fn with_sounds(folder: &Path, song: Song) -> Song {
     let sounds = take_sounds(folder, &song);
-    let song = song.with_all_layers(|layer| Layer {
+    song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| Take {
             sound: sounds.get(&take.id).cloned().unwrap_or_default(),
             ..take
         }),
         ..layer
-    });
-    Ok((song, saved_as.filter(|name| is_song(name))))
+    })
+}
+
+fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
+    let (head, song) = read_notes(folder, name)?;
+    let saved_as = head.saved_as.filter(|name| Saved::Song.has(name));
+    Ok((with_sounds(folder, song), saved_as))
+}
+
+fn belonging_to(saved_as: Option<&str>) -> Head {
+    Head {
+        saved_as: saved_as.map(str::to_owned),
+        ..Head::default()
+    }
 }
 
 /// Keeps the song that is being made, for the next start, and also where it is saved.
 pub fn keep(folder: &Path, song: &Song, saved_as: Option<&str>) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     write_takes(folder, song)?;
-    write_notes(folder, CURRENT, song, saved_as)?;
+    write_notes(folder, CURRENT, song, belonging_to(saved_as))?;
     saved_as.map_or(Ok(()), |name| save(folder, name, song))
 }
 
@@ -209,7 +246,41 @@ pub fn kept(folder: &Path) -> Result<(Song, Option<String>)> {
 pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     write_takes(folder, song)?;
-    write_notes(folder, name, song, None)
+    write_notes(folder, name, song, Head::default())
+}
+
+/// Puts a loop in the list of kept ones, and gives the name of its file.
+pub fn save_loop(folder: &Path, title: String, song: &Song) -> Result<String> {
+    std::fs::create_dir_all(folder)?;
+    let name = new_name(folder, Saved::Loop)?;
+    write_takes(folder, song)?;
+    let head = Head {
+        title: Some(title),
+        ..Head::default()
+    };
+    write_notes(folder, &name, song, head)?;
+    Ok(name)
+}
+
+/// What a kept loop is called, and the loop without what the microphone heard.
+pub fn look_at_loop(folder: &Path, name: &str) -> Result<(String, Song)> {
+    let (head, song) = read_notes(folder, name)?;
+    Ok((head.title.unwrap_or_default(), song))
+}
+
+pub fn open_loop(folder: &Path, name: &str) -> Result<Song> {
+    if !names(folder, Saved::Loop).iter().any(|known| known == name) {
+        return Err("that loop is not there any more".into());
+    }
+    let song = with_sounds(folder, look_at_loop(folder, name)?.1);
+    let is_gone = |take: &Take| take.sound.is_empty();
+    if song
+        .all_layers()
+        .any(|layer| layer.take.as_ref().is_some_and(is_gone))
+    {
+        return Err("its recording is gone".into());
+    }
+    Ok(song)
 }
 
 /// Whether its sound file would not get too long.
@@ -245,15 +316,15 @@ pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
     Ok(std::fs::rename(new, folder.join(format!("{name}.wav")))?)
 }
 
-/// The names of the saved songs, newest first.
-pub fn names(folder: &Path) -> Vec<String> {
+/// The names of all saved ones, newest first.
+pub fn names(folder: &Path, kind: Saved) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .filter_map(|file| {
             let name = file.ok()?.file_name().into_string().ok()?;
             let name = name.strip_suffix(".json")?;
-            is_song(name).then(|| name.to_owned())
+            kind.has(name).then(|| name.to_owned())
         })
         .collect();
     names.sort_unstable_by(|a, b| b.cmp(a));
@@ -262,7 +333,7 @@ pub fn names(folder: &Path) -> Vec<String> {
 
 pub fn open(folder: &Path, name: &str) -> Result<Song> {
     // Only names from the list, so that no other file can be asked for.
-    if !names(folder).iter().any(|known| known == name) {
+    if !names(folder, Saved::Song).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
     Ok(read(folder, name)?.0)
@@ -291,7 +362,7 @@ mod tests {
         let folder = place.path().join("not made yet");
         save(&folder, "song-1", &Song::default())?;
         save(&folder, "song-2", &beat())?;
-        assert_eq!(names(&folder), ["song-2", "song-1"]);
+        assert_eq!(names(&folder, Saved::Song), ["song-2", "song-1"]);
         assert_eq!(open(&folder, "song-2")?, beat());
         Ok(())
     }
@@ -380,7 +451,7 @@ mod tests {
         keep(&folder, &Song::default(), None)?;
         keep(&folder, &beat(), None)?;
         assert_eq!(kept(&folder)?.0, beat());
-        assert_eq!(names(&folder), Vec::<String>::new());
+        assert_eq!(names(&folder, Saved::Song), Vec::<String>::new());
         assert!(!folder.join("current.new").exists());
         Ok(())
     }
@@ -414,7 +485,7 @@ mod tests {
         assert_eq!(heard(&open(place.path(), "song-1")?), [0.25, -0.5]);
         keep(place.path(), &sung(), None)?;
         assert_eq!(heard(&kept(place.path())?.0), [0.25, -0.5]);
-        assert_eq!(names(place.path()), ["song-1"]);
+        assert_eq!(names(place.path(), Saved::Song), ["song-1"]);
         Ok(())
     }
 
@@ -713,7 +784,7 @@ mod tests {
         std::fs::create_dir(folder.join("microphone-5.new"))?;
         assert!(save(folder, "song-1", &sung()).is_err());
         assert!(keep(folder, &sung(), None).is_err());
-        assert_eq!(names(folder), Vec::<String>::new());
+        assert_eq!(names(folder, Saved::Song), Vec::<String>::new());
         assert!(kept(folder).is_err());
         Ok(())
     }
@@ -752,7 +823,7 @@ mod tests {
     #[test]
     fn a_missing_folder_has_no_songs() {
         assert_eq!(
-            names(Path::new("there is no such folder")),
+            names(Path::new("there is no such folder"), Saved::Song),
             Vec::<String>::new()
         );
     }
@@ -948,7 +1019,7 @@ mod tests {
     fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
         let place = tempfile::tempdir()?;
         for name in ["../song-1", "song-/../../x", "settings"] {
-            write_notes(place.path(), CURRENT, &beat(), Some(name))?;
+            write_notes(place.path(), CURRENT, &beat(), belonging_to(Some(name)))?;
             assert_eq!(kept(place.path())?.1, None, "{name}");
         }
         Ok(())
@@ -958,9 +1029,9 @@ mod tests {
     fn two_songs_in_the_same_second_get_different_names() -> Result<()> {
         let place = tempfile::tempdir()?;
         for _ in 0..3 {
-            save(place.path(), &new_name(place.path())?, &beat())?;
+            save(place.path(), &new_name(place.path(), Saved::Song)?, &beat())?;
         }
-        assert_eq!(names(place.path()).len(), 3);
+        assert_eq!(names(place.path(), Saved::Song).len(), 3);
         Ok(())
     }
 

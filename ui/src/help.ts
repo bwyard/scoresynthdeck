@@ -284,6 +284,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press Layers on [Build] and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
+      'Open another song or begin a new one. Go to Kept loops again, pick the loop and press Put. It is one more layer of the open part, with its own sounds.',
+      'It follows the speed of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
+      'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
+      'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
+      'You can change it there. The kept one and your other songs stay as they were.',
+    ],
+  },
+  {
     title: 'Fade between two groups',
     steps: [
       'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
@@ -496,6 +507,14 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
       'All of them begin together and are equally long, so another music program can go on with them.',
+    ],
+  },
+  {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press [Build], then Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
+      'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds.',
+      'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
     ],
   },
   {
