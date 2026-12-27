@@ -112,8 +112,7 @@ export const createShow = ({ deck, tape, say, take, wear, onend }: Around) => {
     },
     /** How it is, for the list of settings. */
     get text() {
-      if (show.at !== null)
-        return `Song ${String(show.at + 1)} of ${String(show.songs.length)}`;
+      if (show.at !== null) return `Song ${String(show.at + 1)} of ${String(show.songs.length)}`;
       return show.songs.length > 0 ? countText(show.songs.length) : 'One after the other';
     },
     look: () =>
