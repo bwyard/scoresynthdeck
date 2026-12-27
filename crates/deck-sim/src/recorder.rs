@@ -2066,7 +2066,7 @@ mod tests {
         assert!((points[0].1 - 1.0).abs() < 0.01 && (last.1 - 0.4).abs() < 0.01);
         let undone = recorder.undone();
         assert_eq!(undone.song().layers.len(), 1);
-        assert!(moves(&undone).is_empty());
+        assert_eq!(moves(&undone).len(), 0);
     }
 
     #[test]
@@ -2141,7 +2141,7 @@ mod tests {
         assert_ne!(moves(&first), second);
         assert_eq!(moves(&first)[0].1.last().map(|it| it.0), Some(180));
         let none = first.undone();
-        assert!(moves(&none).is_empty());
+        assert_eq!(moves(&none).len(), 0);
         assert_eq!(none.song().layers.len(), 1);
         // And a note after that goes into a layer of its own.
         let next = played(none, &[(4_000, on(62)), (4_100, off(62))]);
@@ -2197,10 +2197,10 @@ mod tests {
             to: 0.9,
             bars: 2,
         };
-        assert!(moves(&with_a_note().edited(slow)).is_empty());
+        assert_eq!(moves(&with_a_note().edited(slow)).len(), 0);
         let made = with_a_note().finished(None).edited(slow);
         assert_eq!(moves(&made), [(1, vec![(0, 0.2), (BAR * 2, 0.9)])]);
-        assert!(moves(&made.undone()).is_empty());
+        assert_eq!(moves(&made.undone()).len(), 0);
     }
 
     fn dials() -> impl Strategy<Value = SweepDial> {
@@ -2249,6 +2249,20 @@ mod tests {
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
             (0_usize..4, proptest::option::of(any::<u8>()))
                 .prop_map(|(layer, bars)| Change::Round { layer, bars }),
+        ]
+    }
+
+    fn arranging() -> impl Strategy<Value = Arrange> {
+        prop_oneof![
+            Just(Arrange::Copy),
+            Just(Arrange::Times { place: 0, times: 3 }),
+            (0_usize..4).prop_map(|section| Arrange::Open { section }),
+            (0_usize..4).prop_map(|place| Arrange::Remove { place }),
+            (0_usize..4).prop_map(|place| Arrange::Here { place }),
+            (0_usize..4).prop_map(|section| Arrange::Again { section }),
+            Just(Arrange::Everywhere),
+            Just(Arrange::AsElsewhere),
+            (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
         ]
     }
 
@@ -2305,17 +2319,7 @@ mod tests {
                 let source = Source::Layer { layer };
                 Act::Edit(to(source, SoundGroup::One, Speakers::Left))
             }),
-            prop_oneof![
-                Just(Arrange::Copy),
-                (0_usize..4).prop_map(|section| Arrange::Open { section }),
-                (0_usize..4).prop_map(|place| Arrange::Remove { place }),
-                (0_usize..4).prop_map(|place| Arrange::Here { place }),
-                (0_usize..4).prop_map(|section| Arrange::Again { section }),
-                Just(Arrange::Everywhere),
-                Just(Arrange::AsElsewhere),
-                (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
-            ]
-            .prop_map(|how| Act::Edit(Change::Arrange { how })),
+            arranging().prop_map(|how| Act::Edit(Change::Arrange { how })),
             Just(Act::Undo),
             Just(Act::Start),
             at.clone().prop_map(Act::Finish),
@@ -2340,9 +2344,6 @@ mod tests {
                 prop_oneof![any::<f32>(), 0.0_f32..1.0]
             )
                 .prop_map(|(at, part, dial, value)| Act::Play(at, turned(part, dial, value))),
-            Just(Act::Edit(Change::Arrange {
-                how: Arrange::Times { place: 0, times: 3 }
-            })),
             (at.clone(), any::<f32>(), -0.5_f32..1.5)
                 .prop_map(|(at, pitch, volume)| Act::Play(at, Event::Theremin { pitch, volume })),
             (at.clone(), at.clone()).prop_map(|(from, to)| Act::Edit(Change::Erase { from, to })),
