@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
 import {
   buttonsOnOthers,
+  countNotes,
   findCap,
   findSpot,
   keepNews,
@@ -144,6 +145,7 @@ export const createApp = (options: Options) => {
         writeSync(line, Uint8Array.from(message)),
       /** Lets the window hang, and is over when it goes on. */
       hang: (milliseconds: number) => browser.run(beBusy, milliseconds),
+      countNotes: () => browser.run(countNotes),
       letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),

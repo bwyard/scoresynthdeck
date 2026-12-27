@@ -9,6 +9,7 @@ use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
+use crate::recorder::Recorder;
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Span, Track};
@@ -244,19 +245,13 @@ pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
 
 #[tauri::command]
 pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
-    if on {
-        app.check_lock()?;
-        // A part that waits would take the recording into another one.
-        app.go_on_at(None)?;
+    if !on {
+        return Ok(app.finish());
     }
-    let now = app.wires.position();
-    Ok(app.step(Order::Song, |recorder| {
-        if on {
-            recorder.started()
-        } else {
-            app.with_ahead(recorder.finished(now))
-        }
-    }))
+    app.check_lock()?;
+    // A part that waits would take the recording into another one.
+    app.go_on_at(None)?;
+    Ok(app.step(Order::Song, Recorder::started))
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.
