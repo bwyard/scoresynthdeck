@@ -7,6 +7,7 @@
 | The window, with a pretend deck | `ui/src/App.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
+| Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
