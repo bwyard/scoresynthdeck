@@ -10,9 +10,47 @@ use crate::jobs::{Handle, Midi};
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
-use tauri::State;
+use tauri::{Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
+
+/// Lets the window ask this app for everything below.
+pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
+    builder.manage(app).invoke_handler(tauri::generate_handler![
+        everything,
+        keyboards,
+        midi,
+        learn,
+        forget,
+        reverse,
+        gear,
+        use_speaker,
+        use_microphone,
+        try_microphone,
+        play,
+        keys_play,
+        knobs_turn,
+        edit,
+        hear,
+        copy,
+        paste,
+        draw,
+        undo,
+        run,
+        run_from,
+        play_only,
+        stop,
+        click,
+        volume,
+        record,
+        pause,
+        microphone,
+        save,
+        songs,
+        open,
+        begin
+    ])
+}
 
 fn in_words(problem: impl ToString) -> String {
     problem.to_string()

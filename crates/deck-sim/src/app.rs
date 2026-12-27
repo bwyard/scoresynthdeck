@@ -237,7 +237,7 @@ impl App {
         self.gear_changed.store(true, Ordering::Relaxed);
     }
 
-    fn reach(&self) -> Reach {
+    pub fn reach(&self) -> Reach {
         Reach {
             wires: Arc::clone(&self.wires),
             jobs: Arc::clone(&self.jobs),
@@ -777,6 +777,13 @@ impl App {
             trouble: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
+        }
+    }
+
+    pub fn quiet_in(folder: &Path) -> Self {
+        Self {
+            folder: Some(folder.into()),
+            ..Self::quiet()
         }
     }
 

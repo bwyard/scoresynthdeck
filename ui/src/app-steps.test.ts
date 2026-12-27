@@ -292,6 +292,12 @@ describe('the list of steps', () => {
       kind: 'note',
       how: { kind: 'add', layer: 0, at: 0, length: 240, part: 3, note: 35 },
     });
+    // The note goes first, and then the layer.
+    await session.commands.undo();
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
+    });
+    expect(screen.getByRole('combobox')).toHaveDisplayValue('1 Empty');
     await session.commands.undo();
     await waitFor(() => {
       expect(screen.getByRole('combobox')).toHaveDisplayValue('Beat of pad 3, Kick B1');

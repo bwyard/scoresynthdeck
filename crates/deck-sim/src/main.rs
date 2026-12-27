@@ -9,6 +9,8 @@
 mod app;
 mod audio;
 mod commands;
+#[cfg(test)]
+mod contract;
 mod disk;
 mod files;
 mod gear;
@@ -21,6 +23,8 @@ mod pen;
 #[cfg(test)]
 mod pretend_disk;
 mod recorder;
+#[cfg(test)]
+mod rubbish;
 mod second_core;
 mod shown;
 #[cfg(test)]
@@ -49,42 +53,7 @@ fn main() -> tauri::Result<()> {
     let deck = App::start();
     deck.remember();
     let closing = deck.clone();
-    tauri::Builder::default()
-        .manage(deck.clone())
-        .invoke_handler(tauri::generate_handler![
-            commands::everything,
-            commands::keyboards,
-            commands::midi,
-            commands::learn,
-            commands::forget,
-            commands::reverse,
-            commands::gear,
-            commands::use_speaker,
-            commands::use_microphone,
-            commands::try_microphone,
-            commands::play,
-            commands::keys_play,
-            commands::knobs_turn,
-            commands::edit,
-            commands::hear,
-            commands::copy,
-            commands::paste,
-            commands::draw,
-            commands::undo,
-            commands::run,
-            commands::run_from,
-            commands::play_only,
-            commands::stop,
-            commands::click,
-            commands::volume,
-            commands::record,
-            commands::pause,
-            commands::microphone,
-            commands::save,
-            commands::songs,
-            commands::open,
-            commands::begin
-        ])
+    commands::given_to(tauri::Builder::default(), deck.clone())
         .setup(move |app| {
             if is_device()
                 && let Some(window) = app.get_webview_window("main")
