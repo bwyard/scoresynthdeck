@@ -6,15 +6,16 @@ import cases from './test/contract-cases.json';
 import { createFakeDeck } from './test/fake-deck';
 
 /**
- * The same cases go to the real deck, in `crates/deck-sim/src/contract.rs`. That writes its answers into
+ * The same cases go to the real deck, in `crates/deck-sim/src/contract.rs`. Its answers are kept in
  * `contract-answers.json`, and here the pretend one has to give the same.
  */
 type Asked = readonly [command: string, details: object];
 const isAsked = (value: unknown): value is Asked =>
   Array.isArray(value) && value.length === 2 && typeof value[0] === 'string';
-const same = cases.same.map(({ name, does }) => ({ name, does: does.filter(isAsked) }));
+const askedIn = (all: readonly unknown[]) => all.filter(isAsked);
+const same = cases.same.map(({ name, does }) => ({ name, does: askedIn(does) }));
 const wanted = new Map<string, readonly unknown[]>(Object.entries(answers));
-const everythingAsked = [...same.flatMap(({ does }) => does), ...cases.understood.filter(isAsked)];
+const everythingAsked = [...same.flatMap(({ does }) => does), ...askedIn(cases.understood)];
 
 /** What the window calls for every command, with the details in the same order. */
 const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([

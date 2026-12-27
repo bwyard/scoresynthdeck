@@ -1,6 +1,9 @@
 //! What the window can ask, sent the way a window sends it, to the real commands with the real deck behind them.
-//! The answers go into a file, and the pretend deck of the window tests has to give the same ones. So it can't
-//! become different from the real one without a test that fails.
+//! The answers are kept in a file, and the pretend deck of the window tests has to give the same ones. So it
+//! can't become different from the real one without a test that fails.
+//!
+//! When the deck has to answer differently from now on: `CONTRACT_ANSWERS=write cargo test --release -p deck-sim
+//! contract`, and look at what changed. Without that the file stays as it is.
 
 use crate::app::{App, Window, locked};
 use crate::commands;
@@ -187,13 +190,20 @@ fn the_real_deck_gives_the_answers_that_the_pretend_one_is_held_to() {
     let all: Vec<_> = cases().same.iter().map(of).collect();
     let text = format!("{{\n{}\n}}\n", all.join(",\n"));
     let answers = file("contract-answers.json");
-    let before = std::fs::read_to_string(&answers).unwrap_or_default();
-    if before.replace("\r\n", "\n") != text {
-        std::fs::write(&answers, text).unwrap();
-        panic!(
-            "the deck answers differently. The new answers are in {answers:?}: look at what changed"
-        );
+    if std::env::var_os("CONTRACT_ANSWERS").is_some_and(|how| how == "write") {
+        std::fs::write(&answers, &text).unwrap();
     }
+    let kept = std::fs::read_to_string(&answers).unwrap();
+    let kept: Vec<_> = kept.lines().collect();
+    let now: Vec<_> = text.lines().collect();
+    let first = (0..kept.len().max(now.len())).find(|at| kept.get(*at) != now.get(*at));
+    assert!(
+        first.is_none(),
+        "the deck answers differently in line {}\n kept: {:?}\n  now: {:?}",
+        first.unwrap_or_default() + 1,
+        first.and_then(|at| kept.get(at)),
+        first.and_then(|at| now.get(at)),
+    );
 }
 
 #[test]

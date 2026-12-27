@@ -143,7 +143,7 @@
 ],
 "playing answers nothing": [
 {"answer":null,"told":[]},
-{"answer":null,"problem":"invalid args `start` for command `run_from`: command run_from missing required key start","told":[]},
+{"answer":null,"told":[]},
 {"answer":null,"told":[]},
 {"answer":null,"told":[]},
 {"answer":null,"told":[]},
