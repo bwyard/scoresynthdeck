@@ -403,12 +403,15 @@ const isSameHandle = (a: Handle, b: Handle | null) =>
 /** What the knobs do for a sample. */
 const SAMPLER = {
   name: 'Sample',
-  about: 'About samples',
-  dials: ['Start', 'End', 'Comes back to', 'Fades out'].map((name) => ({
-    name,
-    ends: ['', ''] as [string, string],
-    choices: [],
-  })),
+  about: 'A recording, or a piece of one.',
+  dials: (
+    [
+      ['Start', 'At its beginning', 'At its end'],
+      ['End', 'At its beginning', 'At its end'],
+      ['Comes back to', 'Start', 'End'],
+      ['Fades out', 'Quickly', 'Slowly'],
+    ] as const
+  ).map(([name, ...ends]) => ({ name, ends: [...ends] as [string, string], choices: [] })),
 };
 
 /**
@@ -575,7 +578,7 @@ export const createFakeDeck = (
       song = last
         ? withSettingsOf({ ...last, canUndo: before.length > 0 }, song)
         : { ...song, canUndo: false };
-      return Promise.resolve(song);
+      return Promise.resolve({ parts: [...partsNow()], song });
     }),
     record: vi.fn(() => Promise.resolve(song)),
     pause: vi.fn<Deck['pause']>(() => Promise.resolve(song)),

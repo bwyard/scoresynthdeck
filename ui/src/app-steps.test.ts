@@ -218,7 +218,7 @@ describe('the list of steps', () => {
     const { song } = session.tape;
     await user.click(line('Take away'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
-    deck.undo.mockResolvedValueOnce(song);
+    deck.undo.mockResolvedValueOnce({ parts: [], song });
     await session.commands.undo();
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);

@@ -135,7 +135,7 @@ export const deck = {
   /** Adds a line for the theremin, as it was drawn. */
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
   /** The sounds can go back too. The deck says so by itself. */
-  undo: () => invoke<Dressed>('undo').then(({ song }) => song),
+  undo: () => invoke<Dressed>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
   /** While it is on, what is played is heard but not recorded. */
   pause: (on: boolean) => invoke<Song>('pause', { on }),

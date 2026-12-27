@@ -115,6 +115,11 @@ fn sound(song: &Song) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, 1)
 }
 
+/// Without a word about which moment differs, because there are hundreds of thousands.
+fn is_same(one: &[f32], other: &[f32]) -> bool {
+    one == other
+}
+
 fn loudest(sound: &[f32]) -> f32 {
     sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
@@ -124,10 +129,10 @@ fn a_song_with_everything_in_it_sounds_the_same_when_it_is_opened_again() {
     let (folder, app) = made(App::quiet());
     let song = song_of(&app);
     let before = sound(&song);
-    for gone in 0..NAMES.len() {
+    for (gone, name) in NAMES.iter().enumerate() {
         let mut less = song.clone();
         less.layers.remove(gone);
-        assert!(sound(&less) != before, "{} is not heard", NAMES[gone]);
+        assert!(sound(&less) != before, "{name} is not heard");
     }
     let without = |step| {
         song.clone().changed(Change::Step {
@@ -151,12 +156,12 @@ fn a_song_with_everything_in_it_sounds_the_same_when_it_is_opened_again() {
     let later = App::quiet();
     later.open_in(folder.path(), &name).unwrap();
     assert_eq!((later.trouble(), song_of(&later)), (None, song.clone()));
-    assert!(sound(&song_of(&later)) == before);
+    assert!(is_same(&sound(&song_of(&later)), &before));
     // And once more, from what the later one wrote down.
     later.keep_in(folder.path());
     let last = App::quiet();
     last.bring_back(folder.path());
-    assert!(sound(&song_of(&last)) == before);
+    assert!(is_same(&sound(&song_of(&last)), &before));
 }
 
 #[test]
@@ -178,6 +183,7 @@ fn the_speaker_goes_away_in_the_middle_of_it_and_the_song_plays_the_same_afterwa
     // The first speaker heard how the song was made, so the second one is where it is compared from.
     play();
     let away_and_back = || {
+        told(&app);
         plugs.pull_out(&app);
         plugs.are(&[USUAL]);
         app.look_for_sound();
@@ -189,11 +195,12 @@ fn the_speaker_goes_away_in_the_middle_of_it_and_the_song_plays_the_same_afterwa
     };
     let first = away_and_back();
     assert!(loudest(&first) > 0.05);
-    assert!(away_and_back() == first);
+    assert!(is_same(&away_and_back(), &first));
     assert_eq!(song_of(&app), song);
 }
 
-/// The files of the layers begin together, so in another program they are the song again.
+/// The files of the layers begin together, so in another program they are the song again. The last thing that every
+/// sound goes through makes loud moments a little rounder, the whole song more than each layer. That is taken off here.
 #[test]
 fn the_files_of_the_layers_are_together_the_whole_song_with_its_sample() {
     let (folder, app) = made(App::quiet());
@@ -223,12 +230,15 @@ fn the_files_of_the_layers_are_together_the_whole_song_with_its_sample() {
         .iter()
         .enumerate()
         .map(|(at, x)| {
-            let all: f32 = files.iter().map(|file| file.get(at).unwrap_or(&0.0)).sum();
-            (x - all).abs()
+            let all: f32 = files
+                .iter()
+                .map(|file| file.get(at).map_or(0.0, |x| x.atanh()))
+                .sum();
+            (x.atanh() - all).abs()
         })
         .fold(0.0, f32::max);
-    assert!(loudest(&whole) < 0.7, "so loud that the limiter works");
-    assert!(most < 2e-3, "{most}");
+    assert!((0.1..0.9).contains(&loudest(&whole)));
+    assert!(most < 5e-4, "{most}");
 }
 
 #[test]
@@ -286,7 +296,7 @@ fn a_synth_and_a_sample_go_into_another_song_as_kept_loops() {
     let (name, _) = other.save_in(folder.path()).unwrap();
     let later = App::quiet();
     later.open_in(folder.path(), &name).unwrap();
-    assert!(sound(&song_of(&later)) == sound(&now));
+    assert!(is_same(&sound(&song_of(&later)), &sound(&now)));
 
     // Without the file of the sample it says so, and the song stays as it is.
     std::fs::remove_dir_all(folder.path().join(samples::FOLDER)).unwrap();
@@ -303,7 +313,7 @@ fn a_synth_and_a_sample_go_into_another_song_as_kept_loops() {
         problem.to_string().starts_with("Drip is missing"),
         "{problem}"
     );
-    assert!(sound(&song_of(&later)) == sound(&now));
+    assert!(is_same(&sound(&song_of(&later)), &sound(&now)));
 }
 
 #[test]
@@ -343,7 +353,7 @@ fn a_loop_with_a_sample_is_kept_heard_put_in_another_song_and_thrown_away() {
     hear(&other);
     assert!(hear(&other) < 1e-3, "the loop goes on");
     other.undo(&Nobody);
-    assert!(song_of(&other).samples.is_empty());
+    assert_eq!(song_of(&other).samples.len(), 0);
 
     other.put_loop_in(folder.path(), name).unwrap();
     let second = song_of(&other);
@@ -353,7 +363,7 @@ fn a_loop_with_a_sample_is_kept_heard_put_in_another_song_and_thrown_away() {
     assert!(loudest(&sounds[1]) > 0.05);
 
     other.throw_loop_in(folder.path(), name).unwrap();
-    assert!(loops::list(folder.path()).is_empty());
+    assert_eq!(loops::list(folder.path()).len(), 0);
     assert!(other.hear_loop_in(folder.path(), name).is_err());
     assert!(other.put_loop_in(folder.path(), name).is_err());
     // The sample is in no loop any more, and stays for both songs.
@@ -422,7 +432,7 @@ fn the_largest_samples_are_opened_cut_played_and_opened_again_in_time() {
     timed("find its hits", 20.0, &mut || {
         hits = app.chop(id, (0.0, 1.0), 0.5);
     });
-    assert!(hits.len() > 100, "{}", hits.len());
+    assert!(hits.len() == deck_core::MOST_PIECES, "{}", hits.len());
     timed("draw it", 2.0, &mut || {
         assert_eq!(app.outline(id, (0.0, 1.0), 1_000).len(), 1_000);
     });
@@ -436,9 +446,9 @@ fn the_largest_samples_are_opened_cut_played_and_opened_again_in_time() {
         velocity: 0.8,
     };
     let mut speakers = app.speakers((RATE, 2), deck_core::Alone::default());
-    [1, 2]
-        .into_iter()
-        .for_each(|part| app.wires.order(hit(part)));
+    for part in [1, 2] {
+        app.wires.order(hit(part));
+    }
     let mut second = vec![0.0; RATE as usize * 2];
     timed("play a second of both", 0.5, &mut || {
         speakers.fill(&mut second, &app.wires, (Instant::now(), Duration::ZERO));
@@ -452,7 +462,7 @@ fn the_largest_samples_are_opened_cut_played_and_opened_again_in_time() {
     let (name, _) = app.save_in(folder.path()).unwrap();
     let later = App::quiet();
     timed("open the song", 40.0, &mut || {
-        later.open_in(folder.path(), &name).unwrap()
+        later.open_in(folder.path(), &name).unwrap();
     });
     assert_eq!((later.trouble(), song_of(&later)), (None, song_of(&app)));
 }

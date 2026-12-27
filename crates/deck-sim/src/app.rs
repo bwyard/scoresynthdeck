@@ -690,6 +690,7 @@ impl App {
 
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> ShownSong {
+        self.end_trying();
         let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
         if is_new && let Change::Note { how } = change {
             self.hear(how);
