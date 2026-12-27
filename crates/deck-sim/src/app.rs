@@ -23,8 +23,8 @@ use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread::{sleep, spawn};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::{Thread, park_timeout, sleep, spawn};
 use std::time::{Duration, Instant, SystemTime};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
@@ -132,6 +132,8 @@ pub struct App {
     keeper: Arc<Mutex<Keeper>>,
     keyboards: Arc<Mutex<Vec<String>>>,
     kept: Arc<Mutex<Kept>>,
+    /// Writes the song down every now and then.
+    saver: Arc<OnceLock<Thread>>,
     listening: Arc<Mutex<Option<Listening>>>,
     /// A microphone that is only tried, to see how loud it is.
     trying: Arc<Mutex<Option<Microphone>>>,
@@ -183,6 +185,7 @@ impl App {
             keeper: Arc::default(),
             keyboards,
             kept: Arc::default(),
+            saver: Arc::default(),
             listening: Arc::default(),
             trying: Arc::default(),
             sampling: Arc::default(),
@@ -505,13 +508,29 @@ impl App {
         };
         self.bring_back(&*folder);
         let app = self.clone();
-        spawn(move || {
+        let saver = spawn(move || {
             loop {
-                sleep(KEEP_EVERY);
+                park_timeout(KEEP_EVERY);
                 app.keep_in(&*folder);
                 app.keep_gear_in(&*folder);
             }
         });
+        self.saver.get_or_init(|| saver.thread().clone());
+    }
+
+    /// Has the song written down now, and not only when it is time again. Nobody waits for it.
+    fn keep_soon(&self) {
+        self.saver.get().into_iter().for_each(Thread::unpark);
+    }
+
+    /// Ends the recording. Nobody can play it a second time in the same way, so it is written down at once.
+    pub fn finish(&self) -> ShownSong {
+        let now = self.wires.position();
+        let song = self.step(Order::Song, |recorder| {
+            self.with_ahead(recorder.finished(now))
+        });
+        self.keep_soon();
+        song
     }
 
     /// Writes the song, the volume and the jobs down before the app closes.
@@ -899,6 +918,7 @@ impl App {
         match self.listen(&mut listening) {
             Some(Caught::Sound(take)) => {
                 let song = self.step(Order::Song, |recorder| recorder.with_take(take));
+                self.keep_soon();
                 window.tell("song", song);
                 window.tell("microphone", true);
             }
@@ -1029,6 +1049,7 @@ impl App {
             keeper: Arc::default(),
             keyboards: Arc::default(),
             kept: Arc::default(),
+            saver: Arc::default(),
             listening: Arc::default(),
             trying: Arc::default(),
             sampling: Arc::default(),
@@ -1070,6 +1091,7 @@ impl App {
     pub fn while_locked<T>(&self, then: impl FnOnce() -> T) -> T {
         let Self {
             wires: _,
+            saver: _,
             keeper,
             keyboards,
             kept,
@@ -1469,6 +1491,108 @@ pub(crate) mod tests {
                 told(app, [])
             })
             .collect()
+    }
+
+    fn record_note(app: &App) {
+        let note = Event::NoteOn {
+            part: 0,
+            note: 60,
+            velocity: 0.8,
+        };
+        let end = Event::NoteOff { part: 0, note: 60 };
+        app.step(Order::Song, Recorder::started);
+        app.step(Order::Song, |recorder| {
+            recorder.heard(Some(0), note).heard(Some(40), end)
+        });
+    }
+
+    fn wait_until_written(place: &Path, song: &Song) {
+        let begin = Instant::now();
+        while files::kept(place).map_or(true, |(kept, _)| kept != *song) {
+            assert!(begin.elapsed() < 3 * KEEP_EVERY, "it is never written");
+            sleep(Duration::from_millis(5));
+        }
+    }
+
+    impl App {
+        /// What is in the file after the song was written down.
+        fn keep_and_look(&self, place: &Path) -> Song {
+            self.keep_in(place);
+            files::kept(place).unwrap().0
+        }
+    }
+
+    /// How long it takes until the song is written down that this makes. The first time that it is written by
+    /// itself is after `KEEP_EVERY`.
+    fn written_after(make: impl FnOnce(&App)) -> Duration {
+        let place = tempfile::tempdir().unwrap();
+        let app = App::quiet_in(place.path());
+        let begin = Instant::now();
+        app.remember();
+        make(&app);
+        let song = app.look(Recorder::to_save);
+        assert!(!song.is_empty());
+        wait_until_written(place.path(), &song);
+        begin.elapsed()
+    }
+
+    #[test]
+    fn what_was_recorded_is_written_down_as_soon_as_it_ends() {
+        let time = written_after(|app| {
+            record_note(app);
+            app.finish();
+        });
+        assert!(time < KEEP_EVERY, "it took {time:?}");
+    }
+
+    /// A slow disk holds the writing up for as long as it takes.
+    #[test]
+    fn a_recording_ends_without_waiting_for_the_disk() {
+        let place = tempfile::tempdir().unwrap();
+        let app = App::quiet_in(place.path());
+        app.remember();
+        record_note(&app);
+        let writing = locked(&app.kept);
+        let (done, is_done) = channel();
+        let ending = app.clone();
+        spawn(move || {
+            ending.finish();
+            done.send(()).unwrap();
+        });
+        let ended = is_done.recv_timeout(Duration::from_secs(10));
+        assert!(ended.is_ok(), "it waits for the disk");
+        // The one that writes comes to it now, and has to wait. After that it writes all of it.
+        sleep(Duration::from_millis(50));
+        assert!(files::kept(place.path()).is_err());
+        drop(writing);
+        wait_until_written(place.path(), &app.look(Recorder::to_save));
+    }
+
+    #[test]
+    fn what_was_recorded_while_somebody_plays_live_is_not_written_down() {
+        let place = tempfile::tempdir().unwrap();
+        let app = App::quiet_in(place.path());
+        app.step(Order::Song, |recorder| {
+            recorder.edited(Change::Step {
+                part: 1,
+                step: 0,
+                note: Some(33),
+            })
+        });
+        app.begin_live_in(place.path()).unwrap();
+        let before = app.keep_and_look(place.path());
+        record_note(&app);
+        app.finish();
+        assert_ne!(app.look(Recorder::to_save).layers, []);
+        assert_eq!(app.keep_and_look(place.path()), before);
+    }
+
+    #[test]
+    fn a_round_from_the_microphone_is_written_down_as_soon_as_it_ends() {
+        let time = written_after(|app| {
+            heard_by(app, 0.5);
+        });
+        assert!(time < KEEP_EVERY, "it took {time:?}");
     }
 
     #[test]

@@ -101,10 +101,16 @@ describe('easier playing', () => {
 type Written = { readonly at: number; readonly velocity: number };
 type SongFile = { readonly layers: readonly { readonly notes: readonly Written[] }[] };
 
-/** The notes of the song that is being made. The app writes it down by itself every two seconds. */
+/** The notes of the song that is being made. The app writes it down while it is recorded too. */
 const written = ({ songs }: Pick<typeof app, 'songs'>) => {
   const song = readFileSync(join(songs, 'current.json'), 'utf8');
   return (JSON.parse(song) as SongFile).layers.flatMap((layer) => layer.notes);
+};
+/** The same, once all that the app itself has is written down. Before that it can be half of a recording. */
+const allWritten = async () => {
+  const count = await app.countNotes();
+  await expect.poll(() => written(app)).toHaveLength(count);
+  return written(app);
 };
 
 describe('hold to repeat', () => {
@@ -146,8 +152,7 @@ describe('hold to repeat', () => {
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
-    await expect.poll(() => written(app)).not.toEqual([]);
-    const notes = written(app);
+    const notes = await allWritten();
     // The first hit is where the hand was. Six a beat, at speed 100, make about ten in a second.
     const others = notes.slice(1);
     expect(others.length).toBeGreaterThan(5);
@@ -188,8 +193,8 @@ describe('pull into time', () => {
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
-    await expect.poll(() => written(app).length).toBeGreaterThan(1);
-    const notes = written(app);
+    const notes = await allWritten();
+    expect(notes.length).toBeGreaterThan(1);
     expect(notes.map(({ at }) => at % 480)).toEqual(notes.map(() => 0));
     await app.press('Undo');
     await expect.poll(() => written(app)).toEqual([]);
