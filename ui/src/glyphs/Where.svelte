@@ -50,6 +50,10 @@
   .above {
     display: block;
   }
+  .above p {
+    line-height: 1.1;
+    white-space: normal;
+  }
   h2 {
     flex: 0 1 auto;
     overflow: hidden;
