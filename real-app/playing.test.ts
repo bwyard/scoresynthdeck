@@ -104,13 +104,19 @@ describe('the volume of everything', () => {
     return app.ear.most();
   };
 
+  /** The volume glides, so a note right after it would still be heard. */
+  const setVolume = async (value: string) => {
+    await app.set('Volume', value);
+    await pause(200);
+  };
+
   it('makes it softer, and silent at the end', async () => {
     const full = await loudnessOfNote();
-    await app.set('Volume', '30');
+    await setVolume('30');
     const soft = await loudnessOfNote();
     expect(soft).toBeGreaterThan(0.002);
     expect(soft).toBeLessThan(full / 2);
-    await app.set('Volume', '0');
+    await setVolume('0');
     expect(await loudnessOfNote()).toBeLessThan(0.0005);
   });
 
@@ -118,7 +124,7 @@ describe('the volume of everything', () => {
     await app.press('New');
     await expect.poll(() => app.text(STATUS)).toContain('A new song');
     expect(await loudnessOfNote()).toBeLessThan(0.0005);
-    await app.set('Volume', '100');
+    await setVolume('100');
     await hear(app, () => app.press('Note 60', 'window', 300));
   });
 });
