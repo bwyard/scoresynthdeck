@@ -6,7 +6,7 @@ use crate::mic::{self, Catch, Microphone};
 use crate::midi;
 use crate::recorder::Recorder;
 use crate::shown::ShownSong;
-use deck_core::{BEAT, Change, Event, Heard, Order, Song, Take};
+use deck_core::{BEAT, Change, Event, Heard, NoteChange, Order, Song, Take};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -357,6 +357,27 @@ impl App {
         self.shown_song()
     }
 
+    /// Changes the song. One note that was added or changed is heard once.
+    pub fn edit(&self, change: Change) -> ShownSong {
+        let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
+        if is_new && let Change::Note { how } = change {
+            self.hear(how);
+        }
+        self.shown_song()
+    }
+
+    /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
+    pub fn hear(&self, how: NoteChange) {
+        let heard = self.look(|recorder| {
+            let song = recorder.to_save();
+            let note = song.changed_note(how)?;
+            Some((note, song.output_of_note(how)))
+        });
+        if let Some((note, output)) = heard {
+            self.wires.order(Order::Hear(note, output));
+        }
+    }
+
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
         if self.change(Order::Song, |recorder| recorder.heard(at, event)) {
             window.tell("song", self.shown_song());
@@ -603,6 +624,45 @@ mod tests {
         });
         assert_eq!(shown, app.shown_song());
         assert!(matches!(app.wires.orders.pop(), Some(Order::Song(song)) if song.bars == 4));
+    }
+
+    #[test]
+    fn a_note_is_heard_when_it_is_added_or_changed_and_not_while_recording() {
+        let app = quiet();
+        let edit = |note| {
+            let (part, step) = (1, 0);
+            let how = NoteChange::Step { part, step, note };
+            app.edit(Change::Note { how });
+            std::iter::from_fn(|| app.wires.orders.pop())
+                .filter_map(|order| match order {
+                    Order::Hear(note, _) => Some(note.note),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(edit(33), [33]);
+        assert_eq!(edit(34), [34]);
+        assert_eq!(edit(34), [] as [u8; 0]);
+        app.step(Order::Song, Recorder::started);
+        assert_eq!(edit(35), [] as [u8; 0]);
+    }
+
+    #[test]
+    fn a_note_that_is_only_heard_stays_as_it_is() {
+        let app = quiet();
+        let (part, step) = (1, 15);
+        let how = |note| NoteChange::Step { part, step, note };
+        let shown = app.edit(Change::Note { how: how(33) });
+        std::iter::from_fn(|| app.wires.orders.pop()).for_each(drop);
+        app.hear(how(90));
+        assert!(matches!(app.wires.orders.pop(), Some(Order::Hear(note, _)) if note.note == 33));
+        app.hear(NoteChange::Step {
+            part,
+            step: 16,
+            note: 33,
+        });
+        assert!(app.wires.orders.pop().is_none());
+        assert_eq!(app.shown_song(), shown);
     }
 
     #[test]

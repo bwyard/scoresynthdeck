@@ -256,7 +256,8 @@ mod tests {
     use super::*;
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
-        Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers, Strum,
+        NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers,
+        Strum,
     };
 
     fn beat() -> Song {
@@ -415,6 +416,55 @@ mod tests {
         let opened = open(place.path(), "song-1")?;
         assert_eq!(opened, song);
         assert_eq!(heard(&opened), [0.25, -0.5, 0.25, -0.5]);
+        Ok(())
+    }
+
+    #[test]
+    fn an_empty_layer_is_saved_as_any_other_and_makes_a_sound_file() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let song = beat().changed(Change::NewLayer);
+        keep(place.path(), &song, Some("song-1"))?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        assert_eq!(kept(place.path())?.0, song);
+        save_sound(place.path(), "song-1", song)?;
+        assert!(place.path().join("song-1.wav").exists());
+        // This is all that a layer had in the first version, which can still read it.
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        let saved: serde_json::Value = serde_json::from_str(&text)?;
+        assert_eq!(
+            saved["layers"],
+            serde_json::json!([{ "muted": false, "notes": [] }])
+        );
+        assert_ne!(saved["format"], 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_layer_beside_the_first_group_is_saved_with_its_group_and_its_notes() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let add = NoteChange::Add {
+            layer: 0,
+            at: 240,
+            part: 0,
+            note: 64,
+        };
+        let song = [
+            Change::Output {
+                source: Source::Keys,
+                output: LEFT,
+            },
+            Change::NewLayer,
+            Change::Note { how: add },
+        ]
+        .into_iter()
+        .fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, song);
+        assert_eq!(opened.layers[0].output, LEFT);
+        assert_eq!(opened.layers[0].notes.len(), 1);
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        assert!(text.contains("\"format\":3"));
         Ok(())
     }
 

@@ -11,6 +11,8 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
+import type { Layer } from '../types/Layer';
+import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Song } from '../types/Song';
@@ -53,6 +55,42 @@ const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   movement: STILL,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
+
+/** The same for one note. */
+const withNote = (song: Song, how: NoteChange): Song => {
+  if (how.kind === 'step')
+    return {
+      ...song,
+      steps: song.steps.map((steps, part) =>
+        part === how.part ? steps.with(how.step, how.note) : steps,
+      ),
+    };
+  if (how.kind === 'moveStep')
+    return {
+      ...song,
+      steps: song.steps.map((steps, part) =>
+        part === how.part
+          ? steps.with(how.to, steps[how.from] ?? null).with(how.from, null)
+          : steps,
+      ),
+    };
+  const layers = song.layers.map((layer, at) => {
+    if (at !== how.layer) return layer;
+    if (how.kind === 'remove')
+      return { ...layer, notes: layer.notes.filter((_, index) => index !== how.index) };
+    if (how.kind === 'add') {
+      const added = { at: how.at, length: 240, note: how.note, loudness: 0.8, sound: 'Organ' };
+      const sounds = [...new Set([...layer.sounds, added.sound])];
+      return { ...layer, sounds, notes: [...layer.notes, added] };
+    }
+    const { kind: _kind, layer: _layer, index: changed, ...rest } = how;
+    return {
+      ...layer,
+      notes: layer.notes.map((note, index) => (index === changed ? { ...note, ...rest } : note)),
+    };
+  });
+  return { ...song, layers };
+};
 
 /** A part that is played nowhere any more goes away. One part that is played once has no order. */
 const without = (song: Song, order: readonly Place[], place: number): Song => {
@@ -117,6 +155,29 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
 
+/** It goes where the piano keys go, as in the engine. */
+const newLayer = ({ mix }: Song): Layer => ({
+  muted: false,
+  sounds: [],
+  notes: [],
+  lines: [],
+  output: mix.keys,
+});
+
+/** The sliders are not in undo. */
+const withSetting = (song: Song, change: Change): Song => {
+  switch (change.kind) {
+    case 'mix': {
+      const levels = { ...song.mix.levels, [change.dial]: change.value };
+      return { ...song, mix: { ...song.mix, levels } };
+    }
+    case 'effect':
+      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
+    default:
+      return { ...song, canUndo: true, ...change };
+  }
+};
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Change): Song => {
   const next = { ...song, canUndo: true };
@@ -128,6 +189,10 @@ const changed = (song: Song, change: Change): Song => {
           part === change.part ? steps.with(change.step, change.note) : steps,
         ),
       };
+    case 'note':
+      return withNote(next, change.how);
+    case 'newLayer':
+      return { ...next, layers: [...song.layers, newLayer(song)] };
     case 'mute':
       return {
         ...next,
@@ -145,14 +210,8 @@ const changed = (song: Song, change: Change): Song => {
       return { ...next, steps: emptySteps(), layers: [] };
     case 'output':
       return sent(next, change);
-    case 'mix': {
-      const levels = { ...song.mix.levels, [change.dial]: change.value };
-      return { ...song, mix: { ...song.mix, levels } };
-    }
-    case 'effect':
-      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
-      return { ...next, ...change };
+      return withSetting(song, change);
   }
 };
 
@@ -192,9 +251,14 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
 
   return {
     tell,
+    /** Goes on with this song. */
+    start: (next: Song) => {
+      song = next;
+      tell('song', song);
+    },
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      const layer = { muted: false, sounds: ['Organ'], lines: [], output: NO_MIX.keys };
+      const layer = { muted: false, sounds: ['Organ'], notes: [], lines: [], output: NO_MIX.keys };
       song = { ...song, layers: [...song.layers, layer] };
       tell('song', song);
     },
@@ -212,13 +276,20 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     click: vi.fn<Deck['click']>(),
     volume: vi.fn<Deck['volume']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
+    hear: vi.fn<Deck['hear']>(),
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({
         ...song,
         canUndo: true,
         layers: [
           ...song.layers,
-          { muted: false, sounds: ['Theremin'], lines: [[...stroke]], output: song.mix.theremin },
+          {
+            muted: false,
+            sounds: ['Theremin'],
+            notes: [],
+            lines: [[...stroke]],
+            output: song.mix.theremin,
+          },
         ],
       }),
     ),

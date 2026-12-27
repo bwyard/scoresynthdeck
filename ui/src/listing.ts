@@ -1,0 +1,222 @@
+import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import { inRange, noteName } from './notes';
+import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
+import type { Layer } from './types/Layer';
+import type { Note } from './types/Note';
+
+/** What the list shows: one layer, or the beat of one sound. */
+export type Shown =
+  | { readonly kind: 'layer'; readonly layer: number }
+  | { readonly kind: 'beat'; readonly part: number };
+
+/** A note in the list. The steps of the beat have no loudness and no length of their own. */
+export type Listed = {
+  readonly note: number;
+  /** Which note of the layer it is. */
+  readonly index?: number;
+  /** When it begins, in ticks. */
+  readonly at?: number;
+  /** From 0 to 1. */
+  readonly loudness?: number;
+  /** In steps. */
+  readonly length?: number;
+  readonly sound?: string;
+  /** Set when it is between two steps. */
+  readonly late?: string;
+};
+export type Row = {
+  readonly step: number;
+  /** Which note of this step it is, when there are more. */
+  readonly nth: number;
+  readonly played?: Listed;
+};
+/** Where somebody is in the list. */
+export type Spot = Pick<Row, 'step' | 'nth'>;
+
+const NOTES = 128;
+const STEPS_IN_BEAT = 4;
+/** One click of a knob, for the loudness. */
+const LOUDER = 5;
+const SHORTEST = 0.5;
+
+/** A note stays under the step it comes after, so that the list is in the order of time. */
+export const lateText = (at: number) => {
+  const late = (at % STEP_TICKS) / STEP_TICKS;
+  if (late === 0) return undefined;
+  return late <= 0.5 ? 'a bit late' : 'near the next';
+};
+
+/** The moment of the nearest step. After the last one that is the first, because the loop goes round. */
+export const straight = (at: number, bars: number) =>
+  (Math.floor((at + STEP_TICKS / 2 - 1) / STEP_TICKS) * STEP_TICKS) % (bars * TICKS_IN_BAR);
+
+const listed = (note: Note, index: number, showsSound: boolean): Listed => {
+  const late = lateText(note.at);
+  return {
+    note: note.note,
+    index,
+    at: note.at,
+    loudness: note.loudness,
+    length: note.length / STEP_TICKS,
+    ...(showsSound ? { sound: note.sound } : {}),
+    ...(late ? { late } : {}),
+  };
+};
+
+const rowsFrom = (count: number, on: (step: number) => readonly Listed[]): readonly Row[] =>
+  Array.from({ length: count }, (_, step) => step).flatMap((step): readonly Row[] => {
+    const here = on(step);
+    return here.length > 0
+      ? here.map((played, nth) => ({ step, nth, played }))
+      : [{ step, nth: 0 }];
+  });
+
+/** A line for every note of a layer, and one for every step without any. */
+export const layerRows = ({ notes, sounds }: Layer, bars: number) => {
+  const inTime = notes
+    .map((note, index) => ({ note, index }))
+    .toSorted((one, other) => one.note.at - other.note.at);
+  return rowsFrom(bars * STEPS, (step) =>
+    inTime
+      .filter(({ note }) => Math.floor(note.at / STEP_TICKS) === step)
+      .map(({ note, index }) => listed(note, index, sounds.length > 1)),
+  );
+};
+
+export const beatRows = (steps: readonly (number | null)[]) =>
+  rowsFrom(STEPS, (step) => {
+    const note = steps[step] ?? null;
+    return note === null ? [] : [{ note }];
+  });
+
+export const lastStepOf = (rows: readonly Row[]) => rows.at(-1)?.step ?? 0;
+
+/** Which line somebody is at. When a note is gone, that is the one beside it. */
+export const rowAt = (rows: readonly Row[], { step, nth }: Spot) =>
+  Math.max(
+    rows.findLastIndex((row) => row.step < step || (row.step === step && row.nth <= nth)),
+    0,
+  );
+
+export const barOf = (step: number) => Math.floor(step / STEPS) + 1;
+export const isBeat = (step: number) => step % STEPS_IN_BEAT === 0;
+export const spotText = ({ step }: Pick<Row, 'step'>) =>
+  `Bar ${String(barOf(step))}, step ${String((step % STEPS) + 1)}`;
+
+/** The length in steps, with one number behind the point when it is not a whole one. */
+export const lengthText = (length: number) => String(Math.max(Math.round(length * 10) / 10, 0.1));
+export const loudnessText = (loudness: number) => String(Math.round(loudness * 100));
+
+/** Everything about a line, for who can't see it. */
+export const rowText = (row: Row) => {
+  const { played } = row;
+  if (!played) return `${spotText(row)}, empty`;
+  const { note, loudness, length, sound, late } = played;
+  return [
+    spotText(row),
+    noteName(note),
+    loudness === undefined ? undefined : `loudness ${loudnessText(loudness)}`,
+    length === undefined ? undefined : `length ${lengthText(length)}`,
+    sound,
+    late,
+  ]
+    .filter((text) => text !== undefined)
+    .join(', ');
+};
+
+/** Why a layer has no lines, if it has none. */
+export const closedText = ({ notes, sounds, lines }: Layer) => {
+  if (notes.length > 0 || sounds.length === 0) return undefined;
+  return lines.length > 0
+    ? 'This is a line of the theremin. You can change it in Theremin, with Draw.'
+    : 'This is what the microphone recorded. It has no notes to change.';
+};
+
+/** Whether it is a layer that can be heard, but that has nothing in it yet. */
+export const isWaiting = ({ muted, notes, sounds, lines }: Layer) =>
+  !muted && [notes, sounds, lines].every((all) => all.length === 0);
+
+/** What is in a layer but not in the list. */
+export const hiddenText = ({ notes, lines }: Layer, bars: number) => {
+  const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;
+  if (after > 0) return `${String(after)} more after the end of the loop`;
+  if (lines.length > 0) return 'The theremin plays here too';
+  return 'OK adds a note, or takes it away';
+};
+
+/** What a knob can change about a note. */
+export type Turned = 'note' | 'loudness' | 'length';
+
+const lengthsUpTo = (steps: number) => [
+  SHORTEST,
+  ...Array.from({ length: steps }, (_, at) => at + 1),
+];
+/** The next length in the list, also from one that is between two of them. */
+const longer = (length: number, clicks: number, steps: number) => {
+  const all = lengthsUpTo(steps);
+  const at =
+    clicks > 0 ? all.findLastIndex((one) => one <= length) : all.findIndex((one) => one >= length);
+  const from = at < 0 && clicks < 0 ? all.length : at;
+  return all[inRange(from + clicks, 0, all.length - 1)] ?? length;
+};
+/** To the next round number, so that every loudness can be found again. */
+const louder = (loudness: number, clicks: number) => {
+  const now = (loudness * 100) / LOUDER;
+  const from = clicks > 0 ? Math.floor(now + 1e-3) : Math.ceil(now - 1e-3);
+  return inRange((from + clicks) * LOUDER, LOUDER, 100) / 100;
+};
+
+/** What a note becomes when a knob is turned by some clicks. Nothing when it has no such thing. */
+export const turnedBy = (played: Listed, what: Turned, clicks: number, steps: number) => {
+  const now = played[what];
+  if (now === undefined) return undefined;
+  if (what === 'note') return inRange(now + clicks, 0, NOTES - 1);
+  return what === 'loudness' ? louder(now, clicks) : longer(now, clicks, steps);
+};
+
+const noteNames = Array.from({ length: NOTES }, (_, note) => noteName(note));
+/** What the knobs after the first one do to a note, in their order. */
+export const TURNS: readonly Turned[] = ['note', 'loudness', 'length'];
+
+const lengthSlider = (knob: number, length: number, steps: number): Slider => {
+  const all = lengthsUpTo(steps);
+  const names = all.map(String);
+  const at = all.indexOf(length);
+  const text = lengthText(length);
+  // A note that was played has a length of its own, which goes in front of the list.
+  return at < 0
+    ? { ...listSlider({ name: 'Length', knob }, [text, ...names], 0), isElsewhere: true }
+    : listSlider({ name: 'Length', knob }, names, at);
+};
+
+/** The knobs for a note. `from` is the first of them. */
+export const noteSliders = (
+  { note, loudness, length }: Listed,
+  from: number,
+  steps: number,
+): readonly Slider[] => [
+  listSlider({ name: 'Note', knob: from }, noteNames, note),
+  ...(loudness === undefined
+    ? []
+    : [
+        {
+          ...sliderOf(
+            { name: 'Loudness', ends: ['Soft', 'Loud'], choices: [] },
+            from + 1,
+            loudness,
+          ),
+          text: loudnessText(loudness),
+        },
+      ]),
+  ...(length === undefined ? [] : [lengthSlider(from + 2, length, steps)]),
+];
+
+/** What a note becomes when a knob is turned to a place, from 0 to 1. */
+export const turnedTo = (played: Listed, what: Turned, value: number, steps: number) => {
+  if (what === 'loudness') return inRange(value, LOUDER / 100);
+  const slider = noteSliders(played, 0, steps)[TURNS.indexOf(what)];
+  if (!slider) return undefined;
+  const at = chosenAt(slider.choices, value);
+  if (what === 'note') return at;
+  return slider.isElsewhere ? lengthsUpTo(steps)[at - 1] : lengthsUpTo(steps)[at];
+};

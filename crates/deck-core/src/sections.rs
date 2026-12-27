@@ -94,7 +94,7 @@ pub(crate) struct Round<'a> {
     layers: &'a [Layer],
 }
 
-const STEP_VELOCITY: f32 = 0.8;
+pub(crate) const STEP_VELOCITY: f32 = 0.8;
 pub(crate) const STEP_LENGTH: i64 = STEP * 9 / 10;
 
 impl<'a> Round<'a> {
@@ -108,7 +108,7 @@ impl<'a> Round<'a> {
     }
 
     pub fn is_empty(self) -> bool {
-        self.layers.is_empty() && self.steps.iter().flatten().all(Option::is_none)
+        self.layers.iter().all(Layer::is_empty) && self.steps.iter().flatten().all(Option::is_none)
     }
 
     /// Where the hand is on the theremin, and where that sound goes. The last layer with a line at this

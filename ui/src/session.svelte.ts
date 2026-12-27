@@ -24,6 +24,7 @@ import type { Command } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
@@ -57,6 +58,7 @@ const FASTER = 5;
 export type Side =
   | 'pads'
   | 'beat'
+  | 'steps'
   | 'sounds'
   | 'songs'
   | 'build'
@@ -257,6 +259,15 @@ export const createSession = (deck: Deck, store: Store) => {
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
   const master = createMaster(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
+  const listing = createListing({
+    tape,
+    selected: () => selected,
+    parts: () => parts.length,
+    name: padName,
+    noteFor,
+    hear: deck.hear,
+    say,
+  });
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
   const arranging = createArranging({
@@ -266,7 +277,14 @@ export const createSession = (deck: Deck, store: Store) => {
       workingAt = next;
     },
   });
-  const choosers = { sounds: browsing, beat, easy, groups: mixing, build: arranging } as const;
+  const choosers = {
+    sounds: browsing,
+    beat,
+    easy,
+    groups: mixing,
+    build: arranging,
+    steps: listing,
+  } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
   const choosing = $derived(canChoose(side) ? choosers[side] : undefined);
@@ -489,6 +507,8 @@ export const createSession = (deck: Deck, store: Store) => {
     master,
     /** The two groups of sounds and their sliders. */
     mixing,
+    /** The list of steps, where every note can be changed. */
+    listing,
     get dials() {
       return dials;
     },

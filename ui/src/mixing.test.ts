@@ -83,6 +83,24 @@ describe('the page Groups', () => {
     expect(choice('Piano keys', 'Both')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('has a new layer that was made on Notes, where the piano keys go', async () => {
+    const { user, deck } = await openGroups();
+    await user.click(choice('Piano keys', 'Group 1'));
+    await user.click(button('Build'));
+    await user.click(button('Notes'));
+    await user.click(button('New layer'));
+    await user.click(button('Main'));
+    await user.click(button('Groups'));
+    expect(choice('Layer 2: Empty', 'Group 1')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(choice('Layer 2: Empty', 'Group 2'));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'output',
+      source: { kind: 'layer', layer: 1 },
+      output: { group: 'two', speakers: 'both' },
+    });
+    expect(choice('Layer 1: Organ', 'Group 2')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('gives the sliders to the first three knobs', async () => {
     const { session, deck, turn, names } = await openGroups();
     expect(names()).toEqual(['Fade', 'Group 1', 'Group 2', 'This sound']);

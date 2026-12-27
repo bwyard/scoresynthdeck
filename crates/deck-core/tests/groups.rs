@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, Event, KEYS, Layer, MixDial, Note, Order, Output, Point, Song,
-    SoundGroup, Source, Speakers, Synth, Take, first_parts, render, render_sides,
+    Alone, BAR, BLOCK, Change, Deck, Event, KEYS, Layer, MixDial, Note, NoteChange, Order, Output,
+    Point, Song, SoundGroup, Source, Speakers, Synth, Take, first_parts, render, render_sides,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -401,4 +401,102 @@ fn a_new_song_keeps_the_mix_and_a_drawn_line_goes_where_the_theremin_goes() {
     assert_eq!(drawn.layers[0].output, ONE);
     let nowhere = Source::Layer { layer: 7 };
     assert_eq!(sent(&drawn, nowhere, ONE), drawn);
+}
+
+const LEFT: Output = Output {
+    speakers: Speakers::Left,
+    ..ONE
+};
+
+fn changed(song: &Song, how: NoteChange) -> Song {
+    song.clone().changed(Change::Note { how })
+}
+
+fn add(layer: usize, part: u8) -> NoteChange {
+    NoteChange::Add {
+        layer,
+        at: 0,
+        part,
+        note: 60,
+    }
+}
+
+#[test]
+fn a_new_layer_goes_where_the_piano_keys_go() {
+    let first = Song::default().changed(Change::NewLayer);
+    assert_eq!(first.layers[0].output, TWO);
+    assert!(first.has_first_mix());
+    let moved = sent(&Song::default(), Source::Keys, LEFT).changed(Change::NewLayer);
+    assert_eq!(moved.layers[0].output, LEFT);
+    let again = sent(&moved, Source::Keys, TWO);
+    assert_eq!(again.layers[0].output, LEFT);
+}
+
+#[test]
+fn a_layer_stays_in_its_group_and_place_while_its_notes_change() {
+    let layer = Source::Layer { layer: 0 };
+    let song = sent(&with(long_note()), layer, LEFT);
+    let (layer, index) = (0, 0);
+    let song = [
+        NoteChange::Pitch {
+            layer,
+            index,
+            note: 50,
+        },
+        NoteChange::Move {
+            layer,
+            index,
+            at: BAR / 2,
+        },
+        add(layer, KEYS),
+        NoteChange::Remove { layer, index },
+    ]
+    .into_iter()
+    .fold(song, |song, how| {
+        let next = changed(&song, how);
+        assert_ne!(next.layers[0].notes, song.layers[0].notes, "{how:?}");
+        assert_eq!(next.layers[0].output, LEFT, "{how:?}");
+        next
+    });
+    let [left, right] = sides(&render_sides(&Arc::new(song.clone()), RATE, 1));
+    assert!(loudest(&left) > 0.02);
+    assert_eq!(loudest(&right), 0.0);
+    let faded = turned(&song, MixDial::Fade, 1.0);
+    assert_eq!(loudest(&render(&Arc::new(faded), RATE, 1)), 0.0);
+}
+
+#[test]
+fn a_note_that_is_tried_comes_from_where_it_is_in_the_song() {
+    let layer = Source::Layer { layer: 0 };
+    let song = sent(&with(long_note()), layer, LEFT);
+    let pitch = NoteChange::Pitch {
+        layer: 0,
+        index: 0,
+        note: 52,
+    };
+    let song = changed(&song, pitch);
+    let hear =
+        |song: &Song, how| Order::Hear(song.changed_note(how).unwrap(), song.output_of_note(how));
+    let mut deck = Played::new(&song);
+    let [left, right] = deck.next(0.3, [hear(&song, pitch)]);
+    assert!(loudest(&left) > 0.02);
+    assert_eq!(loudest(&right), 0.0);
+    // The keys go somewhere else than this layer, and another change of the song leaves that so.
+    let [left, right] = deck.next(0.3, [set(&turned(&song, MixDial::Two, 0.5))]);
+    assert!(loudest(&left) > 0.02);
+    assert_eq!(loudest(&right), 0.0);
+
+    let step = NoteChange::Step {
+        part: KICK,
+        step: 0,
+        note: 36,
+    };
+    let right_beat = Output {
+        speakers: Speakers::Right,
+        ..ONE
+    };
+    let song = changed(&sent(&Song::default(), Source::Beat, right_beat), step);
+    let [left, right] = Played::new(&song).next(0.3, [hear(&song, step)]);
+    assert_eq!(loudest(&left), 0.0);
+    assert!(loudest(&right) > 0.02);
 }

@@ -1,10 +1,10 @@
 use crate::easy::NOTES;
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
-use crate::mix::{Frame, Gain, Mix, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, Mix, Output, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
-use crate::song::Song;
+use crate::song::{Note, Song};
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
 use crate::theremin::Theremin;
 use prime_osc::{lfo_sine, osc_step};
@@ -18,6 +18,9 @@ const PIECE: usize = BLOCK * 20;
 /// More than a piece can bring, so that the list never has to grow while sound is worked out.
 const MOST_HEARD: usize = 256;
 
+/// A long note is not heard to its end when it is only tried.
+const LONGEST_HEARD_SECONDS: f32 = 2.0;
+
 /// What the player asks of the deck. Whoever sends a song keeps a copy until the deck has let go of
 /// it, so that none is ever freed while sound is worked out.
 #[derive(Clone, Debug)]
@@ -28,6 +31,9 @@ pub enum Order {
         part: u8,
         velocity: f32,
     },
+    /// Lets a note of the song be heard once, with its own sound and where it goes in the song. Nobody
+    /// played it by hand.
+    Hear(Note, Output),
     /// Which part the piano keys play from now on. Keys that are down stay with the part they began.
     KeysPlay(u8),
     /// The song was changed. It keeps playing.
@@ -341,6 +347,12 @@ impl<H: Helper> Deck<H> {
                         Event::NoteOff { part, note }
                     });
                 }
+            }
+            Order::Hear(note, output) => {
+                let (_, ticks) = player.ticks();
+                let longest = LONGEST_HEARD_SECONDS / self.block_seconds;
+                let blocks = (note.length as f64 / ticks).min(f64::from(longest));
+                self.live.hear(&note, output, blocks.max(1.0) as u32);
             }
             Order::KeysPlay(part) => self.keys.play(part),
             Order::Play(Event::NoteOn {

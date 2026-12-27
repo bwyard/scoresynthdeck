@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { layerName } from '../layers';
   import type { Layer } from '../types/Layer';
 
   type Props = { layers: readonly Layer[]; onmute: (layer: number, muted: boolean) => void };
@@ -17,7 +18,7 @@
       }}
     >
       {at + 1}
-      {layer.sounds.join(', ')}
+      {layerName(layer)}
     </button>
   {:else}
     <span>No layers yet. Press Record and play.</span>

@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, isInTune, PLACES, SAVED, STATUS } from './checks';
+import { hear, hearNothing, isInTune, PLACES, SAVED, STATUS, writesNotes } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -265,5 +265,12 @@ describe('a song of two parts', () => {
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await app.pressOnScreen('Build');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+  });
+});
+
+describe('the list of steps', () => {
+  it('adds, changes and plays a note, and Undo takes it back', async () => {
+    await app.press('New');
+    await writesNotes(app);
   });
 });

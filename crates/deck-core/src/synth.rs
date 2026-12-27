@@ -5,6 +5,7 @@ use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::score::{Instruments, Played, ScoreNote};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
+use crate::song::Note;
 use crate::sounds::{Engine, GAME_CHIP, ORGAN, RAIN, SOUNDS, Sound, organ_brightness};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
@@ -625,10 +626,11 @@ impl Synth {
         self.parts = parts;
     }
 
-    /// The mix for what is played by hand. What sounds already goes there too.
+    /// The mix for what is played by hand. What sounds already goes there too, but a note of the song that
+    /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
-        self.send(|press| Some(mix.played(press.part)));
+        self.send(|press| press.own.is_none().then(|| mix.played(press.part)));
     }
 
     /// Gives every note that sounds another place in the mix, unless it stays where it is.
@@ -674,6 +676,20 @@ impl Synth {
             | Event::Theremin { .. }
             | Event::Drawing { .. } => {}
         }
+    }
+
+    /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
+    pub(crate) fn hear(&mut self, note: &Note, output: Output, blocks: u32) {
+        self.release(|slot| slot.press.own.is_some());
+        self.start(Press {
+            part: note.part,
+            note: note.note,
+            velocity: note.velocity,
+            own: Some(note.voice),
+            output,
+            blocks: Some(blocks),
+            ..Press::default()
+        });
     }
 
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {

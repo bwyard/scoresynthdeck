@@ -5,6 +5,7 @@ import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
 import type { Gear } from './types/Gear';
+import type { NoteChange } from './types/NoteChange';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
@@ -79,6 +80,10 @@ export const deck = {
     send('volume', { value });
   },
   edit: (change: Change) => invoke<Song>('edit', { change }),
+  /** Lets the note that this change is about be heard once. It changes nothing. */
+  hear: (how: NoteChange) => {
+    send('hear', { how });
+  },
   /** Adds a line for the theremin, as it was drawn. */
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
   undo: () => invoke<Song>('undo'),

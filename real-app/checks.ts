@@ -42,6 +42,70 @@ export const isInTune = (app: App, place: number) => {
   );
 };
 
+const CHOSEN_NOTE = '.device [data-chosen] b';
+
+/**
+ * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
+ * and heard.
+ */
+export const writesNotes = async (app: App) => {
+  const shows = (wanted: readonly string[]) =>
+    until(
+      async () => (await app.texts(CHOSEN_NOTE)).join() === wanted.join(),
+      () => `the chosen line does not show "${wanted.join()}"`,
+    );
+  const hearNote = async (button: string, note: number) => {
+    await hearNothing(app);
+    await hear(app, () => app.pressOnScreen(button));
+    await until(
+      () => app.ear.notes(57, 71).join() === String(note),
+      () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
+    );
+  };
+  await app.pressOnScreen('Build');
+  await app.pressOnScreen('Notes');
+  await app.press('Note 60');
+  await shows([]);
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hearNote('Higher note', 61);
+  await shows(['C#4']);
+  await app.pressOnScreen('Next line');
+  await shows([]);
+  await hearNote('Line before', 61);
+  await app.press('Undo');
+  await shows(['C4']);
+  await app.press('Undo');
+  await shows([]);
+  await app.pressOnScreen('New layer');
+  await hearNothing(app);
+  await app.press('Play');
+  await app.press('Stop');
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hearNote('Later', 60);
+  await until(
+    async () => (await app.texts('.device [data-chosen] .number'))[0] === '2',
+    () => 'Later does not move the note to step 2',
+  );
+  await app.press('Undo');
+  await hearNothing(app);
+  await hear(app, () => app.press('Play'));
+  await app.press('Stop');
+  await app.press('Undo');
+  await shows([]);
+  await app.press('Undo');
+  await until(
+    async () => (await app.text('.device')).includes('goes round every bar'),
+    () => 'Undo does not take the new layer away',
+  );
+  await app.pressOnScreen('All parts');
+  await until(
+    async () => (await app.texts(PLACES)).length > 0,
+    () => 'All parts does not go back to Build',
+  );
+};
+
 /** The steps can only be counted on the page that shows them. */
 export const showsEmptyBeat = async (app: App) => {
   await app.pressOnScreen('Beat');
@@ -130,6 +194,13 @@ export const textThatDoesNotFit = async (app: App) => {
     'Copy this part and go on',
     async () => (await app.texts(PLACES)).length > 1,
   );
+  const inNotes = await lookBehind('Notes', async () =>
+    (await app.text('.device')).includes('goes round every bar'),
+  );
+  const inNewLayer = await lookBehind('New layer', async () =>
+    (await app.text('.device')).includes('then press Add'),
+  );
+  await app.pressOnScreen('All parts');
   await app.pressOnScreen('Take it out');
   await app.pressOnScreen('Main');
   return [
@@ -150,5 +221,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inNews,
     ...inEffects,
     ...inParts,
+    ...inNotes,
+    ...inNewLayer,
   ];
 };
