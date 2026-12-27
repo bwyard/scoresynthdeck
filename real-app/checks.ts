@@ -14,6 +14,7 @@ export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
 export const NAMES = `${SOUNDS}[aria-pressed] > span`;
 /** The buttons that open the rest of a group. */
 const FAMILIES = `${SOUNDS}[aria-expanded] .line > span`;
+const COUNTS = `${SOUNDS}[aria-expanded] .line > i`;
 export const SAVED = '.songs [data-scrolls] button';
 /** The parts of a song, in the order they play. */
 export const PLACES = '.device [aria-label*=", place "]';
@@ -156,6 +157,28 @@ export const showsEmptyBeat = async (app: App) => {
   );
 };
 
+type Family = { readonly button: string; readonly isOpen: boolean };
+/** The families of the group that is open. A sound can have the same name, but not the same number. */
+const familiesOf = async (app: App): Promise<readonly Family[]> => {
+  const counts = await app.texts(COUNTS);
+  return (await app.texts(FAMILIES)).map((text, at) => ({
+    button: `${text.slice(2)}, ${counts[at] ?? ''} more`,
+    isOpen: text.startsWith('▾'),
+  }));
+};
+
+/** Opens the family of a sound, unless the group shows it already. */
+export const showSound = async (app: App, sound: string) => {
+  const isShown = async () => (await app.texts(NAMES)).includes(sound);
+  await (
+    await familiesOf(app)
+  ).reduce(async (before, { button }) => {
+    await before;
+    if (!(await isShown())) await app.pressOnScreen(button);
+  }, Promise.resolve());
+  await until(isShown, () => `no family has ${sound}`);
+};
+
 /** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
 export const textThatDoesNotFit = async (app: App) => {
   const mistakesOn = async (name: string) =>
@@ -184,20 +207,20 @@ export const textThatDoesNotFit = async (app: App) => {
     await until(isOpen, () => `${name} does not open`);
     return mistakesOn(name);
   };
-  const openFamily = async (group: string, name: string) => {
-    await app.pressOnScreen(name);
+  const openFamily = async (group: string, { button, isOpen }: Family) => {
+    if (!isOpen) await app.pressOnScreen(button);
     await until(
-      async () => (await app.texts(FAMILIES)).includes(`▾ ${name}`),
-      () => `${name} does not open`,
+      async () => (await familiesOf(app)).some((one) => one.isOpen && one.button === button),
+      () => `${button} does not open`,
     );
-    return mistakesOn(`${group}, ${name}`);
+    return mistakesOn(`${group}, ${button}`);
   };
   const inFamilies = await groups.reduce<Promise<readonly string[]>>(async (before, group) => {
     const found = await before;
     await app.pressOnScreen(group);
-    const names = (await app.texts(FAMILIES)).map((text) => text.replace(/^[▸▾] /, ''));
-    return names.reduce<Promise<readonly string[]>>(
-      async (others, name) => [...(await others), ...(await openFamily(group, name))],
+    const families = await familiesOf(app);
+    return families.reduce<Promise<readonly string[]>>(
+      async (others, family) => [...(await others), ...(await openFamily(group, family))],
       Promise.resolve(found),
     );
   }, Promise.resolve([]));
