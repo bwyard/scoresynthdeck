@@ -244,32 +244,6 @@ describe('a whole song with only Build and what it opens', () => {
     expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);
   });
 
-  it('swings: in the sound file a second step comes later, and Undo brings it back', async () => {
-    await app.press('New');
-    await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
-    await app.pressOnScreen('Show one sound');
-    await app.pressOnScreen('Step 4');
-    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
-    // At speed 100 a step takes 0.15 seconds, so the fourth one begins at 0.45. The screen may still name the
-    // file from before, so it is saved until the new one is there.
-    const begins = async (at: number) => {
-      const isThere = async () => {
-        const { file } = await saveSong(app);
-        return file.most(0, at - 0.005) < 0.001 && file.most(at, at + 0.04) > 0.02;
-      };
-      await expect.poll(isThere, { timeout: 15_000, interval: 300 }).toBe(true);
-    };
-    await begins(0.45);
-    await app.setOnScreen('Swing', '100');
-    await expect.poll(() => app.text('.device')).toContain('Swing 100 %');
-    await begins(0.5);
-    await app.press('Undo');
-    await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
-    await begins(0.45);
-    await app.pressOnScreen('Show all sounds');
-  });
-
   it('says that a kept loop is damaged, and throws one away only after a question', async () => {
     writeFileSync(join(app.songs, 'loop-1000000000.json'), '{ half');
     const kept = () => readdirSync(app.songs).filter((name) => /^loop-.*json$/.test(name));
@@ -293,5 +267,32 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(kept).toHaveLength(0);
     const { file } = await saveSong(app);
     expect(file.most(0, 2)).toBeGreaterThan(0.02);
+  });
+
+  it('swings: in the sound file a second step comes later, and Undo brings it back', async () => {
+    await app.press('New');
+    await app.set('Speed', '100');
+    await app.press('Pad 1');
+    await app.pressOnScreen('Beat');
+    await app.pressOnScreen('Show one sound');
+    await app.pressOnScreen('Step 4');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+    // A step takes 0.15 seconds, so the fourth one begins at 0.45. The screen may still name the
+    // file from before, so it is saved until the new one is there.
+    const begins = async (at: number) => {
+      const isThere = async () => {
+        const { file } = await saveSong(app);
+        return file.most(0, at - 0.005) < 0.001 && file.most(at, at + 0.04) > 0.02;
+      };
+      await expect.poll(isThere, { timeout: 15_000, interval: 300 }).toBe(true);
+    };
+    await begins(0.45);
+    await app.setOnScreen('Swing', '100');
+    await expect.poll(() => app.text('.device')).toContain('Swing 100 %');
+    await begins(0.5);
+    await app.press('Undo');
+    await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
+    await begins(0.45);
+    await app.pressOnScreen('Show all sounds');
   });
 });
