@@ -6,7 +6,7 @@ How likely and how bad go from 1 to 3. The highest product comes first. "Not cov
 
 | What goes wrong | Likely | Bad | Covered by | Not covered |
 |---|---|---|---|---|
-| A song is lost or damaged | 2 | 3 | Files: `files.rs`, `app.rs` | Full disk, no permission, a file that another program holds, a power cut between two steps, and whether anybody is told |
+| A song is lost or damaged, or loses its samples | 2 | 3 | Files: `files.rs`, `app.rs`, `samples.rs` | Full disk, no permission, a file that another program holds, a power cut between two steps, and whether anybody is told |
 | A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; the end of every sound: `playing.rs` | A keyboard that is pulled out while a key is down |
 | The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`, the window tests | A speaker that is pulled out while it plays |
 | A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs` | Damaged settings that lose the volume, old keys that all sound when a speaker comes back |
@@ -53,6 +53,11 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
+| Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
+| Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
+| WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
+| Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
+| The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -67,6 +72,7 @@ screen. It listens to what is played:
 - whether a note that is changed follows the group of its layer and the volume
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
+- whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
 
 It makes a whole song from empty to sound file with only the page **Notes**, and listens to that file too. It saves
 and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
@@ -79,6 +85,7 @@ The Rust tests also write the types in `ui/src/types`. Change those in the Rust 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:
   see `firmware/panel/simulate`
-- `cargo run --release --example speed -p deck-core` measures how much time the sound takes
+- `cargo run --release --example speed -p deck-core` measures how much time the sound takes, for one note and for twelve
+- `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
 
-Not tested: a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.
+Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.

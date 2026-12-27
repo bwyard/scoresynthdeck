@@ -10,11 +10,11 @@ A sample is a recording that plays like any other sound: over the keys, on the p
    and the recordings the app made itself
 2. Touch a file to hear it. **Use it** puts it on the keys or the pad that is chosen, and in **My samples**
 3. **Change this sample** shows its waveform. Drag **Start** and **End**, choose **Plays once**, **While held**,
-   **Goes round** or **Goes round until hit again**, and say which key plays it as it was recorded
+   **Goes round** or **Round until hit again**, and say which key plays it as it was recorded
 
 **Samples on the pads**
 1. Hit a pad and pick a sample for it, as for any other sound. Its volume is the last knob, its note is its pitch
-2. **Pads** on the page of the sample: which pads this one stops, such as the open hat when the closed one is hit
+2. **Pads it stops**, on the page of the sample and in **Settings**, **Pads**: which pads this one ends, such as the open hat when the closed one is hit
 3. **Drum kits** keeps the 16 pads under a name, and brings them back. The kit you had is one **Undo** away
 
 **Chopping**
@@ -31,8 +31,13 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 - `samples/samples.json` has the names and settings of **My samples**. When it is gone or damaged, the list is made again
   from the files. The damaged one is kept beside it
 - Trying a file copies nothing
-- **Nothing is ever deleted.** **Take off the list** only hides a sample, and songs that use it go on. Its file stays,
-  and the page says how much room all of them take
+- **Nothing is ever deleted.** **Take off the list** only hides a sample, and songs that use it go on. Its file stays
+
+## Drum kits
+
+A kit is a small file in `kits`, with what each of the 16 pads plays: its sound or sample, note, volume, shape and
+which pads it stops. **First kit** is that of a new song and is always there. A kit that is replaced or taken off the
+list stays in the folder under another name.
 
 ## How a song finds them again
 
