@@ -56,14 +56,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev \
             webkit2gtk-driver xvfb pulseaudio pulseaudio-utils libasound2-plugins fonts-dejavu-core
-      - name: MIDI devices that only exist here
-        run: |
-          if sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe snd-seq &&
-            sudo modprobe snd-virmidi midi_devs=2 && sleep 1 && sudo chmod a+rw /dev/snd/*; then
-            echo "HAS_MIDI=1" >> "$GITHUB_ENV"
-          else
-            echo "::warning::This computer has no MIDI, so the tests with MIDI cables are left out"
-          fi
       - &rust
         run: rustup toolchain install
       - *pnpm
@@ -73,16 +65,11 @@ jobs:
       - *install
       - run: pnpm vite build ui
       - run: pnpm test:rust
-      - name: Share the beat through MIDI cables
-        if: env.HAS_MIDI
-        env:
-          VIRTUAL_MIDI: 1
-        run: cargo test --release --locked -p deck-sim virtual_cables -- --nocapture
       - name: The types in ui/src/types match the Rust code
         run: git diff --exit-code
       - run: cargo install tauri-driver --version 2.2.0 --locked
       - name: Build the app, and press its buttons
-        run: VIRTUAL_MIDI=$HAS_MIDI pnpm test:app
+        run: pnpm test:app
 
   # Only by hand. A test that sometimes fails shows here, and not in somebody's pull request.
   again:

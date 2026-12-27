@@ -116,7 +116,9 @@ only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.
 
-Two tests need MIDI devices that only exist in Linux: `virtual_cables.rs` and `real-app/midi.test.ts`. They only run with
+Two tests need MIDI devices that only exist in Linux: `virtual_cables.rs` and `real-app/midi.test.ts`. **The checks on GitHub
+leave them out**, because the Linux there has no MIDI (`snd-seq`). Run them on a computer with a normal Linux after a change
+in `crates/deck-sim/src/beat`. They only run with
 `VIRTUAL_MIDI=1`, after `sudo modprobe snd-seq`, `sudo modprobe snd-virmidi midi_devs=2` and
 `sudo chmod a+rw /dev/snd/*`. The app connects to every MIDI device it finds, so pull out your own ones first.
 With `--nocapture` the first one says how many milliseconds the ticks and the sound are apart.
