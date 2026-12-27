@@ -135,7 +135,8 @@ impl Recorder {
 
     pub fn edited(self, change: Change) -> Self {
         // What is recorded belongs to the part that is open, so that one stays open.
-        if matches!(change, Change::Arrange { .. }) && self.recording.is_some() {
+        let waits = matches!(change, Change::Arrange { .. } | Change::NewLayer);
+        if waits && self.recording.is_some() {
             return self;
         }
         if let Change::Note { how } = change {
@@ -146,7 +147,11 @@ impl Recorder {
             return self.redrawn(next);
         }
         let song = Arc::new(Song::clone(&self.song).changed(change));
-        let is_same = matches!(change, Change::Arrange { .. }) && song.is_arranged_as(&self.song);
+        let is_same = match change {
+            Change::Arrange { .. } => song.is_arranged_as(&self.song),
+            Change::NewLayer => song.layers == self.song.layers,
+            _ => false,
+        };
         if is_same {
             return self;
         }
@@ -662,6 +667,45 @@ mod tests {
     }
 
     #[test]
+    fn a_new_layer_and_its_first_note_are_undone_one_by_one() {
+        let first = Change::Note {
+            how: NoteChange::Add {
+                layer: 0,
+                at: 0,
+                part: 3,
+                note: 40,
+            },
+        };
+        let added = Recorder::default().edited(Change::NewLayer);
+        assert_eq!((added.song().layers.len(), added.can_undo()), (1, true));
+        let twice = added.clone().edited(Change::NewLayer);
+        assert!(Arc::ptr_eq(twice.song(), added.song()));
+        let played = added.edited(first);
+        assert_eq!(pitches(&played), [40]);
+        let second = played.edited(Change::NewLayer);
+        assert_eq!(second.song().layers.len(), 2);
+        let empty = second.undone().undone();
+        assert_eq!(pitches(&empty), [] as [u8; 0]);
+        let none = empty.undone();
+        assert!(none.song().layers.is_empty() && !none.can_undo());
+    }
+
+    #[test]
+    fn a_recording_goes_beside_an_empty_layer_and_adds_none_meanwhile() {
+        let started = Recorder::default().edited(Change::NewLayer).started();
+        assert_eq!(
+            started.clone().edited(Change::NewLayer).song().layers.len(),
+            1
+        );
+        let played = started
+            .heard(Some(0), on(60))
+            .heard(Some(10), off(60))
+            .finished(None);
+        let notes = played.song().layers.iter().map(|layer| layer.notes.len());
+        assert_eq!(notes.collect::<Vec<_>>(), [0, 1]);
+    }
+
+    #[test]
     fn a_note_of_another_part_is_another_turn() {
         let arrange = |how| Change::Arrange { how };
         let turned = two_notes()
@@ -1083,6 +1127,7 @@ mod tests {
             any::<u8>().prop_map(|bars| Act::Edit(Change::Bars { bars })),
             any::<f32>().prop_map(|tempo| Act::Edit(Change::Tempo { tempo })),
             Just(Act::Edit(Change::Clear)),
+            Just(Act::Edit(Change::NewLayer)),
             (0_usize..3, 0_usize..4, 0_u8..128).prop_map(|(layer, index, note)| {
                 let how = NoteChange::Pitch { layer, index, note };
                 Act::Edit(Change::Note { how })

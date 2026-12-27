@@ -44,7 +44,10 @@ export const isInTune = (app: App, place: number) => {
 
 const CHOSEN_NOTE = '.device [data-chosen] b';
 
-/** Writes a note in the list of steps, changes it and takes all of it back. Each is seen and heard. */
+/**
+ * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
+ * and heard.
+ */
 export const writesNotes = async (app: App) => {
   const shows = (wanted: readonly string[]) =>
     until(
@@ -74,6 +77,21 @@ export const writesNotes = async (app: App) => {
   await shows(['C4']);
   await app.press('Undo');
   await shows([]);
+  await app.pressOnScreen('New layer');
+  await hearNothing(app);
+  await app.press('Play');
+  await app.press('Stop');
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hear(app, () => app.press('Play'));
+  await app.press('Stop');
+  await app.press('Undo');
+  await shows([]);
+  await app.press('Undo');
+  await until(
+    async () => (await app.text('.device')).includes('goes round every bar'),
+    () => 'Undo does not take the new layer away',
+  );
   await app.pressOnScreen('All parts');
   await until(
     async () => (await app.texts(PLACES)).length > 0,
@@ -163,7 +181,10 @@ export const textThatDoesNotFit = async (app: App) => {
     async () => (await app.texts(PLACES)).length > 1,
   );
   const inNotes = await lookBehind('Notes', async () =>
-    (await app.text('.device')).includes('OK adds a note'),
+    (await app.text('.device')).includes('goes round every bar'),
+  );
+  const inNewLayer = await lookBehind('New layer', async () =>
+    (await app.text('.device')).includes('then press Add'),
   );
   await app.pressOnScreen('All parts');
   await app.pressOnScreen('Take it out');
@@ -185,5 +206,6 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inEffects,
     ...inParts,
     ...inNotes,
+    ...inNewLayer,
   ];
 };

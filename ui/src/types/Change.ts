@@ -4,4 +4,4 @@ import type { Easy } from "./Easy";
 import type { EffectDial } from "./EffectDial";
 import type { NoteChange } from "./NoteChange";
 
-export type Change = { "kind": "tempo", tempo: number, } | { "kind": "bars", bars: number, } | { "kind": "step", part: number, step: number, note: number | null, } | { "kind": "mute", layer: number, muted: boolean, } | { "kind": "effect", dial: EffectDial, value: number, } | { "kind": "erase", from: number, to: number, } | { "kind": "clearLines" } | { "kind": "easy", easy: Easy, } | { "kind": "note", how: NoteChange, } | { "kind": "arrange", how: Arrange, } | { "kind": "clear" };
+export type Change = { "kind": "tempo", tempo: number, } | { "kind": "bars", bars: number, } | { "kind": "step", part: number, step: number, note: number | null, } | { "kind": "mute", layer: number, muted: boolean, } | { "kind": "effect", dial: EffectDial, value: number, } | { "kind": "erase", from: number, to: number, } | { "kind": "clearLines" } | { "kind": "easy", easy: Easy, } | { "kind": "newLayer" } | { "kind": "note", how: NoteChange, } | { "kind": "arrange", how: Arrange, } | { "kind": "clear" };

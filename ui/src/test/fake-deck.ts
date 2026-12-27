@@ -10,6 +10,7 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
+import type { Layer } from '../types/Layer';
 import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
@@ -133,6 +134,8 @@ const arranged = (song: Song, how: Arrange): Song => {
   }
 };
 
+const NEW_LAYER: Layer = { muted: false, sounds: [], notes: [], lines: [] };
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Change): Song => {
   const next = { ...song, canUndo: true };
@@ -146,6 +149,8 @@ const changed = (song: Song, change: Change): Song => {
       };
     case 'note':
       return withNote(next, change.how);
+    case 'newLayer':
+      return { ...next, layers: [...song.layers, NEW_LAYER] };
     case 'mute':
       return {
         ...next,

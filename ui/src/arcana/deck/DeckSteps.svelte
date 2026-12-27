@@ -67,6 +67,7 @@
         }}
       />
     </div>
+    <Button onclick={listing.newLayer}>New layer</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   {#if listing.closed}
@@ -135,7 +136,7 @@
     min-height: 0;
   }
   .layer {
-    max-width: 19em;
+    max-width: 14em;
   }
   section {
     display: grid;

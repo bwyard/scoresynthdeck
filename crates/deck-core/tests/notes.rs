@@ -1,7 +1,8 @@
 //! Changing one note at a time.
 
 use deck_core::{
-    Alone, BAR, Change, Deck, KEYS, Layer, Note, NoteChange, Order, STEP, Song, first_parts,
+    Alone, Arrange, BAR, Change, Deck, KEYS, Layer, Note, NoteChange, Order, STEP, Song,
+    first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -113,6 +114,44 @@ fn a_note_can_be_added_to_the_first_and_the_last_step() {
         (on_beat.steps[2][0], on_beat.steps[2][15]),
         (Some(40), Some(40))
     );
+}
+
+#[test]
+fn a_new_layer_waits_for_a_note_and_there_is_only_one_that_waits() {
+    let new = Song::default().changed(Change::NewLayer);
+    assert_eq!(new.layers, [Layer::default()]);
+    assert_eq!(new.bars, Song::default().bars);
+    assert!(new.is_sound() && new.is_empty());
+    assert_eq!(new.clone().changed(Change::NewLayer), new);
+    let muted = new.clone().changed(Change::Mute {
+        layer: 0,
+        muted: true,
+    });
+    assert_eq!(muted.changed(Change::NewLayer).layers.len(), 2);
+    let how = NoteChange::Add {
+        layer: 0,
+        at: 0,
+        part: 2,
+        note: 60,
+    };
+    let played = after(new, how);
+    assert!(!played.is_empty());
+    assert_eq!(played.layers[0].notes[0].voice, first_parts()[2]);
+    assert_eq!(played.changed(Change::NewLayer).layers.len(), 2);
+}
+
+#[test]
+fn a_layer_that_stays_empty_changes_nothing_that_is_heard() {
+    let (part, step, note) = (1, 0, Some(33));
+    let beat = Song::default().changed(Change::Step { part, step, note });
+    let arrange = |song: &Song| song.clone().changed(Change::Arrange { how: Arrange::Copy });
+    let heard = |song: Song| render(&Arc::new(song), 8_000, 1);
+    let with = beat.clone().changed(Change::NewLayer);
+    assert!(heard(with.clone()) == heard(beat.clone()));
+    assert!(arrange(&with).is_sound());
+    assert!(heard(arrange(&with)) == heard(arrange(&beat)));
+    let nothing = heard(Song::default().changed(Change::NewLayer));
+    assert!(nothing.iter().all(|x| x.abs() < 1e-3));
 }
 
 #[test]

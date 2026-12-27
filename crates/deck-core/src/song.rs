@@ -64,7 +64,7 @@ pub struct Layer {
 }
 
 impl Layer {
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.notes.is_empty() && self.take.is_none() && self.lines.is_empty()
     }
 
@@ -160,6 +160,8 @@ pub enum Change {
     Easy {
         easy: Easy,
     },
+    /// Adds a layer without anything in it, unless there is one already that can be heard.
+    NewLayer,
     /// Changes one note, or adds one or takes one away.
     Note {
         how: NoteChange,
@@ -196,6 +198,7 @@ impl Song {
         self.open_round().length()
     }
 
+    /// Whether nothing would be heard, also when there are layers that wait for a first note.
     pub fn is_empty(&self) -> bool {
         self.rounds().all(Round::is_empty)
     }
@@ -240,6 +243,11 @@ impl Song {
                 });
             }
             Change::Easy { easy } => self.easy = easy.kept(),
+            Change::NewLayer => {
+                if !self.layers.iter().any(|it| !it.muted && it.is_empty()) {
+                    self.layers.push(Layer::default());
+                }
+            }
             Change::Note { how } => return self.with_note(how),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {

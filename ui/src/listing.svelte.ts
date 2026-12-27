@@ -4,6 +4,7 @@ import {
   beatRows,
   closedText,
   hiddenText,
+  isWaiting,
   layerRows,
   type Listed,
   noteSliders,
@@ -36,6 +37,7 @@ type Around = {
   readonly say: (message: string) => void;
 };
 
+const RECORDS = 'Finish the recording first';
 const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 
@@ -62,6 +64,11 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
   const shown = $derived(wanted && isThere(wanted) ? wanted : first);
   const layer = $derived(layerOf(shown));
   const closed = $derived(layer && closedText(layer));
+  /** Nothing in an empty layer says yet how it will sound. */
+  const about = $derived.by(() => {
+    if (!layer) return 'The same beat goes round every bar';
+    return isWaiting(layer) ? `A note here gets ${name(selected())}` : hiddenText(layer, bars);
+  });
 
   const bars = $derived(tape.song.bars);
   const beat = $derived(shown.kind === 'beat' ? (tape.song.steps[shown.part] ?? []) : []);
@@ -102,7 +109,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
       const mine = rows[rowAt(rows, from)];
       if (closed || !mine || !isSameShown(of, shown)) return undefined;
       if (!isRecording()) return act(mine);
-      say('It is recording. Finish that first, then change notes');
+      say(RECORDS);
       return undefined;
     });
   };
@@ -111,7 +118,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
   const add = async ({ step }: Row) => {
     const note = noteFor(adding);
     if (rows.some((one) => one.step === step && one.played?.note === note)) {
-      say(`${noteName(note)} is here already. Play another key first`);
+      say(`${noteName(note)} is here. Play another key`);
       return;
     }
     const before = spot;
@@ -124,6 +131,16 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     const added = rows.findLast((one) => one.step === step && one.played?.note === note);
     if (added && spot === before) spot = { step, nth: added.nth };
     say(`Added ${noteName(note)}. Undo takes it away`);
+  };
+  const newLayer = async () => {
+    if (isRecording()) {
+      say(RECORDS);
+      return;
+    }
+    await tape.edit({ kind: 'newLayer' });
+    wanted = { kind: 'layer', layer: tape.song.layers.findIndex(isWaiting) };
+    spot = { step: 0, nth: 0 };
+    say('Play a key, then press Add');
   };
   const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
     await (shown.kind === 'beat'
@@ -193,7 +210,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     },
     /** One line about what is shown. */
     get about() {
-      return layer ? hiddenText(layer, bars) : 'The same beat goes round every bar';
+      return about;
     },
     get rows() {
       return rows;
@@ -230,6 +247,8 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
       isHeld = true;
     },
     goTo,
+    /** Goes on in a layer without any notes. There is a new one, unless one was waiting already. */
+    newLayer: () => inTurn(newLayer),
     /** Adds a note to this step, also when it has one. */
     add: () => onLine(add),
     /** Adds a note to an empty line, or takes the one of this line away. */

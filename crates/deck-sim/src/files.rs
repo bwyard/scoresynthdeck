@@ -370,6 +370,26 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_layer_is_saved_as_any_other_and_makes_a_sound_file() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let song = beat().changed(Change::NewLayer);
+        keep(place.path(), &song, Some("song-1"))?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        assert_eq!(kept(place.path())?.0, song);
+        save_sound(place.path(), "song-1", song)?;
+        assert!(place.path().join("song-1.wav").exists());
+        // This is all that a layer had in the first version, which can still read it.
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        let saved: serde_json::Value = serde_json::from_str(&text)?;
+        assert_eq!(
+            saved["layers"],
+            serde_json::json!([{ "muted": false, "notes": [] }])
+        );
+        assert_ne!(saved["format"], 2);
+        Ok(())
+    }
+
+    #[test]
     fn only_a_song_with_parts_needs_a_newer_version() -> Result<()> {
         let place = tempfile::tempdir()?;
         let format = |song: &Song| -> Result<bool> {

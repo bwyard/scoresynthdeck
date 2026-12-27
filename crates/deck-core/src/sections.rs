@@ -107,7 +107,7 @@ impl<'a> Round<'a> {
     }
 
     pub fn is_empty(self) -> bool {
-        self.layers.is_empty() && self.steps.iter().flatten().all(Option::is_none)
+        self.layers.iter().all(Layer::is_empty) && self.steps.iter().flatten().all(Option::is_none)
     }
 
     /// Where the hand is on the theremin. The last layer with a line at this moment counts.

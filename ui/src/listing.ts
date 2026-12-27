@@ -123,12 +123,16 @@ export const closedText = ({ notes, sounds, lines }: Layer) => {
     : 'This is what the microphone recorded. It has no notes to change.';
 };
 
+/** Whether it is a layer that can be heard, but that has nothing in it yet. */
+export const isWaiting = ({ muted, notes, sounds, lines }: Layer) =>
+  !muted && [notes, sounds, lines].every((all) => all.length === 0);
+
 /** What is in a layer but not in the list. */
-export const hiddenText = ({ notes, sounds, lines }: Layer, bars: number) => {
+export const hiddenText = ({ notes, lines }: Layer, bars: number) => {
   const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;
   if (after > 0) return `${String(after)} more after the end of the loop`;
-  if (lines.length > 0) return 'The theremin plays in this layer too';
-  return sounds.length === 0 ? 'Empty. OK adds a note' : 'OK adds a note, or takes it away';
+  if (lines.length > 0) return 'The theremin plays here too';
+  return 'OK adds a note, or takes it away';
 };
 
 /** What a knob can change about a note. */
