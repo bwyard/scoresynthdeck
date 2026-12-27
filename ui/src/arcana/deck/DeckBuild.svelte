@@ -113,6 +113,10 @@
     grid-auto-columns: auto;
     gap: 0.3em;
   }
+  /* Five buttons in a row leave no room for the wide letters of some computers. */
+  section > :global(button) {
+    padding-inline: 0.2em;
+  }
   span {
     opacity: 0.7;
   }
