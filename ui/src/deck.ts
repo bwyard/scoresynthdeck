@@ -10,6 +10,7 @@ import type { Folder } from './types/Folder';
 import type { Gear } from './types/Gear';
 import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
+import type { KeptSound } from './types/KeptSound';
 import type { LayerApart } from './types/LayerApart';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
@@ -223,6 +224,13 @@ export const deck = {
   /** Also says which samples are missing. */
   openKit: (name: string) => invoke<readonly [Dressed, string | null]>('open_kit', { name }),
   hideKit: (name: string) => invoke<null>('hide_kit', { name }),
+  /** Keeps what a part plays now, for every song. A name that another one has gets a number. */
+  keepSound: (part: number, name: string) => invoke<KeptSound>('keep_sound', { part, name }),
+  keptSounds: () => invoke<readonly KeptSound[]>('kept_sounds'),
+  useSound: (id: number, part: number) => invoke<Dressed>('use_sound', { id, part }),
+  nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),
+  /** Throws one of them away. Songs that have it keep it. */
+  throwSound: (id: number) => invoke<null>('throw_sound', { id }),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

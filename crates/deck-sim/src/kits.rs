@@ -3,7 +3,7 @@
 use crate::disk::Place;
 use crate::files::Result;
 use crate::samples::{bring, clean, free};
-use deck_core::{PADS, Part, Sample, Song, first_parts, sample_of};
+use deck_core::{Part, Sample, Song, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
 
 const FOLDER: &str = "kits";
@@ -25,10 +25,9 @@ impl Kit {
     /// The pads of this song, with the samples they need.
     pub fn of(song: &Song) -> Self {
         let pads: Vec<Part> = song.parts.iter().skip(1).copied().collect();
-        let is_used = |sample: &&Sample| pads.iter().any(|pad| sample_of(pad) == Some(sample.id));
         Self {
             format: FORMAT,
-            samples: song.samples.iter().filter(is_used).cloned().collect(),
+            samples: samples_for(&pads, song),
             pads,
         }
     }
@@ -45,6 +44,22 @@ impl Kit {
     pub fn parts(&self) -> Vec<(u8, Part)> {
         (1..).zip(self.pads.iter().copied()).collect()
     }
+}
+
+/// The samples of this song that these parts play.
+pub fn samples_for(parts: &[Part], song: &Song) -> Vec<Sample> {
+    let is_used = |sample: &&Sample| parts.iter().any(|part| sample_of(part) == Some(sample.id));
+    song.samples.iter().filter(is_used).cloned().collect()
+}
+
+/// A song in which these parts play, and nothing else. Nothing when a file says what no part can be.
+pub fn song_with(parts: Vec<Part>, samples: Vec<Sample>) -> Option<Song> {
+    let song = Song {
+        parts,
+        samples,
+        ..Song::default()
+    };
+    song.is_sound().then(|| song.with_needed_samples())
 }
 
 fn file_of(name: &str) -> String {
@@ -120,19 +135,10 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
     if kit.format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());
     }
-    let song = Song {
-        parts: first_parts()
-            .into_iter()
-            .take(1)
-            .chain(kit.pads.iter().copied())
-            .collect(),
-        samples: kit.samples,
-        ..Song::default()
-    };
-    if kit.pads.len() != PADS || !song.is_sound() {
-        return Err("its file is damaged".into());
-    }
-    let samples = bring(place, song.with_needed_samples()).samples;
+    let keys = first_parts().into_iter().take(1);
+    let parts = keys.chain(kit.pads.iter().copied()).collect();
+    let song = song_with(parts, kit.samples).ok_or("its file is damaged")?;
+    let samples = bring(place, song).samples;
     Ok(Kit { samples, ..kit })
 }
 
@@ -140,7 +146,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
 mod tests {
     use super::*;
     use crate::samples::{keep as keep_sample, tests::tone};
-    use deck_core::{Cut, Play, SAMPLE};
+    use deck_core::{Cut, PADS, Play, SAMPLE};
 
     fn song(place: Place) -> Song {
         let kept = keep_sample(place, "Kick", &tone(300, 0.05)).unwrap();

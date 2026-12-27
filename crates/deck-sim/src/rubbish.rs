@@ -10,6 +10,7 @@ use crate::gear;
 use crate::jobs::Jobs;
 use crate::midi::Device;
 use crate::pretend_disk::Pretend;
+use crate::sounds;
 use deck_core::{
     Alone, Arrange, BAR, BEAT, Change, Deck, Event, KEYS, Layer, Note, Order, Point, STEP, Song,
     Span, SpanChange, Take, Track,
@@ -272,6 +273,40 @@ fn opens_well(bytes: &[u8]) -> Result<(), TestCaseError> {
     Ok(())
 }
 
+/// The file of a sound that somebody kept, and its number.
+fn kept_sound() -> (u64, Vec<u8>) {
+    let disk = Pretend::empty();
+    App::quiet().keep_sound_in(songs(&disk), 3, "Rust").unwrap();
+    let name = files::names(songs(&disk), files::Saved::Sound).remove(0);
+    let id = name.trim_start_matches("sound-").parse().unwrap();
+    (id, songs(&disk).read(&format!("{name}.json")).unwrap())
+}
+
+/// A kept sound says why it can't be used, or it is a sound like any other. It is always in the list.
+fn sound_works(id: u64, bytes: &[u8]) -> Result<(), TestCaseError> {
+    let disk = Pretend::empty();
+    put(&disk, &format!("sound-{id}.json"), bytes);
+    let list = json!(sounds::list(songs(&disk)));
+    prop_assert_eq!(list.as_array().map(Vec::len), Some(1));
+    let app = App::quiet();
+    let went = app.use_sound_in(songs(&disk), id, 5, &crate::sound_thread::Nobody);
+    prop_assert_eq!(went.is_ok(), list[0]["problem"].is_null(), "{}", list);
+    let song = app.look(crate::recorder::Recorder::to_save);
+    prop_assert!(song.is_sound());
+    let step = Change::Step {
+        part: 5,
+        step: 0,
+        note: Some(60),
+    };
+    play(
+        &song
+            .changed(step)
+            .changed(Change::Arrange { how: Arrange::Copy }),
+    )?;
+    sounds::throw(songs(&disk), id).unwrap();
+    Ok(())
+}
+
 fn settings() -> Value {
     json!({
         "speaker": "wasapi:a", "microphone": null, "volume": 0.5,
@@ -341,6 +376,18 @@ proptest! {
     #[test]
     fn anything_at_all_in_a_song_file_is_refused(bytes in prop::collection::vec(any::<u8>(), 0..200)) {
         opens_well(&bytes)?;
+    }
+
+    #[test]
+    fn a_damaged_kept_sound_says_so_or_plays(
+        bytes in damaged(serde_json::from_slice(&kept_sound().1).unwrap()),
+    ) {
+        sound_works(kept_sound().0, &bytes)?;
+    }
+
+    #[test]
+    fn a_garbled_kept_sound_says_so_or_plays(bytes in garbled(kept_sound().1)) {
+        sound_works(kept_sound().0, &bytes)?;
     }
 
     #[test]

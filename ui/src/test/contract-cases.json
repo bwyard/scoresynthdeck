@@ -508,6 +508,11 @@
     ["kits", {}],
     ["keep_kit", { "name": "Mine", "replaces": false }],
     ["open_kit", { "name": "Mine" }],
-    ["hide_kit", { "name": "Mine" }]
+    ["hide_kit", { "name": "Mine" }],
+    ["keep_sound", { "part": 0, "name": "Mine" }],
+    ["kept_sounds", {}],
+    ["use_sound", { "id": 1766000000, "part": 1 }],
+    ["name_sound", { "id": 1766000000, "name": "Other" }],
+    ["throw_sound", { "id": 1766000000 }]
   ]
 }

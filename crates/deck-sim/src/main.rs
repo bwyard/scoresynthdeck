@@ -35,6 +35,7 @@ mod second_core;
 mod shown;
 #[cfg(test)]
 mod sound_thread;
+mod sounds;
 mod trim;
 mod wav;
 

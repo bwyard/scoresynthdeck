@@ -11,7 +11,7 @@ thing in a case.
 
 | Step | Done | Still to come | Waits for |
 |---|---|---|---|
-| 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites | | |
+| 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites. Keep a sound you changed under a name, and use it in every song (**My sounds** in **Sounds**) | | |
 | 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | | |
 | 3. Effects | Echo and reverb, and a limiter, so that nothing gets too loud | Chorus and dirt, and effects that are held down while playing | |
 | 4. Whole songs | Several parts in an order, and every note in a list (**Notes** on **Build**): write what the keys play, play from any step, change many lines at once, finer steps and triplets. A part can be different in one of its places (**Only here**). A layer can be shorter than its part and go round under it (**Length** in **Layers**), play only now and then, and a part can end with a fill. Loops can be kept, heard first and put in another song (**Kept loops**) | A sound and effects for each step, swing, all layers beside each other. Other ways to make the same song: a grid and a timeline | |

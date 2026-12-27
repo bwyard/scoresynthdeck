@@ -31,7 +31,7 @@ fn in_words(problem: impl ToString) -> String {
 }
 
 /// This part with a sample as its sound, in the way that suits keys or a pad.
-fn with_sample(part: u8, before: Part, id: u64, kept: Option<Part>) -> Part {
+pub fn with_sample(part: u8, before: Part, id: u64, kept: Option<Part>) -> Part {
     let is_pad = part != KEYS;
     let cut = Cut {
         id,
@@ -85,7 +85,7 @@ pub fn check_room(song: &Song) -> Answer<()> {
 
 impl App {
     /// Goes on with other sounds, which undo can take back.
-    fn dress_with(
+    pub fn dress_with(
         &self,
         new: &[(u8, Part)],
         samples: &[Sample],

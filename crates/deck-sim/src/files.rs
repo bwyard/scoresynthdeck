@@ -1,6 +1,7 @@
 use crate::disk::{NewFile, Place};
 use crate::samples;
 use deck_core::{Layer, Song, Take, render, render_sides};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -59,15 +60,15 @@ pub fn folder() -> Result<PathBuf> {
 
 /// What stands in the file next to the song.
 #[derive(Default, Deserialize, Serialize)]
-struct Head {
+pub struct Head {
     #[serde(default)]
-    format: u32,
+    pub format: u32,
     /// The saved song that the one being made belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     saved_as: Option<String>,
-    /// What a kept loop is called.
+    /// What a kept loop or sound is called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    title: Option<String>,
+    pub title: Option<String>,
 }
 
 /// What a file is of, which is how its name begins.
@@ -75,13 +76,23 @@ struct Head {
 pub enum Saved {
     Song,
     Loop,
+    Sound,
 }
 
 impl Saved {
-    fn start(self) -> &'static str {
+    pub fn start(self) -> &'static str {
         match self {
             Self::Song => "song-",
             Self::Loop => "loop-",
+            Self::Sound => "sound-",
+        }
+    }
+
+    fn gone(self) -> &'static str {
+        match self {
+            Self::Song => "that song is not there any more",
+            Self::Loop => "that loop is not there any more",
+            Self::Sound => "that sound is not there any more",
         }
     }
 
@@ -158,6 +169,11 @@ fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> Result<()> 
     if text.len() as u64 > MOST_NOTES {
         return Err(format!("the song is larger than {} MB", MOST_NOTES >> 20).into());
     }
+    write_text(place, name, &text)
+}
+
+/// Writes one of the files that are listed. The one it takes the place of stays until it is whole.
+pub fn write_text(place: Place, name: &str, text: &str) -> Result<()> {
     place.write(&notes_file(name), &format!("{name}.new"), |file| {
         Ok(file.write_all(text.as_bytes())?)
     })
@@ -243,14 +259,21 @@ pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
     })
 }
 
-/// A song without what the microphone heard and without its samples, which are in other files.
-fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
+pub const TOO_NEW: &str = "it was made with a newer version of Synth Deck";
+
+/// What is in a file and in its head, unless its format is newer than this app knows.
+pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> Result<(Head, T)> {
     let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
     let head: Head = serde_json::from_str(&text)?;
-    if head.format > FORMAT {
-        return Err("it was made with a newer version of Synth Deck".into());
+    if head.format > newest {
+        return Err(TOO_NEW.into());
     }
-    let song: Song = serde_json::from_str(&text)?;
+    Ok((head, serde_json::from_str(&text)?))
+}
+
+/// A song without what the microphone heard and without its samples, which are in other files.
+fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
+    let (head, song): (Head, Song) = read_page(place, name, FORMAT)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
@@ -338,8 +361,8 @@ pub fn look_at_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<(Stri
     Ok((head.title.unwrap_or_default(), song))
 }
 
-/// What the file of a loop says it is called, also when the rest can't be read.
-pub fn title_of_loop(place: Place, name: &str) -> Option<String> {
+/// What the file of a loop or sound says it is called, also when the rest can't be read.
+pub fn title_of(place: Place, name: &str) -> Option<String> {
     let text = place.read_up_to(&notes_file(name), MOST_NOTES).ok()?;
     serde_json::from_slice::<Head>(&text).ok()?.title
 }
@@ -356,22 +379,20 @@ pub fn has_recordings(place: Place, song: &Song) -> bool {
 }
 
 /// Only names from the list, so that no other file can be asked for.
-fn check_loop(place: Place, name: &str) -> Result<()> {
-    let is_there = names(place, Saved::Loop).iter().any(|known| known == name);
-    is_there
-        .then_some(())
-        .ok_or_else(|| "that loop is not there any more".into())
+pub fn check(place: Place, kind: Saved, name: &str) -> Result<()> {
+    let is_there = names(place, kind).iter().any(|known| known == name);
+    is_there.then_some(()).ok_or_else(|| kind.gone().into())
 }
 
-/// Takes a loop out of the list for good. Its recordings and samples stay, because songs may have them too.
-pub fn throw_loop(place: Place, name: &str) -> Result<()> {
-    check_loop(place, name)?;
+/// Takes a loop or sound out of the list for good. Its recordings and samples stay, because songs may have them too.
+pub fn throw(place: Place, kind: Saved, name: &str) -> Result<()> {
+    check(place, kind, name)?;
     Ok(place.remove(&notes_file(name))?)
 }
 
 pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     let place = place.into();
-    check_loop(place, name)?;
+    check(place, Saved::Loop, name)?;
     let song = with_sounds(place, look_at_loop(place, name)?.1);
     let is_gone = |take: &Take| take.sound.is_empty();
     if song
@@ -437,10 +458,7 @@ pub fn names<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Vec<String> {
 
 pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     let place = place.into();
-    // Only names from the list, so that no other file can be asked for.
-    if !names(place, Saved::Song).iter().any(|known| known == name) {
-        return Err("that song is not there any more".into());
-    }
+    check(place, Saved::Song, name)?;
     Ok(read(place, name)?.0)
 }
 

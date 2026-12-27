@@ -1,4 +1,4 @@
-//! What the window can ask for about samples and drum kits.
+//! What the window can ask for about samples, drum kits and kept sounds.
 
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
@@ -9,6 +9,7 @@ use crate::browse::{self, Begin, Folder};
 use crate::kits;
 use crate::samples;
 use crate::shown::{Dressed, OwnSample, Recorded, Tried};
+use crate::sounds::{self, KeptSound};
 use deck_core::Part;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
@@ -164,4 +165,39 @@ pub async fn open_kit<R: Runtime>(
 #[tauri::command]
 pub async fn hide_kit(app: State<'_, App>, name: String) -> Answer<()> {
     kits::hide(app.folder()?.into(), &name).map_err(in_words)
+}
+
+/// Keeps what the keys or a pad play now, for every song.
+#[tauri::command]
+pub async fn keep_sound(app: State<'_, App>, part: u8, name: String) -> Answer<KeptSound> {
+    app.keep_sound_in(app.folder()?.into(), part, &name)
+        .map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn kept_sounds(app: State<'_, App>) -> Answer<Vec<KeptSound>> {
+    Ok(sounds::list(app.folder()?.into()))
+}
+
+/// Gives a kept sound to the keys or a pad.
+#[tauri::command]
+pub async fn use_sound<R: Runtime>(
+    app: State<'_, App>,
+    window: AppHandle<R>,
+    id: u64,
+    part: u8,
+) -> Answer<Dressed> {
+    app.use_sound_in(app.folder()?.into(), id, part, &window)
+        .map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn name_sound(app: State<'_, App>, id: u64, name: String) -> Answer<KeptSound> {
+    sounds::rename(app.folder()?.into(), id, &name).map_err(in_words)
+}
+
+/// Throws a kept sound away. Songs that have it keep it.
+#[tauri::command]
+pub async fn throw_sound(app: State<'_, App>, id: u64) -> Answer<()> {
+    sounds::throw(app.folder()?.into(), id).map_err(in_words)
 }

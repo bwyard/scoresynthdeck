@@ -6,7 +6,7 @@ How likely and how bad go from 1 to 3. The highest product comes first. "Not cov
 
 | What goes wrong | Likely | Bad | Covered by | Not covered |
 |---|---|---|---|---|
-| A song is lost or damaged, or loses its samples | 2 | 3 | Every step of saving fails once, and the power goes off after every step: `app/faults.rs` with the disk of `pretend_disk.rs`; files, recordings that can not be read, and numbers that a wrong clock gives twice: `files.rs`, `app.rs`; samples that moved, are gone or changed: `samples.rs` | What a real card does when it wears out |
+| A song is lost or damaged, or loses its samples | 2 | 3 | Every step of saving fails once, and the power goes off after every step: `app/faults.rs` with the disk of `pretend_disk.rs`; files, recordings that can not be read, and numbers that a wrong clock gives twice: `files.rs`, `app.rs`; samples that moved, are gone or changed: `samples.rs`; a kept sound that is changed, thrown away or damaged: `sounds.rs` | What a real card does when it wears out |
 | A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; a MIDI device that is pulled out: `midi.rs`; any order of MIDI messages: `rubbish.rs` | A real keyboard, and a panel that is pulled out of a real deck |
 | The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`; a speaker that goes and comes back, a helper that breaks: `app/faults.rs`, `app-trouble.test.ts` | A real sound card that is pulled out |
 | A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs`, `rubbish.rs`; old keys do not sound on a new speaker, and settings survive a power cut: `app/faults.rs`; damaged settings begin softly: `gear.rs` | A real loudspeaker |
@@ -49,6 +49,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | A part that is different in one place: what is changed here stays here, the rest goes along, and the way back | `ui/src/only-here.test.ts`, `crates/deck-core/tests/only_here.rs`, inside `crates/deck-sim/src/recorder.rs` |
 | Layers of different length: a round sounds as if it were written out, nothing is lost and a voice does not click | `ui/src/rounds.test.ts`, `crates/deck-core/tests/rounds.rs` |
 | A loop that is kept for other songs: its own sounds, its length, the speed, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
+| A sound that is kept for every song: the same sample by sample for every synth, its own copy in each song, names, undo, a full disk or a power cut at every step, a file that is damaged, newer or gone | inside `crates/deck-sim/src/sounds.rs`, `ui/src/app-mine.test.ts`, `real-app/sounds.test.ts` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
@@ -89,6 +90,7 @@ screen. It listens to what is played:
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
+- whether a changed sound that is kept plays on a pad of a new song, and stays there when it is thrown away
 - whether a sound that is recorded onto a pad is played by that pad, at the same pitch
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one

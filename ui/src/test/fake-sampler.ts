@@ -5,6 +5,7 @@ import { PIANO } from '../parts';
 import { cutOf, SAMPLE } from '../samples';
 import { PLAIN } from '../shape';
 import type { Folder } from '../types/Folder';
+import type { KeptSound } from '../types/KeptSound';
 import type { OwnSample } from '../types/OwnSample';
 import type { Part } from '../types/Part';
 import type { Song } from '../types/Song';
@@ -53,6 +54,7 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
   let own: readonly OwnSample[] = [{ id: 7, name: 'Door' }];
   let kits: Readonly<Record<string, readonly Part[]>> = { 'First kit': first.slice(1) };
 
+  let mine: readonly KeptSound[] = [];
   const dressed = () => Promise.resolve({ parts: [...parts], song: song() });
   const wear = (changes: readonly (readonly [number, Part])[]) => {
     parts = changes.reduce((all, [at, part]) => all.with(at, part), parts);
@@ -171,6 +173,34 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
       kits = Object.fromEntries(Object.entries(kits).filter(([kit]) => kit !== name));
       return Promise.resolve(null);
     }),
+    keepSound: vi.fn<Deck['keepSound']>((at, name) => {
+      const part = parts[at] ?? null;
+      const kept = { id: Math.max(1, ...mine.map(({ id }) => id)) + 1, name, part, problem: null };
+      mine = [...mine, kept];
+      return Promise.resolve(kept);
+    }),
+    keptSounds: vi.fn<Deck['keptSounds']>(() => Promise.resolve(mine)),
+    useSound: vi.fn<Deck['useSound']>((id, at) => {
+      const part = mine.find((kept) => kept.id === id)?.part;
+      return part
+        ? wear([[at, part]])
+        : Promise.reject(new Error('that sound is not there any more'));
+    }),
+    nameSound: vi.fn<Deck['nameSound']>((id, name) => {
+      mine = mine.map((kept) => (kept.id === id ? { ...kept, name } : kept));
+      const kept = mine.find((one) => one.id === id);
+      return kept ? Promise.resolve(kept) : Promise.reject(new Error('it is gone'));
+    }),
+    throwSound: vi.fn<Deck['throwSound']>((id) => {
+      mine = mine.filter((kept) => kept.id !== id);
+      return Promise.resolve(null);
+    }),
   } satisfies Partial<Deck>;
-  return { calls, parts: () => parts };
+  return {
+    calls,
+    parts: () => parts,
+    setKept: (next: readonly KeptSound[]) => {
+      mine = next;
+    },
+  };
 };

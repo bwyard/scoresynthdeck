@@ -79,6 +79,11 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['keep_kit', 'keepKit'],
   ['open_kit', 'openKit'],
   ['hide_kit', 'hideKit'],
+  ['keep_sound', 'keepSound'],
+  ['kept_sounds', 'keptSounds'],
+  ['use_sound', 'useSound'],
+  ['name_sound', 'nameSound'],
+  ['throw_sound', 'throwSound'],
 ]);
 const ask = (to: Deck, [command, details]: Asked): unknown =>
   Reflect.apply(to[CALLS.get(command) ?? 'stop'], to, Object.values(details));

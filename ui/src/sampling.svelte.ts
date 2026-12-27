@@ -76,6 +76,7 @@ export const createSampling = ({ deck, song, parts, selected, say, wear }: Aroun
 
   return {
     look,
+    doing,
     get own() {
       return own;
     },

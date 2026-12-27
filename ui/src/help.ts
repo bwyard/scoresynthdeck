@@ -161,6 +161,20 @@ const SAMPLE_GUIDES: readonly Guide[] = [
   },
 ];
 
+/** Sounds that somebody kept. The same on the computer and on the deck. */
+const KEEP_A_SOUND: Guide = {
+  title: 'Keep a sound you changed',
+  steps: [
+    'Hit the pad that has the sound, or a piano key. Then press [Sounds], the group My sounds, and Keep this sound.',
+    'Give it a name. All four knobs, Shape, Move and how loud it is are kept. A pad keeps its note too.',
+    'It is there in every song. Hit any pad or a piano key, open My sounds and touch the sound. [Undo] brings the old one back.',
+    'Find a sound finds it too, and ☆ Favourite works as for every other sound.',
+    'Each song has its own copy. When you change, rename or throw away a kept sound, your songs stay as they are.',
+    'After you turned a knob, Keep this sound makes a new one. The old one stays, and the same name twice gets a number.',
+    'Throw away asks first. A sound that can not be used says why.',
+  ],
+};
+
 /** For the window on a PC. A test presses along, so a name that no button has is an error. */
 export const GUIDES: readonly Guide[] = [
   {
@@ -199,6 +213,7 @@ export const GUIDES: readonly Guide[] = [
       'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
     ],
   },
+  KEEP_A_SOUND,
   {
     title: 'Make everything louder or softer',
     steps: [
@@ -549,6 +564,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
     ],
   },
+  KEEP_A_SOUND,
   {
     title: 'Play the theremin',
     steps: [

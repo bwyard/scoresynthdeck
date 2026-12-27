@@ -12,6 +12,7 @@ const RULES = { 'color-contrast': { enabled: false } };
 
 const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help'] as const;
 const OWN = ['Sounds', 'My samples'] as const;
+const MINE = ['Sounds', 'My sounds'] as const;
 const CHANGE = [...OWN, 'Door', 'Change this sample'] as const;
 /** What is one or more buttons further than Main, and the name of what is there then. */
 const FURTHER = [
@@ -22,6 +23,8 @@ const FURTHER = [
   { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
+  { page: 'My sounds', way: MINE, label: 'My sounds' },
+  { page: 'Name of a sound', way: [...MINE, 'Keep this sound'], label: 'Letters' },
   { page: 'Open a sample', way: [...OWN, 'Open a sample'], label: 'Places' },
   { page: 'Record a sample', way: [...OWN, 'Record a sample'], label: 'What the microphone hears' },
   { page: 'Drum kits', way: [...OWN, 'Drum kits'], label: 'Kits' },

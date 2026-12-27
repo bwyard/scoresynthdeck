@@ -14,6 +14,7 @@ import {
   further,
   isExactly,
   isSame,
+  keptName,
   nameAt,
   type Place,
   placeOf,
@@ -33,6 +34,8 @@ import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
 import { createMidi } from './midi.svelte';
+import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
+import { createMine } from './mine.svelte';
 import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
@@ -101,6 +104,9 @@ export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
 const AFTER_SHAPE: Partial<Record<Turning, Turning>> = { shape: 'move', move: 'sound' };
 const BEGIN = 'Play something!';
+/** The same without what one part has. */
+const without = <Value>(all: Readonly<Record<number, Value>>, part: number) =>
+  Object.fromEntries(Object.entries(all).filter(([at]) => Number(at) !== part));
 const SHAPING_SAYS: Partial<Record<Turning, string>> = {
   shape: 'Press again: let it move',
   move: 'Now turn up How much',
@@ -165,36 +171,51 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const favourites = createFavourites(store);
   const ruler = createRuler(store);
-  const shelf: Shelf = $derived({
-    groups,
-    sounds,
-    samples: sampling.own,
-    favourites: favourites.placesOn({ groups, sounds, samples: sampling.own }),
+  const mine = createMine({
+    deck,
+    selected: () => selected,
+    name: () => nameFor(selected),
+    playing: () => keptAt(shelf, place),
+    doing: sampling.doing,
+    say,
+    wear,
+    onkept: ({ id }) => {
+      wasBefore = { ...wasBefore, [selected]: undefined };
+      picked = { ...picked, [selected]: { list: 'mine', at: id } };
+    },
   });
+  const stock: Shelf = $derived({ groups, sounds, samples: sampling.own, mine: mine.list });
+  const shelf: Shelf = $derived({ ...stock, favourites: favourites.placesOn(stock) });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
+  /** What each part played before it got a kept sound, because Undo brings that back. */
+  let wasBefore = $state.raw<Readonly<Record<number, Before | undefined>>>({});
+  const pickedFor = (at: number) => pickedNow(shelf, parts[at], picked[at], wasBefore[at]);
   const placeFor = (at: number): Place | undefined => {
     const settings = parts[at];
-    return samplePlace(settings) ?? picked[at] ?? (settings && placeOf(shelf, settings));
+    const from = pickedFor(at);
+    if (from?.list === 'mine') return from;
+    return samplePlace(settings) ?? from ?? (settings && placeOf(shelf, settings));
   };
-  /** Whether a part still sounds exactly like the ready-made sound it came from. */
+  /** Whether a part still sounds exactly like the ready-made or kept sound it came from. */
   const isAsMade = (at: number) => {
     const settings = parts[at];
     const place = placeFor(at);
+    const kept = keptAt(shelf, place)?.part;
+    if (settings && kept) return isSameSound(kept, settings);
     const preset = place && presetAt(shelf, place);
     return Boolean(settings && preset && isExactly(shelf, settings, preset));
   };
   /** The sound that a part is called after. */
   const calledFor = (at: number): Place | undefined => {
     const settings = parts[at];
-    const isKnown = [picked[at], cutOf(settings)].some(Boolean) || isAsMade(at);
+    const isKnown = [pickedFor(at), cutOf(settings)].some(Boolean) || isAsMade(at);
     return isKnown ? placeFor(at) : settings && { list: 'own', at: settings.sound };
   };
   const nameFor = (at: number) => {
-    const sample = sampleName(parts[at], tape.song.samples);
-    if (sample !== undefined) return sample;
     const called = calledFor(at);
-    return called && nameAt(shelf, called);
+    const sample = called?.list === 'mine' ? undefined : sampleName(parts[at], tape.song.samples);
+    return sample ?? (called && nameAt(shelf, called));
   };
   /** What tells a pad from every other one: with its note when another pad has the same name. */
   const padName = (at: number) => {
@@ -203,6 +224,14 @@ export const createSession = (deck: Deck, store: Store) => {
       (_, other) => other !== PIANO && other !== at && nameFor(other) === name,
     );
     return at !== PIANO && isTwin ? `${name} ${noteName(parts[at]?.note ?? MIDDLE_C)}` : name;
+  };
+  /** Whether somebody changed anything about a sound that was not kept. */
+  const isTurned = () => {
+    const isOff = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
+    const made = (called && presetAt(shelf, called)?.shape) ?? PLAIN;
+    const isShaped = part && !isSameShape(part.shape, made);
+    const isMoving = part && !isStill(part.movement);
+    return [isOff, isShaped, isMoving].some(Boolean);
   };
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
@@ -277,14 +306,40 @@ export const createSession = (deck: Deck, store: Store) => {
       fingers.letGo('preview');
     }, PREVIEW);
   };
+  const tryOut = () => {
+    if (!tape.recording || tape.paused) preview();
+  };
   const chooseSample = async (id: number) => {
-    if ((await sampling.use(id)) && (!tape.recording || tape.paused)) preview();
+    const at = selected;
+    if (!(await sampling.use(id))) return;
+    picked = without(picked, at);
+    tryOut();
+  };
+  const chooseMine = async (next: Place) => {
+    const kept = mine.list.find(({ id }) => id === next.at);
+    if (kept?.problem) {
+      mine.pointAt(kept.id);
+      say(`${keptName(kept)} can't be used: ${kept.problem}`);
+      return;
+    }
+    const at = selected;
+    const before = part && { part, place: pickedFor(at) };
+    if (!(await mine.use(next.at, at))) return;
+    const isOther = before && kept?.part && !isSameSound(before.part, kept.part);
+    wasBefore = { ...wasBefore, [at]: isOther ? before : undefined };
+    picked = { ...picked, [at]: next };
+    tryOut();
   };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
   const choose = (next: Place) => {
     fingers.letGo('preview');
+    mine.forget();
     if (next.list === 'sample') {
       void chooseSample(next.at);
+      return;
+    }
+    if (next.list === 'mine') {
+      void chooseMine(next);
       return;
     }
     const preset = presetAt(shelf, next);
@@ -309,7 +364,7 @@ export const createSession = (deck: Deck, store: Store) => {
           }
         : { kind: 'sound', part: selected, sound: next.at },
     );
-    if (!tape.recording || tape.paused) preview();
+    tryOut();
   };
   /** Goes on in the list the sound came from. */
   const pick = (by: number) => {
@@ -423,7 +478,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const hearPart = (at: number) => {
     fingers.letGo('preview');
     selected = at;
-    if (!tape.recording || tape.paused) preview();
+    tryOut();
   };
   const tunePad = (pad: number, by: number) => {
     const settings = parts[pad];
@@ -442,12 +497,16 @@ export const createSession = (deck: Deck, store: Store) => {
     if (next !== 'steps') listing.leave();
     if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
+    mine.forget();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
   const show = async (next: Side) => {
     turnTheScreenTo(side === next ? 'pads' : next);
-    if (side === 'sounds') browsing.goHome();
+    if (side === 'sounds') {
+      browsing.goHome();
+      await mine.look();
+    }
     if (side === 'songs') await tape.look();
     if (side === 'loops') await keeping.look();
     if (side === 'gear' || side === 'settings') await gear.look();
@@ -464,6 +523,14 @@ export const createSession = (deck: Deck, store: Store) => {
     await tape.save();
     await tape.look();
   };
+  /** A song does not say which kept sounds it has, but it plays them exactly. */
+  const callAfterMine = () => {
+    const kept = parts.flatMap((settings, at) => {
+      const from = placeInMine(shelf, settings);
+      return from ? [[at, from] as const] : [];
+    });
+    picked = { ...picked, ...Object.fromEntries(kept) };
+  };
   const take = (all: Everything) => {
     ({ sounds, sampler, groups, parts } = all);
     front = all.device ? 'deck' : 'computer';
@@ -471,9 +538,11 @@ export const createSession = (deck: Deck, store: Store) => {
     trouble = all.trouble;
     // Such a sound keeps its name when a knob is turned.
     heardNotes = { [PIANO]: MIDDLE_C };
+    [picked, wasBefore] = [{}, {}];
     picked = Object.fromEntries(
       parts.flatMap((settings, at) => (isAsMade(at) ? [[at, placeOf(shelf, settings)]] : [])),
     );
+    callAfterMine();
     tape.show(all.song);
   };
 
@@ -597,6 +666,8 @@ export const createSession = (deck: Deck, store: Store) => {
     tape,
     /** Own samples and drum kits. */
     sampling,
+    /** Sounds that somebody changed and kept. */
+    mine,
     /** A recording for a pad. */
     capture,
     /** The lines that cut a sample into pieces. */
@@ -682,11 +753,8 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {
-      const isTurned = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
-      const made = (called && presetAt(shelf, called)?.shape) ?? PLAIN;
-      const isShaped = part && !isSameShape(part.shape, made);
-      const isMoving = part && !isStill(part.movement);
-      return [isTurned, isShaped, isMoving].some(Boolean);
+      if (called?.list === 'mine') return !isAsMade(selected);
+      return isTurned();
     },
     nameFor,
     padName,
@@ -789,6 +857,7 @@ export const createSession = (deck: Deck, store: Store) => {
       });
       void midi.look();
       void sampling.look();
+      void mine.look().then(callAfterMine);
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);

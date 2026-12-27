@@ -464,7 +464,11 @@ export const createFakeDeck = (
     song = { ...next, canUndo: true };
     return Promise.resolve(song);
   };
-  const { calls: sampler, parts: partsNow } = createFakeSampler({
+  const {
+    calls: sampler,
+    parts: partsNow,
+    setKept,
+  } = createFakeSampler({
     parts: start.parts ?? PARTS,
     song: () => song,
     setSong: (next) => {
@@ -492,6 +496,8 @@ export const createFakeDeck = (
   return {
     ...sampler,
     tell,
+    /** What is on the list of kept sounds. */
+    setKept,
     /** Goes on with this song. */
     start: (next: Song) => {
       before = [];

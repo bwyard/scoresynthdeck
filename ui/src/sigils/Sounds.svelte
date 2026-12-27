@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NameBox, { NAME_IT } from '../glyphs/NameBox.svelte';
   import MarkFavourite from '../glyphs/MarkFavourite.svelte';
   import Where from '../glyphs/Where.svelte';
   import { findPath, soundPath } from '../paths';
@@ -11,15 +12,28 @@
   const { session }: Props = $props();
 
   const isFinding = $derived(session.browsing.open === FIND);
+  const { mine } = $derived(session);
   /** Whether somebody pressed the button to come back, so that the arrows go on in the groups. */
   let isBack = $state(false);
 </script>
 
 <div>
-  <Where news={session.news} path={isFinding ? findPath(session) : soundPath(session)}>
+  <Where
+    news={session.news}
+    path={isFinding ? findPath(session) : soundPath(session)}
+    next={mine.naming ? NAME_IT : ''}
+  >
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
   </Where>
-  {#if isFinding}
+  {#if mine.naming}
+    <NameBox
+      label="Name of this sound"
+      name={mine.naming.name}
+      done={mine.naming.isNew ? 'Keep it' : 'Take this name'}
+      ondone={mine.take}
+      onback={mine.endNaming}
+    />
+  {:else if isFinding}
     <FindSound
       {session}
       onback={() => {

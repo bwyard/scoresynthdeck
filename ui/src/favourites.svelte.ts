@@ -5,7 +5,7 @@ import { allEntries, type Entry, isSame, type Place, type Shelf } from './ready'
 type Kept = { readonly list: Place['list']; readonly name: string };
 
 const KEY = 'favourites';
-const LISTS: readonly Place['list'][] = ['ready', 'own', 'sample'];
+const LISTS: readonly Place['list'][] = ['ready', 'own', 'sample', 'mine'];
 
 const isKept = (thing: unknown): thing is Kept =>
   typeof thing === 'object' &&
@@ -25,10 +25,10 @@ const read = (text: string | null): readonly Kept[] => {
   }
 };
 
-/** A sample can get another name, and two can have the same, so it is known by its number. */
+/** A sample or a kept sound can get another name, so it is known by its number. */
 const keptAs = ({ place: { list, at }, name }: Entry): Kept => ({
   list,
-  name: list === 'sample' ? String(at) : name,
+  name: list === 'sample' || list === 'mine' ? String(at) : name,
 });
 const isCalled = (entry: Entry, kept: Kept) => {
   const { list, name } = keptAs(entry);

@@ -16,7 +16,7 @@ const NEW_LIST: &str = "samples.new";
 /// Enough for tens of thousands of samples.
 const MOST_LIST: u64 = 16 << 20;
 /// Letters of a name. More do not fit on the screen.
-const LONGEST_NAME: usize = 40;
+pub const LONGEST_NAME: usize = 40;
 const DIGITS: usize = 14;
 
 /// Two windows or threads could change the list at the same moment, and one of the changes would be lost.

@@ -112,6 +112,7 @@ describe('favourites', () => {
       'Find a sound',
       'Favourites',
       'My samples',
+      'My sounds',
       'Keys',
       'Drums',
       'Make your own',
@@ -249,7 +250,7 @@ describe('the knobs while sounds are shown', () => {
     expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
     await turn(1, 1);
     expect(deck.play).not.toHaveBeenCalled();
-    await turn(0, 2);
+    await turn(0, 3);
     await turn(1, 9);
     expect(where()).toBe('Piano › Keys › Church organ');
     deck.play.mockClear();

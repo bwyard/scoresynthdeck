@@ -78,7 +78,12 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         sampler_commands::kits,
         sampler_commands::keep_kit,
         sampler_commands::open_kit,
-        sampler_commands::hide_kit
+        sampler_commands::hide_kit,
+        sampler_commands::keep_sound,
+        sampler_commands::kept_sounds,
+        sampler_commands::use_sound,
+        sampler_commands::name_sound,
+        sampler_commands::throw_sound
     ])
 }
 

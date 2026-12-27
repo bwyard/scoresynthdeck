@@ -51,7 +51,7 @@ impl KeptLoop {
 }
 
 /// What the system or the reader says about a file is not for whoever makes music.
-fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
+pub fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
     if problem.is::<serde_json::Error>() || problem.is::<FromUtf8Error>() {
         return "the file is damaged".into();
     }
@@ -77,7 +77,7 @@ pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
             }
         }
         Err(problem) => {
-            let title = files::title_of_loop(place, &name).unwrap_or_default();
+            let title = files::title_of(place, &name).unwrap_or_default();
             KeptLoop::unread(name, title, problem.as_ref())
         }
     };
@@ -122,7 +122,7 @@ impl App {
 
     /// Throws a kept loop away. Every song that has it keeps it.
     pub fn throw_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<()> {
-        files::throw_loop(place.into(), name)?;
+        files::throw(place.into(), Saved::Loop, name)?;
         self.end_trying();
         Ok(())
     }
