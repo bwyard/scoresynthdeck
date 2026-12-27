@@ -1,0 +1,56 @@
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+/**
+ * Makes the solid files and the pictures from what `pnpm case` wrote, and checks that nothing changed by chance.
+ *
+ *   OPENSCAD=... BLENDER=... bun case/make.ts <picture of the screen.png> [folder]
+ *
+ * It prints the SHA-256 of every file. Two runs on one computer give the same numbers.
+ */
+const run = promisify(execFile);
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const SIZES = join(HERE, 'out', 'deck-8.json');
+const MODEL = join(HERE, 'out', 'deck-8.scad');
+const { OPENSCAD = 'openscad', BLENDER = 'blender' } = process.env;
+const [screen, out = join(HERE, 'out')] = process.argv.slice(2);
+if (!screen) throw new Error('Which picture does the screen show?');
+
+/** OpenSCAD gives the triangles of a solid in any order. Sorted, one solid is always one file. */
+const sorted = (solid: string) => {
+  const triangles = [...solid.matchAll(/facet normal[^]*?endfacet/g)].map(([facet]) => {
+    const [normal = '', ...corners] = facet.match(/(?:normal|vertex) [^\n\r]+/g) ?? [];
+    const first = corners.indexOf(corners.toSorted()[0] ?? '');
+    const turned = [...corners.slice(first), ...corners.slice(0, first)];
+    return [`facet ${normal}`, 'outer loop', ...turned, 'endloop', 'endfacet'].join('\n');
+  });
+  return ['solid deck', ...triangles.toSorted(), 'endsolid deck', ''].join('\n');
+};
+const makeSolid = async (half: 'front' | 'back') => {
+  const file = join(out, `deck-8-${half}.stl`);
+  const { stdout, stderr } = await run(OPENSCAD, ['-D', `show="${half}"`, '-o', file, MODEL]);
+  if (!/Simple:\s+yes/.test(stdout + stderr)) throw new Error(`The ${half} is not a closed solid`);
+  await writeFile(file, sorted(await readFile(file, 'utf8')));
+  return file;
+};
+
+await mkdir(out, { recursive: true });
+const solids = [await makeSolid('front'), await makeSolid('back')];
+const script = join(HERE, 'picture.py');
+await run(BLENDER, ['-b', '--factory-startup', '-P', script, '--', SIZES, screen, out], {
+  maxBuffer: 2 ** 26,
+});
+const views = ['front', 'above', 'behind', 'modules', 'open'];
+const files = [...solids, ...views.map((view) => join(out, `deck-8-${view}.png`))];
+const sums = await Promise.all(
+  files.map(async (file) =>
+    createHash('sha256')
+      .update(await readFile(file))
+      .digest('hex'),
+  ),
+);
+console.log(files.map((file, at) => `${sums[at] ?? ''}  ${file.replace(out, '')}`).join('\n'));

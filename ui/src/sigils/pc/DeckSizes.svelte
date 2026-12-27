@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DeckSize } from '../../device/decks';
+  import { type DeckSize, PLANNED } from '../../device/decks';
   import Button from '../../sparks/Button.svelte';
 
   type Props = {
@@ -15,13 +15,12 @@
 
   const centimetres = (millimetres: number) => String(Math.round(millimetres) / 10);
   const about = $derived(
-    decks.slice(at, at + 1).map(({ width, height, panel, hasBars }) => ({
+    decks.slice(at, at + 1).map(({ width, height, panel }) => ({
       case: `The case is ${centimetres(width)} by ${centimetres(height)} cm.`,
       more:
-        panel.inches === decks[0]?.panel.inches
-          ? 'Everything is in its place.'
-          : 'Keys, pads, knobs and buttons are as large as before. The knobs stand further apart, under their words. The piano stays in the middle.',
-      bars: hasBars ? 'This screen is taller, so it stays black above and below the picture.' : '',
+        panel.inches === PLANNED
+          ? 'This is the size we plan to build.'
+          : `Only to compare. Keys, pads, knobs and buttons are just as large as with ${String(PLANNED)} inch.`,
     })),
   );
 </script>
@@ -48,7 +47,7 @@
   <Button size="small" onclick={onback}>Back</Button>
 </div>
 {#each about as words, line (line)}
-  <p aria-live="polite"><b>{words.case}</b> {words.more} {words.bars}</p>
+  <p aria-live="polite"><b>{words.case}</b> {words.more}</p>
 {/each}
 
 <style>

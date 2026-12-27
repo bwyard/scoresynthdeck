@@ -2,7 +2,7 @@
   import { BUTTONS as CHOSEN } from '../../buttons.svelte';
   import { COMMANDS } from '../../commands';
   import type { DeckSize } from '../../device/decks';
-  import { type Area, PICTURE } from '../../device/measurements';
+  import type { Area } from '../../device/measurements';
   import { isBlack } from '../../notes';
   import type { Session } from '../../session.svelte';
   import Knob from '../../sparks/Knob.svelte';
@@ -24,6 +24,15 @@
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
 
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
+  const VOLUME = 'Volume';
+  const volume = $derived(session.dials.find(({ name }) => name === VOLUME));
+  const sliders = $derived(
+    deck.sliders.map((slider) => ({
+      slider,
+      slot: slider.window ?? slider,
+      isUp: slider.height > slider.width,
+    })),
+  );
   const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
   const keys = $derived(deck.keys.map((key, at) => ({ key, note: session.lowest + at })));
   const buttons = $derived(
@@ -48,9 +57,9 @@
   <div class="glass" style={place(deck.glass)}></div>
   <div
     class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / PICTURE.width}"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
   >
-    <DeckScreen {session} />
+    <DeckScreen {session} height={deck.drawn.height} />
   </div>
   {#each buttons as { box, label, press } (box.name)}
     <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
@@ -93,6 +102,30 @@
         />
       </div>
     </div>
+  {/each}
+  {#each sliders as { slider, slot, isUp } (slider.name)}
+    <span class="name" style={place({ ...slider, y: slider.y - 3.2, height: 3 })}
+      >{slider.name}</span
+    >
+    <!-- The others wait for what they do to be made. -->
+    <input
+      type="range"
+      class={{ up: isUp }}
+      style={place(
+        isUp
+          ? { ...slot, x: slider.x, width: slider.width }
+          : { ...slot, y: slider.y, height: slider.height },
+      )}
+      aria-label={slider.name}
+      disabled={slider.name !== VOLUME || !volume}
+      title={slider.name === VOLUME ? undefined : 'Not made yet'}
+      min={0}
+      max={100}
+      value={slider.name === VOLUME ? (volume?.value ?? 0) * 100 : 50}
+      oninput={(event) => {
+        if (volume) session.turnTo(volume.knob, event.currentTarget.valueAsNumber / 100);
+      }}
+    />
   {/each}
   {#each keys as { key, note } (key.name)}
     <button
@@ -147,6 +180,21 @@
   }
   .case > .black:not(.lit) {
     background: #1a181e;
+  }
+  .name {
+    overflow: visible;
+    font-size: max(var(--words), 7px);
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .up {
+    writing-mode: vertical-lr;
+    direction: rtl;
   }
   .knob :global(span) {
     display: none;
