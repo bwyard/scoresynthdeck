@@ -1,11 +1,13 @@
 <script lang="ts">
   import { partText } from '../../arranging';
+  import { afterText, beatOf, isStepNow, notesIn } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { noteName } from '../../notes';
   import { colourOf, partName, PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
-  import { isTune, stepInBar, STEPS } from '../../song';
+  import { isTune } from '../../song';
+  import StepLength from '../../sigils/StepLength.svelte';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
   import { comeIntoView } from '../../steer';
@@ -13,15 +15,23 @@
   type Props = { session: Session };
   const { session }: Props = $props();
 
-  const now = $derived(stepInBar(session.tape.step));
-  const numbers = Array.from({ length: STEPS }, (_, at) => at);
+  const BEAT = 960;
+  const { beating, tape } = $derived(session);
+  const stepsOf = (part: number) =>
+    beating.stepsOf(part).map((one) => ({
+      ...one,
+      isFirst: one.at % BEAT === 0,
+      isNow: isStepNow(one, beating.ticks, tape.step),
+    }));
+  const numbers = $derived(stepsOf(PIANO));
+  const missed = $derived(beating.missedBy(session.beatParts));
   const rows = $derived(
     session.beatParts.map((part) => ({
       part,
       name: part === PIANO ? 'Piano' : session.padName(part),
-      steps: session.tape.song.steps[part] ?? [],
+      steps: stepsOf(part),
       isNamed:
-        part === PIANO || isTune(session.tape.song.steps[part] ?? [], session.parts[part]?.note),
+        part === PIANO || isTune(notesIn(beatOf(tape.song, part)), session.parts[part]?.note),
       isChosen: part === session.selected,
       isPlaying: session.lights.isPlaying(part),
     })),
@@ -29,11 +39,12 @@
   const pick = (event: PointerEvent, part: number) => {
     session.hitRow(`p${String(event.pointerId)}`, part);
   };
-  const next = $derived(
+  const tip = $derived(
     session.stepNote === undefined
       ? 'Click a step to add the sound'
       : `Click a step to add ${noteName(session.stepNote)}`,
   );
+  const next = $derived(missed ?? tip);
 </script>
 
 <!-- One row for every sound, which looks nothing like the pads. -->
@@ -45,12 +56,14 @@
     }}
   />
 {:else}
-  <div>
+  <div style:--steps={numbers.length}>
     <Where
       news={session.news}
       path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
       {next}
-    />
+    >
+      <StepLength {beating} />
+    </Where>
     <p class="row">
       <Button
         size="small"
@@ -58,8 +71,8 @@
           session.showOneSound(true);
         }}>Show one sound</Button
       >
-      {#each numbers as at (at)}
-        <b aria-hidden="true" class={{ first: at % 4 === 0, here: now === at }}>{at + 1}</b>
+      {#each numbers as { step, isFirst, isNow } (step)}
+        <b aria-hidden="true" class={{ first: isFirst, here: isNow }}>{step + 1}</b>
       {/each}
     </p>
     <Scroll>
@@ -92,14 +105,15 @@
               >
             {/if}
           </span>
-          {#each steps as note, at (at)}
+          {#each steps as { step, at, note, after, isFirst, isNow } (at)}
             <button
               type="button"
-              class={{ step: true, first: at % 4 === 0, on: note !== null, now: now === at }}
-              aria-label="Step {at + 1} of {partName(part)}"
+              class={{ step: true, first: isFirst, on: note !== null, now: isNow }}
+              aria-label="Step {step + 1} of {partName(part)}{afterText(after)}"
               aria-pressed={note !== null}
-              onclick={() => session.toggleStep(at, part)}
-              >{note !== null && isNamed ? noteName(note) : ''}</button
+              onclick={() => session.toggleHit(at, part)}
+              >{note !== null && isNamed ? noteName(note) : ''}{#if after}<em>+{after}</em
+                >{/if}</button
             >
           {/each}
         </section>
@@ -117,7 +131,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 11rem repeat(16, minmax(0, 1fr));
+    grid-template-columns: 11rem repeat(var(--steps), minmax(0, 1fr));
     gap: 3px;
     margin: 0;
   }
@@ -187,6 +201,15 @@
   .name.playing {
     color: var(--on-accent);
     background: var(--colour);
+  }
+  /* Notes that come before the next step. */
+  em {
+    color: var(--colour);
+    font-style: normal;
+    font-weight: bold;
+  }
+  .on em {
+    color: inherit;
   }
   .step.now {
     box-shadow: inset 0 0 0 2px #fff;

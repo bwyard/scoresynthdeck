@@ -81,6 +81,15 @@ export const textOf = (selector: string) =>
     textContent.replace(/\s+/g, ' ').trim(),
   );
 
+/** How many rows and columns these parts lie in. */
+export const layoutOf = (selector: string) => {
+  const places = [...document.querySelectorAll(selector)].map((part) =>
+    part.getBoundingClientRect(),
+  );
+  const differ = (all: readonly number[]) => new Set(all.map(Math.round)).size;
+  return { rows: differ(places.map(({ y }) => y)), columns: differ(places.map(({ x }) => x)) };
+};
+
 /** All text on the deck's screen that is cut off, or that falls off its button or the screen. */
 export const textThatDoesNotFit = () => {
   const screen = document.querySelector('.device');

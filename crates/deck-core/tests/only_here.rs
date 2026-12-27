@@ -109,6 +109,7 @@ fn part(song: &Song, section: usize) -> Section {
         of: None,
         bars: opened.bars,
         steps: opened.steps,
+        between: opened.between,
         layers: opened.layers.into_iter().map(bare).collect(),
         beat: opened.beat,
     }

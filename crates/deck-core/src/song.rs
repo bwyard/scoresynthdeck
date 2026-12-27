@@ -1,5 +1,6 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
+use crate::hits::Hit;
 use crate::line::{Line, Point};
 use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
@@ -203,6 +204,9 @@ pub struct Song {
     pub parts: Vec<Part>,
     /// The note of every step of every part. The pattern is one bar and repeats.
     pub steps: Vec<[Option<u8>; STEPS]>,
+    /// The notes of the pattern that are not on one of these steps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub between: Vec<Hit>,
     pub layers: Vec<Layer>,
     /// Songs from before there were effects have none.
     #[serde(default)]
@@ -252,6 +256,13 @@ pub enum Change {
     Step {
         part: u8,
         step: u8,
+        note: Option<u8>,
+    },
+    /// The same at a moment of the bar, in ticks, which can be between two of the 16 steps.
+    Hit {
+        part: u8,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        at: i64,
         note: Option<u8>,
     },
     /// Turns a layer of the open part off or on, or its beat when there is no layer.
@@ -383,6 +394,7 @@ impl Default for Song {
             bars: 2,
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
+            between: Vec::new(),
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
@@ -498,6 +510,7 @@ impl Song {
                     *place = note.filter(|note| *note < NOTES);
                 }
             }
+            Change::Hit { part, at, note } => return self.with_hit(part, at, note),
             Change::Mute { layer, muted } => {
                 self.with_level(layer, |level| Level { muted, ..level });
             }

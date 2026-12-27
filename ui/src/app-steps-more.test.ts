@@ -538,12 +538,12 @@ describe('finer and coarser steps', () => {
     expect(session.listing.writing.by).toBe(16);
   });
 
-  it('stays the same in the beat, and says so', async () => {
-    const { user, session, status, names } = await openMore([]);
+  it('is the same in the beat, which has one bar', async () => {
+    const { user, session, names } = await openMore([]);
     session.listing.show({ kind: 'beat', part: 3 });
     await user.click(await screen.findByRole('button', { name: 'More steps' }));
-    expect(session.listing.gridText).toBe('4 in a beat');
-    expect(status()).toHaveTextContent('The beat stays like this');
-    expect(names()).toEqual(['Line', 'Go on by', 'This sound']);
+    expect(session.listing.gridText).toBe('6 in a beat');
+    expect(session.listing.rows).toHaveLength(24);
+    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
   });
 });

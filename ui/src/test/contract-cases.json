@@ -397,6 +397,117 @@
       ]
     },
     {
+      "name": "the beat has notes between its steps",
+      "does": [
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": 35 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 480, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 100, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 3920, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": -80, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 17, "at": 160, "note": 33 } }],
+        [
+          "edit",
+          {
+            "change": { "kind": "note", "how": { "kind": "hit", "part": 1, "at": 160, "note": 40 } }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 160, "to": 320 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 320, "to": 480 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 480, "to": 80 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 80, "to": 3840 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 640, "to": 720 }
+            }
+          }
+        ],
+        ["copy", { "span": { "track": { "kind": "beat", "part": 1 }, "from": 0, "to": 480 } }],
+        ["paste", { "track": { "kind": "beat", "part": 1 }, "at": 960 }],
+        ["paste", { "track": { "kind": "beat", "part": 2 }, "at": 100 }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "fill",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 960 },
+                "every": 320,
+                "length": 320,
+                "part": 4,
+                "note": 36
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "higher",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 320, "to": 960 },
+                "by": 2
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "takeAway",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 640 }
+              }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": null } }],
+        ["undo", {}],
+        ["undo", {}],
+        ["edit", { "change": { "kind": "clear" } }]
+      ]
+    },
+    {
       "name": "parts are copied, named, ordered and taken away",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
@@ -554,6 +665,7 @@
           { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": "little" } }
         ],
         ["pull_recorded", { "pull": null }],
+        ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
         ["click", { "on": false }],
         ["knobs_turn", { "part": 2 }],
         ["volume", { "value": 0.5 }],

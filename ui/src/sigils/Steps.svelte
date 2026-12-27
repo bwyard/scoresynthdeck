@@ -1,45 +1,57 @@
 <script lang="ts">
+  import { afterText, beatOf, isStepNow, notesIn } from '../hits';
   import { noteName } from '../notes';
   import { colourOf, PIANO } from '../parts';
   import type { Session } from '../session.svelte';
-  import { isTune, stepInBar, stepOf } from '../song';
+  import { isTune } from '../song';
 
   type Props = { session: Session };
   const { session }: Props = $props();
 
   /** More dots than this do not fit on a step. */
   const MOST_DOTS = 5;
-  const now = $derived(stepInBar(session.tape.step));
+  const BEAT = 960;
+  const { beating, tape } = $derived(session);
+  const beats = $derived(
+    session.beatParts
+      .filter((part) => part !== session.selected)
+      .map((part) => ({ part, beat: beatOf(tape.song, part) })),
+  );
   const isNamed = $derived(
     session.selected === PIANO ||
-      isTune(
-        session.tape.song.steps[session.selected] ?? [],
-        session.parts[session.selected]?.note,
-      ),
+      isTune(notesIn(beatOf(tape.song, session.selected)), session.parts[session.selected]?.note),
   );
   const steps = $derived(
-    (session.tape.song.steps[session.selected] ?? []).map((note, at) => ({
-      note,
-      others: session.beatParts
-        .filter((part) => part !== session.selected && stepOf(session.tape.song, part, at) !== null)
+    beating.stepsOf(session.selected).map((one) => ({
+      ...one,
+      isNow: isStepNow(one, beating.ticks, tape.step),
+      isStrong: one.at % BEAT === 0,
+      others: beats
+        .filter(({ beat }) => beat.some(({ at }) => at >= one.at && at < one.at + beating.ticks))
         .slice(0, MOST_DOTS),
     })),
   );
 </script>
 
 <!-- Two long rows, so that nobody takes them for the pads. -->
-<section aria-label="Beat" style:--colour={colourOf(session.selected)}>
-  {#each steps as { note, others }, at (at)}
+<section
+  aria-label="Beat"
+  style:--colour={colourOf(session.selected)}
+  style:--steps={beating.columns}
+>
+  {#each steps as { step, at, note, after, isNow, isStrong, others } (at)}
     <button
       type="button"
-      class={{ strong: at % 4 === 0, on: note !== null, now: now === at }}
-      aria-label="Step {at + 1}"
+      class={{ strong: isStrong, on: note !== null, now: isNow }}
+      aria-label="Step {step + 1}{afterText(after)}"
       aria-pressed={note !== null}
-      onclick={() => session.toggleStep(at)}
+      onclick={() => session.toggleHit(at)}
     >
-      {note !== null && isNamed ? noteName(note) : at + 1}
+      <span>
+        {note !== null && isNamed ? noteName(note) : step + 1}{#if after}<em>+{after}</em>{/if}
+      </span>
       <span class="dots">
-        {#each others as part (part)}<i style:background={colourOf(part)}></i>{/each}
+        {#each others as { part } (part)}<i style:background={colourOf(part)}></i>{/each}
       </span>
     </button>
   {/each}
@@ -48,7 +60,8 @@
 <style>
   section {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(var(--steps), 1fr);
+    grid-auto-rows: 1fr;
     gap: 0.35rem;
   }
   button {
@@ -64,6 +77,20 @@
   }
   .on {
     background: var(--colour);
+  }
+  /* Notes that come before the next step. */
+  em {
+    margin-left: 0.3em;
+    padding: 0 0.3em;
+    color: #1d1b22;
+    background: var(--colour);
+    border-radius: 0.3em;
+    font-style: normal;
+    font-weight: bold;
+  }
+  .on em {
+    color: #fff;
+    background: #1d1b22;
   }
   .now {
     box-shadow: inset 0 0 0 3px #fff;

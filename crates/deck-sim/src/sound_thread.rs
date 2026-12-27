@@ -271,7 +271,13 @@ fn full() -> Song {
             note: Some(40 + part),
         })
     });
-    beat.fold(Song { layers, ..song }, Song::changed)
+    let between = [120, 160, 320, 80].map(|at| Change::Hit {
+        part: 3,
+        at,
+        note: Some(45),
+    });
+    beat.chain(between)
+        .fold(Song { layers, ..song }, Song::changed)
         .drawn(&[0, 1].map(|beat| Point {
             at: beat * BEAT * 6,
             pitch: 60.0 + beat as f32 * 12.0,

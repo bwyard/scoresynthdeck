@@ -351,12 +351,17 @@ impl Recorder {
             .is_some_and(|(last, song)| change.goes_on_from(*last) && Arc::ptr_eq(song, &self.song))
     }
 
+    fn has_notes_of(&self, next: &Song) -> bool {
+        (&next.layers, &next.steps, &next.between)
+            == (&self.song.layers, &self.song.steps, &self.song.between)
+    }
+
     /// Goes on with other notes, but not while it records. All of one turn of a knob is one change.
     fn with_notes(self, next: Song, change: Change) -> Self {
         if self.recording.is_some() {
             return self;
         }
-        if next.layers == self.song.layers && next.steps == self.song.steps {
+        if self.has_notes_of(&next) {
             return self;
         }
         let goes_on = self.goes_on(change);
@@ -397,10 +402,7 @@ impl Recorder {
             .with_samples(&self.clip_samples)
             .with_needed_samples();
         let frames: usize = next.samples.iter().map(|it| it.wave.frames()).sum();
-        if self.recording.is_some()
-            || frames > MOST_FRAMES_IN_A_SONG
-            || (next.layers == self.song.layers && next.steps == self.song.steps)
-        {
+        if self.recording.is_some() || frames > MOST_FRAMES_IN_A_SONG || self.has_notes_of(&next) {
             return self;
         }
         Self {
