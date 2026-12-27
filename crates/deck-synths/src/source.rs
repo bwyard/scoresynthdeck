@@ -25,8 +25,12 @@ const STRETCH: f32 = 1.02;
 
 /// The one of a list that a knob is at.
 pub(crate) fn choice<T: Copy, const N: usize>(all: &[T; N], knob: f32) -> Option<T> {
-    let place = (knob * STRETCH * N as f32) as usize;
-    all.get(place.min(N - 1)).copied()
+    all.get(place_in(N, knob)).copied()
+}
+
+/// Which one that is.
+pub(crate) fn place_in(count: usize, knob: f32) -> usize {
+    ((knob * STRETCH * count as f32) as usize).min(count.saturating_sub(1))
 }
 
 /// An ear hears less of a low note, and more of the overtones of a high one. This makes all keys as loud as
@@ -73,7 +77,12 @@ pub(crate) struct Ramp<const N: usize> {
 impl<const N: usize> Ramp<N> {
     pub fn at(&self, sample: usize) -> [f32; N] {
         let share = (sample + 1) as f32 / BLOCK as f32;
-        pairs(self.from, self.to, |from, to| mix(from, to, share))
+        // In a loop and not with `pairs`, because there are many of them and it is several times as fast.
+        let mut now = self.from;
+        for (now, to) in now.iter_mut().zip(self.to) {
+            *now = mix(*now, to, share);
+        }
+        now
     }
 }
 

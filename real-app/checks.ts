@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { vi } from 'vitest';
 import type { App } from './app';
 import { openSoundFile } from './sound-file';
 import { until } from './until';
@@ -17,6 +18,19 @@ export const STATUS = '.device [role=status]';
 /** On the screen, where every step has a button too. */
 export const STEPS = '.device [aria-label^="Step "]';
 export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
+
+/** Waits for these words where the screen says what is recorded. When they don't come, it says what stands still. */
+export const waitForRecording = async (app: App, words: string) => {
+  const look = async () => {
+    const shown = await app.text('.screen .hot');
+    if (!shown.includes(words)) throw new Error(`"${words}" does not come, but "${shown}"`);
+  };
+  try {
+    await vi.waitFor(look, { timeout: 10_000, interval: 50 });
+  } catch (error) {
+    throw new Error(`${String(error)}. ${await app.whatStillWorks()}`, { cause: error });
+  }
+};
 
 /** Saves the song, and opens the sound file that is made. */
 export const saveSong = async (app: App) => {

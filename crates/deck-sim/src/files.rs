@@ -149,6 +149,7 @@ fn format_of(song: &Song) -> u32 {
         || song.has_only_here()
         || song.has_rounds()
         || song.has_endings()
+        || song.has_swing()
     {
         LEVELS
     } else if !song.has_first_mix() {
@@ -1133,6 +1134,24 @@ mod tests {
     }
 
     #[test]
+    fn the_swing_is_saved_and_older_songs_have_none() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let song = beat().changed(Change::Swing { amount: 0.5 });
+        save(place.path(), "song-1", &song)?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        let file = place.path().join("song-1.json");
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"swing\":0.5"));
+        std::fs::write(&file, text.replace("\"swing\":0.5", "\"swing\":1.5"))?;
+        assert!(open(place.path(), "song-1").is_err());
+        save(place.path(), "song-2", &beat())?;
+        let old = std::fs::read_to_string(place.path().join("song-2.json"))?;
+        assert!(!old.contains("swing"));
+        assert!(!open(place.path(), "song-2")?.has_swing());
+        Ok(())
+    }
+
+    #[test]
     fn how_the_keys_are_played_is_saved_and_older_songs_have_no_help() -> Result<()> {
         let place = tempfile::tempdir()?;
         let easy = Easy {
@@ -1179,7 +1198,9 @@ mod tests {
             }
         };
         assert!(has_format(&in_every_part(new - 1), "\"format\":1")?);
-        assert!(has_format(&in_every_part(new), "\"format\":4")?);
+        for sound in [new, number_of("BeepBox FM")?] {
+            assert!(has_format(&in_every_part(sound), "\"format\":4")?);
+        }
         let mut played = sung();
         let [first, ..] = first_parts();
         let layer = played.layers.first_mut().ok_or("no layer")?;
@@ -1298,6 +1319,7 @@ mod tests {
             ending(Some(fade)),
             when(Some(0), When::LastBar),
             when(None, When::NotLastBar),
+            Change::Swing { amount: 0.5 },
         ] {
             let song = sung()
                 .changed(change)
@@ -1309,6 +1331,8 @@ mod tests {
             .changed(loudness(Some(0), 1.0))
             .changed(ending(Some(fade)))
             .changed(ending(None))
+            .changed(Change::Swing { amount: 0.5 })
+            .changed(Change::Swing { amount: 0.0 })
             .changed(when(Some(0), When::LastBar))
             .changed(when(Some(0), When::Always))
             .changed(mute(Some(0)));

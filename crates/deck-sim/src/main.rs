@@ -26,6 +26,7 @@ mod midi;
 mod pen;
 #[cfg(test)]
 mod pretend_disk;
+mod pulse;
 mod recorder;
 #[cfg(test)]
 mod rubbish;

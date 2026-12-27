@@ -222,6 +222,7 @@ export const GUIDES: readonly Guide[] = [
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the synths that all the sounds are made with.',
+      'One of them is BeepBox FM. Its first slider picks one of 91 sounds. They are in the other groups too.',
       'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
     ],
   },
@@ -443,6 +444,17 @@ export const GUIDES: readonly Guide[] = [
       'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
       '[Loop] is how long the open part is before it starts again. A bar is 16 steps.',
       '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
+    ],
+  },
+  {
+    title: 'Make a beat swing',
+    steps: [
+      'Press [Beat] and move Swing. Every second step comes a little late. In the window, press Show one sound to see it.',
+      'At 0 % the song is straight. At 100 % the first of two steps is twice as long as the second.',
+      'It is for all notes in the whole song. They stay where they are in Notes and Beat, and only sound later. At 0 % it is the old song again.',
+      'The click, what the microphone heard and what the theremin plays do not move.',
+      'You can record while it swings. A note comes back when you played it.',
+      '[Undo] takes it back. A new song begins without it.',
     ],
   },
   {

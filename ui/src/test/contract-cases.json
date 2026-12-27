@@ -373,6 +373,17 @@
       ]
     },
     {
+      "name": "a song swings within its range, undo brings it back, and an empty one is straight",
+      "does": [
+        ["edit", { "change": { "kind": "swing", "amount": 0.35 } }],
+        ["undo", {}],
+        ["edit", { "change": { "kind": "swing", "amount": -1 } }],
+        ["edit", { "change": { "kind": "swing", "amount": 9 } }],
+        ["edit", { "change": { "kind": "clear" } }],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "everything is cleared, but not the speed",
       "does": [
         ["edit", { "change": { "kind": "tempo", "tempo": 140 } }],

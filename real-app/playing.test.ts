@@ -9,6 +9,7 @@ import {
   PLACES,
   SAVED,
   STATUS,
+  waitForRecording,
   writesNotes,
 } from './checks';
 
@@ -217,7 +218,7 @@ describe('the theremin in a song', () => {
     await app.pressOnScreen('Main');
     await app.press('Click');
     await app.press('Record');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await waitForRecording(app, 'Bar 1');
     await app.pressOnScreen('Theremin');
     await app.holdOnScreen(PLAY, 0.25, 0.1);
     await isInTune(app, 0.25);

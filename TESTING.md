@@ -58,8 +58,10 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
+| Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
 | Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
 | The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
+| The 91 sounds of BeepBox FM: overtones as BeepBox itself makes them, pitch, envelopes and loops as its formulas say, in tune, as loud as each other on every octave, no click, and heard at every end of their sliders | `crates/deck-synths/tests/beepbox.rs`, inside `crates/deck-synths/src/beepbox/mod.rs` |
 | Our own synths are as loud as the others, and one that plays a note at a time slides and goes back to the key below | `crates/deck-core/tests/own.rs` |
 | How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
 | Fills: layers and beats in only the last bar, or in all others | `crates/deck-core/tests/fills.rs` |
@@ -75,6 +77,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
 | Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song, which stay there when they are thrown away. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
+| A speaker or microphone that complains and goes on, one that only stands still, and a song that the deck does not play any more | inside `crates/deck-sim/src/pulse.rs` and `app/record.rs`, `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
 | The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
@@ -102,7 +105,8 @@ screen. It listens to what is played:
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
 has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
 every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
-of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It saves
+of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It lets a beat swing and
+looks in the file when the late step begins. It saves
 and opens a song, and checks that all text fits on the 8 inch screen. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,

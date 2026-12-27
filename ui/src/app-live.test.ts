@@ -130,6 +130,21 @@ describe('the lock', () => {
 });
 
 describe('the next part', () => {
+  it.each(['stopped', 'lost'] as const)('is forgotten when the sound %s', async (what) => {
+    const { deck, user } = await openLive(THREE);
+    await user.click(button(PLAY));
+    await user.click(button('Next part'));
+    expect(status()).toHaveTextContent('Verse begins at the next bar');
+    deck.tell(what, 'no speakers');
+    await vi.waitFor(() => {
+      expect(status()).toHaveTextContent('No sound: no speakers');
+    });
+    // What the deck said just before that.
+    deck.tell('waiting', 1);
+    expect(button('Next part')).toHaveAttribute('aria-pressed', 'false');
+    expect(status()).toHaveTextContent('No sound: no speakers');
+  });
+
   it('waits for the bar, says so, and can be taken back', async () => {
     const { deck, user } = await openLive(THREE);
     await user.click(button(PLAY));

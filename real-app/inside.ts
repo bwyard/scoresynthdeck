@@ -157,3 +157,37 @@ export const sizes = () => {
     page: { width: scrollWidth, height: scrollHeight },
   };
 };
+
+type News = { readonly event: string; readonly payload: unknown };
+type Tauri = {
+  readonly invoke: (command: string, given: unknown) => unknown;
+  readonly transformCallback: (hear: (news: News) => void) => number;
+};
+type Counting = typeof window & { __TAURI_INTERNALS__: Tauri; __news?: readonly News[] };
+
+/** From now on, keeps what the deck tells about its place in the song and the sound it makes. */
+export const keepNews = () => {
+  const page = window as Counting;
+  const isKeeping = page.__news !== undefined;
+  page.__news = [];
+  if (isKeeping) return;
+  const { invoke, transformCallback } = page.__TAURI_INTERNALS__;
+  const handler = transformCallback((news) => {
+    page.__news = [...(page.__news ?? []), news];
+  });
+  ['step', 'drawing', 'lost'].forEach((event) => {
+    void invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler });
+  });
+};
+
+export const readNews = () => {
+  const news = (window as Counting).__news ?? [];
+  const drawings = news.filter(({ event }) => event === 'drawing');
+  return {
+    steps: news.filter(({ event }) => event === 'step').map(({ payload }) => payload),
+    drawings: drawings.length,
+    withSound: drawings.filter(({ payload }) => Array.isArray(payload) && payload.length > 0)
+      .length,
+    lost: news.filter(({ event }) => event === 'lost').map(({ payload }) => payload),
+  };
+};

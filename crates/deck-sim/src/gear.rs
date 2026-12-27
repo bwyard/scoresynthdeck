@@ -3,7 +3,7 @@
 use crate::disk::Place;
 use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
-use cpal::{Device, DeviceId, ErrorKind, Host};
+use cpal::{Device, DeviceId, Host};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 use std::io;
@@ -114,14 +114,6 @@ pub fn write<'a>(
     place.make()?;
     let text = serde_json::to_string(chosen)?;
     place.write(FILE, NEW_FILE, |file| Ok(file.write_all(text.as_bytes())?))
-}
-
-/// Whether a speaker or microphone stopped for good. After a hiccup it goes on.
-pub fn is_the_end(kind: ErrorKind) -> bool {
-    !matches!(
-        kind,
-        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
-    )
 }
 
 fn default_of(host: &Host, kind: Kind) -> Result<Device, String> {

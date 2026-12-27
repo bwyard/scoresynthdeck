@@ -4,11 +4,12 @@ The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instrume
 and from Score (github.com/bwyard/score-studio, Apache License 2.0).
 MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Public License 2.0).
 It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
-The settings of some of the sounds were worked out from BeepBox by John Nesky.
+The settings of some of the sounds were worked out from BeepBox by John Nesky,
+and the synth BeepBox FM was adapted from its code.
 Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 
 ================================================================
-Used by: settings of sounds from BeepBox
+Used by: BeepBox FM, and settings of other sounds from BeepBox
 
 MIT License
 

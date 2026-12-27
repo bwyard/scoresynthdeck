@@ -63,6 +63,8 @@ export type News = {
   trouble: string | null;
   /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
   lost: string | null;
+  /** What was begun does not play. Without any sound this says why. */
+  stopped: string | null;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };
@@ -89,6 +91,7 @@ const NAMES = [
   'midi',
   'trouble',
   'lost',
+  'stopped',
   'pen',
 ] as const;
 

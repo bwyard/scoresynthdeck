@@ -54,6 +54,45 @@ describe('a speaker that is gone', () => {
     expect(deck.keysPlay).toHaveBeenCalledTimes(1);
   });
 
+  it('does not say that something plays when the deck says that nothing does', async () => {
+    const { deck, user } = await open();
+    const screen = () => document.querySelector('.screen');
+    await user.click(button(/^Record/));
+    deck.tell('step', -8);
+    await waitFor(() => {
+      expect(screen()).toHaveTextContent('Get ready 3');
+    });
+    deck.tell('stopped', null);
+    await says('The song has stopped');
+    expect(screen()).not.toHaveTextContent('Get ready');
+    expect(screen()).not.toHaveTextContent('REC');
+    expect(deck.record).toHaveBeenLastCalledWith(false);
+    expect(button(/^Play Space/)).toBeVisible();
+
+    await user.click(button(/^Play Space/));
+    expect(button(/^Stop Space/)).toBeVisible();
+    deck.tell('stopped', 'no speakers');
+    await says('No sound: no speakers');
+    expect(button(/^Play Space/)).toBeVisible();
+  });
+
+  it('does not say either that a kept loop plays by itself', async () => {
+    const deck = createFakeDeck();
+    const session = createSession(deck, createStore());
+    const end = session.start();
+    await waitFor(() => {
+      expect(session.front).toBeDefined();
+    });
+    await session.keeping.keep();
+    await session.keeping.toggleHear();
+    expect(session.keeping.isHearing).toBe(true);
+    deck.tell('stopped', null);
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(false);
+    });
+    end();
+  });
+
   it('keeps what was recorded until then', async () => {
     const { deck, user } = await open();
     await user.click(button(/^Record/));

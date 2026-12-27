@@ -9,7 +9,6 @@ use crate::trim::trimmed;
 use crate::wav;
 use deck_core::{MOST_FRAMES, Sample};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 type Answer<T> = Result<T, String>;
 
@@ -37,8 +36,9 @@ impl Sampling {
     /// Takes what the microphone heard since the last time, as far as it fits. Says how it is now, or nothing
     /// when it was over before.
     fn hear(&mut self) -> Option<SoFar> {
-        let ear = &self.microphone.as_ref()?.ear;
-        let is_lost = ear.lost.load(Ordering::Relaxed);
+        let microphone = self.microphone.as_mut()?;
+        let is_lost = microphone.is_lost();
+        let ear = &microphone.ear;
         let before = self.sound.len();
         let room = MOST_FRAMES.saturating_sub(before);
         self.sound
@@ -325,12 +325,37 @@ mod tests {
     }
 
     #[test]
+    fn a_complaint_does_not_end_a_recording_while_sound_comes_in() {
+        let folder = tempfile::tempdir().unwrap();
+        let app = App::quiet();
+        let ear = open(&app, 2);
+        let complain = || {
+            let unclear = cpal::ErrorKind::BackendError;
+            ear.pulse.complain(cpal::Error::new(unclear));
+        };
+        let over = || told(&app)[0].1["over"].clone();
+        for _ in 0..70 {
+            complain();
+            ear.hear(&hit(2_000.0), 1);
+            assert_eq!(over(), json!(null));
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        complain();
+        let looks = (0..200).find(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            over() == json!("lost")
+        });
+        assert!(looks.is_some_and(|looks| looks >= 25), "{looks:?}");
+        assert!(finish(&app, folder.path()).is_some());
+    }
+
+    #[test]
     fn a_microphone_that_goes_leaves_what_it_heard() {
         let folder = tempfile::tempdir().unwrap();
         let app = App::quiet();
         let ear = open(&app, 2);
         hears(&ear, &hit(2_000.0));
-        ear.lost.store(true, Ordering::Relaxed);
+        ear.pulse.lose();
         assert_eq!(told(&app)[0].1["over"], json!("lost"));
         assert_eq!(told(&app), []);
         assert!(!app.is_sampling());

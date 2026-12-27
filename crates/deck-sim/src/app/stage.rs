@@ -620,6 +620,58 @@ mod tests {
         assert!(loudest(&plugs.hear(&app, 9_600)[1_600..]) < 1e-6);
     }
 
+    /// The window says that the song has stopped only when nobody asked for it.
+    #[test]
+    fn panic_and_stop_without_the_window_are_never_told_as_a_song_that_has_stopped() {
+        let (_folder, plugs, app, _) = on_stage();
+        let panel = Device::new("Panel".into(), true);
+        let press = || panel.hear(&app.reach(), &play_button());
+        let is_calm = |told: &[(String, Value)]| {
+            let is_news = |(what, _): &(String, Value)| what == "stopped" || what == "lost";
+            !told.iter().any(is_news)
+        };
+        run(&app);
+        assert!(is_calm(&heard(&plugs, &app, BAR_FRAMES / 4)));
+        app.buttons_do(vec![("play".into(), "panic".into())]);
+        press();
+        let told = heard(&plugs, &app, BAR_FRAMES);
+        assert!(is_calm(&told), "{told:?}");
+        assert!(!only(&told, "step").is_empty(), "the beat goes on");
+        app.buttons_do(vec![("play".into(), "play".into())]);
+        press();
+        assert!(is_calm(&heard(&plugs, &app, BAR_FRAMES)));
+        assert_eq!(app.wires.position(), None);
+
+        // The window hangs, and hears of both only later.
+        run(&app);
+        plugs.hear(&app, 4_800);
+        app.wires.order(Order::Panic);
+        press();
+        plugs.hear(&app, BAR_FRAMES);
+        let told = heard(&plugs, &app, BAR_FRAMES);
+        assert!(is_calm(&told), "{told:?}");
+        assert_eq!(app.wires.position(), None);
+    }
+
+    #[test]
+    fn a_part_that_waits_is_forgotten_with_the_sound() {
+        let (_folder, plugs, app, _) = on_stage();
+        run(&app);
+        heard(&plugs, &app, BAR_FRAMES / 2);
+        app.go_on_at(Some(1)).unwrap();
+        let told_of = heard(&plugs, &app, BAR_FRAMES / 4);
+        assert_eq!(only(&told_of, "waiting"), [json!(1)]);
+        plugs.pull_out(&app);
+        plugs.are(&[USUAL]);
+        app.look_for_sound();
+        told(&app);
+        run(&app);
+        let told = heard(&plugs, &app, BAR_FRAMES * 2);
+        assert_eq!(only(&told, "arrived"), [] as [Value; 0]);
+        assert_eq!(only(&told, "stopped"), [] as [Value; 0]);
+        assert_eq!(app.look(|recorder| recorder.song().open()), 0);
+    }
+
     /// What the panel sends when somebody presses its first button, which is Play.
     fn play_button() -> [u8; 3] {
         let mut sent = None;

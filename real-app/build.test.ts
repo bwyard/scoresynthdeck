@@ -2,7 +2,16 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, PLACES, SAVED, saveSong, STATUS, STEPS_ON } from './checks';
+import {
+  hear,
+  hearNothing,
+  PLACES,
+  SAVED,
+  saveSong,
+  STATUS,
+  STEPS_ON,
+  waitForRecording,
+} from './checks';
 import { openSoundFile } from './sound-file';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -25,7 +34,7 @@ const FILES = '.device [aria-label="Files of this song"] li';
 
 const record = async (note: number) => {
   await app.press('Record');
-  await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1 of 4');
+  await waitForRecording(app, 'Bar 1 of 4');
   await app.press(`Note ${String(note)}`, 'window', 300);
   await app.press('Finish');
   await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
@@ -267,6 +276,35 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(kept).toHaveLength(0);
     const { file } = await saveSong(app);
     expect(file.most(0, 2)).toBeGreaterThan(0.02);
+  });
+
+  it('swings: in the sound file a second step comes later, and Undo brings it back', async () => {
+    await app.press('New');
+    await app.set('Speed', '100');
+    await app.press('Pad 1');
+    await app.pressOnScreen('Beat');
+    await app.pressOnScreen('Show one sound');
+    await app.pressOnScreen('Step 4');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+    // A step takes 0.15 seconds, so the fourth one begins at 0.45. The screen may still name the
+    // file from before, so it is saved until the new one is there.
+    const begins = async (at: number) => {
+      const isThere = async () => {
+        const { file } = await saveSong(app);
+        return file.most(0, at - 0.005) < 0.001 && file.most(at, at + 0.04) > 0.02;
+      };
+      await expect.poll(isThere, { timeout: 15_000, interval: 300 }).toBe(true);
+    };
+    await begins(0.45);
+    await app.setOnScreen('Swing', '100');
+    await expect.poll(() => app.text('.device')).toContain('Swing 100 %');
+    await begins(0.5);
+    await app.press('Undo');
+    await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
+    await begins(0.45);
+    await app.pressOnScreen('Show all sounds');
+    // On Beat the keys go on with the pad.
+    await app.pressOnScreen('Main');
   });
 
   it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {

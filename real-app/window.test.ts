@@ -12,6 +12,7 @@ import {
   STATUS,
   STEPS_ON,
   textThatDoesNotFit,
+  waitForRecording,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -96,8 +97,8 @@ describe('the window on a computer', () => {
 
   it('records what is played as a layer', async () => {
     await app.press('Record');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Get ready');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await waitForRecording(app, 'Get ready');
+    await waitForRecording(app, 'Bar 1');
     await app.press('Note 60', 'window', 300);
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
@@ -107,13 +108,13 @@ describe('the window on a computer', () => {
 
   it('records nothing while it is paused, and undoes one note at a time', async () => {
     await app.press('Record');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await waitForRecording(app, 'Bar 1');
     await app.pressOnScreen('Pause');
-    await expect.poll(() => app.text('.screen .hot')).toContain('PAUSED');
+    await waitForRecording(app, 'PAUSED');
     await app.press('Note 62', 'window', 300);
     expect(await app.texts(LAYERS)).toHaveLength(1);
     await app.pressOnScreen('Go on');
-    await expect.poll(() => app.text('.screen .hot')).toContain('● REC');
+    await waitForRecording(app, '● REC');
     await app.press('Note 64', 'window', 300);
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(2);
     await app.press('Note 65', 'window', 300);

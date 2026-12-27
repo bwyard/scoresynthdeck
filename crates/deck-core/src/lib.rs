@@ -5,7 +5,6 @@
 
 mod alike;
 mod alone;
-pub mod beepbox;
 mod chop;
 mod deck;
 mod dials;
@@ -37,6 +36,7 @@ mod song;
 mod sounds;
 mod span;
 mod stems;
+mod swing;
 mod synth;
 mod take;
 mod theremin;
@@ -66,6 +66,7 @@ pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound, sound_at};
 pub use span::{Clip, Span, SpanChange, Track};
 pub use stems::Stem;
+pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;
 pub use when::When;

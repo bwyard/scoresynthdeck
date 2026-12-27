@@ -653,7 +653,7 @@ impl<H: Helper> Deck<H> {
             self.cut();
         }
         let origin = self.song.as_ref().map_or(0, |song| song.player.origin());
-        let (now, ticks) = self
+        let (now, ticks, swing) = self
             .song
             .as_ref()
             .map_or_default(|song| song.player.ticks());
@@ -665,18 +665,19 @@ impl<H: Helper> Deck<H> {
         let levels = self.mix.levels;
         let blocks = self.piece.chunks_mut(BLOCK).take(self.frames / BLOCK);
         for (passed, block) in blocks.enumerate() {
+            // What walks by itself keeps to the steps, also when they swing.
+            let (written, passing) =
+                swing.passing(now.map(|now| now + passed as f64 * ticks), ticks);
             let moment = Moment {
-                now: now.map(|now| now + passed as f64 * ticks),
-                ticks,
+                now: written,
+                ticks: passing,
                 seconds: self.block_seconds,
             };
+            let at = now.map(|now| (now + passed as f64 * ticks) as i64 - origin);
             let live = &mut self.live;
             self.piano.hands.pass(moment, &mut |event| {
                 live.apply(event);
-                heard(Heard::Live {
-                    at: moment.now.map(|now| now as i64 - origin),
-                    event,
-                });
+                heard(Heard::Live { at, event });
             });
             let mut mix = [SILENCE; BLOCK];
             self.live.render_at(clock, levels, &mut mix);

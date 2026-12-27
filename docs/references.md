@@ -21,7 +21,8 @@ The licences themselves are in the app, under **Licences**.
 | Royal poly | [What a Jupiter-8 is made of](https://en.wikipedia.org/wiki/Roland_Jupiter-8), and [its filter for what is low](https://electricdruid.net/highpass-filters-in-synths/) by Tom Wiltshire. The filter is that of Warm poly. [The real one](https://electricdruid.net/roland-filter-designs-with-the-ir3109-or-as3109/) can be heard after two of its four steps, and ours always is | How it works, no code | Not looked into |
 | Pocket chip | [Pan Docs](https://gbdev.io/pandocs/Audio.html), about the sound of an old game console (CC0). Its waves are drawn by us | How it works, no code | Not looked into |
 | How loud our own synths are to an ear, in their tests | ITU-R BS.1770, with the numbers from [loudness.py](https://github.com/BrechtDeMan/loudness.py) by Brecht De Man (MIT) | Numbers, only in tests | |
-| Some ready-made sounds, and data of 91 FM sounds | [BeepBox](https://github.com/johnnesky/beepbox) (MIT) | Settings, see [what was taken](beepbox.md) | |
+| BeepBox FM | [BeepBox](https://github.com/johnnesky/beepbox) by John Nesky and others (MIT), a program to make songs with in a browser. `synth/synth.ts`, `synth/filtering.ts` and `editor/EditorConfig.ts` at commit `355e510` | Code, adapted, and the settings of its 91 FM sounds. [What is different](beepbox.md#what-is-different-here) | Not looked into |
+| Seven other ready-made sounds | BeepBox | Settings, see [what was taken](beepbox.md) | |
 | `crates/deck-models`: sitar, mandolin, whistle, bottle, saxophone, shakers | [Synthesis ToolKit](https://github.com/thestk/stk) by Perry R. Cook and Gary P. Scavone | Code, rewritten. Each file says what is different | Not looked into |
 
 **What makes them different from each other**
@@ -36,6 +37,11 @@ The licences themselves are in the app, under **Licences**.
   **Octave**, **Fifth**, **Tearing** and **Thin**, and only the first two steps of the filter, so that more of the top is
   left. That makes it shine where Warm poly is soft. What is not the same: the 24 decibels cannot be chosen, and one wave
   cannot bend the other (cross modulation), because that makes false tones
+
+- **BeepBox FM**: four sine waves that are heard or bend each other, in 13 ways. The other FM synths here have two waves
+  or six. It is the only one with waves that bend themselves in loops that can go from one to another, an offset in Hz,
+  and filters after the waves that follow the note. It is made for its 91 sounds, so a new sound cannot be built with it:
+  its sliders change the one you picked
 
 The filters of Big mono, Little mono, Warm poly and Royal poly follow their formula for quiet sounds within 0.5 dB up to 3 kHz. Above that
 they differ more, because of how samples work, and mostly take away too much: up to 0.9 dB at 4 kHz, 1.9 dB at 6 kHz,
@@ -63,7 +69,7 @@ Left out on purpose: numbers in the place of names, and screens inside screens, 
 ```
 Mutable Instruments Plaits -> mi-plaits-dsp-rs --+
 Synthesis ToolKit (Cook, Scavone) -> deck-models +--> the sounds of Synth Deck
-BeepBox (settings only) -------------------------+
+BeepBox (91 FM sounds, settings of 7 others) ----+
 Prime (maths) -> Score (instruments) ------------+
 
 LSDj -> Dirtywave M8 -+

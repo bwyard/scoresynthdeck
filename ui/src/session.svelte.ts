@@ -663,6 +663,13 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'do' && isCommand(control.command)) obey(control.command, control.at);
   };
 
+  /** Nothing plays any more, and nobody asked for that. */
+  const standStill = async (why: string) => {
+    keeping.hasStopped();
+    await tape.stop();
+    say(why);
+  };
+
   const listeners: Listeners = {
     live: follow,
     key: followKey,
@@ -697,9 +704,10 @@ export const createSession = (deck: Deck, store: Store) => {
         say('The sound is back');
         return;
       }
-      void tape.stop().then(() => {
-        say(`No sound: ${problem}`);
-      });
+      void standStill(`No sound: ${problem}`);
+    },
+    stopped: (problem) => {
+      void standStill(problem === null ? 'The song has stopped' : `No sound: ${problem}`);
     },
     pen: drawing.press,
     drawing: (more) => {

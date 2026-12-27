@@ -9,6 +9,7 @@ use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::sounds::is_from_before;
 use crate::span::SpanChange;
+use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use crate::when::When;
@@ -194,6 +195,9 @@ impl Layer {
 pub struct Song {
     /// Beats per minute.
     pub tempo: f32,
+    /// How late every second step is heard. It moves no note in the song.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub swing: Swing,
     pub bars: u8,
     pub parts: Vec<Part>,
     /// The note of every step of every part. The pattern is one bar and repeats.
@@ -236,6 +240,10 @@ pub struct Song {
 pub enum Change {
     Tempo {
         tempo: f32,
+    },
+    /// How late every second step is heard, from 0 to 1.
+    Swing {
+        amount: f32,
     },
     Bars {
         bars: u8,
@@ -324,7 +332,8 @@ impl Change {
     pub fn is_turn(self, song: &Song) -> bool {
         match self {
             Self::Note { how } => how.is_turn(song),
-            Self::Loudness { .. }
+            Self::Swing { .. }
+            | Self::Loudness { .. }
             | Self::When { .. }
             | Self::Round { .. }
             | Self::Arrange {
@@ -353,6 +362,7 @@ impl Change {
                     how: Arrange::Ending { place: before, .. },
                 },
             ) => place == before,
+            (Self::Swing { .. }, Self::Swing { .. }) => true,
             _ => false,
         }
     }
@@ -362,6 +372,7 @@ impl Default for Song {
     fn default() -> Self {
         Self {
             tempo: 100.0,
+            swing: Swing::default(),
             bars: 2,
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
@@ -396,6 +407,10 @@ impl Song {
     /// Whether any layer goes round by itself.
     pub fn has_rounds(&self) -> bool {
         self.all_layers().any(|layer| layer.bars.is_some())
+    }
+
+    pub fn has_swing(&self) -> bool {
+        self.swing.amount() > 0.0
     }
 
     /// Of the open part, in ticks.
@@ -465,6 +480,7 @@ impl Song {
             Change::Tempo { tempo } if tempo.is_finite() => {
                 self.tempo = tempo.clamp(TEMPOS.0, TEMPOS.1);
             }
+            Change::Swing { amount } => self.swing = Swing::new(amount).unwrap_or(self.swing),
             Change::Bars { bars } => self.bars = bars.clamp(1, MAX_BARS),
             Change::Step { part, step, note } => {
                 if let Some(place) = self
@@ -584,6 +600,7 @@ impl Song {
     /// Whether a song from a file can be played.
     pub fn is_sound(&self) -> bool {
         (TEMPOS.0..=TEMPOS.1).contains(&self.tempo)
+            && self.swing.is_sound()
             && self.parts.len() == PARTS
             && self.effects.is_sound()
             && self.parts.iter().all(Part::is_sound)

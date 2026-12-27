@@ -332,6 +332,22 @@ fn a_thousand_presses_at_any_moment_each_begin_once_and_with_a_bar() {
     assert_eq!(stage.notes.len(), 1_001);
 }
 
+/// Both clocks are the same at every bar, so a part that comes swings from its first step on.
+#[test]
+fn with_swing_it_still_begins_exactly_at_the_bar() {
+    let heard = |swing: f32| {
+        let song = open(song(&[2, 3]), 0).changed(Change::Swing { amount: swing });
+        let mut stage = Stage::new(song);
+        stage.play([run(false)], bars(1) + bars(1) / 3);
+        stage.play([Order::Next(Some(1))], bars(4));
+        (stage.notes, stage.arrived, stage.deck.position())
+    };
+    let straight = heard(0.0);
+    assert_eq!(straight.1, [1]);
+    assert_eq!(heard(1.0), straight);
+    assert_eq!(heard(0.4), straight);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 

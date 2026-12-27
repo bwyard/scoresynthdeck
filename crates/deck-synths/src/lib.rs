@@ -1,4 +1,4 @@
-//! Nine synth voices of our own.
+//! Ten synth voices of our own.
 //!
 //! ```
 //! use deck_synths::{BLOCK, Kind, Note, Voice};
@@ -18,6 +18,8 @@
 //! [`Voice::new`] is the only thing here that takes memory. Make every voice before the sound starts,
 //! and use it again for each note.
 
+pub mod beepbox;
+mod between;
 mod big;
 mod chip;
 mod chorus;

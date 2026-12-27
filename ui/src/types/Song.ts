@@ -8,7 +8,11 @@ import type { Place } from "./Place";
 import type { Sample } from "./Sample";
 import type { Section } from "./Section";
 
-export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, beat: Level, 
+export type Song = { tempo: number, 
+/**
+ * How late every second step is heard, from 0 to 1.
+ */
+swing: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, beat: Level, 
 /**
  * Whether the beat is different only here.
  */

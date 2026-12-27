@@ -144,6 +144,10 @@ export const createKeeping = ({ deck, tape, layering, say }: Around) => {
     get isAsking() {
       return isAsking;
     },
+    /** The deck does not play it any more. */
+    hasStopped: () => {
+      heardIn = null;
+    },
     /** When another page opens. Nothing goes on there that can't be seen. */
     leave: () => {
       hush();

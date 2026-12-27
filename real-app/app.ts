@@ -16,7 +16,9 @@ import {
   buttonsOnOthers,
   findCap,
   findSpot,
+  keepNews,
   type Place,
+  readNews,
   setTo,
   sizes,
   textOf,
@@ -25,6 +27,7 @@ import {
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
 import { until } from './until';
+import { whatStillWorks } from './still';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
@@ -72,7 +75,7 @@ export const createApp = (options: Options) => {
     const panel = join(folder, 'panel');
     execFileSync('mkfifo', [panel]);
     const line = openSync(panel, 'r+');
-    const { settings, ear } = await startSoundCard(processes, folder);
+    const { settings, ear, taken, players } = await startSoundCard(processes, folder);
     const browser = await openBrowser(processes, BUILT, {
       ...process.env,
       ...settings,
@@ -146,6 +149,15 @@ export const createApp = (options: Options) => {
       texts: (selector: string) => browser.run(textOf, selector),
       text,
       textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
+      /** For a test that waits in vain: which part of the way from the deck to the window stands still. */
+      whatStillWorks: () =>
+        whatStillWorks({
+          keepNews: () => browser.run(keepNews),
+          readNews: () => browser.run(readNews),
+          complaints: browser.complaints,
+          taken,
+          players,
+        }),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
       closeWindow: async () => {
         closeSync(line);

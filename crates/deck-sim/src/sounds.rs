@@ -45,7 +45,7 @@ struct Page {
 pub struct KeptSound {
     /// The number in the name of its file, which never changes.
     #[ts(type = "number")]
-    id: u64,
+    pub(crate) id: u64,
     /// Empty when its file does not say.
     name: String,
     /// What it plays, as far as the file can be read.

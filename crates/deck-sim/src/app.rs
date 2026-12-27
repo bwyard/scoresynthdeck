@@ -3,7 +3,7 @@ pub mod sampler;
 mod stage;
 
 use crate::apart::{self, SavedApart};
-use crate::audio::{self, Begin, Wires};
+use crate::audio::{self, Begin, Watch, Wires};
 use crate::disk::Place;
 use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -11,6 +11,7 @@ use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
+use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
@@ -151,6 +152,8 @@ pub struct App {
     apart: Arc<AtomicU8>,
     /// The sound came back by itself, and the window does not know yet.
     is_back: Arc<AtomicBool>,
+    /// Looks after the speaker, and after what should play on it.
+    nurse: Arc<Mutex<(Nurse, Watch)>>,
     trouble: Arc<Mutex<Trouble>>,
     /// What the window was told of that last.
     told_trouble: Arc<Mutex<Option<String>>>,
@@ -191,6 +194,7 @@ impl App {
             problem: Arc::default(),
             apart: Arc::default(),
             is_back: Arc::default(),
+            nurse: Arc::default(),
             trouble: Arc::new(Mutex::new(trouble)),
             told_trouble: Arc::default(),
             folder,
@@ -479,12 +483,13 @@ impl App {
     /// Says how loud the microphone was since the last time, or that it is gone.
     fn tell_loudness(&self, window: &impl Window) {
         let mut trying = locked(&self.trying);
-        let Some(Microphone { ear, .. }) = trying.as_ref() else {
+        let Some(microphone) = trying.as_mut() else {
             return;
         };
+        let is_lost = microphone.is_lost();
+        let ear = &microphone.ear;
         let sound = std::iter::from_fn(|| ear.sound.pop());
         let loudest = sound.fold(0.0_f32, |most, x| most.max(x.abs()));
-        let is_lost = ear.lost.load(Ordering::Relaxed);
         window.tell("loudness", (!is_lost).then_some(loudest));
         if is_lost {
             *trying = None;
@@ -843,6 +848,7 @@ impl App {
             ending,
             playing,
         } = place.as_mut()?;
+        let is_lost = microphone.is_lost();
         let ear = &microphone.ear;
         let (tempo, ticks) = self.look(|recorder| {
             let song = recorder.song();
@@ -856,7 +862,7 @@ impl App {
         }
         let sound: Vec<f32> = std::iter::from_fn(|| ear.sound.pop()).collect();
         catch.hear(ear.began.get().copied(), sound);
-        let is_cut_off = ear.lost.load(Ordering::Relaxed) || playing.elapsed() > LONGEST_WAIT;
+        let is_cut_off = is_lost || playing.elapsed() > LONGEST_WAIT;
         if !*ending && !is_cut_off && !catch.is_done() {
             return None;
         }
@@ -885,13 +891,33 @@ impl App {
         if self.is_back.swap(false, Ordering::Relaxed) {
             window.tell("lost", None::<&str>);
         }
-        while let Some(complaint) = self.wires.complaints.pop() {
+        let pulse = &self.wires.pulse;
+        let (complaint, is_lost) = {
+            let (nurse, _) = &mut *locked(&self.nurse);
+            let now = Instant::now();
+            (nurse.complaint(pulse, now), nurse.is_lost(pulse, now))
+        };
+        if let Some(complaint) = complaint {
             eprintln!("sound: {complaint}");
         }
-        if self.wires.lost.swap(false, Ordering::Relaxed) {
+        if is_lost {
             self.wires.stopped();
+            // That is part of the news.
+            self.wires.want(false);
             *locked(&self.problem) = Some(LOST.to_owned());
             window.tell("lost", LOST);
+        }
+    }
+
+    /// Says that nothing plays, though the window began something. It only remembers what was pressed.
+    fn tell_stopped(&self, window: &impl Window) {
+        let problem = self.problem();
+        let has_stopped = {
+            let (_, watch) = &mut *locked(&self.nurse);
+            watch.has_stopped(&self.wires, problem.is_some())
+        };
+        if has_stopped {
+            window.tell("stopped", problem);
         }
     }
 
@@ -923,9 +949,13 @@ impl App {
                         window.tell("song", self.shown_song());
                     }
                 }
-                Heard::End => window.tell("end", ()),
+                Heard::End => {
+                    self.wires.want(false);
+                    window.tell("end", ());
+                }
             }
         }
+        self.tell_stopped(window);
         while let Some(control) = self.wires.controls.pop() {
             window.tell("control", Touch::now(control));
         }
@@ -989,6 +1019,7 @@ impl App {
             speaker: Arc::default(),
             problem: Arc::default(),
             is_back: Arc::default(),
+            nurse: Arc::default(),
             trouble: Arc::default(),
             apart: Arc::default(),
             told_trouble: Arc::default(),
@@ -1032,6 +1063,7 @@ impl App {
             speaker,
             problem,
             is_back: _,
+            nurse,
             trouble,
             told_trouble,
             apart: _,
@@ -1042,6 +1074,7 @@ impl App {
             (locked(listening), locked(trying), locked(chosen)),
             (locked(jobs), locked(problem), locked(trouble)),
             (locked(told_trouble), locked(speaker), locked(sampling)),
+            locked(nurse),
         );
         then()
     }
@@ -1071,7 +1104,7 @@ fn keep_sound<S>(
             // Two at once would both take what is played.
             drop(playing.take());
             wires.stopped();
-            wires.lost.store(false, Ordering::Relaxed);
+            wires.pulse.begin();
             let _ = tell.send(start(&wires, begin).map(|stream| {
                 playing = Some(stream);
             }));
@@ -1456,7 +1489,7 @@ pub(crate) mod tests {
 
         let ear = Arc::new(Ear::new(8_000));
         app.listen_to(Microphone::pretend(Arc::clone(&ear)));
-        ear.lost.store(true, Ordering::Relaxed);
+        ear.pulse.lose();
         assert_eq!(names(&told(&app, [])), ["microphone"]);
     }
 
@@ -1514,7 +1547,7 @@ pub(crate) mod tests {
         }
         assert_eq!(loudness(&app), [("loudness".to_owned(), json!(0.5))]);
         assert_eq!(loudness(&app), [("loudness".to_owned(), json!(0.0))]);
-        ear.lost.store(true, Ordering::Relaxed);
+        ear.pulse.lose();
         assert_eq!(loudness(&app), [("loudness".to_owned(), json!(null))]);
         assert_eq!(loudness(&app), []);
         assert!(app.look(|recorder| recorder.song().is_empty()));
