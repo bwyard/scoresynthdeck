@@ -17,13 +17,12 @@ const PIECE = '.device [aria-label="Piece"]';
 const FILES = '.device [aria-label^="Files in"] button';
 
 const pitchOf = (note: number) => 440 * 2 ** ((note - 69) / 12);
-/** A recording of these notes, half a second each. Every one is struck and fades, like on a piano. */
-const recordingOf = (notes: readonly number[]) => {
-  const long = RATE / 2;
+/** A recording of these notes, so many seconds each. Every one is struck and fades, like on a piano. */
+const recordingOf = (notes: readonly number[], long: number) => {
   const values = notes.flatMap((note) =>
-    Array.from({ length: long }, (_, at) => {
+    Array.from({ length: long * RATE }, (_, at) => {
       const seconds = at / RATE;
-      return 0.8 * Math.exp(-4 * seconds) * Math.sin(2 * Math.PI * pitchOf(note) * seconds);
+      return 0.8 * Math.exp(-2 * seconds) * Math.sin(2 * Math.PI * pitchOf(note) * seconds);
     }),
   );
   const sound = Buffer.alloc(values.length * 2);
@@ -46,8 +45,9 @@ const recordingOf = (notes: readonly number[]) => {
 
 const hearNote = async (button: string, note: number) => {
   await hearNothing(app);
-  await hear(app, () => app.press(button));
+  await hear(app, () => app.hold(button));
   await expect.poll(() => app.ear.notes(50, 80)).toEqual([note]);
+  await app.letGo();
 };
 const hasRoom = async () => {
   expect(await app.textThatDoesNotFit()).toEqual([]);
@@ -67,8 +67,8 @@ const openFile = async (name: string) => {
 
 describe('a sample', () => {
   it('is heard before it is taken, and then plays over the keys in tune', async () => {
-    writeFileSync(join(app.songs, 'Glass.wav'), recordingOf([60]));
-    writeFileSync(join(app.songs, 'Three.wav'), recordingOf([60, 67, 72]));
+    writeFileSync(join(app.songs, 'Glass.wav'), recordingOf([60], 3));
+    writeFileSync(join(app.songs, 'Three.wav'), recordingOf([60, 67, 72], 1));
     writeFileSync(join(app.songs, 'Broken.wav'), 'this is no sound');
     await app.press('Note 60');
     await openOwn();
@@ -122,6 +122,11 @@ describe('a sample', () => {
   });
 
   it('comes back with its song, and a song that misses it says so', async () => {
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Notes');
+    await app.press('Note 60');
+    await app.pressOnScreen('Add C4');
     await app.press('Save');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     const openSong = async () => {

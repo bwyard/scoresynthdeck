@@ -131,6 +131,10 @@
     color: #0b1512;
     background: #fff;
   }
+  /* So the line is seen at the very end too. */
+  .last {
+    margin-left: -3px;
+  }
   .last b {
     right: 0;
     left: auto;

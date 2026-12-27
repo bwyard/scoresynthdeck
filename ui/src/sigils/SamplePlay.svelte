@@ -133,7 +133,7 @@
     text-align: center;
   }
   b {
-    line-height: 1.1;
+    line-height: 1.3;
   }
   small {
     display: block;
