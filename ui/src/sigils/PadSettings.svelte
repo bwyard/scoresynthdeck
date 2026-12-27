@@ -38,6 +38,12 @@
           return session.show('sounds');
         }}>Pick another sound</Button
       >
+      <Button
+        onclick={() => {
+          session.hearPart(chosen);
+          return session.show('stops');
+        }}>Pads it stops</Button
+      >
       <p>Its note</p>
       <div class="note">
         <Button

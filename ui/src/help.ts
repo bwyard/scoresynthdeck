@@ -115,6 +115,41 @@ const SETTINGS_GUIDES: readonly Guide[] = [
 ];
 
 /** For the window on a PC. A test presses along, so a name that no button has is an error. */
+/** Own samples. The same on the computer and on the deck. */
+const SAMPLE_GUIDES: readonly Guide[] = [
+  {
+    title: 'Play a sound of your own',
+    steps: [
+      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Open a sample.',
+      'Pick a place on the left, and touch a WAV file to hear it. Your own recordings are there too. Use it keeps it.',
+      'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
+      'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
+      'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, As recorded says which key plays it as it was.',
+      'More has its name, and Always begin like this, for the next time you pick it.',
+      'The deck keeps a copy, so the first file may move or go. A song says so when it misses a sample. Open the same file again, and it is back.',
+    ],
+  },
+  {
+    title: 'Make a drum kit',
+    steps: [
+      'Give every pad you want a sound: press [Sounds], and hit the next pad each time.',
+      'An open hi-hat ends when you hit the closed one: choose the closed one, press Change this sample, then Pads it stops, and touch the pad of the open one.',
+      'Press Drum kits in the group My samples, and Keep these pads as a kit. All 16 pads are in it.',
+      'Touch a kit to open it. [Undo] brings back the pads you had. What you recorded keeps its own sounds.',
+    ],
+  },
+  {
+    title: 'Cut up a sample',
+    steps: [
+      'Pick one in My samples, press Change this sample and then Cut it up.',
+      'At its hits finds where something begins. With + it finds more of them, and with − fewer. Equal parts is good for a loop.',
+      'By hand: touch the waveform where a piece begins. The + beside it shows it larger. You can always drag a line, or take it away.',
+      'Touch a piece to hear it. Undo line takes back the last cut.',
+      'Put on the pads gives every pad one piece, sixteen at a time. The recording itself never changes, and [Undo] brings the old pads back.',
+    ],
+  },
+];
+
 export const GUIDES: readonly Guide[] = [
   {
     title: 'Make your first song',
@@ -337,6 +372,7 @@ export const GUIDES: readonly Guide[] = [
       'Played together they sound almost like your song. Only very loud moments can be a little different.',
     ],
   },
+  ...SAMPLE_GUIDES,
   ...SETTINGS_GUIDES,
   ...TIPS,
   {
@@ -522,6 +558,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
+  ...SAMPLE_GUIDES,
   ...SETTINGS_GUIDES,
   ...TIPS,
 ];

@@ -111,6 +111,7 @@ describe('favourites', () => {
     expect(groups.getAllByRole('button').map((it) => it.textContent.trim())).toEqual([
       'Find a sound',
       'Favourites',
+      'My samples',
       'Keys',
       'Drums',
       'Make your own',
@@ -248,7 +249,7 @@ describe('the knobs while sounds are shown', () => {
     expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
     await turn(1, 1);
     expect(deck.play).not.toHaveBeenCalled();
-    await turn(0, 1);
+    await turn(0, 2);
     await turn(1, 9);
     expect(where()).toBe('Piano › Keys › Church organ');
     deck.play.mockClear();
@@ -357,7 +358,7 @@ describe('the page to find a sound', () => {
     await tap('Delete');
     expect(names()).toHaveLength(2);
     await tap('Clear');
-    expect(names()).toHaveLength(7);
+    expect(names()).toHaveLength(8);
     await tap('◀ Groups');
     expect(where()).toBe('Piano › Drums › Big kick');
     expect(shown().getByRole('button', { name: 'Drums' })).toHaveFocus();

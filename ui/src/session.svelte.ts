@@ -18,6 +18,7 @@ import {
   type Place,
   placeOf,
   presetAt,
+  samplePlace,
   type Shelf,
 } from './ready';
 import type { Group } from './types/Group';
@@ -37,6 +38,10 @@ import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
+import { cutOf, SAMPLE, sampleName } from './samples';
+import { createChopping } from './chopping.svelte';
+import { createSampling } from './sampling.svelte';
+import { createViewing } from './viewing.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import { createTape } from './tape.svelte';
@@ -79,7 +84,12 @@ export type Side =
   | 'pad'
   | 'buttons'
   | 'news'
-  | 'midi';
+  | 'midi'
+  | 'files'
+  | 'sample'
+  | 'stops'
+  | 'kits'
+  | 'chop';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
@@ -95,6 +105,8 @@ type Front = 'deck' | 'computer';
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
 export const createSession = (deck: Deck, store: Store) => {
   let sounds = $state.raw<readonly Sound[]>([]);
+  /** What the knobs do while a sample plays. */
+  let sampler = $state.raw<Sound | null>(null);
   let groups = $state.raw<readonly Group[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
   /** Which front page it needs. Nobody knows until the deck has answered. */
@@ -114,19 +126,39 @@ export const createSession = (deck: Deck, store: Store) => {
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
-  const sound = $derived(part && sounds[part.sound]);
+  const sound = $derived(
+    part?.sound === SAMPLE ? (sampler ?? undefined) : part && sounds[part.sound],
+  );
+
+  const say = (next: string) => {
+    message = next;
+  };
+  const tape = createTape(deck, say);
+  const sampling = createSampling({
+    deck,
+    song: () => tape.song,
+    parts: () => parts,
+    selected: () => selected,
+    say,
+    wear: (dressed) => {
+      ({ parts } = dressed);
+      tape.show(dressed.song);
+    },
+  });
+
   const favourites = createFavourites(store);
   const ruler = createRuler(store);
   const shelf: Shelf = $derived({
     groups,
     sounds,
-    favourites: favourites.placesOn({ groups, sounds }),
+    samples: sampling.own,
+    favourites: favourites.placesOn({ groups, sounds, samples: sampling.own }),
   });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
   const placeFor = (at: number): Place | undefined => {
     const settings = parts[at];
-    return picked[at] ?? (settings && placeOf(shelf, settings));
+    return samplePlace(settings) ?? picked[at] ?? (settings && placeOf(shelf, settings));
   };
   /** Whether a part still sounds exactly like the ready-made sound it came from. */
   const isAsMade = (at: number) => {
@@ -138,10 +170,12 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The sound that a part is called after. */
   const calledFor = (at: number): Place | undefined => {
     const settings = parts[at];
-    const isKnown = picked[at] !== undefined || isAsMade(at);
+    const isKnown = [picked[at], cutOf(settings)].some(Boolean) || isAsMade(at);
     return isKnown ? placeFor(at) : settings && { list: 'own', at: settings.sound };
   };
   const nameFor = (at: number) => {
+    const sample = sampleName(parts[at], tape.song.samples);
+    if (sample !== undefined) return sample;
     const called = calledFor(at);
     return called && nameAt(shelf, called);
   };
@@ -156,10 +190,14 @@ export const createSession = (deck: Deck, store: Store) => {
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
 
-  const say = (next: string) => {
-    message = next;
-  };
-  const tape = createTape(deck, say);
+  const viewing = createViewing(deck);
+  const chopping = createChopping({
+    deck,
+    sampling,
+    parts: () => parts,
+    selected: () => selected,
+    say,
+  });
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
   const fingers = createFingers((event) => {
@@ -225,9 +263,16 @@ export const createSession = (deck: Deck, store: Store) => {
       fingers.letGo('preview');
     }, PREVIEW);
   };
+  const chooseSample = async (id: number) => {
+    if ((await sampling.use(id)) && (!tape.recording || tape.paused)) preview();
+  };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
   const choose = (next: Place) => {
     fingers.letGo('preview');
+    if (next.list === 'sample') {
+      void chooseSample(next.at);
+      return;
+    }
     const preset = presetAt(shelf, next);
     picked = { ...picked, [selected]: next };
     // The deck says the same a moment later. Until then the screen would call it changed.
@@ -305,6 +350,7 @@ export const createSession = (deck: Deck, store: Store) => {
     build: arranging,
     steps: listing,
     layers: layering,
+    chop: chopping,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -386,6 +432,8 @@ export const createSession = (deck: Deck, store: Store) => {
     if (side === 'songs') await tape.look();
     if (side === 'gear' || side === 'settings') await gear.look();
     if (side === 'midi') await midi.look();
+    if (side === 'files') await sampling.openFiles();
+    if (side === 'kits') await sampling.lookAtKits();
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -397,7 +445,7 @@ export const createSession = (deck: Deck, store: Store) => {
     await tape.look();
   };
   const take = (all: Everything) => {
-    ({ sounds, groups, parts } = all);
+    ({ sounds, sampler, groups, parts } = all);
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
@@ -409,6 +457,7 @@ export const createSession = (deck: Deck, store: Store) => {
     tape.show(all.song);
   };
 
+  const isCutting = () => side === 'chop' && chopping.canUndo;
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: () => {
@@ -421,7 +470,12 @@ export const createSession = (deck: Deck, store: Store) => {
       return tape.toggleMicrophone();
     },
     click: tape.toggleClick,
-    undo: listing.writing.undo,
+    // While a sample is cut, that is what somebody wants back.
+    undo: () => {
+      if (!isCutting()) return listing.writing.undo();
+      chopping.undo();
+      return undefined;
+    },
     sounds: () => show('sounds'),
     beat: () => show('beat'),
     songs: () => show('songs'),
@@ -514,6 +568,12 @@ export const createSession = (deck: Deck, store: Store) => {
 
   return {
     tape,
+    /** Own samples and drum kits. */
+    sampling,
+    /** The lines that cut a sample into pieces. */
+    chopping,
+    /** What is seen of the waveform of a sample. */
+    viewing,
     /** Lines for the theremin. */
     drawing,
     lights,
@@ -565,6 +625,10 @@ export const createSession = (deck: Deck, store: Store) => {
     mixing,
     get dials() {
       return dials;
+    },
+    /** Whether Undo has something to take back here. */
+    get canUndo() {
+      return isCutting() || tape.song.canUndo;
     },
     get isFavourite() {
       return Boolean(shelf.favourites?.some((favourite) => isSame(favourite, called)));
@@ -690,6 +754,7 @@ export const createSession = (deck: Deck, store: Store) => {
         });
       });
       void midi.look();
+      void sampling.look();
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);

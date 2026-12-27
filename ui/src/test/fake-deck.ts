@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
+import { createFakeSampler } from './fake-sampler';
 import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
@@ -318,6 +319,17 @@ const JOBS: Midi['jobs'] = [
 const isSameHandle = (a: Handle, b: Handle | null) =>
   !b || (a.device === b.device && a.kind === b.kind && a.number === b.number);
 
+/** What the knobs do for a sample. */
+const SAMPLER = {
+  name: 'Sample',
+  about: 'About samples',
+  dials: ['Start', 'End', 'Comes back to', 'Fades out'].map((name) => ({
+    name,
+    ends: ['', ''] as [string, string],
+    choices: [],
+  })),
+};
+
 /** A deck without sound that remembers what it was asked. */
 export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
@@ -347,19 +359,29 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     song = next;
     return Promise.resolve(song);
   };
+  const { calls: sampler, parts: partsNow } = createFakeSampler({
+    parts: start.parts ?? PARTS,
+    song: () => song,
+    setSong: (next) => {
+      song = next;
+    },
+  });
   const everything = (): Everything => ({
     sounds: SOUNDS,
+    sampler: SAMPLER,
     groups: GROUPS,
-    parts: [...PARTS],
+    parts: [...partsNow()],
     song,
     problem: null,
     trouble: null,
     volume: 1,
     device: false,
     ...start,
+    ...(start.parts && { parts: [...partsNow()] }),
   });
 
   return {
+    ...sampler,
     tell,
     /** Goes on with this song. */
     start: (next: Song) => {

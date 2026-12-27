@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import SampleTools from './SampleTools.svelte';
   import SoundList from '../glyphs/SoundList.svelte';
-  import { FAVOURITES, FIND, groupNames } from '../ready';
+  import { FAVOURITES, FIND, groupNames, SAMPLES } from '../ready';
   import type { Session } from '../session.svelte';
   import { comeIntoView } from '../steer';
 
@@ -12,6 +13,7 @@
   const { session, onfind, isBack }: Props = $props();
   const { browsing } = $derived(session);
 
+  const isOwn = $derived(browsing.open === SAMPLES);
   let takesFocus = untrack(() => isBack);
   const openView = (button: HTMLElement) => {
     comeIntoView(button);
@@ -42,14 +44,19 @@
   </nav>
   <!-- Another group begins at its top again. -->
   {#key browsing.open}
-    <SoundList
-      entries={browsing.entries}
-      place={session.place}
-      columns={2}
-      showsGroup={browsing.open === FAVOURITES}
-      empty="No favourites yet. Pick a sound you like in another group, then press ☆ Favourite."
-      onpick={session.choose}
-    />
+    <section class={{ own: isOwn }}>
+      {#if isOwn}<SampleTools {session} />{/if}
+      <SoundList
+        entries={browsing.entries}
+        place={session.place}
+        columns={2}
+        showsGroup={browsing.open === FAVOURITES}
+        empty={isOwn
+          ? 'No samples yet. Open a sample takes any WAV file, or something you recorded here.'
+          : 'No favourites yet. Pick a sound you like in another group, then press ☆ Favourite.'}
+        onpick={session.choose}
+      />
+    </section>
   {/key}
 </div>
 
@@ -60,6 +67,11 @@
     gap: 0.7rem;
     min-height: 0;
   }
+  .own {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  section,
   nav {
     display: grid;
     min-height: 0;
