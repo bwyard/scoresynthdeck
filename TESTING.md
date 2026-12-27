@@ -1,5 +1,24 @@
 # Testing
 
+## What can hurt somebody
+
+How likely and how bad go from 1 to 3. The highest product comes first. "Not covered" is a gap, not a plan.
+
+| What goes wrong | Likely | Bad | Covered by | Not covered |
+|---|---|---|---|---|
+| A song is lost or damaged | 2 | 3 | Files: `files.rs`, `app.rs` | Full disk, no permission, a file that another program holds, a power cut between two steps, and whether anybody is told |
+| A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; the end of every sound: `playing.rs` | A keyboard that is pulled out while a key is down |
+| The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`, the window tests | A speaker that is pulled out while it plays |
+| A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs` | Damaged settings that lose the volume, old keys that all sound when a speaker comes back |
+| It crackles | 2 | 2 | Clicks and jumps: `playing.rs`, `volume.rs`, `effects.rs`; two cores give the same: `second_core.rs` | Whether the sound thread makes memory or waits, how fast it is, a real sound card |
+| Wrong pitch or time | 2 | 2 | `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Whether a whole song still sounds as before |
+| The app freezes or stops | 1 | 3 | Lints that forbid a panic | Rubbish in a song, in the settings or from a MIDI device, a sound helper that dies |
+| The window shows something else than the deck does | 2 | 2 | The types come from the Rust code; the real app on Linux | Whether the pretend deck of the window tests does what the real one does |
+| The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-settings.test.ts`, `app.rs` | Another program can't tell; the real app never opens one in a test |
+| An update fails | 1 | 3 | Songs from every older version open: `files.rs` | There is no installer yet, so neither is a test for one |
+
+## All tests
+
 `pnpm check` runs lint, types and these tests:
 
 | What | Where |
