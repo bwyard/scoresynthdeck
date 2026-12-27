@@ -32,6 +32,7 @@ type Around = {
   readonly name: (part: number) => string;
   /** The note that a part adds. */
   readonly noteFor: (part: number) => number;
+  readonly hear: (how: NoteChange) => void;
   readonly say: (message: string) => void;
 };
 
@@ -44,7 +45,7 @@ const isSameShown = (one: Shown, other: Shown) =>
     : other.kind === 'beat' && one.part === other.part;
 
 /** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
-export const createListing = ({ tape, selected, parts, name, noteFor, say }: Around) => {
+export const createListing = ({ tape, selected, parts, name, noteFor, hear, say }: Around) => {
   let wanted = $state.raw<Shown | undefined>();
   let spot = $state.raw<Spot>({ step: 0, nth: 0 });
   /** Whether the list stays where it is while the song plays. It follows again after the next Play. */
@@ -130,20 +131,21 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
       : change({ kind: 'remove', layer: shown.layer, index }));
     say('Taken away. Undo brings it back');
   };
-  const set = (what: Turned, { step, played }: Row, value: number) => {
-    if (shown.kind === 'beat') return change({ kind: 'step', part: shown.part, step, note: value });
+  const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
+    if (shown.kind === 'beat') return { kind: 'step', part: shown.part, step, note: value };
     const place = { layer: shown.layer, index: played?.index ?? 0 };
-    if (what === 'note') return change({ kind: 'pitch', ...place, note: value });
+    if (what === 'note') return { kind: 'pitch', ...place, note: value };
     return what === 'loudness'
-      ? change({ kind: 'loudness', ...place, loudness: value })
-      : change({ kind: 'length', ...place, length: Math.round(value * STEP_TICKS) });
+      ? { kind: 'loudness', ...place, loudness: value }
+      : { kind: 'length', ...place, length: Math.round(value * STEP_TICKS) };
   };
   /** Changes the note of this line, unless it already is like that. */
   const turn = (what: Turned, next: (played: Listed) => number | undefined) =>
     onLine((mine) => {
       const { played } = mine;
       const value = played && next(played);
-      if (played && value !== undefined && value !== played[what]) return set(what, mine, value);
+      if (played && value !== undefined && value !== played[what])
+        return change(changeOf(what, mine, value));
       return undefined;
     });
 
@@ -151,7 +153,10 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
     const to = rows[inRange(next, 0, rows.length - 1)];
     if (!to) return;
     isHeld = true;
+    if (to === row) return;
     spot = { step: to.step, nth: to.nth };
+    // Not in between what plays, and never into a recording.
+    if (to.played && !tape.playing && !isRecording()) hear(changeOf('note', to, to.played.note));
   };
   const steps = $derived(bars * STEPS);
   const lineSlider = $derived<Slider>({
@@ -188,7 +193,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
     },
     /** One line about what is shown. */
     get about() {
-      return layer ? hiddenText(layer, bars) : 'Goes round every bar, always as loud and as long';
+      return layer ? hiddenText(layer, bars) : 'The same beat goes round every bar';
     },
     get rows() {
       return rows;

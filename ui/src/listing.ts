@@ -126,7 +126,7 @@ export const closedText = ({ notes, sounds, lines }: Layer) => {
 /** What is in a layer but not in the list. */
 export const hiddenText = ({ notes, sounds, lines }: Layer, bars: number) => {
   const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;
-  if (after > 0) return `${String(after)} more after the end. A longer loop plays them`;
+  if (after > 0) return `${String(after)} more after the end of the loop`;
   if (lines.length > 0) return 'The theremin plays in this layer too';
   return sounds.length === 0 ? 'Empty. OK adds a note' : 'OK adds a note, or takes it away';
 };

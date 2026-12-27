@@ -260,6 +260,7 @@ export const createSession = (deck: Deck, store: Store) => {
     parts: () => parts.length,
     name: padName,
     noteFor,
+    hear: deck.hear,
     say,
   });
   /** The place in the order that was chosen last. */

@@ -146,6 +146,23 @@ describe('the list of steps', () => {
     expect(chosen()).toHaveAccessibleName(/step 1, E4/);
   });
 
+  it('lets a note be heard when somebody goes to it, but not in between what plays', async () => {
+    const { deck, user, session } = await openSteps();
+    await user.click(line('Bar 1, step 2, empty'));
+    expect(deck.hear).not.toHaveBeenCalled();
+    await user.click(line(/step 3, E4/));
+    expect(deck.hear.mock.calls).toEqual([[{ kind: 'pitch', layer: 0, index: 1, note: 64 }]]);
+    await user.click(line(/step 3, E4/));
+    expect(deck.hear).toHaveBeenCalledTimes(1);
+    expect(deck.edit).not.toHaveBeenCalled();
+    await session.commands.play();
+    await user.click(line(/step 1, C4/));
+    await session.commands.play();
+    await session.commands.record();
+    await user.click(line(/step 3, E4/));
+    expect(deck.hear).toHaveBeenCalledTimes(1);
+  });
+
   it('goes to the first and the last step, and no further', async () => {
     const { turn, user } = await openSteps();
     await user.click(line('Line before'));

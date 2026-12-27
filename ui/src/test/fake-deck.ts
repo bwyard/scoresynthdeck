@@ -229,6 +229,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     }),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
+    hear: vi.fn<Deck['hear']>(),
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({
         ...song,

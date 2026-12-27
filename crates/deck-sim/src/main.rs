@@ -49,6 +49,7 @@ fn main() -> tauri::Result<()> {
             commands::play,
             commands::keys_play,
             commands::edit,
+            commands::hear,
             commands::draw,
             commands::undo,
             commands::run,

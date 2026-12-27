@@ -8,7 +8,7 @@ use crate::files;
 use crate::gear::Gear;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
-use deck_core::{Change, Event, Order, Point};
+use deck_core::{Change, Event, NoteChange, Order, Point};
 use tauri::State;
 
 type Answer<T> = Result<T, String>;
@@ -71,6 +71,12 @@ pub fn keys_play(app: State<App>, part: u8) {
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> ShownSong {
     app.edit(change)
+}
+
+/// Lets a note of the song be heard once. It is the one that this change is about.
+#[tauri::command]
+pub fn hear(app: State<App>, how: NoteChange) {
+    app.hear(how);
 }
 
 /// Adds a line for the theremin, as it was drawn.
