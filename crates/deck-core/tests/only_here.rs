@@ -148,7 +148,10 @@ fn a_layer_is_silent_in_one_place_and_plays_in_all_others() {
     let (before, now) = (sound(&before), sound(&now));
     // Bars of one second. The sound is the same up to the third.
     let third = 2 * RATE as usize;
-    let first = before.iter().zip(&now).position(|(a, b)| a != b);
+    let first = before
+        .iter()
+        .zip(&now)
+        .position(|(a, b)| a.to_bits() != b.to_bits());
     // Notes begin with the block that they are in.
     let block = third - BLOCK..=third;
     assert!(
@@ -316,8 +319,8 @@ fn it_is_as_elsewhere_again_and_the_song_is_exactly_what_it_was() {
 #[test]
 fn one_place_has_to_stay_the_usual_one() {
     let here = |song: &Song, place| arrange(song, Arrange::Here { place });
-    let once = Song::default();
-    assert_eq!(here(&once, 0), once);
+    let empty = Song::default();
+    assert_eq!(here(&empty, 0), empty);
     let song = song();
     for place in [1, 4, usize::MAX] {
         assert_eq!(here(&song, place), song, "place {place}");
@@ -366,8 +369,8 @@ fn playing_a_different_place_again_makes_another_one_of_its_own() {
 #[test]
 fn its_name_is_that_of_the_usual_one() {
     let name = Some(SectionName::Solo);
-    let named = arrange(&different(), Arrange::Name { name });
-    let names: Vec<_> = named.sections().map(|(name, _)| name).collect();
+    let song = arrange(&different(), Arrange::Name { name });
+    let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
     assert_eq!(names, [name, None, name]);
 }
 
@@ -538,8 +541,7 @@ proptest! {
 
 /// The numbers of its layers, where they matter.
 fn numbers(song: &Song, section: usize) -> Vec<u32> {
-    let has_family =
-        song.of(section).is_some() || followers(song).iter().any(|of| *of == Some(section));
+    let has_family = song.of(section).is_some() || followers(song).contains(&Some(section));
     let opened = song.clone().changed(Change::Arrange {
         how: Arrange::Open { section },
     });
