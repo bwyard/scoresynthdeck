@@ -1,0 +1,506 @@
+"""Pictures of the deck, made in Blender from the sizes that `pnpm case` writes.
+
+    blender -b --factory-startup -P case/picture.py -- case/out/deck-8.json screen.png case/out
+
+It makes five pictures: above, front, behind, with modules and open.
+Every run gives the same pictures. It also saves a .blend file to look around in.
+Blender can only be told what to do in Python. No size of the deck is written here.
+"""
+
+import json
+import math
+import sys
+import textwrap
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+# Settings. Millimetres, and colours as in the app.
+PICTURE = (2400, 1600)
+SAMPLES = 160
+COLOURS = {
+    "case": "#3a3642",
+    "white key": "#f3efe6",
+    "black key": "#1a181e",
+    "pad": "#ff9d5c",
+    "button": "#57506a",
+    "knob": "#24212b",
+    "mark": "#ffffff",
+    "glass": "#050406",
+    "table": "#cfc8bd",
+    "socket": "#0d0c10",
+    "metal": "#b9bcc4",
+    "slider": "#f3efe6",
+    "Battery, 4 cells": "#4fae6a",
+    "Board for charging": "#7a5fb0",
+    "Left speaker": "#8f7a55",
+    "Right speaker": "#8f7a55",
+    "Microphone": "#b9bcc4",
+    "Raspberry Pi 4": "#2f7d4f",
+    "Heat sink": "#b9bcc4",
+    "Audio board": "#3d6fb5",
+    "module": "#4a4558",
+    "strings": "#ff9d5c",
+    "Room for the USB plug of the Pico": "#8a8f98",
+    "Pico": "#3b8f8a",
+}
+# How far things stand out of the front.
+OUT = {"key": 1.6, "pad": 1.8, "button": 1.2, "knob": 11.0, "slider": 7.0}
+# The cap of a slider, along its way and across it.
+CAP = (7, 13)
+GAP = 0.3
+ROUND = 0.5
+# How deep the glass lies below the front.
+GLASS = 1.2
+# How far the front half moves up and back in the open picture.
+LIFT = (0, 175, 95)
+LETTERS = 2.3
+# Names on the parts inside, and after how many letters a new line begins.
+LARGE_LETTERS = 5
+LINE = 15
+
+BLACK_KEYS = {1, 3, 6, 8, 10}
+
+
+def colour(name):
+    def linear(value):
+        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+    text = COLOURS[name]
+    return tuple(linear(int(text[at : at + 2], 16) / 255) for at in (1, 3, 5)) + (1,)
+
+
+def material(name, rough=0.55, clear=0.0):
+    known = bpy.data.materials.get(name)
+    if known:
+        return known
+    made = bpy.data.materials.new(name)
+    shader = made.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Base Color"].default_value = colour(name)
+    shader.inputs["Roughness"].default_value = rough
+    shader.inputs["Coat Weight"].default_value = clear
+    return made
+
+
+def shining(picture):
+    """What the screen shows, lit from behind."""
+    made = bpy.data.materials.new("Screen picture")
+    nodes, links = made.node_tree.nodes, made.node_tree.links
+    nodes.clear()
+    image = nodes.new("ShaderNodeTexImage")
+    image.image = bpy.data.images.load(str(picture))
+    light = nodes.new("ShaderNodeEmission")
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(image.outputs["Color"], light.inputs["Color"])
+    links.new(light.outputs["Emission"], output.inputs["Surface"])
+    return made
+
+
+def add(name, vertices, faces, look, parent):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(look)
+    made = bpy.data.objects.new(name, mesh)
+    made.parent = parent
+    bpy.context.collection.objects.link(made)
+    return made
+
+
+def outline(x, y, width, height, corner, steps=10):
+    """A rounded shape, seen from the front. In the sizes y goes down, here it goes up."""
+    corner = max(corner, 0.01)
+    middles = [
+        (x + width - corner, -(y + corner), 0),
+        (x + corner, -(y + corner), 90),
+        (x + corner, -(y + height - corner), 180),
+        (x + width - corner, -(y + height - corner), 270),
+    ]
+    angles = [math.radians(90 * step / steps) for step in range(steps + 1)]
+    return [
+        (mx + corner * math.cos(math.radians(start) + a), my + corner * math.sin(math.radians(start) + a))
+        for mx, my, start in middles
+        for a in angles
+    ]
+
+
+def circle(x, y, across, steps=96):
+    turn = [2 * math.pi * step / steps for step in range(steps)]
+    middle = (x + across / 2, -(y + across / 2))
+    return [(middle[0] + across / 2 * math.cos(a), middle[1] + across / 2 * math.sin(a)) for a in turn]
+
+
+def raised(name, below, above, low, high, look, parent, soft=0.0):
+    """A solid with one shape below and another above."""
+    count = len(below)
+    vertices = [(x, y, low) for x, y in below] + [(x, y, high) for x, y in above]
+    sides = [(at, (at + 1) % count, count + (at + 1) % count, count + at) for at in range(count)]
+    faces = [tuple(reversed(range(count))), tuple(range(count, 2 * count)), *sides]
+    made = add(name, vertices, faces, look, parent)
+    if soft:
+        rounding = made.modifiers.new("Rounded edges", "BEVEL")
+        rounding.width = soft
+        rounding.segments = 4
+        rounding.limit_method = "ANGLE"
+        rounding.angle_limit = math.radians(50)
+    return made
+
+
+def shape_of(item, more=0.0, corner=1.2):
+    x, y, width, height = (item[side] for side in ("x", "y", "width", "height"))
+    if item["shape"] == "round":
+        return circle(x - more, y - more, width + 2 * more)
+    return outline(x - more, y - more, width + 2 * more, height + 2 * more, corner + more)
+
+
+def cut(whole, cutters):
+    """Takes all of these out of the whole at once."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for cutter in cutters:
+        cutter.select_set(True)
+    bpy.context.view_layer.objects.active = cutters[0]
+    if len(cutters) > 1:
+        bpy.ops.object.join()
+    tool = cutters[0]
+    hole = whole.modifiers.new("Holes", "BOOLEAN")
+    hole.object = tool
+    hole.solver = "EXACT"
+    bpy.ops.object.select_all(action="DESELECT")
+    whole.select_set(True)
+    bpy.context.view_layer.objects.active = whole
+    bpy.ops.object.modifier_apply(modifier=hole.name)
+    bpy.data.objects.remove(tool)
+
+
+def make_front(deck, parent):
+    look = material("case")
+    whole = outline(0, 0, deck["width"], deck["height"], deck["corner"])
+    front = raised("Case.Front", whole, whole, -deck["wall"], 0, look, parent)
+    glass = {**deck["glass"], "shape": "square"}
+    cutters = [
+        raised(f"Hole.{item['name']}", shape_of(item, GAP), shape_of(item, GAP), -9, 9, look, parent)
+        for item in deck["front"]
+        if not item.get("window")
+    ]
+    cutters += [
+        raised("Hole.Slider", shape_of(slot), shape_of(slot), -9, 9, look, parent)
+        for slot in ({**item["window"], "shape": "square"} for item in deck["sliders"])
+    ]
+    cutters += [
+        raised("Hole.Sound", round_hole(hole), round_hole(hole), -9, 9, look, parent) for hole in deck["soundHoles"]
+    ]
+    slope = raised("Hole.Slope", shape_of(glass, 0, 0.5), shape_of(glass, 1.6, 0.5), -0.8, 0.8, look, parent)
+    straight = raised("Hole.Screen", shape_of(glass, 0, 0.5), shape_of(glass, 0, 0.5), -9, 0.1, look, parent)
+    cut(front, [slope])
+    cut(front, [straight])
+    cut(front, cutters)
+    edge = front.modifiers.new("Rounded edges", "BEVEL")
+    edge.width, edge.segments = 0.35, 3
+    edge.limit_method, edge.angle_limit = "ANGLE", math.radians(50)
+    return front
+
+
+def make_back(deck, parent):
+    look, wall = material("case"), deck["wall"]
+    width, height, corner, thick = (deck[side] for side in ("width", "height", "corner", "thickness"))
+    whole = outline(0, 0, width, height, corner)
+    back = raised("Case.Back", whole, whole, -thick, -wall - 0.05, look, parent, 1.2)
+    room = outline(wall, wall, width - 2 * wall, height - 2 * wall, corner - wall)
+    cut(back, [raised("Hole.Inside", room, room, -thick + wall, 9, look, parent)])
+    make_sockets(deck, back, parent)
+    back.modifiers.move(0, len(back.modifiers) - 1)
+    return back
+
+
+def make_strings(module, x, parent):
+    """Ridges to slide a finger over, from the back to the player."""
+    side, count = 10, 13
+    plate = outline(x + side, module["y"] + side, module["width"] - 2 * side, module["height"] - 2 * side, 3)
+    raised("Strum plate.Plate", plate, plate, -1, 0.6, material("black key", 0.3), parent, 0.4)
+    step = (module["height"] - 2 * side - 8) / count
+    for at in range(count):
+        ridge = outline(x + side + 4, module["y"] + side + 4 + (at + 0.5) * step - 1, module["width"] - 2 * side - 8, 2, 0.9)
+        raised(f"Strum plate.String {at + 1}", ridge, ridge, 0, 1.6, material("strings", 0.5), parent, 0.5)
+
+
+def make_antennas(module, x, parent):
+    """One for the note, upright, and one for how loud it is, lying down."""
+    look, top = material("metal", 0.2), module["y"] + 12
+    rod = circle(x + 14, top, 5, 32)
+    raised("Theremin.Note", rod, rod, -2, 190, look, parent, 1)
+    bpy.ops.mesh.primitive_torus_add(major_radius=30, minor_radius=2.2, major_segments=96, minor_segments=24)
+    loop = bpy.context.object
+    loop.name, loop.parent = "Theremin.Loudness", parent
+    loop.location = (x - 30, -(module["y"] + module["height"] - 40), -12)
+    loop.data.materials.append(look)
+
+
+def make_modules(deck, parent):
+    """An idea of what is hooked on. Only where they go and how large they may be comes from the plan."""
+    for module in deck["modules"]:
+        x = deck["width"] + 0.4 if module["edge"] == "right" else -module["width"] - 0.4
+        body = outline(x, module["y"], module["width"], module["height"], 6)
+        raised(module["name"], body, body, -deck["thickness"], 0, material("module"), parent, 1)
+        (make_strings if module["edge"] == "right" else make_antennas)(module, x, parent)
+        make_words(module["name"], {**module, "x": x, "y": module["y"] + module["height"] - 8, "height": 4}, 0, parent, 3)
+
+
+def round_hole(hole):
+    half = hole["across"] / 2
+    return circle(hole["x"] - half, hole["y"] - half, hole["across"], 20)
+
+
+def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
+    """A block in an edge, from outside to `deep` behind it."""
+    middle, low, far = port["at"], -port["depth"], port.get("far", 0)
+    if port["edge"] == "back":
+        block = outline(middle - wide / 2, -1, wide, deep + 1, 0.01)
+    elif port["edge"] == "right":
+        block = outline(far - deep, middle - wide / 2, deep + 1, wide, 0.01)
+    else:
+        block = outline(-1, middle - wide / 2, deep + 1, wide, 0.01)
+    if not is_round:
+        return raised(name, block, block, low - high / 2, low + high / 2, look, parent)
+    turn = [2 * math.pi * step / 48 for step in range(48)]
+    ring = [(wide / 2 * math.cos(a), wide / 2 * math.sin(a)) for a in turn]
+    made = raised(name, ring, ring, -1, deep, look, parent)
+    if port["edge"] == "back":
+        made.rotation_euler, made.location = (math.pi / 2, 0, 0), (middle, 0, low)
+    elif port["edge"] == "right":
+        made.rotation_euler, made.location = (0, -math.pi / 2, 0), (far, -middle, low)
+    else:
+        made.rotation_euler, made.location = (0, math.pi / 2, 0), (0, -middle, low)
+    return made
+
+
+# The way into the case from each edge.
+INTO = {"back": (0, -1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
+
+
+def make_sockets(deck, back, parent):
+    """Cuts the holes, and puts something dark behind them, as a socket has."""
+    look, wall, cutters = material("case"), deck["wall"], []
+    place = {"depth": deck["portDepth"] + wall, "far": deck["width"]}
+    for port in deck["ports"]:
+        port, into = {**port, **place}, Vector(INTO[port["edge"]])
+        (wide, high), is_round = port["opening"], port.get("isRound", False)
+        cutters.append(in_edge(port, wide, high, wall + 1, f"Hole.{port['name']}", look, parent, is_round))
+        sits = in_edge(port, wide + 2, high + 2, 4, f"Socket.{port['name']}", material("socket", 0.3), parent, is_round)
+        sits.location += into * (wall + 1.2)
+        for side in (-1, 1) if port.get("screws") else ():
+            beside = {**port, "at": port["at"] + side * port["screws"] / 2}
+            head = in_edge(beside, 5, 5, 0.2, f"Screw.{port['name']}", material("metal", 0.3), parent, True)
+            head.location -= into * 0.2
+    for nut in deck["nuts"]:
+        in_edge({**nut, **place}, 5.5, 5.5, 0.2, nut["name"], material("metal", 0.3), parent, True).location += Vector(INTO[nut["edge"]]) * 0.6
+    for slot in deck["edgeSlots"]:
+        air = {"edge": "back", "at": slot["x"] + slot["width"] / 2, "depth": deck["portDepth"] + wall}
+        cutters.append(in_edge(air, slot["width"], slot["height"], wall + 1, "Hole.Air", look, parent))
+    cut(back, cutters)
+
+
+def make_slider(item, parent):
+    """The cap stands somewhere on its way, as after playing."""
+    slot, is_up = item["window"], item["height"] > item["width"]
+    along, over = CAP
+    middle = (slot["x"] + slot["width"] / 2, slot["y"] + slot["height"] / 2)
+    wide, high = (over, along) if is_up else (along, over)
+    x, y, top = middle[0] - wide / 2, middle[1] - high / 2, OUT["slider"]
+    base, narrow = outline(x, y, wide, high, 1), outline(x + 0.8, y + 0.8, wide - 1.6, high - 1.6, 1)
+    raised(item["name"], base, narrow, 0.6, top, material("slider", 0.4), parent, 0.6)
+    mark = outline(x + 1.4, middle[1] - 0.4, wide - 2.8, 0.8, 0.2) if is_up else outline(middle[0] - 0.4, y + 1.4, 0.8, high - 2.8, 0.2)
+    raised(f"{item['name']}.Line", mark, mark, top - 0.5, top + 0.05, material("socket"), parent)
+    stem = outline(middle[0] - 1, middle[1] - 1, 2, 2, 0.2)
+    raised(f"{item['name']}.Stem", stem, stem, -3, 1, material("metal"), parent)
+    name_at = {"x": item["x"], "y": item["y"] - 4.5, "width": item["width"], "height": 5}
+    make_words(item["name"], name_at if is_up else {**name_at, "y": item["y"] - 3.2}, 0, parent, LETTERS)
+
+
+def make_words(text, item, high, parent, size):
+    letters = bpy.data.curves.new(f"Words.{text}", "FONT")
+    letters.body = text
+    letters.size = size
+    letters.align_x, letters.align_y = "CENTER", "CENTER"
+    letters.extrude = 0.02
+    letters.materials.append(material("mark"))
+    made = bpy.data.objects.new(f"Words.{text}", letters)
+    made.location = (item["x"] + item["width"] / 2, -(item["y"] + item["height"] / 2), high + 0.03)
+    made.parent = parent
+    bpy.context.collection.objects.link(made)
+
+
+def make_knob(item, parent):
+    look, high = material("knob", 0.4), OUT["knob"]
+    raised(item["name"], shape_of(item), shape_of(item, -0.8), -1, high, look, parent, 0.8)
+    middle, top = item["x"] + item["width"] / 2, item["y"] + 1.6
+    line = outline(middle - 0.5, top, 1, 4.4, 0.4)
+    raised(f"{item['name']}.Line", line, line, high - 0.5, high + 0.05, material("mark"), parent)
+
+
+def make_key(item, parent):
+    is_black = (int(item["name"].split()[1]) - 1) % 12 in BLACK_KEYS
+    look = material("black key" if is_black else "white key", 0.35)
+    raised(item["name"], shape_of(item), shape_of(item), -6, OUT["key"], look, parent, ROUND)
+
+
+def make_controls(deck, parent):
+    for item in deck["keys"]:
+        make_key(item, parent)
+    for item in deck["pads"]:
+        raised(item["name"], shape_of(item, 0, 1.8), shape_of(item, 0, 1.8), -6, OUT["pad"], material("pad", 0.7), parent, ROUND)
+    for item in deck["knobs"]:
+        make_knob(item, parent)
+    for item in deck["sliders"]:
+        make_slider(item, parent)
+    for item in deck["buttons"] + deck["arrows"]:
+        raised(item["name"], shape_of(item), shape_of(item), -6, OUT["button"], material("button"), parent, ROUND)
+        is_sign = len(item["name"]) <= 2
+        make_words(item["name"], item, OUT["button"], parent, LETTERS * (1.6 if is_sign else 1))
+
+
+def make_screen(deck, picture, parent):
+    screen, lit = deck["screen"], deck["picture"]
+    shape = shape_of(screen, 0, 1)
+    raised("Screen", shape, shape, -screen["depth"], -GLASS, material("glass", 0.08, 1.0), parent, 0.3)
+    left, top = lit["x"], -lit["y"]
+    right, bottom = left + lit["width"], top - lit["height"]
+    high = -GLASS + 0.02
+    corners = [(left, bottom, high), (right, bottom, high), (right, top, high), (left, top, high)]
+    shown = add("Screen.Picture", corners, [(0, 1, 2, 3)], picture, parent)
+    places = shown.data.uv_layers.new(name="Picture").data
+    for place, spot in zip(places, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        place.uv = spot
+
+
+def make_inside(deck, parent):
+    for item in deck["inside"]:
+        shape, high = shape_of(item, 0, 1), -deck["wall"] - item["z"]
+        raised(f"Inside.{item['name']}", shape, shape, high - item["depth"], high, material(item["name"]), parent, 0.4)
+        words = "\n".join(textwrap.wrap(item["name"], LINE))
+        make_words(words, item, high, parent, LARGE_LETTERS)
+
+
+def group(name, left, parent=None):
+    made = bpy.data.objects.new(name, None)
+    made.location.x = left
+    made.parent = parent
+    bpy.context.collection.objects.link(made)
+    return made
+
+
+def make_deck(deck, picture, left):
+    """The front half, which can be lifted, and the back half. Its middle is at `left`."""
+    whole = group(f"Deck {deck['panel']['inches']} inch", left)
+    front, back = group("Front half", 0, whole), group("Back half", 0, whole)
+    for half in (front, back):
+        half.location = (-deck["width"] / 2, deck["height"] / 2, 0)
+    make_front(deck, front)
+    make_controls(deck, front)
+    make_screen(deck, picture, front)
+    make_back(deck, back)
+    make_inside(deck, back)
+    return front
+
+
+def add_light(name, place, size, power, aim):
+    light = bpy.data.lights.new(name, "AREA")
+    light.energy, light.size = power, size
+    made = bpy.data.objects.new(name, light)
+    made.location = place
+    made.rotation_euler = (Vector(aim) - Vector(place)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(made)
+
+
+def make_table(thick):
+    far = 6000
+    corners = [(-far, -far, -thick), (far, -far, -thick), (far, far, -thick), (-far, far, -thick)]
+    add("Table", corners, [(0, 1, 2, 3)], material("table", 0.9), None)
+    add_light("Light.Window", (-420, 420, 620), 520, 6_500_000, (0, 0, 0))
+    add_light("Light.Fill", (560, -260, 480), 700, 2_000_000, (0, 0, 0))
+    world = bpy.data.worlds.new("Room")
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.9, 0.93, 1, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
+    bpy.context.scene.world = world
+
+
+def make_camera(name, direction, aim, wide, is_flat=False):
+    """Looks at `aim` from this direction, far enough away to show `wide` millimetres."""
+    lens = bpy.data.cameras.new(name)
+    lens.clip_end = 20000
+    lens.lens = 70
+    away = wide * lens.lens / lens.sensor_width
+    if is_flat:
+        lens.type, lens.ortho_scale = "ORTHO", wide
+    made = bpy.data.objects.new(name, lens)
+    made.location = Vector(aim) + Vector(direction).normalized() * away
+    made.rotation_euler = (-Vector(direction)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(made)
+    return made
+
+
+def use_graphics_card():
+    wanted = bpy.context.preferences.addons["cycles"].preferences
+    wanted.compute_device_type = "OPTIX"
+    wanted.get_devices()
+    for device in wanted.devices:
+        device.use = device.type == "OPTIX"
+    return any(device.use for device in wanted.devices)
+
+
+def prepare():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 0.001
+    scene.unit_settings.length_unit = "MILLIMETERS"
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = SAMPLES
+    scene.cycles.seed = 1
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = PICTURE
+    scene.view_settings.view_transform = "Standard"
+    # The day and how long it took would make every file different.
+    for name in dir(scene.render):
+        if name.startswith("use_stamp"):
+            setattr(scene.render, name, False)
+    try:
+        scene.cycles.device = "GPU" if use_graphics_card() else "CPU"
+    except TypeError:
+        scene.cycles.device = "CPU"
+
+
+def take(camera, file):
+    scene = bpy.context.scene
+    scene.camera = camera
+    scene.render.filepath = str(file)
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    sizes, picture, out = (Path(name).resolve() for name in sys.argv[sys.argv.index("--") + 1 :])
+    deck = json.loads(sizes.read_text(encoding="utf-8"))
+    prepare()
+    front_half = make_deck(deck, shining(picture), 0)
+    modules = group("Modules", 0)
+    modules.location = (-deck["width"] / 2, deck["height"] / 2, 0)
+    make_modules(deck, modules)
+    make_table(deck["thickness"])
+    wide = deck["width"]
+    cameras = {
+        "front": make_camera("Camera.Front", (0, -0.001, 1), (0, 0, 0), wide * 1.12, True),
+        "above": make_camera("Camera.Above", (-0.3, -1, 1.2), (0, -6, -12), wide * 1.42),
+        "behind": make_camera("Camera.Behind", (0.45, 1, 0.5), (0, 20, -14), wide * 1.35),
+        "modules": make_camera("Camera.Modules", (-0.25, -1, 0.95), (-12, 10, 20), wide * 2.1),
+        "open": make_camera("Camera.Open", (-0.3, -1, 1.1), (0, 85, 10), wide * 2.15),
+    }
+    bpy.context.scene.camera = cameras["above"]
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{sizes.stem}.blend"))
+    for name, camera in cameras.items():
+        for part in modules.children:
+            part.hide_render = name != "modules"
+        if name == "open":
+            front_half.location += Vector(LIFT)
+        take(camera, out / f"{sizes.stem}-{name}.png")
+
+
+main()

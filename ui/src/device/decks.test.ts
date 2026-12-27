@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DECKS, type DeckSize, ROOM } from './decks';
-import { collisions } from './fit';
+import { DECKS, type DeckSize, PLANNED, PLANNED_AT, ROOM } from './decks';
+import { collisions, stickingOut } from './fit';
 import {
   ARROW_KEYS,
   BUTTONS,
@@ -9,7 +9,6 @@ import {
   KEYS,
   KNOBS,
   PADS,
-  PICTURE,
   PICTURE_BOX,
   SCREEN,
 } from './measurements';
@@ -29,13 +28,26 @@ const middleOf = ({ x, width }: Pick<Item, 'x' | 'width'>) => x + width / 2;
 it('is the deck as it is measured, with the 5 inch screen', () => {
   const [small] = DECKS;
   expect(small && partsOf(small).map(rounded)).toEqual(PARTS.map(rounded));
-  expect(small).toMatchObject({ width: CASE.width, height: CASE.height, picture: PICTURE_BOX });
+  expect(small).toMatchObject({ width: CASE.width, height: CASE.height });
+  expect(small?.picture.x).toBeCloseTo(PICTURE_BOX.x);
+  expect(small?.picture.width).toBeCloseTo(PICTURE_BOX.width);
   expect(small?.glass.width).toBeCloseTo(SCREEN.window.width);
   expect(small?.glass.x).toBeCloseTo(SCREEN.window.x);
 });
 
-it('has black bars only on the screen of another shape', () => {
-  expect(DECKS.filter(({ hasBars }) => hasBars).map(({ panel }) => panel.inches)).toEqual([8]);
+it('knows which one is planned', () => {
+  expect(DECKS[PLANNED_AT]?.panel.inches).toBe(PLANNED);
+  expect(DECKS[PLANNED_AT]?.drawn).toEqual({ width: 640, height: 400 });
+});
+
+it('has sliders only on the planned one, and still one thing for the volume', () => {
+  expect(DECKS.map(({ sliders }) => sliders.length > 0)).toEqual(
+    DECKS.map((_, at) => at === PLANNED_AT),
+  );
+  const volumes = DECKS.map(
+    ({ knobs, sliders }) => [...knobs, ...sliders].filter(({ name }) => name === 'Volume').length,
+  );
+  expect(volumes).toEqual(DECKS.map(() => 1));
 });
 
 describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
@@ -44,24 +56,19 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
     const { screen, picture, glass, knobs } = deck;
 
     it('has all the same parts, in the same order and as large', () => {
-      expect(partsOf(deck).map(looks)).toEqual(PARTS.map(looks));
+      const instead = deck.sliders.map(({ name }) => name);
+      const others = PARTS.filter(({ name }) => !instead.includes(name));
+      expect(partsOf(deck).map(looks)).toEqual(others.map(looks));
     });
 
     it('has room for all of them', () => {
-      const all = [screen, ...partsOf(deck)];
-      expect(collisions(all)).toEqual([]);
-      const outside = all.filter(
-        ({ x, y, width, height }) =>
-          x < CASE.wall ||
-          y < CASE.wall ||
-          x + width > deck.width - CASE.wall ||
-          y + height > deck.height - CASE.wall,
-      );
-      expect(outside).toEqual([]);
+      expect(collisions(deck.front)).toEqual([]);
+      expect(stickingOut(deck.front, deck)).toEqual([]);
     });
 
-    it('shows the picture in its usual shape, all of it in the hole in the front', () => {
-      expect(picture.width / picture.height).toBeCloseTo(PICTURE.width / PICTURE.height, 1);
+    it('fills what lights up, all of it in the hole in the front', () => {
+      const { drawn } = deck;
+      expect(picture.width / picture.height).toBeCloseTo(drawn.width / drawn.height, 1);
       expect(picture.x).toBeGreaterThan(glass.x);
       expect(picture.y).toBeGreaterThan(glass.y);
       expect(picture.x + picture.width).toBeLessThan(glass.x + glass.width);

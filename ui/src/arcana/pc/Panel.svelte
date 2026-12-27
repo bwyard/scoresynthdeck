@@ -4,7 +4,7 @@
   import Controls from '../../sigils/pc/Controls.svelte';
   import Pads from '../../sigils/pc/Pads.svelte';
   import Piano from '../../sigils/pc/Piano.svelte';
-  import { PICTURE } from '../../device/measurements';
+  import { PLANNED_DECK } from '../../device/decks';
   import DeckScreen from '../deck/DeckScreen.svelte';
   import type { Session } from '../../session.svelte';
   import Transport from '../../sigils/pc/Transport.svelte';
@@ -12,6 +12,8 @@
   type Props = { session: Session; footer: Snippet };
   const { session, footer }: Props = $props();
 
+  /** The screen is the one that is planned for the real deck. */
+  const { drawn } = PLANNED_DECK;
   /** How high a window has to be to show the whole deck. It never gets larger than that. */
   const WHOLE = 738;
   /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
@@ -28,8 +30,13 @@
   <section>
     <div class="left">
       <!-- The same screen as on the real deck. Only the beat has room here for all sounds at once. -->
-      <div class="glass" style:--zoom={width / PICTURE.width} bind:clientWidth={width}>
-        <DeckScreen {session} beat={BeatOfAll} />
+      <div
+        class="glass"
+        style:aspect-ratio={drawn.width / drawn.height}
+        style:--zoom={width / drawn.width}
+        bind:clientWidth={width}
+      >
+        <DeckScreen {session} height={drawn.height} beat={BeatOfAll} />
       </div>
       <Controls {session} />
     </div>
@@ -66,7 +73,6 @@
     min-width: 0;
   }
   .glass {
-    aspect-ratio: 16 / 9;
     overflow: hidden;
     border-radius: 12px;
     box-shadow: 0 0 0 3px #100e13;

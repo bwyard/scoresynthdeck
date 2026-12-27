@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DECKS, ROOM } from '../../device/decks';
+  import { DECKS, PLANNED_AT, ROOM } from '../../device/decks';
   import type { Session } from '../../session.svelte';
   import BankCard from '../../sigils/pc/BankCard.svelte';
   import DeckSizes from '../../sigils/pc/DeckSizes.svelte';
@@ -12,7 +12,7 @@
   /** Free room around the deck, in pixels. */
   const AROUND = 32;
 
-  let at = $state(0);
+  let at = $state(PLANNED_AT);
   let isTrueSize = $state(false);
   let isMeasuring = $state(false);
   let width = $state(0);

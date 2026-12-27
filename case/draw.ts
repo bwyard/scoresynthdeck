@@ -1,16 +1,43 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { caseModel, paper } from '../ui/src/device/drawings';
-import { collisions, deepest, stickingOut, thickness } from '../ui/src/device/fit';
-import { ITEMS } from '../ui/src/device/measurements';
+import { DECKS } from '../ui/src/device/decks';
+import { collisions, deepest, stickingOut } from '../ui/src/device/fit';
+import { measured } from '../ui/src/device/measured';
+import { CASE } from '../ui/src/device/measurements';
+import { caseModel } from '../ui/src/device/model';
+import { paper } from '../ui/src/device/paper';
+import * as plan from '../ui/src/device/plan';
 
 const OUT = new URL('./out/', import.meta.url);
-const FILES = { 'deck.scad': caseModel(), 'paper.html': paper() };
+
+const { deck, items, thickness } = plan.PLAN;
+const name = `deck-${String(deck.panel.inches)}`;
+/** For case/picture.py, which makes pictures in Blender. */
+const forPictures = {
+  ...deck,
+  wall: CASE.wall,
+  thickness,
+  inside: plan.PARTS,
+  ports: plan.PORTS,
+  portDepth: plan.PORT_DEPTH,
+  soundHoles: plan.SOUND_HOLES,
+  nuts: plan.NUTS,
+  modules: plan.MODULES,
+  edgeSlots: plan.slotsOf(plan.EDGE_SLOTS),
+};
+const files = {
+  [`${name}.scad`]: caseModel(),
+  [`${name}.json`]: JSON.stringify(forPictures, null, 2),
+  [`${name}-measured.html`]: measured(),
+  ...Object.fromEntries(
+    DECKS.map((size) => [`real-size-${String(size.panel.inches)}.html`, paper(size)]),
+  ),
+};
 
 await mkdir(OUT, { recursive: true });
-await Promise.all(Object.entries(FILES).map(([name, text]) => writeFile(new URL(name, OUT), text)));
+await Promise.all(Object.entries(files).map(([file, text]) => writeFile(new URL(file, OUT), text)));
 console.log({
-  thickness: thickness(ITEMS),
-  thickestBecauseOf: deepest(ITEMS).name,
-  stickingOut: stickingOut(ITEMS),
-  collisions: collisions(ITEMS),
+  case: [deck.width, deck.height, thickness].map((size) => size.toFixed(1)).join(' x '),
+  thickestBecauseOf: deepest(items).name,
+  stickingOut: stickingOut(items, deck),
+  collisions: collisions(items),
 });

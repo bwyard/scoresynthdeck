@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { KNOBS, PICTURE, PICTURE_BOX, PIXELS } from '../../device/measurements';
+  import { DRAWN_WIDTH, KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
@@ -23,10 +23,12 @@
 
   type Props = {
     session: Session;
+    /** How high it is drawn. All widths are the same. */
+    height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
   };
-  const { session, beat = DeckBeat }: Props = $props();
+  const { session, height, beat = DeckBeat }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -68,9 +70,8 @@
 <section
   class="device"
   aria-label="Screen"
-  style:width="{PICTURE.width}px"
-  style:height="{PICTURE.height}px"
-  style:--fit={PIXELS.width / PICTURE.width}
+  style:width="{DRAWN_WIDTH}px"
+  style:height="{height}px"
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -97,7 +98,7 @@
 
 <style>
   section {
-    zoom: var(--zoom, var(--fit));
+    zoom: var(--zoom);
     box-sizing: border-box;
     padding: 0.35rem 0 0.25rem;
     display: grid;

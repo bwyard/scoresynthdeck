@@ -12,7 +12,7 @@ import {
 } from './checks';
 
 /** The size of the screen in the handheld. */
-const SCREEN = { width: 1280, height: 720 };
+const SCREEN = { width: 1280, height: 800 };
 
 const real = createApp({ ...SCREEN, device: true });
 let app: App;
