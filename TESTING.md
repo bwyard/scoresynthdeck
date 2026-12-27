@@ -86,7 +86,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
 | The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
 | Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
-| Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` (its first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
+| Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. The clock stays with the song through a long push, after a tapped speed and from one song of a show to the next, and no note is ever sent. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` and `in_time/shows.rs` (their first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 

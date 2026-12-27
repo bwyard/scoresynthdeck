@@ -110,7 +110,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Play in time with other devices',
     steps: [
       'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
-      'This deck leads: pick the device that follows. It gets the speed, and it starts and stops with you. In that device, turn on that it follows a MIDI clock.',
+      'This deck leads: pick the device that follows. It gets the speed, also a tapped or pushed one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
       'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
       'If you press Play yourself while the other device plays, the song begins at its next bar.',
       'When the clock is lost, the song goes on at the same speed. After Stop it has its own speed again. The speed you saved never changes.',
@@ -148,7 +148,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
       'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
-      'The push is never saved, and the tapped speed not while you play live.',
+      'The push is never saved, and the tapped speed not while you play live. While this deck follows another device, that device says the speed and a push does nothing.',
       'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
     ],
   },

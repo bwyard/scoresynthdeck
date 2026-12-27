@@ -4,6 +4,8 @@
 //! 2. A note is lost or comes twice while the speed changes: `every_note_comes_once_at_any_speed`
 //! 3. It says another place than what is heard: `the_pieces_say_where_every_frame_is`
 //! 4. It begins at another place than the other device: `it_begins_where_the_other_device_is`
+//! 5. A push is not in what it says: `the_pieces_say_how_far_a_pushed_song_is`
+//! 6. The next song goes at its own speed for a moment: `the_next_song_goes_at_the_speed_of_the_other_device_at_once`
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
 use deck_core::{
@@ -155,5 +157,71 @@ proptest! {
             let told = song.begins_at(from, place);
             prop_assert!((told - pieces[0].from.unwrap()).abs() < 1e-6);
         }
+    }
+}
+
+/// Pushed one way, not at all, and the other way, for half a minute each.
+#[test]
+fn the_pieces_say_how_far_a_pushed_song_is() {
+    let song = song(&[1], 0.0);
+    let mut deck = deck(&song);
+    let mut now = 0.0;
+    for (push, speed) in [(1.0, 249.6), (0.0, 240.0), (-1.0, 230.4)] {
+        let mut orders = vec![Order::Push(push), run(false, false)];
+        if now > 0.0 {
+            orders.pop();
+        }
+        orders.reverse();
+        let begun = now;
+        for _ in 0..3_000 {
+            deck.fill(&mut [0.0; 480], 1, || orders.pop(), |_| {});
+            for piece in deck.passed() {
+                assert_eq!(piece.from, Some(now));
+                now = piece.until.unwrap();
+                let passed = piece.frames as f64 * piece.ticks_per_frame;
+                assert!((now - piece.from.unwrap() - passed).abs() < 1e-6);
+            }
+        }
+        let beats = (now - begun) / BEAT as f64;
+        assert!((beats - speed / 2.0).abs() < 1e-3, "{beats} at {speed}");
+    }
+}
+
+#[test]
+fn a_push_does_nothing_while_another_device_says_the_speed() {
+    let song = song(&[1, 2], 0.6);
+    let with = |push| {
+        let mut deck = deck(&song);
+        play(&mut deck, Order::Push(push), [(480, None)]);
+        play(&mut deck, run(true, true), [(480, Some(led(200.0))); 200]).0
+    };
+    assert_eq!(with(0.0), with(1.0));
+}
+
+#[test]
+fn the_next_song_goes_at_the_speed_of_the_other_device_at_once() {
+    let next = Song {
+        tempo: 60.0,
+        ..song(&[1], 0.0)
+    };
+    let ready = Order::Ready(Some((1, Arc::new(next))));
+    let mut orders = vec![Order::NextSong(true), run(false, false), ready];
+    let mut deck = deck(&song(&[1], 0.0));
+    deck.follow(Some(led(200.0)));
+    let mut changed = 0;
+    // One bar takes 57600 frames, and all of it is asked for at once.
+    deck.fill(
+        &mut vec![0.0; 60_000],
+        1,
+        || orders.pop(),
+        |what| changed += usize::from(matches!(what, Heard::Changed { .. })),
+    );
+    assert_eq!(changed, 1);
+    let mut rest = [0.0; 4_800];
+    deck.fill(&mut rest, 1, || None, |_| {});
+    let speed = |piece: &Passed| piece.ticks_per_frame * f64::from(RATE) * 60.0 / BEAT as f64;
+    assert!(!deck.passed().is_empty());
+    for piece in deck.passed() {
+        assert!((speed(piece) - 200.0).abs() < 1e-6, "{piece:?}");
     }
 }

@@ -53,7 +53,9 @@ impl Leading {
     pub fn follow(&mut self, piece: Stretch) {
         let begins = self.clock.heard(piece.heard, piece.seconds);
         if self.lead.is_some() && self.place != piece.from {
-            self.stop(begins);
+            // What begins now comes a little before its first tick, and this comes before that.
+            let early = piece.from.map_or(0.0, |_| BEFORE_THE_FIRST);
+            self.stop(begins - early);
         }
         self.place = piece.until;
         let Some(from) = piece.from else {
@@ -247,6 +249,11 @@ mod tests {
         ];
         assert_eq!(all_but_ticks(&sent), wanted);
         assert_eq!(sent.last(), Some(&(at, Message::Stop)));
+        let begins = sent
+            .iter()
+            .position(|it| it.1 == Message::Continue)
+            .unwrap();
+        assert!(sent[begins + 1].0 - sent[begins].0 > BEFORE_THE_FIRST * 0.9);
         assert!(!leading.is_playing());
     }
 

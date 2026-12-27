@@ -82,7 +82,7 @@ impl Ringing {
             self.jump = self.last;
             self.rest();
         }
-        let push = player.push();
+        let (push, led) = (player.push(), player.led());
         player.stop();
         live.apply(Event::AllOff);
         theremin.let_go();
@@ -101,6 +101,7 @@ impl Ringing {
         let is_whole = song.is_arranged();
         player.set_song(song);
         player.set_push(push);
+        player.follow(led);
         rack.begin(&player.effects());
         player.run(false, is_whole);
     }

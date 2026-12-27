@@ -157,6 +157,10 @@ impl Player {
         self.led = led.filter(|led| led.speed.is_finite() && led.speed > 0.0);
     }
 
+    pub fn led(&self) -> Option<Led> {
+        self.led
+    }
+
     /// Where it is, in ticks since the open part first began to go round.
     pub fn position(&self) -> Option<i64> {
         self.now.map(|now| now as i64 - self.origin)
@@ -174,7 +178,7 @@ impl Player {
         self.push
     }
 
-    /// Goes a little faster or slower than the song says. Echoes stay as they are.
+    /// Goes a little faster or slower than the song says, unless another device leads. Echoes stay as they are.
     pub fn set_push(&mut self, push: f32) {
         self.push = push;
     }
@@ -212,6 +216,7 @@ impl Player {
         self.stopped_at = None;
         self.only = None;
         self.push = 1.0;
+        self.led = None;
         self.seam = Seam::default();
         self.set_song(Arc::clone(nobody));
     }

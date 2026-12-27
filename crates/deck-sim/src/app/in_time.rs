@@ -14,6 +14,10 @@
 //! 10. Rubbish makes it stop, hang or run away: `whatever_comes_it_plays_on`
 //! 11. Two decks drift apart in hours: `two_decks_stay_together_for_hours`
 //! 12. Without a shared beat anything is different: `off_changes_nothing`
+//!
+//! What can go wrong with a pushed speed and in a show is in `in_time/shows.rs`.
+
+mod shows;
 
 use super::*;
 use crate::beat::cables::pretend::Pretend;
@@ -68,6 +72,10 @@ impl Show {
         locked(&devices.there).push(DRUMS);
         let app = App::quiet_with(devices.clone());
         app.step(Order::Open, |recorder| recorder.opened(song));
+        Self::of(app, devices)
+    }
+
+    fn of(app: App, devices: Pretend) -> Self {
         let speakers = app.speakers((RATE, 1), Alone::default());
         app.wires.order(Order::Click(false));
         Self {
