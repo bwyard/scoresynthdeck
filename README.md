@@ -24,6 +24,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
 | `case` | `pnpm case` makes 3D models and drawings of three designs from the sizes in `ui/src/device`, `case/make.ts` the solid files and pictures |
+| `board` | [Our own audio board](docs/audio-board.md), as code. Only begun |
 
 The app has two front pages, and both use the same screen:
 

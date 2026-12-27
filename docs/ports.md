@@ -1,7 +1,7 @@
 # Ports
 
 What goes in and out of the deck, what each port is for, and what other instruments have. This is the design `modules` in
-`ui/src/device/designs.ts`. Nothing of it is built.
+`ui/src/device/designs.ts`. Nothing of it is built. How loud each may be is in [audio-board.md](audio-board.md).
 
 ## Ours
 
@@ -10,8 +10,8 @@ What goes in and out of the deck, what each port is for, and what other instrume
 | In | Combo: XLR or 6.35 mm | In | A microphone, or a guitar or other instrument |
 | Line in | 6.35 mm, stereo | In | A synth, a phone, a DJ mixer |
 | XLR left, XLR right | XLR, balanced | Out | A sound system, a mixer, studio speakers |
-| Amp | 6.35 mm, balanced | Out | An amp for instruments. Left and right together |
-| Headphones 1 and 2 | 3.5 mm, stereo | Out | On a table, and on a lap or for a second person |
+| Amp | 6.35 mm, stereo | Out | An amp for instruments: left and right together, balanced. Or, switched in the program, left and right for a cable to RCA |
+| Headphones 1 and 2 | 3.5 mm, stereo | Out | On a table, and on a lap or for a second person. They can play something else than the speakers, such as the next song |
 | Pedals | 6.35 mm, stereo | In | One pedal, or two with a splitter |
 | MIDI in, MIDI out | 3.5 mm, type A | Both | Play other synths, or be played by them, in time |
 | USB | USB-C | Both | A keyboard, a DJ controller, a stick |

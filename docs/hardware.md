@@ -136,6 +136,9 @@ The [Zynthian](https://blog.zynthian.org/2021/05/zynadac-v1-0-an-open-hardware-s
 own board with the chips PCM5242 (out) and PCM1863 (in). We want a board of our own from the start. A bought one is only to compare it with. The first of
 the three is not one of those, because it is not sold to us.
 
+What ours must do, and what is still to decide, is in [audio-board.md](audio-board.md). It needs more power than the table above
+says, and about four times the room it has now.
+
 ## Songs and samples
 An M.2 SSD, such as one of 1 TB, on the USB 3 of the Pi. The Pi can also start from it. It is changed by opening the
 five screws. The SD card is only to bring songs in and out. How much power the SSD takes is not measured, so the time on
@@ -169,7 +172,7 @@ heaviest song for an hour, writing down the temperatures.
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
 - Which of the three designs. `modules` is the favourite
-- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it probably needs more
+- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it needs [about four times that](audio-board.md)
 - The theremin inside `everything`: which board, how large it really is, and whether the antennas work this close to
   a metal case. A theremin feels everything metal near it. Try that before the case is made
 - Turning off safely
