@@ -112,6 +112,14 @@
       </div>
       <div class="ways">
         <Button
+          aria-label="Bar before"
+          note="bar"
+          disabled={!listing.hasBars}
+          onclick={() => {
+            listing.goToBar(-1);
+          }}>▲</Button
+        >
+        <Button
           aria-label="Line before"
           note="line"
           onclick={() => {
@@ -123,6 +131,14 @@
           note="line"
           onclick={() => {
             listing.goTo(listing.at + 1);
+          }}>▼</Button
+        >
+        <Button
+          aria-label="Next bar"
+          note="bar"
+          disabled={!listing.hasBars}
+          onclick={() => {
+            listing.goToBar(1);
           }}>▼</Button
         >
       </div>

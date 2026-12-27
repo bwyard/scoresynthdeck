@@ -186,6 +186,32 @@ describe('the list of steps', () => {
     expect(chosen()).toHaveAccessibleName(/^Bar 2, step 16, C4/);
   });
 
+  it('jumps to the same step of the next bar and back, and stays in the loop', async () => {
+    const later: Note = { at: 4320, length: 240, note: 67, loudness: 0.8, sound: 'Organ' };
+    const { deck, user } = await openSteps([{ ...TUNE, notes: [...NOTES, later] }]);
+    await user.click(line(/^Bar 1, step 3/));
+    deck.hear.mockClear();
+    await user.click(line('Next bar'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 2, step 3, G4/);
+    expect(deck.hear).toHaveBeenCalledOnce();
+    await user.click(line('Next bar'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 2, step 3/);
+    await user.click(line('Bar before'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 1, step 3/);
+    await user.click(line('Bar before'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 1, step 3/);
+    expect(deck.edit).not.toHaveBeenCalled();
+  });
+
+  it('has no other bar to jump to in the beat', async () => {
+    const { session } = await openSteps();
+    session.listing.show({ kind: 'beat', part: 3 });
+    await waitFor(() => {
+      expect(line('Next bar')).toBeDisabled();
+    });
+    expect(line('Bar before')).toBeDisabled();
+  });
+
   it('shows what Undo brings back', async () => {
     const { deck, user, session } = await openSteps();
     const { song } = session.tape;

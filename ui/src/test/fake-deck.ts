@@ -79,7 +79,8 @@ const withNote = (song: Song, how: NoteChange): Song => {
       return { ...layer, notes: layer.notes.filter((_, index) => index !== how.index) };
     if (how.kind === 'add') {
       const added = { at: how.at, length: 240, note: how.note, loudness: 0.8, sound: 'Organ' };
-      return { ...layer, notes: [...layer.notes, added] };
+      const sounds = [...new Set([...layer.sounds, added.sound])];
+      return { ...layer, sounds, notes: [...layer.notes, added] };
     }
     const { kind: _kind, layer: _layer, index: changed, ...rest } = how;
     return {

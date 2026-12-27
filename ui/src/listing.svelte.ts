@@ -5,6 +5,7 @@ import {
   closedText,
   hiddenText,
   isWaiting,
+  lastStepOf,
   layerRows,
   type Listed,
   noteSliders,
@@ -189,7 +190,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
   const move = (by: number) =>
     onLine(({ step, played }) => {
       const to = step + by;
-      if (!played || to < 0 || to > (rows.at(-1)?.step ?? 0)) return undefined;
+      if (!played || to < 0 || to > lastStep) return undefined;
       return shown.kind === 'beat'
         ? moveStep(shown.part, step, to)
         : moveTo((played.at ?? 0) + by * STEP_TICKS, played);
@@ -210,6 +211,12 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     if (to.played && !tape.playing && !isRecording()) hear(changeOf('note', to, to.played.note));
   };
   const steps = $derived(bars * STEPS);
+  const lastStep = $derived(lastStepOf(rows));
+  /** The same step of another bar. */
+  const goToBar = (by: number) => {
+    const step = row.step + by * STEPS;
+    if (step >= 0 && step <= lastStep) goTo(rowAt(rows, { step, nth: 0 }));
+  };
   const lineSlider = $derived<Slider>({
     ...listSlider(
       { name: 'Line', knob: LINE_KNOB },
@@ -285,6 +292,10 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
       isHeld = true;
     },
     goTo,
+    goToBar,
+    get hasBars() {
+      return lastStep >= STEPS;
+    },
     /** Goes on in a layer without any notes. There is a new one, unless one was waiting already. */
     newLayer: () => inTurn(newLayer),
     /** Adds a note to this step, also when it has one. */

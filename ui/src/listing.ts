@@ -89,6 +89,8 @@ export const beatRows = (steps: readonly (number | null)[]) =>
     return note === null ? [] : [{ note }];
   });
 
+export const lastStepOf = (rows: readonly Row[]) => rows.at(-1)?.step ?? 0;
+
 /** Which line somebody is at. When a note is gone, that is the one beside it. */
 export const rowAt = (rows: readonly Row[], { step, nth }: Spot) =>
   Math.max(
