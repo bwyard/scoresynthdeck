@@ -90,7 +90,7 @@ fn bars_heard(sound: &[f32]) -> Vec<usize> {
     let bars = sound.as_chunks::<BAR_FRAMES>().0.iter().enumerate();
     // The end of a note from the bar before is not counted.
     let is_heard = |bar: &[f32]| loudest(&bar[BAR_FRAMES / 2..]) > 0.02;
-    bars.filter(|(_, bar)| is_heard(bar))
+    bars.filter(|(_, bar)| is_heard(bar.as_slice()))
         .map(|(at, _)| at)
         .collect()
 }

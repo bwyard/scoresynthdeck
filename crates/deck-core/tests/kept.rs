@@ -236,7 +236,7 @@ fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
         .collect();
     assert_eq!(steady.len(), 4);
     let [old, new] = both(&steady, &sounds, 1.566_871_4);
-    assert!(sound(&old) == sound(&new));
+    assert_eq!(sound(&old), sound(&new));
 }
 
 proptest! {
