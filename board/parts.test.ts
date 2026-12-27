@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { type Pad, PARTS } from './parts';
+import type { Pad } from './parts';
+import { PARTS } from './small-parts';
 
 /** Room between two pads. The factory needs 0.1 mm or more. */
 const gap = ([, ax, ay, aw, ah]: Pad, [, bx, by, bw, bh]: Pad) =>

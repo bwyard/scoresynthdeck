@@ -18,6 +18,17 @@ test('48 V from a mixer leaves room for the sound, and stays below what the clam
   expect(limits.surgeAmp).toBeLessThan(0.6);
 });
 
+test('5 V may drop to 4.75 V, and the fuse holds in a warm case', () => {
+  expect(limits.headroom(limits.groundedPeakAmp, 4.75)).toBeGreaterThan(0.3);
+  expect(limits.minusRailAt(4.85)).toBe(limits.rails.minus);
+  expect(limits.BOARD_AMP).toBeLessThan(limits.FUSE_HOLD_AMP);
+});
+
+test('the filter of the outputs leaves the sound alone', () => {
+  expect(limits.filterLoss(20_000)).toBeLessThan(0.3);
+  expect(limits.filterLoss(400_000)).toBeGreaterThan(20);
+});
+
 test('Line in takes +24 dBu, and a quiet source is still far above the noise', () => {
   expect(dBu(limits.lineMaxVrms(LINE_IN.loud))).toBeGreaterThan(24);
   expect(dBu(limits.lineMaxVrms(LINE_IN.normal))).toBeGreaterThan(14);

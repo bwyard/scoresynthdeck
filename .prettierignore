@@ -9,3 +9,4 @@ case/out
 *.hbs
 board/out
 board/spike
+board/*.circuit.json

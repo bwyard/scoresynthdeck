@@ -1,24 +1,7 @@
-import { type Part, TPS7A2033 } from './parts';
+import { Footprint, labelsOf } from './footprint';
+import { TPS7A2033 } from './parts';
 
 /** Four parts, only to see whether KiCad accepts what tscircuit writes. Not a piece of the real board. */
-const Footprint = ({ pads }: Pick<Part, 'pads'>) => (
-  <footprint>
-    {pads.map(([pin, x, y, width, height]) => (
-      <smtpad
-        key={pin}
-        portHints={[`pin${pin}`]}
-        shape="rect"
-        width={width}
-        height={height}
-        pcbX={x}
-        pcbY={y}
-      />
-    ))}
-  </footprint>
-);
-const labelsOf = (pins: readonly string[]) =>
-  Object.fromEntries(pins.map((name, i) => [`pin${String(i + 1)}`, name]));
-
 // A label at every contact, instead of drawn wires: with wires, the export lost the ground of two parts.
 export default () => (
   <board width={20} height={15} layers={4} routingDisabled schMaxTraceDistance={0}>
@@ -32,7 +15,7 @@ export default () => (
         GND: { requiresGround: true },
       }}
       noConnect={['NC']}
-      footprint={<Footprint pads={TPS7A2033.pads} />}
+      footprint={<Footprint {...TPS7A2033} />}
       connections={{ IN: 'net.V5', EN: 'net.V5', GND: 'net.GND', OUT: 'net.V3' }}
     />
     <chip
@@ -42,6 +25,7 @@ export default () => (
       pinAttributes={{ V5: { providesPower: true }, GND: { providesGround: true } }}
       footprint={
         <Footprint
+          room={[-1, -2, 1, 2]}
           pads={[
             ['1', 0, 1, 1, 1],
             ['2', 0, -1, 1, 1],

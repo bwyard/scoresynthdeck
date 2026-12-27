@@ -1,18 +1,32 @@
 /**
  * The parts, each checked by hand against the maker's data sheet (`sheet`). What could not be checked is in `open`.
- * Pads are [name, x, y, width, height] in mm, seen from above, y upwards.
+ * Pads are in mm, seen from above, y upwards.
  */
-export type Pad = readonly [pin: string, x: number, y: number, width: number, height: number];
+export type Pad = readonly [
+  pin: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  /** Only for a contact that goes through the board. */
+  drill?: number,
+];
+/** Left, bottom, right, top. */
+export type Box = readonly [number, number, number, number];
 export type Part = Readonly<{
   number: string;
   sheet: string;
   /** In the order of the pin numbers. The metal plate below a chip is the last one. */
   pins: readonly string[];
   pads: readonly Pad[];
+  /** What the part needs for itself. No other part may be in there. From KiCad's library. */
+  room: Box;
   /** The same footprint in KiCad's own library, to compare with. */
   kicad: string;
   open?: string;
 }>;
+
+export const around = (x: number, y: number): Box => [-x, -y, x, y];
 
 type Rows = Readonly<Record<'count' | 'pitch' | 'x' | 'width' | 'height', number>>;
 /** Down on the left, and up on the right. */
@@ -54,6 +68,7 @@ export const PCM5242: Part = {
     'GPIO6', 'SCK', 'BCK', 'DIN', 'NC29', 'NC30', 'LRCK', 'ADR1', 'PLATE',
   ],
   pads: [...fourSides(), ['33', 0, 0, 3.45, 3.45]],
+  room: around(3.13, 3.13),
   kicad: 'Package_DFN_QFN/Texas_RHB0032E_VQFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm',
 };
 export const PCM1865: Part = {
@@ -66,6 +81,7 @@ export const PCM1865: Part = {
     'GPIO1', 'GPIO0', 'SDA', 'SCL', 'AD', 'MD0', 'VINL4_VIN4M', 'VINR4_VIN3M', 'VINL3_VIN4P', 'VINR3_VIN3P',
   ],
   pads: twoRows({ count: 30, pitch: 0.5, x: 2.8625, width: 1.475, height: 0.3 }),
+  room: around(3.85, 4.15),
   kicad: 'Package_SO/TSSOP-30_4.4x7.8mm_P0.5mm',
   open: 'The data sheet has no drawing of the pads. They are those of the KiCad library',
 };
@@ -78,6 +94,7 @@ export const OPA1679: Part = {
     'OUTC', 'INC_N', 'INC_P', 'VMINUS', 'IND_P', 'IND_N', 'OUTD',
   ],
   pads: twoRows({ count: 14, pitch: 0.65, x: 2.9, width: 1.5, height: 0.45 }),
+  room: around(3.9, 2.75),
   kicad: 'Package_SO/TSSOP-14_4.4x5mm_P0.65mm',
 };
 export const TPS7A2033: Part = {
@@ -91,6 +108,7 @@ export const TPS7A2033: Part = {
     ['4', 1.3, -0.95, 1.1, 0.6],
     ['5', 1.3, 0.95, 1.1, 0.6],
   ],
+  room: around(2.05, 1.7),
   kicad: 'Package_TO_SOT_SMD/SOT-23-5',
 };
 export const LM27762: Part = {
@@ -105,6 +123,7 @@ export const LM27762: Part = {
     ...twoRows({ count: 12, pitch: 0.5, x: 0.95, width: 0.5, height: 0.25 }),
     ['13', 0, 0, 1, 2.65],
   ],
+  room: around(1.45, 1.75),
   kicad: 'Package_SON/WSON-12-1EP_3x2mm_P0.5mm_EP1x2.65',
 };
 export const G6K: Part = {
@@ -116,6 +135,7 @@ export const G6K: Part = {
     [String(i + 1), -3.5, y, 1.8, 0.8],
     [String(8 - i), 3.5, y, 1.8, 0.8],
   ]),
+  room: around(4.65, 5.25),
   kicad: 'Relay_SMD/Relay_DPDT_Omron_G6K-2F-Y',
 };
 export const BAT54S: Part = {
@@ -123,6 +143,7 @@ export const BAT54S: Part = {
   sheet: 'https://www.diodes.com/assets/Datasheets/ds11005.pdf',
   pins: ['ANODE', 'CATHODE', 'MIDDLE'],
   pads: SOT23,
+  room: around(1.93, 1.7),
   kicad: 'Package_TO_SOT_SMD/SOT-23',
   open: UNNUMBERED,
 };
@@ -131,6 +152,7 @@ export const MMBT3904: Part = {
   sheet: 'https://www.diodes.com/assets/Datasheets/ds30036.pdf',
   pins: ['BASE', 'EMITTER', 'COLLECTOR'],
   pads: SOT23,
+  room: around(1.93, 1.7),
   kicad: 'Package_TO_SOT_SMD/SOT-23',
   open: UNNUMBERED,
 };
@@ -144,10 +166,11 @@ export const OSCILLATOR: Part = {
     ['3', 1.05, 0.825, 1.3, 1.1],
     ['4', -1.05, 0.825, 1.3, 1.1],
   ],
+  room: around(2.1, 1.75),
   kicad: 'Oscillator/Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm',
   open: 'The number is put together from the table in the data sheet. Not seen in a shop yet',
 };
-export const PARTS = [
+export const CHIPS = [
   PCM5242,
   PCM1865,
   OPA1679,
