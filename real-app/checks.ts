@@ -42,6 +42,45 @@ export const isInTune = (app: App, place: number) => {
   );
 };
 
+const CHOSEN_NOTE = '.device [data-chosen] b';
+
+/** Writes a note in the list of steps, changes it and takes all of it back. Each is seen and heard. */
+export const writesNotes = async (app: App) => {
+  const shows = (wanted: readonly string[]) =>
+    until(
+      async () => (await app.texts(CHOSEN_NOTE)).join() === wanted.join(),
+      () => `the chosen line does not show "${wanted.join()}"`,
+    );
+  const hearNote = async (button: string, note: number) => {
+    await hearNothing(app);
+    await hear(app, () => app.pressOnScreen(button));
+    await until(
+      () => app.ear.notes(57, 71).join() === String(note),
+      () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
+    );
+  };
+  await app.pressOnScreen('Build');
+  await app.pressOnScreen('Notes');
+  await app.press('Note 60');
+  await shows([]);
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hearNote('Higher note', 61);
+  await shows(['C#4']);
+  await app.pressOnScreen('Next line');
+  await shows([]);
+  await hearNote('Line before', 61);
+  await app.press('Undo');
+  await shows(['C4']);
+  await app.press('Undo');
+  await shows([]);
+  await app.pressOnScreen('All parts');
+  await until(
+    async () => (await app.texts(PLACES)).length > 0,
+    () => 'All parts does not go back to Build',
+  );
+};
+
 /** The steps can only be counted on the page that shows them. */
 export const showsEmptyBeat = async (app: App) => {
   await app.pressOnScreen('Beat');
