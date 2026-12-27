@@ -1,7 +1,7 @@
 # Our own audio board
 
 What it has to do, and how it could be made. Nothing is built, ordered or measured. "Estimate" is our own guess. Numbers
-marked "calculated" come from `board/limits.ts`, and its tests fail when one of them no longer holds.
+marked "calculated" come from `board/audio/limits.ts`, and its tests fail when one of them no longer holds.
 
 ## In short
 - 4 channels in, 8 channels out, one clock, one sound device in Linux
@@ -319,7 +319,7 @@ the switches lift both ways into the converter, and an amplifier with 1 million 
 | Microphone and guitar | Yes: channel 1 and channel 2 | Yes |
 | With a stereo synth in Line in | No, the socket is taken. A module can still be there, or the guitar goes into the combo socket without a microphone | Yes: 1, 2, and 3 with 4 |
 
-All numbers are calculated in `board/limits.ts`. **What tips it:** the only thing a second socket adds is microphone, guitar and a stereo synth in
+All numbers are calculated in `board/audio/limits.ts`. **What tips it:** the only thing a second socket adds is microphone, guitar and a stereo synth in
 Line in at once. If that happens often, the socket is worth its room. The guitar needs a mono plug: that joins the right contact to ground, which does no harm.
 
 ### Beside a DJ system
@@ -397,7 +397,7 @@ lasts 2.6 ms at most. **It can be as loud as the loudest sound, about 6 V, also 
 **There is a place for that capacitor, C1006, and it stays empty.** It is only fitted when the first board needs it: see [the list](#measure-on-the-first-board).
 
 ### Power and heat
-In watts. The Pi is from its maker, board A is calculated in `board/power.ts`, the rest are estimates:
+In watts. The Pi is from its maker, board A is calculated in `board/audio/power.ts`, the rest are estimates:
 
 | Part | While playing | At most |
 |---|---|---|

@@ -154,8 +154,8 @@ First each model is compared with the data sheet of its part. If one is wrong, t
 distortion numbers only say that nothing clips. The models are for 27 °C.
 
 ## Do it again
-`bun bench.ts` in `board`, about a minute. It needs KiCad 10, which has ngspice inside, with `KICAD_CLI` set to its `kicad-cli`. `SPICE_MODELS` is a folder with the two files of TI, unpacked into
-`SBOMAC3` and `SBVM712`. Their terms say nothing about passing them on, so they are not here. The checksums are in `board/bench/models.ts`, and other files are refused.
-Then `bun documents.ts`.
+`bun audio/bench.ts` in `board`, about a minute. It needs KiCad 10, which has ngspice inside, with `KICAD_CLI` set to its `kicad-cli`. `SPICE_MODELS` is a folder with the two files of TI, unpacked into
+`SBOMAC3` and `SBVM712`. Their terms say nothing about passing them on, so they are not here. The checksums are in `board/kit/bench/models.ts`, and other files are refused.
+Then `bun audio/documents.ts`. `pnpm board` does all of it, with the check of KiCad and the tests.
 
 **When a part, a value or a limit changes, the tests fail until it has been run again**, and also when a result breaks its limit.

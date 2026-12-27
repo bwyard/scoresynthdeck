@@ -1,5 +1,5 @@
 import { Footprint, labelsOf } from './footprint';
-import { TPS7A2033 } from './parts';
+import { TPS7A2033 } from './kit/parts';
 
 /** Four parts, only to see whether KiCad accepts what tscircuit writes. Not a piece of the real board. */
 // A label at every contact, instead of drawn wires: with wires, the export lost the ground of two parts.

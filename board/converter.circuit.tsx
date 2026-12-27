@@ -1,6 +1,6 @@
-import { BLOCKS, HOLES, LAYERS, SIZE } from './converter';
+import { BLOCKS, HOLES, LAYERS, SIZE } from './audio/converter';
 import { Footprint, labelsOf } from './footprint';
-import type { Item } from './item';
+import type { Item } from './kit/item';
 
 /** Where the supplies come from and which contacts need one, so that KiCad can tell when a chip gets none. */
 const GIVES = [

@@ -3,7 +3,7 @@
 For somebody who is technical but does not build electronics. What the board must do is in [audio-board.md](audio-board.md).
 
 - **Data sheet** means that we opened the page that is named
-- **Our sum** is in the code (`board/limits.ts`, `board/power.ts`), with a test
+- **Our sum** is in the code (`board/audio/limits.ts`, `board/audio/power.ts`), with a test
 - **Judgement** is an opinion. The last chapter says what would change it
 - "Not weighed then" means that we chose without comparing, and compared now
 - Prices are for one piece, seen in shops on 2026-12-26, and change every week
@@ -207,7 +207,7 @@ blocks 48 V for good, but it is large, its two sides differ, and it thumps when 
 | Solder in windows and holes below the chips with a plate | **Taken.** PCM5242, TPS65130 and TPS7A39 have them as on TI's drawings. A test holds it |
 | Three round marks, not a mirror image | **Taken**, with a test |
 | Contact 1, plus side, and what each plug is for, printed where it can be seen afterwards | **Taken**, with a test. Small resistors have no name on the board, only in the drawings. There is no room for letters that can be read |
-| Real room around each part, for iron and probe | **Taken**: at least KiCad's own room, compared by `check.ts`, and 0.25 mm more. **Partly:** the small parts need a fine iron |
+| Real room around each part, for iron and probe | **Taken**: at least KiCad's own room, compared by `board/kit/check.ts`, and 0.25 mm more. **Partly:** the small parts need a fine iron |
 | Test points for each supply, clock and line with data | **Taken**, 35 of them, with a test |
 | Plugs next to each other must not collide | **Taken**: 0.8 mm between them, with a test |
 | Enough copper around each hole | **Taken**: 0.225 mm at the plugs, the factory asks for 0.15 |

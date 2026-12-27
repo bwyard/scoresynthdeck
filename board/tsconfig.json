@@ -4,5 +4,6 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["*.ts", "kicad/*.ts", "bench/*.ts"]
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "out", "spike"]
 }

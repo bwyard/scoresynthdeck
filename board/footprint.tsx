@@ -1,4 +1,4 @@
-import type { Part } from './parts';
+import type { Part } from './kit/parts';
 
 export const Footprint = ({ pads, room }: Pick<Part, 'pads' | 'room'>) => {
   const [left, bottom, right, top] = room;
