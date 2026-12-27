@@ -1,21 +1,28 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
+import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
+import type { Folder } from './types/Folder';
 import type { Gear } from './types/Gear';
 import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { LayerApart } from './types/LayerApart';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
+import type { OwnSample } from './types/OwnSample';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
+import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
+import type { SoFar } from './types/SoFar';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
+import type { Tried } from './types/Tried';
 
 /** What the deck tells about, by name. */
 export type News = {
@@ -40,10 +47,16 @@ export type News = {
   microphone: boolean;
   /** How loud a microphone is that is only tried. Nothing when it is gone. */
   loudness: number | null;
+  /** How long and how loud a recording for a pad is, and why it ended when it did so by itself. */
+  sampling: SoFar;
   /** How loud everything is, after a knob of a MIDI device moved it. */
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
   midi: Midi;
+  /** Why the song or the settings can't be kept now. Nothing once they are. */
+  trouble: string | null;
+  /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
+  lost: string | null;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };
@@ -63,8 +76,11 @@ const NAMES = [
   'drawing',
   'microphone',
   'loudness',
+  'sampling',
   'volume',
   'midi',
+  'trouble',
+  'lost',
   'pen',
 ] as const;
 
@@ -123,7 +139,8 @@ export const deck = {
   paste: (track: Track, at: number) => invoke<Song>('paste', { track, at }),
   /** Adds a line for the theremin, as it was drawn. */
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
-  undo: () => invoke<Song>('undo'),
+  /** The sounds can go back too. The deck says so by itself. */
+  undo: () => invoke<Dressed>('undo'),
   record: (on: boolean) => invoke<Song>('record', { on }),
   /** While it is on, what is played is heard but not recorded. */
   pause: (on: boolean) => invoke<Song>('pause', { on }),
@@ -160,10 +177,52 @@ export const deck = {
   keptLoops: () => invoke<readonly KeptLoop[]>('kept_loops'),
   /** Puts one of them in the open part, as one more layer. */
   putLoop: (name: string) => invoke<Song>('put_loop', { name }),
+  /** Plays one of them by itself, round and round. Says whether it plays. `stop` ends it. */
+  hearLoop: (name: string) => invoke<boolean>('hear_loop', { name }),
+  /** Throws one of them away. Songs that have it keep it. */
+  throwLoop: (name: string) => invoke<null>('throw_loop', { name }),
   songs: () => invoke<readonly string[]>('songs'),
   open: (name: string) => invoke<Everything>('open', { name }),
   /** Begins another song, and gives the name of the old one if there was anything in it. */
   begin: () => invoke<string | null>('begin'),
+  /** Where somebody can begin to look for a WAV file. */
+  begins: () => invoke<readonly Begin[]>('begins'),
+  folder: (path: string) => invoke<Folder>('folder', { path }),
+  /** Plays a file. Nothing of it is kept. */
+  tryFile: (path: string) => invoke<Tried>('try_file', { path }),
+  /** Opens the microphone, and records for the keys or this pad until `finishSample`. */
+  recordSample: (part: number) => invoke<null>('record_sample', { part }),
+  /** Keeps what was recorded and plays it from now on. Nothing when nothing was heard. */
+  finishSample: () => invoke<Recorded | null>('finish_sample'),
+  /** Keeps a copy of a file as a sample, and gives it to a part. */
+  useFile: (path: string, name: string, part: number) =>
+    invoke<Dressed>('use_file', { path, name, part }),
+  /** The samples in the list. */
+  own: () => invoke<readonly OwnSample[]>('own'),
+  useSample: (id: number, part: number) => invoke<Dressed>('use_sample', { id, part }),
+  nameSample: (id: number, name: string) => invoke<Dressed>('name_sample', { id, name }),
+  /** Takes it off the list. Its file and the songs with it stay. */
+  hideSample: (id: number) => invoke<null>('hide_sample', { id }),
+  /** The next time somebody picks this sample, it begins as this part plays it now. */
+  keepSettings: (part: number) => invoke<null>('keep_settings', { part }),
+  /** The lowest and the highest of a sample, for every line of a picture. */
+  outline: (id: number, from: number, to: number, parts: number) =>
+    invoke<readonly (readonly [number, number])[]>('outline', { id, from, to, parts }),
+  /** Where the pieces of a sample begin, when it is cut at its hits. More sensitivity finds softer ones. */
+  hits: (id: number, from: number, to: number, sensitivity: number) =>
+    invoke<readonly number[]>('chop', { id, from, to, sensitivity }),
+  /** Gives parts other sounds, all in one step for undo. */
+  dress: (parts: readonly (readonly [number, Part])[]) => invoke<Dressed>('dress', { parts }),
+  /** Lets a part be heard once as it would be. */
+  hearAs: (part: number, voice: Part) => {
+    send('hear_as', { part, voice });
+  },
+  kits: () => invoke<readonly string[]>('kits'),
+  /** Keeps what the pads play. It only replaces another kit when that is asked for. */
+  keepKit: (name: string, replaces: boolean) => invoke<string>('keep_kit', { name, replaces }),
+  /** Also says which samples are missing. */
+  openKit: (name: string) => invoke<readonly [Dressed, string | null]>('open_kit', { name }),
+  hideKit: (name: string) => invoke<null>('hide_kit', { name }),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

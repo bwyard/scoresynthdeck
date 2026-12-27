@@ -1,8 +1,14 @@
+#![deny(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros
+)]
+
 use crossbeam_queue::ArrayQueue;
 use deck_core::{Helper, SongHalf};
 use std::hint::spin_loop;
 use std::sync::Arc;
-use std::thread::{Thread, park, spawn, yield_now};
+use std::thread::{JoinHandle, park, spawn, yield_now};
 use thread_priority::{ThreadPriority, set_current_thread_priority};
 
 /// Tries this often before it lets others go first.
@@ -14,22 +20,30 @@ type Place = Arc<ArrayQueue<Box<SongHalf>>>;
 pub struct SecondCore {
     todo: Place,
     done: Place,
-    thread: Thread,
+    thread: JoinHandle<()>,
 }
 
 impl SecondCore {
+    #[allow(clippy::disallowed_macros, reason = "it has not begun to play")]
     pub fn start() -> Self {
+        // The sound card waits for this, so it goes before everything else. Without permission it still
+        // works, but can crackle when the computer is busy.
+        Self::after(|| {
+            if let Err(error) = set_current_thread_priority(ThreadPriority::Max) {
+                eprintln!("sound helper has no priority: {error:?}");
+            }
+        })
+    }
+
+    /// With something that its thread does before it begins.
+    pub fn after(begin: impl FnOnce() + Send + 'static) -> Self {
         let (todo, done) = (
             Place::new(ArrayQueue::new(1)),
             Place::new(ArrayQueue::new(1)),
         );
         let (from, to) = (Arc::clone(&todo), Arc::clone(&done));
         let worker = spawn(move || {
-            // The sound card waits for this, so it goes before everything else. Without permission it
-            // still works, but can crackle when the computer is busy.
-            if let Err(error) = set_current_thread_priority(ThreadPriority::Max) {
-                eprintln!("sound helper has no priority: {error:?}");
-            }
+            begin();
             loop {
                 if let Some(mut half) = from.pop() {
                     half.work();
@@ -42,7 +56,7 @@ impl SecondCore {
         Self {
             todo,
             done,
-            thread: worker.thread().clone(),
+            thread: worker,
         }
     }
 }
@@ -50,7 +64,7 @@ impl SecondCore {
 impl Helper for SecondCore {
     fn start(&mut self, half: Box<SongHalf>) {
         let _ = self.todo.push(half);
-        self.thread.unpark();
+        self.thread.thread().unpark();
     }
 
     fn finish(&mut self) -> Option<Box<SongHalf>> {
@@ -62,6 +76,9 @@ impl Helper for SecondCore {
             tries += 1;
             if tries < SPINS {
                 spin_loop();
+            } else if self.thread.is_finished() {
+                // It broke. The deck goes on without it, instead of waiting for ever.
+                return self.done.pop();
             } else {
                 yield_now();
             }
@@ -115,6 +132,7 @@ mod tests {
         (sound, begun.elapsed().as_secs_f32() / 4.0)
     }
 
+    #[allow(clippy::disallowed_macros, reason = "it tells how fast it was")]
     #[test]
     fn two_cores_make_exactly_the_same_sound() {
         let (alone, one) = busy(Alone::default());

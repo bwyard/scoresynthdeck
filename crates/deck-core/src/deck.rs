@@ -8,6 +8,7 @@ use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
 use crate::theremin::Theremin;
+use crate::toggle::Toggled;
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 
@@ -285,6 +286,7 @@ impl Piano {
 pub struct Deck<H> {
     live: Synth,
     piano: Piano,
+    toggled: Toggled,
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
@@ -328,8 +330,10 @@ impl<H: Helper> Deck<H> {
         let mix = song.mix;
         let mut live = Synth::new(sample_rate, song.first());
         live.set_mix(mix);
+        live.follow(&song);
         Self {
             live,
+            toggled: Toggled::default(),
             piano: Piano {
                 keys: Keys::default(),
                 hands: Hands::new(song.easy),
@@ -385,7 +389,7 @@ impl<H: Helper> Deck<H> {
         for frame in output.chunks_mut(channels) {
             if self.used >= self.frames {
                 while let Some(order) = orders() {
-                    self.obey(order, &mut heard);
+                    self.take(order, &mut heard);
                 }
                 self.next_piece(wanted, &mut heard);
             }
@@ -402,9 +406,59 @@ impl<H: Helper> Deck<H> {
         }
     }
 
+    /// Whether the helper gave the song back. Without it there is only silence.
+    pub fn is_whole(&self) -> bool {
+        self.song.is_some()
+    }
+
     /// Where the song is, in ticks since it began to play.
     pub fn position(&self) -> Option<i64> {
         self.song.as_ref().and_then(|song| song.player.position())
+    }
+
+    /// The part that a key plays now, or the pad itself.
+    fn toggles(live: &Synth, keys: &Keys, part: u8) -> bool {
+        live.toggles(if part == KEYS { keys.part } else { part })
+    }
+
+    fn take(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
+        let is_end = matches!(
+            order,
+            Order::Stop | Order::Open(_) | Order::Play(Event::AllOff)
+        );
+        let changes = matches!(&order, Order::KeysPlay(_))
+            || matches!(&order, Order::Play(event) if event.is_setting());
+        if is_end {
+            self.let_go(|_| false, heard);
+        }
+        let (live, keys) = (&self.live, &self.piano.keys);
+        let toggles = |part| Self::toggles(live, keys, part);
+        if let Some(order) = self
+            .toggled
+            .meant(order, |part| live.note_of(part), toggles)
+        {
+            self.obey(order, heard);
+        }
+        if changes {
+            let playing: [bool; PARTS] =
+                std::array::from_fn(|part| Self::toggles(&self.live, &self.piano.keys, part as u8));
+            let still = |part: u8| playing.get(usize::from(part)).copied().unwrap_or(false);
+            self.let_go(still, heard);
+        }
+    }
+
+    fn let_go(&mut self, stays: impl Fn(u8) -> bool, heard: &mut impl FnMut(Heard)) {
+        let mut gone = [(0, 0); PARTS + NOTES as usize];
+        let mut count = 0;
+        self.toggled.let_go(stays, &mut |part, note| {
+            if let Some(place) = gone.get_mut(count) {
+                *place = (part, note);
+                count += 1;
+            }
+        });
+        for (part, note) in gone.into_iter().take(count) {
+            self.obey(Order::Play(Event::NoteOff { part, note }), heard);
+        }
     }
 
     fn obey(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
@@ -472,6 +526,7 @@ impl<H: Helper> Deck<H> {
                 self.piano.hands.set(song.easy, &mut tell);
                 self.mix = song.mix;
                 self.live.set_mix(song.mix);
+                self.live.follow(&song);
                 if let Some(place) = player.set_song(song) {
                     heard(Heard::Place { place });
                 }
@@ -485,6 +540,7 @@ impl<H: Helper> Deck<H> {
                 self.mix = song.mix;
                 self.live.set_mix(song.mix);
                 self.live.set_parts(song.first());
+                self.live.follow(&song);
                 player.set_parts(&song);
                 player.set_song(song);
             }
@@ -554,6 +610,8 @@ impl<H: Helper> Deck<H> {
                 }
             }
             song.heard.drain(..).for_each(heard);
+        } else {
+            self.piece = [SILENCE; PIECE];
         }
     }
 }

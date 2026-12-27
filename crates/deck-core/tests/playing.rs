@@ -490,10 +490,15 @@ fn a_sound_has_no_dial_for_fading_where_that_does_nothing() {
             knob: 3,
             value,
         });
-        synth.apply(on(part, 60));
+        // The knob can also be for the way from one note to the next.
+        synth.apply(on(part, 48));
         (0..2_000)
             .flat_map(|block| {
+                if block == 100 {
+                    synth.apply(on(part, 60));
+                }
                 if block == 500 {
+                    synth.apply(off(part, 48));
                     synth.apply(off(part, 60));
                 }
                 let mut sound = [0.0; BLOCK];

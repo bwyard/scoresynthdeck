@@ -267,7 +267,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
         say('Finish the recording first');
         return;
       }
-      song = await deck.undo();
+      ({ song } = await deck.undo());
       say(layersBefore === null ? 'Undone' : 'Undone. Again takes the one before');
     },
     /** Begins another song. The old one is kept in the list. */

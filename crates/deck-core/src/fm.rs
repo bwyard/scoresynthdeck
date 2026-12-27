@@ -1,6 +1,6 @@
 //! How long the ready-made sounds of the six-operator FM ring after their key is let go.
 
-use crate::sounds::FM_ENGINES;
+use crate::plaits::FM_ENGINES;
 use crate::synth::Part;
 use mi_plaits_dsp::fm::algorithms::Algorithms;
 use mi_plaits_dsp::fm::dx_units::{operator_envelope_increment, rate_scaling};

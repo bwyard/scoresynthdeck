@@ -1,0 +1,247 @@
+//! Drum kits: what the 16 pads play, under a name.
+
+use crate::disk::Place;
+use crate::files::Result;
+use crate::samples::{bring, clean, free};
+use deck_core::{PADS, Part, Sample, Song, first_parts, sample_of};
+use serde::{Deserialize, Serialize};
+
+const FOLDER: &str = "kits";
+/// The pads as they are in a new song. It is always there.
+pub const FIRST: &str = "First kit";
+const FORMAT: u32 = 1;
+/// A larger file is no kit.
+const MOST: u64 = 1 << 20;
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct Kit {
+    format: u32,
+    pub pads: Vec<Part>,
+    /// Those that the pads play. The sound is in their own files.
+    pub samples: Vec<Sample>,
+}
+
+impl Kit {
+    /// The pads of this song, with the samples they need.
+    pub fn of(song: &Song) -> Self {
+        let pads: Vec<Part> = song.parts.iter().skip(1).copied().collect();
+        let is_used = |sample: &&Sample| pads.iter().any(|pad| sample_of(pad) == Some(sample.id));
+        Self {
+            format: FORMAT,
+            samples: song.samples.iter().filter(is_used).cloned().collect(),
+            pads,
+        }
+    }
+
+    fn first() -> Self {
+        Self {
+            format: FORMAT,
+            pads: first_parts().into_iter().skip(1).collect(),
+            samples: Vec::new(),
+        }
+    }
+
+    /// What each pad gets, by its part.
+    pub fn parts(&self) -> Vec<(u8, Part)> {
+        (1..).zip(self.pads.iter().copied()).collect()
+    }
+}
+
+fn file_of(name: &str) -> String {
+    format!("{name}.json")
+}
+
+/// The names of all kits. The one of a new song is the first.
+pub fn names(place: Place) -> Vec<String> {
+    let files = place.names_in(FOLDER);
+    let mut names: Vec<String> = files
+        .iter()
+        .filter_map(|file| file.strip_suffix(".json"))
+        .filter(|name| clean(name) == *name)
+        .map(str::to_owned)
+        .collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    [FIRST.to_owned()].into_iter().chain(names).collect()
+}
+
+/// Keeps a kit. One that had this name is only replaced when somebody says so, and its file stays under another name.
+pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<String> {
+    let name = clean(name);
+    if name.is_empty() {
+        return Err("It needs a name first".into());
+    }
+    if name.eq_ignore_ascii_case(FIRST) {
+        return Err(format!("{FIRST} is always the one of a new song. Take another name").into());
+    }
+    let text = serde_json::to_string_pretty(kit)?;
+    place.make()?;
+    place.with_folder(FOLDER, |place| -> Result<()> {
+        place.make()?;
+        let file = file_of(&name);
+        if place.has(&file)? {
+            if !replaces {
+                return Err("There is a kit with this name already".into());
+            }
+            away(place, &name)?;
+        }
+        place.write(
+            &file,
+            "kit.new",
+            |file| Ok(file.write_all(text.as_bytes())?),
+        )
+    })?;
+    Ok(name)
+}
+
+/// The name begins with a letter that no kit can have, so it is not in the list any more.
+fn away(place: Place, name: &str) -> Result<()> {
+    let old = free(place, &format!("~{name}"))?;
+    Ok(place.rename(&file_of(name), &old)?)
+}
+
+/// Takes a kit off the list. Its file stays.
+pub fn hide(place: Place, name: &str) -> Result<()> {
+    if !names(place).iter().skip(1).any(|known| known == name) {
+        return Err("that kit is not there any more".into());
+    }
+    place.with_folder(FOLDER, |place| away(place, name))
+}
+
+/// A kit with the sound of its samples, as far as they are there.
+pub fn open(place: Place, name: &str) -> Result<Kit> {
+    if name == FIRST {
+        return Ok(Kit::first());
+    }
+    if !names(place).iter().any(|known| known == name) {
+        return Err("that kit is not there any more".into());
+    }
+    let text = place.with_folder(FOLDER, |place| place.read_up_to(&file_of(name), MOST))?;
+    let kit: Kit = serde_json::from_slice(&text).map_err(|_| "its file is damaged")?;
+    if kit.format > FORMAT {
+        return Err("it was made with a newer version of Synth Deck".into());
+    }
+    let song = Song {
+        parts: first_parts()
+            .into_iter()
+            .take(1)
+            .chain(kit.pads.iter().copied())
+            .collect(),
+        samples: kit.samples,
+        ..Song::default()
+    };
+    if kit.pads.len() != PADS || !song.is_sound() {
+        return Err("its file is damaged".into());
+    }
+    let samples = bring(place, song.with_needed_samples()).samples;
+    Ok(Kit { samples, ..kit })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::samples::{keep as keep_sample, tests::tone};
+    use deck_core::{Cut, Play, SAMPLE};
+
+    fn song(place: Place) -> Song {
+        let kept = keep_sample(place, "Kick", &tone(300, 0.05)).unwrap();
+        let mut parts = first_parts();
+        parts[2] = Part {
+            sound: SAMPLE,
+            stops: 0b10,
+            sample: Some(Cut {
+                id: kept.id,
+                root: 60,
+                fine: 0.0,
+                play: Play::Once,
+                backwards: false,
+                piece: 3,
+            }),
+            ..parts[2]
+        };
+        crate::samples::bring(
+            place,
+            Song {
+                parts: parts.to_vec(),
+                samples: vec![Sample {
+                    id: kept.id,
+                    name: kept.name,
+                    ..Sample::default()
+                }],
+                ..Song::default()
+            },
+        )
+    }
+
+    #[test]
+    fn a_kit_comes_back_with_its_pads_and_samples() {
+        let folder = tempfile::tempdir().unwrap();
+        let place: Place = folder.path().into();
+        assert_eq!(names(place), [FIRST]);
+        let kit = Kit::of(&song(place));
+        assert_eq!(keep(place, " My/kit ", &kit, false).unwrap(), "My kit");
+        assert_eq!(names(place), [FIRST, "My kit"]);
+        let opened = open(place, "My kit").unwrap();
+        assert_eq!(opened, kit);
+        assert_eq!(opened.samples[0].wave.frames(), 300);
+        assert_eq!(
+            (opened.parts().len(), opened.parts()[1].1.stops),
+            (PADS, 0b10)
+        );
+        assert_eq!(open(place, FIRST).unwrap().samples, []);
+    }
+
+    #[test]
+    fn a_kit_is_never_lost() {
+        let folder = tempfile::tempdir().unwrap();
+        let place: Place = folder.path().into();
+        let kit = Kit::of(&song(place));
+        keep(place, "One", &kit, false).unwrap();
+        assert!(keep(place, "One", &Kit::first(), false).is_err());
+        assert_eq!(open(place, "One").unwrap(), kit);
+        keep(place, "One", &Kit::first(), true).unwrap();
+        assert_eq!(open(place, "One").unwrap(), Kit::first());
+        hide(place, "One").unwrap();
+        assert_eq!(names(place), [FIRST]);
+        assert!(open(place, "One").is_err() && hide(place, "One").is_err());
+        assert!(hide(place, FIRST).is_err());
+        let files = std::fs::read_dir(folder.path().join(FOLDER)).unwrap();
+        assert_eq!(files.count(), 2);
+    }
+
+    #[test]
+    fn a_kit_needs_a_name_of_its_own() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in ["", " / ", "first KIT"] {
+            assert!(keep(folder.path().into(), name, &Kit::first(), true).is_err());
+        }
+    }
+
+    #[test]
+    fn a_kit_that_can_not_be_read_says_why() {
+        let folder = tempfile::tempdir().unwrap();
+        let place: Place = folder.path().into();
+        keep(place, "One", &Kit::first(), false).unwrap();
+        let file = folder.path().join(FOLDER).join("One.json");
+        let text = std::fs::read_to_string(&file).unwrap();
+        for (old, new, problem) in [
+            ("\"format\": 1", "\"format\": 2", "newer version"),
+            ("\"volume\": 0.5", "\"volume\": 50", "damaged"),
+            ("pads", "bads", "damaged"),
+        ] {
+            assert!(text.contains(old), "{old}");
+            std::fs::write(&file, text.replace(old, new)).unwrap();
+            let why = open(place, "One").unwrap_err().to_string();
+            assert!(why.contains(problem), "{why}");
+        }
+        let missing = Kit {
+            samples: vec![Sample {
+                id: 5,
+                name: "Gone".into(),
+                ..Sample::default()
+            }],
+            ..Kit::of(&song(place))
+        };
+        keep(place, "Two", &missing, false).unwrap();
+        assert_eq!(open(place, "Two").unwrap().samples, []);
+    }
+}

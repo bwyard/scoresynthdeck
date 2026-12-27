@@ -193,6 +193,16 @@ the bottom. Together the parts make about 10 to 13 W on paper, a third of it in 
 Nothing of this is made or tested. The first test: a Pi, the screen and a plate of aluminium in a closed box, with the
 heaviest song for an hour, writing down the temperatures.
 
+## Starting, and starting again
+The deck starts straight into the app, so its Linux has to start the app, and start it again when it stops. The
+app does not do that itself. None of this is made or tried yet. With systemd it would be:
+
+- A service with `Restart=always` and `RestartSec=1`. The song of the last seconds is on the disk, and the app
+  opens it by itself
+- `StartLimitIntervalSec=60` and `StartLimitBurst=5`, so that it does not go round for ever, and `OnFailure=` with
+  something that says on the screen what to do
+- To try it: kill the app while a song plays. It has to be there again within seconds, with the song and the volume
+
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
 - Which of the three designs. `modules` is the favourite

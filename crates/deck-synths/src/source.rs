@@ -20,6 +20,25 @@ pub(crate) fn above(hz: f32, octaves: f32, rate: f32) -> f32 {
     playable(hz * octaves.exp2(), rate)
 }
 
+/// The end of a dial is reached a little early, so that the last choice is as easy to find as the others.
+const STRETCH: f32 = 1.02;
+
+/// The one of a list that a knob is at.
+pub(crate) fn choice<T: Copy, const N: usize>(all: &[T; N], knob: f32) -> Option<T> {
+    let place = (knob * STRETCH * N as f32) as usize;
+    all.get(place.min(N - 1)).copied()
+}
+
+/// An ear hears less of a low note, and more of the overtones of a high one. This makes all keys as loud as
+/// each other. It takes how many decibels an octave needs, below middle C and above it.
+pub(crate) fn evenly(hz: f32, [below, above]: [f32; 2]) -> f32 {
+    const MIDDLE: f32 = 261.63;
+    const MOST_OCTAVES: f32 = 4.0;
+    let octaves = (hz / MIDDLE).log2().clamp(-MOST_OCTAVES, MOST_OCTAVES);
+    let needs = if octaves < 0.0 { below } else { above };
+    10_f32.powf(-needs * octaves / 20.0)
+}
+
 /// Where a note is at one moment.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Place {
@@ -35,8 +54,13 @@ pub(crate) trait Source<const N: usize>: Copy {
 
     fn settings(place: Place, rate: f32) -> [f32; N];
 
-    /// The next sample. `past` is what this voice has played.
+    /// The next sample. `past` is what this voice has [`kept`](Self::kept).
     fn step(self, settings: [f32; N], past: &Past, rate: f32) -> (f32, Self);
+
+    /// What to remember of the sample that was just made.
+    fn kept(&self, sound: f32) -> f32 {
+        sound
+    }
 }
 
 /// From one set of values to the next in the course of a block, so that a knob does not crackle.
@@ -60,7 +84,7 @@ pub(crate) fn mix(a: f32, b: f32, share: f32) -> f32 {
 pub(crate) fn pairs<const N: usize>(
     a: [f32; N],
     b: [f32; N],
-    join: impl Fn(f32, f32) -> f32,
+    mut join: impl FnMut(f32, f32) -> f32,
 ) -> [f32; N] {
     let mut b = b.into_iter();
     a.map(|a| join(a, b.next().unwrap_or(a)))
@@ -102,7 +126,7 @@ impl<S: Source<N>, const N: usize> Moving<S, N> {
         };
         let source = (first..).zip(out).fold(self.source, |source, (at, out)| {
             let (sound, source) = source.step(ramp.at(at), past, rate);
-            past.push(sound);
+            past.push(source.kept(sound));
             *out = sound;
             source
         });

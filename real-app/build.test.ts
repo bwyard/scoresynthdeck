@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
@@ -19,8 +19,8 @@ const BAR = 2.4;
 /** Every part has four bars. */
 const PART = 4 * BAR;
 const ROWS = '.device [data-scrolls] [role=group] button';
-const KEEP = '.device .change button:first-child';
-const PUT = '.device .change button:nth-child(2)';
+const KEEP = '.device .change > button:first-child';
+const PUT = '.device .change > button:nth-child(2)';
 const FILES = '.device [aria-label="Files of this song"] li';
 
 const record = async (note: number) => {
@@ -226,6 +226,13 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Kept loops');
     await expect.poll(() => app.text('.device')).toContain('It was made at speed 100');
+    // The song is still empty, so without the click all that is heard is the loop.
+    await app.press('Click');
+    await hearNothing(app);
+    await hear(app, () => app.pressOnScreen('Hear it'));
+    await app.pressOnScreen('Hear it');
+    await hearNothing(app);
+    await app.press('Click');
     await app.pressOnScreen(await app.text(PUT));
     await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
     const { file } = await saveSong(app);
@@ -235,5 +242,71 @@ describe('a whole song with only Build and what it opens', () => {
       Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
     );
     expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);
+  });
+
+  it('says that a kept loop is damaged, and throws one away only after a question', async () => {
+    writeFileSync(join(app.songs, 'loop-1000000000.json'), '{ half');
+    const kept = () => readdirSync(app.songs).filter((name) => /^loop-.*json$/.test(name));
+    expect(kept()).toHaveLength(2);
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Kept loops');
+    await app.pressOnScreen('Loop without a name');
+    await expect.poll(() => app.text('.device')).toContain('the file is damaged');
+    await app.pressOnScreen('Throw away');
+    await app.pressOnScreen('No');
+    expect(kept()).toHaveLength(2);
+    await app.pressOnScreen('Throw away');
+    expect([...(await app.textThatDoesNotFit()), ...(await app.buttonsOnOthers())]).toEqual([]);
+    await app.pressOnScreen('Yes, throw away');
+    await expect.poll(() => app.text(STATUS)).toContain('is thrown away');
+    expect(kept()).toHaveLength(1);
+    // The other one is thrown away too, and stays in the song that has it.
+    await app.pressOnScreen('Throw away');
+    await app.pressOnScreen('Yes, throw away');
+    await expect.poll(kept).toHaveLength(0);
+    const { file } = await saveSong(app);
+    expect(file.most(0, 2)).toBeGreaterThan(0.02);
+  });
+
+  it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {
+    const pick = async (group: string, sound: string) => {
+      await app.press('Sounds');
+      await app.pressOnScreen(group);
+      await app.pressOnScreen(sound);
+      await app.press('Sounds');
+      await expect.poll(() => app.text('.screen strong')).toBe(sound);
+    };
+    await app.press('New');
+    await app.set('Loop', '4 bars');
+    await app.press('Note 60');
+    await pick('Leads', 'Big mono');
+    await record(48);
+    await pick('Soft pads', 'Warm poly');
+    await record(60);
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
+    const { name } = await saveSong(app);
+    const sound = readFileSync(join(app.songs, `${name}.wav`));
+
+    await app.press('New');
+    await app.press('Songs');
+    // The newest is on top.
+    await app.pressOnScreen((await app.texts(SAVED))[0] ?? '');
+    await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    const rows = await app.texts(ROWS);
+    expect(rows).toContainEqual(expect.stringMatching(/^1 .*Big mono.*every bar/));
+    expect(rows).toContainEqual(expect.stringMatching(/^2 .*Warm poly/));
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await app.press('Stop');
+    const again = await saveSong(app);
+    expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
   });
 });

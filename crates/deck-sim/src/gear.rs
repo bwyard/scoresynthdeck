@@ -1,14 +1,21 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::disk::Place;
 use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
-use cpal::{Device, DeviceId, Host};
+use cpal::{Device, DeviceId, ErrorKind, Host};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use serde_json::Map;
+use std::io;
 use std::str::FromStr;
 use ts_rs::TS;
 
 const FILE: &str = "settings.json";
+const NEW_FILE: &str = "settings.new";
+/// Far more than a few hundred jobs need.
+const MOST: u64 = 1 << 20;
+/// How loud it is when nobody knows how loud it was. Full can hurt.
+const SOFT: f32 = 0.2;
 /// Linux has a dozen names for every sound card. These work for everybody.
 const USEFUL_ON_LINUX: [&str; 4] = ["default", "pipewire", "pulse", "plughw"];
 
@@ -60,24 +67,61 @@ pub struct Gear {
     pub problem: Option<String>,
 }
 
-/// What was chosen the last time. Without the file, or with a damaged one, nothing was.
-pub fn read(folder: &Path) -> Chosen {
-    let chosen: Chosen = std::fs::read_to_string(folder.join(FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+/// What was chosen the last time. Without the file nothing was. With one that can't be read it begins softly,
+/// and this says why.
+pub fn read_or_soft<'a>(place: impl Into<Place<'a>>) -> (Chosen, Option<String>) {
+    let text = match place.into().read_up_to(FILE, MOST) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return (Chosen::default(), None);
+        }
+        text => text.map_err(|error| error.to_string()),
+    };
+    let chosen = text.and_then(|text| {
+        // An empty list would also do for serde, with everything as usual and at full volume.
+        let named: Result<Map<_, _>, _> = serde_json::from_slice(&text);
+        named
+            .and_then(|named| serde_json::from_value::<Chosen>(named.into()))
+            .map_err(|_| "the file is damaged".to_owned())
+    });
+    match chosen {
+        Ok(chosen) if (0.0..=1.0).contains(&chosen.volume) => (chosen, None),
+        Ok(chosen) => (softly(chosen), None),
+        Err(problem) => {
+            let told = format!("The settings are gone, so it begins softly: {problem}");
+            (softly(Chosen::default()), Some(told))
+        }
+    }
+}
+
+fn softly(chosen: Chosen) -> Chosen {
     Chosen {
-        volume: chosen.volume.clamp(0.0, 1.0),
+        volume: SOFT,
         ..chosen
     }
 }
 
-pub fn write(folder: &Path, chosen: &Chosen) -> Result<(), Box<dyn std::error::Error>> {
-    std::fs::create_dir_all(folder)?;
-    Ok(std::fs::write(
-        folder.join(FILE),
-        serde_json::to_string(chosen)?,
-    )?)
+#[cfg(test)]
+pub fn read<'a>(place: impl Into<Place<'a>>) -> Chosen {
+    read_or_soft(place).0
+}
+
+/// The old ones stay whole until the new ones are. Without them the volume would be at full the next time.
+pub fn write<'a>(
+    place: impl Into<Place<'a>>,
+    chosen: &Chosen,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let place = place.into();
+    place.make()?;
+    let text = serde_json::to_string(chosen)?;
+    place.write(FILE, NEW_FILE, |file| Ok(file.write_all(text.as_bytes())?))
+}
+
+/// Whether a speaker or microphone stopped for good. After a hiccup it goes on.
+pub fn is_the_end(kind: ErrorKind) -> bool {
+    !matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
+    )
 }
 
 fn default_of(host: &Host, kind: Kind) -> Result<Device, String> {
@@ -173,8 +217,22 @@ mod tests {
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);
-        std::fs::write(place.path().join(FILE), "{ half").unwrap();
-        assert_eq!(read(place.path()), Chosen::default());
+    }
+
+    /// Nobody knows how loud it was, and full can hurt.
+    #[test]
+    fn settings_that_can_not_be_read_begin_softly_and_say_so() {
+        let place = tempfile::tempdir().unwrap();
+        let file = place.path().join(FILE);
+        assert_eq!(read_or_soft(place.path()), (Chosen::default(), None));
+        let large = format!("{{\"speaker\":\"{}\"}}", "a".repeat(2 << 20));
+        for text in ["{ half", "", "[]", r#"{"volume":null}"#, &large] {
+            std::fs::write(&file, text).unwrap();
+            let (chosen, problem) = read_or_soft(place.path());
+            assert!(chosen.volume > 0.0 && chosen.volume <= 0.25, "{chosen:?}");
+            assert_eq!(chosen.speaker, None);
+            assert!(problem.is_some());
+        }
     }
 
     #[test]
@@ -182,7 +240,8 @@ mod tests {
         let place = tempfile::tempdir().unwrap();
         for (text, volume) in [
             (r#"{"speaker":"a","microphone":null}"#, 1.0),
-            (r#"{"speaker":"a","microphone":null,"volume":7.0}"#, 1.0),
+            (r#"{"speaker":"a","microphone":null,"volume":7.0}"#, SOFT),
+            (r#"{"speaker":"a","microphone":null,"volume":-1.0}"#, SOFT),
             (r#"{"speaker":"a","microphone":null,"volume":0.0}"#, 0.0),
         ] {
             std::fs::write(place.path().join(FILE), text).unwrap();

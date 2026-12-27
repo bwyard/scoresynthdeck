@@ -12,6 +12,8 @@ publish = false
 [workspace.dependencies]
 deck-core = { path = "crates/deck-core" }
 deck-panel = { path = "crates/deck-panel" }
+deck-synths = { path = "crates/deck-synths" }
+deck-watch = { path = "crates/deck-watch" }
 cpal = "0.18"
 crossbeam-queue = "0.3"
 thread-priority = "3"

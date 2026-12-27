@@ -11,6 +11,8 @@ import { createFakeDeck } from './test/fake-deck';
 const RULES = { 'color-contrast': { enabled: false } };
 
 const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help'] as const;
+const OWN = ['Sounds', 'My samples'] as const;
+const CHANGE = [...OWN, 'Door', 'Change this sample'] as const;
 /** What is one or more buttons further than Main, and the name of what is there then. */
 const FURTHER = [
   { page: 'Shape', way: ['Shape'], there: 'Start' },
@@ -19,6 +21,14 @@ const FURTHER = [
   { page: 'Groups', way: ['Groups'], there: 'Group 1' },
   { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
+  { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
+  { page: 'Open a sample', way: [...OWN, 'Open a sample'], label: 'Places' },
+  { page: 'Record a sample', way: [...OWN, 'Record a sample'], label: 'What the microphone hears' },
+  { page: 'Drum kits', way: [...OWN, 'Drum kits'], label: 'Kits' },
+  { page: 'Change this sample', way: CHANGE, label: 'How it plays' },
+  { page: 'Name of a sample', way: [...CHANGE, 'More', 'Give it a name'], label: 'Letters' },
+  { page: 'Cut it up', way: [...CHANGE, 'Cut it up'], label: 'Piece' },
+  { page: 'Pads it stops', way: ['Settings', 'Pads', 'Pads it stops'], label: 'Pads it stops' },
   { page: 'Easier playing', way: ['Settings', 'Easier playing'], there: 'Scale' },
   {
     page: 'Speaker and microphone',
@@ -78,7 +88,7 @@ describe.each([
     const { session, shown, user } = await open(device);
     await way.reduce(async (before, step) => {
       await before;
-      await user.click(shown.getByRole('button', { name: step }));
+      await user.click(await shown.findByRole('button', { name: step }));
     }, Promise.resolve());
     if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
     else expect(shown.getByLabelText(found.label)).toBeVisible();

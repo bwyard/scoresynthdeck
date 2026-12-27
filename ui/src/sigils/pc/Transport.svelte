@@ -53,8 +53,8 @@
   <Button
     title="Takes back the last change"
     note="last change"
-    disabled={!tape.song.canUndo}
-    onclick={tape.undo}>Undo</Button
+    disabled={!session.canUndo}
+    onclick={session.commands.undo}>Undo</Button
   >
   <SongFiles {session} />
 </section>

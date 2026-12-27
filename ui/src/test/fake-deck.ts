@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
+import { createFakeSampler } from './fake-sampler';
 import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
@@ -64,24 +65,27 @@ const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 
+const within = (value: number, least: number, most: number) =>
+  Math.min(most, Math.max(least, value));
+
+/** A step that is not there stays that way. */
+const withStep = (song: Song, part: number, step: number, note: number | null): Song => ({
+  ...song,
+  steps: song.steps.map((steps, at) =>
+    at === part && step < STEPS ? steps.with(step, note) : steps,
+  ),
+});
+const isFree = (song: Song, part: number, step: number) => song.steps[part]?.[step] === null;
+
 /** The same for one note. */
 const withNote = (song: Song, how: NoteChange): Song => {
-  if (how.kind === 'step')
-    return {
-      ...song,
-      steps: song.steps.map((steps, part) =>
-        part === how.part ? steps.with(how.step, how.note) : steps,
-      ),
-    };
-  if (how.kind === 'moveStep')
-    return {
-      ...song,
-      steps: song.steps.map((steps, part) =>
-        part === how.part
-          ? steps.with(how.to, steps[how.from] ?? null).with(how.from, null)
-          : steps,
-      ),
-    };
+  if (how.kind === 'step') return withStep(song, how.part, how.step, how.note);
+  if (how.kind === 'moveStep') {
+    const note = song.steps[how.part]?.[how.from] ?? null;
+    return isFree(song, how.part, how.to)
+      ? withStep(withStep(song, how.part, how.from, null), how.part, how.to, note)
+      : song;
+  }
   const layers = song.layers.map((layer, at) => {
     if (at !== how.layer) return layer;
     if (how.kind === 'remove')
@@ -287,14 +291,16 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
 
+const isEmpty = ({ muted, notes, sounds, lines }: Layer) =>
+  !muted && notes.length + sounds.length + lines.length === 0;
 type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' }>;
 const isLayerChange = (change: Change): change is LayerChange =>
   ['newLayer', 'removeLayer', 'clearLines'].includes(change.kind);
 const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   switch (change.kind) {
     case 'newLayer':
-      // It goes where the piano keys go, as in the engine.
-      return [...layers, { ...NEW_LAYER, output: mix.keys }];
+      // It goes where the piano keys go, as in the engine. One that is empty is enough.
+      return layers.some(isEmpty) ? layers : [...layers, { ...NEW_LAYER, output: mix.keys }];
     case 'removeLayer':
       return layers.toSpliced(change.layer, 1);
     case 'clearLines':
@@ -303,6 +309,8 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
 };
 
 type LevelChange = Extract<Change, { kind: 'mute' | 'when' | 'loudness' | 'round' }>;
+const isLevelChange = (change: Change): change is LevelChange =>
+  ['mute', 'when', 'loudness', 'round'].includes(change.kind);
 /** How loud and how long a layer is, or how loud the beat is. */
 const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => {
   const level = kind === 'when' ? { ...change, muted: false } : change;
@@ -314,53 +322,74 @@ const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => 
       };
 };
 
-type Setting = Exclude<Change, { kind: 'notes' | 'note' | 'arrange' | 'levelEverywhere' }>;
-/** The sliders are not in undo. */
+type Setting = Extract<Change, { kind: 'mix' | 'effect' | 'easy' | 'tempo' }>;
+/** These are not in undo. */
+const isSetting = (change: Change): change is Setting =>
+  ['mix', 'effect', 'easy', 'tempo'].includes(change.kind);
 const withSetting = (song: Song, change: Setting): Song => {
   switch (change.kind) {
     case 'mix': {
-      const levels = { ...song.mix.levels, [change.dial]: change.value };
+      const levels = { ...song.mix.levels, [change.dial]: within(change.value, 0, 1) };
       return { ...song, mix: { ...song.mix, levels } };
     }
-    case 'mute':
-    case 'when':
-    case 'loudness':
-    case 'round':
-      return { ...levelled(song, change), canUndo: true };
     case 'effect':
-      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
-    default:
-      return { ...song, canUndo: true, ...change };
+      return { ...song, effects: { ...song.effects, [change.dial]: within(change.value, 0, 1) } };
+    case 'easy':
+      return { ...song, easy: change.easy };
+    case 'tempo':
+      return { ...song, tempo: within(change.tempo, 40, 240) };
+  }
+};
+/** An older song with the settings of now. */
+const withSettingsOf = (song: Song, { tempo, effects, easy, mix }: Song): Song => ({
+  ...song,
+  tempo,
+  effects,
+  easy,
+  mix: { ...song.mix, levels: mix.levels },
+});
+/** What stays as it is leaves nothing to undo. */
+const isSame = (song: Song, next: Song) => JSON.stringify(song) === JSON.stringify(next);
+const isForUndo = (song: Song, next: Song, change: Change) =>
+  !isSetting(change) &&
+  !(change.kind === 'arrange' && change.how.kind === 'open') &&
+  !isSame(song, next);
+
+const written = (
+  song: Song,
+  change: Exclude<Change, Setting | LayerChange | LevelChange>,
+): Song => {
+  switch (change.kind) {
+    case 'step':
+      return withStep(song, change.part, change.step, change.note);
+    case 'note':
+      return withNote(song, change.how);
+    case 'notes':
+      return withSpan(song, change.how);
+    case 'arrange':
+      return arranged(song, change.how);
+    case 'erase':
+    case 'levelEverywhere':
+      return song;
+    case 'clear':
+      return { ...song, steps: emptySteps(), layers: [] };
+    case 'output':
+      return sent(song, change);
+    case 'bars': {
+      const bars = within(change.bars, 1, 8);
+      const sections = song.sections.map((it, at) => (at === song.open ? { ...it, bars } : it));
+      return { ...song, bars, sections };
+    }
   }
 };
 
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
-const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song => {
-  const next = { ...song, canUndo: true };
-  if (isLayerChange(change)) return { ...next, layers: layersAfter(song, change) };
-  switch (change.kind) {
-    case 'step':
-      return {
-        ...next,
-        steps: song.steps.map((steps, part) =>
-          part === change.part ? steps.with(change.step, change.note) : steps,
-        ),
-      };
-    case 'note':
-      return withNote(next, change.how);
-    case 'arrange':
-      return arranged(next, change.how);
-    case 'erase':
-    case 'levelEverywhere':
-      return next;
-    case 'clear':
-      return { ...next, steps: emptySteps(), layers: [] };
-    case 'output':
-      return sent(next, change);
-    default:
-      return withSetting(song, change);
-  }
+const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
+  if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
+  return isLevelChange(change) ? levelled(song, change) : written(song, change);
 };
+
+export const SAVED = 'song-1766000000';
 
 const JOBS: Midi['jobs'] = [
   { id: 'volume', name: 'Volume', isPress: false },
@@ -371,14 +400,43 @@ const JOBS: Midi['jobs'] = [
 const isSameHandle = (a: Handle, b: Handle | null) =>
   !b || (a.device === b.device && a.kind === b.kind && a.number === b.number);
 
-/** A deck without sound that remembers what it was asked. */
-export const createFakeDeck = (start: Partial<Everything> = {}) => {
+/** What the knobs do for a sample. */
+const SAMPLER = {
+  name: 'Sample',
+  about: 'A recording, or a piece of one.',
+  dials: (
+    [
+      ['Start', 'At its beginning', 'At its end'],
+      ['End', 'At its beginning', 'At its end'],
+      ['Comes back to', 'Start', 'End'],
+      ['Fades out', 'Quickly', 'Slowly'],
+    ] as const
+  ).map(([name, ...ends]) => ({ name, ends: [...ends] as [string, string], choices: [] })),
+};
+
+/**
+ * A deck without sound that remembers what it was asked. What it answers has to be what the real one does:
+ * `contract.test.ts` compares them.
+ */
+export const createFakeDeck = (
+  start: Partial<Everything> = {},
+  names: readonly string[] = [SAVED],
+) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
+  let before: readonly Song[] = [];
+  let saved: ReadonlyMap<string, Song | null> = new Map(names.map((name) => [name, null]));
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
   let clip: readonly Note[] = [];
   let loops: readonly KeptLoop[] = [
-    { name: 'loop-1766000000', title: 'Microphone', bars: 2, tempo: 80, hasVoice: true },
+    {
+      name: 'loop-1766000000',
+      title: 'Microphone',
+      bars: 2,
+      tempo: 80,
+      hasVoice: true,
+      problem: null,
+    },
   ];
   let gear: Gear = {
     speakers: [
@@ -399,32 +457,51 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     midi = { ...midi, ...next };
     tell('midi', midi);
   };
+  /** Goes on with a song that undo can take back. */
   const change = (next: Song) => {
-    song = next;
+    if (isSame(song, next)) return Promise.resolve(song);
+    before = [...before, song];
+    song = { ...next, canUndo: true };
     return Promise.resolve(song);
+  };
+  const { calls: sampler, parts: partsNow } = createFakeSampler({
+    parts: start.parts ?? PARTS,
+    song: () => song,
+    setSong: (next) => {
+      song = next;
+    },
+  });
+  const save = () => {
+    saved = new Map([...saved, [SAVED, song]]);
+    return SAVED;
   };
   const everything = (): Everything => ({
     sounds: SOUNDS,
+    sampler: SAMPLER,
     groups: GROUPS,
-    parts: [...PARTS],
+    parts: [...partsNow()],
     song,
     problem: null,
+    trouble: null,
     volume: 1,
     device: false,
     ...start,
+    ...(start.parts && { parts: [...partsNow()] }),
   });
 
   return {
+    ...sampler,
     tell,
     /** Goes on with this song. */
     start: (next: Song) => {
+      before = [];
       song = next;
       tell('song', song);
     },
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
       const layer = { ...NEW_LAYER, sounds: ['Organ'] };
-      song = { ...song, layers: [...song.layers, layer] };
+      void change({ ...song, layers: [...song.layers, layer] });
       tell('song', song);
     },
     /** What the deck does when something on a MIDI device is touched while it waits for that. */
@@ -437,7 +514,8 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       changeMidi({ assigned: midi.assigned.map((it) => ({ ...it, isPlugged: false })) });
     },
     midi: vi.fn(() => Promise.resolve(midi)),
-    learn: vi.fn((learning: string | null) => {
+    learn: vi.fn((job: string | null) => {
+      const learning = JOBS.some(({ id }) => id === job) ? job : null;
       changeMidi({ learning });
     }),
     forget: vi.fn((handle: Handle | null) => {
@@ -463,13 +541,12 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       keysPart = part;
     }),
     click: vi.fn<Deck['click']>(),
-    edit: vi.fn((next: Change) =>
-      change(
-        next.kind === 'notes'
-          ? withSpan({ ...song, canUndo: true }, next.how)
-          : changed(song, next),
-      ),
-    ),
+    edit: vi.fn((how: Change) => {
+      const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
+      if (isForUndo(song, next, how)) return change(next);
+      song = next;
+      return Promise.resolve(song);
+    }),
     hear: vi.fn<Deck['hear']>(),
     copy: vi.fn((span: Span) => {
       const copied = notesOf(song, span.track).filter((note) => isIn(span, note));
@@ -479,7 +556,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     paste: vi.fn((track: Track, at: number) =>
       change(
         withMore(
-          { ...song, canUndo: true },
+          song,
           track,
           clip.map((note) => ({ ...note, at: note.at + at })),
         ),
@@ -489,14 +566,20 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({
         ...song,
-        canUndo: true,
         layers: [
           ...song.layers,
           { ...NEW_LAYER, sounds: ['Theremin'], lines: [[...stroke]], output: song.mix.theremin },
         ],
       }),
     ),
-    undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
+    undo: vi.fn(() => {
+      const last = before.at(-1);
+      before = before.slice(0, -1);
+      song = last
+        ? withSettingsOf({ ...last, canUndo: before.length > 0 }, song)
+        : { ...song, canUndo: false };
+      return Promise.resolve({ parts: [...partsNow()], song });
+    }),
     record: vi.fn(() => Promise.resolve(song)),
     pause: vi.fn<Deck['pause']>(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
@@ -515,7 +598,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     runAround: vi.fn<Deck['runAround']>(() => Promise.resolve(null)),
     playOnly: vi.fn<Deck['playOnly']>(),
     stop: vi.fn(() => Promise.resolve(null)),
-    save: vi.fn(() => Promise.resolve('song-1766000000')),
+    save: vi.fn(() => Promise.resolve(save())),
     layersApart: vi.fn<Deck['layersApart']>(() =>
       Promise.resolve([
         ...song.layers.map((layer, at) => ({
@@ -537,6 +620,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
         bars: one ? (one.bars ?? song.bars) : 1,
         tempo: song.tempo,
         hasVoice: false,
+        problem: null,
       };
       loops = [kept, ...loops];
       return Promise.resolve(kept);
@@ -546,16 +630,26 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       const sounds = loops.filter((kept) => kept.name === name).map(({ title }) => title);
       return change({
         ...song,
-        canUndo: true,
         layers: [...song.layers, { ...NEW_LAYER, sounds }],
       });
     }),
-    songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
-    open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
+    hearLoop: vi.fn<Deck['hearLoop']>(() => Promise.resolve(true)),
+    throwLoop: vi.fn<Deck['throwLoop']>((name) => {
+      loops = loops.filter((kept) => kept.name !== name);
+      return Promise.resolve(null);
+    }),
+    songs: vi.fn(() => Promise.resolve<readonly string[]>([...saved.keys()])),
+    open: vi.fn<Deck['open']>((name) => {
+      song = { ...(saved.get(name) ?? song), canUndo: false };
+      before = [];
+      return Promise.resolve(everything());
+    }),
     begin: vi.fn<Deck['begin']>(() => {
       const hasMusic = song.layers.length > 0 || song.steps.flat().some((note) => note !== null);
+      const old = hasMusic ? save() : null;
       song = { ...song, steps: emptySteps(), layers: [], canUndo: false };
-      return Promise.resolve(hasMusic ? 'song-1766000000' : null);
+      before = [];
+      return Promise.resolve(old);
     }),
     follow: vi.fn((next: Listeners) => {
       listeners = next;

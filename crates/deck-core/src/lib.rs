@@ -4,12 +4,15 @@
 //! in the PC window and on the device.
 
 mod alike;
+mod alone;
 pub mod beepbox;
+mod chop;
 mod deck;
 mod dials;
 mod easy;
 mod effects;
 mod ending;
+mod family;
 mod fm;
 mod hands;
 mod kept;
@@ -19,8 +22,13 @@ mod mix;
 mod movement;
 mod notes;
 mod only_here;
+mod own;
+mod plaits;
 mod player;
 mod presets;
+mod sample;
+mod sampler;
+mod samples;
 mod score;
 mod score_sounds;
 mod sections;
@@ -32,8 +40,11 @@ mod stems;
 mod synth;
 mod take;
 mod theremin;
+mod toggle;
 mod when;
 
+pub use alike::named_in;
+pub use chop::{MOST_PIECES, hits};
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
@@ -45,10 +56,14 @@ pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
 pub use player::{render, render_sides};
 pub use presets::{GROUPS, Group, Preset, name_of};
+pub use sample::{
+    Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
+};
+pub use samples::sample_of;
 pub use sections::{Arrange, Place, Section, SectionName};
 pub use shape::{Shape, ShapeDial};
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
-pub use sounds::{SOUNDS, Sound};
+pub use sounds::{SOUNDS, Sound, sound_at};
 pub use span::{Clip, Span, SpanChange, Track};
 pub use stems::Stem;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
