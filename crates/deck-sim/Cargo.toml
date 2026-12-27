@@ -19,6 +19,7 @@ hound.workspace = true
 midir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+symphonia.workspace = true
 thread-priority.workspace = true
 ts-rs.workspace = true
 tauri = { version = "2", features = [] }

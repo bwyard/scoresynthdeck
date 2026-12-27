@@ -1,4 +1,4 @@
-import { readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
@@ -78,6 +78,7 @@ describe('a sample', () => {
     writeFileSync(join(app.songs, 'Broken.wav'), 'this is no sound');
     await app.press('Note 60');
     await openOwn();
+    await hasRoom();
     await openFile('Glass.wav');
     await hasRoom();
     await useIt('the piano');
@@ -89,6 +90,22 @@ describe('a sample', () => {
     await app.pressOnScreen('Back');
     await hearNote('Note 60', 60);
     await hearNote('Note 67', 67);
+  });
+
+  /** Half a second of 440 Hz. */
+  it.each(['tone.mp3', 'tone.flac'])('can be %s', async (name) => {
+    const tones = join(import.meta.dirname, '../crates/deck-sim/src/tones');
+    copyFileSync(join(tones, name), join(app.songs, name));
+    await app.press('Pad 2');
+    await openOwn();
+    await openFile(name);
+    await hasRoom();
+    await useIt('pad 2');
+    await app.pressOnScreen('Goes round');
+    await hearNote('Pad 2', 69);
+    expect(readdirSync(join(app.songs, 'samples'))).toContainEqual(
+      expect.stringMatching(name.replace('tone.', '^tone .*[.]')),
+    );
   });
 
   it('says what is wrong with a file', async () => {
