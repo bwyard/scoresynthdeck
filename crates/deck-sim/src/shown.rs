@@ -91,6 +91,32 @@ pub struct Everything {
     pub device: bool,
 }
 
+/// The song and its sounds after both could change in one step.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Dressed {
+    #[ts(as = "Vec<Part>")]
+    pub parts: [Part; PARTS],
+    pub song: ShownSong,
+}
+
+/// A sample in the list of those that somebody kept.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct OwnSample {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub name: String,
+}
+
+/// A file that is only tried.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Tried {
+    pub seconds: f32,
+    pub outline: Vec<(f32, f32)>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, rename = "Song")]
 #[serde(rename_all = "camelCase")]
@@ -201,6 +227,8 @@ struct ShownSample {
     name: String,
     seconds: f32,
     is_missing: bool,
+    /// Another program changed its file.
+    is_changed: bool,
 }
 
 impl From<&Sample> for ShownSample {
@@ -210,6 +238,7 @@ impl From<&Sample> for ShownSample {
             name: sample.name.clone(),
             seconds: sample.wave.seconds(),
             is_missing: sample.is_missing(),
+            is_changed: sample.is_changed,
         }
     }
 }

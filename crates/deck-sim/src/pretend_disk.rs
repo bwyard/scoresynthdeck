@@ -197,6 +197,13 @@ impl Disk for Pretend {
         Ok(inside.files[at].clone())
     }
 
+    fn bytes(&self, file: &Path) -> Result<u64> {
+        let mut inside = locked(&self.0);
+        inside.step()?;
+        let at = *inside.names.get(file).ok_or_else(missing)?;
+        Ok(inside.files[at].len() as u64)
+    }
+
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
         let mut inside = locked(&self.0);
         inside.step()?;
@@ -224,6 +231,7 @@ impl Disk for Pretend {
         let here = inside
             .names
             .keys()
+            .filter(|file| file.parent() == Some(folder))
             .filter_map(|file| file.strip_prefix(folder).ok());
         here.filter_map(|file| file.to_str().map(str::to_owned))
             .collect()

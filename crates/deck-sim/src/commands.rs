@@ -8,8 +8,7 @@ use crate::app::{App, is_device};
 use crate::files;
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
-use crate::recorder::Recorder;
-use crate::shown::{Everything, ShownSong, groups, sampler, sounds};
+use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
 use tauri::State;
 
@@ -134,8 +133,8 @@ pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
 }
 
 #[tauri::command]
-pub fn undo(app: State<App>) -> ShownSong {
-    app.step(Order::Song, Recorder::undone)
+pub fn undo(app: State<App>, window: tauri::AppHandle) -> Dressed {
+    app.undo(&window)
 }
 
 #[tauri::command]
@@ -244,7 +243,7 @@ pub fn songs(app: State<App>) -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn open(app: State<App>, name: String) -> Answer<Everything> {
+pub async fn open(app: State<'_, App>, name: String) -> Answer<Everything> {
     app.open_in(app.folder()?, &name)?;
     Ok(everything(app))
 }

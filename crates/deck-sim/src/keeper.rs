@@ -1,5 +1,5 @@
 use crate::recorder::Recorder;
-use deck_core::Song;
+use deck_core::{Sample, Song};
 use std::sync::Arc;
 
 /// Holds the recorder, and every song the sound thread may still have, so that it never frees one.
@@ -16,10 +16,20 @@ impl Keeper {
 
     /// The song, for the sound thread.
     pub fn lend(&mut self) -> Arc<Song> {
-        let song = self.recorder.song();
+        let song = Arc::clone(self.recorder.song());
+        self.lent(song)
+    }
+
+    fn lent(&mut self, song: Arc<Song>) -> Arc<Song> {
         self.lent.retain(|lent| Arc::strong_count(lent) > 1);
-        self.lent.push(Arc::clone(song));
-        Arc::clone(song)
+        self.lent.push(Arc::clone(&song));
+        song
+    }
+
+    /// The song with one more sample, that is only tried. The next change of the song takes it away again.
+    pub fn lend_with(&mut self, sample: Sample) -> Arc<Song> {
+        let song = Song::clone(self.recorder.song());
+        self.lent(Arc::new(song.with_samples(&[sample])))
     }
 
     /// Takes the next step, and gives the song when the sound thread needs the new one.

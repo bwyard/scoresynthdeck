@@ -9,12 +9,14 @@
 mod apart;
 mod app;
 mod audio;
+mod browse;
 mod commands;
 mod disk;
 mod files;
 mod gear;
 mod jobs;
 mod keeper;
+mod kits;
 mod mic;
 mod midi;
 #[cfg(target_os = "linux")]
@@ -22,10 +24,13 @@ mod pen;
 #[cfg(test)]
 mod pretend_disk;
 mod recorder;
+mod sampler_commands;
+mod samples;
 mod second_core;
 mod shown;
 #[cfg(test)]
 mod sound_thread;
+mod wav;
 
 use app::{App, is_device};
 use tauri::Manager;
@@ -87,7 +92,24 @@ fn main() -> tauri::Result<()> {
             commands::stop_apart,
             commands::songs,
             commands::open,
-            commands::begin
+            commands::begin,
+            sampler_commands::begins,
+            sampler_commands::folder,
+            sampler_commands::try_file,
+            sampler_commands::use_file,
+            sampler_commands::own,
+            sampler_commands::use_sample,
+            sampler_commands::name_sample,
+            sampler_commands::hide_sample,
+            sampler_commands::keep_settings,
+            sampler_commands::outline,
+            sampler_commands::chop,
+            sampler_commands::dress,
+            sampler_commands::hear_as,
+            sampler_commands::kits,
+            sampler_commands::keep_kit,
+            sampler_commands::open_kit,
+            sampler_commands::hide_kit
         ])
         .setup(move |app| {
             if is_device()

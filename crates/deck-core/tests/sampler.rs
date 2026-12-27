@@ -45,6 +45,7 @@ fn sample(id: u64, sound: Vec<f32>) -> Sample {
         id,
         name: format!("Tone {id}"),
         wave: Arc::new(Wave::new(RATE, sound)),
+        is_changed: false,
     }
 }
 

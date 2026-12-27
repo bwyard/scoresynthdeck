@@ -70,6 +70,10 @@ impl Clip {
     pub fn count(&self) -> usize {
         self.notes.len()
     }
+
+    pub(crate) fn notes(&self) -> impl Iterator<Item = &Note> {
+        self.notes.iter()
+    }
 }
 
 impl Span {

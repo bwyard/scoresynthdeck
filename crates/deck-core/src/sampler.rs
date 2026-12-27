@@ -368,6 +368,7 @@ mod tests {
             id: 1,
             name: "Test".into(),
             wave: Arc::new(Wave::new(rate, sound)),
+            is_changed: false,
         }];
         let tools = Tools {
             instruments: Instruments::ready(),

@@ -1,3 +1,5 @@
+pub mod sampler;
+
 use crate::apart::{self, SavedApart};
 use crate::audio::{self, Wires};
 use crate::disk::Place;
@@ -8,6 +10,7 @@ use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::recorder::Recorder;
+use crate::samples;
 use crate::shown::{ShownSong, Touched};
 use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
 use serde::Serialize;
@@ -445,6 +448,7 @@ impl App {
         let mut kept = locked(&self.kept);
         match files::kept(place) {
             Ok((song, name)) => {
+                locked(&self.trouble).opening = samples::news(&song);
                 self.step(Order::Open, |recorder| recorder.opened(song));
                 kept.name = name;
             }
@@ -482,7 +486,10 @@ impl App {
         let problem = written.as_ref().err();
         locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
         written?;
-        locked(&self.trouble).opening = None;
+        // A song that was only just opened is written too. What is wrong with it is shown until it is changed.
+        if kept.song.is_some() {
+            locked(&self.trouble).opening = None;
+        }
         kept.song = Some(song);
         Ok(())
     }
@@ -650,6 +657,7 @@ impl App {
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
         let song = files::open(place, name).map_err(|error| error.to_string())?;
+        locked(&self.trouble).opening = samples::news(&song);
         self.go_on_with(song);
         *kept = Kept {
             song: None,

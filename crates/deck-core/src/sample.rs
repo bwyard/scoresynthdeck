@@ -143,14 +143,14 @@ impl Wave {
     /// The lowest and the highest in each of so many equal parts, to draw it.
     pub fn outline(&self, from: f32, to: f32, parts: usize) -> Vec<(f32, f32)> {
         let frames = self.frames();
-        let frame = |at: f32| ((f64::from(at) * frames as f64) as usize).min(frames);
-        let (from, to) = (frame(from), frame(to).max(frame(from)));
+        let nearest = |at: f32| ((f64::from(at) * frames as f64) as usize).min(frames);
+        let (from, to) = (nearest(from), nearest(to).max(nearest(from)));
         let edge = |at: usize| from + (to - from) * at / parts.max(1);
         let least = |at: usize| (edge(at), edge(at + 1).max(edge(at) + 1).min(frames));
         (0..parts)
             .map(|at| {
-                let (first, last) = least(at);
-                let piece = self.sound().get(first..last).unwrap_or_default();
+                let (begin, end) = least(at);
+                let piece = self.sound().get(begin..end).unwrap_or_default();
                 piece.iter().fold((0.0_f32, 0.0_f32), |(low, high), x| {
                     (low.min(*x), high.max(*x))
                 })
@@ -221,12 +221,15 @@ fn halved(sound: &[f32], filter: &[f32]) -> Vec<f32> {
 }
 
 /// A sample of a song. Its file is kept beside the songs. Without that it is silent, but stays in the song.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Sample {
     pub id: u64,
     pub name: String,
     #[serde(skip)]
     pub wave: Arc<Wave>,
+    /// Its file is not as it was when it came into the song.
+    #[serde(skip)]
+    pub is_changed: bool,
 }
 
 impl PartialEq for Sample {

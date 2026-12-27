@@ -5,6 +5,7 @@
 
 mod alike;
 pub mod beepbox;
+mod chop;
 mod deck;
 mod dials;
 mod easy;
@@ -22,6 +23,7 @@ mod player;
 mod presets;
 mod sample;
 mod sampler;
+mod samples;
 mod score;
 mod score_sounds;
 mod sections;
@@ -36,6 +38,7 @@ mod theremin;
 mod toggle;
 
 pub use alike::named_in;
+pub use chop::{MOST_PIECES, hits};
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
@@ -49,6 +52,7 @@ pub use presets::{GROUPS, Group, Preset, name_of};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };
+pub use samples::sample_of;
 pub use sections::{Arrange, Place, Section, SectionName};
 pub use shape::{Shape, ShapeDial};
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};

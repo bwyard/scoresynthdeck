@@ -6,9 +6,10 @@ use crate::audio::Speakers;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Easy, EffectDial, Event, GROUPS, KEYS, KNOBS,
-    Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Point, SOUNDS, STEP,
-    ShapeDial, Song, SoundGroup, Source, Strum, Take, Track,
+    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, KEYS, KNOBS,
+    Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point, SAMPLE,
+    SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
+    first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -158,6 +159,78 @@ fn it_asks_for_no_memory_for_any_ready_made_sound_on_the_pads() {
         }]);
         playing.order([1.0, 0.0].map(|velocity| Order::Hit { part, velocity }));
         playing.pass(1, preset.name);
+    }
+}
+
+/// Pads that play a sample in every way there is, stop each other, get another one, and lose it while it plays.
+#[test]
+fn it_asks_for_no_memory_whatever_a_sample_does() {
+    let sample = |id: u64, rate: u32| Sample {
+        id,
+        name: format!("{id}"),
+        wave: Arc::new(Wave::new(
+            rate,
+            (0..60_000_u16)
+                .map(|n| (f32::from(n) * 0.05).sin() * 0.3)
+                .collect(),
+        )),
+        is_changed: false,
+    };
+    let part = |id, play, backwards| Part {
+        sound: SAMPLE,
+        sample: Some(Cut {
+            id,
+            root: 60,
+            fine: 0.2,
+            play,
+            backwards,
+            piece: 0,
+        }),
+        note: 60,
+        stops: 0b11,
+        ..first_parts()[1]
+    };
+    let mut playing = Playing::new(Song::default());
+    for play in [Play::Once, Play::Held, Play::Round, Play::Toggle] {
+        for backwards in [false, true] {
+            let new = [(KEYS, 1), (1, 1), (2, 2)].map(|(at, id)| (at, part(id, play, backwards)));
+            let samples = [sample(1, 48_000), sample(2, 96_000)];
+            let what = format!("{play:?} {backwards}");
+            let change = |playing: &Playing| {
+                playing
+                    .app
+                    .step(Order::Song, |recorder| recorder.with_parts(&new, &samples));
+                playing.play(new.map(|(part, to)| Event::Part { part, to }));
+            };
+            change(&playing);
+            playing.play(CHORD.map(|note| on(KEYS, note)));
+            playing.order([1, 2, 1].map(|part| Order::Hit {
+                part,
+                velocity: 0.8,
+            }));
+            playing.pass(2, &what);
+            playing.play(turns(1, 0.4));
+            playing.order([1, 2].map(|part| Order::Hit {
+                part,
+                velocity: 0.0,
+            }));
+            playing.play(CHORD.map(|note| off(KEYS, note)));
+            playing.pass(2, &what);
+            let undone = playing.app.undo(&Nobody).parts;
+            playing.pass(2, "a sample is taken away while it plays");
+            assert_ne!(undone[1], new[1].1);
+            change(&playing);
+            playing.order([Order::Hit {
+                part: 1,
+                velocity: 0.8,
+            }]);
+            playing.pass(1, "it is there again");
+            playing.play([Event::AllOff]);
+            playing.pass(12, "the end");
+            playing
+                .app
+                .step(Order::Open, |recorder| recorder.opened(Song::default()));
+        }
     }
 }
 

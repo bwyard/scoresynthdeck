@@ -14,6 +14,8 @@ pub trait Disk: Send + Sync {
     fn make_folder(&self, folder: &Path) -> Result<()>;
     fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>>;
     fn read(&self, file: &Path) -> Result<Vec<u8>>;
+    /// How long a file is.
+    fn bytes(&self, file: &Path) -> Result<u64>;
     /// Gives a file another name, in the place of what had it. There is never a moment without either.
     fn rename(&self, from: &Path, to: &Path) -> Result<()>;
     /// Waits until a power cut can't take away the names in a folder.
@@ -44,6 +46,10 @@ impl Disk for Computer {
 
     fn read(&self, file: &Path) -> Result<Vec<u8>> {
         std::fs::read(file)
+    }
+
+    fn bytes(&self, file: &Path) -> Result<u64> {
+        Ok(std::fs::metadata(file)?.len())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> Result<()> {
@@ -112,12 +118,28 @@ impl Place<'_> {
         self.disk.read(&self.folder.join(name))
     }
 
+    pub fn bytes(self, name: &str) -> Result<u64> {
+        self.disk.bytes(&self.folder.join(name))
+    }
+
+    /// Does something in a folder inside this one.
+    pub fn with_folder<T>(self, name: &str, then: impl FnOnce(Place) -> T) -> T {
+        then(Place {
+            folder: &self.folder.join(name),
+            disk: self.disk,
+        })
+    }
+
     pub fn has(self, name: &str) -> Result<bool> {
         self.disk.has(&self.folder.join(name))
     }
 
     pub fn names(self) -> Vec<String> {
         self.disk.names(self.folder)
+    }
+
+    pub fn names_in(self, folder: &str) -> Vec<String> {
+        self.disk.names(&self.folder.join(folder))
     }
 
     pub fn rename(self, from: &str, to: &str) -> Result<()> {
@@ -174,9 +196,17 @@ mod tests {
             text(place, "a", "three").unwrap();
             assert_eq!(place.read("a").unwrap(), b"three");
             assert_eq!(place.read("b").unwrap(), b"two");
+            assert_eq!(place.bytes("a").unwrap(), 5);
+            assert!(place.bytes("c").is_err());
+            place.with_folder("more", |inside| {
+                inside.make().unwrap();
+                text(inside, "c", "four").unwrap();
+                assert_eq!(inside.names(), ["c"]);
+            });
             assert!(place.has("a").unwrap() && !place.has("new").unwrap());
             let mut names = place.names();
             names.sort();
+            names.retain(|name| name.len() == 1);
             assert_eq!(names, ["a", "b"]);
         });
     }

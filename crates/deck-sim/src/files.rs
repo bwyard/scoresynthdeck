@@ -1,4 +1,5 @@
 use crate::disk::{NewFile, Place};
+use crate::samples;
 use deck_core::{Layer, Song, Take, render, render_sides};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -21,7 +22,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 4;
+const FORMAT: u32 = 5;
+/// A song without samples, and without pads that stop others.
+const LEVELS: u32 = 4;
 /// A song without anything that came after the groups of sounds.
 const GROUPS: u32 = 3;
 /// A song whose groups of sounds are as they begin, which the versions before the groups can open too.
@@ -99,8 +102,10 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_levels() {
+    if !song.has_no_samples() {
         FORMAT
+    } else if !song.has_first_levels() {
+        LEVELS
     } else if !song.has_first_mix() {
         GROUPS
     } else if song.is_arranged() {
@@ -196,7 +201,10 @@ fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
         }),
         ..layer
     });
-    Ok((song, saved_as.filter(|name| is_song(name))))
+    Ok((
+        samples::bring(place, song),
+        saved_as.filter(|name| is_song(name)),
+    ))
 }
 
 /// Keeps the song that is being made, for the next start, and also where it is saved.
