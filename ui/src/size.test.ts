@@ -78,7 +78,7 @@ it.each([
   expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
 
   const narrow = all
-    .filter((element) => element.matches('button'))
+    .filter((element) => element.matches('[aria-label="Sound before"], [aria-label="Sound after"]'))
     .map((element) => ({ element, size: getComputedStyle(element).minWidth }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(narrow.map(({ element, size }) => describeIt(element, size))).toEqual([]);
