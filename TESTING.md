@@ -14,6 +14,8 @@
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
+| Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
+| Our own synths are as loud as the others, and one that plays a note at a time slides and goes back to the key below | `crates/deck-core/tests/own.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 

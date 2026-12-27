@@ -660,6 +660,7 @@ dependencies = [
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
+ "deck-synths",
  "hound",
  "mi-plaits-dsp",
  "prime-osc",

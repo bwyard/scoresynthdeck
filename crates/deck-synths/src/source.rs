@@ -20,6 +20,24 @@ pub(crate) fn above(hz: f32, octaves: f32, rate: f32) -> f32 {
     playable(hz * octaves.exp2(), rate)
 }
 
+/// The end of a dial is reached a little early, so that the last choice is as easy to find as the others.
+const STRETCH: f32 = 1.02;
+
+/// The one of a list that a knob is at.
+pub(crate) fn choice<T: Copy, const N: usize>(all: &[T; N], knob: f32) -> Option<T> {
+    let place = (knob * STRETCH * N as f32) as usize;
+    all.get(place.min(N - 1)).copied()
+}
+
+/// An ear hears less of a low note, and more of the overtones of a high one. This makes all keys as loud as
+/// each other: a decibel for every octave from middle C.
+pub(crate) fn evenly(hz: f32) -> f32 {
+    const MIDDLE: f32 = 261.63;
+    const MOST_OCTAVES: f32 = 4.0;
+    let octaves = (hz / MIDDLE).log2().clamp(-MOST_OCTAVES, MOST_OCTAVES);
+    10_f32.powf(-octaves / 20.0)
+}
+
 /// Where a note is at one moment.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Place {
@@ -60,7 +78,7 @@ pub(crate) fn mix(a: f32, b: f32, share: f32) -> f32 {
 pub(crate) fn pairs<const N: usize>(
     a: [f32; N],
     b: [f32; N],
-    join: impl Fn(f32, f32) -> f32,
+    mut join: impl FnMut(f32, f32) -> f32,
 ) -> [f32; N] {
     let mut b = b.into_iter();
     a.map(|a| join(a, b.next().unwrap_or(a)))

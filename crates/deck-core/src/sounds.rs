@@ -1,5 +1,6 @@
 use crate::dials::{Dial, List, between, picks};
 use crate::family::{Engine, LIFTED};
+use crate::own::BY_US;
 use crate::plaits::{GAME_CHIP, Plaits};
 use crate::score::fade_seconds;
 use crate::score_sounds::BY_SCORE;
@@ -54,13 +55,15 @@ impl Sound {
 
     /// What every knob does, from the first. A sound can have fewer than there are knobs.
     pub fn dials(&self) -> impl Iterator<Item = Dial> {
-        let fade = (!self.fades).then_some(FADE);
-        self.own_dials().chain(fade)
+        let own = self.own_dials();
+        let has_room = own.clone().count() < KNOBS;
+        own.chain((!self.fades && has_room).then_some(FADE))
     }
 
-    /// The knobs that can move by themselves. A list would jump from one sound to another.
+    /// The knobs that can move by themselves. A list would jump from one sound to another, and the last knob is
+    /// for how a note goes on or ends.
     pub(crate) fn moving_knobs(&self) -> impl Iterator<Item = usize> + Clone {
-        let dials = self.own_dials().enumerate();
+        let dials = self.own_dials().take(KNOBS - 1).enumerate();
         dials
             .filter(|(_, dial)| !dial.is_list())
             .map(|(knob, _)| knob)
@@ -116,12 +119,14 @@ const fn fm(bank: usize) -> [Dial; 3] {
 }
 
 /// A song knows a sound by its place here, so a new one goes at the end and none ever moves.
-pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len()] = {
+pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()] = {
     let [first, ..] = BY_PLAITS;
-    let mut all = [first; BY_PLAITS.len() + BY_SCORE.len()];
-    let (plaits, score) = all.split_at_mut(BY_PLAITS.len());
+    let mut all = [first; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()];
+    let (plaits, others) = all.split_at_mut(BY_PLAITS.len());
+    let (score, us) = others.split_at_mut(BY_SCORE.len());
     plaits.copy_from_slice(&BY_PLAITS);
     score.copy_from_slice(&BY_SCORE);
+    us.copy_from_slice(&BY_US);
     all
 };
 

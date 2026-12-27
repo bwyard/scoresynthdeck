@@ -17,6 +17,9 @@ const fn own(kind: Kind) -> Sound {
     }
 }
 
+/// Brings all of them to the loudness of the others.
+pub(crate) const LEVEL: f32 = 1.5;
+
 /// A song knows them by their place, so a new one goes at the end.
 pub(crate) const BY_US: [Sound; 1] = [own(Kind::BigMono)];
 

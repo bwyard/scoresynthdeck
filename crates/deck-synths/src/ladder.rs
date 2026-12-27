@@ -59,6 +59,33 @@ mod tests {
         20.0 * (loudest / 0.01).log10()
     }
 
+    /// The same on paper: 1 / (k + (1 + s)^4), from Stilson and Smith, "Analyzing the Moog VCF with Considerations
+    /// for Digital Implementation". Here s is the pitch as a share of the cutoff, a quarter turn ahead.
+    fn on_paper(hz: f32, cutoff: f32, edge: f32) -> f32 {
+        let s = f64::from(hz) / f64::from(cutoff);
+        let (size, turn) = ((1.0 + s * s).powi(2), 4.0 * s.atan());
+        let below = (f64::from(MOST_BACK * edge) + size * turn.cos()).hypot(size * turn.sin());
+        (-20.0 * below.log10()) as f32
+    }
+
+    /// Up to 3 kHz. Above that the steps of the filter take away more than it says on paper.
+    #[test]
+    fn a_quiet_sound_is_filtered_as_on_paper() {
+        for cutoff in [150.0, 1000.0, 3000.0, 6000.0] {
+            for edge in [0.0, 0.3, 0.6, 0.8] {
+                for hz in [
+                    30.0, 75.0, 150.0, 200.0, 500.0, 1000.0, 1400.0, 2000.0, 3000.0,
+                ] {
+                    let paper = on_paper(hz, cutoff, edge);
+                    let off = left(hz, cutoff, edge) - paper;
+                    // What is hardly there drowns in the rounding.
+                    let is_heard = paper > -70.0;
+                    assert!(!is_heard || off.abs() < 0.5, "{hz} {cutoff} {edge}: {off}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn takes_away_24_decibels_an_octave() {
         assert!(left(50.0, 1000.0, 0.0).abs() < 0.2);

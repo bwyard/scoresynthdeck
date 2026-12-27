@@ -6,7 +6,7 @@ mod ear;
 
 use deck_synths::{BLOCK, KINDS, KNOBS, Kind, Note, Touch, Voice};
 use ear::{
-    RATE, cents_off, go_on, later, loudest, loudness, note, pitch, plain, played, samples,
+    RATE, cents_off, go_on, later, loudest, loudness, note, pick, pitch, plain, played, samples,
     sharpest, with,
 };
 use proptest::prelude::*;
@@ -16,7 +16,7 @@ fn soft(kind: Kind) -> [f32; KNOBS] {
     match kind {
         Kind::Ring => [0.2, 0.5, 0.0, 1.0],
         Kind::Comb => [0.5, 0.0, 0.0, 0.0],
-        Kind::BigAnalog => [0.0, 0.5, 0.0, 0.0],
+        Kind::BigMono => [pick(2, 6), 0.0, 0.0, 0.0],
         Kind::SyncLead | Kind::Toy => [0.0; KNOBS],
     }
 }
@@ -123,7 +123,7 @@ fn a_struck_sound_begins_again_from_the_old_pitch() {
 
 #[test]
 fn without_glide_a_held_sound_begins_again() {
-    let kind = Kind::BigAnalog;
+    let kind = Kind::BigMono;
     let (_, voice) = go_on(Voice::new(RATE).play(kind, note(220.0)), plain(kind), 9000);
     let (again, _) = go_on(voice.play(kind, note(330.0)), plain(kind), 9000);
     let (fresh, _) = go_on(Voice::new(RATE).play(kind, note(330.0)), plain(kind), 9000);

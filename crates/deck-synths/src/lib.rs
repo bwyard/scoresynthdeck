@@ -6,8 +6,8 @@
 //! let note = Note { hz: 220.0, velocity: 0.8, glide: 0.0, seed: 1 };
 //! let mut sound = [0.0; BLOCK];
 //! let voice = Voice::new(48_000.0)
-//!     .play(Kind::BigAnalog, note)
-//!     .render(Kind::BigAnalog.sound().knobs, &mut sound);
+//!     .play(Kind::BigMono, note)
+//!     .render(Kind::BigMono.sound().knobs, &mut sound);
 //! assert!(sound.iter().any(|x| *x != 0.0));
 //! assert!(!voice.is_over());
 //! ```

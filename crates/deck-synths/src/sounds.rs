@@ -1,16 +1,29 @@
-use crate::KNOBS;
+use crate::slide::{GLIDE, glide_seconds};
+use crate::voice::fade_seconds;
+use crate::{KNOBS, big};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
     pub name: &'static str,
     /// What the lowest and the highest place do.
     pub ends: [&'static str; 2],
+    /// What it picks from. Empty when it turns smoothly between its ends.
+    pub choices: &'static [&'static str],
 }
 
 pub(crate) const fn between(name: &'static str, low: &'static str, high: &'static str) -> Dial {
     Dial {
         name,
         ends: [low, high],
+        choices: &[],
+    }
+}
+
+pub(crate) const fn picks(name: &'static str, choices: &'static [&'static str]) -> Dial {
+    Dial {
+        name,
+        ends: ["", ""],
+        choices,
     }
 }
 
@@ -18,7 +31,7 @@ pub(crate) const fn between(name: &'static str, low: &'static str, high: &'stati
 pub enum Kind {
     Ring,
     Comb,
-    BigAnalog,
+    BigMono,
     SyncLead,
     Toy,
 }
@@ -26,7 +39,7 @@ pub enum Kind {
 pub const KINDS: [Kind; 5] = [
     Kind::Ring,
     Kind::Comb,
-    Kind::BigAnalog,
+    Kind::BigMono,
     Kind::SyncLead,
     Kind::Toy,
 ];
@@ -83,18 +96,18 @@ const COMB: Sound = Sound {
     level: 0.6,
 };
 
-const BIG_ANALOG: Sound = Sound {
-    name: "Big analog",
-    about: "Three waves beside each other and one below, through a warm filter.",
+const BIG_MONO: Sound = Sound {
+    name: "Big mono",
+    about: "A big, warm synth for basses and solos. It plays one note at a time, and with Glide each note slides to the next.",
     dials: &[
-        between("Wave", "Round", "Buzzy"),
-        between("Body", "Thin", "Thick"),
+        picks("Waves", &big::NAMES),
         BRIGHTNESS,
-        between("Edge", "Smooth", "Whistling"),
+        between("Punch", "Soft", "Hard"),
+        GLIDE,
     ],
-    knobs: [0.6, 0.6, 0.5, 0.3],
+    knobs: [0.08, 0.45, 0.4, 0.0],
     touch: Touch::Held,
-    level: 0.6,
+    level: 0.4,
 };
 
 const SYNC_LEAD: Sound = Sound {
@@ -124,13 +137,34 @@ const TOY: Sound = Sound {
 };
 
 impl Kind {
-    pub fn sound(self) -> &'static Sound {
+    pub const fn sound(self) -> &'static Sound {
         match self {
             Self::Ring => &RING,
             Self::Comb => &COMB,
-            Self::BigAnalog => &BIG_ANALOG,
+            Self::BigMono => &BIG_MONO,
             Self::SyncLead => &SYNC_LEAD,
             Self::Toy => &TOY,
         }
+    }
+
+    /// Whether a new key takes the place of the one before, instead of sounding along with it.
+    pub fn is_alone(self) -> bool {
+        self == Self::BigMono
+    }
+
+    /// Seconds until a note is gone after its key is let go.
+    pub fn fade_seconds(self, knobs: [f32; KNOBS]) -> f32 {
+        fade_seconds(self, knobs)
+    }
+
+    /// Seconds that a note takes to slide there from the one before.
+    pub fn glide_seconds(self, knobs: [f32; KNOBS]) -> f32 {
+        let glide = self
+            .sound()
+            .dials
+            .iter()
+            .zip(knobs)
+            .find(|(dial, _)| **dial == GLIDE);
+        glide.map_or(0.0, |(_, knob)| glide_seconds(knob))
     }
 }

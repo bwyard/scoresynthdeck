@@ -20,6 +20,8 @@ pub struct Group {
     pub presets: &'static [Preset],
 }
 
+const BIG_MONO: u8 = 49;
+
 type Setting = (u8, [f32; KNOBS]);
 
 /// How far a knob may be from its place and still be the same sound.
@@ -37,6 +39,11 @@ const fn fm(sound: u8, at: u8) -> Setting {
 
 const fn own(sound: u8, knobs: [f32; KNOBS]) -> Setting {
     (sound, knobs)
+}
+
+/// One of the waves of Big mono, with its other knobs.
+const fn big(waves: u8, [brightness, punch, glide]: [f32; 3]) -> Setting {
+    (BIG_MONO, [middle(waves, 6), brightness, punch, glide])
 }
 
 const fn preset(name: &'static str, (sound, knobs): Setting) -> Preset {
@@ -153,6 +160,11 @@ pub const GROUPS: [Group; 10] = [
             as_it_comes(25),
             as_it_comes(26),
             as_it_comes(27),
+            preset("Big bass", big(0, [0.28, 0.5, 0.0])),
+            preset("Smooth bass", big(2, [0.3, 0.15, 0.0])),
+            preset("Punchy bass", big(4, [0.2, 0.9, 0.0])),
+            preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
+            preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
         ],
     ),
     group(
@@ -219,6 +231,12 @@ pub const GROUPS: [Group; 10] = [
             as_it_comes(24),
             as_it_comes(28),
             as_it_comes(29),
+            as_it_comes(BIG_MONO),
+            preset("Big solo", big(0, [0.62, 0.3, 0.25])),
+            preset("Singing solo", big(3, [0.5, 0.2, 0.3])),
+            preset("Hollow solo", big(1, [0.45, 0.35, 0.25])),
+            preset("Soft solo", big(2, [0.5, 0.0, 0.3])),
+            preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
         ],
     ),
     group(

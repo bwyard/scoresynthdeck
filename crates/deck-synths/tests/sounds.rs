@@ -6,8 +6,8 @@ mod ear;
 
 use deck_synths::{KINDS, KNOBS, Kind, Note, Voice};
 use ear::{
-    RATE, beside, cents_off, go_on, height, hz_of, later, loudest, loudness, note, plain, played,
-    samples, tone, with,
+    RATE, beside, cents_off, go_on, height, hz_of, later, loudest, loudness, note, pick, plain,
+    played, samples, tone, with,
 };
 
 #[test]
@@ -25,12 +25,15 @@ fn every_key_plays_its_own_pitch() {
 }
 
 #[test]
-fn a_thick_body_stays_in_tune() {
-    let kind = Kind::BigAnalog;
-    for key in [36, 60, 84] {
-        let sound = played(kind, hz_of(key), with(kind, &[(1, 1.0)]), RATE, 8.0);
-        let off = cents_off(&sound, hz_of(key), RATE);
-        assert!(off.abs() < 3.0, "{key}: {off} cents");
+fn waves_beside_each_other_stay_in_tune() {
+    let kind = Kind::BigMono;
+    for waves in 0..6 {
+        for key in [36, 60, 84] {
+            let knobs = with(kind, &[(0, pick(waves, 6))]);
+            let sound = played(kind, hz_of(key), knobs, RATE, 30.0);
+            let off = cents_off(&sound, hz_of(key), RATE);
+            assert!(off.abs() < 2.0, "{waves} {key}: {off} cents");
+        }
     }
 }
 
@@ -94,30 +97,27 @@ fn the_knobs_of_comb_do_what_their_words_say() {
 }
 
 #[test]
-fn the_knobs_of_big_analog_do_what_their_words_say() {
-    check((Kind::BigAnalog, 0), &[(2, 1.0)], 2.0, high);
-    check((Kind::BigAnalog, 1), &[], 5.0, |x| overtone(x, 0.5) + 1e-3);
-    check((Kind::BigAnalog, 2), &[], 3.0, high);
-    // With the filter five octaves above the note.
-    check(
-        (Kind::BigAnalog, 3),
-        &[(1, 0.0), (2, 5.0 / 7.0)],
-        2.0,
-        |x| overtone(x, 32.0),
-    );
+fn the_knobs_of_big_mono_do_what_their_words_say() {
+    check((Kind::BigMono, 1), &[], 3.0, high);
+    let single = [(0, pick(3, 6))];
+    // A hard note begins brighter than it goes on, and gets quieter.
+    check((Kind::BigMono, 2), &single, 1.5, |x| {
+        height(&x[2000..6000]) / high(x)
+    });
+    check((Kind::BigMono, 2), &single, 1.3, |x| {
+        loudness(&x[2000..6000]) / loudness(later(x))
+    });
 }
 
 #[test]
-fn a_thick_body_moves_and_a_thin_one_does_not() {
-    let kind = Kind::BigAnalog;
-    let [thin, thick] = [0.0, 1.0].map(|body| {
-        let sound = played(kind, 220.0, with(kind, &[(1, body)]), RATE, 3.0);
-        let parts: Vec<f32> = later(&sound).chunks(4800).map(loudness).collect();
-        let quietest = parts.iter().copied().fold(f32::INFINITY, f32::min);
-        loudest(&parts) / quietest
-    });
-    assert!(thin < 1.02, "{thin}");
-    assert!(thick > 1.2, "{thick}");
+fn every_choice_of_waves_sounds_different() {
+    let kind = Kind::BigMono;
+    let all: Vec<_> = (0..6)
+        .map(|at| played(kind, 110.0, with(kind, &[(0, pick(at, 6))]), RATE, 0.5))
+        .collect();
+    for (at, one) in all.iter().enumerate() {
+        assert!(all[at + 1..].iter().all(|other| other != one), "{at}");
+    }
 }
 
 #[test]
@@ -141,8 +141,8 @@ fn the_knobs_of_toy_do_what_their_words_say() {
 fn high_notes_have_no_false_notes_in_them() {
     let cases = [
         (Kind::Comb, [0.7, 1.0, 0.0, 0.0]),
-        (Kind::BigAnalog, [0.5, 0.0, 1.0, 0.0]),
-        (Kind::BigAnalog, [1.0, 0.0, 1.0, 1.0]),
+        (Kind::BigMono, [pick(3, 6), 1.0, 0.0, 0.0]),
+        (Kind::BigMono, [pick(3, 6), 0.6, 1.0, 0.0]),
         (Kind::SyncLead, [0.7, 0.0, 1.0, 0.0]),
         (Kind::Toy, [0.0, 1.0, 1.0, 0.0]),
         (Kind::Toy, [1.0, 0.0, 0.0, 0.0]),
