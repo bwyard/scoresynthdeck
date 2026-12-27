@@ -16,7 +16,9 @@ import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
+import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
+import type { SoFar } from './types/SoFar';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
@@ -45,6 +47,8 @@ export type News = {
   microphone: boolean;
   /** How loud a microphone is that is only tried. Nothing when it is gone. */
   loudness: number | null;
+  /** How long and how loud a recording for a pad is, and why it ended when it did so by itself. */
+  sampling: SoFar;
   /** How loud everything is, after a knob of a MIDI device moved it. */
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
@@ -72,6 +76,7 @@ const NAMES = [
   'drawing',
   'microphone',
   'loudness',
+  'sampling',
   'volume',
   'midi',
   'trouble',
@@ -181,6 +186,10 @@ export const deck = {
   folder: (path: string) => invoke<Folder>('folder', { path }),
   /** Plays a file. Nothing of it is kept. */
   tryFile: (path: string) => invoke<Tried>('try_file', { path }),
+  /** Opens the microphone, and records for the keys or this pad until `finishSample`. */
+  recordSample: (part: number) => invoke<null>('record_sample', { part }),
+  /** Keeps what was recorded and plays it from now on. Nothing when nothing was heard. */
+  finishSample: () => invoke<Recorded | null>('finish_sample'),
   /** Keeps a copy of a file as a sample, and gives it to a part. */
   useFile: (path: string, name: string, part: number) =>
     invoke<Dressed>('use_file', { path, name, part }),

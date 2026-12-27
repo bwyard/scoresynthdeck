@@ -11,6 +11,7 @@
 
 <div role="group" aria-label="My samples">
   <Button size="tight" onclick={() => session.show('files')}>Open a sample</Button>
+  <Button size="tight" onclick={() => session.show('record')}>Record a sample</Button>
   <Button size="tight" disabled={!isSample} onclick={() => session.show('sample')}
     >Change this sample</Button
   >
@@ -20,7 +21,7 @@
 <style>
   div {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.3em;
   }
 </style>

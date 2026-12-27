@@ -17,6 +17,11 @@ type Around = {
 
 const ROOT = 60;
 const SECONDS = 2;
+const FIRST_RECORDING = 100;
+type Between = readonly [from: number, to: number];
+const ALL: Between = [0, 1];
+/** Where the sound is in every pretend recording. */
+const BETWEEN: Between = [0.25, 0.75];
 const FOLDERS: Readonly<Record<string, Folder>> = {
   '/songs': {
     name: 'songs',
@@ -67,7 +72,7 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
     setSong({ ...song(), samples, canUndo: true });
     return dressed();
   };
-  const use = (id: number, at: number) => {
+  const use = (id: number, at: number, [from, to] = ALL) => {
     const before = parts[at];
     if (!before) throw new Error('no such part');
     return wear([
@@ -76,7 +81,7 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
         {
           ...before,
           sound: SAMPLE,
-          knobs: [0, 1, 0, 0.2],
+          knobs: [from, to, 0, 0.2],
           note: ROOT,
           shape: PLAIN,
           movement: STILL,
@@ -94,7 +99,24 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
     ]);
   };
 
+  let recordingFor: number | undefined;
+  let recordings = 0;
+
   const calls = {
+    recordSample: vi.fn<Deck['recordSample']>((part) => {
+      recordingFor = part;
+      return Promise.resolve(null);
+    }),
+    finishSample: vi.fn<Deck['finishSample']>(async () => {
+      if (recordingFor === undefined) return null;
+      const part = recordingFor;
+      recordingFor = undefined;
+      recordings += 1;
+      const name = `Recording ${String(recordings)}`;
+      const id = FIRST_RECORDING + recordings;
+      own = [...own, { id, name }];
+      return { part, name, dressed: await use(id, part, BETWEEN), problem: null };
+    }),
     begins: vi.fn<Deck['begins']>(() =>
       Promise.resolve([
         { name: 'Recordings of this deck', path: '/songs' },

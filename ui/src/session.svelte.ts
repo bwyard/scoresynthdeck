@@ -40,6 +40,7 @@ import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { type Arrow, isArrow } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
+import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
@@ -51,6 +52,7 @@ import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
+import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Part } from './types/Part';
 import type { Sound } from './types/Sound';
@@ -89,6 +91,7 @@ export type Side =
   | 'news'
   | 'midi'
   | 'files'
+  | 'record'
   | 'sample'
   | 'stops'
   | 'kits'
@@ -140,16 +143,24 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
   const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
+  const wear = (dressed: Dressed) => {
+    ({ parts } = dressed);
+    tape.show(dressed.song);
+  };
   const sampling = createSampling({
     deck,
     song: () => tape.song,
     parts: () => parts,
     selected: () => selected,
     say,
-    wear: (dressed) => {
-      ({ parts } = dressed);
-      tape.show(dressed.song);
-    },
+    wear,
+  });
+  const capture = createCapture({
+    deck,
+    selected: () => selected,
+    say,
+    wear,
+    look: sampling.look,
   });
 
   const favourites = createFavourites(store);
@@ -426,6 +437,8 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const turnTheScreenTo = (next: Side) => {
     if (next !== 'gear') void gear.close();
+    // Nobody is recorded without seeing it.
+    if (next !== 'record') void capture.finish();
     if (next !== 'steps') listing.leave();
     if (next !== 'midi') midi.close();
     side = next;
@@ -556,6 +569,7 @@ export const createSession = (deck: Deck, store: Store) => {
     apart: apart.reach,
     microphone: tape.heard,
     loudness: gear.hear,
+    sampling: capture.hear,
     volume: master.show,
     midi: midi.show,
     trouble: (next) => {
@@ -582,6 +596,8 @@ export const createSession = (deck: Deck, store: Store) => {
     tape,
     /** Own samples and drum kits. */
     sampling,
+    /** A recording for a pad. */
+    capture,
     /** The lines that cut a sample into pieces. */
     chopping,
     /** What is seen of the waveform of a sample. */

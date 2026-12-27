@@ -23,6 +23,7 @@ const FURTHER = [
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
   { page: 'Open a sample', way: [...OWN, 'Open a sample'], label: 'Places' },
+  { page: 'Record a sample', way: [...OWN, 'Record a sample'], label: 'What the microphone hears' },
   { page: 'Drum kits', way: [...OWN, 'Drum kits'], label: 'Kits' },
   { page: 'Change this sample', way: CHANGE, label: 'How it plays' },
   { page: 'Name of a sample', way: [...CHANGE, 'More', 'Give it a name'], label: 'Letters' },
