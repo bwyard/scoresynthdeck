@@ -236,6 +236,7 @@ impl App {
             }
         })
         .unwrap_or_default()
+        .clamp(0.0, 1.0)
     }
 
     /// Turns the thing that a knob has as its job.
@@ -1062,6 +1063,9 @@ mod tests {
         let told = turned(&app, "speed", &[127, 64]);
         assert_eq!(told.last().unwrap().1["tempo"], json!(120.0));
         assert_eq!(app.look(|recorder| recorder.song().tempo), 120.0);
+        // A saved song can be faster than any knob goes, and the knob still has to find it.
+        app.step(Order::Song, |it| it.edited(Change::Tempo { tempo: 240.0 }));
+        assert_eq!(app.place_of(Does::Speed), 1.0);
     }
 
     #[test]
