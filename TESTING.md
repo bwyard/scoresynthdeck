@@ -5,6 +5,7 @@
 | What | Where |
 |---|---|
 | The window, with a pretend deck | `ui/src/App.test.ts` |
+| The drawn deck the computer opens with: places and names from the design, sliders, pads, keys and knobs | `ui/src/desk.test.ts`, `ui/src/device/chosen.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |
@@ -30,6 +31,7 @@ in `ui/vite.config.ts`. Axe does not look at colours.
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
 screen. It listens to what is played:
 
+- what Fade, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether the volume of everything makes it softer and silent, and stays when a new song begins

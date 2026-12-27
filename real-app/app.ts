@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
 import {
   buttonsOnOthers,
+  findCap,
   findSpot,
   type Place,
   setTo,
@@ -20,7 +21,14 @@ const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
 
-type Options = Readonly<{ width: number; height: number; device?: boolean }>;
+type Options = Readonly<{
+  width: number;
+  height: number;
+  /** Only the screen, as on the deck itself. */
+  device?: boolean;
+  /** Stays on the drawn deck, which the computer opens with. Otherwise it goes on to "More controls". */
+  isDrawn?: boolean;
+}>;
 
 /** A screen that nobody sees. It says its number when it is ready. */
 const startScreen = async (processes: Processes, { width, height }: Options) => {
@@ -79,12 +87,26 @@ export const createApp = (options: Options) => {
       const problem = await browser.run(setTo, name, value, place);
       if (problem) throw new Error(problem);
     };
+    const capOf = async (name: string, part: number) => {
+      const spot = await browser.run(findCap, name, part);
+      if ('problem' in spot) throw new Error(spot.problem);
+      return spot;
+    };
+    /** Takes the cap of a drawn slider with the mouse, and moves it. Both places go from 0 to 1. */
+    const drag = async (name: string, from: number, to: number) => {
+      await browser.holdAt(await capOf(name, from));
+      await browser.slideTo(await capOf(name, (from + to) / 2));
+      await browser.slideTo(await capOf(name, to));
+      await browser.letGo();
+    };
+    if (!options.device && !options.isDrawn) await press('More controls');
     return {
       songs,
       ear,
       press,
       pressOnScreen: (name: string) => press(name, 'screen'),
       set,
+      drag,
       setOnScreen: (name: string, value: string) => set(name, value, 'screen'),
       /** Keeps a button around the screen down, until `letGo`. */
       hold: async (name: string) => browser.holdAt(await spotOf(name, 'window')),

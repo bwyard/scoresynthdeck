@@ -201,7 +201,8 @@ describe('the window on a computer', () => {
   });
 
   it('shows the real deck', async () => {
-    await app.press('See the real deck');
+    await app.press('Back to the deck');
+    await app.press('Compare sizes');
     await expect.poll(() => app.text('.bar')).toContain('True size');
   });
 
@@ -210,7 +211,7 @@ describe('the window on a computer', () => {
   });
 
   it.each([
-    { inches: 8, wide: '28.7' },
+    { inches: 8, wide: '29.6' },
     { inches: 7, wide: '28.2' },
     { inches: 5, wide: '22' },
   ])('plays and has room for all text with a screen of $inches inch', async ({ inches, wide }) => {
@@ -223,12 +224,13 @@ describe('the window on a computer', () => {
 
   it('goes back to the window', async () => {
     await app.press('Back');
-    await expect.poll(() => app.texts('.bar')).toEqual([]);
+    await expect.poll(() => app.text('body')).not.toContain('True size');
+    await app.press('More controls');
   });
 
   it('still shows everything in the lowest window', async () => {
-    await app.resize(960, 660);
-    await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 660 } });
+    await app.resize(960, 600);
+    await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 600 } });
     const { window, page } = await app.sizes();
     expect(page).toEqual(window);
     expect(await textThatDoesNotFit(app)).toEqual([]);
