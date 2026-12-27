@@ -67,6 +67,13 @@ The other two are only there to compare, in "See the real deck" in the computer 
 | Fade | From one group to the other |
 | Volume | How loud everything is. It is there instead of knob 5 |
 
+In the app they work on the drawn deck, and as knobs 1 to 3 on the page Groups. Fade is like the one between two
+record players: in the middle both groups are at full, and at an end only one is left. There, Volume still does what
+knob 5 does: it is for the chosen sound only.
+
+What belongs to a group also has a place: left, both or right. More speakers than two need more outputs than this
+sound card has.
+
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.
 
 ## Heat

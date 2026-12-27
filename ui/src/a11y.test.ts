@@ -16,6 +16,8 @@ const FURTHER = [
   { page: 'Shape', way: ['Shape'], there: 'Start' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
+  { page: 'Groups', way: ['Groups'], there: 'Group 1' },
+  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'Easier playing', way: ['Settings', 'Easier playing'], there: 'Scale' },
   {

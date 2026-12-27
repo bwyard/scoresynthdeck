@@ -8,6 +8,7 @@
   import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
   import DeckEasy from './DeckEasy.svelte';
+  import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
@@ -40,10 +41,11 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     easy: DeckEasy,
+    groups: DeckGroups,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,

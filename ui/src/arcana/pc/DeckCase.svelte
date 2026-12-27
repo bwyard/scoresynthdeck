@@ -25,12 +25,20 @@
 
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
   const VOLUME = 'Volume';
-  const volume = $derived(session.dials.find(({ name }) => name === VOLUME));
+  /** The volume is a knob on every page. The others are always there. */
+  const sliderFor = (name: string) =>
+    name === VOLUME
+      ? { dial: session.dials.find((dial) => dial.name === name), turnTo: session.turnTo }
+      : {
+          dial: session.mixing.dials.find((dial) => dial.name === name),
+          turnTo: session.mixing.turnTo,
+        };
   const sliders = $derived(
     deck.sliders.map((slider) => ({
       slider,
       slot: slider.window ?? slider,
       isUp: slider.height > slider.width,
+      ...sliderFor(slider.name),
     })),
   );
   const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
@@ -103,11 +111,10 @@
       </div>
     </div>
   {/each}
-  {#each sliders as { slider, slot, isUp } (slider.name)}
+  {#each sliders as { slider, slot, isUp, dial, turnTo } (slider.name)}
     <span class="name" style={place({ ...slider, y: slider.y - 3.2, height: 3 })}
       >{slider.name}</span
     >
-    <!-- The others wait for what they do to be made. -->
     <input
       type="range"
       class={{ up: isUp }}
@@ -117,13 +124,13 @@
           : { ...slot, y: slider.y, height: slider.height },
       )}
       aria-label={slider.name}
-      disabled={slider.name !== VOLUME || !volume}
-      title={slider.name === VOLUME ? undefined : 'Not made yet'}
+      aria-valuetext={dial?.text}
+      disabled={!dial}
       min={0}
       max={100}
-      value={slider.name === VOLUME ? (volume?.value ?? 0) * 100 : 50}
+      value={(dial?.value ?? 0) * 100}
       oninput={(event) => {
-        if (volume) session.turnTo(volume.knob, event.currentTarget.valueAsNumber / 100);
+        if (dial) turnTo(dial.knob, event.currentTarget.valueAsNumber / 100);
       }}
     />
   {/each}

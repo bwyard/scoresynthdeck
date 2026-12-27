@@ -38,6 +38,7 @@ it.each([
   'Pads',
   'Buttons',
   'Help',
+  'Groups',
   'Theremin',
   'Draw',
 ])('can be read and touched on the real screen: %s', async (page) => {

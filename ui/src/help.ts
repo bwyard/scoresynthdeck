@@ -224,6 +224,18 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Fade between two groups',
+    steps: [
+      'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
+      'Press [Groups] on the screen. Pick a group for the pads, the piano, the theremin and every layer. You can do that while it plays.',
+      'The sliders under the screen are for whole groups now. Group 1 and Group 2 make everything in that group louder or softer.',
+      'Fade goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
+      'Press Speakers to let a sound come from the left or the right.',
+      'A new layer gets the group of what you play it with. All of it is saved with the song.',
+      'Press [Main] to go back.',
+    ],
+  },
+  {
     title: 'Make a whole song',
     steps: [
       'First make one loop you like. Then press [Build].',
@@ -384,6 +396,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Fade between two groups',
+    steps: [
+      'The pads and the beat begin in Group 1, and all the rest in Group 2.',
+      'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
+      'Knobs 1 to 3 are Fade, Group 1 and Group 2 on this page. In the middle of Fade you hear both groups.',
+      'Speakers lets a sound come from the left or the right.',
     ],
   },
   {

@@ -26,6 +26,7 @@ import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
 import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
+import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
@@ -62,6 +63,7 @@ export type Side =
   | 'help'
   | 'theremin'
   | 'easy'
+  | 'groups'
   | 'gear'
   | 'looks'
   | 'pad'
@@ -252,6 +254,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
   });
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
+  const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
   const arranging = createArranging({
@@ -261,7 +264,7 @@ export const createSession = (deck: Deck, store: Store) => {
       workingAt = next;
     },
   });
-  const choosers = { sounds: browsing, beat, easy, build: arranging } as const;
+  const choosers = { sounds: browsing, beat, easy, groups: mixing, build: arranging } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
   const choosing = $derived(canChoose(side) ? choosers[side] : undefined);
@@ -479,6 +482,8 @@ export const createSession = (deck: Deck, store: Store) => {
     arranging,
     /** What makes the piano keys easier to play. */
     easy,
+    /** The two groups of sounds and their sliders. */
+    mixing,
     get dials() {
       return dials;
     },

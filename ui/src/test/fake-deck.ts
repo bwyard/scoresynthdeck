@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
 import type { Deck, Listeners, News } from '../deck';
+import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
@@ -106,6 +107,16 @@ const arranged = (song: Song, how: Arrange): Song => {
   }
 };
 
+const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }>): Song =>
+  source.kind === 'layer'
+    ? {
+        ...song,
+        layers: song.layers.map((layer, at) =>
+          at === source.layer ? { ...layer, output } : layer,
+        ),
+      }
+    : { ...song, mix: { ...song.mix, [source.kind]: output } };
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Change): Song => {
   const next = { ...song, canUndo: true };
@@ -132,6 +143,12 @@ const changed = (song: Song, change: Change): Song => {
       return next;
     case 'clear':
       return { ...next, steps: emptySteps(), layers: [] };
+    case 'output':
+      return sent(next, change);
+    case 'mix': {
+      const levels = { ...song.mix.levels, [change.dial]: change.value };
+      return { ...song, mix: { ...song.mix, levels } };
+    }
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
@@ -176,7 +193,8 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     tell,
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      song = { ...song, layers: [...song.layers, { muted: false, sounds: ['Organ'], lines: [] }] };
+      const layer = { muted: false, sounds: ['Organ'], lines: [], output: NO_MIX.keys };
+      song = { ...song, layers: [...song.layers, layer] };
       tell('song', song);
     },
     everything: vi.fn(() => Promise.resolve(everything())),
@@ -196,7 +214,10 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       change({
         ...song,
         canUndo: true,
-        layers: [...song.layers, { muted: false, sounds: ['Theremin'], lines: [[...stroke]] }],
+        layers: [
+          ...song.layers,
+          { muted: false, sounds: ['Theremin'], lines: [[...stroke]], output: song.mix.theremin },
+        ],
       }),
     ),
     undo: vi.fn(() => change({ ...song, layers: song.layers.slice(0, -1), canUndo: false })),
