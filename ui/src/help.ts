@@ -312,6 +312,8 @@ export const GUIDES: readonly Guide[] = [
       'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
       'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
       'You can change it there. The kept one and your other songs stay as they were.',
+      'Press Hear it to listen to a loop first. It plays by itself, at the speed of this song, until you press Hear it again.',
+      'Throw away takes a loop out of the list, after a question. Songs that have it keep it. A loop that can not be used says why.',
     ],
   },
   {
@@ -544,7 +546,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Use a loop again in another song',
     steps: [
       'Press [Build], then Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
-      'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds.',
+      'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds. Hear it plays it first.',
       'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
     ],
   },

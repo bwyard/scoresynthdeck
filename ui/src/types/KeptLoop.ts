@@ -12,4 +12,8 @@ tempo: number,
 /**
  * Whether it was recorded with a microphone, so that its pitch goes with the speed.
  */
-hasVoice: boolean, };
+hasVoice: boolean, 
+/**
+ * Why it can't be used, in words.
+ */
+problem: string | null, };

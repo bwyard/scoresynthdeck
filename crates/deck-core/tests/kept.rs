@@ -239,8 +239,43 @@ fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
     assert_eq!(sound(&old), sound(&new));
 }
 
+#[test]
+fn a_loop_by_itself_sounds_as_it_will_in_the_song_and_without_the_rest_of_it() {
+    let old = song(2, 90.0, vec![noted(vec![note(0, 60, 0), note(BAR, 64, 0)])]);
+    let kept = old.kept(Some(0)).unwrap().1;
+    let now = beat(&[(1, 0, 40)], &[]).changed(Change::Tempo { tempo: 130.0 });
+    let only = now.only_kept(kept.clone()).unwrap();
+    let empty = song(2, 130.0, Vec::new());
+    assert_eq!(sound(&only), sound(&put(empty, &old, Some(0))));
+    assert!(sound(&only).iter().any(|x| x.abs() > 0.01));
+    assert_eq!(now.only_kept(Song::default()), None);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
+
+    /// It has the speed and the effects of the song, all of the loop, and nothing else.
+    #[test]
+    fn a_loop_by_itself_is_all_of_the_loop_and_nothing_else(
+        notes in proptest::collection::vec((0_i64..8 * BAR, 40_u8..80, 0_u8..24), 1..8),
+        (from, to) in (1_u8..=8, 1_u8..=8),
+        round in proptest::option::of(1_u8..=8),
+        tempo in 40.0_f32..240.0,
+    ) {
+        let mut layer = noted(notes.into_iter().map(|(at, key, sound)| note(at, key, sound)).collect());
+        layer.bars = round;
+        let kept = song(from, 90.0, vec![layer]).kept(Some(0)).unwrap().1;
+        let now = beat(&[(1, 0, 40)], &[])
+            .changed(Change::Bars { bars: to })
+            .changed(Change::Tempo { tempo });
+        let only = now.only_kept(kept.clone()).unwrap();
+        prop_assert!(only.is_sound());
+        prop_assert!(only.steps.iter().flatten().all(Option::is_none));
+        prop_assert_eq!(only.layers.len(), 1);
+        prop_assert_eq!(&only.layers[0].notes, &kept.layers[0].notes);
+        prop_assert_eq!((only.bars, only.layers[0].bars), (kept.bars, None));
+        prop_assert_eq!((only.tempo, only.effects, only.mix), (now.tempo, now.effects, now.mix));
+    }
 
     /// Whatever the beat is, its loop sounds as it did in its own song.
     #[test]

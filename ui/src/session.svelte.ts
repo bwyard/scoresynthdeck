@@ -381,6 +381,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const turnTheScreenTo = (next: Side) => {
     if (next !== 'gear') void gear.close();
     if (next !== 'steps') listing.leave();
+    if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
     side = next;
     if (next === 'beat') browsing.goHome();

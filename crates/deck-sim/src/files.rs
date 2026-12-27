@@ -268,10 +268,36 @@ pub fn look_at_loop(folder: &Path, name: &str) -> Result<(String, Song)> {
     Ok((head.title.unwrap_or_default(), song))
 }
 
+/// What the file of a loop says it is called, also when the rest can't be read.
+pub fn title_of_loop(folder: &Path, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(notes_file(folder, name)).ok()?;
+    serde_json::from_str::<Head>(&text).ok()?.title
+}
+
+/// Whether the file of every recording in it is there, and is one.
+pub fn has_recordings(folder: &Path, song: &Song) -> bool {
+    let mut takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+    takes.all(|take| {
+        hound::WavReader::open(take_file(folder, take)).is_ok_and(|file| file.duration() > 0)
+    })
+}
+
+/// Only names from the list, so that no other file can be asked for.
+fn check_loop(folder: &Path, name: &str) -> Result<()> {
+    let is_there = names(folder, Saved::Loop).iter().any(|known| known == name);
+    is_there
+        .then_some(())
+        .ok_or_else(|| "that loop is not there any more".into())
+}
+
+/// Takes a loop out of the list for good. What the microphone heard stays, because songs may have it too.
+pub fn throw_loop(folder: &Path, name: &str) -> Result<()> {
+    check_loop(folder, name)?;
+    Ok(std::fs::remove_file(notes_file(folder, name))?)
+}
+
 pub fn open_loop(folder: &Path, name: &str) -> Result<Song> {
-    if !names(folder, Saved::Loop).iter().any(|known| known == name) {
-        return Err("that loop is not there any more".into());
-    }
+    check_loop(folder, name)?;
     let song = with_sounds(folder, look_at_loop(folder, name)?.1);
     let is_gone = |take: &Take| take.sound.is_empty();
     if song
