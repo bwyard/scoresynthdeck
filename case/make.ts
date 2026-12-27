@@ -44,7 +44,7 @@ const script = join(HERE, 'picture.py');
 await run(BLENDER, ['-b', '--factory-startup', '-P', script, '--', SIZES, screen, out], {
   maxBuffer: 2 ** 26,
 });
-const views = ['front', 'above', 'behind', 'modules', 'open', 'inside'];
+const views = ['front', 'above', 'silver', 'behind', 'modules', 'open', 'inside'];
 const files = [...solids, ...views.map((view) => join(out, `deck-8-${view}.png`))];
 const sums = await Promise.all(
   files.map(async (file) =>

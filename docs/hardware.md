@@ -91,9 +91,21 @@ the battery will be less than without it.
 
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.
 
-## Heat
-No fan, because the microphone would hear it. The chip of the Pi looks down and lies on a metal block and plate in the
-bottom, with slots for air below and behind it. Whether that is enough is not tested.
+## Case and heat
+The case is aluminium, and all of it is the heat sink. A block of metal and a soft thermal pad join the chip of the Pi to
+the bottom. Together the parts make about 10 to 12 W on paper, half of it in the Pi, and more while charging.
+
+- Rubber feet of 5 mm let air below it. The slots at the back stay, for when it lies on a lap
+- The battery has insulation below it and needs its own temperature sensor. Charging has to stop when it gets warm
+- Before the Pi slows itself down (at about 80 °C) the deck dims the screen, pauses charging and says so
+- A small fan is only the backup. It is off, starts only when that was not enough, and never while the microphone records
+- No board may touch the case: each one stands on spacers
+- Metal keeps out Wi-Fi and Bluetooth. If they are wanted, the antenna has to come out
+- The model is right for a first case of printed plastic, to see whether all parts fit. For aluminium, the workshop will
+  want changes: bends or milling, threads cut in the metal, round inner corners
+
+Nothing of this is made or tested. The first test: a Pi, the screen and a plate of aluminium in a closed box, with the
+heaviest song for an hour, writing down the temperatures.
 
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use

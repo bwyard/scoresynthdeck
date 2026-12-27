@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P case/picture.py -- case/out/deck-8.json screen.png case/out
 
-It makes six pictures: above, front, behind, with modules, open and inside.
+It makes seven pictures: front, above (also in silver), behind, with modules, open and inside.
 Every run gives the same pictures. It also saves a .blend file to look around in.
 Blender can only be told what to do in Python. No size of the deck is written here.
 """
@@ -39,6 +39,10 @@ COLOURS = {
     "Microphone": "#b9bcc4",
     "Raspberry Pi 4": "#2f7d4f",
     "Heat sink": "#b9bcc4",
+    "Insulation": "#e6d9b8",
+    "Room for a fan": "#8a8f98",
+    "foot": "#151417",
+    "case words": "#ffffff",
     "SSD": "#c2564b",
     "USB hub": "#c9a24a",
     "Audio board": "#3d6fb5",
@@ -54,6 +58,9 @@ COLOURS = {
     "Room for the USB plug of the Pico": "#8a8f98",
     "Pico": "#3b8f8a",
 }
+# The case is aluminium. This is what the picture in the other colour changes.
+METAL = {"case", "module", "metal", "Heat sink"}
+SILVER = {"case": "#c3c6cc", "module": "#b4b7be", "case words": "#1a181e"}
 # How far things stand out of the front.
 OUT = {"key": 1.6, "pad": 1.8, "button": 1.2, "knob": 11.0, "slider": 7.0}
 # The cap of a slider, along its way and across it.
@@ -79,7 +86,7 @@ def colour(name):
     def linear(value):
         return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
 
-    text = COLOURS[name]
+    text = name if name.startswith("#") else COLOURS[name]
     return tuple(linear(int(text[at : at + 2], 16) / 255) for at in (1, 3, 5)) + (1,)
 
 
@@ -91,6 +98,7 @@ def material(name, rough=0.55, clear=0.0):
     shader = made.node_tree.nodes["Principled BSDF"]
     shader.inputs["Base Color"].default_value = colour(name)
     shader.inputs["Roughness"].default_value = rough
+    shader.inputs["Metallic"].default_value = 0.85 if name in METAL else 0
     shader.inputs["Coat Weight"].default_value = clear
     return made
 
@@ -220,6 +228,10 @@ def make_back(deck, parent):
     room = outline(wall, wall, width - 2 * wall, height - 2 * wall, corner - wall)
     cut(back, [raised("Hole.Inside", room, room, -thick + wall, 9, look, parent)])
     make_sockets(deck, back, parent)
+    across, tall = deck["foot"]["across"], deck["foot"]["height"]
+    for at, (x, y) in enumerate(deck["feet"]):
+        shape = circle(x - across / 2, y - across / 2, across, 48)
+        raised(f"Foot {at + 1}", shape, shape, -thick - tall, -thick, material("foot", 0.9), parent, 0.8)
     back.modifiers.move(0, len(back.modifiers) - 1)
     return back
 
@@ -341,7 +353,7 @@ def make_slider(item, parent):
     stem = outline(middle[0] - 1, middle[1] - 1, 2, 2, 0.2)
     raised(f"{item['name']}.Stem", stem, stem, -3, 1, material("metal"), parent)
     name_at = {"x": item["x"], "y": item["y"] - 4.5, "width": item["width"], "height": 5}
-    make_words(item["name"], name_at if is_up else {**name_at, "y": item["y"] - 3.2}, 0, parent, LETTERS)
+    make_words(item["name"], name_at if is_up else {**name_at, "y": item["y"] - 3.2}, 0, parent, LETTERS, "case words")
 
 
 def make_words(text, item, high, parent, size, look="mark", turned=0):
@@ -569,6 +581,12 @@ def take(camera, file):
     bpy.ops.render.render(write_still=True)
 
 
+def paint(colours):
+    for name, shade in colours.items():
+        shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
+        shader.inputs["Base Color"].default_value = colour(shade)
+
+
 def main():
     sizes, picture, out = (Path(name).resolve() for name in sys.argv[sys.argv.index("--") + 1 :])
     deck = json.loads(sizes.read_text(encoding="utf-8"))
@@ -577,7 +595,7 @@ def main():
     modules = group("Modules", 0)
     modules.location = (-deck["width"] / 2, deck["height"] / 2, 0)
     make_modules(deck, modules)
-    make_table(deck["thickness"])
+    make_table(deck["thickness"] + deck["foot"]["height"])
     wide = deck["width"]
     cameras = {
         "front": make_camera("Camera.Front", (0, -0.001, 1), (0, 0, 0), wide * 1.12, True),
@@ -592,12 +610,19 @@ def main():
     for name, camera in cameras.items():
         for part in modules.children:
             part.hide_render = name != "modules"
+        for part in bpy.data.objects:
+            if part.name.startswith("Wire."):
+                part.hide_render = name not in ("open", "inside")
         if name == "open":
             front_half.location += Vector(LIFT)
         if name == "inside":
             for part in front_half.children:
                 part.hide_render = True
         take(camera, out / f"{sizes.stem}-{name}.png")
+        if name == "above":
+            paint(SILVER)
+            take(camera, out / f"{sizes.stem}-silver.png")
+            paint({part: COLOURS[part] for part in SILVER})
 
 
 main()

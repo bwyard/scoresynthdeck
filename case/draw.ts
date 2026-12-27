@@ -19,6 +19,8 @@ const forPictures = {
   inside: plan.PARTS,
   sockets: plan.PLAN.inside.filter(({ name }) => plan.PORTS.some((port) => port.name === name)),
   posts: plan.POSTS,
+  feet: plan.FEET,
+  foot: plan.FOOT,
   wires: plan.WIRES,
   ports: plan.PORTS,
   portDepth: plan.PORT_DEPTH,

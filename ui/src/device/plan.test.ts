@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { collisions, stickingOut } from './fit';
 import { measured } from './measured';
-import { CASE } from './measurements';
+import { type Area, CASE } from './measurements';
 import { caseModel } from './model';
 import {
+  BOTTOM_SLOTS,
   EDGE_SLOTS,
+  FEET,
+  FOOT,
   MODULES,
   NUTS,
   PLAN,
   PORT_DEPTH,
   PORTS,
+  POSTS,
   slotsOf,
   SOUND_HOLES,
   WIRES,
@@ -57,6 +61,19 @@ describe('the plan of the deck', () => {
     const joined = WIRES.flatMap(([from, to]) => [from, to]);
     expect(joined.filter((name) => !names.includes(name))).toEqual([]);
     expect(PORTS.filter(({ name }) => !joined.includes(name))).toEqual([]);
+  });
+
+  it('stands on feet that cover no slot and no screw', () => {
+    const reach = FOOT.across / 2;
+    const isBelow = ({ x, y, width, height }: Area) =>
+      FEET.some(
+        ([footX, footY]) =>
+          footX + reach > x &&
+          footX - reach < x + width &&
+          footY + reach > y &&
+          footY - reach < y + height,
+      );
+    expect([...slotsOf(BOTTOM_SLOTS), ...POSTS].filter(isBelow)).toEqual([]);
   });
 
   it('has no sound hole under a part that shows', () => {

@@ -1,6 +1,7 @@
 import { type Area, CASE, type Item } from './measurements';
 import {
   EDGE_SLOTS,
+  FOOT,
   NUTS,
   PARTS,
   PLAN,
@@ -193,7 +194,7 @@ const table = () =>
 
 type Drawing = readonly [x: number, y: number, title: string, body: string];
 const NOTES = [
-  `Millimetres. The case is ${say(width)} x ${say(height)} x ${say(thickness)}, its walls are ${say(CASE.wall)}. Distances go to the middle of each part.`,
+  `Millimetres. The case is ${say(width)} x ${say(height)} x ${say(thickness)}, of aluminium, its walls are ${say(CASE.wall)}. Below it are rubber feet of ${say(FOOT.height)}. Distances go to the middle of each part.`,
   'The screen, the sliders, the Pico and the speakers have the sizes their makers give. All others are guesses until the real parts are here.',
 ];
 const sheet = (name: string, drawings: readonly Drawing[]) =>

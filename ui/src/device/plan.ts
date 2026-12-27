@@ -207,13 +207,21 @@ export const POSTS: readonly Item[] = [
   }),
   shape: 'round',
 }));
+/** Rubber, so that air gets below the case. */
+export const FOOT = { across: 14, height: 5 } as const;
+export const FEET: readonly (readonly [x: number, y: number])[] = [
+  [22, 11],
+  [deck.width - 22, 11],
+  [22, deck.height - 24],
+  [deck.width - 22, deck.height - 24],
+];
 /** Their middles on the back edge. */
 export const HOOKS: readonly number[] = [40, 110, 180, 245];
 export const HOOK = { width: 14, z: 5.5, height: 2 } as const;
 
 export const PARTS: readonly Item[] = [
   part('Raspberry Pi 4', PI),
-  // A metal plate, with a block of metal up to the chip. Air passes it through the slots in the bottom.
+  // A block of metal between the chip and the bottom. The case is aluminium, so all of it takes the heat.
   part('Heat sink', { ...PI, z: PI.z + PI.depth, depth: INSIDE - PI.z - PI.depth }),
   part('Audio board', { x: 40, y: 117, z: 16, width: 65, height: 56.5, depth: 17 }),
   part('Room for the USB plug of the Pico', {
@@ -226,6 +234,10 @@ export const PARTS: readonly Item[] = [
   }),
   // Four cells of the size 21700, next to each other.
   part('Battery, 4 cells', { x: 55, y: 42, z: 11, width: 100, height: 72, depth: 22 }),
+  // Keeps the warmth of the bottom away from the battery.
+  part('Insulation', { x: 55, y: 42, z: 33, width: 100, height: 72, depth: 2 }),
+  // Only if the case alone is not enough.
+  part('Room for a fan', { x: 200.5, y: 34, z: 13, width: 25, height: 25, depth: 10 }),
   part('Board for charging', { x: 160, y: 42, z: 15, width: 40, height: 60, depth: 12 }),
   part('Pico', { x: 113, y: 154, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
   // An M.2 one with its USB board, on the bottom, so that it can be changed when the case is open.
