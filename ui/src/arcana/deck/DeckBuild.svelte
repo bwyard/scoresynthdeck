@@ -32,11 +32,13 @@
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >
     {#if isArranged}
-      <span>Play</span>
-      {#each plays as { name, what } (what)}
-        {const isOn = $derived(tape.plays === what)}
-        <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
-      {/each}
+      <section>
+        <span>Play</span>
+        {#each plays as { name, what } (what)}
+          {const isOn = $derived(tape.plays === what)}
+          <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
+        {/each}
+      </section>
     {/if}
   </Where>
   <Scroll columns={4}>
@@ -101,11 +103,12 @@
     grid-auto-columns: auto;
     gap: 0.3em;
   }
-  /* Five buttons in a row leave no room for the wide letters of some computers. */
+  /* This many buttons in a row leave no room for the wide letters of some computers. */
   section > :global(button) {
     padding-inline: 0.2em;
   }
   span {
+    align-self: center;
     opacity: 0.7;
   }
   p {
