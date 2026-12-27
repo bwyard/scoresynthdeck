@@ -116,7 +116,7 @@ fn place_at(heard: &[(f64, f64)], at: f64) -> Option<f64> {
     let next = heard.partition_point(|(heard, _)| *heard <= at).max(1);
     let (before, after) = (heard[next - 1], heard.get(next)?);
     let part = (at - before.0) / (after.0 - before.0);
-    (after.1 > before.1).then(|| before.1 + (after.1 - before.1) * part)
+    (after.1 > before.1).then_some(before.1 + (after.1 - before.1) * part)
 }
 
 /// Every tick since a start is where the song was then. Gives how many there were after each start.

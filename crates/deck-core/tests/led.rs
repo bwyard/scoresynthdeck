@@ -217,10 +217,9 @@ fn the_next_song_goes_at_the_speed_of_the_other_device_at_once() {
         |what| changed += usize::from(matches!(what, Heard::Changed { .. })),
     );
     assert_eq!(changed, 1);
-    let mut rest = [0.0; 4_800];
-    deck.fill(&mut rest, 1, || None, |_| {});
+    deck.fill(&mut [0.0; 480], 1, || None, |_| {});
     let speed = |piece: &Passed| piece.ticks_per_frame * f64::from(RATE) * 60.0 / BEAT as f64;
-    assert!(!deck.passed().is_empty());
+    assert_ne!(deck.passed(), []);
     for piece in deck.passed() {
         assert!((speed(piece) - 200.0).abs() < 1e-6, "{piece:?}");
     }
