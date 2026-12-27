@@ -55,6 +55,13 @@
   );
   const place = ({ x, y, width, height }: Area) =>
     `left: ${pixels(x)}; top: ${pixels(y)}; width: ${pixels(width)}; height: ${pixels(height)}`;
+  /** A slider that goes up is one that lies down, turned around its middle. */
+  const lying = ({ x, y, width, height }: Area): Area => ({
+    x: x + (width - height) / 2,
+    y: y + (height - width) / 2,
+    width: height,
+    height: width,
+  });
   const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
@@ -123,7 +130,7 @@
       class={{ up: isUp }}
       style={place(
         isUp
-          ? { ...slot, x: slider.x, width: slider.width }
+          ? lying({ ...slot, x: slider.x, width: slider.width })
           : { ...slot, y: slider.y, height: slider.height },
       )}
       aria-label={slider.name}
@@ -201,9 +208,9 @@
     margin: 0;
     accent-color: var(--accent);
   }
+  /* The browser of Linux does not draw a slider with vertical writing upright. */
   .up {
-    writing-mode: vertical-lr;
-    direction: rtl;
+    transform: rotate(-90deg);
   }
   .knob :global(span) {
     display: none;
