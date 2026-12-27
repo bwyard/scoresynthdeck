@@ -200,9 +200,9 @@ describe('the window on a computer', () => {
     expect(await textThatDoesNotFit(app)).toEqual([]);
   });
 
-  it('shows the real deck', async () => {
+  it('shows the real deck in other sizes', async () => {
     await app.press('Back to the deck');
-    await app.press('Compare sizes');
+    await app.press('Try layouts and sizes');
     await expect.poll(() => app.text('.bar')).toContain('True size');
   });
 
@@ -222,7 +222,8 @@ describe('the window on a computer', () => {
   });
 
   it('goes back to the window', async () => {
-    await app.press('Back');
+    await app.press('Back to the start');
+    await app.press('Done');
     await expect.poll(() => app.text('body')).not.toContain('True size');
     await app.press('More controls');
   });

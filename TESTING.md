@@ -43,6 +43,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 |---|---|
 | The window, with a pretend deck | `ui/src/App.test.ts` |
 | The drawn deck the computer opens with: places and names from the design, sliders, pads, keys and knobs | `ui/src/desk.test.ts`, `ui/src/device/chosen.test.ts` |
+| Trying layouts and sizes: every button and slider works in each layout, all of it fits in the case, Tab follows the layout | `ui/src/trying.test.ts`, `ui/src/device/layouts.test.ts`, `real-app/layouts.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |

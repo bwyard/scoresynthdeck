@@ -47,7 +47,10 @@ const FURTHER = [
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
-const PC_PAGES = ['Compare sizes', 'Licences'] as const;
+const PC_PAGES = [
+  { name: 'Try layouts and sizes', out: 'Done' },
+  { name: 'Licences', out: 'Back' },
+] as const;
 
 const open = async (device: boolean) => {
   const deck = createFakeDeck({ device });
@@ -97,10 +100,10 @@ describe.each([
 });
 
 describe('the window has no accessibility mistakes', () => {
-  it.each(PC_PAGES)('on the page behind %s', async (name) => {
+  it.each(PC_PAGES)('on the page behind $name', async ({ name, out }) => {
     const { user } = await open(false);
     await user.click(screen.getByRole('button', { name }));
-    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+    expect(screen.getByRole('button', { name: out })).toBeVisible();
     expect(await mistakes()).toEqual([]);
   });
 
@@ -113,19 +116,22 @@ describe('the window has no accessibility mistakes', () => {
 
   it('while a bank card is held to the screen', async () => {
     const { user } = await open(false);
-    await user.click(screen.getByRole('button', { name: 'Compare sizes' }));
+    await user.click(screen.getByRole('button', { name: 'Try layouts and sizes' }));
     await user.click(screen.getByRole('button', { name: 'True size' }));
     expect(screen.getByRole('button', { name: 'It fits' })).toBeVisible();
     expect(await mistakes()).toEqual([]);
   });
 
-  it.each(['7 inch', '8 inch'])('with the real deck of %s', async (name) => {
-    const { user } = await open(false);
-    await user.click(screen.getByRole('button', { name: 'Compare sizes' }));
-    await user.click(screen.getByRole('button', { name }));
-    expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
-    expect(await mistakes()).toEqual([]);
-  });
+  it.each(['7 inch', '8 inch', 'Buttons A', 'Buttons B', 'Buttons C'])(
+    'while %s is tried',
+    async (name) => {
+      const { user } = await open(false);
+      await user.click(screen.getByRole('button', { name: 'Try layouts and sizes' }));
+      await user.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
+      expect(await mistakes()).toEqual([]);
+    },
+  );
 
   it('in help, and while a guide is shown', async () => {
     const { user } = await open(false);

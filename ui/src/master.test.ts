@@ -99,7 +99,7 @@ describe('the drawn deck', () => {
 
   it('keeps five knobs with a smaller screen', async () => {
     const { user } = await openRealDeck();
-    await user.click(button('Compare sizes'));
+    await user.click(button('Try layouts and sizes'));
     await user.click(button('5 inch'));
     await user.click(button('Groups'));
     expect(slider('Knob 4')).not.toHaveAttribute('aria-valuetext');

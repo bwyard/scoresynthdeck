@@ -9,13 +9,12 @@
   import DeckBar from '../../sigils/pc/DeckBar.svelte';
   import DeckDesk from './DeckDesk.svelte';
   import Panel from './Panel.svelte';
-  import RealDeck from './RealDeck.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
   const { fingers, desk } = $derived(session);
   /** `desk` is one of its two pages: the deck, or the one with more controls. */
-  let view = $state<'desk' | 'sizes' | 'licences' | 'help'>('desk');
+  let view = $state<'desk' | 'trying' | 'licences' | 'help'>('desk');
   const back = () => {
     view = 'desk';
   };
@@ -69,9 +68,7 @@
   {/if}
 {/snippet}
 
-{#if view === 'sizes'}
-  <RealDeck {session} onback={back} />
-{:else if view === 'licences'}
+{#if view === 'licences'}
   <Licences onback={back} />
 {:else if view === 'help'}
   <Help {session} isDrawn={desk.page === 'deck'} onback={back} />
@@ -83,13 +80,14 @@
       oncontrols={() => {
         desk.show('controls');
       }}
-      onsizes={() => {
-        view = 'sizes';
+      isTried={!session.trying.isStart}
+      ontry={() => {
+        view = 'trying';
       }}
       onlicences={openLicences}
     />
   {/snippet}
-  <DeckDesk {session}>
+  <DeckDesk {session} ontried={view === 'trying' ? back : undefined}>
     {#snippet footer()}{@render withCoach(bar)}{/snippet}
   </DeckDesk>
 {:else}

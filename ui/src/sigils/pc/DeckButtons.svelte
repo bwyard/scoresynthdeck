@@ -1,24 +1,27 @@
 <script lang="ts">
   import { BUTTONS as CHOSEN } from '../../buttons.svelte';
   import { COMMANDS } from '../../commands';
-  import type { Item } from '../../device/measurements';
+  import { BUTTONS as DESIGNED, type Item } from '../../device/measurements';
   import type { Placer } from '../../placing';
   import type { Session } from '../../session.svelte';
   import { ARROWS } from '../../steer';
 
   type Props = {
     session: Session;
-    buttons: readonly Item[];
-    arrows: readonly Item[];
+    buttons?: readonly Item[];
+    arrows?: readonly Item[];
     place: Placer;
   };
-  const { session, buttons, arrows, place }: Props = $props();
+  const { session, buttons = [], arrows = [], place }: Props = $props();
 
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
+  /** By its name, because every layout has them in another order. */
+  const jobOf = (name: string) =>
+    PANEL_BUTTONS[DESIGNED.findIndex((button) => button.name === name)] ?? 'play';
   /** The word on a button is printed, so it stays when somebody gives the button another job. */
   const pressed = $derived(
-    buttons.map((box, at) => {
-      const own = PANEL_BUTTONS[at] ?? 'play';
+    buttons.map((box) => {
+      const own = jobOf(box.name);
       const command = session.buttons.jobOf(own) ?? own;
       const isOwn = command === own;
       return {

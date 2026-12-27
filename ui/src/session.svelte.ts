@@ -49,6 +49,7 @@ import { createViewing } from './viewing.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
+import { createTrying } from './trying.svelte';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -168,6 +169,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const favourites = createFavourites(store);
   const ruler = createRuler(store);
   const desk = createDesk(store);
+  const trying = createTrying(store);
   const shelf: Shelf = $derived({
     groups,
     sounds,
@@ -626,6 +628,8 @@ export const createSession = (deck: Deck, store: Store) => {
     ruler,
     /** Which page the computer shows. */
     desk,
+    /** Which layout and size of the deck are shown. */
+    trying,
     coach,
     commands,
     pressButton,

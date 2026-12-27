@@ -5,10 +5,12 @@
     keyboards: readonly string[];
     onhelp: () => void;
     oncontrols: () => void;
-    onsizes: () => void;
+    ontry: () => void;
+    /** Another layout or size than at the start is shown now. */
+    isTried: boolean;
     onlicences: () => void;
   };
-  const { keyboards, onhelp, oncontrols, onsizes, onlicences }: Props = $props();
+  const { keyboards, onhelp, oncontrols, ontry, isTried, onlicences }: Props = $props();
 </script>
 
 <!-- What the deck itself does not have. -->
@@ -18,7 +20,7 @@
     >More controls</Button
   >
   {#if keyboards.length}<span>Plugged in: {keyboards.join(', ')}</span>{/if}
-  <Button size="small" onclick={onsizes}>Compare sizes</Button>
+  <Button size="small" isOn={isTried} onclick={ontry}>Try layouts and sizes</Button>
   <Button size="small" onclick={onlicences}>Licences</Button>
 </footer>
 

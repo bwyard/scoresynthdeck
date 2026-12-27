@@ -10,7 +10,7 @@ const plan = PLANS.find(({ id }) => id === CHOSEN);
 
 describe('the deck that is drawn', () => {
   it('is the chosen design, with every place, size and name', () => {
-    expect(plan && { ...plan.deck, soundHoles: plan.soundHoles }).toEqual(CHOSEN_DECK);
+    expect(CHOSEN_DECK).toMatchObject({ ...plan?.deck, soundHoles: plan?.soundHoles });
     expect([CHOSEN_DECK.width, CHOSEN_DECK.height]).toEqual([296.1, 188.3]);
   });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { DrawnDeck } from '../../device/chosen';
+  import type { DrawnDeck, Piece } from '../../device/chosen';
+  import type { Snippet } from 'svelte';
   import { PAINTED } from '../../device/paint';
   import { drawnFor, placer } from '../../placing';
   import type { Session } from '../../session.svelte';
@@ -22,8 +23,39 @@
   const WORDS = 2.3;
   const place = $derived(placer(scale));
   const drawn = $derived(drawnFor(deck.drawn, deck.picture.width * scale));
+  /** Some layouts have a few buttons beside the sliders and the piano. */
+  const underPads = $derived(Math.max(...deck.pads.map(({ y, height }) => y + height)));
+  const upper = $derived(deck.buttons.filter(({ y }) => y < underPads));
+  const lower = $derived(deck.buttons.filter(({ y }) => y >= underPads));
+  const pieces: Readonly<Record<Piece, Snippet>> = {
+    screen,
+    buttons,
+    arrows,
+    pads,
+    knobs,
+    sliders,
+    lower: lowerButtons,
+    keys,
+  };
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
 </script>
+
+{#snippet screen()}
+  <div class="glass" style={place(deck.glass)}></div>
+  <div
+    class="picture"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / drawn.width}"
+  >
+    <DeckScreen {session} {...drawn} knobCount={deck.knobs.length} knobsFrom={deck.knobsFrom} />
+  </div>
+{/snippet}
+{#snippet buttons()}<DeckButtons {session} buttons={upper} {place} />{/snippet}
+{#snippet arrows()}<DeckButtons {session} arrows={deck.arrows} {place} />{/snippet}
+{#snippet pads()}<DeckPads {session} pads={deck.pads} {place} />{/snippet}
+{#snippet knobs()}<DeckKnobs {session} knobs={deck.knobs} {place} />{/snippet}
+{#snippet sliders()}<DeckFaders {session} sliders={deck.sliders} {place} {scale} />{/snippet}
+{#snippet lowerButtons()}<DeckButtons {session} buttons={lower} {place} />{/snippet}
+{#snippet keys()}<DeckKeys {session} keys={deck.keys} {place} />{/snippet}
 
 <div
   class="case"
@@ -31,23 +63,13 @@
     deck.corner,
   )}; --words: {pixels(WORDS)}"
 >
-  <div class="glass" style={place(deck.glass)}></div>
-  <div
-    class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / drawn.width}"
-  >
-    <DeckScreen {session} {...drawn} knobCount={deck.knobs.length} />
-  </div>
   <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
     {#each deck.soundHoles as { x, y, across }, at (at)}
       <circle cx={x} cy={y} r={across / 2} />
     {/each}
   </svg>
-  <DeckButtons {session} buttons={deck.buttons} arrows={deck.arrows} {place} />
-  <DeckPads {session} pads={deck.pads} {place} />
-  <DeckKnobs {session} knobs={deck.knobs} {place} />
-  <DeckFaders {session} sliders={deck.sliders} {place} {scale} />
-  <DeckKeys {session} keys={deck.keys} {place} />
+  {#if deck.free}<div class="free" style={place(deck.free)}></div>{/if}
+  {#each deck.order as piece (piece)}{@render pieces[piece]()}{/each}
 </div>
 
 <style>
@@ -76,6 +98,11 @@
   .picture {
     overflow: hidden;
     color: #f1edf7;
+  }
+  .free {
+    border: 1px dashed var(--paint-words);
+    border-radius: 12%;
+    opacity: 0.5;
   }
   svg {
     position: absolute;

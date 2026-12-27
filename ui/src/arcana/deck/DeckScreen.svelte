@@ -43,8 +43,17 @@
     beat?: typeof DeckBeat;
     /** How many knobs are under it. */
     knobCount?: number;
+    /** How many places are free before the first of them. */
+    knobsFrom?: number;
   };
-  const { session, width, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
+  const {
+    session,
+    width,
+    height,
+    beat = DeckBeat,
+    knobCount = KNOBS.length,
+    knobsFrom = 0,
+  }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -100,7 +109,7 @@
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: dials[at],
+      dial: dials[at - knobsFrom],
     })),
   );
 </script>

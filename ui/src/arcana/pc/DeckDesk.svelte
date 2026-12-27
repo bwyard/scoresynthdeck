@@ -1,13 +1,23 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { CHOSEN_DECK } from '../../device/chosen';
+  import { COMPARED } from '../../device/chosen';
+  import { roomFor } from '../../device/decks';
   import { scaleFor } from '../../placing';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
+  import BankCard from '../../sigils/pc/BankCard.svelte';
+  import TryBar from '../../sigils/pc/TryBar.svelte';
   import DeckCase from './DeckCase.svelte';
 
-  type Props = { session: Session; footer: Snippet };
-  const { session, footer }: Props = $props();
+  type Props = {
+    session: Session;
+    footer: Snippet;
+    /** Set while somebody tries layouts and sizes. It is called when that is done. */
+    ontried?: (() => void) | undefined;
+  };
+  const { session, footer, ontried }: Props = $props();
+  const { trying, ruler } = $derived(session);
+  const { deck } = $derived(trying);
 
   /** Free room around the deck, in pixels. */
   const AROUND = 20;
@@ -17,12 +27,21 @@
   let width = $state(0);
   let height = $state(0);
   let bar = $state(0);
+  let isMeasuringAgain = $state(false);
+  const isMeasuring = $derived(
+    ontried && trying.isTrueSize && (isMeasuringAgain || ruler.scale === undefined),
+  );
   let table = $state<HTMLElement>();
 
   const room = $derived({ width: width - AROUND, height: height - bar - AROUND });
-  const scale = $derived(scaleFor(CHOSEN_DECK, room, LEAST));
+  /** While they are compared, all sizes are drawn at one scale. */
+  const fitting = $derived(scaleFor(ontried ? roomFor(COMPARED) : deck, room, LEAST));
+  const scale = $derived((trying.isTrueSize ? ruler.scale : undefined) ?? fitting);
   /** In a narrow window half of it is seen at a time. */
-  const isWider = $derived(width > 0 && CHOSEN_DECK.width * scale > width);
+  const isWider = $derived(width > 0 && deck.width * scale > width);
+  const sides = $derived(
+    deck.order[0] === 'screen' ? ['Screen', 'Pads and sliders'] : ['Pads and sliders', 'Screen'],
+  );
   const goTo = (left: number) => {
     table?.scrollTo({ left, behavior: 'smooth' });
   };
@@ -33,7 +52,16 @@
 <main>
   <h1 class="unseen">Synth Deck</h1>
   <div class="table" bind:this={table}>
-    <DeckCase {session} deck={CHOSEN_DECK} {scale} />
+    {#if isMeasuring}
+      <BankCard
+        {ruler}
+        ondone={() => {
+          isMeasuringAgain = false;
+        }}
+      />
+    {:else}
+      <DeckCase {session} {deck} {scale} />
+    {/if}
   </div>
   <div class="bar" bind:clientHeight={bar}>
     {#if isWider}
@@ -42,17 +70,27 @@
           size="small"
           onclick={() => {
             goTo(0);
-          }}>◀ Screen</Button
+          }}>◀ {sides[0]}</Button
         >
         <Button
           size="small"
           onclick={() => {
-            goTo(CHOSEN_DECK.width * scale);
-          }}>Pads and sliders ▶</Button
+            goTo(deck.width * scale);
+          }}>{sides[1]} ▶</Button
         >
       </div>
     {/if}
-    {@render footer()}
+    {#if ontried}
+      <TryBar
+        {trying}
+        onmeasure={() => {
+          isMeasuringAgain = true;
+        }}
+        ondone={ontried}
+      />
+    {:else}
+      {@render footer()}
+    {/if}
   </div>
 </main>
 
