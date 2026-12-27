@@ -183,10 +183,10 @@ export const NUTS: readonly (Item & Pick<Port, 'edge' | 'at'>)[] = PORTS.flatMap
 const INSIDE = 35;
 /** Behind the pads and their board. Its chip looks down, at the heat sink. */
 const PI = { x: 226, y: 5, z: 10, width: 56.5, height: 85.6, depth: 19 } as const;
-const SPEAKER = { y: 149, z: 0, width: 20, height: 30, depth: 5.2 } as const;
+const SPEAKER = { y: 147, z: 0, width: 20, height: 30, depth: 5.2 } as const;
 export const SPEAKERS: readonly Item[] = [
-  part('Left speaker', { x: 14, ...SPEAKER }, 'known'),
-  part('Right speaker', { x: deck.width - 14 - SPEAKER.width, ...SPEAKER }, 'known'),
+  part('Left speaker', { x: 4, ...SPEAKER }, 'known'),
+  part('Right speaker', { x: deck.width - 4 - SPEAKER.width, ...SPEAKER }, 'known'),
 ];
 export const MICROPHONE = part('Microphone', {
   x: 234,

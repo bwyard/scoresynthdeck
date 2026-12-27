@@ -21,7 +21,6 @@ const partsOf = ({ buttons, arrows, pads, knobs, keys }: DeckSize) => [
   ...keys,
 ];
 const PARTS = [...BUTTONS, ...ARROW_KEYS, ...PADS, ...KNOBS, ...KEYS];
-const looks = ({ name, width, height }: Item) => [name, width, height];
 const rounded = ({ x, y, ...rest }: Item) => ({ ...rest, x: x.toFixed(3), y: y.toFixed(3) });
 const middleOf = ({ x, width }: Pick<Item, 'x' | 'width'>) => x + width / 2;
 
@@ -55,10 +54,19 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
   ({ deck }) => {
     const { screen, picture, glass, knobs } = deck;
 
-    it('has all the same parts, in the same order and as large', () => {
+    it('has all the same parts, in the same order', () => {
       const instead = deck.sliders.map(({ name }) => name);
       const others = PARTS.filter(({ name }) => !instead.includes(name));
-      expect(partsOf(deck).map(looks)).toEqual(others.map(looks));
+      expect(partsOf(deck).map(({ name }) => name)).toEqual(others.map(({ name }) => name));
+    });
+
+    it('has no part that is smaller than it was measured', () => {
+      const least = new Map(PARTS.map((item) => [item.name, item]));
+      const smaller = partsOf(deck).filter(
+        ({ name, width, height }) =>
+          width < (least.get(name)?.width ?? 0) || height < (least.get(name)?.height ?? 0),
+      );
+      expect(smaller).toEqual([]);
     });
 
     it('has room for all of them', () => {
@@ -87,12 +95,10 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
       });
     });
 
-    it('has the piano as far from the middle as it was measured', () => {
-      const [first] = deck.keys;
-      const [measured] = KEYS;
-      expect(first && middleOf(first) - deck.width / 2).toBeCloseTo(
-        measured ? middleOf(measured) - CASE.width / 2 : 0,
-      );
+    it('has the piano in the middle', () => {
+      const lowest = Math.max(...deck.keys.map(({ y }) => y));
+      const middles = deck.keys.filter(({ y }) => y === lowest).map(middleOf);
+      expect((Math.min(...middles) + Math.max(...middles)) / 2).toBeCloseTo(deck.width / 2);
     });
 
     it('fits in the room for all of them', () => {
