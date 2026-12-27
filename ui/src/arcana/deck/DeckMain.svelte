@@ -13,7 +13,7 @@
 <div>
   <Screen {session} />
   <footer>
-    <p role="status">
+    <p role="status" class={{ state: session.stage.text }}>
       {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
       {session.message}
     </p>
@@ -49,5 +49,10 @@
   }
   p {
     margin: 0;
+  }
+  /* Three lines are no higher than a button then, so nothing moves. */
+  .state {
+    font-size: 0.85rem;
+    line-height: 1.15;
   }
 </style>

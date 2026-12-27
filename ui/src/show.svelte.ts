@@ -40,7 +40,7 @@ const NOTHING: Show = {
 /** What a song of the list does now, in a few words. */
 export const songNote = ({ at, next, isReady, isWaiting }: Show, song: ShowSong, place: number) => {
   if (song.isOut) return `is left out: ${song.wrong ?? ''}`;
-  if (place === at) return 'plays now';
+  if (place === at) return 'is open now';
   if (place !== next) return song.wrong ?? '';
   if (isWaiting) return 'begins at the next bar';
   return isReady ? 'is next, and ready' : 'is next, and is being read';
@@ -73,6 +73,12 @@ export const createShow = ({ deck, tape, say, take, wear, onend }: Around) => {
         byItself,
       );
     });
+  /** One after the other, so that two quick presses do not both begin with the same list. */
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = (act: () => Promise<unknown>) => {
+    last = last.then(act);
+    return last;
+  };
   const move = async (by: number) => {
     const song = show.songs[at];
     const to = at + by;
@@ -107,7 +113,7 @@ export const createShow = ({ deck, tape, say, take, wear, onend }: Around) => {
     /** How it is, for the list of settings. */
     get text() {
       if (show.at !== null)
-        return `Song ${String(show.at + 1)} of ${String(show.songs.length)} plays`;
+        return `Song ${String(show.at + 1)} of ${String(show.songs.length)}`;
       return show.songs.length > 0 ? countText(show.songs.length) : 'One after the other';
     },
     look: () =>
@@ -129,15 +135,18 @@ export const createShow = ({ deck, tape, say, take, wear, onend }: Around) => {
     toggleAdding: () => {
       isAdding = !isAdding;
     },
-    add: async (name: string) => {
-      await arrange([...show.songs, { name, wrong: null, isOut: false }]);
-      picked = show.songs.length - 1;
-      say(`${countText(show.songs.length)} in the show`);
-    },
-    earlier: () => move(-1),
-    later: () => move(1),
-    takeOut: () => arrange(show.songs.toSpliced(at, 1)),
-    toggleByItself: () => arrange(show.songs, !show.byItself),
+    add: (name: string) =>
+      inTurn(async () => {
+        const before = show.songs.length;
+        await arrange([...show.songs, { name, wrong: null, isOut: false }]);
+        if (show.songs.length === before) return;
+        picked = before;
+        say(`${countText(show.songs.length)} in the show`);
+      }),
+    earlier: () => inTurn(() => move(-1)),
+    later: () => inTurn(() => move(1)),
+    takeOut: () => inTurn(() => arrange(show.songs.toSpliced(at, 1))),
+    toggleByItself: () => inTurn(() => arrange(show.songs, !show.byItself)),
     /** From the chosen song on. */
     begin: () =>
       trying('No show', async () => {

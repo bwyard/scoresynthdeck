@@ -66,6 +66,35 @@ describe('the list of a show', () => {
     expect(deck.arrangeShow).toHaveBeenLastCalledWith([FIRST, THIRD], false);
   });
 
+  it('loses no press when they come quickly, and says when there is no room', async () => {
+    const { deck, user } = await openShow([]);
+    await user.click(tool('Add songs'));
+    const all = screen.getByRole('region', { name: 'All songs' });
+    within(all)
+      .getAllByRole('button')
+      .forEach((it) => {
+        it.click();
+      });
+    await vi.waitFor(() => {
+      expect(status()).toHaveTextContent('3 songs in the show');
+    });
+    deck.arrangeShow.mockRejectedValueOnce('a show has at most 100 songs');
+    await user.click(within(all).getByRole('button', { name: savedAt(FIRST) }));
+    expect(status()).toHaveTextContent('Not changed: a show has at most 100 songs');
+    await user.click(tool('That is all'));
+    const [earlier, later] = [tool('Earlier'), tool('Later')];
+    earlier.click();
+    earlier.click();
+    await vi.waitFor(() => {
+      expect(order()).toEqual([2, 0, 1]);
+    });
+    later.click();
+    later.click();
+    await vi.waitFor(() => {
+      expect(order()).toEqual([0, 1, 2]);
+    });
+  });
+
   it('says before the show which song can not be played', async () => {
     const { deck, user } = await openShow();
     const wrong = (await deck.show()).songs.map((one) =>
@@ -94,11 +123,11 @@ describe('a show', () => {
     await user.click(tool('Start with this song'));
     expect(deck.beginShow).toHaveBeenLastCalledWith(1);
     expect(status()).toHaveTextContent('Play begins it');
-    expect(song(SECOND)).toHaveTextContent('plays now');
+    expect(song(SECOND)).toHaveTextContent('is open now');
     expect(song(THIRD)).toHaveTextContent('is next, and ready');
     expect(deck.run).not.toHaveBeenCalled();
     await user.click(button('All settings'));
-    expect(button('Songs for a show')).toHaveTextContent('Song 2 of 3 plays');
+    expect(button('Songs for a show')).toHaveTextContent('Song 2 of 3');
     expect(button('Playing live')).toHaveTextContent('Live');
     await user.click(button('Main'));
     expect(status()).toHaveTextContent('Live.');
@@ -123,7 +152,7 @@ describe('a show', () => {
     await vi.waitFor(() => {
       expect(status()).toHaveTextContent(`The song of ${savedAt(SECOND)} plays`);
     });
-    expect(song(SECOND)).toHaveTextContent('plays now');
+    expect(song(SECOND)).toHaveTextContent('is open now');
     // It plays already, so Play is Stop now.
     expect(deck.run).toHaveBeenCalledTimes(1);
     await user.click(button(/^Stop Space/));
