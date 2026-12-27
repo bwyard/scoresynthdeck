@@ -5,6 +5,7 @@ use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
 };
 use crate::notes::NoteChange;
+use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::span::SpanChange;
 use crate::synth::{PARTS, Part, first_parts};
@@ -174,6 +175,9 @@ pub struct Song {
     /// How the whole song goes. Empty while it is only one loop.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Place>,
+    /// Every sample that is played in it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<Sample>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -295,6 +299,7 @@ impl Default for Song {
             before: Vec::new(),
             after: Vec::new(),
             order: Vec::new(),
+            samples: Vec::new(),
         }
     }
 }
@@ -421,6 +426,7 @@ impl Song {
                     effects: self.effects,
                     easy: self.easy,
                     mix: self.mix,
+                    samples: self.samples,
                     ..Self::default()
                 };
             }

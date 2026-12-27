@@ -3,6 +3,7 @@
 
 use crate::alike::{Kind, kinds};
 use crate::mix::Level;
+use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Layer, Song};
 use std::collections::BTreeSet;
@@ -27,7 +28,11 @@ fn is_heard(Level { muted, volume }: Level) -> bool {
 
 /// The names of its sounds. The second layer with the same ones says so.
 fn named((sounds, before): &Kind) -> String {
-    let names: Vec<_> = sounds.iter().copied().take(MOST_SOUNDS).collect();
+    let names: Vec<_> = sounds
+        .iter()
+        .take(MOST_SOUNDS)
+        .map(String::as_str)
+        .collect();
     let more = if sounds.len() > MOST_SOUNDS {
         " and more"
     } else {
@@ -55,8 +60,8 @@ fn covering(layer: Layer) -> Option<Layer> {
     })
 }
 
-fn only_layer(section: Section, wanted: &Kind) -> Section {
-    let known = kinds(&section.layers);
+fn only_layer(section: Section, wanted: &Kind, samples: &[Sample]) -> Section {
+    let known = kinds(&section.layers, samples);
     let layers = section.layers.into_iter().zip(known);
     Section {
         beat: Level {
@@ -92,14 +97,15 @@ impl Song {
     /// Every layer by itself, in the order they are first heard, and then the beat. What is empty has none.
     pub fn stems(&self) -> Vec<Stem> {
         let sections = self.sections_as_played();
+        let samples = &self.samples;
         let mut seen = BTreeSet::new();
         let layers = sections
             .iter()
-            .flat_map(|section| kinds(&section.layers))
+            .flat_map(|section| kinds(&section.layers, samples))
             .flatten();
         let wanted: Vec<Kind> = layers.filter(|kind| seen.insert(kind.clone())).collect();
         let level_of = |section: &Section, wanted: &Kind| {
-            let at = kinds(&section.layers)
+            let at = kinds(&section.layers, samples)
                 .iter()
                 .position(|kind| kind.as_ref() == Some(wanted))?;
             section.layers.get(at).map(Layer::level)
@@ -113,7 +119,7 @@ impl Song {
                 is_off: !levels.any(is_heard),
                 song: self
                     .clone()
-                    .with_all_sections(|section| only_layer(section, wanted)),
+                    .with_all_sections(|section| only_layer(section, wanted, samples)),
             }
         });
         let with_beat: Vec<_> = sections

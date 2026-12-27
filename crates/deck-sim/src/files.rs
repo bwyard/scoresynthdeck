@@ -623,6 +623,8 @@ mod tests {
             volume: 0.6,
             shape: Shape::default(),
             movement: Movement::default(),
+            sample: None,
+            stops: 0,
         };
         let note = Note {
             at: 480,

@@ -6,6 +6,8 @@
 use crate::dials::Dial;
 use crate::fm::Rings;
 use crate::plaits::{Plaits, PlaitsBody, RAIN};
+use crate::sample::{Play, Sample};
+use crate::sampler::{self, SamplerBody};
 use crate::score::{Instruments, Played, Recipe, ScoreNote};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, KNOBS, Part};
@@ -15,6 +17,8 @@ use crate::synth::{BLOCK, KNOBS, Part};
 pub(crate) enum Engine {
     Plaits(Plaits),
     Score(&'static Recipe),
+    /// A recording, or a piece of one. Which one is in the part.
+    Sample,
 }
 
 /// The keys between which `lift` goes up, half an octave apart.
@@ -26,6 +30,7 @@ impl Engine {
         match self {
             Self::Plaits(engine) => engine.level(),
             Self::Score(recipe) => recipe.level,
+            Self::Sample => sampler::LEVEL,
         }
     }
 
@@ -33,7 +38,7 @@ impl Engine {
     pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
         match self {
             Self::Plaits(engine) => engine.lift(knobs),
-            Self::Score(_) => [0.0; LIFTED.len()],
+            Self::Score(_) | Self::Sample => [0.0; LIFTED.len()],
         }
     }
 
@@ -42,6 +47,7 @@ impl Engine {
         match self {
             Self::Plaits(engine) => engine.dials.get(knob).copied(),
             Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
+            Self::Sample => sampler::dial(knob),
         }
     }
 
@@ -49,7 +55,7 @@ impl Engine {
     pub fn moving_range(self, knob: usize, value: f32) -> (f32, f32) {
         match self {
             Self::Plaits(engine) => engine.moving_range(knob, value),
-            Self::Score(_) => (0.0, 1.0),
+            Self::Score(_) | Self::Sample => (0.0, 1.0),
         }
     }
 
@@ -62,7 +68,10 @@ impl Engine {
     pub fn ring_seconds(self, sound: &Sound, part: &Part, note: u8, rings: &Rings) -> Option<f32> {
         match self {
             Self::Plaits(engine) => engine.ring_seconds(part, note, rings),
-            Self::Score(_) => Some(sound.fade_seconds(part.knobs)),
+            Self::Sample if part.sample.is_some_and(|cut| cut.play == Play::Once) => {
+                Some(f32::INFINITY)
+            }
+            Self::Score(_) | Self::Sample => Some(sound.fade_seconds(part.knobs)),
         }
     }
 }
@@ -91,6 +100,7 @@ pub(crate) struct Ask {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Tools<'a> {
     pub instruments: &'a Instruments,
+    pub samples: &'a [Sample],
     pub sample_rate: f32,
     pub block_seconds: f32,
 }
@@ -100,6 +110,7 @@ pub(crate) struct Tools<'a> {
 pub(crate) struct Bodies {
     plaits: PlaitsBody,
     score: ScoreNote,
+    sampler: SamplerBody,
 }
 
 impl Bodies {
@@ -107,6 +118,7 @@ impl Bodies {
         Self {
             plaits: PlaitsBody::new(rate),
             score: ScoreNote::default(),
+            sampler: SamplerBody::default(),
         }
     }
 
@@ -115,15 +127,28 @@ impl Bodies {
         self.plaits.is_triggered()
     }
 
+    /// Whether it has nothing more to play. Only a sample knows that, and it can be quiet before.
+    pub fn is_over(&self, engine: Engine) -> Option<bool> {
+        matches!(engine, Engine::Sample).then(|| !self.sampler.is_playing())
+    }
+
     /// The bare tone, and whether it takes the place of another in a way that would click.
     pub fn block(&mut self, ask: &Ask, tools: Tools) -> ([f32; BLOCK], bool) {
         match ask.sound.engine {
             Engine::Plaits(engine) => {
-                let replaces = self.score.is_playing();
+                let replaces = self.score.is_playing() || self.sampler.is_playing();
                 self.score.stop();
+                self.sampler.stop();
                 (self.plaits.block(engine, ask), replaces)
             }
-            Engine::Score(recipe) => self.by_score(recipe, ask, tools),
+            Engine::Score(recipe) => {
+                self.sampler.stop();
+                self.by_score(recipe, ask, tools)
+            }
+            Engine::Sample => {
+                self.score.stop();
+                self.sampler.block(ask, &tools)
+            }
         }
     }
 

@@ -86,8 +86,10 @@ pub(crate) struct Player {
 
 impl Player {
     pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
+        let mut synth = Synth::new(sample_rate, song.first());
+        synth.follow(&song);
         Self {
-            synth: Synth::new(sample_rate, song.first()),
+            synth,
             theremin: Theremin::new(sample_rate),
             line: Route::default(),
             line_gain: Gain::default(),
@@ -132,6 +134,7 @@ impl Player {
         let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
         let song = &self.song;
+        self.synth.follow(song);
         self.synth.send(|press| {
             let (section, layer) = press.from?;
             let new = song.round(section)?;

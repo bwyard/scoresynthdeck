@@ -1,16 +1,19 @@
 use crate::easy::NOTES;
-use crate::family::{Ask, Bodies, Tools};
+use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
 use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, add};
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
+use crate::sample::{Cut, Play, SAMPLE, Sample};
+use crate::sampler;
 use crate::score::Instruments;
-use crate::shape::{Shape, ShapeDial, Shaper, glide};
-use crate::song::Note;
-use crate::sounds::{SOUNDS, Sound};
+use crate::shape::{Shape, ShapeDial, Shaper, glide, left};
+use crate::song::{Note, Song};
+use crate::sounds::{SOUNDS, Sound, sound_at};
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::sync::Arc;
 
 /// Frames worked out at a time. A note can start at any block, so this is also how exact its timing is.
 pub const BLOCK: usize = 12;
@@ -36,6 +39,10 @@ const QUIET_SECONDS: f32 = 0.05;
 const DRY_SECONDS: f32 = 2.0;
 /// A held note can start slowly, so it is given this long to be heard.
 const SLOW_START_SECONDS: f32 = 1.0;
+/// How quickly a pad is gone that another one stops.
+const STOP_SECONDS: f32 = 0.005;
+/// The same for a sample that would go on when everything has to end.
+const END_SECONDS: f32 = 1.0;
 /// Beats in a second when there is no song: 120 in a minute.
 const STANDING_BEATS: f64 = 2.0;
 
@@ -55,6 +62,20 @@ pub struct Part {
     /// How it moves by itself. Songs from before there was movement have none.
     #[serde(default)]
     pub movement: Movement,
+    /// The sample it plays, when its sound is `SAMPLE`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "types", ts(optional))]
+    pub sample: Option<Cut>,
+    /// The pads that end when this one is hit. The first one is the lowest bit.
+    #[serde(default, skip_serializing_if = "is_nothing")]
+    #[cfg_attr(feature = "types", ts(optional, as = "Option<u16>"))]
+    pub stops: u16,
+}
+
+// Serde gives it by reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_nothing(stops: &u16) -> bool {
+    *stops == 0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -81,6 +102,11 @@ pub enum Event {
         #[cfg_attr(feature = "types", ts(type = "number[]"))]
         knobs: [f32; KNOBS],
         shape: Shape,
+    },
+    /// Everything about a part at once.
+    Part {
+        part: u8,
+        to: Part,
     },
     Knob {
         part: u8,
@@ -124,7 +150,9 @@ pub enum Event {
 impl Part {
     /// Whether a part from a file can be played.
     pub(crate) fn is_sound(&self) -> bool {
-        usize::from(self.sound) < SOUNDS.len()
+        sound_at(self.sound).is_some()
+            && (self.sound == SAMPLE) == self.sample.is_some()
+            && self.sample.is_none_or(|cut| cut.is_sound())
             && self.note < NOTES
             && self
                 .knobs
@@ -135,6 +163,21 @@ impl Part {
                 .chain(self.movement.values())
                 .all(|x| (0.0..=1.0).contains(&x))
     }
+
+    /// Whether it goes on by itself after its key, until that is hit again.
+    pub(crate) fn toggles(&self) -> bool {
+        self.sample.is_some_and(|cut| cut.play == Play::Toggle)
+    }
+
+    fn stops(&self, part: u8) -> bool {
+        let pad = u32::from(part).checked_sub(1);
+        pad.is_some_and(|pad| self.stops.checked_shr(pad).unwrap_or(0) & 1 == 1)
+    }
+
+    fn is_same_sample(&self, other: &Self) -> bool {
+        let piece = |part: &Self| part.sample.map(|cut| (cut.id, cut.piece));
+        piece(self) == piece(other)
+    }
 }
 
 impl Event {
@@ -144,6 +187,7 @@ impl Event {
             self,
             Self::Sound { .. }
                 | Self::Ready { .. }
+                | Self::Part { .. }
                 | Self::Knob { .. }
                 | Self::Volume { .. }
                 | Self::Tune { .. }
@@ -164,6 +208,8 @@ pub fn first_parts() -> [Part; PARTS] {
         volume: FIRST_VOLUME,
         shape: Shape::default(),
         movement: Movement::default(),
+        sample: None,
+        stops: 0,
     };
     [
         part(1, 60, None),
@@ -199,6 +245,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.knobs = picked.knobs;
                 part.shape = Shape::default();
                 part.movement = Movement::default();
+                part.sample = None;
             }
         }
         Event::Ready {
@@ -215,6 +262,14 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.knobs = knobs.map(|x| x.clamp(0.0, 1.0));
                 part.shape = shape;
                 part.movement = Movement::default();
+                part.sample = None;
+            }
+        }
+        Event::Part { part, to } => {
+            if let Some(part) = parts.get_mut(usize::from(part))
+                && to.is_sound()
+            {
+                *part = to;
             }
         }
         Event::Knob { part, knob, value } => {
@@ -293,6 +348,7 @@ struct Pace {
 struct Stage<'a> {
     rings: &'a Rings,
     instruments: &'a Instruments,
+    samples: &'a [Sample],
     clock: Clock,
     pace: Pace,
 }
@@ -301,6 +357,7 @@ impl<'a> Stage<'a> {
     fn tools(self) -> Tools<'a> {
         Tools {
             instruments: self.instruments,
+            samples: self.samples,
             sample_rate: self.pace.sample_rate,
             block_seconds: self.pace.block_seconds,
         }
@@ -328,6 +385,9 @@ struct Slot {
     /// The last sample, unless the voice was free, and what is left of the step from there to a sound that took over.
     last: Option<f32>,
     step: f32,
+    /// How long it takes to end, when something else makes it, and what is left of it.
+    leaving: Option<f32>,
+    leaves: f32,
 }
 
 impl Slot {
@@ -348,7 +408,15 @@ impl Slot {
             mover: Mover::default(),
             last: None,
             step: 0.0,
+            leaving: None,
+            leaves: 1.0,
         }
+    }
+
+    /// Ends it in this time, whatever its key does.
+    fn leave(&mut self, seconds: f32) {
+        self.held = false;
+        self.leaving = Some(self.leaving.map_or(seconds, |now| now.min(seconds)));
     }
 
     fn plays(&self, part: u8, note: u8) -> bool {
@@ -375,6 +443,8 @@ impl Slot {
         self.age = 0;
         self.quiet = 0;
         self.volume = None;
+        self.leaving = None;
+        self.leaves = 1.0;
     }
 
     /// The next block, as this part sounds now.
@@ -410,6 +480,15 @@ impl Slot {
             .zip(filtered)
             .zip(gains.zip(moving))
             .for_each(|((out, x), (gain, moving))| *out = x * gain * volume * moving);
+        if let Some(seconds) = self.leaving {
+            let before = self.leaves;
+            self.leaves *= left(pace.block_seconds, seconds);
+            let left = glide(before, self.leaves);
+            out.iter_mut()
+                .zip(left)
+                .for_each(|(out, left)| *out *= left);
+            self.sounding &= self.leaves > SILENT;
+        }
         self.joined(out, replaces, pace.sample_rate)
     }
 
@@ -475,7 +554,10 @@ impl Slot {
             .fold(0.0_f32, |top, x| top.max(x.abs()));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
-        let goes_on = if self.held && moves {
+        let goes_on = if let Some(is_over) = self.bodies.is_over(sound.engine) {
+            // What the filters hold of it rings out, or its end would be a step.
+            !is_over || self.quiet == 0
+        } else if self.held && moves {
             true
         } else if sound.engine.pauses() {
             self.held || self.quiet < pace.dry
@@ -494,6 +576,8 @@ pub struct Synth {
     mix: Mix,
     notes: u64,
     rings: Rings,
+    /// The song that the samples are in. Whoever sent it keeps it too, so it is never freed here.
+    song: Option<Arc<Song>>,
     instruments: &'static Instruments,
     pace: Pace,
 }
@@ -511,12 +595,14 @@ impl Synth {
     pub fn new(sample_rate: u32, parts: [Part; PARTS]) -> Self {
         let rate = sample_rate as f32;
         let blocks = |seconds: f32| (seconds * rate / BLOCK as f32) as u32;
+        sampler::ready();
         Self {
             slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
             mix: Mix::default(),
             notes: 0,
             rings: Rings::new(),
+            song: None,
             instruments: Instruments::ready(),
             pace: Pace {
                 sample_rate: rate,
@@ -535,9 +621,20 @@ impl Synth {
 
     /// Whether a part has the same sound now, by the name that somebody sees.
     pub(crate) fn has_sound_of(&self, part: u8, other: &Part) -> bool {
-        self.parts
-            .get(usize::from(part))
-            .is_some_and(|now| now.sound == other.sound && name_of(now) == name_of(other))
+        self.parts.get(usize::from(part)).is_some_and(|now| {
+            now.sound == other.sound && now.is_same_sample(other) && name_of(now) == name_of(other)
+        })
+    }
+
+    /// Plays the samples of this song from now on.
+    pub(crate) fn follow(&mut self, song: &Arc<Song>) {
+        self.song = Some(Arc::clone(song));
+    }
+
+    /// Whether a key or pad of this part has to be hit again to end.
+    pub(crate) fn toggles(&self, part: u8) -> bool {
+        let part = self.parts.get(usize::from(part));
+        part.is_some_and(Part::toggles)
     }
 
     pub fn set_parts(&mut self, parts: [Part; PARTS]) {
@@ -582,11 +679,18 @@ impl Synth {
             Event::NoteOn { part, note, .. } | Event::NoteOff { part, note } => {
                 self.release(|slot| slot.plays(part, note));
             }
-            Event::AllOff => self.release(|_| true),
+            Event::AllOff => {
+                self.release(|_| true);
+                // A recording of minutes would go on after everything else.
+                self.leave(END_SECONDS, |slot| {
+                    slot.bodies.is_over(Engine::Sample) == Some(false)
+                });
+            }
             // Whoever holds the pad lets go of its new note, so the old one ends here.
             Event::Tune { part, .. } => self.release(|slot| slot.press.part == part),
             Event::Sound { .. }
             | Event::Ready { .. }
+            | Event::Part { .. }
             | Event::Knob { .. }
             | Event::Volume { .. }
             | Event::Shape { .. }
@@ -618,9 +722,24 @@ impl Synth {
         }
     }
 
+    fn leave(&mut self, seconds: f32, matches: impl Fn(&Slot) -> bool) {
+        let slots = self.slots.iter_mut();
+        slots
+            .filter(|slot| slot.sounding && matches(slot))
+            .for_each(|slot| slot.leave(seconds));
+    }
+
+    fn part_of(&self, press: &Press) -> Option<Part> {
+        let now = || self.parts.get(usize::from(press.part)).copied();
+        press.own.or_else(now)
+    }
+
     /// Takes a free voice, else the oldest one nobody holds, else the oldest.
     pub(crate) fn start(&mut self, press: Press) {
         self.notes += 1;
+        if let Some(part) = self.part_of(&press).filter(|part| part.stops != 0) {
+            self.leave(STOP_SECONDS, |slot| part.stops(slot.press.part));
+        }
         if let Some(slot) = self
             .slots
             .iter_mut()
@@ -653,6 +772,7 @@ impl Synth {
         let stage = Stage {
             rings: &self.rings,
             instruments: self.instruments,
+            samples: self.song.as_ref().map_or(&[], |song| &song.samples),
             clock,
             pace: self.pace,
         };
@@ -661,8 +781,7 @@ impl Synth {
                 .press
                 .own
                 .or_else(|| self.parts.get(usize::from(slot.press.part)).copied());
-            let Some((part, sound)) =
-                part.and_then(|part| Some((part, SOUNDS.get(usize::from(part.sound))?)))
+            let Some((part, sound)) = part.and_then(|part| Some((part, sound_at(part.sound)?)))
             else {
                 continue;
             };
@@ -676,7 +795,6 @@ impl Synth {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::family::Engine;
     use crate::plaits::{GAME_CHIP, patch};
     use mi_plaits_dsp::voice::{Modulations, Voice};
 

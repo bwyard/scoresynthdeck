@@ -9,7 +9,7 @@ use crate::files;
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::recorder::Recorder;
-use crate::shown::{Everything, ShownSong, groups, sounds};
+use crate::shown::{Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
 use tauri::State;
 
@@ -23,6 +23,7 @@ fn in_words(problem: impl ToString) -> String {
 pub fn everything(app: State<App>) -> Everything {
     app.look(|recorder| Everything {
         sounds: sounds(),
+        sampler: sampler(),
         groups: groups(),
         parts: *recorder.parts(),
         song: recorder.into(),

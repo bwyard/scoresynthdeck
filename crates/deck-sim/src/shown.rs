@@ -3,7 +3,8 @@
 use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
-    Place, Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
+    Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound, named_in,
+    sound_at,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -75,6 +76,8 @@ pub struct ShownGroup {
 #[ts(export)]
 pub struct Everything {
     pub sounds: Vec<ShownSound>,
+    /// What the knobs do for a sample. It is not one of the sounds, because there are none until somebody opens one.
+    pub sampler: Option<ShownSound>,
     pub groups: Vec<ShownGroup>,
     #[ts(as = "Vec<Part>")]
     pub parts: [Part; PARTS],
@@ -107,6 +110,7 @@ pub struct ShownSong {
     easy: Easy,
     mix: Mix,
     can_undo: bool,
+    samples: Vec<ShownSample>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -120,17 +124,17 @@ struct ShownNote {
     note: u8,
     loudness: f32,
     /// The name of its sound.
-    sound: &'static str,
+    sound: String,
 }
 
-impl From<&Note> for ShownNote {
-    fn from(note: &Note) -> Self {
+impl ShownNote {
+    fn new(note: &Note, samples: &[Sample]) -> Self {
         Self {
             at: note.at,
             length: note.length,
             note: note.note,
             loudness: note.velocity,
-            sound: name_of(&note.voice),
+            sound: named_in(samples, &note.voice),
         }
     }
 }
@@ -143,7 +147,7 @@ struct ShownLayer {
     volume: f32,
 
     /// The names of the sounds in it.
-    sounds: BTreeSet<&'static str>,
+    sounds: BTreeSet<String>,
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
@@ -187,13 +191,38 @@ fn shown_sections(song: &Song) -> Vec<ShownSection> {
         .collect()
 }
 
-impl From<&Layer> for ShownLayer {
-    fn from(layer: &Layer) -> Self {
+/// A sample of the song. Without its file it is missing, and silent.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Sample")]
+#[serde(rename_all = "camelCase")]
+struct ShownSample {
+    #[ts(type = "number")]
+    id: u64,
+    name: String,
+    seconds: f32,
+    is_missing: bool,
+}
+
+impl From<&Sample> for ShownSample {
+    fn from(sample: &Sample) -> Self {
+        Self {
+            id: sample.id,
+            name: sample.name.clone(),
+            seconds: sample.wave.seconds(),
+            is_missing: sample.is_missing(),
+        }
+    }
+}
+
+impl ShownLayer {
+    fn new(layer: &Layer, samples: &[Sample]) -> Self {
         Self {
             muted: layer.muted,
             volume: layer.volume,
-            sounds: layer.sounds(),
-            notes: layer.notes.iter().map(ShownNote::from).collect(),
+            sounds: layer.sounds(samples),
+            notes: (layer.notes.iter())
+                .map(|note| ShownNote::new(note, samples))
+                .collect(),
             lines: layer.lines.clone(),
             output: layer.output,
         }
@@ -207,7 +236,9 @@ impl From<&Recorder> for ShownSong {
             tempo: song.tempo,
             bars: song.bars,
             steps: song.steps.clone(),
-            layers: song.layers.iter().map(ShownLayer::from).collect(),
+            layers: (song.layers.iter())
+                .map(|layer| ShownLayer::new(layer, &song.samples))
+                .collect(),
             beat: song.beat,
             sections: shown_sections(song),
             open: song.open(),
@@ -216,6 +247,7 @@ impl From<&Recorder> for ShownSong {
             easy: song.easy,
             mix: song.mix,
             can_undo: recorder.can_undo(),
+            samples: song.samples.iter().map(ShownSample::from).collect(),
         }
     }
 }
@@ -236,15 +268,23 @@ pub fn groups() -> Vec<ShownGroup> {
         .collect()
 }
 
-pub fn sounds() -> Vec<ShownSound> {
-    SOUNDS
-        .iter()
-        .map(|sound| ShownSound {
+impl From<&Sound> for ShownSound {
+    fn from(sound: &Sound) -> Self {
+        Self {
             name: sound.name,
             about: sound.about,
             dials: sound.dials().map(ShownDial::from).collect(),
-        })
-        .collect()
+        }
+    }
+}
+
+pub fn sounds() -> Vec<ShownSound> {
+    SOUNDS.iter().map(ShownSound::from).collect()
+}
+
+/// The sound of every sample.
+pub fn sampler() -> Option<ShownSound> {
+    sound_at(SAMPLE).map(ShownSound::from)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

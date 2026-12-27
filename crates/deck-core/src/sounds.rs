@@ -1,6 +1,8 @@
 use crate::dials::{Dial, List, between, picks};
 use crate::family::{Engine, LIFTED};
 use crate::plaits::{GAME_CHIP, Plaits};
+use crate::sample::SAMPLE;
+use crate::sampler::SAMPLER;
 use crate::score::fade_seconds;
 use crate::score_sounds::BY_SCORE;
 use crate::synth::KNOBS;
@@ -124,6 +126,14 @@ pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len()] = {
     score.copy_from_slice(&BY_SCORE);
     all
 };
+
+/// The sound with this number, also when it plays samples.
+pub fn sound_at(number: u8) -> Option<&'static Sound> {
+    if number == SAMPLE {
+        return Some(&SAMPLER);
+    }
+    SOUNDS.get(usize::from(number))
+}
 
 const BY_PLAITS: [Sound; 24] = [
     fading(

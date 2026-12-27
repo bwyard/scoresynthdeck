@@ -1,6 +1,6 @@
 use crate::fm::STRETCH;
 use crate::shape::Shape;
-use crate::sounds::SOUNDS;
+use crate::sounds::{SOUNDS, sound_at};
 use crate::synth::{KNOBS, Part};
 
 /// A sound that is ready to play: one of the synths, with its knobs and its shape set.
@@ -322,7 +322,7 @@ pub const GROUPS: [Group; 10] = [
 
 /// What a part is called: the ready-made sound it plays, or else its synth.
 pub fn name_of(part: &Part) -> &'static str {
-    let synth = SOUNDS.get(usize::from(part.sound));
+    let synth = sound_at(part.sound);
     // A knob that does nothing does not change the name either.
     let dials = synth.map_or(0, |sound| sound.dials().count());
     let is_it = |preset: &&Preset| {
