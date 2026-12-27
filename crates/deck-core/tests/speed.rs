@@ -1,9 +1,17 @@
 //! Whether the sound still has time enough. How fast a computer is does not count: everything is compared with a
 //! sum that takes as long as it takes there, and the best of a few turns counts, so other work does not matter.
 //!
+//! It only says something about the normal build (`cargo test --release`), because the limits are from there. In
+//! a debug build it is left out, and with other release settings it fails and says why.
+//!
 //! The real deck is slower than a PC. `cargo run --release --example speed` measures it there.
 
-use deck_core::{Alone, Change, Deck, Event, KEYS, Layer, Note, Order, STEP, Song};
+#![allow(
+    clippy::disallowed_macros,
+    reason = "a test may write. Only the sound thread may not"
+)]
+
+use deck_core::{Alone, Change, Deck, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts};
 use std::collections::VecDeque;
 use std::hint::black_box;
 use std::sync::Arc;
@@ -76,6 +84,7 @@ fn busy() -> Arc<Song> {
 
 fn with_notes(count: i64) -> Arc<Song> {
     let song = Song::default();
+    let voice = first_parts()[0];
     let note = |at: i64| Note {
         // Far behind the loop, so that they cost time and are never played.
         at: STEP * 16 * 100 + at,
@@ -83,7 +92,7 @@ fn with_notes(count: i64) -> Arc<Song> {
         part: 0,
         note: 60,
         velocity: 0.5,
-        voice: song.parts[0],
+        voice,
     };
     let layer = Layer {
         notes: (0..count).map(note).collect(),
@@ -95,9 +104,21 @@ fn with_notes(count: i64) -> Arc<Song> {
     })
 }
 
+/// Settings that make a release build quicker to build and its sound slower.
+const OTHER_SETTINGS: [Option<&str>; 3] = [
+    option_env!("CARGO_PROFILE_RELEASE_LTO"),
+    option_env!("CARGO_PROFILE_RELEASE_CODEGEN_UNITS"),
+    option_env!("CARGO_PROFILE_RELEASE_OPT_LEVEL"),
+];
+
 /// One test, because two at once would slow each other down.
 #[test]
+#[cfg_attr(debug_assertions, ignore = "it needs the normal build: --release")]
 fn the_sound_is_not_slower_than_it_was() {
+    assert!(
+        OTHER_SETTINGS.iter().all(Option::is_none),
+        "not measured: it needs the normal build, without CARGO_PROFILE_RELEASE settings"
+    );
     // About twice what the slowest turn took on Windows and Linux, also while the computer was busy.
     let all = [
         ("the heaviest song", busy(), 12, 90.0),

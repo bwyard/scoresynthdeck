@@ -12,6 +12,11 @@
     clippy::indexing_slicing,
     clippy::cast_precision_loss
 )]
+#![allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "a test may write and use files. Only the sound thread may not"
+)]
 
 use deck_core::{
     Alone, Arrange, BEAT, Change, Deck, EffectDial, Layer, Movement, Note, Order, Output, Point,
@@ -140,7 +145,7 @@ fn song() -> Song {
             .map(|at| (f32::from(at) * 0.17).sin() * 0.3)
             .collect(),
     };
-    let sung = Layer {
+    let from_microphone = Layer {
         take: Some(take),
         ..Layer::default()
     };
@@ -150,7 +155,10 @@ fn song() -> Song {
         volume: 0.6,
     };
     let song = Song {
-        layers: vec![layer(&song, 0, &[(0, 3, 48), (4, 3, 55), (8, 6, 52)]), sung],
+        layers: vec![
+            layer(&song, 0, &[(0, 3, 48), (4, 3, 55), (8, 6, 52)]),
+            from_microphone,
+        ],
         bars: 1,
         ..song
     };
@@ -192,8 +200,8 @@ fn file(name: &str) -> PathBuf {
 
 /// What is kept of it: left and right of one frame in every line.
 fn kept(sound: &[f32]) -> Vec<[f32; SIDES]> {
-    let frames = sound.chunks_exact(SIDES).step_by(EVERY);
-    frames.map(|frame| [frame[0], frame[1]]).collect()
+    let (frames, _) = sound.as_chunks();
+    frames.iter().step_by(EVERY).copied().collect()
 }
 
 fn written(kept: &[[f32; SIDES]]) -> String {
