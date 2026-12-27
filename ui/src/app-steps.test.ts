@@ -24,7 +24,7 @@ const openSteps = async (layers: Layer[] = [TUNE]) => {
   return {
     ...all,
     press: (arrow: Arrow) => {
-      all.deck.tell('control', { kind: 'press', button: arrow });
+      all.deck.tapButton(arrow);
     },
   };
 };

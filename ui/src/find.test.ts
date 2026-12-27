@@ -399,7 +399,7 @@ describe('the page to find a sound', () => {
     const { deck } = await open();
     const ok = async (name: string) => {
       shown().getByRole('button', { name }).focus();
-      deck.tell('control', { kind: 'press', button: 'ok' });
+      deck.tapButton('ok');
       await Promise.resolve();
     };
     await ok('Find a sound');

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOLD_MS } from './holding';
 import { PIANO } from './parts';
 import { createSession } from './session.svelte';
 import { createStore } from './test/app';
@@ -62,13 +63,56 @@ describe('following the deck', () => {
   it('sends the arrows to a screen until that is gone, and they are no buttons', async () => {
     const { session, press, deck } = await begin();
     const steer = vi.fn();
-    const leave = session.steerWith(steer);
+    const leave = session.steerWith({ step: steer, jump: vi.fn() });
     press('left');
     press('play');
     leave();
     press('right');
     expect(steer.mock.calls).toEqual([['left']]);
     expect(deck.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an arrow of the deck that is held', () => {
+  const steered = async () => {
+    const begun = await begin();
+    const step = vi.fn();
+    const jump = vi.fn(() => 'Bottom bar');
+    begun.session.steerWith({ step, jump });
+    const letGo = (button: string) => {
+      begun.deck.tell('control', { kind: 'release', button });
+    };
+    return { ...begun, step, jump, letGo };
+  };
+
+  it('jumps once and says where to, and is no step when it is let go', async () => {
+    const { session, press, letGo, step, jump } = await steered();
+    press('ok');
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4);
+    letGo('ok');
+    expect(jump.mock.calls).toEqual([['ok']]);
+    expect(step).not.toHaveBeenCalled();
+    expect(session.message).toBe('Bottom bar');
+  });
+
+  it('is one step when it is only tapped', async () => {
+    const { press, letGo, step, jump } = await steered();
+    press('down');
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1);
+    letGo('down');
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4);
+    expect(step.mock.calls).toEqual([['down']]);
+    expect(jump).not.toHaveBeenCalled();
+  });
+
+  it('only waits for up, down and OK', async () => {
+    const { press, letGo, step, jump } = await steered();
+    press('left');
+    expect(step.mock.calls).toEqual([['left']]);
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4);
+    letGo('left');
+    expect(step).toHaveBeenCalledOnce();
+    expect(jump).not.toHaveBeenCalled();
   });
 });
 

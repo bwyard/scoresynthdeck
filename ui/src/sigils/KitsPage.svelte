@@ -43,7 +43,7 @@
   </Where>
   {#if taken !== undefined}
     {const name = $derived(taken)}
-    <div class="ask">
+    <div class="ask" role="group" aria-label="Replace it?">
       <p>There is a kit called {name} already.</p>
       <Button onclick={() => keep(name, true)}>Replace it</Button>
       <Button
@@ -77,7 +77,7 @@
           {/each}
         </Scroll>
       </div>
-      <div class="do">
+      <div class="do" role="group" aria-label="Keep or take off">
         <Button
           onclick={() => {
             isNaming = true;

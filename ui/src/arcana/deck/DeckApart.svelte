@@ -47,7 +47,7 @@
         {/each}
       </ul>
     </Scroll>
-    <div class="make">
+    <div class="make" role="group" aria-label="Make the files">
       <Button
         isOn={apart.progress !== null}
         disabled={apart.count === 0 && apart.progress === null}

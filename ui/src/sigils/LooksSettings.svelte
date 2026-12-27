@@ -44,7 +44,9 @@
       </div>
     {/each}
   </section>
-  <footer><Button onclick={looks.reset}>Back to how it was</Button></footer>
+  <footer role="group" aria-label="Bottom bar">
+    <Button onclick={looks.reset}>Back to how it was</Button>
+  </footer>
 </div>
 
 <style>
