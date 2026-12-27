@@ -22,6 +22,7 @@
 | Our own synths are as loud as the others, and one that plays a note at a time slides and goes back to the key below | `crates/deck-core/tests/own.rs` |
 | How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
 | Fills: layers and beats in only the last bar, or in all others | `crates/deck-core/tests/fills.rs` |
+| Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
@@ -39,7 +40,7 @@ screen. It listens to what is played:
 - whether a note in the list of steps is heard when it is added, changed or gone to
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
-has a layer that goes round every bar and is silent in one place only. It listens to both files, and to those of
+has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
 every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
 of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It saves
 and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It

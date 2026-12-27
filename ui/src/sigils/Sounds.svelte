@@ -16,7 +16,7 @@
 </script>
 
 <div>
-  <Where message={session.message} path={isFinding ? findPath(session) : soundPath(session)}>
+  <Where news={session.news} path={isFinding ? findPath(session) : soundPath(session)}>
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
   </Where>
   {#if isFinding}

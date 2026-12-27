@@ -1,8 +1,9 @@
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
+  import type { News } from '../news';
 
   type Props = {
-    message: string;
+    news: News;
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
@@ -10,10 +11,11 @@
     children?: Snippet;
   };
   /** Where somebody is and how they got there. News takes the place of what comes next. */
-  const { message, path, next = '', children }: Props = $props();
+  const { news, path, next = '', children }: Props = $props();
   const BETWEEN = ' › ';
-  const before = untrack(() => message);
-  const isNews = $derived(message !== before);
+  const before = untrack(() => news);
+  /** The same words can be news again, such as when a song is saved twice. */
+  const isNews = $derived(news !== before);
 </script>
 
 <header>
@@ -23,7 +25,7 @@
         {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
       {/each}
     </h2>
-    <p role="status">{isNews ? message : next}</p>
+    <p role="status">{isNews ? news.text : next}</p>
   </div>
   {@render children?.()}
 </header>

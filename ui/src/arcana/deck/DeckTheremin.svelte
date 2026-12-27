@@ -13,7 +13,7 @@
 
 <div>
   <Where
-    message={session.message}
+    news={session.news}
     path={drawing.isOn ? ['Theremin', 'Draw', partText(session.tape.song)] : ['Theremin']}
     next={drawing.isOn ? 'Right is later, up is higher' : 'Slide: right is higher, up is louder'}
   >

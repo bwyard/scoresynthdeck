@@ -1,5 +1,5 @@
 import { createApart } from './apart.svelte';
-import { createArranging } from './arranging';
+import { createArranging, placeAt } from './arranging';
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
@@ -40,6 +40,7 @@ import { type Arrow, isArrow } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
+import type { News } from './news';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -106,7 +107,7 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The last note that was heard of a part. That is what goes on a step of the beat. */
   let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
-  let message = $state(BEGIN);
+  let news = $state.raw<News>({ text: BEGIN });
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
@@ -157,9 +158,11 @@ export const createSession = (deck: Deck, store: Store) => {
   const called = $derived(calledFor(selected));
 
   const say = (next: string) => {
-    message = next;
+    news = { text: next };
   };
-  const tape = createTape(deck, say);
+  /** The place in the order that was chosen last. */
+  let workingAt = $state(0);
+  const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
   const fingers = createFingers((event) => {
@@ -289,13 +292,13 @@ export const createSession = (deck: Deck, store: Store) => {
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
-  /** The place in the order that was chosen last. */
-  let workingAt = $state(0);
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
     choose: (next) => {
+      const isOther = next !== workingAt;
       workingAt = next;
+      if (isOther) void tape.follow();
     },
   });
   const choosers = {
@@ -633,8 +636,11 @@ export const createSession = (deck: Deck, store: Store) => {
     get side() {
       return side;
     },
+    get news() {
+      return news;
+    },
     get message() {
-      return message;
+      return news.text;
     },
     get keyboards() {
       return keyboards;

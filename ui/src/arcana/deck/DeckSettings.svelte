@@ -25,7 +25,7 @@
 </script>
 
 <div>
-  <Where message={session.message} path={['Settings']} next="What do you want to change?" />
+  <Where news={session.news} path={['Settings']} next="What do you want to change?" />
   <section aria-label="All settings">
     <Scroll columns={2}>
       {#each PAGES as { side, name } (side)}

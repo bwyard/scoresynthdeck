@@ -176,6 +176,21 @@ describe('a whole song with only Build and what it opens', () => {
     expect(file.most(3 * PART + 0.1, file.seconds)).toBeLessThan(0.05);
   });
 
+  it('plays the end of a part and the begin of the next one round and round', async () => {
+    await openBuild();
+    await app.pressOnScreen('Verse, place 1');
+    await app.pressOnScreen('The change');
+    await hear(app, () => app.press('Play'));
+    const isAt = async (part: string) =>
+      (await app.text('.screen')).split(' ').filter(Boolean).join(' ').includes(`${part} Bar`);
+    await app.pressOnScreen('Main');
+    await expect.poll(() => isAt('Chorus'), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => isAt('Verse'), { timeout: 15_000 }).toBe(true);
+    await app.press('Stop');
+    await openBuild();
+    await app.pressOnScreen('This part');
+  });
+
   it('has a fill in the last bar of a part, and a beat that makes room for it', async () => {
     await openBuild();
     await app.pressOnScreen('Chorus, place 2');

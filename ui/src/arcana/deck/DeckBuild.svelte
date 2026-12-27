@@ -18,22 +18,24 @@
       isChosen: at === arranging.at,
     })),
   );
-  const plays = $derived([
-    { name: 'This part', whole: false, isOn: !tape.isWhole },
-    { name: 'Whole song', whole: true, isOn: tape.isWhole },
-  ]);
+  const plays = [
+    { name: 'This part', what: 'part' },
+    { name: 'The change', what: 'change' },
+    { name: 'Whole song', what: 'whole' },
+  ] as const;
 </script>
 
 <div>
   <Where
-    message={session.message}
+    news={session.news}
     path={['Build', whereText(tape.song)]}
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >
     {#if isArranged}
       <span>Play</span>
-      {#each plays as { name, whole, isOn } (name)}
-        <Button {isOn} aria-pressed={isOn} onclick={() => tape.playWhole(whole)}>{name}</Button>
+      {#each plays as { name, what } (what)}
+        {const isOn = $derived(tape.plays === what)}
+        <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
       {/each}
     {/if}
   </Where>

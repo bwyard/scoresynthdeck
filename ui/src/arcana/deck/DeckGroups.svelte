@@ -31,7 +31,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={['Groups', isSpeakers ? 'Speakers' : undefined]}
     next={isSpeakers ? 'Where it comes from' : 'Each group has its own volume'}
   >

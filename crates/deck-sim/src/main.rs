@@ -64,6 +64,7 @@ fn main() -> tauri::Result<()> {
             commands::undo,
             commands::run,
             commands::run_from,
+            commands::run_around,
             commands::play_only,
             commands::stop,
             commands::click,

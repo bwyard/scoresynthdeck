@@ -16,6 +16,10 @@ const LONGEST_EFFECT_SECONDS: usize = 30;
 /// What still sounds at the end of those is faded out.
 const LAST_FADE_SECONDS: usize = 3;
 
+/// How much is heard of both places around a change. After the last place comes one empty bar.
+const AROUND: i64 = 2 * BAR;
+const REST: i64 = BAR;
+
 /// What a beat of the click sounds like.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Beat {
@@ -74,6 +78,8 @@ pub(crate) struct Player {
     now: Option<f64>,
     /// Nothing while the open part goes round.
     spot: Option<Spot>,
+    /// The place whose end goes round, together with the begin of the next one.
+    around: Option<usize>,
     /// The tick at which it began to play.
     first: i64,
     /// The only thing that is heard of the open part, while that goes round.
@@ -102,6 +108,7 @@ impl Player {
             song,
             now: None,
             spot: None,
+            around: None,
             first: 0,
             only: None,
             end: i64::MAX,
@@ -143,6 +150,10 @@ impl Player {
         let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
         let song = &self.song;
+        let last = song.order.len().saturating_sub(1);
+        self.around = self
+            .around
+            .map(|place| song.place_from(&old, place).0.min(last));
         self.synth.send(|press| {
             let (section, layer) = press.from?;
             let new = song.round(section)?;
@@ -156,7 +167,8 @@ impl Player {
         let bar = (now as i64).div_euclid(BAR) * BAR;
         let began = if is_same { spot.began } else { bar };
         self.spot = Some(Spot { place, began });
-        (place != spot.place || !is_same).then_some(place)
+        let is_there = self.song.place(place).is_some() || self.around.is_none();
+        (is_there && (place != spot.place || !is_same)).then_some(place)
     }
 
     pub fn set_parts(&mut self, song: &Song) {
@@ -171,6 +183,7 @@ impl Player {
     pub fn run(&mut self, count_in: bool, is_whole: bool) {
         self.stop();
         self.begin_anew();
+        self.around = None;
         self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
         self.first = 0;
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
@@ -181,6 +194,7 @@ impl Player {
     pub fn run_from(&mut self, from: i64, place: Option<usize>) {
         self.stop();
         self.begin_anew();
+        self.around = None;
         let before = |place| (0..place).map_while(|at| self.song.place(at));
         self.spot = place
             .filter(|place| self.song.place(*place).is_some())
@@ -193,6 +207,24 @@ impl Player {
             .map_or((1, 0), |(round, began)| (round.length(), began));
         self.first = began + from.clamp(0, length - 1);
         self.now = Some(self.first as f64);
+    }
+
+    /// Begins a little before the end of this place, and comes back there after the begin of the next one.
+    pub fn run_around(&mut self, place: usize) {
+        self.stop();
+        self.begin_anew();
+        let place = place.min(self.song.order.len().saturating_sub(1));
+        self.around = Some(place);
+        self.spot = Some(self.before_end(place, 0));
+        self.first = 0;
+        self.now = Some(0.0);
+    }
+
+    /// At this tick it is a little before the end of the place.
+    fn before_end(&self, place: usize, tick: i64) -> Spot {
+        let span = self.song.place(place).map_or(0, |it| self.song.span(it));
+        let began = tick - (span - AROUND).max(0);
+        Spot { place, began }
     }
 
     /// Plays only one layer or one beat of the open part from now on, or everything again.
@@ -312,24 +344,41 @@ impl Player {
         if tick == self.first {
             heard(Heard::Place { place: spot.place });
         }
-        let end = self
-            .song
-            .place(spot.place)
-            .map_or(spot.began, |place| spot.began + self.song.span(place));
         // A part that was made shorter still ends with a whole bar.
-        if tick < end || (tick - spot.began) % BAR != 0 {
+        if tick < spot.began + self.heard_of(spot.place) || (tick - spot.began) % BAR != 0 {
             return;
         }
         let place = spot.place + 1;
         self.seam.is_cut = true;
-        if self.song.place(place).is_some() {
-            self.begin_anew();
+        if let Some(around) = self.around.filter(|around| *around != spot.place) {
+            self.synth.apply(Event::AllOff);
+            self.go_to(self.before_end(around, tick), heard);
+        } else if self.song.place(place).is_some() {
+            self.go_to(Spot { place, began: tick }, heard);
+        } else if self.around.is_some() {
+            self.stopped_at = self.closing(tick as f64);
+            self.synth.apply(Event::AllOff);
             self.spot = Some(Spot { place, began: tick });
-            heard(Heard::Place { place });
         } else {
             // A long note does not sound on after the end.
             self.stop();
             heard(Heard::End);
+        }
+    }
+
+    fn go_to(&mut self, spot: Spot, heard: &mut impl FnMut(Heard)) {
+        self.begin_anew();
+        self.spot = Some(spot);
+        heard(Heard::Place { place: spot.place });
+    }
+
+    /// How long it stays in a place before it goes on, in ticks.
+    fn heard_of(&self, place: usize) -> i64 {
+        let span = self.song.place(place).map(|place| self.song.span(place));
+        match self.around {
+            None => span.unwrap_or(0),
+            Some(around) if around == place => span.unwrap_or(0),
+            Some(_) => span.map_or(REST, |span| span.min(AROUND)),
         }
     }
 

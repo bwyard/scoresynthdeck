@@ -40,7 +40,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={['Build', whereText(tape.song), 'Notes']}
     next={listing.closed ? '' : listing.about}
   >

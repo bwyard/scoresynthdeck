@@ -295,6 +295,15 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Hear how one part goes into the next',
+    steps: [
+      'Press [Build] and touch the first of the two parts. Pick The change and press [Play].',
+      'You hear its last two bars and the first two of the next part, round and round. After the last part comes one empty bar.',
+      'Go on working while it plays: change its ending, make a fill, or turn a layer off. You hear it the next time round.',
+      'Touch another part to hear the change after that one.',
+    ],
+  },
+  {
     title: 'Use a loop again in another song',
     steps: [
       'Press Layers on [Build] and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
@@ -337,7 +346,7 @@ export const GUIDES: readonly Guide[] = [
       'Silence is a short stop, and then everything begins again at once. Rise is noise that gets higher and louder.',
       'Fade out makes everything softer until it is silent. Give it to the last part to end the whole song that way.',
       'A part that plays more than once ends that way the last time only. An ending is never longer than its part.',
-      'Pick Whole song and press [Play] to hear it. With This part, the part goes round without its ending.',
+      'Pick The change and press [Play] to hear it. With This part, the part goes round without its ending.',
       'Echo and reverb die away by themselves, so they still sound in a silence.',
     ],
   },
@@ -563,7 +572,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Make one loop. Then press [Build], and Copy this part and go on. Change the copy as you like.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
-      'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard with Whole song, before the next part begins.',
+      'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard before the next part begins.',
+      'Pick The change to hear only the end of a part and the begin of the next one, round and round.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
     ],

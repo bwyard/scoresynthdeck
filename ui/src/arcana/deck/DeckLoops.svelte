@@ -14,7 +14,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={['Build', whereText(tape.song), 'Kept loops']}
     next="They are here in every song"
   >

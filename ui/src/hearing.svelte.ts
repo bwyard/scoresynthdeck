@@ -24,11 +24,11 @@ export const createHearing = (cursor: Cursor, place: () => number) => {
       inTurn(async () => {
         if (cursor.isBusy()) return;
         const next = !isAlone || tape.isWhole;
-        if (next && tape.isWhole) await tape.playWhole(false);
+        if (next && tape.isWhole) await tape.play('part');
         isAlone = next;
         cursor.say(next ? 'Now only this is heard' : 'Now everything is heard');
       }),
-    toggleWhole: () => inTurn(() => tape.playWhole(!tape.isWhole)),
+    toggleWhole: () => inTurn(() => tape.play(tape.isWhole ? 'part' : 'whole')),
     hearAll: () => {
       isAlone = false;
     },

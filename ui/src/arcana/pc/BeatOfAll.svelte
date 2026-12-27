@@ -47,7 +47,7 @@
 {:else}
   <div>
     <Where
-      message={session.message}
+      news={session.news}
       path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
       {next}
     />
