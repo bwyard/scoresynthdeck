@@ -41,6 +41,7 @@ const FURTHER = [
   },
   { page: 'Screen and colours', way: ['Settings', 'Screen and colours'], label: 'Background' },
   { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
+  { page: 'Which sounds show', way: ['Settings', 'Which sounds show'], label: 'Which sounds show' },
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },

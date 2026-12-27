@@ -229,17 +229,35 @@ export const openTab = (tab: HTMLElement) => {
 /** What belongs together on a page, and has a name for who can't see it. */
 const NAMED = ':is(nav, header, section, footer, [role=group])[aria-label]';
 
+/** A long list can have blocks. The first thing in each of them has its name. */
+const blockOf = (list: HTMLElement, element: HTMLElement) =>
+  [...list.querySelectorAll<HTMLElement>('[data-block]')].findLast(
+    (first) =>
+      first === element ||
+      (first.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+
 /** The largest part of the screen around it. A list is one of its own, and so is what stands alone. */
 const groupOf = (screen: HTMLElement, element: HTMLElement) => {
+  const list = listOf(element);
+  if (list) return blockOf(list, element) ?? list;
   const around = [...screen.querySelectorAll<HTMLElement>(NAMED)];
-  return listOf(element) ?? around.find((part) => part.contains(element)) ?? element;
+  return around.find((part) => part.contains(element)) ?? element;
 };
+
+const nameOfGroup = (group: HTMLElement) =>
+  group.dataset.block ?? group.closest('[aria-label]')?.getAttribute('aria-label') ?? undefined;
 
 /** Where somebody comes into a group: what is open or chosen in it, or else its first place. */
 const wayIn = (screen: HTMLElement, group: HTMLElement, elements: readonly HTMLElement[]) => {
   const first = firstPlace(screen);
   if (first && group.contains(first)) return first;
-  return (group.matches('[data-scrolls]') ? inSight(group, elements)[0] : undefined) ?? elements[0];
+  if (group.matches('[data-scrolls]')) return inSight(group, elements)[0] ?? elements[0];
+  return (
+    elements.find(
+      (element) => group.matches('[data-block]') && element.matches('[aria-pressed=true]'),
+    ) ?? elements[0]
+  );
 };
 
 const nextGroup = (screen: HTMLElement, current: HTMLElement, by: number) => {
@@ -268,7 +286,7 @@ export const jump = (screen: HTMLElement, arrow: 'up' | 'down' | 'ok') => {
   if (!next) return undefined;
   next.focus();
   stayAt(screen, next);
-  return groupOf(screen, next).closest('[aria-label]')?.getAttribute('aria-label') ?? undefined;
+  return nameOfGroup(groupOf(screen, next));
 };
 
 /** Moves over everything in `screen` that can be touched, or presses it. */

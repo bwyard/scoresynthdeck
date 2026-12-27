@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { type Entry, isSame, type Place } from '../ready';
-  import { comeIntoView } from '../steer';
-
-  import Button from '../sparks/Button.svelte';
+  import { type Entry, isOff, isSame, type Place, type Shelf } from '../ready';
   import Scroll from '../sparks/Scroll.svelte';
+  import SoundButton from './SoundButton.svelte';
 
   type Props = {
+    shelf: Shelf;
     entries: readonly Entry[];
     /** The sound that is chosen now. */
     place: Place | undefined;
@@ -16,27 +15,28 @@
     empty: string;
     onpick: (place: Place) => void;
   };
-  const { entries, place, columns, showsGroup = false, empty, onpick }: Props = $props();
+  const { shelf, entries, place, columns, showsGroup = false, empty, onpick }: Props = $props();
+
+  const synthOf = ({ name, synth }: Entry) => synth !== name && synth;
 </script>
 
 {#if entries.length > 0}
   <Scroll {columns} name="Sounds">
-    {#each entries as { name, group, problem, place: here } (`${here.list} ${String(here.at)}`)}
-      {const isChosen = $derived(isSame(here, place))}
-      <Button
-        size="tight"
-        isLeft
-        isOn={isChosen}
-        aria-pressed={isChosen}
-        aria-label={showsGroup ? `${name}, ${group}` : undefined}
+    {#each entries as entry (`${entry.place.list} ${String(entry.place.at)}`)}
+      <SoundButton
+        {entry}
+        isChosen={isSame(entry.place, place)}
+        label={showsGroup ? `${entry.name}, ${entry.group}` : undefined}
+        notes={[
+          showsGroup && entry.group,
+          showsGroup && synthOf(entry),
+          isOff(shelf, entry) && 'switched off',
+          entry.problem !== undefined && "can't be used",
+        ]}
         onclick={() => {
-          onpick(here);
+          onpick(entry.place);
         }}
-        {@attach isChosen && comeIntoView}
-        >{name}{#if showsGroup}<small>{group}</small>{/if}{#if problem !== undefined}<small
-            >can't be used</small
-          >{/if}</Button
-      >
+      />
     {/each}
   </Scroll>
 {:else}
@@ -49,10 +49,5 @@
     margin: 0;
     padding: 0 1.5rem;
     text-align: center;
-  }
-  small {
-    display: block;
-    font-size: 0.8rem;
-    opacity: 0.8;
   }
 </style>

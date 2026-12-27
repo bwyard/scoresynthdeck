@@ -38,6 +38,7 @@ it.each([
   'Buttons',
   'MIDI knobs and pedals',
   'This deck leads',
+  'Which sounds show',
   'Help',
   'Groups',
   'Theremin',
@@ -82,6 +83,7 @@ it.each([
     Buttons: ['Settings', 'Buttons'],
     'MIDI knobs and pedals': ['Settings', 'MIDI knobs and pedals'],
     'This deck leads': ['Settings', 'MIDI knobs and pedals', page],
+    'Which sounds show': ['Settings', 'Which sounds show'],
   };
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {
