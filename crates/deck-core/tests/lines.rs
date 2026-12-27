@@ -206,7 +206,7 @@ fn a_dot_is_heard_and_is_soon_over() {
 fn a_muted_line_is_silent_and_stays_when_others_are_cleared() {
     let song = drawn(&[&[point(0, 60.0), point(BAR, 60.0)]]);
     let muted = song.changed(Change::Mute {
-        layer: 0,
+        layer: Some(0),
         muted: true,
     });
     assert_eq!(loudest(&sound(&muted, 1)), 0.0);

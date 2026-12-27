@@ -1,0 +1,99 @@
+<script lang="ts">
+  import { titleOf } from '../../arranging';
+  import Turner from '../../glyphs/Turner.svelte';
+  import Where from '../../glyphs/Where.svelte';
+  import { volumeText } from '../../layering.svelte';
+  import type { Session } from '../../session.svelte';
+  import Button from '../../sparks/Button.svelte';
+  import Scroll from '../../sparks/Scroll.svelte';
+
+  type Props = { session: Session };
+  const { session }: Props = $props();
+  const { layering, tape } = $derived(session);
+  const row = $derived(layering.row);
+  const isArranged = $derived(tape.song.order.length > 0);
+</script>
+
+<div class="page">
+  <Where
+    message={session.message}
+    path={['Build', titleOf(tape.song, tape.song.open), 'Layers']}
+    next="100 is as loud as it was made"
+  >
+    <Button onclick={() => session.show('steps')}>Notes</Button>
+    <Button onclick={session.commands.build}>All parts</Button>
+  </Where>
+  <section>
+    <Scroll>
+      {#each layering.rows as { name, muted, volume }, at (at)}
+        <div class="row" role="group" aria-label={name}>
+          <Button
+            isLeft
+            isOn={at === layering.at}
+            aria-pressed={at === layering.at}
+            onclick={() => {
+              layering.choose(at);
+            }}><span class={{ muted }}>{name}</span> <b>{volumeText(volume)}</b></Button
+          >
+          <Button
+            aria-label="{name} is {muted ? 'off' : 'on'}"
+            aria-pressed={!muted}
+            onclick={() => layering.toggle(at)}>{muted ? 'Off' : 'On'}</Button
+          >
+        </div>
+      {/each}
+    </Scroll>
+    <div class="change">
+      {#if row}
+        <Turner
+          name="How loud"
+          text={volumeText(row.volume)}
+          less="Softer"
+          more="Louder"
+          onturn={layering.louder}
+        />
+        {#if isArranged}
+          <Button onclick={layering.everywhere}>Do this in all parts</Button>
+        {/if}
+        {#if row.layer !== null}
+          <Button onclick={layering.remove}>Take this layer out</Button>
+        {/if}
+      {/if}
+    </div>
+  </section>
+</div>
+
+<style>
+  .page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4em;
+    min-height: 0;
+  }
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 0.8em;
+    min-height: 0;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.6em;
+    gap: 0.3em;
+  }
+  .row > :global(button:first-child) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+  }
+  .muted {
+    text-decoration: line-through;
+  }
+  .change {
+    display: grid;
+    align-content: start;
+    gap: 0.4em;
+  }
+</style>

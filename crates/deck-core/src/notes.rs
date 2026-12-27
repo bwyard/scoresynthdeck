@@ -1,9 +1,9 @@
 //! Changing one note at a time, of a layer or of the beat.
 
 use crate::easy::NOTES;
-use crate::mix::Output;
+use crate::mix::Route;
 use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
-use crate::song::{Change, Note, STEP, STEPS, Song};
+use crate::song::{Change, Layer, Note, STEP, STEPS, Song};
 use crate::synth::Event;
 use serde::{Deserialize, Serialize};
 
@@ -267,10 +267,12 @@ impl Song {
         }
     }
 
-    /// Where the note goes that this change is about.
-    pub fn output_of_note(&self, change: NoteChange) -> Output {
+    /// Where the note goes that this change is about, and how loud it is there.
+    pub fn route_of_note(&self, change: NoteChange) -> Route {
         match change {
-            NoteChange::Step { .. } | NoteChange::MoveStep { .. } => self.mix.beat,
+            NoteChange::Step { .. } | NoteChange::MoveStep { .. } => {
+                self.open_round().beat_route(self.mix.beat)
+            }
             NoteChange::Add { layer, .. }
             | NoteChange::Write { layer, .. }
             | NoteChange::Remove { layer, .. }
@@ -280,7 +282,7 @@ impl Song {
             | NoteChange::Move { layer, .. } => self
                 .layers
                 .get(layer)
-                .map_or_else(Output::default, |layer| layer.output),
+                .map_or_else(Route::default, Layer::route),
         }
     }
 

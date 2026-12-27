@@ -146,7 +146,10 @@ impl Recorder {
 
     pub fn edited(self, change: Change) -> Self {
         // What is recorded belongs to the part that is open, so that one stays open.
-        let waits = matches!(change, Change::Arrange { .. } | Change::NewLayer);
+        let waits = matches!(
+            change,
+            Change::Arrange { .. } | Change::NewLayer | Change::RemoveLayer { .. }
+        );
         if waits && self.recording.is_some() {
             return self;
         }
@@ -161,7 +164,7 @@ impl Recorder {
         let song = Arc::new(Song::clone(&self.song).changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
-            Change::NewLayer => song.layers == self.song.layers,
+            Change::NewLayer | Change::RemoveLayer { .. } => song.layers == self.song.layers,
             _ => false,
         };
         if is_same {
@@ -180,15 +183,30 @@ impl Recorder {
         if is_kept {
             return Self { song, ..self };
         }
+        let goes_on = self.goes_on(change);
         Self {
+            turned: change
+                .is_turn(&self.song)
+                .then(|| (change, Arc::clone(&song))),
+            before: if goes_on {
+                self.before
+            } else {
+                remembered(self.before, &self.song)
+            },
             song,
-            before: remembered(self.before, &self.song),
             parts: self.parts,
             recording: self.recording.map(Recording::interrupted),
-            turned: None,
             clip: self.clip,
         }
         .without_lost_layer()
+    }
+
+    /// Whether a knob is only turned further. Whatever else is done makes another song, and then a new turn
+    /// begins.
+    fn goes_on(&self, change: Change) -> bool {
+        self.turned
+            .as_ref()
+            .is_some_and(|(last, song)| change.goes_on_from(*last) && Arc::ptr_eq(song, &self.song))
     }
 
     /// Goes on with other notes, but not while it records. All of one turn of a knob is one change.
@@ -199,10 +217,7 @@ impl Recorder {
         if next.layers == self.song.layers && next.steps == self.song.steps {
             return self;
         }
-        // Whatever else is done makes another song, and then a new turn begins.
-        let goes_on = self.turned.as_ref().is_some_and(|(last, song)| {
-            change.goes_on_from(*last) && Arc::ptr_eq(song, &self.song)
-        });
+        let goes_on = self.goes_on(change);
         let song = Arc::new(next);
         Self {
             turned: change
@@ -795,8 +810,40 @@ mod tests {
     }
 
     #[test]
+    fn all_of_one_turn_of_a_volume_is_one_change() {
+        let louder = |layer, volume| Change::Loudness { layer, volume };
+        let turned = two_notes()
+            .edited(louder(Some(0), 0.8))
+            .edited(louder(Some(0), 0.6))
+            .edited(louder(None, 0.5));
+        assert_eq!(turned.song().beat.volume, 0.5);
+        let once = turned.undone();
+        assert_eq!(
+            (once.song().beat.volume, once.song().layers[0].volume),
+            (1.0, 0.6)
+        );
+        assert_eq!(once.undone().song().layers[0].volume, 1.0);
+    }
+
+    #[test]
+    fn a_volume_can_change_while_it_records() {
+        let before = two_notes().started();
+        let turned = before.edited(Change::Loudness {
+            layer: Some(0),
+            volume: 0.5,
+        });
+        assert_eq!(turned.song().layers[0].volume, 0.5);
+        let played = turned.heard(Some(0), on(60)).heard(Some(STEP), off(60));
+        assert_eq!(played.song().layers.len(), 2);
+        assert_eq!(played.song().layers[0].volume, 0.5);
+    }
+
+    #[test]
     fn another_change_in_between_begins_a_new_turn() {
-        let mute = |muted| Change::Mute { layer: 0, muted };
+        let mute = |muted| Change::Mute {
+            layer: Some(0),
+            muted,
+        };
         let turned = two_notes()
             .edited(pitch(0, 70))
             .edited(mute(true))
@@ -1349,6 +1396,18 @@ mod tests {
         Paste(Track, i64),
     }
 
+    /// How loud a layer or a beat is, and taking a layer out. Some of the layers are not there.
+    fn levels() -> impl Strategy<Value = Change> {
+        let layer = proptest::option::of(0_usize..4);
+        prop_oneof![
+            (layer.clone(), any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (layer.clone(), prop_oneof![any::<f32>(), 0.0_f32..2.0])
+                .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
+            layer.prop_map(|layer| Change::LevelEverywhere { layer }),
+            (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
+        ]
+    }
+
     fn acts() -> impl Strategy<Value = Vec<Act>> {
         let at = -2 * BAR..20 * BAR;
         let key = (0_u8..20, 0_u8..128);
@@ -1359,6 +1418,7 @@ mod tests {
             any::<f32>().prop_map(|tempo| Act::Edit(Change::Tempo { tempo })),
             Just(Act::Edit(Change::Clear)),
             Just(Act::Edit(Change::NewLayer)),
+            levels().prop_map(Act::Edit),
             (0_usize..3, 0_usize..4, 0_u8..128).prop_map(|(layer, index, note)| {
                 let how = NoteChange::Pitch { layer, index, note };
                 Act::Edit(Change::Note { how })
@@ -1452,6 +1512,12 @@ mod tests {
         }
     }
 
+    const STEP_ON: Change = Change::Step {
+        part: 1,
+        step: 0,
+        note: Some(40),
+    };
+
     proptest! {
         #[test]
         fn whatever_is_done_the_song_can_be_played_and_undone(acts in acts()) {
@@ -1461,6 +1527,25 @@ mod tests {
             let first = (0..MOST_UNDOS).fold(recorder.finished(None), |recorder, _| recorder.undone());
             prop_assert!(first.song().is_empty());
             prop_assert!(!first.can_undo());
+        }
+
+        #[test]
+        fn undo_only_goes_back_to_songs_that_were_there_and_in_their_order(acts in acts()) {
+            let mut now = Recorder::default().edited(STEP_ON);
+            let mut were = vec![now.song().clone()];
+            for act in acts.iter().filter(|act| !matches!(act, Act::Undo | Act::Start)) {
+                now = done(now, act);
+                were.push(now.song().clone());
+            }
+            let mut left = were.as_slice();
+            while now.can_undo() {
+                now = now.undone();
+                // The sliders and the speed stay as they are.
+                let is_it = |old: &Arc<Song>| now.as_now(old) == *now.song();
+                let at = left.iter().rposition(is_it);
+                prop_assert!(at.is_some() || now.song().is_empty());
+                left = &left[..at.unwrap_or_default()];
+            }
         }
     }
 }

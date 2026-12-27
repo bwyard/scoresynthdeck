@@ -486,10 +486,10 @@ impl App {
         let heard = self.look(|recorder| {
             let song = recorder.to_save();
             let note = song.changed_note(how)?;
-            Some((note, song.output_of_note(how)))
+            Some((note, song.route_of_note(how)))
         });
-        if let Some((note, output)) = heard {
-            self.wires.order(Order::Hear(note, output));
+        if let Some((note, route)) = heard {
+            self.wires.order(Order::Hear(note, route));
         }
     }
 

@@ -1,6 +1,6 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
-use crate::mix::{Frame, Gain, GroupGains, Output, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::sections::Round;
 use crate::song::{BAR, BEAT, STEP, Song};
@@ -65,7 +65,7 @@ pub(crate) struct Player {
     /// Plays the lines.
     theremin: Theremin,
     /// Where the line goes that played last.
-    line: Output,
+    line: Route,
     line_gain: Gain,
     takes: GroupGains,
     song: Arc<Song>,
@@ -89,7 +89,7 @@ impl Player {
         Self {
             synth: Synth::new(sample_rate, song.first()),
             theremin: Theremin::new(sample_rate),
-            line: Output::default(),
+            line: Route::default(),
             line_gain: Gain::default(),
             takes: GroupGains::default(),
             song,
@@ -132,12 +132,13 @@ impl Player {
         let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
         let song = &self.song;
-        self.synth.send(|press| match press.layer {
-            Some((section, layer)) => {
-                let (old, new) = old.round(section).zip(song.round(section))?;
-                new.output_since(old, layer)
+        self.synth.send(|press| {
+            let (section, layer) = press.from?;
+            let new = song.round(section)?;
+            match layer {
+                Some(layer) => new.route_since(old.round(section)?, layer),
+                None => Some(new.beat_route(song.mix.beat)),
             }
-            None => Some(song.mix.beat),
         });
         let (now, spot) = self.now.zip(self.spot)?;
         let (place, is_same) = self.song.place_from(&old, spot.place);
@@ -235,11 +236,11 @@ impl Player {
             (passed >= 0.0).then(|| round.hand_at(passed % round.length() as f64))?
         });
         match hand {
-            Some((hand, output)) => {
+            Some((hand, route)) => {
                 if self.theremin.is_silent() {
                     self.line_gain.restart();
                 }
-                self.line = output;
+                self.line = route;
                 self.theremin.follow(hand.pitch, hand.volume);
             }
             None => self.theremin.let_go(),
@@ -321,15 +322,15 @@ impl Player {
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(self.song.open(), |place| place.section);
-        for due in round.due(in_loop) {
+        for due in round.due(in_loop, self.song.mix.beat) {
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
                 velocity: due.velocity,
                 own: due.own,
                 blocks: Some((due.length as f64 / ticks_per_block).max(1.0) as u32),
-                output: due.layer.map_or(self.song.mix.beat, |(_, output)| output),
-                layer: due.layer.map(|(layer, _)| (section, layer)),
+                route: due.route,
+                from: Some((section, due.layer)),
             });
             // A note that keeps an older sound would light a key that sounds different now.
             if due

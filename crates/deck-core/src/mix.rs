@@ -58,6 +58,65 @@ pub(crate) fn is_first<T: Default + PartialEq>(it: &T) -> bool {
     *it == T::default()
 }
 
+/// Twice as loud, which is about 6 dB more. A soft voice can need that.
+pub(crate) const LOUDEST: f32 = 2.0;
+
+/// As loud as it was made.
+pub(crate) fn as_made() -> f32 {
+    1.0
+}
+
+// Only a reference can be asked whether to write it.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+pub(crate) fn is_as_made(volume: &f32) -> bool {
+    volume.to_bits() == as_made().to_bits()
+}
+
+pub(crate) fn is_volume(volume: f32) -> bool {
+    (0.0..=LOUDEST).contains(&volume)
+}
+
+/// Whether the beat of a part is heard, and how loud it is.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct Level {
+    pub muted: bool,
+    /// From 0 to 2. At 1 it is as loud as it was made.
+    pub volume: f32,
+}
+
+impl Default for Level {
+    fn default() -> Self {
+        Self {
+            muted: false,
+            volume: as_made(),
+        }
+    }
+}
+
+/// Where a sound goes, and how loud it is there beside the sliders of the groups.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Route {
+    pub output: Output,
+    pub volume: f32,
+}
+
+impl Default for Route {
+    fn default() -> Self {
+        Self::from(Output::default())
+    }
+}
+
+impl From<Output> for Route {
+    fn from(output: Output) -> Self {
+        Self {
+            output,
+            volume: as_made(),
+        }
+    }
+}
+
 /// The three sliders. Each goes from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
@@ -113,8 +172,9 @@ impl Levels {
     }
 
     /// How loud a sound is on both sides.
-    pub(crate) fn gains(self, Output { group, speakers }: Output) -> Frame {
-        speakers.sides().map(|side| side * self.of(group))
+    pub(crate) fn gains(self, Route { output, volume }: Route) -> Frame {
+        let Output { group, speakers } = output;
+        speakers.sides().map(|side| side * self.of(group) * volume)
     }
 
     fn is_sound(self) -> bool {
@@ -217,7 +277,7 @@ impl GroupGains {
         &mut self,
         levels: Levels,
         block_seconds: f32,
-    ) -> impl Fn(Output, usize) -> Frame + use<> {
+    ) -> impl Fn(Route, usize) -> Frame + use<> {
         let frames = |gain: &mut Gain, group| {
             let mut frames = [SILENCE; BLOCK];
             let next = gain.next([levels.of(group); 2], block_seconds);
@@ -229,13 +289,14 @@ impl GroupGains {
         };
         let one = frames(&mut self.one, SoundGroup::One);
         let two = frames(&mut self.two, SoundGroup::Two);
-        move |Output { group, speakers }, frame| {
+        move |Route { output, volume }, frame| {
+            let Output { group, speakers } = output;
             let gains = match group {
                 SoundGroup::One => one,
                 SoundGroup::Two => two,
             };
             let [gain, _] = gains.get(frame).copied().unwrap_or(SILENCE);
-            speakers.sides().map(|side| side * gain)
+            speakers.sides().map(|side| side * gain * volume)
         }
     }
 }
@@ -292,7 +353,7 @@ mod tests {
     fn a_sound_comes_from_its_own_speaker() {
         let gains = |speakers| {
             let group = SoundGroup::One;
-            levels(0.5, 0.5, 1.0).gains(Output { group, speakers })
+            levels(0.5, 0.5, 1.0).gains(Output { group, speakers }.into())
         };
         assert_eq!(gains(Speakers::Left), [0.5, 0.0]);
         assert_eq!(gains(Speakers::Both), [0.5, 0.5]);

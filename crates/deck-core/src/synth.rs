@@ -1,6 +1,6 @@
 use crate::easy::NOTES;
 use crate::fm::Rings;
-use crate::mix::{Frame, Gain, Levels, Mix, Output, SILENCE, add};
+use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, add};
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::score::{Instruments, Played, ScoreNote};
@@ -272,9 +272,9 @@ pub(crate) struct Press {
     pub own: Option<Part>,
     /// Blocks until the note lets go by itself.
     pub blocks: Option<u32>,
-    pub output: Output,
-    /// The part of the song and the layer that a recorded note is from.
-    pub layer: Option<(usize, usize)>,
+    pub route: Route,
+    /// The part of the song that a recorded note is from, and the layer. A step of the beat has none.
+    pub from: Option<(usize, Option<usize>)>,
 }
 
 /// Times that depend on the sample rate.
@@ -633,13 +633,13 @@ impl Synth {
     /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
-        self.send(|press| press.own.is_none().then(|| mix.played(press.part)));
+        self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
     }
 
     /// Gives every note that sounds another place in the mix, unless it stays where it is.
-    pub(crate) fn send(&mut self, output: impl Fn(&Press) -> Option<Output>) {
+    pub(crate) fn send(&mut self, route: impl Fn(&Press) -> Option<Route>) {
         for slot in &mut self.slots {
-            slot.press.output = output(&slot.press).unwrap_or(slot.press.output);
+            slot.press.route = route(&slot.press).unwrap_or(slot.press.route);
         }
     }
 
@@ -660,7 +660,7 @@ impl Synth {
                     part,
                     note,
                     velocity: velocity.min(1.0),
-                    output: self.mix.played(part),
+                    route: self.mix.played(part).into(),
                     ..Press::default()
                 });
             }
@@ -682,7 +682,7 @@ impl Synth {
     }
 
     /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
-    pub(crate) fn hear(&mut self, note: &Note, output: Output, ticks_per_block: f64) {
+    pub(crate) fn hear(&mut self, note: &Note, route: Route, ticks_per_block: f64) {
         let longest = f64::from(LONGEST_HEARD_SECONDS / self.pace.block_seconds);
         let blocks = (note.length as f64 / ticks_per_block).min(longest);
         self.release(|slot| slot.press.own.is_some());
@@ -691,7 +691,7 @@ impl Synth {
             note: note.note,
             velocity: note.velocity,
             own: Some(note.voice),
-            output,
+            route,
             blocks: Some(blocks.max(1.0) as u32),
             ..Press::default()
         });
@@ -752,7 +752,7 @@ impl Synth {
                 continue;
             };
             let played = slot.render(part, sound, stage);
-            let wanted = levels.gains(slot.press.output);
+            let wanted = levels.gains(slot.press.route);
             add(mix, played, slot.gain.next(wanted, self.pace.block_seconds));
         }
     }

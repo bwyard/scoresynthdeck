@@ -1,7 +1,9 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
-use crate::mix::{Mix, MixDial, Output, Source, Speakers, is_first};
+use crate::mix::{
+    LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
+};
 use crate::notes::NoteChange;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::span::SpanChange;
@@ -51,13 +53,17 @@ pub(crate) struct Due {
     pub own: Option<Part>,
     /// Ticks.
     pub length: i64,
-    /// Which layer it is from, and where that goes. A step of the beat has none.
-    pub layer: Option<(usize, Output)>,
+    pub route: Route,
+    /// Which layer it is from. A step of the beat has none.
+    pub layer: Option<usize>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Layer {
     pub muted: bool,
+    /// From 0 to 2. At 1 it is as loud as it was made.
+    #[serde(default = "as_made", skip_serializing_if = "is_as_made")]
+    pub volume: f32,
     pub notes: Vec<Note>,
     /// What the microphone heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -70,7 +76,39 @@ pub struct Layer {
     pub output: Output,
 }
 
+impl Default for Layer {
+    fn default() -> Self {
+        Self {
+            muted: false,
+            volume: as_made(),
+            notes: Vec::new(),
+            take: None,
+            lines: Vec::new(),
+            output: Output::default(),
+        }
+    }
+}
+
 impl Layer {
+    pub(crate) fn level(&self) -> Level {
+        Level {
+            muted: self.muted,
+            volume: self.volume,
+        }
+    }
+
+    pub(crate) fn set_level(&mut self, Level { muted, volume }: Level) {
+        self.muted = muted;
+        self.volume = volume;
+    }
+
+    pub(crate) fn route(&self) -> Route {
+        Route {
+            output: self.output,
+            volume: self.volume,
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.notes.is_empty() && self.take.is_none() && self.lines.is_empty()
     }
@@ -122,6 +160,9 @@ pub struct Song {
     /// The groups of sounds. In songs from before there were any, everything is at full.
     #[serde(default, skip_serializing_if = "is_first")]
     pub mix: Mix,
+    /// Whether the beat of the open part is heard, and how loud.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub beat: Level,
     /// The name of the part that is open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<SectionName>,
@@ -150,9 +191,20 @@ pub enum Change {
         step: u8,
         note: Option<u8>,
     },
+    /// Turns a layer of the open part off or on, or its beat when there is no layer.
     Mute {
-        layer: usize,
+        layer: Option<usize>,
         muted: bool,
+    },
+    /// Makes a layer of the open part softer or louder, or its beat when there is no layer. From 0 to 2.
+    Loudness {
+        layer: Option<usize>,
+        volume: f32,
+    },
+    /// Turns the layers of all other parts that sound the same off or on too, and makes them as loud. Without
+    /// a layer it is for the beats.
+    LevelEverywhere {
+        layer: Option<usize>,
     },
     Effect {
         dial: EffectDial,
@@ -183,6 +235,10 @@ pub enum Change {
     /// Adds a layer without anything in it, unless there is one already that can be heard. It goes where
     /// the piano keys go, because its notes are written with them.
     NewLayer,
+    /// Takes a layer of the open part away, with everything in it.
+    RemoveLayer {
+        layer: usize,
+    },
     /// Changes one note, or adds one or takes one away.
     Note {
         how: NoteChange,
@@ -204,6 +260,7 @@ impl Change {
     pub fn is_turn(self, song: &Song) -> bool {
         match self {
             Self::Note { how } => how.is_turn(song),
+            Self::Loudness { .. } => true,
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }
@@ -216,6 +273,7 @@ impl Change {
         match (self, last) {
             (Self::Note { how }, Self::Note { how: before }) => how.goes_on_from(before),
             (Self::Notes { how }, Self::Notes { how: before }) => how.goes_on_from(before),
+            (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. }) => layer == before,
             _ => false,
         }
     }
@@ -232,6 +290,7 @@ impl Default for Song {
             effects: Effects::default(),
             easy: Easy::default(),
             mix: Mix::default(),
+            beat: Level::default(),
             name: None,
             before: Vec::new(),
             after: Vec::new(),
@@ -241,6 +300,11 @@ impl Default for Song {
 }
 
 impl Song {
+    /// Whether every layer and every beat is as loud as it was made, and no beat is off.
+    pub fn has_first_levels(&self) -> bool {
+        self.rounds().all(Round::has_first_levels)
+    }
+
     /// Of the open part, in ticks.
     pub fn length(&self) -> i64 {
         self.open_round().length()
@@ -271,6 +335,19 @@ impl Song {
         is_first(&self.mix) && self.all_layers().all(|layer| is_first(&layer.output))
     }
 
+    /// How loud a layer of the open part is, or its beat when there is no layer.
+    pub(crate) fn level(&self, layer: Option<usize>) -> Option<Level> {
+        layer.map_or(Some(self.beat), |at| self.layers.get(at).map(Layer::level))
+    }
+
+    fn with_level(&mut self, layer: Option<usize>, change: impl Fn(Level) -> Level) {
+        match layer.map(|at| self.layers.get_mut(at)) {
+            None => self.beat = change(self.beat),
+            Some(Some(layer)) => layer.set_level(change(layer.level())),
+            Some(None) => {}
+        }
+    }
+
     fn output_of(&mut self, source: Source) -> Option<&mut Output> {
         match source {
             Source::Beat => Some(&mut self.mix.beat),
@@ -286,7 +363,6 @@ impl Song {
             Change::Tempo { tempo } if tempo.is_finite() => {
                 self.tempo = tempo.clamp(TEMPOS.0, TEMPOS.1);
             }
-            Change::Tempo { .. } => {}
             Change::Bars { bars } => self.bars = bars.clamp(1, MAX_BARS),
             Change::Step { part, step, note } => {
                 if let Some(place) = self
@@ -298,10 +374,13 @@ impl Song {
                 }
             }
             Change::Mute { layer, muted } => {
-                if let Some(layer) = self.layers.get_mut(layer) {
-                    layer.muted = muted;
-                }
+                self.with_level(layer, |level| Level { muted, ..level });
             }
+            Change::Loudness { layer, volume } if volume.is_finite() => {
+                let volume = volume.clamp(0.0, LOUDEST);
+                self.with_level(layer, |level| Level { volume, ..level });
+            }
+            Change::LevelEverywhere { layer } => return self.with_level_everywhere(layer),
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
             Change::Output { source, output } => {
@@ -327,6 +406,10 @@ impl Song {
                     });
                 }
             }
+            Change::RemoveLayer { layer } if layer < self.layers.len() => {
+                self.layers.remove(layer);
+            }
+            Change::Tempo { .. } | Change::Loudness { .. } | Change::RemoveLayer { .. } => {}
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Arrange { how } => return self.arranged(how),
@@ -408,7 +491,7 @@ mod tests {
 
     fn due(song: &Song, tick: i64) -> Vec<(u8, u8, i64)> {
         song.open_round()
-            .due(tick)
+            .due(tick, Output::default())
             .map(|due| (due.part, due.note, due.length))
             .collect()
     }
@@ -438,7 +521,7 @@ mod tests {
         let heard = |song: &Song| [0, 1, 2, 3].map(|beat| pitch_at(song, beat * BEAT + STEP));
         assert_eq!(heard(&song), [Some(60.0), Some(72.0), Some(72.0), None]);
         let muted = song.changed(Change::Mute {
-            layer: 1,
+            layer: Some(1),
             muted: true,
         });
         assert_eq!(heard(&muted), [Some(60.0), Some(60.0), None, None]);

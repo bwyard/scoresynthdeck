@@ -21,7 +21,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
+/// A song without anything that came after the groups of sounds.
+const GROUPS: u32 = 3;
 /// A song whose groups of sounds are as they begin, which the versions before the groups can open too.
 const FIRST_MIX: u32 = 2;
 /// The same with only one loop, which the versions before the parts can open too.
@@ -88,8 +90,10 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_mix() {
+    if !song.has_first_levels() {
         FORMAT
+    } else if !song.has_first_mix() {
+        GROUPS
     } else if song.is_arranged() {
         FIRST_MIX
     } else {
@@ -604,6 +608,7 @@ mod tests {
                 take: None,
                 lines: vec![],
                 output: Output::default(),
+                ..Layer::default()
             }],
             effects: Effects::default(),
             easy: Easy::default(),
@@ -822,12 +827,38 @@ mod tests {
     }
 
     #[test]
+    fn a_volume_is_saved_and_only_then_an_older_version_refuses_the_song() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let written = |song: &Song| -> Result<String> {
+            save(place.path(), "song-1", song)?;
+            assert_eq!(open(place.path(), "song-1")?, *song);
+            Ok(std::fs::read_to_string(place.path().join("song-1.json"))?)
+        };
+        let loudness = |layer, volume| Change::Loudness { layer, volume };
+        let mute = |layer| Change::Mute { layer, muted: true };
+        for change in [loudness(Some(0), 0.4), loudness(None, 1.5), mute(None)] {
+            let song = sung()
+                .changed(change)
+                .changed(Change::Arrange { how: Arrange::Copy });
+            assert!(written(&song)?.contains("\"format\":4"));
+        }
+        let as_before = sung()
+            .changed(loudness(Some(0), 0.4))
+            .changed(loudness(Some(0), 1.0))
+            .changed(mute(Some(0)));
+        let text = written(&as_before)?;
+        assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
+        assert!(!text.contains("\"beat\""));
+        Ok(())
+    }
+
+    #[test]
     fn a_song_from_a_newer_version_is_refused_and_left_whole() -> Result<()> {
         let place = tempfile::tempdir()?;
         let file = place.path().join("song-1.json");
         save(place.path(), "song-1", &beat())?;
         let text = std::fs::read_to_string(&file)?;
-        let newer = text.replace("\"format\":1", "\"format\":4");
+        let newer = text.replace("\"format\":1", &format!("\"format\":{}", FORMAT + 1));
         assert_ne!(text, newer);
         std::fs::write(&file, &newer)?;
         let problem = open(place.path(), "song-1").err().map(|e| e.to_string());

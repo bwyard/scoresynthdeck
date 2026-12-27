@@ -320,7 +320,7 @@ fn only_one_layer_or_beat_is_heard_and_then_everything_again() {
     assert_eq!(only(told(), Some(Track::Beat { part: 5 })), [] as [u8; 0]);
     assert_eq!(only(told(), None), [40, 64, 80, 60, 67, 43]);
     let off = told().changed(Change::Mute {
-        layer: 0,
+        layer: Some(0),
         muted: true,
     });
     assert_eq!(only(off.clone(), Some(FIRST)), [64, 60, 67]);

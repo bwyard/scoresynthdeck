@@ -3,6 +3,7 @@
 //! Nothing here knows about a screen, a sound card or an operating system, so the same code can run
 //! in the PC window and on the device.
 
+mod alike;
 pub mod beepbox;
 mod deck;
 mod dials;
@@ -33,7 +34,7 @@ pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
 pub use line::{Line, Point};
-pub use mix::{Levels, Mix, MixDial, Output, SoundGroup, Source, Speakers};
+pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
 pub use player::{render, render_sides};

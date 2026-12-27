@@ -803,7 +803,13 @@ mod anything {
             any::<u8>().prop_map(|bars| Change::Bars { bars }),
             (any::<u8>(), any::<u8>(), any::<Option<u8>>())
                 .prop_map(|(part, step, note)| Change::Step { part, step, note }),
-            (0_usize..5, any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (proptest::option::of(0_usize..5), any::<bool>())
+                .prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (proptest::option::of(0_usize..5), any::<f32>())
+                .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
+            (proptest::option::of(0_usize..5), 0.0..=2.0_f32)
+                .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
+            proptest::option::of(0_usize..5).prop_map(|layer| Change::LevelEverywhere { layer }),
             (effects(), any::<f32>()).prop_map(|(dial, value)| Change::Effect { dial, value }),
             (effects(), 0.0..=1.0_f32).prop_map(|(dial, value)| Change::Effect { dial, value }),
             Just(Change::Clear),

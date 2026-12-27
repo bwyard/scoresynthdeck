@@ -11,6 +11,7 @@
   import DeckEasy from './DeckEasy.svelte';
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
+  import DeckLayers from './DeckLayers.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
@@ -50,6 +51,7 @@
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
+    layers: DeckLayers,
     easy: DeckEasy,
     groups: DeckGroups,
     gear: GearSettings,
@@ -63,8 +65,9 @@
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
-  /** The notes of a part are one step further than Build. */
-  const top = $derived(session.side === 'steps' ? 'build' : session.side);
+  /** The notes and the layers of a part are one step further than Build. */
+  const isInBuild = $derived(session.side === 'steps' || session.side === 'layers');
+  const top = $derived(isInBuild ? 'build' : session.side);
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);

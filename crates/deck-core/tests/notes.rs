@@ -1,7 +1,7 @@
 //! Changing one note at a time.
 
 use deck_core::{
-    Alone, Arrange, BAR, Change, Deck, KEYS, Layer, Note, NoteChange, Order, Output, STEP, Song,
+    Alone, Arrange, BAR, Change, Deck, KEYS, Layer, Note, NoteChange, Order, Route, STEP, Song,
     first_parts, render,
 };
 use proptest::prelude::*;
@@ -146,7 +146,7 @@ fn a_new_layer_waits_for_a_note_and_there_is_only_one_that_waits() {
     assert!(new.is_sound() && new.is_empty());
     assert_eq!(new.clone().changed(Change::NewLayer), new);
     let muted = new.clone().changed(Change::Mute {
-        layer: 0,
+        layer: Some(0),
         muted: true,
     });
     assert_eq!(muted.changed(Change::NewLayer).layers.len(), 2);
@@ -320,7 +320,7 @@ fn a_note_that_is_tried_is_heard_with_its_own_sound_and_then_ends() {
             length: 8 * BAR,
             ..note(0, 60)
         };
-        let mut orders = vec![Order::Hear(note, Output::default())];
+        let mut orders = vec![Order::Hear(note, Route::default())];
         let mut sound = vec![0.0; 48_000 * 12];
         let mut told = 0;
         deck.fill(&mut sound, 1, || orders.pop(), |_| told += 1);

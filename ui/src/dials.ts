@@ -10,6 +10,8 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly value: number;
   /** Where it is now, in words. */
   readonly text: string;
+  /** What its number goes up to, when that is not 100. */
+  readonly most?: number;
   /** How many there are behind each choice. */
   readonly counts?: readonly (number | undefined)[];
   /** Set when the first choice is what plays now, and not one of this list. */

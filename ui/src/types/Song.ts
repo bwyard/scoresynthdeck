@@ -2,11 +2,12 @@
 import type { Easy } from "./Easy";
 import type { Effects } from "./Effects";
 import type { Layer } from "./Layer";
+import type { Level } from "./Level";
 import type { Mix } from "./Mix";
 import type { Place } from "./Place";
 import type { Section } from "./Section";
 
-export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, 
+export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, beat: Level, 
 /**
  * All parts of the song. The steps and layers are those of the one that is open.
  */

@@ -43,6 +43,7 @@
       layers={tape.song.layers}
       onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
     />
+    <Button size="tight" onclick={() => session.show('layers')}>Layers</Button>
     <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
   </div>
 </div>
@@ -87,7 +88,7 @@
   }
   .layers {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.6em;
   }

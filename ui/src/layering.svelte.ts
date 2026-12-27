@@ -1,0 +1,155 @@
+import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import { layerName } from './layers';
+import { inRange } from './notes';
+import { TURN } from './parts';
+import type { Tape } from './tape.svelte';
+import { createTurns } from './turns';
+import type { Change } from './types/Change';
+import type { Song } from './types/Song';
+
+/** The beat, or a layer by its number in the list. */
+type Row = {
+  readonly layer: number | null;
+  readonly name: string;
+  readonly muted: boolean;
+  readonly volume: number;
+};
+
+/** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
+const AS_MADE = 1;
+const LOUDEST = 2;
+const LAYER_KNOB = 0;
+const VOLUME_KNOB = 1;
+const HEARD_KNOB = 3;
+const HEARD = ['Off', 'On'];
+/** How far one press of − or + goes. */
+const PRESS = 0.1;
+
+export const volumeText = (volume: number) => String(Math.round(volume * 100));
+
+export const rowsOf = ({ beat, layers }: Song): readonly Row[] => [
+  { layer: null, name: 'Beat', muted: beat.muted, volume: beat.volume },
+  ...layers.map((one, layer) => ({
+    layer,
+    name: `${String(layer + 1)} ${layerName(one)}`,
+    muted: one.muted,
+    volume: one.volume,
+  })),
+];
+
+/** A knob that comes past where it was made stops there. */
+export const volumeAfter = (volume: number, by: number) => {
+  const next = Math.round((volume + by) * 100) / 100;
+  const isPast = (volume - AS_MADE) * (next - AS_MADE) < 0;
+  return isPast ? AS_MADE : inRange(next, 0, LOUDEST);
+};
+
+type Around = {
+  readonly tape: Pick<Tape, 'song' | 'edit' | 'recording' | 'listening'>;
+  readonly say: (message: string) => void;
+};
+
+/** How loud everything in the open part is, and whether it is heard. */
+export const createLayering = ({ tape, say }: Around) => {
+  let wanted = $state(0);
+  const inTurn = createTurns();
+  const rows = $derived(rowsOf(tape.song));
+  const at = $derived(inRange(wanted, 0, rows.length - 1));
+  const row = $derived(rows[at]);
+
+  const choose = (next: number) => {
+    wanted = inRange(next, 0, rows.length - 1);
+  };
+  /** One after the other, so that quick turns all count. */
+  const change = (how: (row: Row) => Change | undefined) =>
+    inTurn(() => {
+      const next = row && how(row);
+      return next && tape.edit(next);
+    });
+  const setVolume = (next: (volume: number) => number) =>
+    change(({ layer, volume }) => {
+      const value = next(volume);
+      return value === volume ? undefined : { kind: 'loudness', layer, volume: value };
+    });
+  const setHeard = (isHeard: boolean) =>
+    change(({ layer, muted }) =>
+      muted === isHeard ? { kind: 'mute', layer, muted: !isHeard } : undefined,
+    );
+
+  const dials = $derived.by((): readonly Slider[] => {
+    if (!row) return [];
+    return [
+      {
+        ...listSlider(
+          { name: 'Layer', knob: LAYER_KNOB },
+          rows.map(({ name }) => name),
+          at,
+        ),
+        // The whole name is in the list, and too long beside the other knobs.
+        text: row.layer === null ? row.name : String(row.layer + 1),
+      },
+      {
+        ...sliderOf(
+          { name: 'How loud', ends: ['Quiet', 'Loud'], choices: [] },
+          VOLUME_KNOB,
+          row.volume / LOUDEST,
+        ),
+        text: volumeText(row.volume),
+        most: LOUDEST * 100,
+      },
+      listSlider({ name: 'Heard', knob: HEARD_KNOB }, HEARD, Number(!row.muted)),
+    ];
+  });
+
+  return {
+    get rows() {
+      return rows;
+    },
+    get at() {
+      return at;
+    },
+    get row() {
+      return row;
+    },
+    choose,
+    toggle: (which: number) => {
+      choose(which);
+      return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
+    },
+    louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
+    /** Does the same with this layer in all other parts. */
+    everywhere: async () => {
+      await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
+      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is like this in all parts`);
+    },
+    remove: () => {
+      if (tape.recording || tape.listening) {
+        say('Finish the recording first');
+        return undefined;
+      }
+      return change(({ layer }): Change | undefined => {
+        if (layer === null) return undefined;
+        say('Taken out. Undo brings it back');
+        return { kind: 'removeLayer', layer };
+      });
+    },
+    get dials() {
+      return dials;
+    },
+    turnBy: (knob: number, clicks: number) => {
+      if (knob === LAYER_KNOB) choose(at + clicks);
+      if (knob === VOLUME_KNOB)
+        void setVolume((volume) => volumeAfter(volume, clicks * TURN * LOUDEST));
+      if (knob === HEARD_KNOB) void setHeard(clicks > 0);
+    },
+    turnTo: (knob: number, value: number) => {
+      const slider = dials.find((one) => one.knob === knob);
+      if (!slider) return;
+      const choice = chosenAt(slider.choices, value);
+      if (knob === LAYER_KNOB) choose(choice);
+      if (knob === VOLUME_KNOB)
+        void setVolume((volume) => volumeAfter(volume, value * LOUDEST - volume));
+      if (knob === HEARD_KNOB) void setHeard(choice > 0);
+    },
+  };
+};

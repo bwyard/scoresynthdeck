@@ -478,7 +478,7 @@ fn a_note_that_is_tried_comes_from_where_it_is_in_the_song() {
     };
     let song = changed(&song, pitch);
     let hear =
-        |song: &Song, how| Order::Hear(song.changed_note(how).unwrap(), song.output_of_note(how));
+        |song: &Song, how| Order::Hear(song.changed_note(how).unwrap(), song.route_of_note(how));
     let mut deck = Played::new(&song);
     let [left, right] = deck.next(0.3, [hear(&song, pitch)]);
     assert!(loudest(&left) > 0.02);

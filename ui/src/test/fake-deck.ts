@@ -5,7 +5,7 @@ import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
-import { EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
+import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
@@ -220,7 +220,7 @@ const arranged = (song: Song, how: Arrange): Song => {
 };
 
 export const NEW_LAYER: Layer = {
-  muted: false,
+  ...AS_MADE,
   sounds: [],
   notes: [],
   lines: [],
@@ -237,24 +237,32 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
 
-type LayerChange = Extract<Change, { kind: 'newLayer' | 'mute' | 'clearLines' }>;
+type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' }>;
 const isLayerChange = (change: Change): change is LayerChange =>
-  ['newLayer', 'mute', 'clearLines'].includes(change.kind);
+  ['newLayer', 'removeLayer', 'clearLines'].includes(change.kind);
 const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   switch (change.kind) {
     case 'newLayer':
       // It goes where the piano keys go, as in the engine.
       return [...layers, { ...NEW_LAYER, output: mix.keys }];
-    case 'mute':
-      return layers.map((layer, at) =>
-        at === change.layer ? { ...layer, muted: change.muted } : layer,
-      );
+    case 'removeLayer':
+      return layers.toSpliced(change.layer, 1);
     case 'clearLines':
       return layers.filter(({ lines }) => lines.length === 0);
   }
 };
 
-type Setting = Exclude<Change, { kind: 'notes' | 'note' | 'arrange' }>;
+type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' }>;
+/** How loud a layer is, or the beat. */
+const levelled = (song: Song, { kind: _kind, layer, ...level }: LevelChange): Song =>
+  layer === null
+    ? { ...song, beat: { ...song.beat, ...level } }
+    : {
+        ...song,
+        layers: song.layers.map((one, at) => (at === layer ? { ...one, ...level } : one)),
+      };
+
+type Setting = Exclude<Change, { kind: 'notes' | 'note' | 'arrange' | 'levelEverywhere' }>;
 /** The sliders are not in undo. */
 const withSetting = (song: Song, change: Setting): Song => {
   switch (change.kind) {
@@ -262,6 +270,9 @@ const withSetting = (song: Song, change: Setting): Song => {
       const levels = { ...song.mix.levels, [change.dial]: change.value };
       return { ...song, mix: { ...song.mix, levels } };
     }
+    case 'mute':
+    case 'loudness':
+      return { ...levelled(song, change), canUndo: true };
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
@@ -286,6 +297,7 @@ const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song =
     case 'arrange':
       return arranged(next, change.how);
     case 'erase':
+    case 'levelEverywhere':
       return next;
     case 'clear':
       return { ...next, steps: emptySteps(), layers: [] };

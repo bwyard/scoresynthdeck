@@ -24,6 +24,7 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
@@ -62,6 +63,7 @@ export type Side =
   | 'pads'
   | 'beat'
   | 'steps'
+  | 'layers'
   | 'sounds'
   | 'songs'
   | 'build'
@@ -277,6 +279,7 @@ export const createSession = (deck: Deck, store: Store) => {
     place: () => arranging.at,
     say,
   });
+  const layering = createLayering({ tape, say });
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
@@ -296,6 +299,7 @@ export const createSession = (deck: Deck, store: Store) => {
     groups: mixing,
     build: arranging,
     steps: listing,
+    layers: layering,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -534,6 +538,8 @@ export const createSession = (deck: Deck, store: Store) => {
     easy,
     /** The list of steps, where every note can be changed. */
     listing,
+    /** How loud every layer of the open part is, and the beat. */
+    layering,
     /** The volume of everything. */
     master,
     /** What the knobs and pedals of MIDI devices do. */

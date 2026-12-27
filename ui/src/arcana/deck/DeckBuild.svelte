@@ -85,6 +85,7 @@
       <Button disabled={!arranging.canRepeat} onclick={arranging.again}>Play it again later</Button>
       <Button disabled={order.length === 1} onclick={arranging.remove}>Take it out</Button>
     {/if}
+    <Button onclick={() => session.show('layers')}>Layers</Button>
     <Button onclick={() => session.show('steps')}>Notes</Button>
   </section>
 </div>

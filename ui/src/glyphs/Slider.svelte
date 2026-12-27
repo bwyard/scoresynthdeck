@@ -11,10 +11,10 @@
   const chosen = $derived(chosenAt(choices, value));
   const chosenName = $derived(options.find(({ at }) => at === chosen)?.name);
 
-  const STEPS = 100;
-  const place = $derived(Math.round(value * STEPS));
+  const most = $derived(slider.most ?? 100);
+  const place = $derived(Math.round(value * most));
   const change = (next: number) => {
-    onchange(next / STEPS);
+    onchange(next / most);
   };
 </script>
 
@@ -36,9 +36,9 @@
     <span class="ends">{count} to pick from</span>
   {:else}
     <strong>
-      <NumberBox label={name} value={place} least={0} most={STEPS} onchange={change} />
+      <NumberBox label={name} value={place} least={0} {most} onchange={change} />
     </strong>
-    <RangeBox label={name} value={place} least={0} most={STEPS} {text} onchange={change} />
+    <RangeBox label={name} value={place} least={0} {most} {text} onchange={change} />
     <span class="ends"><span>{ends[0]}</span><span>{ends[1]}</span></span>
   {/if}
 </div>
@@ -68,6 +68,11 @@
   }
   .list > span {
     padding: 0 1.4em 0 0.4rem;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     line-height: 1.15;
     white-space: normal;
     text-wrap: balance;

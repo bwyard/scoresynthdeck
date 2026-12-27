@@ -5,6 +5,10 @@ import type { Output } from "./Output";
 
 export type Layer = { muted: boolean, 
 /**
+ * From 0 to 2. At 1 it is as loud as it was made.
+ */
+volume: number, 
+/**
  * The names of the sounds in it.
  */
 sounds: Array<string>, notes: Array<Note>, 

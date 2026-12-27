@@ -1,7 +1,7 @@
 use crate::easy::{NOTES, Notes};
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
-use crate::mix::{Frame, Gain, Mix, Output, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
 use crate::song::{Note, Song};
@@ -31,7 +31,7 @@ pub enum Order {
     },
     /// Lets a note of the song be heard once, with its own sound and where it goes in the song. Nobody
     /// played it by hand.
-    Hear(Note, Output),
+    Hear(Note, Route),
     /// Which part the piano keys play from now on. Keys that are down stay with the part they began.
     KeysPlay(u8),
     /// The song was changed. It keeps playing.
@@ -430,7 +430,7 @@ impl<H: Helper> Deck<H> {
                     });
                 }
             }
-            Order::Hear(note, output) => self.live.hear(&note, output, player.ticks().1),
+            Order::Hear(note, route) => self.live.hear(&note, route, player.ticks().1),
             Order::KeysPlay(part) => self.piano.keys.play(part),
             Order::Play(Event::NoteOn {
                 part: KEYS,
@@ -523,7 +523,7 @@ impl<H: Helper> Deck<H> {
             let mut mix = [SILENCE; BLOCK];
             self.live.render_at(clock, levels, &mut mix);
             clock = clock.map(Clock::next);
-            let wanted = levels.gains(self.mix.theremin);
+            let wanted = levels.gains(self.mix.theremin.into());
             let gains = self.theremin_gain.next(wanted, self.block_seconds);
             let hand = std::iter::repeat_with(|| self.theremin.next());
             add(&mut mix, hand, gains);

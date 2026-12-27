@@ -2,16 +2,13 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, Mix, Note, Output, PARTS, Part, Place,
-    Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
+    Place, Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use ts_rs::TS;
-
-const MICROPHONE: &str = "Microphone";
-const THEREMIN: &str = "Theremin";
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Choice")]
@@ -98,6 +95,7 @@ pub struct ShownSong {
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     layers: Vec<ShownLayer>,
+    beat: Level,
     /// All parts of the song. The steps and layers are those of the one that is open.
     sections: Vec<ShownSection>,
     open: usize,
@@ -139,6 +137,9 @@ impl From<&Note> for ShownNote {
 #[ts(export, rename = "Layer")]
 struct ShownLayer {
     muted: bool,
+    /// From 0 to 2. At 1 it is as loud as it was made.
+    volume: f32,
+
     /// The names of the sounds in it.
     sounds: BTreeSet<&'static str>,
     notes: Vec<ShownNote>,
@@ -186,16 +187,11 @@ fn shown_sections(song: &Song) -> Vec<ShownSection> {
 
 impl From<&Layer> for ShownLayer {
     fn from(layer: &Layer) -> Self {
-        let notes: Vec<_> = layer.notes.iter().map(ShownNote::from).collect();
         Self {
             muted: layer.muted,
-            sounds: notes
-                .iter()
-                .map(|note| note.sound)
-                .chain(layer.take.iter().map(|_| MICROPHONE))
-                .chain(layer.lines.first().map(|_| THEREMIN))
-                .collect(),
-            notes,
+            volume: layer.volume,
+            sounds: layer.sounds(),
+            notes: layer.notes.iter().map(ShownNote::from).collect(),
             lines: layer.lines.clone(),
             output: layer.output,
         }
@@ -210,6 +206,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             layers: song.layers.iter().map(ShownLayer::from).collect(),
+            beat: song.beat,
             sections: shown_sections(song),
             open: song.open(),
             order: song.order.clone(),

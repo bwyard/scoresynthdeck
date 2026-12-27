@@ -11,11 +11,15 @@ export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
+/** As it was made: on, and at its own volume. The engine has the same. */
+export const AS_MADE = { muted: false, volume: 1 };
+
 export const EMPTY: Song = {
   tempo: 100,
   bars: 2,
   steps: [],
   layers: [],
+  beat: AS_MADE,
   sections: [{ name: null, title: 'Part 1', bars: 2 }],
   open: 0,
   order: [],

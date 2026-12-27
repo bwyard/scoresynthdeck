@@ -268,7 +268,8 @@ export const GUIDES: readonly Guide[] = [
       'Every layer is a button at the bottom of the screen, with a number and its sounds.',
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
-      'The beat is not a layer. Press [Beat] to change it.',
+      'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
+      'That is for the part that is open. Do this in all parts makes it the same everywhere.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
     ],
   },
@@ -455,6 +456,14 @@ export const DECK_GUIDES: readonly Guide[] = [
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Make a layer softer or louder',
+    steps: [
+      'Press [Build], then Layers. The beat is the first one in the list.',
+      'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
+      'It is for the part that is open. Do this in all parts makes it the same everywhere.',
     ],
   },
   {
