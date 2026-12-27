@@ -60,6 +60,8 @@ The 8 inch one has larger pads (14.5 mm, 13 on the others) and white keys (14 x 
 Its black keys are wider, so that they fill their row.
 
 ## Sockets
+What each one is for, and what other instruments have, is in [ports.md](ports.md).
+
 These are the ones of `separate`.
 
 | Where | What |

@@ -3,7 +3,7 @@
     blender -b --factory-startup -P case/picture.py -- case/out/deck-8-modules.json screen.png case/out
 
 It makes six pictures: front, above, behind, with modules, open and inside.
-Every run looks the same: the seed is fixed. It also saves a .blend file to look around in.
+A ruler and a bank card show the size. Names of pictures at the end make only those. Every run looks the same: the seed is fixed. It also saves a .blend file to look around in.
 Blender can only be told what to do in Python. No size of the deck is written here.
 """
 
@@ -57,6 +57,8 @@ COLOURS = {
     "power": "#f0c23c",
     "dark mark": "#1a181e",
     "strings": "#ff9d5c",
+    "ruler": "#f0d264",
+    "card": "#3d6fb5",
     "Room for the USB plug of the Pico": "#8a8f98",
     "Pico": "#3b8f8a",
 }
@@ -81,6 +83,11 @@ SOCKET_LETTERS = 3.4
 WIRE_LIFT = 4
 
 BLACK_KEYS = {1, 3, 6, 8, 10}
+
+# To show how large the deck is: a ruler of 12 inch, short ones that stand up, and a bank card (ISO 7810).
+INCH = 25.4
+RULER = {"wide": 28, "thick": 1.2, "away": 14}
+CARD = (85.6, 54)
 
 
 def colour(name):
@@ -279,6 +286,72 @@ def make_modules(deck, parent):
         raised(module["name"], body, body, -deck["thickness"], 0, material("module"), parent, 1)
         (make_strings if module["edge"] == "right" else make_antennas)(module, x, parent)
         make_words(module["name"], {**module, "x": x, "y": module["y"] + module["height"] - 8, "height": 4}, 0, parent, 3)
+
+
+def make_marks(name, places, parent):
+    """Short lines on a ruler, as one thing: where along it, how long, and from which side."""
+    high, half, wide = RULER["thick"] + 0.03, 0.12, RULER["wide"]
+    lines = [(x, 0, -long) if on_top else (x, -wide, long - wide) for x, long, on_top in places]
+    corners = [
+        corner
+        for x, start, end in lines
+        for corner in ((x - half, min(start, end), high), (x + half, min(start, end), high), (x + half, max(start, end), high), (x - half, max(start, end), high))
+    ]
+    faces = [tuple(range(at * 4, at * 4 + 4)) for at in range(len(lines))]
+    add(name, corners, faces, material("dark mark"), parent)
+
+
+def make_ruler(name, inches, parent, turned=0):
+    """Inches on one side and centimetres on the other."""
+    long, wide, thick = inches * INCH, RULER["wide"], RULER["thick"]
+    shape = outline(-3, 0, long + 6, wide, 1.5)
+    raised(name, shape, shape, 0, thick, material("ruler", 0.6), parent, 0.2)
+    quarters = [(at * INCH / 4, {0: 7, 2: 5}.get(at % 4, 3), True) for at in range(inches * 4 + 1)]
+    millimetres = [(at, {0: 6, 5: 4}.get(at % 10, 2.5), False) for at in range(int(long) + 1)]
+    make_marks(f"{name}.Marks", quarters + millimetres, parent)
+    for at in range(1, inches + 1):
+        make_words(str(at), {"x": at * INCH - 5, "y": 7, "width": 4, "height": 4}, thick, parent, 4.5, "dark mark", turned)
+    for at in range(1, int(long / 10) + 1):
+        make_words(str(at), {"x": at * 10 - 2, "y": wide - 10, "width": 4, "height": 4}, thick, parent, 3, "dark mark", turned)
+    if not turned:
+        make_words("inch", {"x": 3, "y": 8, "width": 5, "height": 3}, thick, parent, 3, "dark mark")
+        make_words("cm", {"x": 2, "y": wide - 10, "width": 4, "height": 4}, thick, parent, 3, "dark mark")
+
+
+def standing(name, place, parent_turn=0):
+    """A ruler that stands on the table, to read how high the deck is."""
+    foot = group(name, 0)
+    foot.location, foot.rotation_euler.z = place, math.radians(parent_turn)
+    ruler = group(f"{name}.Ruler", 0, foot)
+    ruler.rotation_mode = "ZYX"
+    ruler.rotation_euler = (math.pi / 2, 0, math.pi / 2)
+    make_ruler(f"{name}.Body", 3, ruler, -90)
+    return ruler
+
+
+def make_sizes(deck):
+    """What lies beside the deck, and in which pictures."""
+    table = -deck["thickness"] - deck["foot"]["height"]
+    side, front = deck["width"] / 2, deck["height"] / 2
+    flat = group("Size.Ruler", -side)
+    flat.location.y, flat.location.z = -front - RULER["away"], table
+    make_ruler("Ruler", 12, flat)
+    card = group("Size.Card", side - CARD[0])
+    card.location.y, card.location.z = -front - RULER["away"] - RULER["wide"] - 8, table
+    shape = outline(0, 0, *CARD, 3.2)
+    raised("Card", shape, shape, 0, 0.8, material("card", 0.4), card, 0.1)
+    make_words("Bank card", {"x": 0, "y": 0, "width": CARD[0], "height": CARD[1]}, 0.8, card, 7)
+    behind = group("Size.Ruler behind", side)
+    behind.location.y, behind.location.z = front + RULER["away"], table
+    behind.rotation_euler.z = math.pi
+    make_ruler("Ruler behind", 12, behind)
+    return {
+        flat: ("front", "above", "modules", "inside"),
+        card: ("above", "modules"),
+        standing("Size.High", (side + 6, -front, table)): ("above", "modules"),
+        behind: ("behind",),
+        standing("Size.High behind", (-side - 6, front, table), 180): ("behind",),
+    }
 
 
 def round_hole(hole):
@@ -636,7 +709,9 @@ def take(camera, file):
 
 
 def main():
-    sizes, picture, out = (Path(name).resolve() for name in sys.argv[sys.argv.index("--") + 1 :])
+    given = sys.argv[sys.argv.index("--") + 1 :]
+    sizes, picture, out = (Path(name).resolve() for name in given[:3])
+    wanted = given[3:]
     deck = json.loads(sizes.read_text(encoding="utf-8"))
     prepare()
     front_half = make_deck(deck, shining(picture), 0)
@@ -645,29 +720,35 @@ def main():
     make_modules(deck, modules)
     make_built_in_antennas(deck, modules)
     make_table(deck["thickness"] + deck["foot"]["height"])
+    beside = make_sizes(deck)
     wide = deck["width"]
     cameras = {
-        "front": make_camera("Camera.Front", (0, -0.001, 1), (0, 0, 0), wide * 1.12, True),
-        "above": make_camera("Camera.Above", (-0.3, -1, 1.2), (0, -6, -12), wide * 1.42),
-        "behind": make_camera("Camera.Behind", (0.45, 1, 0.5), (0, 20, -14), wide * 1.35),
-        "modules": make_camera("Camera.Modules", (-0.25, -1, 0.95), (-12, 10, 20), wide * 2.1),
+        "front": make_camera("Camera.Front", (0, -0.001, 1), (0, -14, 0), wide * 1.3, True),
+        "above": make_camera("Camera.Above", (-0.3, -1, 1.2), (0, -30, -20), wide * 1.62),
+        "behind": make_camera("Camera.Behind", (0.45, 1, 0.5), (0, 24, -14), wide * 1.5),
+        "modules": make_camera("Camera.Modules", (-0.25, -1, 0.95), (-12, -10, 10), wide * 2.15),
         "open": make_camera("Camera.Open", (-0.3, -1, 1.1), (0, 85, 10), wide * 2.15),
     }
     bpy.context.scene.camera = cameras["above"]
     bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{sizes.stem}.blend"))
-    cameras["inside"] = make_camera("Camera.Inside", (0, -0.001, 1), (0, 0, 0), wide * 1.12, True)
+    cameras["inside"] = make_camera("Camera.Inside", (0, -0.001, 1), (0, -14, 0), wide * 1.3, True)
     for name, camera in cameras.items():
+        for things, pictures in beside.items():
+            for part in things.children:
+                part.hide_render = name not in pictures
         for part in modules.children:
             part.hide_render = name != "modules"
         for part in bpy.data.objects:
-            if part.name.startswith("Wire."):
+            is_name_inside = part.name.startswith("Words.") and part.parent and part.parent.name.startswith("Back half")
+            if part.name.startswith("Wire.") or is_name_inside:
                 part.hide_render = name not in ("open", "inside")
         if name == "open":
             front_half.location += Vector(LIFT)
         if name == "inside":
             for part in front_half.children:
                 part.hide_render = True
-        take(camera, out / f"{sizes.stem}-{name}.png")
+        if not wanted or name in wanted:
+            take(camera, out / f"{sizes.stem}-{name}.png")
 
 
 main()
