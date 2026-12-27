@@ -3,7 +3,8 @@ const RATE = 48_000;
 const COUNTS = 0.25;
 const FAINT = 0.002;
 
-const strengthOf = (values: readonly number[], note: number) => {
+/** How much of one note is in a sound. */
+export const strengthOf = (values: readonly number[], note: number) => {
   const turn = (2 * Math.PI * 440 * 2 ** ((note - 69) / 12)) / RATE;
   const fade = (2 * Math.PI) / values.length;
   const [across, up] = values.reduce<readonly [number, number]>(

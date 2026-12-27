@@ -269,8 +269,29 @@ export const GUIDES: readonly Guide[] = [
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
-      'That is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
+    ],
+  },
+  {
+    title: 'Let a short layer go round under a long one',
+    steps: [
+      'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
+      'Press Layers on [Main] or on [Build] and pick the short layer. Length says after how many bars it begins again.',
+      'A layer always begins again together with its part. Three bars in a part of four bars play once, and then their first bar.',
+      'What is after the end of its length is silent and not gone. Make it longer to hear it again. That is so for your voice too.',
+      'The beat always goes round every bar.',
+    ],
+  },
+  {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press Layers on [Build] and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
+      'Open another song or begin a new one. Go to Kept loops again, pick the loop and press Put. It is one more layer of the open part, with its own sounds.',
+      'It follows the speed of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
+      'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
+      'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
+      'You can change it there. The kept one and your other songs stay as they were.',
     ],
   },
   {
@@ -299,6 +320,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. A layer can be silent the second time, or a note can be another one.',
+      'Press [Build] and touch the place that has to be different. Then press Only here.',
+      'Now change it: turn a layer off under Layers, change its notes, or record something. All other places stay as they are. Every page says Only here while you do that.',
+      'Press Everywhere to change the part in all its places again. What you did change only here stays as it is.',
+      'As elsewhere again makes the place the same as the others. [Undo] brings the difference back.',
+      'One place always stays the usual one, so Only here can not be pressed for the last of them.',
+    ],
+  },
+  {
     title: 'Speed, loop and click',
     steps: [
       'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
@@ -323,6 +355,18 @@ export const GUIDES: readonly Guide[] = [
       'A saved song keeps later changes by itself. The sound file does not, so press Save again for a new one.',
       'Open another song or begin a new one when you like. The one you were making stays in Songs.',
       'If you close the app without saving, the song is still there next time.',
+    ],
+  },
+  {
+    title: 'Save every layer apart',
+    steps: [
+      'This is for going on in another music program, or for sending somebody only your voice.',
+      'Press [Songs], then Save its layers apart. You see which layers get a sound file. The beat gets one too.',
+      'A layer that is off gets none. Turn it on first if you want it.',
+      'Press Make. A long song can take some minutes, and you can go on playing. Stop keeps nothing.',
+      'They are in a folder of their own in Music, Synth Deck. All of them begin together and are equally long.',
+      'Pick the open part if you do not need the whole song. It is in its files four times, as with Save.',
+      'Played together they sound almost like your song. Only very loud moments can be a little different.',
     ],
   },
   ...SETTINGS_GUIDES,
@@ -459,11 +503,27 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Save every layer apart',
+    steps: [
+      'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
+      'All of them begin together and are equally long, so another music program can go on with them.',
+    ],
+  },
+  {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press [Build], then Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
+      'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds.',
+      'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
+    ],
+  },
+  {
     title: 'Make a layer softer or louder',
     steps: [
       'Press [Build], then Layers. The beat is the first one in the list.',
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
-      'It is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'It is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
+      'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
     ],
   },
   {
@@ -482,6 +542,14 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
+    ],
+  },
+  {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. Press [Build] and touch the place that has to be different.',
+      'Press Only here. Now turn a layer off, or change its notes or its beat. The other places stay as they are.',
+      'Press Everywhere to change all places again. As elsewhere again takes the difference away.',
     ],
   },
   {

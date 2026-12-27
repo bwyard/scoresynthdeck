@@ -7,9 +7,10 @@ use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
 use crate::synth::PARTS;
-use crate::take::Take;
+use crate::take::{Cut, Take};
 use serde::{Deserialize, Serialize};
 
+/// Not counted are those that are only different in one place.
 const MOST_SECTIONS: usize = 16;
 const MOST_PLACES: usize = 64;
 const MOST_TIMES: u8 = 16;
@@ -31,6 +32,9 @@ pub enum SectionName {
 pub struct Section {
     #[serde(default)]
     pub name: Option<SectionName>,
+    /// The part that this one is, except for what is different in its only place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<usize>,
     pub bars: u8,
     pub steps: Vec<[Option<u8>; STEPS]>,
     pub layers: Vec<Layer>,
@@ -83,6 +87,14 @@ pub enum Arrange {
         place: usize,
         times: u8,
     },
+    /// Goes on in a part that is only for this place, so that a change of it is heard nowhere else.
+    Here {
+        place: usize,
+    },
+    /// Goes on in the usual one of a part that is different in one place.
+    Everywhere,
+    /// Plays the open part as in its other places again.
+    AsElsewhere,
     /// Takes a place out of the order. A part that is played nowhere any more goes away.
     Remove {
         place: usize,
@@ -140,6 +152,7 @@ impl<'a> Round<'a> {
     /// moment counts.
     pub fn hand_at(self, tick: f64) -> Option<(Point, Route)> {
         self.heard().rev().find_map(|(_, layer)| {
+            let tick = tick % layer.round(self.length()) as f64;
             let hand = layer.lines.iter().rev().find_map(|line| line.at(tick))?;
             Some((hand, layer.route()))
         })
@@ -175,24 +188,20 @@ impl<'a> Round<'a> {
                 layer: None,
             })
         });
-        let played = self
-            .heard()
-            .flat_map(|(at, layer)| {
-                layer
-                    .notes
-                    .iter()
-                    .map(move |note| (at, layer.route(), note))
-            })
-            .filter(move |(_, _, note)| note.at == tick)
-            .map(|(at, route, note)| Due {
+        let part = self.length();
+        let played = self.heard().flat_map(move |(at, layer)| {
+            let now = layer.moment(tick, part);
+            let notes = layer.notes.iter().filter(move |note| note.at == now);
+            notes.map(move |note| Due {
                 part: note.part,
                 note: note.note,
                 velocity: note.velocity,
                 own: Some(note.voice),
-                length: note.length,
-                route,
+                length: layer.heard_length(note.length, part),
+                route: layer.route(),
                 layer: Some(at),
-            });
+            })
+        });
         steps.chain(played)
     }
 
@@ -208,10 +217,18 @@ impl<'a> Round<'a> {
             let Some(take) = &layer.take else {
                 continue;
             };
+            let round = layer.round(self.length()) as f64;
+            let is_cut = layer.bars.is_some() || take.ticks as f64 > length;
+            let cut = is_cut.then_some(Cut {
+                round,
+                part: length,
+                ticks_per_frame,
+            });
             for (frame, out) in mix.iter_mut().enumerate() {
                 let tick = now + frame as f64 * ticks_per_frame;
                 if tick >= 0.0 {
-                    let x = take.at(tick % length);
+                    let tick = tick % length;
+                    let x = take.at(tick % round) * cut.map_or(1.0, |cut| cut.level(tick));
                     let [left, right] = gain(layer.route(), frame);
                     *out = [out[0] + x * left, out[1] + x * right];
                 }
@@ -228,6 +245,7 @@ impl<'a> Round<'a> {
             && steps.all(|note| *note < NOTES)
             && layers.all(|layer| {
                 is_volume(layer.volume)
+                    && layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars))
                     && layer.notes.iter().all(Note::is_sound)
                     && layer.take.iter().all(Take::is_sound)
                     && layer.lines.iter().all(Line::is_sound)
@@ -259,18 +277,6 @@ fn with_section(mut order: Vec<Place>, section: usize) -> Vec<Place> {
     order
 }
 
-/// The order without the parts that are gone. The others move up.
-fn without_section(order: Vec<Place>, gone: usize) -> Vec<Place> {
-    order
-        .into_iter()
-        .filter(|place| place.section != gone)
-        .map(|place| Place {
-            section: place.section - usize::from(place.section > gone),
-            ..place
-        })
-        .collect()
-}
-
 impl Song {
     /// Which of its parts is open.
     pub fn open(&self) -> usize {
@@ -293,6 +299,21 @@ impl Song {
             Some(0) => Some(self.open_round()),
             Some(after) => self.after.get(after - 1).map(Section::round),
         }
+    }
+
+    pub(crate) fn section(&self, section: usize) -> Option<&Section> {
+        match section.checked_sub(self.open()) {
+            None => self.before.get(section),
+            Some(after) => self.after.get(after.checked_sub(1)?),
+        }
+    }
+
+    /// Which part this one is, if it is only different in one place.
+    pub fn of(&self, section: usize) -> Option<usize> {
+        if section == self.open() {
+            return self.of;
+        }
+        self.section(section).and_then(|section| section.of)
     }
 
     pub(crate) fn rounds(&self) -> impl Iterator<Item = Round<'_>> {
@@ -327,6 +348,20 @@ impl Song {
         let open = self.open();
         let (rest, sections) = self.taken_apart();
         rest.put_together(sections.into_iter().map(change).collect(), open)
+    }
+
+    /// Its parts, each where it is played for the first time.
+    pub(crate) fn sections_as_played(&self) -> Vec<Section> {
+        let mut seen = Vec::new();
+        for place in self.order_now() {
+            if !seen.contains(&place.section) {
+                seen.push(place.section);
+            }
+        }
+        let (_, sections) = self.clone().taken_apart();
+        seen.into_iter()
+            .filter_map(|at| sections.get(at).cloned())
+            .collect()
     }
 
     /// Whether it is more than one loop that goes round.
@@ -388,7 +423,9 @@ impl Song {
 
     pub(crate) fn has_sound_sections(&self) -> bool {
         let sections = self.before.len() + 1 + self.after.len();
-        sections <= MOST_SECTIONS
+        self.parts_played() <= MOST_SECTIONS
+            && sections <= MOST_PLACES
+            && self.has_sound_family()
             && self.order.len() <= MOST_PLACES
             && (sections == 1 || self.is_arranged())
             && self
@@ -402,10 +439,29 @@ impl Song {
             && self.rounds().all(Round::is_sound)
     }
 
+    /// How many parts it has, without those that are only different in one place.
+    fn parts_played(&self) -> usize {
+        let sections = self.before.len() + 1 + self.after.len();
+        (0..sections).filter(|at| self.of(*at).is_none()).count()
+    }
+
+    /// The part that is open.
+    pub(crate) fn open_section(&self) -> Section {
+        Section {
+            name: self.name,
+            of: self.of,
+            bars: self.bars,
+            steps: self.steps.clone(),
+            layers: self.layers.clone(),
+            beat: self.beat,
+        }
+    }
+
     /// All parts in a row, and the song without them.
-    fn taken_apart(mut self) -> (Self, Vec<Section>) {
+    pub(crate) fn taken_apart(mut self) -> (Self, Vec<Section>) {
         let open = Section {
             name: self.name,
+            of: self.of,
             bars: self.bars,
             steps: std::mem::take(&mut self.steps),
             layers: std::mem::take(&mut self.layers),
@@ -418,7 +474,7 @@ impl Song {
     }
 
     /// The song with these parts, of which one is open.
-    fn put_together(self, mut before: Vec<Section>, open: usize) -> Self {
+    pub(crate) fn put_together(self, mut before: Vec<Section>, open: usize) -> Self {
         let last = before.len().saturating_sub(1);
         let mut after = before.split_off(open.min(last)).into_iter();
         let Some(now) = after.next() else {
@@ -426,6 +482,7 @@ impl Song {
         };
         Self {
             name: now.name,
+            of: now.of,
             bars: now.bars,
             steps: now.steps,
             layers: now.layers,
@@ -436,7 +493,7 @@ impl Song {
         }
     }
 
-    fn opened_at(self, section: usize) -> Self {
+    pub(crate) fn opened_at(self, section: usize) -> Self {
         let (rest, sections) = self.taken_apart();
         rest.put_together(sections, section)
     }
@@ -446,7 +503,7 @@ impl Song {
     }
 
     /// A song that is only one part, once, has no order.
-    fn in_order(self, order: Vec<Place>) -> Self {
+    pub(crate) fn in_order(self, order: Vec<Place>) -> Self {
         let is_one = self.before.is_empty()
             && self.after.is_empty()
             && matches!(order.as_slice(), [Place { times: 1, .. }]);
@@ -465,14 +522,12 @@ impl Song {
         let mut order = self.order_now();
         match change {
             Arrange::Open { section } if section < sections => self.opened_at(section),
-            Arrange::Name { name } => Self { name, ..self },
-            Arrange::Copy if sections < MOST_SECTIONS && order.len() < MOST_PLACES => {
+            Arrange::Name { name } => self.named(name),
+            Arrange::Copy if self.parts_played() < MOST_SECTIONS && order.len() < MOST_PLACES => {
                 let copy = Section {
                     name: None,
-                    bars: self.bars,
-                    steps: self.steps.clone(),
-                    layers: self.layers.clone(),
-                    beat: self.beat,
+                    of: None,
+                    ..self.open_section().without_numbers()
                 };
                 let (rest, mut all) = self.taken_apart();
                 all.push(copy);
@@ -480,8 +535,13 @@ impl Song {
                     .in_order(with_section(order, sections))
             }
             Arrange::Again { section } if section < sections && order.len() < MOST_PLACES => {
-                self.in_order(with_section(order, section))
+                self.again(with_section(order, section), section)
             }
+            Arrange::Here { place } if self.can_differ(&order, place) => {
+                self.different_at(order, place)
+            }
+            Arrange::Everywhere => self.everywhere(order),
+            Arrange::AsElsewhere => self.like_elsewhere(order),
             Arrange::Move { from, to } if from < order.len() && to < order.len() => {
                 let place = order.remove(from);
                 order.insert(to, place);
@@ -499,11 +559,7 @@ impl Song {
                     return self.in_order(order);
                 }
                 let open = self.open();
-                let next = open - usize::from(open > gone);
-                let (rest, mut all) = self.taken_apart();
-                all.remove(gone);
-                rest.put_together(all, next)
-                    .in_order(without_section(order, gone))
+                self.without_section(order, gone, open)
             }
             _ => self,
         }

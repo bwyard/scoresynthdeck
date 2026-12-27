@@ -144,11 +144,19 @@ impl Recorder {
         }
     }
 
+    /// What it goes on with. Where the open part is played differently, what is not different goes with it.
+    fn next(&self, song: Song) -> Arc<Song> {
+        Arc::new(song.followed_from(&self.song))
+    }
+
     pub fn edited(self, change: Change) -> Self {
         // What is recorded belongs to the part that is open, so that one stays open.
         let waits = matches!(
             change,
-            Change::Arrange { .. } | Change::NewLayer | Change::RemoveLayer { .. }
+            Change::Arrange { .. }
+                | Change::NewLayer
+                | Change::RemoveLayer { .. }
+                | Change::Round { .. }
         );
         if waits && self.recording.is_some() {
             return self;
@@ -161,10 +169,12 @@ impl Recorder {
             let next = Song::clone(&self.song).changed(change);
             return self.redrawn(next);
         }
-        let song = Arc::new(Song::clone(&self.song).changed(change));
+        let song = self.next(Song::clone(&self.song).changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
-            Change::NewLayer | Change::RemoveLayer { .. } => song.layers == self.song.layers,
+            Change::NewLayer | Change::RemoveLayer { .. } | Change::Round { .. } => {
+                song.layers == self.song.layers
+            }
             _ => false,
         };
         if is_same {
@@ -179,7 +189,7 @@ impl Recorder {
                 | Change::Arrange {
                     how: Arrange::Open { .. }
                 }
-        );
+        ) || self.only_opens(change, &song);
         if is_kept {
             return Self { song, ..self };
         }
@@ -201,6 +211,12 @@ impl Recorder {
         .without_lost_layer()
     }
 
+    /// Whether it goes on in the usual part and changes nothing.
+    fn only_opens(&self, change: Change, song: &Song) -> bool {
+        let how = Arrange::Everywhere;
+        change == Change::Arrange { how } && song.order == self.song.order
+    }
+
     /// Whether a knob is only turned further. Whatever else is done makes another song, and then a new turn
     /// begins.
     fn goes_on(&self, change: Change) -> bool {
@@ -218,7 +234,7 @@ impl Recorder {
             return self;
         }
         let goes_on = self.goes_on(change);
-        let song = Arc::new(next);
+        let song = self.next(next);
         Self {
             turned: change
                 .is_turn(&self.song)
@@ -254,8 +270,8 @@ impl Recorder {
             return self;
         }
         Self {
+            song: self.next(next),
             before: remembered(self.before, &self.song),
-            song: Arc::new(next),
             turned: None,
             ..self
         }
@@ -275,8 +291,8 @@ impl Recorder {
             return self;
         }
         Self {
+            song: self.next(next),
             before: remembered(self.before, &self.song),
-            song: Arc::new(next),
             parts: self.parts,
             recording: self.recording.map(|recording| Recording {
                 layer: None,
@@ -296,7 +312,7 @@ impl Recorder {
         };
         let layers = self.song.layers.iter().cloned().chain([layer]).collect();
         Self {
-            song: Arc::new(Song {
+            song: self.next(Song {
                 layers,
                 ..Song::clone(&self.song)
             }),
@@ -304,6 +320,24 @@ impl Recorder {
             recording: self.recording.map(Recording::interrupted),
             ..self
         }
+    }
+
+    /// With a kept loop as one more layer, but not while it records.
+    pub fn with_kept(self, kept: Song) -> Self {
+        let next = Song::clone(&self.song).with_kept(kept);
+        let Some(next) = next.filter(|_| self.recording.is_none()) else {
+            return self;
+        };
+        Self {
+            song: self.next(next),
+            before: remembered(self.before, &self.song),
+            turned: None,
+            ..self
+        }
+    }
+
+    pub fn is_recording(&self) -> bool {
+        self.recording.is_some()
     }
 
     /// This song with the tempo, the effects, the sliders and the way the keys are played of now.
@@ -494,7 +528,9 @@ impl Recorder {
         };
         Self {
             parts: self.parts,
-            song: Arc::new(with_layer(&self.song, (layer, output), change)),
+            song: Arc::new(
+                with_layer(&self.song, (layer, output), change).followed_from(&self.song),
+            ),
             before,
             recording: Some(Recording {
                 layer: Some(layer),
@@ -807,6 +843,29 @@ mod tests {
         assert_eq!((first.song().open(), pitches(&first)), (0, vec![60, 62]));
         let second = first.edited(arrange(Arrange::Open { section: 1 }));
         assert_eq!(pitches(&second), [70, 62]);
+    }
+
+    #[test]
+    fn how_long_a_layer_is_is_one_change_in_one_turn_and_waits_for_a_recording() {
+        let one = recording(&[(0, on(60)), (10, off(60))]);
+        let round = |bars| Change::Round {
+            layer: 0,
+            bars: Some(bars),
+        };
+        let long = one.clone().finished(None).edited(Change::Bars { bars: 8 });
+        let turned = [3, 2, 1]
+            .map(round)
+            .into_iter()
+            .fold(long.clone(), Recorder::edited);
+        assert_eq!(turned.song().layers[0].bars, Some(1));
+        assert_eq!(turned.clone().undone().song(), long.song());
+        // Longer than the part is as the part, so nothing was changed.
+        assert_eq!(
+            long.clone().edited(round(8)).before.len(),
+            long.before.len()
+        );
+        let recording = one.edited(Change::Bars { bars: 8 });
+        assert_eq!(recording.clone().edited(round(1)).song(), recording.song());
     }
 
     #[test]
@@ -1382,6 +1441,83 @@ mod tests {
         assert_eq!(serde_json::from_str::<Song>(&text).expect("a song"), song);
     }
 
+    fn arrange(recorder: Recorder, how: Arrange) -> Recorder {
+        recorder.edited(Change::Arrange { how })
+    }
+
+    /// Two notes in a part that is played twice, open where it is only for the second place.
+    fn only_here() -> Recorder {
+        let first = recording(&[(0, on(60)), (10, off(60))]).finished(None);
+        let twice = arrange(first, Arrange::Again { section: 0 });
+        arrange(twice, Arrange::Here { place: 1 })
+    }
+
+    fn layers_in_each(recorder: &Recorder) -> Vec<usize> {
+        let song = recorder.song();
+        let after = song.after.iter().map(|section| section.layers.len());
+        let before = song.before.iter().map(|section| section.layers.len());
+        before.chain([song.layers.len()]).chain(after).collect()
+    }
+
+    #[test]
+    fn what_is_played_drawn_or_sung_everywhere_is_in_the_different_place_too() {
+        let there = arrange(only_here().edited(STEP_ON), Arrange::Everywhere);
+        let played = played(
+            there.started(),
+            &[(0, on(70)), (10, off(70)), (20, on(72)), (30, off(72))],
+        );
+        assert_eq!(layers_in_each(&played), [2, 2]);
+        assert_eq!(played.song().after[0].layers[1].notes.len(), 2);
+        let sung = played.clone().finished(None).with_take(Take {
+            id: 1,
+            ticks: BAR,
+            sample_rate: 48_000,
+            sound: Arc::from([]),
+        });
+        let drawn = sung.drawn(&[point(0, 60.0), point(900, 60.0)]);
+        assert_eq!(layers_in_each(&drawn), [4, 4]);
+        let back = (0..3).fold(drawn, |recorder, _| recorder.undone());
+        assert_eq!(layers_in_each(&back), [1, 1]);
+        assert!(back.song().after[0].steps[1][0].is_some());
+        assert!(back.song().steps[1][0].is_none());
+    }
+
+    #[test]
+    fn what_is_recorded_only_here_is_heard_only_here_and_one_undo_takes_it_back() {
+        let here = only_here();
+        let recorded = played(here.clone().started(), &[(0, on(70)), (10, off(70))]).finished(None);
+        assert_eq!(layers_in_each(&recorded), [1, 2]);
+        assert_eq!(recorded.undone().song(), here.song());
+    }
+
+    #[test]
+    fn only_here_is_undone_as_one_change_and_opening_the_usual_one_is_none() {
+        let here = only_here();
+        let before = here.clone().undone();
+        assert!(!before.song().has_only_here());
+        assert_eq!(before.song().order.len(), 2);
+        let changed = here.edited(STEP_ON);
+        let there = arrange(changed.clone(), Arrange::Everywhere);
+        assert_eq!(there.song().open(), 0);
+        assert_eq!(there.before.len(), changed.before.len());
+        let as_elsewhere = arrange(changed.clone(), Arrange::AsElsewhere);
+        assert!(!as_elsewhere.song().has_only_here());
+        assert_eq!(as_elsewhere.undone().song(), changed.song());
+    }
+
+    #[test]
+    fn while_it_records_the_place_stays_as_it_is() {
+        let recording = only_here().started();
+        for how in [
+            Arrange::Everywhere,
+            Arrange::AsElsewhere,
+            Arrange::Here { place: 0 },
+        ] {
+            let next = arrange(recording.clone(), how);
+            assert!(Arc::ptr_eq(next.song(), recording.song()));
+        }
+    }
+
     #[derive(Clone, Debug)]
     enum Act {
         Edit(Change),
@@ -1405,6 +1541,8 @@ mod tests {
                 .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
             layer.prop_map(|layer| Change::LevelEverywhere { layer }),
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
+            (0_usize..4, proptest::option::of(any::<u8>()))
+                .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         ]
     }
 
@@ -1463,6 +1601,10 @@ mod tests {
                 Just(Arrange::Copy),
                 (0_usize..4).prop_map(|section| Arrange::Open { section }),
                 (0_usize..4).prop_map(|place| Arrange::Remove { place }),
+                (0_usize..4).prop_map(|place| Arrange::Here { place }),
+                (0_usize..4).prop_map(|section| Arrange::Again { section }),
+                Just(Arrange::Everywhere),
+                Just(Arrange::AsElsewhere),
                 (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
             ]
             .prop_map(|how| Act::Edit(Change::Arrange { how })),
@@ -1522,7 +1664,10 @@ mod tests {
         #[test]
         fn whatever_is_done_the_song_can_be_played_and_undone(acts in acts()) {
             let recorder = acts.iter().fold(Recorder::default(), done);
-            prop_assert!(recorder.to_save().is_sound());
+            let saved = recorder.to_save();
+            prop_assert!(saved.is_sound());
+            let text = serde_json::to_string(&saved).expect("text");
+            prop_assert_eq!(serde_json::from_str::<Song>(&text).expect("a song"), saved);
             // While it records, undo stays in the part that is open.
             let first = (0..MOST_UNDOS).fold(recorder.finished(None), |recorder, _| recorder.undone());
             prop_assert!(first.song().is_empty());

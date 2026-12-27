@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { partText } from '../../arranging';
   import { colourOf, partName } from '../../parts';
   import { noteName } from '../../notes';
   import Button from '../../sparks/Button.svelte';
@@ -26,7 +27,7 @@
 <div>
   <Where
     message={session.message}
-    path={['Beat', capital(partName(session.selected))]}
+    path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
     next="Hit a pad to go to its beat"
   />
   <header>

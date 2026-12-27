@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { partText } from '../../arranging';
   import DeckBeat from '../deck/DeckBeat.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { noteName } from '../../notes';
@@ -45,7 +46,11 @@
   />
 {:else}
   <div>
-    <Where message={session.message} path={['Beat', session.padName(session.selected)]} {next} />
+    <Where
+      message={session.message}
+      path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
+      {next}
+    />
     <p class="row">
       <Button
         size="small"

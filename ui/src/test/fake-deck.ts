@@ -5,6 +5,7 @@ import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
+import { layerName } from '../layers';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
@@ -13,6 +14,7 @@ import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { Handle } from '../types/Handle';
 import type { Midi } from '../types/Midi';
+import type { KeptLoop } from '../types/KeptLoop';
 import type { Layer } from '../types/Layer';
 import type { Note } from '../types/Note';
 import type { NoteChange } from '../types/NoteChange';
@@ -179,16 +181,59 @@ const without = (song: Song, order: readonly Place[], place: number): Song => {
   return { ...song, sections, open, order: isOne ? [] : next };
 };
 
+const onlyHere = (song: Song, order: readonly Place[], at: number): Song => {
+  const place = order[at];
+  const usual = song.sections[place?.section ?? -1];
+  if (!place || !usual) return song;
+  const open = song.sections.length;
+  return {
+    ...song,
+    sections: [
+      ...song.sections,
+      { ...usual, title: `${usual.title}, only here`, of: place.section },
+    ],
+    order: [...order].with(at, { ...place, section: open }),
+    open,
+  };
+};
+/** Only for a part that is the last one. */
+const asElsewhere = (song: Song, order: readonly Place[]): Song => {
+  const usual = song.sections[song.open]?.of ?? song.open;
+  const back = (place: Place) =>
+    place.section === song.open ? { ...place, section: usual } : place;
+  return {
+    ...song,
+    sections: song.sections.toSpliced(song.open, 1),
+    order: order.map(back),
+    open: usual,
+  };
+};
+
+type ForWhere = Extract<Arrange, { kind: 'here' | 'everywhere' | 'asElsewhere' }>;
+const isWhere = (how: Arrange): how is ForWhere =>
+  ['here', 'everywhere', 'asElsewhere'].includes(how.kind);
+const forWhere = (song: Song, order: readonly Place[], how: ForWhere): Song => {
+  switch (how.kind) {
+    case 'here':
+      return onlyHere(song, order, how.place);
+    case 'everywhere':
+      return { ...song, open: song.sections[song.open]?.of ?? song.open };
+    case 'asElsewhere':
+      return asElsewhere(song, order);
+  }
+};
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
+  if (isWhere(how)) return forWhere(song, order, how);
   const id = Math.max(...order.map((place) => place.id)) + 1;
   switch (how.kind) {
     case 'open':
       return { ...song, open: how.section };
     case 'copy': {
       const at = song.sections.length;
-      const copy = { name: null, title: `Part ${String(at + 1)}`, bars: song.bars };
+      const copy = { name: null, title: `Part ${String(at + 1)}`, of: null, bars: song.bars };
       return {
         ...song,
         sections: [...song.sections, copy],
@@ -198,7 +243,7 @@ const arranged = (song: Song, how: Arrange): Song => {
     }
     case 'name': {
       const title = how.name ?? `Part ${String(song.open + 1)}`;
-      const named = { name: how.name, title, bars: song.bars };
+      const named = { name: how.name, title, of: null, bars: song.bars };
       return { ...song, sections: song.sections.with(song.open, named) };
     }
     case 'again':
@@ -225,6 +270,8 @@ export const NEW_LAYER: Layer = {
   notes: [],
   lines: [],
   output: NO_MIX.keys,
+  bars: null,
+  different: false,
 };
 
 const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }>): Song =>
@@ -252,8 +299,8 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   }
 };
 
-type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' }>;
-/** How loud a layer is, or the beat. */
+type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' | 'round' }>;
+/** How loud and how long a layer is, or how loud the beat is. */
 const levelled = (song: Song, { kind: _kind, layer, ...level }: LevelChange): Song =>
   layer === null
     ? { ...song, beat: { ...song.beat, ...level } }
@@ -272,6 +319,7 @@ const withSetting = (song: Song, change: Setting): Song => {
     }
     case 'mute':
     case 'loudness':
+    case 'round':
       return { ...levelled(song, change), canUndo: true };
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
@@ -323,6 +371,9 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
   let clip: readonly Note[] = [];
+  let loops: readonly KeptLoop[] = [
+    { name: 'loop-1766000000', title: 'Microphone', bars: 2, tempo: 80, hasVoice: true },
+  ];
   let gear: Gear = {
     speakers: [
       { id: 'speakers', name: 'Loudspeakers' },
@@ -458,6 +509,40 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     playOnly: vi.fn<Deck['playOnly']>(),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),
+    layersApart: vi.fn<Deck['layersApart']>(() =>
+      Promise.resolve([
+        ...song.layers.map((layer, at) => ({
+          name: `${String(at + 1)} ${layerName(layer)}`,
+          isOff: layer.muted,
+        })),
+        { name: 'Beat', isOff: song.beat.muted },
+      ]),
+    ),
+    saveApart: vi.fn<Deck['saveApart']>(() =>
+      Promise.resolve({ folder: 'song-1766000000 layers', files: 2, leftOut: [] }),
+    ),
+    stopApart: vi.fn<Deck['stopApart']>(),
+    keepLoop: vi.fn<Deck['keepLoop']>((layer) => {
+      const one = layer === null ? undefined : song.layers[layer];
+      const kept = {
+        name: `loop-${String(1766000000 + loops.length)}`,
+        title: one ? layerName(one) : 'Beat',
+        bars: one ? (one.bars ?? song.bars) : 1,
+        tempo: song.tempo,
+        hasVoice: false,
+      };
+      loops = [kept, ...loops];
+      return Promise.resolve(kept);
+    }),
+    keptLoops: vi.fn(() => Promise.resolve(loops)),
+    putLoop: vi.fn<Deck['putLoop']>((name) => {
+      const sounds = loops.filter((kept) => kept.name === name).map(({ title }) => title);
+      return change({
+        ...song,
+        canUndo: true,
+        layers: [...song.layers, { ...NEW_LAYER, sounds }],
+      });
+    }),
     songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
     open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
     begin: vi.fn<Deck['begin']>(() => {

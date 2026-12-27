@@ -1,0 +1,220 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type App, createApp } from './app';
+import { hear, hearNothing, PLACES, SAVED, saveSong, STATUS, STEPS_ON } from './checks';
+import { openSoundFile } from './sound-file';
+
+const real = createApp({ width: 1280, height: 900 });
+let app: App;
+beforeAll(async () => {
+  app = await real.open();
+});
+afterAll(() => real.close(app));
+
+type SoundFile = ReturnType<typeof openSoundFile>;
+
+/** At speed 100. */
+const BAR = 2.4;
+/** Every part has four bars. */
+const PART = 4 * BAR;
+const ROWS = '.device [data-scrolls] [role=group] button';
+const KEEP = '.device .change button:first-child';
+const PUT = '.device .change button:nth-child(2)';
+const FILES = '.device [aria-label="Files of this song"] li';
+
+const record = async (note: number) => {
+  await app.press('Record');
+  await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1 of 4');
+  await app.press(`Note ${String(note)}`, 'window', 300);
+  await app.press('Finish');
+  await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+  await app.press('Stop');
+};
+/** The button of a layer says how loud it is too. The small words in between are not in its name. */
+const pickLayer = async (start: string) => {
+  const name = (await app.texts(ROWS)).find((text) => text.startsWith(start));
+  await app.pressOnScreen(name?.replace(/ (every|different) .*(?= [0-9]+$)/, '') ?? start);
+};
+const openBuild = async () => {
+  await app.pressOnScreen('Main');
+  await app.pressOnScreen('Build');
+};
+
+/** The bars with this note in them. A drum has a bit of every note, but much less of it. */
+const barsWith = (file: SoundFile, note: number) => {
+  const bars = Array.from({ length: 12 }, (_, bar) =>
+    Math.max(...Array.from({ length: 12 }, (_, at) => file.strength(bar * BAR + at * 0.2, note))),
+  );
+  const most = Math.max(...bars);
+  return bars.flatMap((strength, bar) => (strength > most / 3 ? [bar] : []));
+};
+
+describe('a whole song with only Build and what it opens', () => {
+  it('begins with a loop of a beat and a short layer that goes round', async () => {
+    await app.press('New');
+    await app.set('Loop', '4 bars');
+    await app.press('Pad 1');
+    await app.pressOnScreen('Beat');
+    await app.pressOnScreen('Step 1 of pad 1');
+    await app.pressOnScreen('Step 9 of pad 1');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    await app.pressOnScreen('Main');
+    await app.press('Note 60');
+    await record(60);
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await app.press('Stop');
+  });
+
+  it('gets a chorus with one more layer', async () => {
+    await openBuild();
+    // Only a song of more parts has names.
+    await app.pressOnScreen('Copy this part and go on');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+    await app.pressOnScreen('Part 1, place 1');
+    await app.setOnScreen('Name of this part', 'Verse');
+    await expect.poll(async () => (await app.texts(PLACES))[0]).toContain('1 Verse');
+    await app.pressOnScreen('Part 2, place 2');
+    await app.setOnScreen('Name of this part', 'Chorus');
+    await app.pressOnScreen('Main');
+    await record(67);
+    await openBuild();
+    await app.pressOnScreen('Play it again later');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(3);
+  });
+
+  it('has a layer that is silent in the last place only', async () => {
+    await app.pressOnScreen('Chorus, place 3');
+    await app.pressOnScreen('Only here');
+    await expect.poll(() => app.text('.device')).toContain('Heard in place 3 and nowhere else');
+    await app.pressOnScreen('Layers');
+    const isOn = (await app.texts(ROWS)).find((text) => text.startsWith('1 '));
+    expect(isOn).toContain('every bar');
+    await pickLayer('1 ');
+    await app.set('Heard', 'Off');
+    await expect
+      .poll(() => app.texts(ROWS))
+      .toContainEqual(expect.stringContaining('different here'));
+    await app.pressOnScreen('Notes');
+    expect(await app.text('.device h2')).toContain('Chorus, only here');
+  });
+
+  it('becomes a sound file in which all of that is heard', async () => {
+    const { file } = await saveSong(app);
+    expect(file.seconds).toBeGreaterThan(3 * PART);
+    // The first layer goes round every bar, and is not in the last part.
+    expect(barsWith(file, 60)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(barsWith(file, 67)).toEqual([4, 8]);
+  });
+
+  it('becomes a sound file for every layer, all equally long', async () => {
+    await app.pressOnScreen('Songs');
+    await app.pressOnScreen('Save its layers apart');
+    await expect.poll(() => app.texts(FILES)).toHaveLength(3);
+    await app.pressOnScreen('Make 3 files');
+    await expect.poll(() => app.text('.device'), { timeout: 30_000 }).toContain('in the folder');
+    const folder = readdirSync(app.songs).find((name) => name.endsWith(' layers')) ?? '';
+    const names = readdirSync(join(app.songs, folder)).toSorted();
+    expect(names).toHaveLength(3);
+    expect(names.at(-1)).toBe('Beat.wav');
+    const files = names.map((name) => openSoundFile(join(app.songs, folder, name)));
+    expect(new Set(files.map(({ seconds }) => seconds)).size).toBe(1);
+    const [first, second, beat] = files;
+    if (!first || !second || !beat) throw new Error('a file is missing');
+    expect(barsWith(first, 60)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(first.most(2 * PART + 1, 3 * PART)).toBeLessThan(0.001);
+    expect(barsWith(second, 67)).toEqual([4, 8]);
+    expect(beat.most(2 * PART, 2 * PART + 0.5)).toBeGreaterThan(0.02);
+  });
+
+  it('opens again with the place that is different, which can be as elsewhere again', async () => {
+    await app.press('New');
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await openBuild();
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(3);
+    expect((await app.texts(PLACES))[2]).toContain('3 Chorus, only here');
+    await app.pressOnScreen('Chorus, only here, place 3');
+    await app.pressOnScreen('As elsewhere again');
+    await expect.poll(async () => (await app.texts(PLACES))[2]).not.toContain('only here');
+    const { file } = await saveSong(app);
+    expect(barsWith(file, 60)).toEqual(Array.from({ length: 12 }, (_, bar) => bar));
+  });
+
+  it('takes the last change back with Undo', async () => {
+    await app.press('Undo');
+    await expect.poll(async () => (await app.texts(PLACES))[2]).toContain('only here');
+  });
+
+  it('gives a loop to another song, with its sound and at another speed', async () => {
+    await openBuild();
+    await app.pressOnScreen('Verse, place 1');
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Kept loops');
+    await app.pressOnScreen(await app.text(KEEP));
+    await expect.poll(() => app.text(STATUS)).toContain('It is here in every song');
+    await app.press('New');
+    await app.set('Speed', '120');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Kept loops');
+    await expect.poll(() => app.text('.device')).toContain('It was made at speed 100');
+    await app.pressOnScreen(await app.text(PUT));
+    await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
+    const { file } = await saveSong(app);
+    // Four times four bars of two seconds, and the loop has one bar.
+    expect(file.seconds).toBeGreaterThan(32);
+    const strengths = Array.from({ length: 16 }, (_, bar) =>
+      Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
+    );
+    expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);
+  });
+
+  it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {
+    const pick = async (group: string, sound: string) => {
+      await app.press('Sounds');
+      await app.pressOnScreen(group);
+      await app.pressOnScreen(sound);
+      await app.press('Sounds');
+      await expect.poll(() => app.text('.screen strong')).toBe(sound);
+    };
+    await app.press('New');
+    await app.set('Loop', '4 bars');
+    await app.press('Note 60');
+    await pick('Leads', 'Big mono');
+    await record(48);
+    await pick('Soft pads', 'Warm poly');
+    await record(60);
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
+    const { name } = await saveSong(app);
+    const sound = readFileSync(join(app.songs, `${name}.wav`));
+
+    await app.press('New');
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(SAVED));
+    await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    const rows = await app.texts(ROWS);
+    expect(rows).toContainEqual(expect.stringMatching(/^1 .*Big mono.*every bar/));
+    expect(rows).toContainEqual(expect.stringMatching(/^2 .*Warm poly/));
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await app.press('Stop');
+    const again = await saveSong(app);
+    expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
+  });
+});

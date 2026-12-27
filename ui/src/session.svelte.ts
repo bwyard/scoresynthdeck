@@ -1,3 +1,4 @@
+import { createApart } from './apart.svelte';
 import { createArranging } from './arranging';
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
@@ -24,6 +25,7 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
@@ -64,8 +66,10 @@ export type Side =
   | 'beat'
   | 'steps'
   | 'layers'
+  | 'loops'
   | 'sounds'
   | 'songs'
+  | 'apart'
   | 'build'
   | 'settings'
   | 'help'
@@ -280,6 +284,8 @@ export const createSession = (deck: Deck, store: Store) => {
     say,
   });
   const layering = createLayering({ tape, say });
+  const keeping = createKeeping({ deck, tape, layering, say });
+  const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
@@ -300,6 +306,7 @@ export const createSession = (deck: Deck, store: Store) => {
     build: arranging,
     steps: listing,
     layers: layering,
+    loops: keeping,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -379,6 +386,7 @@ export const createSession = (deck: Deck, store: Store) => {
     turnTheScreenTo(side === next ? 'pads' : next);
     if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
+    if (side === 'loops') await keeping.look();
     if (side === 'gear' || side === 'settings') await gear.look();
     if (side === 'midi') await midi.look();
   };
@@ -487,6 +495,7 @@ export const createSession = (deck: Deck, store: Store) => {
     step: tape.moveTo,
     place: tape.reach,
     end: tape.end,
+    apart: apart.reach,
     microphone: tape.heard,
     loudness: gear.hear,
     volume: master.show,
@@ -540,6 +549,10 @@ export const createSession = (deck: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    /** Loops that are kept for other songs. */
+    keeping,
+    /** Sound files of every layer. */
+    apart,
     /** The volume of everything. */
     master,
     /** What the knobs and pedals of MIDI devices do. */

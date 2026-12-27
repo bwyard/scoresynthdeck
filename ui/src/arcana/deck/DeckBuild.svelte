@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { MOST_TIMES, NAME_CHOICES, orderOf, timesText, titleOf } from '../../arranging';
+  import {
+    MOST_TIMES,
+    NAME_CHOICES,
+    orderOf,
+    timesText,
+    titleOf,
+    whereText,
+  } from '../../arranging';
+  import OnlyHere from '../../sigils/OnlyHere.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
   import { barsText } from '../../song';
@@ -33,7 +41,7 @@
 <div>
   <Where
     message={session.message}
-    path={['Build', titleOf(tape.song, tape.song.open)]}
+    path={['Build', whereText(tape.song)]}
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >
     {#if isArranged}
@@ -55,6 +63,7 @@
       >
     {/each}
   </Scroll>
+  {#if arranging.hasOthers}<OnlyHere {session} />{/if}
   {#if isArranged}
     <section>
       <ChoiceBox
@@ -103,6 +112,10 @@
     grid-auto-flow: column;
     grid-auto-columns: auto;
     gap: 0.3em;
+  }
+  /* Five buttons in a row leave no room for the wide letters of some computers. */
+  section > :global(button) {
+    padding-inline: 0.2em;
   }
   span {
     opacity: 0.7;

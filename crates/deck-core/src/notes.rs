@@ -148,7 +148,7 @@ impl Song {
         else {
             return self;
         };
-        let loop_length = self.length();
+        let loop_length = self.round_of(layer);
         let can_be = note < NOTES && (0..loop_length).contains(&at) && velocity.is_finite();
         let voice = self.parts.get(usize::from(part)).copied();
         if let (Some(voice), Some(layer)) = (voice.filter(|_| can_be), self.layers.get_mut(layer)) {
@@ -167,7 +167,6 @@ impl Song {
     /// The song after one note was changed. What can't be done changes nothing.
     #[must_use]
     pub(crate) fn with_note(mut self, change: NoteChange) -> Self {
-        let length = self.length();
         match change {
             NoteChange::Add {
                 layer,
@@ -225,11 +224,12 @@ impl Song {
                 index,
                 length: wanted,
             } => {
+                let longest = self.round_of(layer);
                 if let Some(played) = self.note_mut(layer, index) {
-                    played.length = wanted.clamp(1, length);
+                    played.length = wanted.clamp(1, longest);
                 }
             }
-            NoteChange::Move { layer, index, at } if (0..length).contains(&at) => {
+            NoteChange::Move { layer, index, at } if (0..self.round_of(layer)).contains(&at) => {
                 if let Some(played) = self.note_mut(layer, index) {
                     played.at = at;
                 }

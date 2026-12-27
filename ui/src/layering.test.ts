@@ -147,13 +147,13 @@ describe('the page Layers', () => {
 
   it('says it is for all parts only when there are more', async () => {
     const { deck, user, pick } = await openLayers();
-    expect(screen.queryByRole('button', { name: 'Do this in all parts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'As loud in all parts' })).toBeNull();
     await user.click(button('All parts'));
     await user.click(button('Copy this part and go on'));
     await user.click(button('Layers'));
     await pick('1 Organ');
-    await user.click(button('Do this in all parts'));
+    await user.click(button('As loud in all parts'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'levelEverywhere', layer: 0 });
-    expect(await screen.findByText('This layer is like this in all parts')).toBeVisible();
+    expect(await screen.findByText('This layer is as loud in all parts')).toBeVisible();
   });
 });

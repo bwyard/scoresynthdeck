@@ -3,10 +3,12 @@
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
-use crate::files;
+use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
+use crate::loops::{self, KeptLoop};
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
@@ -212,9 +214,51 @@ pub async fn save(app: State<'_, App>) -> Answer<String> {
     Ok(name)
 }
 
+/// Every layer that would get a sound file, and those that are off.
+#[tauri::command]
+pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
+    apart::layers_of(&app.song_apart(whole))
+}
+
+/// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
+#[tauri::command]
+pub async fn save_apart(
+    app: State<'_, App>,
+    window: tauri::AppHandle,
+    whole: bool,
+) -> Answer<SavedApart> {
+    let folder = files::folder().map_err(in_words)?;
+    app.save_apart_in(&folder, whole, &window)
+}
+
+/// Makes no more files after this one, and keeps none of them.
+#[tauri::command]
+pub fn stop_apart(app: State<App>) {
+    app.stop_apart();
+}
+
+/// Keeps a layer of the open part for other songs, or its beat when there is no layer.
+#[tauri::command]
+pub async fn keep_loop(app: State<'_, App>, layer: Option<usize>) -> Answer<KeptLoop> {
+    let folder = files::folder().map_err(in_words)?;
+    app.keep_loop_in(&folder, layer).map_err(in_words)
+}
+
+#[tauri::command]
+pub fn kept_loops() -> Vec<KeptLoop> {
+    files::folder().map_or_default(|folder| loops::list(&folder))
+}
+
+/// Puts a kept loop in the open part, as one more layer.
+#[tauri::command]
+pub async fn put_loop(app: State<'_, App>, name: String) -> Answer<ShownSong> {
+    let folder = files::folder().map_err(in_words)?;
+    app.put_loop_in(&folder, &name).map_err(in_words)
+}
+
 #[tauri::command]
 pub fn songs() -> Vec<String> {
-    files::folder().map_or_default(|folder| files::names(&folder))
+    files::folder().map_or_default(|folder| files::names(&folder, Saved::Song))
 }
 
 #[tauri::command]

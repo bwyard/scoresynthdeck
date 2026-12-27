@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { partText } from '../../arranging';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
   import DrawField from '../../sigils/DrawField.svelte';
@@ -13,7 +14,7 @@
 <div>
   <Where
     message={session.message}
-    path={['Theremin', drawing.isOn ? 'Draw' : undefined]}
+    path={drawing.isOn ? ['Theremin', 'Draw', partText(session.tape.song)] : ['Theremin']}
     next={drawing.isOn ? 'Right is later, up is higher' : 'Slide: right is higher, up is louder'}
   >
     {#if drawing.isOn}

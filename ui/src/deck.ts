@@ -6,10 +6,13 @@ import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
 import type { Gear } from './types/Gear';
 import type { Handle } from './types/Handle';
+import type { KeptLoop } from './types/KeptLoop';
+import type { LayerApart } from './types/LayerApart';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
+import type { SavedApart } from './types/SavedApart';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
@@ -30,6 +33,8 @@ export type News = {
   place: number;
   /** The whole song is over. */
   end: null;
+  /** Which sound file of the layers is made now, and of how many. */
+  apart: readonly [at: number, of: number];
   drawing: readonly number[];
   /** The microphone is closed again, and whether that added a layer. */
   microphone: boolean;
@@ -54,6 +59,7 @@ const NAMES = [
   'step',
   'place',
   'end',
+  'apart',
   'drawing',
   'microphone',
   'loudness',
@@ -139,6 +145,19 @@ export const deck = {
   },
   stop: () => invoke<null>('stop'),
   save: () => invoke<string>('save'),
+  /** Every layer of the song or of the open part, and whether it would get a sound file. */
+  layersApart: (whole: boolean) => invoke<readonly LayerApart[]>('layers_apart', { whole }),
+  /** Makes them all, which can take minutes. */
+  saveApart: (whole: boolean) => invoke<SavedApart>('save_apart', { whole }),
+  stopApart: () => {
+    send('stop_apart');
+  },
+  /** Keeps a layer of the open part for other songs, or the beat without a number. */
+  keepLoop: (layer: number | null) => invoke<KeptLoop>('keep_loop', { layer }),
+  /** All kept loops, newest first. */
+  keptLoops: () => invoke<readonly KeptLoop[]>('kept_loops'),
+  /** Puts one of them in the open part, as one more layer. */
+  putLoop: (name: string) => invoke<Song>('put_loop', { name }),
   songs: () => invoke<readonly string[]>('songs'),
   open: (name: string) => invoke<Everything>('open', { name }),
   /** Begins another song, and gives the name of the old one if there was anything in it. */
