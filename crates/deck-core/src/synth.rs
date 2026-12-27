@@ -259,6 +259,9 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
     parts
 }
 
+/// A long note is not heard to its end when it is only tried.
+const LONGEST_HEARD_SECONDS: f32 = 2.0;
+
 /// A note that begins.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Press {
@@ -679,7 +682,9 @@ impl Synth {
     }
 
     /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
-    pub(crate) fn hear(&mut self, note: &Note, output: Output, blocks: u32) {
+    pub(crate) fn hear(&mut self, note: &Note, output: Output, ticks_per_block: f64) {
+        let longest = f64::from(LONGEST_HEARD_SECONDS / self.pace.block_seconds);
+        let blocks = (note.length as f64 / ticks_per_block).min(longest);
         self.release(|slot| slot.press.own.is_some());
         self.start(Press {
             part: note.part,
@@ -687,7 +692,7 @@ impl Synth {
             velocity: note.velocity,
             own: Some(note.voice),
             output,
-            blocks: Some(blocks),
+            blocks: Some(blocks.max(1.0) as u32),
             ..Press::default()
         });
     }

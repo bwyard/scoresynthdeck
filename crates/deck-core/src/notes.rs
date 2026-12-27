@@ -225,8 +225,7 @@ impl Song {
             | NoteChange::Move { layer, .. } => self
                 .layers
                 .get(layer)
-                .map(|layer| layer.output)
-                .unwrap_or_default(),
+                .map_or_else(Output::default, |layer| layer.output),
         }
     }
 

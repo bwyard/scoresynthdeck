@@ -18,9 +18,6 @@ const PIECE: usize = BLOCK * 20;
 /// More than a piece can bring, so that the list never has to grow while sound is worked out.
 const MOST_HEARD: usize = 256;
 
-/// A long note is not heard to its end when it is only tried.
-const LONGEST_HEARD_SECONDS: f32 = 2.0;
-
 /// What the player asks of the deck. Whoever sends a song keeps a copy until the deck has let go of
 /// it, so that none is ever freed while sound is worked out.
 #[derive(Clone, Debug)]
@@ -348,12 +345,7 @@ impl<H: Helper> Deck<H> {
                     });
                 }
             }
-            Order::Hear(note, output) => {
-                let (_, ticks) = player.ticks();
-                let longest = LONGEST_HEARD_SECONDS / self.block_seconds;
-                let blocks = (note.length as f64 / ticks).min(f64::from(longest));
-                self.live.hear(&note, output, blocks.max(1.0) as u32);
-            }
+            Order::Hear(note, output) => self.live.hear(&note, output, player.ticks().1),
             Order::KeysPlay(part) => self.keys.play(part),
             Order::Play(Event::NoteOn {
                 part: KEYS,
