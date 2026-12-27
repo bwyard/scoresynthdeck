@@ -657,6 +657,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-clock"
+version = "0.1.0"
+dependencies = [
+ "prime-tempo",
+ "proptest",
+]
+
+[[package]]
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
@@ -2577,6 +2585,12 @@ source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f9
 dependencies = [
  "glam",
 ]
+
+[[package]]
+name = "prime-tempo"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "271750ea6b5bbb922fc7d5b8c787372455be372d2903c975ccc8d97434c2c202"
 
 [[package]]
 name = "proc-macro-crate"

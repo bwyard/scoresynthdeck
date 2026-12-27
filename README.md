@@ -20,6 +20,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 |---|---|
 | `crates/deck-core` | The instrument: sounds, beats, layers, songs |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
+| `crates/deck-clock` | Playing in time with other devices, with a MIDI clock. Not in the app yet |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
