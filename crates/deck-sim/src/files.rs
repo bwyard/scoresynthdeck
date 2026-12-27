@@ -1,5 +1,6 @@
 use deck_core::{Layer, Song, Take, render};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::File;
 use std::io::Write;
@@ -57,6 +58,9 @@ struct Page<'a> {
     #[serde(flatten)]
     song: &'a Song,
 }
+
+/// All of a sound file is in memory while it is made. An hour would take 700 MB.
+const MOST_MINUTES: f64 = 30.0;
 
 /// A name that no song has yet. It is the time in seconds, or the next one that is free.
 pub fn new_name(folder: &Path) -> Result<String> {
@@ -128,14 +132,18 @@ fn take_sound(file: &Path) -> Result<Vec<f32>> {
         .ok_or_else(|| "the recording is damaged".into())
 }
 
-/// The take with its sound. Without its file it is silent, so that the rest of the song still opens.
-fn with_sound(folder: &Path, take: &Take) -> Take {
-    Take {
-        sound: take_sound(&take_file(folder, take))
-            .unwrap_or_default()
-            .into(),
-        ..take.clone()
-    }
+/// The sound of every take, by its number. A copied part has the same ones, which are read once. Without
+/// its file a take is silent, so that the rest of the song still opens.
+fn take_sounds(folder: &Path, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
+    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+    let files: BTreeMap<_, _> = takes
+        .map(|take| (take.id, take_file(folder, take)))
+        .collect();
+    let read = |file: PathBuf| take_sound(&file).unwrap_or_default().into();
+    files
+        .into_iter()
+        .map(|(id, file)| (id, read(file)))
+        .collect()
 }
 
 fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
@@ -148,8 +156,12 @@ fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
+    let sounds = take_sounds(folder, &song);
     let song = song.with_all_layers(|layer| Layer {
-        take: layer.take.map(|take| with_sound(folder, &take)),
+        take: layer.take.map(|take| Take {
+            sound: sounds.get(&take.id).cloned().unwrap_or_default(),
+            ..take
+        }),
         ..layer
     });
     Ok((song, saved_as.filter(|name| is_song(name))))
@@ -184,6 +196,9 @@ pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
 
 /// Makes the sound file of a saved song. The one from before stays until the new one is whole.
 pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
+    if song.minutes(TIMES) > MOST_MINUTES {
+        return Err(format!("longer than {MOST_MINUTES} minutes. The song itself is kept").into());
+    }
     let new = folder.join(format!("{name}.wav.new"));
     let mut wav = hound::WavWriter::create(&new, WAV)?;
     render(&Arc::new(song), WAV.sample_rate, TIMES)

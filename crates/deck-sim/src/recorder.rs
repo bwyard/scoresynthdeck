@@ -114,7 +114,15 @@ impl Recorder {
     }
 
     pub fn can_undo(&self) -> bool {
-        !self.before.is_empty()
+        let has_played = |now: &Recording| !now.steps.is_empty();
+        self.recording.as_ref().is_some_and(has_played) || self.song_before().is_some()
+    }
+
+    /// The song that undo goes back to. What is recorded belongs to the part that is open, so that one stays
+    /// open meanwhile.
+    fn song_before(&self) -> Option<&Arc<Song>> {
+        let can_go = |last: &&Arc<Song>| self.recording.is_none() || last.has_parts_of(&self.song);
+        self.before.last().filter(can_go)
     }
 
     /// The song with the sounds as they are now.
@@ -138,6 +146,10 @@ impl Recorder {
             return self.redrawn(next);
         }
         let song = Arc::new(Song::clone(&self.song).changed(change));
+        let is_same = matches!(change, Change::Arrange { .. }) && song.is_arranged_as(&self.song);
+        if is_same {
+            return self;
+        }
         let is_kept = matches!(
             change,
             Change::Tempo { .. }
@@ -250,12 +262,12 @@ impl Recorder {
                 ..self
             };
         }
-        let Some((last, before)) = self.before.split_last() else {
+        let Some(last) = self.song_before().map(|last| self.as_now(last)) else {
             return self;
         };
+        self.before.pop();
         Self {
-            song: self.as_now(last),
-            before: before.to_vec(),
+            song: last,
             recording: self.recording.map(Recording::interrupted),
             ..self
         }
@@ -694,6 +706,33 @@ mod tests {
     }
 
     #[test]
+    fn undo_while_recording_never_goes_to_another_part() {
+        let arrange = |how| Change::Arrange { how };
+        let recording = Recorder::default()
+            .edited(arrange(Arrange::Copy))
+            .edited(arrange(Arrange::Open { section: 0 }))
+            .edited(Change::Bars { bars: 4 })
+            .edited(arrange(Arrange::Open { section: 1 }))
+            .started();
+        let undone = recording.clone().undone();
+        assert_eq!((undone.song().open(), undone.song().bars), (1, 2));
+        assert!(!recording.can_undo());
+        assert_eq!(undone.finished(None).undone().song().open(), 0);
+    }
+
+    #[test]
+    fn what_can_not_be_done_leaves_nothing_to_undo() {
+        let arrange = |how| Change::Arrange { how };
+        let full = (0..20).fold(Recorder::default(), |recorder, _| {
+            recorder.edited(arrange(Arrange::Copy))
+        });
+        assert_eq!(full.song().sections().count(), 16);
+        assert_eq!(full.before.len(), 15);
+        let same = full.edited(arrange(Arrange::Move { from: 2, to: 2 }));
+        assert_eq!(same.before.len(), 15);
+    }
+
+    #[test]
     fn the_part_that_is_recorded_into_stays_open() {
         let both = Recorder::default().edited(Change::Arrange { how: Arrange::Copy });
         let recorder = played(both.started(), &[(0, on(60))])
@@ -1027,6 +1066,13 @@ mod tests {
                 };
                 Act::Edit(Change::Note { how })
             }),
+            prop_oneof![
+                Just(Arrange::Copy),
+                (0_usize..4).prop_map(|section| Arrange::Open { section }),
+                (0_usize..4).prop_map(|place| Arrange::Remove { place }),
+                (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
+            ]
+            .prop_map(|how| Act::Edit(Change::Arrange { how })),
             Just(Act::Undo),
             Just(Act::Start),
             at.clone().prop_map(Act::Finish),
@@ -1076,7 +1122,8 @@ mod tests {
         fn whatever_is_done_the_song_can_be_played_and_undone(acts in acts()) {
             let recorder = acts.iter().fold(Recorder::default(), done);
             prop_assert!(recorder.to_save().is_sound());
-            let first = (0..MOST_UNDOS).fold(recorder, |recorder, _| recorder.undone());
+            // While it records, undo stays in the part that is open.
+            let first = (0..MOST_UNDOS).fold(recorder.finished(None), |recorder, _| recorder.undone());
             prop_assert!(first.song().is_empty());
             prop_assert!(!first.can_undo());
         }

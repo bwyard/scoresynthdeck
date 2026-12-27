@@ -12,6 +12,7 @@ import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
+import type { Place } from '../types/Place';
 import type { Song } from '../types/Song';
 
 const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
@@ -79,9 +80,23 @@ const withNote = (song: Song, how: NoteChange): Song => {
   return { ...song, layers };
 };
 
+/** A part that is played nowhere any more goes away. One part that is played once has no order. */
+const without = (song: Song, order: readonly Place[], place: number): Song => {
+  const gone = order[place]?.section ?? 0;
+  const rest = order.toSpliced(place, 1);
+  if (rest.some(({ section }) => section === gone)) return { ...song, order: rest };
+  const moved = (section: number) => section - Number(section > gone);
+  const sections = song.sections.toSpliced(gone, 1);
+  const next = rest.map((at) => ({ ...at, section: moved(at.section) }));
+  const isOne = next.length === 1 && next[0]?.times === 1;
+  const open = Math.min(moved(song.open), sections.length - 1);
+  return { ...song, sections, open, order: isOne ? [] : next };
+};
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
+  const id = Math.max(...order.map((place) => place.id)) + 1;
   switch (how.kind) {
     case 'open':
       return { ...song, open: how.section };
@@ -92,7 +107,7 @@ const arranged = (song: Song, how: Arrange): Song => {
         ...song,
         sections: [...song.sections, copy],
         open: at,
-        order: [...order, { section: at, times: 1 }],
+        order: [...order, { id, section: at, times: 1 }],
       };
     }
     case 'name': {
@@ -101,7 +116,7 @@ const arranged = (song: Song, how: Arrange): Song => {
       return { ...song, sections: song.sections.with(song.open, named) };
     }
     case 'again':
-      return { ...song, order: [...order, { section: how.section, times: 1 }] };
+      return { ...song, order: [...order, { id, section: how.section, times: 1 }] };
     case 'move': {
       const place = order.slice(how.from, how.from + 1);
       return { ...song, order: order.toSpliced(how.from, 1).toSpliced(how.to, 0, ...place) };
@@ -114,7 +129,7 @@ const arranged = (song: Song, how: Arrange): Song => {
         ),
       };
     case 'remove':
-      return { ...song, order: order.toSpliced(how.place, 1) };
+      return without(song, order, how.place);
   }
 };
 

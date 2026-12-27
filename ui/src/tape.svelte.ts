@@ -12,7 +12,9 @@ type Microphone = 'closed' | 'opening' | 'unwanted' | 'open';
 /** The song: playing, recording and changing it. `say` puts a message on the screen. */
 export const createTape = (deck: Deck, say: (message: string) => void) => {
   let song = $state.raw<Song>(EMPTY);
-  let playing = $state(false);
+  /** What was begun with Play or a recording: only the open part goes round, or the whole song plays. */
+  let running = $state<'part' | 'whole' | null>(null);
+  const playing = $derived(running !== null);
   let clicking = $state(true);
   let step = $state<number | null>(null);
   /** Whether Play is for the whole song, once it has more than one loop. */
@@ -41,11 +43,12 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     wantsWhole = whole;
     place = null;
     step = null;
-    playing = true;
+    running = whole ? 'whole' : 'part';
     await deck.run(countIn, whole);
   };
   const runOpenPart = async () => {
-    if (!playing || isWhole) await run(true, false);
+    if (running !== 'part') await run(true, false);
+    wantsWhole = false;
   };
 
   const finishRecording = async (before: number) => {
@@ -123,7 +126,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   };
 
   const hasStopped = () => {
-    playing = false;
+    running = null;
     step = null;
     place = null;
   };
@@ -192,7 +195,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
         return;
       }
       wantsWhole = whole;
-      if (playing) await start();
+      if (playing && (running === 'whole') !== whole) await start();
     },
     draw: async (stroke: readonly Point[]) => {
       song = await deck.draw(stroke);
@@ -224,12 +227,17 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       say(clicking ? 'The click is on' : 'The click is off');
     },
     undo: async () => {
+      if (isListening()) {
+        say('Finish the recording first');
+        return;
+      }
       song = await deck.undo();
       say(layersBefore === null ? 'Undone' : 'Undone. Again takes the one before');
     },
     /** Begins another song. The old one is kept in the list. */
     begin: async () => {
       await stop();
+      wantsWhole = false;
       const message = await deck.begin().then(
         (old) => {
           if (microphone === 'open') microphone = 'closed';
@@ -271,9 +279,12 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       if (playing) step = next;
     },
     reach: (next: number) => {
-      if (playing && isWhole) place = next;
+      if (running === 'whole') place = next;
     },
-    end: hasStopped,
+    /** The whole song is over. It can come late, when only a part goes round already. */
+    end: () => {
+      if (running === 'whole') hasStopped();
+    },
   };
 };
 

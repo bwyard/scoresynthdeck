@@ -3,7 +3,11 @@
 /**
  * One place in the order of the song.
  */
-export type Place = { section: number, 
+export type Place = { 
+/**
+ * Stays with it when the order changes, so that it is known again while it plays.
+ */
+id: number, section: number, 
 /**
  * How often it is played here.
  */

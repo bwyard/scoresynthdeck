@@ -95,4 +95,65 @@ describe('the parts of a song', () => {
     const chosen = () => page.getByRole('button', { name: /^Part 1, place 2/ });
     await expect.poll(() => chosen().getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('does every quick turn of a knob, one after the other', async () => {
+    const { deck } = await withTwoParts();
+    deck.tell('control', { kind: 'turn', knob: 2, by: 1 });
+    deck.tell('control', { kind: 'turn', knob: 2, by: 1 });
+    deck.tell('control', { kind: 'turn', knob: 1, by: -1 });
+    deck.tell('control', { kind: 'turn', knob: 2, by: 1 });
+    await expect.poll(places).toEqual(['Part 2, place 1, 4 times', 'Part 1, place 2, once']);
+  });
+
+  it('goes back to one loop when only one part is left', async () => {
+    const { user } = await withTwoParts();
+    await user.click(button('Whole song'));
+    await user.click(button('Take it out'));
+    expect(places()).toEqual(['Part 1, place 1, once']);
+    expect(screen.queryByRole('button', { name: 'Whole song' })).toBeNull();
+  });
+
+  it('records the open part when the whole song played and only one part is left of it', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button('Whole song'));
+    await user.click(button(/^Play/));
+    await user.click(button('Take it out'));
+    await user.click(button(/^Record/));
+    expect(deck.run).toHaveBeenLastCalledWith(true, false);
+    deck.tell('end', null);
+    await user.click(button('Main'));
+    expect(screen.queryByText('Stopped')).toBeNull();
+    expect(button(/^Stop/)).toBeVisible();
+  });
+
+  it('does not begin again when what plays is chosen again', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button('Whole song'));
+    await user.click(button(/^Play/));
+    await user.click(button('Whole song'));
+    expect(deck.run).toHaveBeenCalledTimes(1);
+    await user.click(button('This part'));
+    expect(deck.run).toHaveBeenLastCalledWith(false, false);
+  });
+
+  it('can have 16 parts', async () => {
+    const { user } = await openBuild();
+    const copy = () => button('Copy this part and go on');
+    const press = async (before: Promise<void>) => {
+      await before;
+      await user.click(copy());
+    };
+    await Array.from({ length: 15 }).reduce<Promise<void>>(press, Promise.resolve());
+    expect(places()).toHaveLength(16);
+    expect(copy()).toBeDisabled();
+    expect(button('Play it again later')).toBeEnabled();
+  });
+
+  it('undoes nothing while the microphone listens', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button(/^Microphone/));
+    await user.click(button(/^Undo/));
+    expect(deck.undo).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Finish the recording first');
+  });
 });

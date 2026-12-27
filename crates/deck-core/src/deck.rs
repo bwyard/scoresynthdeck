@@ -364,7 +364,9 @@ impl<H: Helper> Deck<H> {
             }
             Order::Song(song) => {
                 self.hands.set(song.easy, &mut tell);
-                player.set_song(song);
+                if let Some(place) = player.set_song(song) {
+                    heard(Heard::Place { place });
+                }
             }
             Order::Open(song) => {
                 self.hands.let_all_go(&mut tell);

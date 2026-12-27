@@ -164,6 +164,8 @@ pub struct Catch {
     began: Option<Instant>,
     sound: Vec<f32>,
     round: Option<Round>,
+    /// The last moment that was seen.
+    seen: i64,
 }
 
 /// The moment a tick is heard, seen from another one.
@@ -185,6 +187,7 @@ impl Catch {
             began: None,
             sound: Vec::new(),
             round: None,
+            seen: i64::MIN,
         }
     }
 
@@ -202,8 +205,13 @@ impl Catch {
         }
     }
 
-    /// Follows the loop. The round is the first one that begins from now on.
+    /// Follows the loop. The round is the first one that begins from now on, also when the loop was
+    /// begun again.
     pub fn follow(&mut self, seen: Moment, seconds_per_tick: f64) {
+        if seen.tick < self.seen {
+            self.round = None;
+        }
+        self.seen = seen.tick;
         let when = |tick| moment_of(tick, seen, seconds_per_tick);
         let from = self.round.map_or_else(
             || (seen.tick.max(0) + self.ticks - 1) / self.ticks * self.ticks,
@@ -322,6 +330,20 @@ mod tests {
         let take = catch.take(1).unwrap();
         assert_eq!(take.sound.len(), 2_000);
         assert_eq!(loudest_at(&take), Some(100));
+    }
+
+    #[test]
+    fn a_loop_that_begins_again_begins_the_round_again() {
+        let start = Instant::now();
+        let mut catch = knock(start, 0, 0);
+        let mut see = |at, tick| {
+            let heard = after(start, at);
+            catch.follow(Moment { heard, tick }, PER_TICK);
+        };
+        see(0, LOOP * 40 + 100);
+        see(100, -500);
+        see(600, 0);
+        assert_eq!(catch.samples(), Some((600, 2_600)));
     }
 
     #[test]
