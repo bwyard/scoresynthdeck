@@ -5,9 +5,10 @@ type Spot = { x: number; y: number } | { problem: string };
 
 /**
  * Where to press a button, `right` and `down` being parts of it from 0 to 1. `screen` is the deck's own
- * screen, `window` is all around it.
+ * screen, `window` is all around it. When many rows have the same buttons, the name begins with that of
+ * the row, as in "Layer 1 › Group 2".
  */
-export const findSpot = (name: string, place: Place, right: number, down: number): Spot => {
+export const findSpot = (named: string, place: Place, right: number, down: number): Spot => {
   const nameOf = (button: Element) =>
     button.getAttribute('aria-label') ??
     [...button.childNodes]
@@ -19,13 +20,16 @@ export const findSpot = (name: string, place: Place, right: number, down: number
   const zoomOf = (part: Element | null): number =>
     part ? Number(getComputedStyle(part).zoom) * zoomOf(part.parentElement) : 1;
 
+  const [name = '', row] = named.split(' › ').toReversed();
+  const isInRow = (button: Element) =>
+    row === undefined || button.closest(`[role=group][aria-label^="${row}"]`) !== null;
   const buttons = [...document.querySelectorAll('button')].filter(
-    (button) => Boolean(button.closest('.device')) === (place === 'screen'),
+    (button) => Boolean(button.closest('.device')) === (place === 'screen') && isInRow(button),
   );
   const button = buttons.find((it) => nameOf(it) === name || nameOf(it).startsWith(`${name},`));
   if (!button) {
     return {
-      problem: `no button "${name}" in the ${place}, only: ${buttons.map(nameOf).join(' | ')}`,
+      problem: `no button "${named}" in the ${place}, only: ${buttons.map(nameOf).join(' | ')}`,
     };
   }
   button.scrollIntoView({ block: 'nearest' });
@@ -34,7 +38,7 @@ export const findSpot = (name: string, place: Place, right: number, down: number
   const spot = [zoomOf(button), 1]
     .map((zoom) => ({ x: (x + width * right) * zoom, y: (y + height * down) * zoom }))
     .find((it) => button.contains(document.elementFromPoint(it.x, it.y)));
-  return spot ?? { problem: `"${name}" is behind something or outside the window` };
+  return spot ?? { problem: `"${named}" is behind something or outside the window` };
 };
 
 /** Moves a slider, or picks from a list by how its words begin. */

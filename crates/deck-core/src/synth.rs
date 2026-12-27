@@ -259,6 +259,9 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
     parts
 }
 
+/// A long note is not heard to its end when it is only tried.
+const LONGEST_HEARD_SECONDS: f32 = 2.0;
+
 /// A note that begins.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Press {
@@ -626,10 +629,11 @@ impl Synth {
         self.parts = parts;
     }
 
-    /// The mix for what is played by hand. What sounds already goes there too.
+    /// The mix for what is played by hand. What sounds already goes there too, but a note of the song that
+    /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
-        self.send(|press| Some(mix.played(press.part)));
+        self.send(|press| press.own.is_none().then(|| mix.played(press.part)));
     }
 
     /// Gives every note that sounds another place in the mix, unless it stays where it is.
@@ -678,16 +682,18 @@ impl Synth {
     }
 
     /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
-    pub(crate) fn hear(&mut self, note: &Note, blocks: u32) {
+    pub(crate) fn hear(&mut self, note: &Note, output: Output, ticks_per_block: f64) {
+        let longest = f64::from(LONGEST_HEARD_SECONDS / self.pace.block_seconds);
+        let blocks = (note.length as f64 / ticks_per_block).min(longest);
         self.release(|slot| slot.press.own.is_some());
         self.start(Press {
             part: note.part,
             note: note.note,
             velocity: note.velocity,
             own: Some(note.voice),
-            blocks: Some(blocks),
-            output: self.mix.played(note.part),
-            layer: None,
+            output,
+            blocks: Some(blocks.max(1.0) as u32),
+            ..Press::default()
         });
     }
 

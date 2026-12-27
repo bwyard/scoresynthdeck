@@ -180,7 +180,8 @@ pub enum Change {
     Easy {
         easy: Easy,
     },
-    /// Adds a layer without anything in it, unless there is one already that can be heard.
+    /// Adds a layer without anything in it, unless there is one already that can be heard. It goes where
+    /// the piano keys go, because its notes are written with them.
     NewLayer,
     /// Changes one note, or adds one or takes one away.
     Note {
@@ -320,7 +321,10 @@ impl Song {
             Change::Easy { easy } => self.easy = easy.kept(),
             Change::NewLayer => {
                 if !self.layers.iter().any(|it| !it.muted && it.is_empty()) {
-                    self.layers.push(Layer::default());
+                    self.layers.push(Layer {
+                        output: self.mix.keys,
+                        ..Layer::default()
+                    });
                 }
             }
             Change::Note { how } => return self.with_note(how),

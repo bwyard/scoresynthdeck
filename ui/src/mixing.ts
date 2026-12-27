@@ -1,4 +1,5 @@
 import { type Slider, sliderOf } from './dials';
+import { layerName } from './layers';
 import { inRange } from './notes';
 import { TURN } from './parts';
 import type { Change } from './types/Change';
@@ -26,7 +27,7 @@ type Job = {
 };
 /** The sliders, which are the first three knobs on the page Groups. */
 const JOBS: readonly Job[] = [
-  { dial: 'fade', name: 'Fade', ends: ['Group 1', 'Group 2'] },
+  { dial: 'fade', name: 'Fade', ends: ['1', '2'] },
   { dial: 'one', name: 'Group 1', ends: ['Quiet', 'Loud'] },
   { dial: 'two', name: 'Group 2', ends: ['Quiet', 'Loud'] },
 ];
@@ -64,10 +65,10 @@ const soundingIn = ({ mix, layers }: Song): readonly Sounding[] => [
   { name: 'Pads and beat', source: { kind: 'beat' }, output: mix.beat },
   { name: 'Piano keys', source: { kind: 'keys' }, output: mix.keys },
   { name: 'Theremin', source: { kind: 'theremin' }, output: mix.theremin },
-  ...layers.map(({ sounds, output }, layer) => ({
-    name: `Layer ${String(layer + 1)}: ${sounds.join(', ')}`,
+  ...layers.map((one, layer) => ({
+    name: `Layer ${String(layer + 1)}: ${layerName(one)}`,
     source: { kind: 'layer', layer } as const,
-    output,
+    output: one.output,
   })),
 ];
 

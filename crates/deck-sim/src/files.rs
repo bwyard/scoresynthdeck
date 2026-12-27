@@ -256,7 +256,8 @@ mod tests {
     use super::*;
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
-        Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers, Strum,
+        NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers,
+        Strum,
     };
 
     fn beat() -> Song {
@@ -435,6 +436,36 @@ mod tests {
             serde_json::json!([{ "muted": false, "notes": [] }])
         );
         assert_ne!(saved["format"], 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_new_layer_beside_the_first_group_is_saved_with_its_group_and_its_notes() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let add = NoteChange::Add {
+            layer: 0,
+            at: 240,
+            length: 240,
+            part: 0,
+            note: 64,
+        };
+        let song = [
+            Change::Output {
+                source: Source::Keys,
+                output: LEFT,
+            },
+            Change::NewLayer,
+            Change::Note { how: add },
+        ]
+        .into_iter()
+        .fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, song);
+        assert_eq!(opened.layers[0].output, LEFT);
+        assert_eq!(opened.layers[0].notes.len(), 1);
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        assert!(text.contains("\"format\":3"));
         Ok(())
     }
 

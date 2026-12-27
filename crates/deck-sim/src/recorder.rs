@@ -1164,6 +1164,37 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_a_note_and_of_its_group_are_undone_one_by_one() {
+        let layer = Source::Layer { layer: 0 };
+        let changed = two_notes()
+            .edited(pitch(0, 70))
+            .edited(to(layer, SoundGroup::One, Speakers::Left))
+            .edited(pitch(0, 71))
+            .edited(Change::Mix {
+                dial: MixDial::Fade,
+                value: 0.2,
+            })
+            .edited(pitch(0, 72));
+        let now = |recorder: &Recorder| {
+            let first = &recorder.song().layers[0];
+            (first.notes[0].note, first.output.speakers)
+        };
+        assert_eq!(now(&changed), (72, Speakers::Left));
+        let undone: Vec<_> = std::iter::successors(Some(changed), |now| Some(now.clone().undone()))
+            .take(5)
+            .collect();
+        let steps: Vec<_> = undone.iter().map(now).collect();
+        let (left, both) = (Speakers::Left, Speakers::Both);
+        assert_eq!(
+            steps,
+            [(72, left), (71, left), (70, left), (70, both), (60, both)]
+        );
+        for recorder in undone {
+            assert!((recorder.song().mix.levels.fade - 0.2).abs() < f32::EPSILON);
+        }
+    }
+
+    #[test]
     fn opening_a_song_ends_the_recording_and_forgets_the_undos() {
         let other = Song::default().changed(Change::Bars { bars: 8 });
         let recorder = recording(&[(0, on(60)), (10, off(60)), (20, on(62))]).opened(other.clone());

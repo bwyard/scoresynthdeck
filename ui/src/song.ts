@@ -1,7 +1,6 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
 import { NO_MIX } from './mixing';
-import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
@@ -27,8 +26,6 @@ export const EMPTY: Song = {
 };
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
-
-export const layerName = ({ sounds }: Layer) => sounds.join(', ') || 'Empty';
 
 export const barsText = (bars: number) => `${String(bars)} ${bars === 1 ? 'bar' : 'bars'}`;
 

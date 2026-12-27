@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { layerName } from '../song';
+  import { layerName } from '../layers';
   import type { Layer } from '../types/Layer';
 
   type Props = { layers: readonly Layer[]; onmute: (layer: number, muted: boolean) => void };

@@ -240,10 +240,11 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
 type LayerChange = Extract<Change, { kind: 'newLayer' | 'mute' | 'clearLines' }>;
 const isLayerChange = (change: Change): change is LayerChange =>
   ['newLayer', 'mute', 'clearLines'].includes(change.kind);
-const layersAfter = (layers: Layer[], change: LayerChange): Layer[] => {
+const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   switch (change.kind) {
     case 'newLayer':
-      return [...layers, NEW_LAYER];
+      // It goes where the piano keys go, as in the engine.
+      return [...layers, { ...NEW_LAYER, output: mix.keys }];
     case 'mute':
       return layers.map((layer, at) =>
         at === change.layer ? { ...layer, muted: change.muted } : layer,
@@ -253,10 +254,25 @@ const layersAfter = (layers: Layer[], change: LayerChange): Layer[] => {
   }
 };
 
+type Setting = Exclude<Change, { kind: 'notes' | 'note' | 'arrange' }>;
+/** The sliders are not in undo. */
+const withSetting = (song: Song, change: Setting): Song => {
+  switch (change.kind) {
+    case 'mix': {
+      const levels = { ...song.mix.levels, [change.dial]: change.value };
+      return { ...song, mix: { ...song.mix, levels } };
+    }
+    case 'effect':
+      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
+    default:
+      return { ...song, canUndo: true, ...change };
+  }
+};
+
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song => {
   const next = { ...song, canUndo: true };
-  if (isLayerChange(change)) return { ...next, layers: layersAfter(song.layers, change) };
+  if (isLayerChange(change)) return { ...next, layers: layersAfter(song, change) };
   switch (change.kind) {
     case 'step':
       return {
@@ -275,14 +291,8 @@ const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song =
       return { ...next, steps: emptySteps(), layers: [] };
     case 'output':
       return sent(next, change);
-    case 'mix': {
-      const levels = { ...song.mix.levels, [change.dial]: change.value };
-      return { ...song, mix: { ...song.mix, levels } };
-    }
-    case 'effect':
-      return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
-      return { ...next, ...change };
+      return withSetting(song, change);
   }
 };
 

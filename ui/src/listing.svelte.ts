@@ -28,10 +28,11 @@ import {
   turnedTo,
   TURNS,
 } from './listing';
+import { layerName } from './layers';
 import { inRange, noteName } from './notes';
 import { partName } from './parts';
 import { createPicking } from './picking.svelte';
-import { layerName, stepInBar, TICKS_IN_BAR } from './song';
+import { stepInBar, TICKS_IN_BAR } from './song';
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { NoteChange } from './types/NoteChange';

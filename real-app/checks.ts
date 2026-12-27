@@ -42,7 +42,10 @@ export const isInTune = (app: App, place: number) => {
   );
 };
 
-const CHOSEN_NOTE = '.device [data-chosen] b';
+export const CHOSEN_NOTE = '.device [data-chosen] b';
+
+/** What the page Notes can show: every layer and every beat. */
+const SHOWN = '.device [aria-label="What to show"] option';
 
 /**
  * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
@@ -62,6 +65,8 @@ export const writesNotes = async (app: App) => {
       () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
     );
   };
+  // Pressed on its own page, Build goes back to Main.
+  await app.pressOnScreen('Main');
   await app.pressOnScreen('Build');
   await app.pressOnScreen('Notes');
   await app.press('Note 60');
@@ -96,7 +101,7 @@ export const writesNotes = async (app: App) => {
   await shows([]);
   await app.press('Undo');
   await until(
-    async () => (await app.text('.device')).includes('goes round every bar'),
+    async () => !(await app.texts(SHOWN)).includes('1 Empty'),
     () => 'Undo does not take the new layer away',
   );
   await app.pressOnScreen('All parts');
@@ -195,9 +200,8 @@ export const textThatDoesNotFit = async (app: App) => {
     'Copy this part and go on',
     async () => (await app.texts(PLACES)).length > 1,
   );
-  const inNotes = await lookBehind('Notes', async () =>
-    (await app.text('.device')).includes('goes round every bar'),
-  );
+  // It opens the first layer, or the beat when there is none.
+  const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
   const inNewLayer = await lookBehind('New layer', async () =>
     (await app.text('.device')).includes('then press Add'),
   );

@@ -483,9 +483,14 @@ impl App {
 
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
     pub fn hear(&self, how: NoteChange) {
-        self.look(|recorder| recorder.to_save().changed_note(how))
-            .into_iter()
-            .for_each(|note| self.wires.order(Order::Hear(note)));
+        let heard = self.look(|recorder| {
+            let song = recorder.to_save();
+            let note = song.changed_note(how)?;
+            Some((note, song.output_of_note(how)))
+        });
+        if let Some((note, output)) = heard {
+            self.wires.order(Order::Hear(note, output));
+        }
     }
 
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
@@ -751,7 +756,7 @@ mod tests {
             app.edit(Change::Note { how });
             std::iter::from_fn(|| app.wires.orders.pop())
                 .filter_map(|order| match order {
-                    Order::Hear(note) => Some(note.note),
+                    Order::Hear(note, _) => Some(note.note),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
@@ -790,7 +795,7 @@ mod tests {
         let shown = app.edit(Change::Note { how: how(33) });
         std::iter::from_fn(|| app.wires.orders.pop()).for_each(drop);
         app.hear(how(90));
-        assert!(matches!(app.wires.orders.pop(), Some(Order::Hear(note)) if note.note == 33));
+        assert!(matches!(app.wires.orders.pop(), Some(Order::Hear(note, _)) if note.note == 33));
         app.hear(NoteChange::Step {
             part,
             step: 16,

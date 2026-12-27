@@ -25,6 +25,7 @@ screen. It listens to what is played:
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
+- whether a note that is changed follows the group of its layer and the volume
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 

@@ -168,9 +168,10 @@
     display: grid;
     grid-template-columns: var(--places);
     gap: 0.5em;
+    height: 1.3em;
     padding: 0 0.4em;
     font-size: 1rem;
-    line-height: 1.3;
+    line-height: 1.2;
     text-align: right;
     white-space: nowrap;
   }
