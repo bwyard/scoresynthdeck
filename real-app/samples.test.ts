@@ -64,6 +64,12 @@ const openFile = async (name: string) => {
   await hearNothing(app);
   await hear(app, () => app.pressOnScreen(file));
 };
+/** Takes the file that was heard, and waits until it is copied and its page is open. */
+const useIt = async (who: string) => {
+  await app.pressOnScreen(`Use it for ${who}`);
+  await expect.poll(() => app.texts(FILES)).toHaveLength(0);
+  await expect.poll(() => app.text('.device')).toContain('Cut it up');
+};
 
 describe('a sample', () => {
   it('is heard before it is taken, and then plays over the keys in tune', async () => {
@@ -74,8 +80,7 @@ describe('a sample', () => {
     await openOwn();
     await openFile('Glass.wav');
     await hasRoom();
-    await app.pressOnScreen('Use it for the piano');
-    await expect.poll(() => app.text('.device')).toContain('Its key');
+    await useIt('the piano');
     await hasRoom();
     await app.pressOnScreen('More');
     await hasRoom();
@@ -99,11 +104,12 @@ describe('a sample', () => {
     await app.press('Pad 1');
     await openOwn();
     await openFile('Three.wav');
-    await app.pressOnScreen('Use it for pad 1');
+    await useIt('pad 1');
     await app.pressOnScreen('Cut it up');
     await expect.poll(() => app.text(PIECE)).toContain('1 of 3');
     await hasRoom();
     await app.pressOnScreen('Put on the pads');
+    await expect.poll(() => app.texts(PIECE)).toHaveLength(0);
     await hearNote('Pad 1', 60);
     await hearNote('Pad 2', 67);
     await hearNote('Pad 3', 72);
@@ -132,7 +138,10 @@ describe('a sample', () => {
     const openSong = async () => {
       await app.press('New');
       await app.press('Songs');
+      await expect.poll(() => app.texts(SAVED)).not.toHaveLength(0);
       await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+      // Once it is open, the list makes way for the pads.
+      await expect.poll(() => app.texts(SAVED)).toHaveLength(0);
     };
     await openSong();
     await hearNote('Note 67', 67);
@@ -150,7 +159,7 @@ describe('a sample', () => {
     // The same file from anywhere brings it back.
     await openOwn();
     await openFile('Glass.wav');
-    await app.pressOnScreen('Use it for the piano');
+    await useIt('the piano');
     await openSong();
     await hearNote('Note 60', 60);
   });
