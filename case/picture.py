@@ -48,6 +48,8 @@ COLOURS = {
     "Second power board": "#7a5fb0",
     "USB hub": "#c9a24a",
     "Audio board": "#3d6fb5",
+    "Mic board": "#3f9aa8",
+    "Output board": "#6a7fd0",
     "module": "#b4b7be",
     "Socket": "#e8e4da",
     "Module socket": "#ff9d5c",

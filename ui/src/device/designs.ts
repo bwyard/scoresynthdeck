@@ -134,7 +134,8 @@ export const MODULES: readonly Module[] = [
   { name: 'Strum plate', edge: 'right', y: 34, width: 60, height: 120 },
 ];
 
-const partsOf = (inside: number, piRight = 0): readonly Item[] => [
+/** The Pi and what has to be next to it. */
+const aroundPi = (inside: number, piRight = 0): readonly Item[] => [
   part('Raspberry Pi 4', { ...PI, x: PI.x + piRight }),
   // A block of metal between the chip and the bottom. The case is aluminium, so all of it takes the heat.
   part('Heat sink', {
@@ -143,7 +144,6 @@ const partsOf = (inside: number, piRight = 0): readonly Item[] => [
     z: PI.z + PI.depth,
     depth: inside - PI.z - PI.depth,
   }),
-  part('Audio board', { x: 40, y: 117, z: 16, width: 65, height: 56.5, depth: 17 }),
   part('Room for the USB plug of the Pico', {
     x: 213 + piRight,
     y: PI.y + PI.height,
@@ -152,18 +152,40 @@ const partsOf = (inside: number, piRight = 0): readonly Item[] => [
     height: 35,
     depth: 17,
   }),
+  // Only if the case alone is not enough.
+  part('Room for a fan', { x: 200.5 + piRight, y: 34, z: 13, width: 25, height: 25, depth: 10 }),
+];
+const partsOf = (inside: number, piRight = 0): readonly Item[] => [
+  ...aroundPi(inside, piRight),
+  part('Audio board', { x: 40, y: 117, z: 16, width: 65, height: 56.5, depth: 17 }),
   // Four cells of the size 21700, next to each other.
   part('Battery, 4 cells', { x: 55, y: 42, z: inside - 24, width: 100, height: 72, depth: 22 }),
   // Keeps the warmth of the bottom away from the battery.
   part('Insulation', { x: 55, y: 42, z: inside - 2, width: 100, height: 72, depth: 2 }),
-  // Only if the case alone is not enough.
-  part('Room for a fan', { x: 200.5 + piRight, y: 34, z: 13, width: 25, height: 25, depth: 10 }),
   part('Board for charging', { x: 160, y: 42, z: 15, width: 40, height: 60, depth: 12 }),
   part('Pico', { x: 113, y: 154, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
   // An M.2 one with its USB board, on the bottom, so that it can be changed when the case is open.
   part('SSD', { x: 108, y: 116, z: 23, width: 100, height: 36, depth: 10 }),
   // The Pi has too few USB sockets for the SSD, the Pico, the modules and the one outside.
   part('USB hub', { x: 153, y: 118, z: 11, width: 55, height: 30, depth: 10 }),
+];
+
+/**
+ * With an audio board of our own, made as three small ones. Each has 15 mm for its plugs and stands on spacers, both
+ * in these sizes. The one for the microphone is next to its socket, and about 6 cm away from the board for charging
+ * and 15 cm from the Pi, because those hum.
+ */
+const withOwnBoards = (inside: number, piRight: number): readonly Item[] => [
+  ...aroundPi(inside, piRight),
+  part('Mic board', { x: 3.5, y: 33.5, z: 28, width: 75, height: 90, depth: 17 }),
+  part('Audio board', { x: 107.5, y: 107, z: 11, width: 71, height: 65, depth: 17 }),
+  part('Output board', { x: 107.5, y: 107, z: 29, width: 71, height: 65, depth: 17 }),
+  part('Battery, 4 cells', { x: 95, y: 33.5, z: inside - 24, width: 100, height: 72, depth: 22 }),
+  part('Insulation', { x: 95, y: 33.5, z: inside - 2, width: 100, height: 72, depth: 2 }),
+  part('Board for charging', { x: 136, y: 41.5, z: 9, width: 60, height: 40, depth: 12 }),
+  part('Pico', { x: 68, y: 130, z: 24, width: 21, height: 51, depth: 5 }, 'known'),
+  part('SSD', { x: 196, y: 71.5, z: inside - 10, width: 36, height: 100, depth: 10 }),
+  part('USB hub', { x: 202, y: 6.5, z: 31, width: 30, height: 55, depth: 10 }),
 ];
 
 const WIRES: readonly Wire[] = [
@@ -192,6 +214,22 @@ const WIRES: readonly Wire[] = [
 const analog = (names: readonly string[]) =>
   names.map((name): Wire => [name, 'Audio board', 'sound']);
 const pedals = (names: readonly string[]) => names.map((name): Wire => [name, 'Pico', 'data']);
+/** What goes to one of the other two boards, when the audio board is our own. */
+const BOARD_OF: Readonly<Record<string, string>> = {
+  In: 'Mic board',
+  'Headphones 1': 'Output board',
+  'Headphones 2': 'Output board',
+  'Left speaker': 'Output board',
+  'Right speaker': 'Output board',
+  Microphone: 'Output board',
+  'MIDI in': 'Output board',
+  'MIDI out': 'Output board',
+};
+const toOwnBoards = ([from, to, kind]: Wire): Wire => [
+  from,
+  to === 'Audio board' ? (BOARD_OF[from] ?? to) : to,
+  kind,
+];
 const LEFT_WIRE: Wire = ['Module left', 'USB hub', 'data'];
 
 /** Wider on the right, for a plate to strum on the front. Its back edge has more sockets, so the Pi moves too. */
@@ -262,19 +300,22 @@ const separate: Design = {
 /** Its back edge is a little too full for the size of the smallest one. */
 const SLIGHTLY_WIDER = 9;
 const PI_BESIDE = 7.5;
+/** 8 mm more than with one bought board: the three of our own lie above each other and beside the battery. */
+const OWN_BOARDS_INSIDE = COMBO_INSIDE + 8;
 const modules: Design = {
   ...separate,
   id: 'modules',
   title: 'Theremin and strum plate hook on',
   deck: widerBy(SLIGHTLY_WIDER),
-  inside: COMBO_INSIDE,
+  inside: OWN_BOARDS_INSIDE,
   piRight: PI_BESIDE,
   ports: [...WITH_MODULES, ...SIDES, MODULE_LEFT, MODULE_RIGHT],
-  parts: partsOf(COMBO_INSIDE, PI_BESIDE),
+  parts: withOwnBoards(OWN_BOARDS_INSIDE, PI_BESIDE),
   wires: [
-    ...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp']),
+    ...[...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp']), ...WIRES].map(toOwnBoards),
+    ['Mic board', 'Audio board', 'sound'],
+    ['Output board', 'Audio board', 'sound'],
     ...pedals(['Pedals']),
-    ...WIRES,
     LEFT_WIRE,
   ],
 };
@@ -282,6 +323,7 @@ const everything: Design = {
   ...modules,
   id: 'everything',
   title: 'Theremin and strum plate built in',
+  inside: COMBO_INSIDE,
   deck: widerBy(WIDER, [STRUM]),
   ports: [...BUILT_IN_BACK, ...SIDES, ...ANTENNAS, MODULE_RIGHT],
   parts: [...partsOf(COMBO_INSIDE, PI_RIGHT), ...BUILT_IN],
