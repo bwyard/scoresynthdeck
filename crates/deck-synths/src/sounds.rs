@@ -1,6 +1,6 @@
 use crate::slide::{GLIDE, glide_seconds};
 use crate::voice::fade_seconds;
-use crate::{KNOBS, big, warm};
+use crate::{KNOBS, big, pocket, warm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
@@ -35,15 +35,17 @@ pub enum Kind {
     SyncLead,
     Toy,
     WarmPoly,
+    PocketChip,
 }
 
-pub const KINDS: [Kind; 6] = [
+pub const KINDS: [Kind; 7] = [
     Kind::Ring,
     Kind::Comb,
     Kind::BigMono,
     Kind::SyncLead,
     Kind::Toy,
     Kind::WarmPoly,
+    Kind::PocketChip,
 ];
 
 /// What happens when the next note comes while the key is still down.
@@ -152,6 +154,20 @@ const WARM_POLY: Sound = Sound {
     level: 0.27,
 };
 
+const POCKET_CHIP: Sound = Sound {
+    name: "Pocket chip",
+    about: "The rough little sounds of a game from a pocket. Sweep makes a note fall or rise, for jumps, lasers and drums.",
+    dials: &[
+        picks("Wave", &pocket::NAMES),
+        between("Thick", "Alone", "Apart"),
+        between("Sweep", "Falls", "Rises"),
+        between("Length", "Short", "Endless"),
+    ],
+    knobs: [0.27, 0.0, 0.5, 1.0],
+    touch: Touch::Struck,
+    level: 0.25,
+};
+
 impl Kind {
     pub const fn sound(self) -> &'static Sound {
         match self {
@@ -161,6 +177,7 @@ impl Kind {
             Self::SyncLead => &SYNC_LEAD,
             Self::Toy => &TOY,
             Self::WarmPoly => &WARM_POLY,
+            Self::PocketChip => &POCKET_CHIP,
         }
     }
 

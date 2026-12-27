@@ -51,7 +51,7 @@ pub fn plain(kind: Kind) -> [f32; KNOBS] {
         Kind::Comb | Kind::WarmPoly => with(kind, &[(2, 0.0)]),
         Kind::BigMono => with(kind, &[(0, pick(3, 6)), (2, 0.0)]),
         Kind::SyncLead => with(kind, &[(1, 0.0)]),
-        Kind::Toy => kind.sound().knobs,
+        Kind::Toy | Kind::PocketChip => kind.sound().knobs,
     }
 }
 

@@ -262,6 +262,7 @@ fn every_sound_keeps_its_number() {
         "Tambourine",
         "Big mono",
         "Warm poly",
+        "Pocket chip",
     ];
     assert_eq!(SOUNDS.map(|sound| sound.name), names);
 }
@@ -374,6 +375,8 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Waves",
         "Wave",
         "Swirl",
+        "Thick",
+        "Sweep",
         "Punch",
         "Glide",
     ];

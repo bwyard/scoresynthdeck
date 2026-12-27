@@ -6,8 +6,8 @@ mod ear;
 
 use deck_synths::{KINDS, KNOBS, Kind, Note, Voice};
 use ear::{
-    RATE, beside, cents_off, go_on, height, hz_of, later, loudest, loudness, note, pick, plain,
-    played, samples, tone, with,
+    RATE, beside, cents_off, go_on, height, hz_of, later, loudest, loudness, note, pick, pitch,
+    plain, played, samples, tone, with,
 };
 
 #[test]
@@ -138,8 +138,51 @@ fn a_note_of_warm_poly_fades_as_slowly_as_its_knob_says() {
 }
 
 #[test]
+fn the_knobs_of_pocket_chip_do_what_their_words_say() {
+    let kind = Kind::PocketChip;
+    let round = (0, pick(3, 9));
+    // Two that are apart go in and out of step.
+    check((kind, 1), &[round], 5.0, |x| {
+        let parts = later(x).chunks(4800).map(loudness).collect::<Vec<_>>();
+        let least = parts.iter().copied().fold(f32::MAX, f32::min);
+        loudest(&parts) / least - 0.95
+    });
+    let pitch_at = |swept: f32| {
+        pitch(later(&played(
+            kind,
+            220.0,
+            with(kind, &[round, (2, swept)]),
+            RATE,
+            2.0,
+        )))
+    };
+    assert!(pitch_at(0.2) < 150.0 && pitch_at(0.8) > 320.0);
+    for still in [0.49, 0.5, 0.51] {
+        assert!((pitch_at(still) / 220.0 - 1.0).abs() < 0.001);
+    }
+    let seconds = |length: f32| {
+        let sound = played(kind, 220.0, with(kind, &[round, (3, length)]), RATE, 5.0);
+        sound.iter().rposition(|x| x.abs() > 1e-3).unwrap() as f32 / RATE
+    };
+    assert!((0.05..0.07).contains(&seconds(0.0)));
+    assert!((2.5..3.1).contains(&seconds(0.94)));
+    assert!(seconds(1.0) > 4.9);
+}
+
+/// The short noise repeats once in a turn, as long as there is room for its shifts.
+#[test]
+fn the_metal_of_pocket_chip_has_the_pitch_of_its_key() {
+    let kind = Kind::PocketChip;
+    for key in [36, 60, 72, 84, 96] {
+        let sound = played(kind, hz_of(key), with(kind, &[(0, pick(8, 9))]), RATE, 1.5);
+        let off = cents_off(&sound[samples(0.5, RATE)..], hz_of(key), RATE);
+        assert!(off.abs() < 2.0, "{key}: {off}");
+    }
+}
+
+#[test]
 fn every_choice_of_waves_sounds_different() {
-    for kind in [Kind::BigMono, Kind::WarmPoly] {
+    for kind in [Kind::BigMono, Kind::WarmPoly, Kind::PocketChip] {
         let count = kind.sound().dials[0].choices.len() as u8;
         let with_wave = |at| with(kind, &[(0, pick(at, count))]);
         let all: Vec<_> = (0..count)

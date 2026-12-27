@@ -10,7 +10,7 @@ use ear::{
     note, pick, played, samples, with,
 };
 
-const CONNECTED: [Kind; 2] = [Kind::BigMono, Kind::WarmPoly];
+const CONNECTED: [Kind; 3] = [Kind::BigMono, Kind::WarmPoly, Kind::PocketChip];
 
 /// One steady tone, as bright as it gets, for every wave that has only one.
 fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
@@ -25,6 +25,7 @@ fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
             [pick(1, 5), 1.0, 0.0, 0.5],
             [pick(0, 5), 0.4, 0.0, 0.5],
         ],
+        Kind::PocketChip => (0..7).map(|wave| [pick(wave, 9), 0.0, 0.5, 1.0]).collect(),
         _ => vec![],
     }
 }
@@ -121,34 +122,44 @@ fn every_octave_is_as_loud_as_the_others() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// Every knob at both ends and every choice of a list, on keys that nobody has.
+fn stays_for_a_minute(kind: Kind, knobs: [f32; KNOBS], hz: f32) {
+    let mut voice = Voice::new(RATE).play(kind, note(hz));
+    for second in 0..60 {
+        let sound;
+        (sound, voice) = go_on(voice, knobs, samples(1.0, RATE));
+        let what = format!("{kind:?} {knobs:?} {hz} Hz, second {second}");
+        assert!(sound.iter().all(|x| x.is_finite()), "{what}");
+        assert!(loudest(&sound) < 3.0, "{what}: {}", loudest(&sound));
+        // A short note is meant to be over.
+        let is_over = kind == Kind::PocketChip && knobs[3] < 1.0 && second > 0;
+        let level = loudness(&sound);
+        assert!(is_over || level > 0.003, "{what}: {level}");
+    }
+}
+
+/// Every knob at both ends and every choice of a list, on keys that nobody has. Four at a time, because
+/// it is more than five hours of sound.
 #[test]
 fn a_minute_at_every_corner_stays_heard_and_within_bounds() {
+    let mut cases = vec![];
     for kind in CONNECTED {
-        let dials = kind.sound().dials;
-        let choices = dials[0].choices.len() as u8;
-        let firsts: Vec<f32> = if choices == 0 {
-            vec![0.0, 1.0]
-        } else {
-            (0..choices).map(|at| pick(at, choices)).collect()
-        };
-        for first in firsts {
+        let choices = kind.sound().dials[0].choices.len() as u8;
+        for first in (0..choices).map(|at| pick(at, choices)) {
             for corner in 0..8_u8 {
                 let at = |bit: u8| f32::from(corner >> bit & 1);
                 let knobs = [first, at(0), at(1), at(2)];
-                for hz in [8.0, 16_000.0] {
-                    let voice = Voice::new(RATE).play(kind, note(hz));
-                    let mut voice = Some(voice);
-                    for second in 0..60 {
-                        let (sound, next) = go_on(voice.take().unwrap(), knobs, samples(1.0, RATE));
-                        voice = Some(next);
-                        let what = format!("{kind:?} {knobs:?} {hz} Hz, second {second}");
-                        assert!(sound.iter().all(|x| x.is_finite()), "{what}");
-                        assert!(loudest(&sound) < 3.0, "{what}: {}", loudest(&sound));
-                        assert!(loudness(&sound) > 0.003, "{what}: {}", loudness(&sound));
-                    }
-                }
+                cases.extend([8.0, 16_000.0].map(|hz| (kind, knobs, hz)));
             }
         }
     }
+    let share = cases.len().div_ceil(4);
+    std::thread::scope(|scope| {
+        for some in cases.chunks(share) {
+            scope.spawn(move || {
+                for (kind, knobs, hz) in some {
+                    stays_for_a_minute(*kind, *knobs, *hz);
+                }
+            });
+        }
+    });
 }

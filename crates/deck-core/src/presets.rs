@@ -22,6 +22,7 @@ pub struct Group {
 
 const BIG_MONO: u8 = 49;
 const WARM_POLY: u8 = 50;
+const POCKET_CHIP: u8 = 51;
 
 type Setting = (u8, [f32; KNOBS]);
 
@@ -50,6 +51,11 @@ const fn big(waves: u8, [brightness, punch, glide]: [f32; 3]) -> Setting {
 /// One of the waves of Warm poly, with its other knobs.
 const fn warm(wave: u8, [brightness, swirl, fades]: [f32; 3]) -> Setting {
     (WARM_POLY, [middle(wave, 5), brightness, swirl, fades])
+}
+
+/// One of the waves of Pocket chip, with its other knobs.
+const fn chip(wave: u8, [thick, sweep, length]: [f32; 3]) -> Setting {
+    (POCKET_CHIP, [middle(wave, 9), thick, sweep, length])
 }
 
 /// The same sound, which takes a while to begin.
@@ -137,6 +143,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Glockenspiel", fm(1, 19)),
             preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
             preset("Music box", own(20, [0.27, 0.6, 0.6, 0.5])),
+            preset("Pocket bell", chip(5, [0.0, 0.5, 0.85])),
             preset("Tiny bell", own(20, [0.3, 0.85, 0.6, 0.5])),
             preset("Handbells", fm(1, 21)),
             preset("Big bell", fm(1, 20)),
@@ -159,6 +166,7 @@ pub const GROUPS: [Group; 10] = [
             preset("Harp", own(19, [0.2, 0.5, 0.8, 0.5])),
             preset("Koto", fm(1, 13)),
             preset("Sitar", fm(1, 12)),
+            preset("Pocket pluck", chip(1, [0.0, 0.5, 0.72])),
             preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
         ],
     ),
@@ -184,6 +192,8 @@ pub const GROUPS: [Group; 10] = [
             preset("Punchy bass", big(4, [0.2, 0.9, 0.0])),
             preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
             preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
+            preset("Pocket bass", chip(3, [0.0, 0.5, 1.0])),
+            preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
             preset("Warm bass", warm(4, [0.25, 0.0, 0.2])),
         ],
     ),
@@ -261,6 +271,10 @@ pub const GROUPS: [Group; 10] = [
             preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
             preset("Hollow lead", warm(1, [0.6, 0.3, 0.3])),
             preset("Swirling lead", warm(3, [0.5, 1.0, 0.4])),
+            as_it_comes(POCKET_CHIP),
+            preset("Thin beep", chip(0, [0.0, 0.5, 1.0])),
+            preset("Wide beep", chip(1, [0.6, 0.5, 1.0])),
+            preset("Pocket voice", chip(6, [0.3, 0.5, 1.0])),
         ],
     ),
     group(
@@ -317,6 +331,11 @@ pub const GROUPS: [Group; 10] = [
             preset("Squeaky robot", own(15, [0.1, 0.85, 0.3, 0.4])),
             preset("Counting robot", own(15, [0.585, 0.5, 0.3, 0.4])),
             preset("Buzzing voice", own(16, [0.4, 0.4, 0.5, 0.5])),
+            preset("Laser", chip(1, [0.0, 0.1, 0.7])),
+            preset("Jump", chip(2, [0.0, 0.85, 0.65])),
+            preset("Falling star", chip(5, [0.5, 0.25, 0.95])),
+            preset("Explosion", chip(7, [0.0, 0.15, 0.94])),
+            preset("Broken radio", chip(8, [0.8, 0.5, 1.0])),
             preset("Wind", own(17, [0.5, 0.8, 0.3, 0.5])),
             preset("Howling wind", own(17, [0.5, 0.8, 0.9, 0.7])),
             preset("Storm", own(17, [0.1, 0.9, 0.1, 0.8])),
@@ -332,6 +351,9 @@ pub const GROUPS: [Group; 10] = [
             preset("Deep kick", own(21, [0.3, 0.3, 0.8, 0.5])),
             preset("Hard kick", own(21, [0.9, 0.7, 0.4, 0.5])),
             preset("Long kick", own(21, [0.7, 0.7, 0.8, 0.5])),
+            preset("Pocket kick", chip(3, [0.0, 0.05, 0.68])),
+            preset("Pocket snare", chip(7, [0.0, 0.4, 0.6])),
+            preset("Pocket hat", chip(7, [0.0, 0.7, 0.2])),
             preset("Snare", own(22, [0.5, 0.5, 0.4, 0.5])),
             preset("Tight snare", own(22, [0.6, 0.6, 0.15, 0.5])),
             preset("Noisy snare", own(22, [0.95, 0.6, 0.5, 0.5])),
