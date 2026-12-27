@@ -91,7 +91,9 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   let most = 0;
   let quiet = { now: 0, longest: 0 };
   let kept = Buffer.alloc(0);
+  let taken = 0;
   output.on('data', (sound: Buffer) => {
+    taken += sound.length;
     const values = valuesOf(sound);
     const loudness = loudestOf(values);
     quiet = quietAfter(quiet, values);
@@ -102,6 +104,16 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   await Promise.race([once(output, 'data'), failed]);
   return {
     settings,
+    /** How many seconds of sound came through the sound card since it began. */
+    taken: () => taken / BYTES / RATE,
+    /** What the sound card says about whoever plays on it. */
+    players: () =>
+      spawnSync('pactl', ['list', 'sink-inputs'], { env: environment, timeout: 2_000 })
+        .stdout.toString()
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => /^(Sink Input|Corked|Buffer Latency|Sink Latency)/.test(line))
+        .join(', ') || 'nobody plays on it',
     /** How loud it is, from 0 to 1. */
     ear: {
       now: () => Math.max(0, ...now),

@@ -2,7 +2,16 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, PLACES, SAVED, saveSong, STATUS, STEPS_ON } from './checks';
+import {
+  hear,
+  hearNothing,
+  PLACES,
+  SAVED,
+  saveSong,
+  STATUS,
+  STEPS_ON,
+  waitForRecording,
+} from './checks';
 import { openSoundFile } from './sound-file';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -25,7 +34,7 @@ const FILES = '.device [aria-label="Files of this song"] li';
 
 const record = async (note: number) => {
   await app.press('Record');
-  await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1 of 4');
+  await waitForRecording(app, 'Bar 1 of 4');
   await app.press(`Note ${String(note)}`, 'window', 300);
   await app.press('Finish');
   await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
