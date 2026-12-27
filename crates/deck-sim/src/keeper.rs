@@ -7,6 +7,10 @@ use std::sync::Arc;
 pub struct Keeper {
     recorder: Recorder,
     lent: Vec<Arc<Song>>,
+    /// Whether the sound thread has something else now, that is only tried.
+    is_trying: bool,
+    /// How often trying was ended, or something else was done instead.
+    ended: u64,
 }
 
 impl Keeper {
@@ -37,6 +41,26 @@ impl Keeper {
         self.lend_this(Arc::new(song.with_samples(&[sample])))
     }
 
+    /// What `try_out` has to be given. It is worth nothing any more when something else was done meanwhile.
+    pub fn ticket(&self) -> u64 {
+        self.ended
+    }
+
+    /// Gives the sound thread something else for a while. The song stays as it is.
+    pub fn try_out(&mut self, ticket: u64, other: Song) -> Option<Arc<Song>> {
+        if ticket != self.ended {
+            return None;
+        }
+        self.is_trying = true;
+        Some(self.lend_this(Arc::new(other)))
+    }
+
+    /// The song for the sound thread, when that has something else.
+    pub fn end_trying(&mut self) -> Option<Arc<Song>> {
+        self.ended += 1;
+        std::mem::take(&mut self.is_trying).then(|| self.lend())
+    }
+
     /// Takes the next step, and gives the song when the sound thread needs the new one.
     pub fn update(&mut self, step: impl FnOnce(Recorder) -> Recorder) -> Option<Arc<Song>> {
         let next = step(self.recorder.clone());
@@ -58,6 +82,23 @@ mod tests {
         assert!(keeper.update(Recorder::undone).is_none());
         let song = keeper.update(|recorder| recorder.edited(Change::Bars { bars: 4 }));
         assert_eq!(song.map(|song| song.bars), Some(4));
+    }
+
+    #[test]
+    fn what_is_tried_never_becomes_the_song_and_comes_too_late_after_something_else() {
+        let mut keeper = Keeper::default();
+        let other = || Song {
+            bars: 8,
+            ..Song::default()
+        };
+        assert!(keeper.end_trying().is_none());
+        let ticket = keeper.ticket();
+        assert_eq!(keeper.try_out(ticket, other()).map(|it| it.bars), Some(8));
+        assert_eq!(keeper.recorder().song().bars, 2);
+        assert_eq!(keeper.end_trying().map(|it| it.bars), Some(2));
+        assert!(keeper.end_trying().is_none());
+        assert!(keeper.try_out(ticket, other()).is_none());
+        assert!(keeper.end_trying().is_none());
     }
 
     #[test]

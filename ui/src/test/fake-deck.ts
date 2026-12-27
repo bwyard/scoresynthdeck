@@ -426,7 +426,14 @@ export const createFakeDeck = (
   let keysPart = PIANO;
   let clip: readonly Note[] = [];
   let loops: readonly KeptLoop[] = [
-    { name: 'loop-1766000000', title: 'Microphone', bars: 2, tempo: 80, hasVoice: true },
+    {
+      name: 'loop-1766000000',
+      title: 'Microphone',
+      bars: 2,
+      tempo: 80,
+      hasVoice: true,
+      problem: null,
+    },
   ];
   let gear: Gear = {
     speakers: [
@@ -610,6 +617,7 @@ export const createFakeDeck = (
         bars: one ? (one.bars ?? song.bars) : 1,
         tempo: song.tempo,
         hasVoice: false,
+        problem: null,
       };
       loops = [kept, ...loops];
       return Promise.resolve(kept);
@@ -621,6 +629,11 @@ export const createFakeDeck = (
         ...song,
         layers: [...song.layers, { ...NEW_LAYER, sounds }],
       });
+    }),
+    hearLoop: vi.fn<Deck['hearLoop']>(() => Promise.resolve(true)),
+    throwLoop: vi.fn<Deck['throwLoop']>((name) => {
+      loops = loops.filter((kept) => kept.name !== name);
+      return Promise.resolve(null);
     }),
     songs: vi.fn(() => Promise.resolve<readonly string[]>([...saved.keys()])),
     open: vi.fn<Deck['open']>((name) => {

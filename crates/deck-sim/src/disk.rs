@@ -21,6 +21,7 @@ pub trait Disk: Send + Sync {
     fn rename(&self, from: &Path, to: &Path) -> Result<()>;
     /// Waits until a power cut can't take away the names in a folder.
     fn settle_folder(&self, folder: &Path) -> Result<()>;
+    fn remove(&self, file: &Path) -> Result<()>;
     fn has(&self, file: &Path) -> Result<bool>;
     /// Of everything in a folder. One that is not there has none.
     fn names(&self, folder: &Path) -> Vec<String>;
@@ -68,6 +69,10 @@ impl Disk for Computer {
     #[cfg(not(unix))]
     fn settle_folder(&self, _: &Path) -> Result<()> {
         Ok(())
+    }
+
+    fn remove(&self, file: &Path) -> Result<()> {
+        std::fs::remove_file(file)
     }
 
     fn has(&self, file: &Path) -> Result<bool> {
@@ -131,6 +136,11 @@ impl Place<'_> {
         Ok(bytes)
     }
 
+    /// The first bytes of a file, when they are enough to know what it is.
+    pub fn begin_of(self, name: &str, most: u64) -> Result<Vec<u8>> {
+        self.disk.read(&self.folder.join(name), most)
+    }
+
     pub fn bytes(self, name: &str) -> Result<u64> {
         self.disk.bytes(&self.folder.join(name))
     }
@@ -158,6 +168,12 @@ impl Place<'_> {
     pub fn rename(self, from: &str, to: &str) -> Result<()> {
         let [from, to] = [from, to].map(|name| self.folder.join(name));
         self.disk.rename(&from, &to)?;
+        self.disk.settle_folder(self.folder)
+    }
+
+    /// Takes a file away for good.
+    pub fn remove(self, name: &str) -> Result<()> {
+        self.disk.remove(&self.folder.join(name))?;
         self.disk.settle_folder(self.folder)
     }
 
@@ -252,6 +268,21 @@ mod tests {
             assert_eq!(place.names(), ["b"]);
             assert_eq!(place.read("b").unwrap(), b"one");
             let missing = place.rename("a", "c").map_err(|error| error.kind());
+            assert_eq!(missing, Err(ErrorKind::NotFound));
+        });
+    }
+
+    #[test]
+    fn what_is_taken_away_is_gone_and_the_rest_stays() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            text(place, "b", "two").unwrap();
+            assert_eq!(place.begin_of("b", 2).unwrap(), b"tw");
+            place.remove("a").unwrap();
+            assert_eq!(place.names(), ["b"]);
+            let missing = place.remove("a").map_err(|error| error.kind());
             assert_eq!(missing, Err(ErrorKind::NotFound));
         });
     }

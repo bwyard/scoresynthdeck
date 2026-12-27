@@ -236,6 +236,12 @@ impl<'a> Search<'a> {
         self.by_number.get_or_init(all).get(&id)
     }
 
+    fn has(&self, id: u64) -> bool {
+        let mut names = self.names.iter();
+        names.any(|name| parts_of(name).is_some_and(|(_, known)| known == id))
+            || self.renamed(id).is_some()
+    }
+
     /// The sound with this number, and whether its file is not as it was.
     fn find(&self, id: u64) -> Option<(Wave, bool)> {
         let is_named = |name: &&String| parts_of(name).is_some_and(|(_, known)| known == id);
@@ -280,6 +286,23 @@ pub fn bring(place: Place, song: Song) -> Song {
             samples: samples.collect(),
             ..song.clone()
         }
+    })
+}
+
+/// Why something can't be used that needs a sample.
+pub fn is_missing(name: &str) -> String {
+    format!("{name} is missing. Open the same file again first")
+}
+
+/// The same for the first sample of a song whose file is not there. It reads no sound unless it has to look for it.
+pub fn first_missing(place: Place, song: &Song) -> Option<String> {
+    if song.samples.is_empty() {
+        return None;
+    }
+    place.with_folder(FOLDER, |place| {
+        let search = Search::new(place);
+        let gone = song.samples.iter().find(|sample| !search.has(sample.id));
+        gone.map(|sample| is_missing(&sample.name))
     })
 }
 

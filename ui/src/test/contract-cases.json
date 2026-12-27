@@ -458,6 +458,8 @@
     ["keep_loop", { "layer": null }],
     ["kept_loops", {}],
     ["put_loop", { "name": "loop-1" }],
+    ["hear_loop", { "name": "loop-1" }],
+    ["throw_loop", { "name": "loop-1" }],
     ["begins", {}],
     ["folder", { "path": "no such folder" }],
     ["try_file", { "path": "no such file.wav" }],

@@ -96,6 +96,7 @@ impl App {
         window: &impl Window,
         step: impl FnOnce(Recorder) -> Recorder,
     ) -> Dressed {
+        self.end_trying();
         {
             let mut keeper = locked(&self.keeper);
             let before = *keeper.recorder().parts();
@@ -128,6 +129,8 @@ impl App {
 
     /// Lets a part be heard once as it would be, with a sample that is not in the song yet if there is one.
     fn hear_part(&self, part: u8, voice: Part, sample: Option<Sample>) {
+        // A loop that is heard by itself would go on with the song.
+        self.end_trying();
         let mut keeper = locked(&self.keeper);
         let song = match sample {
             Some(sample) => keeper.lend_with(sample),

@@ -3,11 +3,14 @@
 use crate::app::App;
 use crate::app::sampler::check_room;
 use crate::disk::Place;
-use crate::files::{Result, Saved, look_at_loop, names, open_loop, save_loop};
+use crate::files::{self, Result, Saved, look_at_loop, names, open_loop, save_loop};
 use crate::recorder::Recorder;
+use crate::samples;
 use crate::shown::ShownSong;
 use deck_core::{Order, Song};
 use serde::Serialize;
+use std::error::Error;
+use std::string::FromUtf8Error;
 use ts_rs::TS;
 
 #[derive(Debug, PartialEq, Serialize, TS)]
@@ -22,6 +25,8 @@ pub struct KeptLoop {
     tempo: f32,
     /// Whether it was recorded with a microphone, so that its pitch goes with the speed.
     has_voice: bool,
+    /// Why it can't be used, in words.
+    problem: Option<String>,
 }
 
 impl KeptLoop {
@@ -32,21 +37,51 @@ impl KeptLoop {
             bars: song.bars,
             tempo: song.tempo,
             has_voice: song.all_layers().any(|layer| layer.take.is_some()),
+            problem: None,
+        }
+    }
+
+    /// One that is in the list, but can't be used.
+    fn unread(name: String, title: String, problem: &(dyn Error + 'static)) -> Self {
+        Self {
+            problem: Some(in_plain_words(problem)),
+            ..Self::new(name, title, &Song::default())
         }
     }
 }
 
-/// All of them, newest first. One that can't be read is left out, so that the others can still be used.
+/// What the system or the reader says about a file is not for whoever makes music.
+fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
+    if problem.is::<serde_json::Error>() || problem.is::<FromUtf8Error>() {
+        return "the file is damaged".into();
+    }
+    match problem.downcast_ref::<std::io::Error>() {
+        Some(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+            "the file is damaged".into()
+        }
+        Some(_) => "the file can't be opened".into(),
+        None => problem.to_string(),
+    }
+}
+
+/// All of them, newest first. One that can't be used is there too, and says why.
 pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
     let place = place.into();
-    let look = |name: String| {
-        let (title, song) = look_at_loop(place, &name).ok()?;
-        Some(KeptLoop::new(name, title, &song))
+    let look = |name: String| match look_at_loop(place, &name) {
+        Ok((title, song)) => {
+            let is_whole = files::has_recordings(place, &song);
+            let gone = (!is_whole).then(|| "its recording is gone".into());
+            KeptLoop {
+                problem: gone.or_else(|| samples::first_missing(place, &song)),
+                ..KeptLoop::new(name, title, &song)
+            }
+        }
+        Err(problem) => {
+            let title = files::title_of_loop(place, &name).unwrap_or_default();
+            KeptLoop::unread(name, title, problem.as_ref())
+        }
     };
-    names(place, Saved::Loop)
-        .into_iter()
-        .filter_map(look)
-        .collect()
+    names(place, Saved::Loop).into_iter().map(look).collect()
 }
 
 impl App {
@@ -72,13 +107,32 @@ impl App {
         check_room(&song.with_samples(&kept.samples))?;
         Ok(self.step(Order::Song, |recorder| recorder.with_kept(kept)))
     }
+
+    /// Plays a kept loop round and round, as it would sound in this song. The song stays as it is.
+    pub fn hear_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<bool> {
+        let ticket = self.ticket();
+        let kept = open_loop(place, name)?;
+        if self.look(Recorder::is_recording) || self.is_listening() {
+            return Err("finish the recording first".into());
+        }
+        let only = self.look(Recorder::to_save).only_kept(kept);
+        let only = only.ok_or("there is nothing in it")?;
+        Ok(self.try_out(ticket, only))
+    }
+
+    /// Throws a kept loop away. Every song that has it keeps it.
+    pub fn throw_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<()> {
+        files::throw_loop(place.into(), name)?;
+        self.end_trying();
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::tests::quiet;
-    use deck_core::{Arrange, BAR, Change, Event, Take};
+    use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
     use std::fs;
     use std::path::Path;
 
@@ -198,7 +252,7 @@ mod tests {
         fs::write(folder.join("loop-1.json"), "{ half")?;
         fs::write(folder.join("loop-2.json"), "{\"format\":99}")?;
         fs::remove_file(folder.join("microphone-5.wav"))?;
-        assert_eq!(titles(folder), ["Microphone", "Beat"]);
+        assert_eq!(titles(folder), ["", "Microphone", "Beat", ""]);
         let before = app.look(Recorder::to_save);
         let outside = format!("../{}", beat.name);
         let wrong = [
@@ -211,9 +265,210 @@ mod tests {
         ];
         for name in wrong {
             assert!(app.put_loop_in(folder, name).is_err(), "{name}");
+            assert!(app.hear_loop_in(folder, name).is_err(), "{name}");
         }
         assert_eq!(app.look(Recorder::to_save), before);
         app.put_loop_in(folder, &beat.name)?;
+        Ok(())
+    }
+
+    #[test]
+    fn a_loop_that_can_not_be_used_is_in_the_list_and_says_why() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let folder = place.path();
+        let app = first();
+        app.keep_loop_in(folder, None)?;
+        app.keep_loop_in(folder, Some(0))?;
+        fs::write(folder.join("loop-1000000007.json"), "{ half")?;
+        fs::write(
+            folder.join("loop-1000000006.json"),
+            "{\"format\":99,\"title\":\"Organ\"}",
+        )?;
+        fs::write(folder.join("loop-1000000005.json"), [0xff, 0xfe, 0x00])?;
+        fs::write(folder.join("loop-1000000004.json"), "{\"title\":\"Bass\"}")?;
+        fs::create_dir(folder.join("loop-1000000003.json"))?;
+        fs::write(folder.join("microphone-5.wav"), "no sound")?;
+        let seen: Vec<_> = list(folder)
+            .into_iter()
+            .map(|kept| (kept.title, kept.problem.unwrap_or_default()))
+            .collect();
+        let seen: Vec<_> = seen
+            .iter()
+            .map(|(title, problem)| (title.as_str(), problem.as_str()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("Microphone", "its recording is gone"),
+                ("Beat", ""),
+                ("", "the file is damaged"),
+                ("Organ", "it was made with a newer version of Synth Deck"),
+                ("", "the file is damaged"),
+                ("Bass", "the file is damaged"),
+                ("", "the file can't be opened"),
+            ]
+        );
+        Ok(())
+    }
+
+    fn orders(app: &App) -> Vec<Order> {
+        std::iter::from_fn(|| app.wires.orders.pop()).collect()
+    }
+
+    /// What is heard of the next two seconds, at its loudest.
+    fn loudest(deck: &mut Deck<Alone>, app: &App) -> f32 {
+        let mut sound = vec![0.0; 96_000];
+        deck.fill(&mut sound, 1, || app.wires.orders.pop(), |_| {});
+        sound.iter().fold(0.0, |most, x| most.max(x.abs()))
+    }
+
+    #[test]
+    fn a_loop_is_heard_by_itself_and_the_song_stays_as_it_is() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let folder = place.path();
+        let app = first();
+        let beat = app.keep_loop_in(folder, None)?;
+        let voice = app.keep_loop_in(folder, Some(0))?;
+        app.begin_in(folder)?;
+        orders(&app);
+        let before = (app.look(Recorder::to_save), app.look(Recorder::can_undo));
+        let mut deck = Deck::new(48_000, app.look(|it| it.song().clone()), Alone::default());
+        app.wires.order(Order::Click(false));
+        for kept in [&beat, &voice] {
+            assert!(app.hear_loop_in(folder, &kept.name)?);
+            assert!(loudest(&mut deck, &app) > 0.01, "{}", kept.title);
+            assert!(deck.position().is_some());
+            app.conduct(Order::Stop);
+            loudest(&mut deck, &app);
+            assert!(loudest(&mut deck, &app) < 0.001, "{}", kept.title);
+            assert_eq!(deck.position(), None);
+        }
+        // Play is for the song again, and that is empty.
+        app.conduct(Order::Run {
+            count_in: false,
+            whole: false,
+        });
+        assert!(loudest(&mut deck, &app) < 0.001);
+        assert!(deck.position().is_some());
+        let after = (app.look(Recorder::to_save), app.look(Recorder::can_undo));
+        assert_eq!(after, before);
+        Ok(())
+    }
+
+    #[test]
+    fn whatever_is_done_next_goes_back_to_the_song() -> Result<()> {
+        type Act = fn(&App, &Path, &str);
+        let acts: [(&str, Act); 9] = [
+            ("change", |app, _, _| {
+                app.edit(step(Some(50)));
+            }),
+            ("change nothing", |app, _, _| {
+                app.edit(step(Some(33)));
+            }),
+            ("undo", |app, _, _| {
+                app.step(Order::Song, Recorder::undone);
+            }),
+            ("record", |app, _, _| {
+                app.step(Order::Song, Recorder::started);
+            }),
+            ("put", |app, folder, name| {
+                app.put_loop_in(folder, name).unwrap();
+            }),
+            ("throw away", |app, folder, name| {
+                app.throw_loop_in(folder, name).unwrap();
+            }),
+            ("begin", |app, folder, _| {
+                app.begin_in(folder).unwrap();
+            }),
+            ("run", |app, _, _| {
+                app.conduct(Order::RunFrom {
+                    from: 0,
+                    place: None,
+                });
+            }),
+            ("stop", |app, _, _| app.conduct(Order::Stop)),
+        ];
+        for (what, act) in acts {
+            let place = tempfile::tempdir()?;
+            let folder = place.path();
+            let app = first();
+            let kept = app.keep_loop_in(folder, None)?;
+            assert!(app.hear_loop_in(folder, &kept.name)?);
+            orders(&app);
+            act(&app, folder, &kept.name);
+            let orders = orders(&app);
+            assert!(matches!(orders.first(), Some(Order::Stop)), "{what}");
+            let last = orders.iter().rev().find_map(|order| match order {
+                Order::Song(song) | Order::Open(song) => Some(song.clone()),
+                _ => None,
+            });
+            assert_eq!(last, Some(app.look(|it| it.song().clone())), "{what}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_loop_is_not_heard_while_it_records() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let app = first();
+        let kept = app.keep_loop_in(place.path(), None)?;
+        app.step(Order::Song, Recorder::started);
+        orders(&app);
+        assert!(app.hear_loop_in(place.path(), &kept.name).is_err());
+        assert!(orders(&app).is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_loop_that_is_thrown_away_stays_in_every_song_that_has_it() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let folder = place.path();
+        let app = first();
+        let voice = app.keep_loop_in(folder, Some(0))?;
+        let beat = app.keep_loop_in(folder, None)?;
+        app.begin_in(folder)?;
+        app.put_loop_in(folder, &voice.name)?;
+        let (saved, song) = app.save_in(folder)?;
+        let files = fs::read_dir(folder)?.count();
+
+        app.throw_loop_in(folder, &voice.name)?;
+        assert_eq!(list(folder), [beat]);
+        assert_eq!(fs::read_dir(folder)?.count(), files - 1);
+        assert_eq!(app.look(Recorder::to_save), song);
+        assert_eq!(files::open(folder, &saved)?, song);
+        let sound = song.layers[0].take.as_ref().map(|take| take.sound.len());
+        assert_eq!(sound, Some(100));
+        // Undo is for the song, so it brings no loop back.
+        app.step(Order::Song, Recorder::undone);
+        assert_eq!(list(folder).len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn only_a_loop_from_the_list_can_be_thrown_away_also_a_damaged_one() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let folder = place.path();
+        let app = first();
+        let beat = app.keep_loop_in(folder, None)?;
+        let (song, _) = app.save_in(folder)?;
+        fs::write(folder.join("loop-1.json"), "{ half")?;
+        let outside = format!("../{}", beat.name);
+        let files = fs::read_dir(folder)?.count();
+        for name in [
+            &song,
+            "current",
+            &outside,
+            "loop-2",
+            "loop-",
+            "",
+            "microphone-5",
+        ] {
+            assert!(app.throw_loop_in(folder, name).is_err(), "{name}");
+        }
+        assert_eq!(fs::read_dir(folder)?.count(), files);
+        app.throw_loop_in(folder, "loop-1")?;
+        assert!(app.throw_loop_in(folder, "loop-1").is_err());
+        assert_eq!(list(folder), [beat]);
         Ok(())
     }
 

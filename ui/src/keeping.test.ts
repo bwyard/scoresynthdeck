@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { aboutLoop } from './keeping.svelte';
+import { aboutLoop, loopNote, loopTitle } from './keeping.svelte';
 import { button, status } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { KeptLoop } from './types/KeptLoop';
@@ -11,6 +11,14 @@ const LOOP: KeptLoop = {
   bars: 2,
   tempo: 80,
   hasVoice: true,
+  problem: null,
+};
+const DAMAGED: KeptLoop = {
+  ...LOOP,
+  name: 'loop-1760000000',
+  title: '',
+  hasVoice: false,
+  problem: 'the file is damaged',
 };
 
 const openLoops = async () => {
@@ -57,6 +65,208 @@ describe('what happens to a loop in another song', () => {
     },
   ])('is told: $says', ({ loop, song, says }) => {
     expect(aboutLoop(loop, song)).toBe(says);
+  });
+});
+
+describe('a loop that can not be used', () => {
+  it('says why, and has a name anyway', () => {
+    expect(aboutLoop(DAMAGED, { bars: 4, tempo: 120 })).toBe(
+      "You can't use this one: the file is damaged.",
+    );
+    expect(loopTitle(DAMAGED)).toBe('Loop without a name');
+    expect(loopTitle(LOOP)).toBe('Microphone');
+    expect(loopNote(DAMAGED)).toMatch(/^can't be used, .*2025/);
+    expect(loopNote(LOOP)).toMatch(/^2 bars, speed 80, .*2025/);
+  });
+
+  it('shows the name of a file that has no time in it', () => {
+    expect(loopNote({ ...LOOP, name: 'loop-of mine' })).toBe('2 bars, speed 80, loop-of mine');
+  });
+
+  it('is in the list with only a way to throw it away', async () => {
+    const { deck, user, session } = await openLoops();
+    deck.keptLoops.mockResolvedValue([LOOP, DAMAGED]);
+    await session.keeping.look();
+    await user.click(await screen.findByRole('button', { name: 'Loop without a name' }));
+    expect(screen.getByText("You can't use this one: the file is damaged.")).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Put / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hear it' })).toBeNull();
+    await user.click(button('Throw away'));
+    await user.click(button('Yes, throw away'));
+    expect(deck.throwLoop).toHaveBeenCalledExactlyOnceWith(DAMAGED.name);
+  });
+});
+
+describe('hearing a kept loop first', () => {
+  const hearing = async () => {
+    const opened = await openLoops();
+    await opened.user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(button('Hear it')).toHaveAttribute('aria-pressed', 'true');
+    });
+    opened.deck.stop.mockClear();
+    return opened;
+  };
+
+  it('plays it by itself, leaves the song alone, and ends with the same button', async () => {
+    const { deck, user, session } = await openLoops();
+    const before = session.tape.song;
+    await user.click(button('Hear it'));
+    expect(deck.hearLoop).toHaveBeenCalledExactlyOnceWith(LOOP.name);
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Only Microphone plays. It is not in the song');
+    });
+    expect(session.tape.song).toBe(before);
+    expect(session.tape.playing).toBe(false);
+    deck.stop.mockClear();
+    await user.click(button('Hear it'));
+    expect(deck.stop).toHaveBeenCalledOnce();
+    expect(status()).toHaveTextContent('The loop has stopped');
+    expect(button('Hear it')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('stops the song first', async () => {
+    const { deck, user, session } = await openLoops();
+    await session.commands.play();
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(true);
+    });
+    expect(deck.stop).toHaveBeenCalledOnce();
+    expect(session.tape.playing).toBe(false);
+  });
+
+  it('ends with another page, another loop and one that is kept', async () => {
+    const { deck, user, session } = await hearing();
+    await user.click(button('Keep 1 Organ'));
+    expect(deck.stop).toHaveBeenCalledTimes(1);
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(true);
+    });
+    await user.click(screen.getByRole('button', { name: 'Microphone' }));
+    expect(deck.stop).toHaveBeenCalledTimes(2);
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(true);
+    });
+    await user.click(button('Main'));
+    expect(deck.stop).toHaveBeenCalledTimes(3);
+    expect(session.keeping.isHearing).toBe(false);
+  });
+
+  it('is over when the song changes or plays, and never stops that', async () => {
+    const { deck, user, session } = await hearing();
+    await user.click(button('Put Microphone in Part 1'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(false);
+    });
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(true);
+    });
+    await session.commands.play();
+    expect(session.keeping.isHearing).toBe(false);
+    await user.click(button('Main'));
+    expect(deck.stop).not.toHaveBeenCalled();
+  });
+
+  it('waits for a recording', async () => {
+    const { deck, session } = await openLoops();
+    await session.commands.record();
+    await session.keeping.toggleHear();
+    expect(deck.hearLoop).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('Finish the recording first');
+  });
+
+  it('says why it does not play, and is off then', async () => {
+    const { deck, user, session } = await openLoops();
+    deck.hearLoop.mockRejectedValueOnce('its recording is gone');
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('It does not play: its recording is gone');
+    });
+    expect(session.keeping.isHearing).toBe(false);
+  });
+
+  it('says nothing when something else was done before it could begin', async () => {
+    const { deck, session } = await openLoops();
+    deck.hearLoop.mockResolvedValueOnce(false);
+    const before = session.message;
+    await session.keeping.toggleHear();
+    expect(session.keeping.isHearing).toBe(false);
+    expect(session.message).toBe(before);
+  });
+});
+
+describe('throwing a kept loop away', () => {
+  it('asks first, and does nothing after No', async () => {
+    const { deck, user } = await openLoops();
+    await user.click(button('Throw away'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Throw Microphone away for good? Songs that have it keep it.',
+    );
+    expect(deck.throwLoop).not.toHaveBeenCalled();
+    // Nothing else is there to press by mistake.
+    expect(screen.queryByRole('button', { name: /^(Put|Keep) / })).toBeNull();
+    await user.click(button('No'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(deck.throwLoop).not.toHaveBeenCalled();
+    expect(button('Put Microphone in Part 1')).toBeEnabled();
+  });
+
+  it('is done after Yes, and the song keeps what it has', async () => {
+    const { deck, user, session } = await openLoops();
+    await user.click(button('Put Microphone in Part 1'));
+    await waitFor(() => {
+      expect(session.tape.song.layers).toHaveLength(2);
+    });
+    const before = session.tape.song;
+    await user.click(button('Throw away'));
+    await user.click(button('Yes, throw away'));
+    expect(deck.throwLoop).toHaveBeenCalledExactlyOnceWith(LOOP.name);
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Microphone is thrown away. Songs that have it keep it');
+    });
+    expect(screen.getByText(/Nothing is kept yet/)).toBeVisible();
+    expect(session.tape.song).toBe(before);
+  });
+
+  it('forgets the question with another loop or another page', async () => {
+    const { deck, user, session } = await openLoops();
+    await user.click(button('Keep 1 Organ'));
+    await user.click(button('Throw away'));
+    await user.click(screen.getByRole('button', { name: 'Microphone' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Throw away'));
+    await user.click(button('Layers'));
+    await user.click(button('Kept loops'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await session.keeping.throwAway();
+    expect(deck.throwLoop).not.toHaveBeenCalled();
+  });
+
+  it('ends what is heard, and is not done twice', async () => {
+    const { deck, user, session } = await openLoops();
+    await user.click(button('Hear it'));
+    await waitFor(() => {
+      expect(session.keeping.isHearing).toBe(true);
+    });
+    await user.click(button('Throw away'));
+    await Promise.all([session.keeping.throwAway(), session.keeping.throwAway()]);
+    expect(deck.throwLoop).toHaveBeenCalledOnce();
+    expect(deck.stop).toHaveBeenCalledOnce();
+  });
+
+  it('says why it could not, and the loop is still there', async () => {
+    const { deck, user } = await openLoops();
+    deck.throwLoop.mockRejectedValueOnce('the file is in use');
+    await user.click(button('Throw away'));
+    await user.click(button('Yes, throw away'));
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Not thrown away: the file is in use');
+    });
+    expect(button('Put Microphone in Part 1')).toBeEnabled();
   });
 });
 

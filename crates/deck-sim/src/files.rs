@@ -335,11 +335,40 @@ pub fn look_at_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<(Stri
     Ok((head.title.unwrap_or_default(), song))
 }
 
+/// What the file of a loop says it is called, also when the rest can't be read.
+pub fn title_of_loop(place: Place, name: &str) -> Option<String> {
+    let text = place.read_up_to(&notes_file(name), MOST_NOTES).ok()?;
+    serde_json::from_slice::<Head>(&text).ok()?.title
+}
+
+/// Whether the file of every recording in it is there, and is one.
+pub fn has_recordings(place: Place, song: &Song) -> bool {
+    /// Enough to see what kind of file it is, and how long.
+    const HEAD: u64 = 4_096;
+    let mut takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+    takes.all(|take| {
+        let head = place.begin_of(&take_file(take), HEAD).unwrap_or_default();
+        hound::WavReader::new(&head[..]).is_ok_and(|file| file.duration() > 0)
+    })
+}
+
+/// Only names from the list, so that no other file can be asked for.
+fn check_loop(place: Place, name: &str) -> Result<()> {
+    let is_there = names(place, Saved::Loop).iter().any(|known| known == name);
+    is_there
+        .then_some(())
+        .ok_or_else(|| "that loop is not there any more".into())
+}
+
+/// Takes a loop out of the list for good. Its recordings and samples stay, because songs may have them too.
+pub fn throw_loop(place: Place, name: &str) -> Result<()> {
+    check_loop(place, name)?;
+    Ok(place.remove(&notes_file(name))?)
+}
+
 pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     let place = place.into();
-    if !names(place, Saved::Loop).iter().any(|known| known == name) {
-        return Err("that loop is not there any more".into());
-    }
+    check_loop(place, name)?;
     let song = with_sounds(place, look_at_loop(place, name)?.1);
     let is_gone = |take: &Take| take.sound.is_empty();
     if song
@@ -350,7 +379,7 @@ pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     }
     if let Some(sample) = song.samples.iter().find(|sample| sample.is_missing()) {
         let name = &sample.name;
-        return Err(format!("{name} is missing. Open the same file again first").into());
+        return Err(samples::is_missing(name).into());
     }
     Ok(song)
 }

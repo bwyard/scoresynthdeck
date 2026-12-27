@@ -14,6 +14,7 @@ type Names = BTreeMap<PathBuf, usize>;
 enum Renamed {
     New(PathBuf, usize),
     Moved(PathBuf, PathBuf, usize),
+    Gone(PathBuf),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +66,7 @@ fn with_change(names: &mut Names, change: &Renamed) {
             names.remove(from);
             names.insert(to.clone(), *file)
         }
+        Renamed::Gone(name) => names.remove(name),
     };
 }
 
@@ -220,6 +222,16 @@ impl Disk for Pretend {
         inside.step()?;
         inside.settled_names = inside.names.clone();
         inside.renamed.clear();
+        Ok(())
+    }
+
+    fn remove(&self, file: &Path) -> Result<()> {
+        let mut inside = locked(&self.0);
+        inside.step()?;
+        if !inside.names.contains_key(file) {
+            return Err(missing());
+        }
+        inside.change_name(Renamed::Gone(file.to_owned()));
         Ok(())
     }
 

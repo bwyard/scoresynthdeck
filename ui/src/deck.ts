@@ -172,6 +172,10 @@ export const deck = {
   keptLoops: () => invoke<readonly KeptLoop[]>('kept_loops'),
   /** Puts one of them in the open part, as one more layer. */
   putLoop: (name: string) => invoke<Song>('put_loop', { name }),
+  /** Plays one of them by itself, round and round. Says whether it plays. `stop` ends it. */
+  hearLoop: (name: string) => invoke<boolean>('hear_loop', { name }),
+  /** Throws one of them away. Songs that have it keep it. */
+  throwLoop: (name: string) => invoke<null>('throw_loop', { name }),
   songs: () => invoke<readonly string[]>('songs'),
   open: (name: string) => invoke<Everything>('open', { name }),
   /** Begins another song, and gives the name of the old one if there was anything in it. */

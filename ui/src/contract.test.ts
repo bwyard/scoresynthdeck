@@ -55,6 +55,8 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['keep_loop', 'keepLoop'],
   ['kept_loops', 'keptLoops'],
   ['put_loop', 'putLoop'],
+  ['hear_loop', 'hearLoop'],
+  ['throw_loop', 'throwLoop'],
   ['songs', 'songs'],
   ['open', 'open'],
   ['begin', 'begin'],

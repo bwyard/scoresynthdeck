@@ -290,7 +290,13 @@ fn a_synth_and_a_sample_go_into_another_song_as_kept_loops() {
 
     // Without the file of the sample it says so, and the song stays as it is.
     std::fs::remove_dir_all(folder.path().join(samples::FOLDER)).unwrap();
-    assert_eq!(loops::list(folder.path()).len(), 2);
+    let list = serde_json::to_value(loops::list(folder.path())).unwrap();
+    let problems =
+        [&list[0]["problem"], &list[1]["problem"]].map(|it| it.as_str().unwrap_or_default());
+    assert_eq!(
+        problems,
+        ["Drip is missing. Open the same file again first", ""]
+    );
     let drip = kept[1]["name"].as_str().unwrap();
     let problem = later.put_loop_in(folder.path(), drip).err().unwrap();
     assert!(
@@ -298,6 +304,65 @@ fn a_synth_and_a_sample_go_into_another_song_as_kept_loops() {
         "{problem}"
     );
     assert!(sound(&song_of(&later)) == sound(&now));
+}
+
+#[test]
+fn a_loop_with_a_sample_is_kept_heard_put_in_another_song_and_thrown_away() {
+    let (folder, app) = made(App::quiet());
+    let first = song_of(&app);
+    let kept = app.keep_loop_in(folder.path(), Some(1)).unwrap();
+    let kept = serde_json::to_value(kept).unwrap();
+    let name = kept["name"].as_str().unwrap();
+    assert_eq!(
+        (&kept["title"], &kept["problem"]),
+        (&"Drip".into(), &serde_json::Value::Null)
+    );
+    let (first_name, _) = app.save_in(folder.path()).unwrap();
+
+    // Another song with nothing in it. It never heard of the sample.
+    let other = App::quiet();
+    other.go_on_with(Song {
+        tempo: first.tempo,
+        ..Song::default()
+    });
+    let empty = song_of(&other);
+    let mut speakers = other.speakers((RATE, 2), deck_core::Alone::default());
+    let mut hear = |app: &App| {
+        let mut second = vec![0.0; RATE as usize * 2];
+        speakers.fill(&mut second, &app.wires, (Instant::now(), Duration::ZERO));
+        loudest(&second)
+    };
+    other.wires.order(Order::Click(false));
+    assert!(other.hear_loop_in(folder.path(), name).unwrap());
+    assert!(hear(&other) > 0.05, "the loop is not heard by itself");
+    assert_eq!(song_of(&other), empty);
+    // Whatever is done with the sounds goes back to the song, which is silent.
+    let own = samples::list(folder.path().into())[0].id;
+    let place = folder.path().into();
+    other.use_sample(place, own, 5, &Nobody).unwrap();
+    hear(&other);
+    assert!(hear(&other) < 1e-3, "the loop goes on");
+    other.undo(&Nobody);
+    assert!(song_of(&other).samples.is_empty());
+
+    other.put_loop_in(folder.path(), name).unwrap();
+    let second = song_of(&other);
+    let (second_name, _) = other.save_in(folder.path()).unwrap();
+    assert_eq!((second.layers.len(), second.samples.len()), (1, 1));
+    let sounds = [&first, &second].map(sound);
+    assert!(loudest(&sounds[1]) > 0.05);
+
+    other.throw_loop_in(folder.path(), name).unwrap();
+    assert!(loops::list(folder.path()).is_empty());
+    assert!(other.hear_loop_in(folder.path(), name).is_err());
+    assert!(other.put_loop_in(folder.path(), name).is_err());
+    // The sample is in no loop any more, and stays for both songs.
+    for (name, before) in [first_name, second_name].iter().zip(&sounds) {
+        let later = App::quiet();
+        later.open_in(folder.path(), name).unwrap();
+        assert_eq!(later.trouble(), None);
+        assert!(sound(&song_of(&later)) == *before, "{name}");
+    }
 }
 
 /// The two largest samples a song can have. With `--nocapture` it tells how long everything takes.

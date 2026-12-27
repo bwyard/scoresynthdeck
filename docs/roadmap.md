@@ -14,9 +14,9 @@ thing in a case.
 | 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites | | |
 | 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | | |
 | 3. Effects | Echo and reverb, and a limiter, so that nothing gets too loud | Chorus and dirt, and effects that are held down while playing | |
-| 4. Whole songs | Several parts in an order, and every note in a list (**Notes** on **Build**): write what the keys play, play from any step, change many lines at once, finer steps and triplets. A part can be different in one of its places (**Only here**). A layer can be shorter than its part and go round under it (**Length** in **Layers**), play only now and then, and a part can end with a fill. Loops can be kept and put in another song | A sound and effects for each step, swing, all layers beside each other. Other ways to make the same song: a grid and a timeline | |
+| 4. Whole songs | Several parts in an order, and every note in a list (**Notes** on **Build**): write what the keys play, play from any step, change many lines at once, finer steps and triplets. A part can be different in one of its places (**Only here**). A layer can be shorter than its part and go round under it (**Length** in **Layers**), play only now and then, and a part can end with a fill. Loops can be kept, heard first and put in another song (**Kept loops**) | A sound and effects for each step, swing, all layers beside each other. Other ways to make the same song: a grid and a timeline | |
 | 5. The mixer | A volume for each layer and beat, two groups of sounds with a fade between them, one volume for everything, and a sound file for each layer (**Songs**) | One page with every sound beside the others, each with its own effects and its place from left to right | |
-| 6. One long recording | One round of the loop from the microphone, as a layer | Record a whole song in one go, with singing, as long as it takes | The mixer |
+| 6. One long recording | One round of the loop from the microphone, as a layer | Record over the whole song in one go, such as singing. See below | The mixer |
 | 7. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios | | |
 | 8. Any button, any job | A job for every knob, button and pedal of a MIDI keyboard, such as the volume or Play, and for five buttons of the deck (**Settings**) | Knobs that turn without an end, more jobs, and the same choice for everything else on the deck | |
 | 9. Your own sounds | Open any WAV file or a recording of the app itself, play it on the keys, put another one on every pad, keep the pads as a drum kit, and cut a recording into pieces (**My samples** in **Sounds**; [how it works](sampler.md)) | Record straight onto a pad, loops that follow the speed of the song, real recorded instruments, SF2 and SFZ files, grains and scratching. MP3, FLAC and AIFF | A decoder, for those last three |
@@ -25,6 +25,24 @@ thing in a case.
 | 12. Playing live | Changing sounds, layers and parts while the song goes on. When the speaker goes away and comes back, the sound does too | Start any loop or part with one touch, exactly in time, and play for people without a screen that needs reading | |
 | 13. Testing | Every change is tested by itself, in the real app too: broken files, a full disk, a speaker that goes away, and rubbish from outside ([what is covered](../TESTING.md)) | Long tests on the real deck: hours of playing, heat, an empty battery | A deck to test on |
 | 14. The real deck | Three designs are drawn, none is chosen | The same app in a case, with a Raspberry Pi 5 and a battery | An audio board of our own, and parts |
+
+## One long recording over the whole song
+
+For singing or playing over all parts at once. It comes after your own sounds and the mixer. This is what we know
+until now:
+
+- **Parts come back.** What you record now belongs to a part, and a part can be played in many places. A verse that
+  you sing would be heard again in every other verse. So this recording belongs to the song and not to a part. You
+  hear it once, over the places you sang it over
+- **Places move.** When a part goes to another place, gets longer or is taken out, the recording has to say what
+  happens to it. The plan is that every piece stays with the place it was sung over
+- **It needs memory.** A voice takes about 11.5 MB for every minute. A recording is at most 8 bars now. Our proposal
+  is at most 10 minutes for a song, which is about 115 MB. It has to be measured on the real deck first
+- **Where it goes on the screen.** The proposal is one row on **Build**, under the parts: the name, over which
+  places, how loud it is, on or off, and a button to record. The row **A change is** has that place now and has to
+  stay, so the list of parts gets one row less, or the row opens only when you ask for it
+- **What else has to know about it:** Undo, the saved song, the sound file, a sound file for every layer, and
+  playing from the middle of the song. An older app has to say that it can't open such a song
 
 Rows that wait for nobody can go first when another one has to wait. Every effect and synth is measured on a
 Pi 5 before it goes in the real deck.
