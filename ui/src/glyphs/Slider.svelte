@@ -48,12 +48,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
-    gap: 0.15rem;
-    font-size: 0.75rem;
+    gap: 2.4px;
+    font-size: 12px;
     white-space: nowrap;
   }
   strong {
-    font-size: 0.85rem;
+    font-size: 13.6px;
     font-weight: 600;
     color: var(--accent);
   }
@@ -61,13 +61,13 @@
   .list {
     display: grid;
     align-items: center;
-    font-size: 0.75rem;
+    font-size: 12px;
   }
   .list > * {
     grid-area: 1 / 1;
   }
   .list > span {
-    padding: 0 1.4em 0 0.4rem;
+    padding: 0 1.4em 0 6.4px;
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
@@ -81,7 +81,7 @@
   .list > :global(select) {
     grid-area: 1 / 1;
     width: 100%;
-    min-height: 2rem;
+    min-height: 32px;
     /* Only the words, not the arrow beside them. */
     -webkit-text-fill-color: transparent;
   }
@@ -92,7 +92,7 @@
     display: flex;
     justify-content: space-between;
     min-height: 1.2em;
-    font-size: 0.68rem;
+    font-size: 10.9px;
     opacity: 0.75;
   }
 </style>

@@ -53,13 +53,13 @@
   .controls {
     display: grid;
     grid-template-columns: 104px repeat(5, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: 8px;
     min-height: 82px;
   }
   .sound {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.35rem;
+    gap: 5.6px;
   }
   .slider {
     display: grid;

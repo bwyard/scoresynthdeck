@@ -50,7 +50,8 @@
 </main>
 
 <style>
-  /* Not in rem: the browser of Linux does not make those smaller with the rest, and then a low window is too low. */
+  /* Not in rem, here and in all parts of this page: the browser of Linux does not make those smaller with the rest,
+     and then a low window is too low. */
   main {
     box-sizing: border-box;
     max-width: 1060px;

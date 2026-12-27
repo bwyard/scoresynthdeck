@@ -62,7 +62,7 @@
 <style>
   section {
     display: flex;
-    gap: 0.5rem;
+    gap: 8px;
     align-items: stretch;
   }
   section > :global(button) {

@@ -28,8 +28,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1rem;
-    font-size: 0.75rem;
+    gap: 16px;
+    font-size: 12px;
     color: #cfc8da;
   }
   footer > :global(button) {
