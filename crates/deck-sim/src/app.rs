@@ -1,15 +1,16 @@
 use crate::audio::{self, Wires};
 use crate::files;
 use crate::gear::{self, Chosen, Gear, Kind};
+use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
-use crate::midi;
+use crate::midi::{self, Reach};
 use crate::recorder::Recorder;
-use crate::shown::ShownSong;
-use deck_core::{BEAT, Change, Event, Heard, Order, Song, Take};
+use crate::shown::{ShownSong, Touched};
+use deck_core::{BEAT, Change, Event, Heard, MixDial, Order, Song, Take};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{sleep, spawn};
@@ -21,12 +22,16 @@ const LISTEN_EVERY: Duration = Duration::from_millis(5);
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
 /// Every how many of those the picture of the sound is sent.
 const DRAW_EVERY: u32 = 6;
+/// Every how many of those the knobs of MIDI devices do their jobs. Each time is a step for the whole song.
+const TURN_EVERY: u32 = 3;
+/// The slowest and the fastest that a knob makes the song, as in the window.
+const TEMPOS: (f32, f32) = (60.0, 180.0);
 
 pub fn is_device() -> bool {
     std::env::var_os("SYNTH_DECK_DEVICE").is_some()
 }
 
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -74,8 +79,11 @@ pub struct App {
     /// A microphone that is only tried, to see how loud it is.
     trying: Arc<Mutex<Option<Microphone>>>,
     chosen: Arc<Mutex<Chosen>>,
-    /// Whether the volume still has to be written down.
-    volume_moved: Arc<AtomicBool>,
+    /// Whether the volume or the jobs still have to be written down.
+    gear_changed: Arc<AtomicBool>,
+    jobs: Arc<Mutex<Jobs>>,
+    /// The part that the knobs of MIDI devices change.
+    knobs_part: Arc<AtomicU8>,
     sound: Sender<Wanted>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
@@ -87,8 +95,8 @@ impl App {
         let (sound, wanted) = channel();
         keep_sound(Arc::clone(&wires), wanted);
         let keyboards = Arc::default();
-        midi::listen(Arc::clone(&wires), Arc::clone(&keyboards));
         let chosen = files::folder().map_or_default(|folder| gear::read(&folder));
+        let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
         let app = Self {
             wires,
             keeper: Arc::default(),
@@ -97,10 +105,13 @@ impl App {
             listening: Arc::default(),
             trying: Arc::default(),
             chosen: Arc::new(Mutex::new(chosen)),
-            volume_moved: Arc::default(),
+            gear_changed: Arc::default(),
+            jobs,
+            knobs_part: Arc::default(),
             sound,
             problem: Arc::default(),
         };
+        midi::listen(app.reach(), Arc::clone(&app.keyboards));
         app.first_sound();
         app
     }
@@ -174,11 +185,114 @@ impl App {
         let volume = volume.clamp(0.0, 1.0);
         locked(&self.chosen).volume = volume;
         self.wires.order(Order::Volume(volume));
-        self.volume_moved.store(true, Ordering::Relaxed);
+        self.gear_changed.store(true, Ordering::Relaxed);
     }
 
-    fn keep_volume_in(&self, folder: &Path) {
-        if self.volume_moved.swap(false, Ordering::Relaxed) {
+    fn reach(&self) -> Reach {
+        Reach {
+            wires: Arc::clone(&self.wires),
+            jobs: Arc::clone(&self.jobs),
+        }
+    }
+
+    pub fn midi(&self) -> Midi {
+        locked(&self.jobs).shown()
+    }
+
+    /// Gives this job to whatever is touched next on a MIDI device.
+    pub fn learn(&self, job: Option<&str>) {
+        self.reach().with_jobs(|jobs| jobs.learn(job));
+    }
+
+    pub fn forget(&self, handle: Option<&Handle>) {
+        self.reach().with_jobs(|jobs| jobs.forget(handle));
+    }
+
+    pub fn reverse(&self, handle: &Handle) {
+        self.reach().with_jobs(|jobs| jobs.reverse(handle));
+    }
+
+    /// Says which part the knobs of MIDI devices change from now on.
+    pub fn knobs_turn(&self, part: u8) {
+        self.knobs_part.store(part, Ordering::Relaxed);
+    }
+
+    /// Where the thing is now that a knob has as its job, from 0 to 1.
+    fn place_of(&self, does: Does) -> f32 {
+        let part = usize::from(self.knobs_part.load(Ordering::Relaxed));
+        self.look(|recorder| {
+            let part = recorder.parts().get(part);
+            let song = recorder.song();
+            let levels = song.mix.levels;
+            match does {
+                Does::Volume => Some(self.volume()),
+                Does::Level(MixDial::Fade) => Some(levels.fade),
+                Does::Level(MixDial::One) => Some(levels.one),
+                Does::Level(MixDial::Two) => Some(levels.two),
+                Does::ThisSound => part.map(|part| part.volume),
+                Does::Knob(knob) => part.and_then(|part| part.knobs.get(knob).copied()),
+                Does::Speed => Some((song.tempo - TEMPOS.0) / (TEMPOS.1 - TEMPOS.0)),
+                Does::Hold | Does::Command(_) => None,
+            }
+        })
+        .unwrap_or_default()
+    }
+
+    /// Turns the thing that a knob has as its job.
+    fn turn_to(&self, does: Does, value: f32, window: &impl Window) {
+        let part = self.knobs_part.load(Ordering::Relaxed);
+        let edit = |change| {
+            if self.change(Order::Song, |recorder| recorder.edited(change)) {
+                window.tell("song", self.shown_song());
+            }
+        };
+        match does {
+            Does::Volume => {
+                self.set_volume(value);
+                window.tell("volume", self.volume());
+            }
+            Does::Level(dial) => edit(Change::Mix { dial, value }),
+            Does::ThisSound => self.wires.order(Order::Play(Event::Volume { part, value })),
+            Does::Knob(knob) => {
+                let knob = knob as u8;
+                self.wires
+                    .order(Order::Play(Event::Knob { part, knob, value }));
+            }
+            Does::Speed => {
+                let tempo = (TEMPOS.0 + value * (TEMPOS.1 - TEMPOS.0)).round();
+                edit(Change::Tempo { tempo });
+            }
+            Does::Hold | Does::Command(_) => {}
+        }
+    }
+
+    /// Does what the knobs of MIDI devices were turned for since the last time.
+    fn turn_all(&self, window: &impl Window) {
+        let turns = locked(&self.jobs).turns(|does| self.place_of(does));
+        for (does, value) in turns {
+            self.turn_to(does, value, window);
+        }
+    }
+
+    /// Passes on which buttons were pressed, and who has which job when that changed.
+    fn tell_jobs(&self, window: &impl Window) {
+        let (presses, news) = {
+            let mut jobs = locked(&self.jobs);
+            let news = jobs.is_new().then(|| (jobs.assigned(), jobs.shown()));
+            (jobs.presses(), news)
+        };
+        for command in presses {
+            window.tell("control", Touched::Do { command });
+        }
+        if let Some((assigned, shown)) = news {
+            locked(&self.chosen).jobs = assigned;
+            self.gear_changed.store(true, Ordering::Relaxed);
+            window.tell("midi", shown);
+        }
+    }
+
+    fn keep_gear_in(&self, folder: &Path) {
+        if self.gear_changed.swap(false, Ordering::Relaxed) {
             self.write_gear(Ok(folder.to_owned()));
         }
     }
@@ -248,16 +362,16 @@ impl App {
             loop {
                 sleep(KEEP_EVERY);
                 app.keep_in(&folder);
-                app.keep_volume_in(&folder);
+                app.keep_gear_in(&folder);
             }
         });
     }
 
-    /// Writes the song and the volume down before the app closes.
+    /// Writes the song, the volume and the jobs down before the app closes.
     pub fn keep(&self) {
         if let Ok(folder) = files::folder() {
             self.keep_in(&folder);
-            self.keep_volume_in(&folder);
+            self.keep_gear_in(&folder);
         }
     }
 
@@ -490,6 +604,7 @@ impl App {
         while let Some(control) = self.wires.controls.pop() {
             window.tell("control", control);
         }
+        self.tell_jobs(window);
     }
 
     /// Keeps the window up to date from now on.
@@ -497,6 +612,9 @@ impl App {
         spawn(move || {
             for turn in (0..DRAW_EVERY).cycle() {
                 self.pass_on(&window);
+                if turn % TURN_EVERY == 0 {
+                    self.turn_all(&window);
+                }
                 if turn == 0 {
                     self.tell_loudness(&window);
                     let drawing: Vec<f32> =
@@ -566,7 +684,9 @@ mod tests {
             listening: Arc::default(),
             trying: Arc::default(),
             chosen: Arc::default(),
-            volume_moved: Arc::default(),
+            gear_changed: Arc::default(),
+            jobs: Arc::default(),
+            knobs_part: Arc::default(),
             sound: channel().0,
             problem: Arc::default(),
         }
@@ -904,14 +1024,111 @@ mod tests {
     fn the_volume_is_written_down_once_after_it_moved() {
         let place = tempfile::tempdir().unwrap();
         let app = quiet();
-        app.keep_volume_in(place.path());
+        app.keep_gear_in(place.path());
         assert!(std::fs::read_dir(place.path()).unwrap().next().is_none());
         app.set_volume(0.3);
-        app.keep_volume_in(place.path());
+        app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).volume, 0.3);
         gear::write(place.path(), &Chosen::default()).unwrap();
-        app.keep_volume_in(place.path());
+        app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).volume, 1.0);
+    }
+
+    /// Gives this job to number 21, and turns that through these places.
+    fn turned(app: &App, job: &str, places: &[u8]) -> Vec<(String, Value)> {
+        let window = Notebook::default();
+        let turn = |value: u8| {
+            app.reach()
+                .with_jobs(|jobs| assert!(jobs.hear("Keys", &[0xB0, 21, value])));
+            app.turn_all(&window);
+        };
+        app.learn(Some(job));
+        turn(0);
+        places.iter().copied().for_each(turn);
+        locked(&window.0).clone()
+    }
+
+    #[test]
+    fn a_knob_with_a_job_turns_it_in_the_song_and_in_the_window() {
+        for (job, dial) in [("one", "one"), ("two", "two"), ("fade", "fade")] {
+            let app = quiet();
+            let told = turned(&app, job, &[127, 32]);
+            assert_eq!(names(&told).last(), Some(&"song"));
+            let song = &told.last().unwrap().1;
+            assert_eq!(song["mix"]["levels"][dial], json!(0.25));
+            assert_eq!(song["canUndo"], json!(false));
+        }
+        let app = quiet();
+        let told = turned(&app, "speed", &[127, 64]);
+        assert_eq!(told.last().unwrap().1["tempo"], json!(120.0));
+        assert_eq!(app.look(|recorder| recorder.song().tempo), 120.0);
+    }
+
+    #[test]
+    fn a_knob_for_the_volume_waits_until_it_gets_there() {
+        let app = quiet();
+        app.set_volume(0.5);
+        assert_eq!(turned(&app, "volume", &[20, 50]), []);
+        assert_eq!(app.volume(), 0.5);
+        let told = turned(&app, "volume", &[96, 32]);
+        assert_eq!(told.last(), Some(&("volume".to_owned(), json!(0.25))));
+        assert_eq!(app.volume(), 0.25);
+    }
+
+    #[test]
+    fn a_knob_changes_the_sound_that_is_chosen() {
+        let app = quiet();
+        app.knobs_turn(3);
+        turned(&app, "knob2", &[127, 32]);
+        turned(&app, "thisSound", &[127, 32]);
+        let orders: Vec<Event> = std::iter::from_fn(|| app.wires.orders.pop())
+            .filter_map(|order| match order {
+                Order::Play(event) => Some(event),
+                _ => None,
+            })
+            .collect();
+        let (part, value) = (3, 0.25);
+        let knob = 1;
+        assert!(orders.contains(&Event::Knob { part, knob, value }));
+        assert_eq!(orders.last(), Some(&Event::Volume { part, value }));
+        app.knobs_turn(200);
+        assert_eq!(app.place_of(Does::ThisSound), 0.0);
+    }
+
+    #[test]
+    fn a_pressed_button_and_a_new_job_reach_the_window() {
+        let app = quiet();
+        app.learn(Some("undo"));
+        let press = |value| {
+            app.reach()
+                .with_jobs(|jobs| jobs.hear("Keys", &[0xB0, 64, value]));
+        };
+        press(127);
+        press(0);
+        let told_first = told(&app, []);
+        assert_eq!(names(&told_first), ["midi"]);
+        assert_eq!(told_first[0].1["assigned"][0]["job"], json!("undo"));
+        press(127);
+        let wanted = json!({ "kind": "do", "command": "undo" });
+        assert_eq!(told(&app, []), [("control".to_owned(), wanted)]);
+    }
+
+    #[test]
+    fn the_jobs_are_there_again_after_a_restart_with_every_song() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        turned(&app, "volume", &[]);
+        let song = app.look(Recorder::to_save);
+        told(&app, []);
+        app.keep_gear_in(place.path());
+        assert_eq!(app.look(Recorder::to_save), song);
+        let again = Jobs::new(gear::read(place.path()).jobs);
+        assert_eq!(again.assigned(), locked(&app.jobs).assigned());
+        assert_eq!(again.assigned().len(), 1);
+        app.forget(None);
+        told(&app, []);
+        app.keep_gear_in(place.path());
+        assert_eq!(gear::read(place.path()).jobs, []);
     }
 
     #[test]

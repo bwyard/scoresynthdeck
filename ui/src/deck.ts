@@ -5,6 +5,8 @@ import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Everything } from './types/Everything';
 import type { Gear } from './types/Gear';
+import type { Handle } from './types/Handle';
+import type { Midi } from './types/Midi';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
@@ -30,6 +32,10 @@ export type News = {
   microphone: boolean;
   /** How loud a microphone is that is only tried. Nothing when it is gone. */
   loudness: number | null;
+  /** How loud everything is, after a knob of a MIDI device moved it. */
+  volume: number;
+  /** What the knobs and pedals of MIDI devices do, after that changed. */
+  midi: Midi;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };
@@ -48,6 +54,8 @@ const NAMES = [
   'drawing',
   'microphone',
   'loudness',
+  'volume',
+  'midi',
   'pen',
 ] as const;
 
@@ -70,6 +78,23 @@ export const deck = {
   /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
   keysPlay: (part: number) => {
     send('keys_play', { part });
+  },
+  /** Which part the knobs of a MIDI device change from now on. */
+  knobsTurn: (part: number) => {
+    send('knobs_turn', { part });
+  },
+  midi: () => invoke<Midi>('midi'),
+  /** Gives this job to whatever is touched next on a MIDI device. Without a job it stops waiting. */
+  learn: (job: string | null) => {
+    send('learn', { job });
+  },
+  /** Takes the job of one of them away, or of all. */
+  forget: (handle: Handle | null) => {
+    send('forget', { handle });
+  },
+  /** Changes which way round a pedal works. */
+  turnRound: (handle: Handle) => {
+    send('reverse', { handle });
   },
   click: (on: boolean) => {
     send('click', { on });

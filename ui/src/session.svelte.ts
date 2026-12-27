@@ -20,13 +20,14 @@ import {
   type Shelf,
 } from './ready';
 import type { Group } from './types/Group';
-import type { Command } from './commands';
+import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
 import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
+import { createMidi } from './midi.svelte';
 import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
@@ -69,7 +70,8 @@ export type Side =
   | 'looks'
   | 'pad'
   | 'buttons'
-  | 'news';
+  | 'news'
+  | 'midi';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
@@ -256,6 +258,7 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
   const master = createMaster(deck);
+  const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
@@ -336,6 +339,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const turnTheScreenTo = (next: Side) => {
     if (next !== 'gear') void gear.close();
+    if (next !== 'midi') midi.close();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -344,6 +348,7 @@ export const createSession = (deck: Deck, store: Store) => {
     if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
     if (side === 'gear' || side === 'settings') await gear.look();
+    if (side === 'midi') await midi.look();
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -399,6 +404,7 @@ export const createSession = (deck: Deck, store: Store) => {
     nextSound: () => {
       pick(1);
     },
+    nextPart: arranging.pickNext,
   };
   const pressButton = (button: string) => {
     if (isArrow(button)) steering?.(button);
@@ -422,6 +428,7 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressButton(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
+    if (control.kind === 'do' && isCommand(control.command)) commands[control.command]();
   };
 
   const listeners: Listeners = {
@@ -440,6 +447,8 @@ export const createSession = (deck: Deck, store: Store) => {
     end: tape.end,
     microphone: tape.heard,
     loudness: gear.hear,
+    volume: master.show,
+    midi: midi.show,
     pen: drawing.press,
     drawing: (more) => {
       wave = [...wave, ...more].slice(-POINTS);
@@ -487,6 +496,8 @@ export const createSession = (deck: Deck, store: Store) => {
     easy,
     /** The volume of everything. */
     master,
+    /** What the knobs and pedals of MIDI devices do. */
+    midi,
     /** The two groups of sounds and their sliders. */
     mixing,
     get dials() {
@@ -610,7 +621,11 @@ export const createSession = (deck: Deck, store: Store) => {
       const end = deck.follow(listeners);
       const stopTelling = $effect.root(() => {
         $effect(tellKeys);
+        $effect(() => {
+          deck.knobsTurn(selected);
+        });
       });
+      void midi.look();
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);

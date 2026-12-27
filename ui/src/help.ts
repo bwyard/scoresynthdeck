@@ -67,6 +67,18 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Give a MIDI knob or pedal a job',
+    steps: [
+      'Plug the device in. Then press [Settings], and MIDI knobs and pedals.',
+      'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
+      'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
+      'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
+      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Hold notes and press Other way round.',
+      'A key or pad with a job plays no sound any more. Remove gives it back.',
+      'This computer or deck remembers it, also when you pull the device out. It is not in the song.',
+    ],
+  },
+  {
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
@@ -294,7 +306,8 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Plug it in. Its name appears at the bottom of the window within a few seconds.',
       'Its keys play the piano, or the row you are in while Beat is open. Pads that send on MIDI channel 10 play the pads.',
-      'The harder you hit, the louder it sounds.',
+      'The harder you hit, the louder it sounds. A sustain pedal holds the notes.',
+      'Its knobs, sliders and buttons can do things too. Look at Give a MIDI knob or pedal a job.',
     ],
   },
   {

@@ -1,5 +1,6 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,8 @@ pub struct Chosen {
     pub microphone: Option<String>,
     /// How loud everything is, from 0 to 1.
     pub volume: f32,
+    /// What the knobs and pedals of MIDI devices do.
+    pub jobs: Vec<Assigned>,
 }
 
 impl Default for Chosen {
@@ -34,6 +37,7 @@ impl Default for Chosen {
             speaker: None,
             microphone: None,
             volume: 1.0,
+            jobs: Vec::new(),
         }
     }
 }
@@ -165,6 +169,7 @@ mod tests {
             speaker: Some("wasapi:headphones".into()),
             microphone: None,
             volume: 0.4,
+            jobs: Vec::new(),
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);
@@ -183,8 +188,8 @@ mod tests {
             std::fs::write(place.path().join(FILE), text).unwrap();
             let wanted = Chosen {
                 speaker: Some("a".into()),
-                microphone: None,
                 volume,
+                ..Chosen::default()
             };
             assert_eq!(read(place.path()), wanted);
         }

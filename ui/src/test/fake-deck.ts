@@ -11,6 +11,8 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
+import type { Handle } from '../types/Handle';
+import type { Midi } from '../types/Midi';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Song } from '../types/Song';
@@ -156,6 +158,15 @@ const changed = (song: Song, change: Change): Song => {
   }
 };
 
+const JOBS: Midi['jobs'] = [
+  { id: 'volume', name: 'Volume', isPress: false },
+  { id: 'fade', name: 'Fade', isPress: false },
+  { id: 'hold', name: 'Hold notes', isPress: true },
+  { id: 'play', name: 'Play', isPress: true },
+];
+const isSameHandle = (a: Handle, b: Handle | null) =>
+  !b || (a.device === b.device && a.kind === b.kind && a.number === b.number);
+
 /** A deck without sound that remembers what it was asked. */
 export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
@@ -174,6 +185,11 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   const tell = <Name extends keyof News>(name: Name, news: News[Name]) => {
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
+  };
+  let midi: Midi = { jobs: JOBS, assigned: [], learning: null };
+  const changeMidi = (next: Partial<Midi>) => {
+    midi = { ...midi, ...next };
+    tell('midi', midi);
   };
   const change = (next: Song) => {
     song = next;
@@ -198,6 +214,30 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       song = { ...song, layers: [...song.layers, layer] };
       tell('song', song);
     },
+    /** What the deck does when something on a MIDI device is touched while it waits for that. */
+    touch: (handle: Handle) => {
+      if (!midi.learning) return;
+      const assigned = { handle, job: midi.learning, isReversed: false, isPlugged: true };
+      changeMidi({ assigned: [...midi.assigned, assigned], learning: null });
+    },
+    unplug: () => {
+      changeMidi({ assigned: midi.assigned.map((it) => ({ ...it, isPlugged: false })) });
+    },
+    midi: vi.fn(() => Promise.resolve(midi)),
+    learn: vi.fn((learning: string | null) => {
+      changeMidi({ learning });
+    }),
+    forget: vi.fn((handle: Handle | null) => {
+      changeMidi({ assigned: midi.assigned.filter((it) => !isSameHandle(it.handle, handle)) });
+    }),
+    turnRound: vi.fn((handle: Handle) => {
+      changeMidi({
+        assigned: midi.assigned.map((it) =>
+          isSameHandle(it.handle, handle) ? { ...it, isReversed: !it.isReversed } : it,
+        ),
+      });
+    }),
+    knobsTurn: vi.fn<Deck['knobsTurn']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {

@@ -120,6 +120,7 @@ export const textThatDoesNotFit = async (app: App) => {
   const inPads = await lookInSettings('Pads', 'Its note');
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
+  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
@@ -148,6 +149,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inPads,
     ...inButtons,
     ...inNews,
+    ...inMidi,
     ...inEffects,
     ...inParts,
   ];

@@ -6,6 +6,7 @@
 use crate::app::{App, is_device};
 use crate::files;
 use crate::gear::Gear;
+use crate::jobs::{Handle, Midi};
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
 use deck_core::{Change, Event, Order, Point};
@@ -33,6 +34,30 @@ pub fn everything(app: State<App>) -> Everything {
 #[tauri::command]
 pub fn keyboards(app: State<App>) -> Vec<String> {
     app.keyboards()
+}
+
+/// What the knobs, buttons and pedals of MIDI devices do.
+#[tauri::command]
+pub fn midi(app: State<App>) -> Midi {
+    app.midi()
+}
+
+/// Gives a job to whatever is touched next, or stops waiting for that.
+#[tauri::command]
+pub fn learn(app: State<App>, job: Option<String>) {
+    app.learn(job.as_deref());
+}
+
+/// Takes one job away, or all of them.
+#[tauri::command]
+pub fn forget(app: State<App>, handle: Option<Handle>) {
+    app.forget(handle.as_ref());
+}
+
+/// For a pedal that is wired the other way round.
+#[tauri::command]
+pub fn reverse(app: State<App>, handle: Handle) {
+    app.reverse(&handle);
 }
 
 /// The speakers and microphones there are, and which of them are used.
@@ -67,6 +92,12 @@ pub fn play(app: State<App>, event: Event) {
 #[tauri::command]
 pub fn keys_play(app: State<App>, part: u8) {
     app.wires.order(Order::KeysPlay(part));
+}
+
+/// Says which part the knobs of MIDI devices change from now on.
+#[tauri::command]
+pub fn knobs_turn(app: State<App>, part: u8) {
+    app.knobs_turn(part);
 }
 
 #[tauri::command]

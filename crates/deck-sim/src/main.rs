@@ -5,6 +5,7 @@ mod audio;
 mod commands;
 mod files;
 mod gear;
+mod jobs;
 mod keeper;
 mod mic;
 mod midi;
@@ -42,12 +43,17 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::everything,
             commands::keyboards,
+            commands::midi,
+            commands::learn,
+            commands::forget,
+            commands::reverse,
             commands::gear,
             commands::use_speaker,
             commands::use_microphone,
             commands::try_microphone,
             commands::play,
             commands::keys_play,
+            commands::knobs_turn,
             commands::edit,
             commands::draw,
             commands::undo,

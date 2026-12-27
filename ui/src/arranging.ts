@@ -105,6 +105,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     setName: (choice: number) =>
       inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
     pick: (place: number) => inTurn(() => pick(place)),
+    /** After the last one comes the first. */
+    pickNext: () => inTurn(() => pick((at() + 1) % order().length)),
     moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
     timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
     copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
