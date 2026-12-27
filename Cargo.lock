@@ -695,6 +695,7 @@ dependencies = [
  "crossbeam-queue",
  "deck-core",
  "deck-panel",
+ "deck-watch",
  "gtk",
  "hound",
  "midir",
@@ -717,6 +718,10 @@ dependencies = [
  "prime-signal",
  "proptest",
 ]
+
+[[package]]
+name = "deck-watch"
+version = "0.1.0"
 
 [[package]]
 name = "deranged"

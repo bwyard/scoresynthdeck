@@ -1,5 +1,9 @@
 //! How notes begin, slide and end, and that nothing breaks them.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells what it found when a test fails"
+)]
 #![allow(clippy::indexing_slicing, clippy::float_cmp)]
 
 mod ear;

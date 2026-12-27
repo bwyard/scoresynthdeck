@@ -1,5 +1,10 @@
 //! Records every sound by itself, without effects: `cargo run --release --example record -- <folder>`.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells on the screen what it found"
+)]
+
 use deck_core::{BLOCK, Event, KEYS, SOUNDS, Sound, Synth, first_parts};
 use std::error::Error;
 use std::path::{Path, PathBuf};
