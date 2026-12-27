@@ -49,6 +49,9 @@ const hearNote = async (button: string, note: number) => {
   await hear(app, () => app.press(button));
   await expect.poll(() => app.ear.notes(50, 80)).toEqual([note]);
 };
+const hasRoom = async () => {
+  expect(await app.textThatDoesNotFit()).toEqual([]);
+};
 const openOwn = async () => {
   await app.pressOnScreen('Main');
   await app.pressOnScreen('Sounds');
@@ -70,8 +73,15 @@ describe('a sample', () => {
     await app.press('Note 60');
     await openOwn();
     await openFile('Glass.wav');
+    await hasRoom();
     await app.pressOnScreen('Use it for the piano');
     await expect.poll(() => app.text('.device')).toContain('Its key');
+    await hasRoom();
+    await app.pressOnScreen('More');
+    await hasRoom();
+    await app.pressOnScreen('Give it a name');
+    await hasRoom();
+    await app.pressOnScreen('Back');
     await hearNote('Note 60', 60);
     await hearNote('Note 67', 67);
   });
@@ -92,10 +102,19 @@ describe('a sample', () => {
     await app.pressOnScreen('Use it for pad 1');
     await app.pressOnScreen('Cut it up');
     await expect.poll(() => app.text(PIECE)).toContain('1 of 3');
+    await hasRoom();
     await app.pressOnScreen('Put on the pads');
     await hearNote('Pad 1', 60);
     await hearNote('Pad 2', 67);
     await hearNote('Pad 3', 72);
+    await openOwn();
+    await hasRoom();
+    await app.pressOnScreen('Change this sample');
+    await app.pressOnScreen('Pads it stops');
+    await hasRoom();
+    await openOwn();
+    await app.pressOnScreen('Drum kits');
+    await hasRoom();
     await app.press('Undo');
     await app.press('Undo');
     await app.press('Pad 1');

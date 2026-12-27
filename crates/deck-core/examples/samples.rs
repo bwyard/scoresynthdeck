@@ -22,7 +22,7 @@ const WAV: hound::WavSpec = hound::WavSpec {
 };
 const LOUDEST: f32 = 8_388_607.0;
 /// The pads of a new song with a kick, a snare and a hi-hat.
-const DRUMS: [u8; 3] = [1, 2, 3];
+const DRUMS: [u8; 3] = [1, 3, 5];
 
 /// What is done, and at which second.
 type Moment = (f32, Order);
