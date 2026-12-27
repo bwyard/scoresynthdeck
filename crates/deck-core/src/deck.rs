@@ -1,4 +1,4 @@
-use crate::easy::NOTES;
+use crate::easy::{NOTES, Notes};
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
 use crate::mix::{Frame, Gain, Mix, SILENCE, add, middle};
@@ -43,6 +43,8 @@ pub enum Order {
     Click(bool),
     /// How loud everything is that is heard, from 0 to 1. It is not a part of any song.
     Volume(f32),
+    /// While it is on, a key that is let go sounds on, as with the pedal of a piano.
+    Hold(bool),
 }
 
 /// Something the deck did.
@@ -207,6 +209,9 @@ pub struct Deck<H> {
     live: Synth,
     hands: Hands,
     keys: Keys,
+    is_holding: bool,
+    /// The keys that were let go while it holds.
+    let_go: Notes,
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
@@ -229,6 +234,14 @@ pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
 }
 
+/// Lets go of a key, whatever it was playing.
+fn lift(note: u8, keys: &mut Keys, hands: &mut Hands, tell: &mut impl FnMut(Event)) {
+    match keys.lift(note) {
+        Some(part) => tell(Event::NoteOff { part, note }),
+        None => hands.lift(note, tell),
+    }
+}
+
 /// A volume from outside, or nothing when it is no number.
 fn level(volume: f32) -> Option<f32> {
     volume.is_finite().then(|| volume.clamp(0.0, 1.0))
@@ -243,6 +256,8 @@ impl<H: Helper> Deck<H> {
             live,
             hands: Hands::new(song.easy),
             keys: Keys::default(),
+            is_holding: false,
+            let_go: Notes::NONE,
             block_seconds: BLOCK as f32 / sample_rate as f32,
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
@@ -348,6 +363,10 @@ impl<H: Helper> Deck<H> {
                 note,
                 velocity,
             }) if velocity > 0.0 => {
+                if self.let_go.has(note) {
+                    self.let_go = self.let_go.without(Notes::of(note));
+                    lift(note, &mut self.keys, &mut self.hands, &mut tell);
+                }
                 if let Some(part) = self.keys.lift(note) {
                     tell(Event::NoteOff { part, note });
                 }
@@ -366,16 +385,29 @@ impl<H: Helper> Deck<H> {
                     part: KEYS, note, ..
                 }
                 | Event::NoteOff { part: KEYS, note },
-            ) => match self.keys.lift(note) {
-                Some(part) => tell(Event::NoteOff { part, note }),
-                None => self.hands.lift(note, &mut tell),
-            },
+            ) => {
+                if self.is_holding {
+                    self.let_go = self.let_go.with(Notes::of(note));
+                } else {
+                    lift(note, &mut self.keys, &mut self.hands, &mut tell);
+                }
+            }
+            Order::Hold(on) => {
+                self.is_holding = on;
+                if !on {
+                    let let_go = std::mem::replace(&mut self.let_go, Notes::NONE);
+                    for note in let_go.each() {
+                        lift(note, &mut self.keys, &mut self.hands, &mut tell);
+                    }
+                }
+            }
             Order::Play(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
                         self.theremin.follow(pitch, volume);
                     }
                     Event::AllOff => {
+                        self.let_go = Notes::NONE;
                         self.hands.let_all_go(&mut tell);
                         self.keys.let_all_go();
                         self.theremin.let_go();
@@ -396,6 +428,7 @@ impl<H: Helper> Deck<H> {
                 }
             }
             Order::Open(song) => {
+                self.let_go = Notes::NONE;
                 self.hands.let_all_go(&mut tell);
                 self.keys.let_all_go();
                 self.hands.set(song.easy, &mut tell);
