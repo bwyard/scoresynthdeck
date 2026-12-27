@@ -61,7 +61,7 @@ const symbolNode = (page: Page, { item, placed, drawing, title, value }: Look): 
     ...[
       ['unit', placed.unit + 1],
       ['exclude_from_sim', 'no'],
-      ['in_bom', 'yes'],
+      ['in_bom', item.isLeftOut === true ? 'no' : 'yes'],
     ],
     ...[
       ['on_board', 'yes'],

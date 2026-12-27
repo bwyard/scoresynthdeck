@@ -88,6 +88,13 @@ const LINES: readonly (readonly [start: string, line: Line])[] = [
     ],
   ],
   ['T520B107', (item) => [`X_${item.name} ${ends(item)} T520B107`]],
+  [
+    'EEE-FT1A152',
+    (item, options) => [
+      ...capacitorLine({ ...item, nets: { ...item.nets, MINUS: `${item.name}_IN` } }, options),
+      `R_${item.name} ${item.name}_IN ${item.nets.MINUS ?? ''} 0.06`,
+    ],
+  ],
   ['MH2029', (item) => [`X_${item.name} ${ends(item)} MH2029`]],
 ];
 const lineOf = (item: Item): Line => {
@@ -106,9 +113,11 @@ export const parts = (names: readonly string[], options: Options = {}) =>
     if (item === undefined) throw new Error(`There is no ${name}`);
     return lineOf(item)(item, options);
   });
-/** All parts with one end on a net that matches, except those in `not`. */
+/** All parts with one end on a net that matches, except those in `not` and those that are not fitted. */
 export const partsOn = (net: RegExp, not = /^(TP|J|U)/) =>
   ITEMS.filter(
-    ({ name, nets }) =>
-      !not.test(name) && Object.values(nets).some((other) => net.test(other ?? '')),
+    ({ name, nets, isLeftOut }) =>
+      isLeftOut !== true &&
+      !not.test(name) &&
+      Object.values(nets).some((other) => net.test(other ?? '')),
   ).map(({ name }) => name);

@@ -3,7 +3,7 @@ import { benchTable, modelTable, wayTable } from './bench/tables';
 import { cableTable } from './cable';
 import { ITEMS } from './converter';
 import { picture } from './picture';
-import { BOARD, CURRENT_LIMIT, INSIDE, MARGINS, spareAmp, spareVolt, USUAL } from './power';
+import { BOARD, CURRENT_LIMIT, INSIDE, MARGINS, spareAmp, spareVolt, STARTS, USUAL } from './power';
 import { pairTable, setTable } from './together';
 
 /**
@@ -13,7 +13,7 @@ import { pairTable, setTable } from './together';
 const FOLDER = new URL('../docs/', import.meta.url);
 
 const partTable = () => {
-  const real = ITEMS.filter(({ name }) => !name.startsWith('TP'));
+  const real = ITEMS.filter(({ name, isLeftOut }) => !name.startsWith('TP') && isLeftOut !== true);
   const numbers = [...new Set(real.map(({ part }) => part.number))];
   return [
     '| Part | How many | Where |',
@@ -26,6 +26,27 @@ const partTable = () => {
     }),
   ];
 };
+/** Places that stay empty. They are not in the list of parts and not in its price. */
+const emptyTable = () => [
+  '| Place | Part, only if it is needed |',
+  '|---|---|',
+  ...ITEMS.filter(({ isLeftOut }) => isLeftOut === true).map(
+    ({ name, value = '', part }) => `| ${name} | [${part.number}](${part.sheet}), ${value} |`,
+  ),
+];
+const startTable = () => [
+  '| | Usual, into the capacitors | At most, into the capacitors | At most, with 3.3 V already awake | Heat in U10 while it starts, at most |',
+  '|---|---|---|---|---|',
+  ...(
+    [
+      ['Without C1006, as built', STARTS.without],
+      ['With C1006', STARTS.fitted],
+    ] as const
+  ).map(
+    ([name, { usual, capacitors, all, watt }]) =>
+      `| ${name} | ${usual.toFixed(2)} A | ${capacitors.toFixed(2)} A | ${all.toFixed(2)} A | ${watt.toFixed(1)} W |`,
+  ),
+];
 const marginTable = () => [
   '| Supply | Most that is asked | What it can give | Spare | Volt that are there | Volt it needs | Spare |',
   '|---|---|---|---|---|---|---|',
@@ -58,6 +79,7 @@ const heatTable = () => [
 
 const TABLES: Readonly<Record<string, () => readonly string[]>> = {
   ...{ parts: partTable, margins: marginTable, deck: deckTable, heat: heatTable },
+  ...{ empty: emptyTable, start: startTable },
   ...{ pairs: pairTable, sets: setTable, cable: cableTable },
   ...{ bench: benchTable, models: modelTable, ways: wayTable },
 };

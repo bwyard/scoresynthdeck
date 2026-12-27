@@ -60,6 +60,16 @@ test('the 5 V come up slowly, so that the deck does not see a short circuit', ()
   expect(power.INRUSH).toBeLessThan(0.2);
 });
 
+test('with C1006 fitted the board still starts: the deck gives enough, and U10 stays cool', () => {
+  const { STARTS, DECK, CURRENT_LIMIT } = power;
+  expect(STARTS.without.all).toBeLessThan(CURRENT_LIMIT[0] / 2);
+  // All of it comes just up to the lowest limit of U10. Above it U10 would hold the current there, and not cut off: page 33.
+  expect(STARTS.fitted.capacitors).toBeLessThan(CURRENT_LIMIT[0] * 0.8);
+  expect(STARTS.fitted.all).toBeLessThan(DECK.amp * 0.8);
+  // Figure 6-36: more than a second at 3 W, and it needs 14 to 70 ms.
+  expect(STARTS.fitted.watt).toBeLessThan(3);
+});
+
 test('nothing of the switching supply is left at the sockets that anybody could measure', () => {
   // The loudest is 4.2 V, and nr 20 of the document wants the noise 100 dB below that.
   const all = Math.hypot(...power.noise.map(({ volt }) => volt));

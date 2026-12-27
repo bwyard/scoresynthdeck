@@ -27,7 +27,8 @@ const boxOf = ({ words, at: [x, y], turn, size }: Words): Box => {
   return [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
 };
 /** What is printed next to a part. Resistors and small capacitors have no room for it, they are on the drawing. */
-const printed = ({ name, part, says }: Item) => {
+const printed = ({ name, part, says, isLeftOut }: Item) => {
+  if (isLeftOut === true) return `${name} empty`;
   if (name.startsWith('TP')) return says ?? '';
   if (name.startsWith('J')) return `${name} ${says ?? ''}`;
   return isMarked(part) || /^(L|FB)/.test(name) ? name : '';
@@ -144,7 +145,7 @@ const partNode = (item: Item): Node => {
   const { sheet, file, path } = placeOf(name);
   const attributes: Node = [
     ...['attr', part.pads[0]?.[5] === undefined ? 'smd' : 'through_hole'],
-    ...(item.isLeftOut === true ? ['dnp'] : []),
+    ...(item.isLeftOut === true ? ['exclude_from_pos_files', 'exclude_from_bom', 'dnp'] : []),
   ];
   const body = bodyOf(part, { turn, net: netNode(item), key: name }).slice(1);
   return [

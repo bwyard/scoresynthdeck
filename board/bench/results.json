@@ -1,5 +1,5 @@
 {
-  "made": "4b65804639d84bb6a652b68aca0153652f123e37c30082c5c3c0f92974891643",
+  "made": "3ff5aedcc55a1932e86285fdbfc5c2f5706460d2201c77fd0fced0d13327f57b",
   "checks": [
     {
       "part": "OPA1679",
@@ -383,6 +383,13 @@
     },
     {
       "nr": 10,
+      "what": "Plug pulled in silence, with C1006 fitted, 20 % too small",
+      "value": 0,
+      "unit": "mV",
+      "most": 10
+    },
+    {
+      "nr": 10,
       "what": "Plug pulled in the loudest music: the most it can be",
       "value": 6.281,
       "unit": "V"
@@ -640,11 +647,18 @@
       "supply": 3.179
     },
     {
-      "way": "1500 µF more",
+      "way": "**With C1006**, 1500 µF",
       "volt": 0,
       "lasts": 0,
-      "until": 0.004375,
+      "until": 0.004328,
       "supply": 3.286
+    },
+    {
+      "way": "With C1006 at the end of its life",
+      "volt": 0,
+      "lasts": 0,
+      "until": 0.003974,
+      "supply": 3.226
     },
     {
       "way": "Four switches in the filters",

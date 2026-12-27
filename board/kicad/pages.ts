@@ -150,6 +150,7 @@ const guarded: Page = {
     upright('R1006', [152, 46]),
     upright('C1003', [170, 36]),
     upright('C1004', [196, 36]),
+    upright('C1006', [222, 36]),
     ...([7, 8, 9] as const).flatMap((n, i) => [
       upright(`C${String(n)}01`, [18 + i * 68, 100]),
       chip(`U${String(n)}`, [38 + i * 68, 93]),

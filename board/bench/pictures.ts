@@ -45,8 +45,8 @@ export const pictures = (curves: All) => {
       x: [-1, 0, 1, 2, 3, 4, 5].map(same),
       y: [-2, 0, 2, 4, 6, 8].map(same),
       lines: [
-        { name: '1500 µF more', label: [400, 80], points: both(curves.helped) },
-        { name: 'As it is', label: [400, 102], points: both(curves.quiet) },
+        { name: 'With C1006', label: [400, 80], points: both(curves.helped) },
+        { name: 'Without', label: [400, 102], points: both(curves.quiet) },
       ],
     },
     {

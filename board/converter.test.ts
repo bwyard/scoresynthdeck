@@ -329,7 +329,9 @@ const heldBy = ({ nets }: Item) =>
     (sum, net) => sum + (net === 'GND' ? 0 : (HIGHEST[net ?? ''] ?? 3.4)),
     0,
   );
-const CERAMIC = ITEMS.filter(({ name, value }) => name.startsWith('C') && value !== undefined);
+const CERAMIC = ITEMS.filter(
+  ({ name, value }) => name.startsWith('C') && value !== undefined && value in CAPACITORS,
+);
 test('every ceramic capacitor takes a third more than the most it can get', () => {
   const wrong = CERAMIC.filter(
     (item) => heldBy(item) * 1.33 > CAPACITORS[item.value as Farad].volt,
@@ -346,6 +348,12 @@ test('every polymer capacitor gets no more than its maker recommends for a long 
   expect(known.length).toBeGreaterThan(0);
   const wrong = known.filter(({ item, part }) => heldBy(item) > part.volt * part.share);
   expect(wrong.map(({ item }) => `${item.name} ${String(heldBy(item))}`)).toEqual([]);
+});
+test('only C1006 is an empty place, on the 5 V and with plus on plus', () => {
+  expect(ITEMS.filter(({ isLeftOut }) => isLeftOut === true).map(({ name }) => name)).toEqual([
+    'C1006',
+  ]);
+  expect(the('C1006').nets).toEqual({ PLUS: 'V5', MINUS: 'GND' });
 });
 test('capacitors that shape the sound keep their value under voltage', () => {
   const shaping = CERAMIC.filter(({ nets }) =>

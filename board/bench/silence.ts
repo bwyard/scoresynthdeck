@@ -36,7 +36,8 @@ const WAYS: readonly (readonly [way: string, how: Partial<Pull>])[] = [
   ['Sees it earlier: at 4.45 V', { seenAt: 4.45 }],
   ['680 µF more', { more: 680e-6 * SHORT }],
   ['1000 µF more', { more: 1000e-6 * SHORT }],
-  ['1500 µF more', { more: 1500e-6 * SHORT }],
+  ['**With C1006**, 1500 µF', { fitted: SHORT }],
+  ['With C1006 at the end of its life', { fitted: SHORT * 0.7 }],
   ['Four switches in the filters', { hasSwitches: true }],
 ];
 const compare = () =>
@@ -80,7 +81,7 @@ export const silence = () => {
     pull({ ...WORST, name: 'pull-music', isPlaying: true }),
     pull({ ...WORST, name: 'pull-quiet' }),
   ];
-  const helped = pull({ ...WORST, name: 'pull-helped', more: 1500e-6 * SHORT });
+  const helped = pull({ ...WORST, name: 'pull-helped', fitted: SHORT });
   const ways = compare();
   const [now, quick] = ways.map(({ click }) => click);
   const loud = clickOf(music ?? {});
@@ -96,6 +97,12 @@ export const silence = () => {
       'V',
     ]),
     known(10, 'The same: how long, relay of 1.2 ms', [(quick?.lasts ?? NaN) * 1e3, 'ms']),
+    most(
+      10,
+      'Plug pulled in silence, with C1006 fitted, 20 % too small',
+      [clickOf(helped).volt * 1e3, 'mV'],
+      AUDIBLE * 1e3,
+    ),
     known(10, 'Plug pulled in the loudest music: the most it can be', [loud.volt, 'V']),
     known(10, 'The same: the music itself', [loud.before, 'V']),
     most(

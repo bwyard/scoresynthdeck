@@ -13,7 +13,7 @@ another, a bad solder joint, or how hot parts get in the real case.
 - **Pulling the plug of the 5 V does not (nr 10).** For up to 2.6 ms the converter may do what it wants, and up to 6.3 V can come out of XLR. That is the
   worst that is possible, not what we expect: its maker only says "some pop". The first board has to show it
 - **It can happen in silence too.** Then it is not "no louder than the sound was", as we said before
-- About 1500 µF more would end it, for less than $3 and 10 x 16 mm. So would four switches, for about $3.50. **The circuit is not changed**
+- 1500 µF more would end it, for about 1.70 €. **The board has an empty place for that, C1006.** Four switches would do it too, for about $3.50
 
 ## When somebody pulls the plug
 Nothing plays, everything else is at its worst: the largest load, the slowest relay, and a converter that jumps to full scale the moment its supply is below 3.2 V
@@ -29,7 +29,8 @@ Nothing plays, everything else is at its worst: the largest load, the slowest re
 | Sees it earlier: at 4.45 V | 6.3 V | 2.5 ms | 3.1 ms | 1.0 V |
 | 680 µF more | 1.7 V | 0.9 ms | 3.7 ms | 2.9 V |
 | 1000 µF more | 1.2 V | 0.1 ms | 4.0 ms | 3.2 V |
-| 1500 µF more | nothing | | 4.4 ms | 3.3 V |
+| **With C1006**, 1500 µF | nothing | | 4.3 ms | 3.3 V |
+| With C1006 at the end of its life | nothing | | 4.0 ms | 3.2 V |
 | Four switches in the filters | nothing | | 3.1 ms | 0.9 V |
 <!-- end -->
 
@@ -38,12 +39,12 @@ and D33 make ours slower. By how much nobody says, so it has to be measured.
 
 | What helps | What it does | Price for one board | What it costs else |
 |---|---|---|---|
-| **1500 µF more on the 5 V** | No click, also with 20 % less than its name says. 1000 µF is just too little | About $0.50 as an [electrolytic of 10 x 16 mm](https://uk.rs-online.com/web/p/aluminium-capacitors/7083563), or [$2.62 as polymer of 10 x 13 mm](https://www.digikey.com.br/en/products/detail/panasonic-industry/6SEPC1500M/4204197), which has only 6.3 V and is not for new designs | Room and height. Switching on takes about 0.7 A for 15 ms, so C1002 should be larger |
+| **C1006**, 1500 µF more on the 5 V. The place is there, and stays empty | No click, also with 20 % less than its name says. At the end of its life, with 30 % less again, it is still just enough | [About 1.70 €](https://www.digikey.de/en/products/detail/panasonic-industry/EEE-FT1A152GP/6048925) | [More current at the start](audio-board.md#power-and-heat), up to 1.03 A. The highest part, 10.5 mm |
 | Seeing it earlier, at 4.45 V | 0.2 ms less. **Does not help** | Nothing, two other resistors | A weak 5 V would then switch the sound off |
 | **Four switches in the filters** (one more TMUX6234), to ground without a signal | No click at XLR | [About $3.50](audio-board-why.md#switches-in-front-of-the-inputs) | Amp needs another one. More room, and one more part in the way of the sound |
-| A Zener diode in series with D13, D23 and D33 | The relay lets go about as quickly as without a diode. Makes it shorter, but does not end it | Cents. Not looked up | Three parts |
+| **A Zener diode** in series with D13, D23 and D33, the other way round, about 15 V. Not in the circuit. To try on the first board: lift one end of the diode and put it between | The relay lets go about as quickly as without a diode. Makes the click shorter, but does not end it | Cents. Not looked up | Three parts. The transistor then sees about 21 V, and stands 40 |
 
-**We would leave a place for the capacitor on the board**, and solder it only if the first board clicks.
+**C1006 is only fitted if the first board clicks.** What to measure is in [the list](audio-board.md#measure-on-the-first-board).
 
 With the largest load the amplifiers have no supply left before the relay is open, in all of these. What they do then no model shows.
 
@@ -68,6 +69,7 @@ With the largest load the amplifiers have no supply left before the relay is ope
 | 10 | Plug pulled in silence: how long a click can last, relay of 3 ms | 2.64 ms | 3 or less |
 | 10 | The same: the most it can be. Over 0.01 V, so nr 10 is not met | 6.26 V | to know |
 | 10 | The same: how long, relay of 1.2 ms | 0.839 ms | to know |
+| 10 | Plug pulled in silence, with C1006 fitted, 20 % too small | 0 mV | 10 or less |
 | 10 | Plug pulled in the loudest music: the most it can be | 6.28 V | to know |
 | 10 | The same: the music itself | 5.54 V | to know |
 | 10 | Relay closes, amplifiers as wrong as allowed, converter perfect | 7.54 mV | 10 or less |

@@ -248,6 +248,23 @@ export const RISES_IN = PLUG.most / SLOPE.typical;
 /** The capacitors at their largest, filled in that time. The deck sees this and not a short circuit. */
 export const INRUSH = (120 + 4 * 11) * 1e-6 * SLOPE.fastest;
 
+/**
+ * The same with C1006, which is not fitted: 20 % more than its name says. While the 5 V rise the amplifiers and relays are
+ * still off, so of the rest only the 3.3 V count, here at their most.
+ */
+const FITTED = 1.2 * 1_500e-6;
+const AWAKE_AT_START = LOAD.analog + LOAD.modules + LOAD.digital;
+const startWith = (extra: number) => {
+  const capacitors = INRUSH + extra * SLOPE.fastest;
+  const all = capacitors + AWAKE_AT_START;
+  return {
+    ...{ capacitors, all, usual: (120e-6 + extra / 1.2) * SLOPE.typical },
+    /** In U10, on average. SLVSFC9C page 45, equation 15. */
+    watt: (all * PLUG.most) / 2,
+  };
+};
+export const STARTS = { without: startWith(0), fitted: startWith(FITTED) } as const;
+
 /** The switching supply in the sound: ripple, times what is left of it behind the regulator and the amplifier. */
 const SWITCHING = 1.38e6;
 const COIL_HENRY = 4.7e-6;

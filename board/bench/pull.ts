@@ -24,6 +24,8 @@ export type Pull = Readonly<{
   load: 'worst' | 'usual';
   /** The answer to a click: more farad on the 5 V, volt where the board sees that they go, or switches in the filters. */
   more?: number;
+  /** With C1006, and how much of it is left. */
+  fitted?: number;
   seenAt?: number;
   hasSwitches?: boolean;
 }>;
@@ -166,6 +168,7 @@ export const pull = (how: Pull): Curves => {
     ],
     ...[guard(how.seenAt ?? CUT.goneBelow[0]), chips(isWorst ? WORST : USUAL)],
     ...[converterLines(how), MIXER],
+    ...(how.fitted === undefined ? [] : parts(['C1006'], { kept: { '1500uF 10V': how.fitted } })),
     how.more === undefined ? '' : `CX V5 CXR ${spice(how.more)}\nRX CXR 0 0.02`,
   ].join('\n');
   const [curves = {}] = simulate(how.name, how.hasSwitches === true ? withSwitches(deck) : deck, [

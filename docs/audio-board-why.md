@@ -147,6 +147,10 @@ around U12 when its output stays up longer than its input, as TI asks (SBVS263B 
 Around it: **SMAJ6.0A-E3/61** (D50) eats a surge at the plug, **MH2029-600Y** (FB1, FB2) keep fast noise from running back into the deck, and **T520B107M010ATE055** (C1003), 100 µF, holds the voltage. It is made for 10 V. Its maker recommends 8.0 V at most for a long life (KEMET T2076 pages 24 and 33), and it gets 5.49 V at most. **SMAJ6.5A-E3/61** (D51, D52) eat what
 48 V from a mixer push into the ±6 V.
 
+**An empty place: C1006**, [EEE-FT1A152GP](https://industrial.panasonic.com/cdbs/www-data/pdf/RDE0000/RDE0000COL99.pdf), 1500 µF, 10 V, 10 x 12 mm and 10.5 mm high. It keeps the 5 V up until the relays are open. Left of C1003, near U10.
+Panasonic's catalog of April 2026 (pages 11, 76, 78): 0.06 ohm, 1.19 A of ripple, 5000 hours at 105 °C, and not marked as old. [About 1.70 €](https://www.digikey.de/en/products/detail/panasonic-industry/EEE-FT1A152GP/6048925), active there. One shop in Japan calls it
+no longer made, so ask before ordering. A normal one with wires (EEU-FR1A152) is cheaper, but 16 mm high. **Weakness:** at the end of its life 30 % are gone, and then it is only just enough.
+
 ### Silence
 | Part | What it does | Why this one |
 |---|---|---|
@@ -191,7 +195,7 @@ blocks 48 V for good, but it is large, its two sides differ, and it thumps when 
 | The clock of the Pi first | If nr 20 fails with it, or measures 6 dB better with ours |
 | Four PCM5242 | A Pi that follows our clock for a day. Then weigh the AK4458 for the second board |
 | TMUX6234 and not a cheaper switch | If the first board shows that the switches add nothing at all, try the TMUX4053 |
-| No large capacitor against the click when somebody pulls the power | If the first board gives more than 0.1 V behind the relays |
+| No large capacitor against the click when somebody pulls the power, only its place | If the first board gives more than 0.1 V behind the relays, fit C1006 |
 | One PCM1865 | Decided: four channels are enough |
 | Guitar in Line in, no second combo socket | If microphone, guitar and a synth in Line in are wanted together |
 | 1.8 mm between small parts, no test points for resistors | If the case has no room: 10 % smaller without test points |
@@ -212,6 +216,14 @@ blocks 48 V for good, but it is large, its two sides differ, and it thumps when 
 
 ## Every part
 Made from the code. The link is the data sheet.
+
+These places stay empty, and are not in the list below:
+
+<!-- empty, from the code -->
+| Place | Part, only if it is needed |
+|---|---|
+| C1006 | [EEE-FT1A152GP](https://industrial.panasonic.com/cdbs/www-data/pdf/RDE0000/RDE0000COL99.pdf), 1500uF 10V |
+<!-- end -->
 
 <!-- parts, from the code -->
 | Part | How many | Where |

@@ -3,6 +3,7 @@ import { TPS259474, TPS65130, TPS7A2033, TPS7A39 } from './parts';
 import { LIMIT, RAIL, RAW } from './power';
 import {
   FERRITE,
+  HUGE_CAPACITOR,
   INDUCTOR,
   LARGE_CAPACITOR,
   SCHOTTKY,
@@ -41,6 +42,10 @@ export const GUARD: readonly Item[] = [
       twoEnded('FB1', FERRITE, ['V5_GATED', 'V5'], [5.85, -2.9]),
       twoEnded('C1003', LARGE_CAPACITOR, ['V5', 'GND'], [10.55, -1.5]),
       C('C1004', '10uF 25V', ['V5', 'GND'], [10.25, -4.7]),
+      {
+        ...twoEnded('C1006', HUGE_CAPACITOR, ['V5', 'GND'], [-2.85, -8.3, 180]),
+        ...{ value: '1500uF 10V', isLeftOut: true },
+      },
     ],
   ),
 ];

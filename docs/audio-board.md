@@ -394,9 +394,7 @@ The board sees the missing 5 V at once and lets go of the relays and the mute to
 lasts 2.6 ms at most. **It can be as loud as the loudest sound, about 6 V, also when nothing plays**, because nobody says what the converter does without power.
 **So nr 10 is not met for this one case.** We judge that the large capacitor is not worth it: the battery is always there, so nobody pulls this plug while it plays.
 
-**What to measure on the first board** (nr 10): an oscilloscope on XLR and Amp, and on the test points `5 V`, `PWR OK`, `MUTE` and `XLR ON`.
-(1) Switch off by the program. (2) Pull the 5 V while a loud tone plays, and while it is silent, 20 times each. (3) Let 5 V fall slowly over a second.
-(4) Switch off only the Pi. If (2) gives more than 0.1 V behind the relay for longer than 3 ms, there is room for the capacitor at the plug of the deck.
+**There is a place for that capacitor, C1006, and it stays empty.** It is only fitted when the first board needs it: see [the list](#measure-on-the-first-board).
 
 ### Power and heat
 In watts. The Pi is from its maker, board A is calculated in `board/power.ts`, the rest are estimates:
@@ -473,12 +471,25 @@ All of them may be 125 °C. The numbers count with the boards that the makers me
 
 The 5 V come in slowly (0.06 A into the capacitors), then 3.3 V, then ±7.5 V once 3.3 V has been good for 0.2 seconds, then ±6 V. The sockets are joined to ground all that time.
 
+What the deck has to give in that moment, the worst of each part. U10 lets 1.03 A through for certain, and the deck has to give 1.4 A:
+
+<!-- start, from the code -->
+| | Usual, into the capacitors | At most, into the capacitors | At most, with 3.3 V already awake | Heat in U10 while it starts, at most |
+|---|---|---|---|---|
+| Without C1006, as built | 0.02 A | 0.06 A | 0.34 A | 0.9 W |
+| With C1006 | 0.32 A | 0.75 A | 1.03 A | 2.7 W |
+<!-- end -->
+
+**So C1002 stays at 10 nF, also with C1006.** At the very worst it comes just up to the lowest limit of U10. Above it U10 does not cut off while it starts, it only holds the current
+there (TPS25947 SLVSFC9C page 33). The heat is no matter: it needs 14 ms, and stands 3 W for more than a second (figure 6-36). If a weak deck still minds: 22 nF halves the current. TI then wants 100 ohm in series with it (page 30),
+and there is no place for that yet.
+
 ### The converter board in numbers
 All calculated, or read in data sheets:
 
-- **120 x 94 mm**, 4 layers, 377 parts on one side. It was 100 x 56.5 mm and 190 parts before the stronger supplies, the test points and the modules
+- **120 x 94 mm**, 4 layers, 377 parts on one side, and an empty place for C1006. It was 100 x 56.5 mm and 190 parts before the stronger supplies, the test points and the modules
 - Four holes of 2.7 mm for M2.5, at 56 mm to each side and 43 mm up and down from the middle. No metal around them
-- **13 mm high**: 1.6 mm board, 8 mm for the plugs with the other half in, 3.4 mm for their pins below. The highest part besides is a relay, 5.4 mm
+- **13 mm high**: 1.6 mm board, 8 mm for the plugs with the other half in, 3.4 mm for their pins below. The highest part besides is a relay, 5.4 mm. C1006 would be 10.5 mm, so 15.5 in all: still below the wires above the plugs, and the case counts with 17
 - Plugs: J1 and J3 on the left, J2, J8, J4, J9 and J10 along the top, J11, J5, J6 and J7 on the right. Nothing on the bottom edge. The plugs go in from above, so they
   need no room beside the board. The cables do: 10 mm on those three sides, and 5 mm above the plugs (estimate)
 - The filter behind the converters takes 0.3 dB off at 20 000 Hz. That is part of the 0.5 dB of nr 20
@@ -585,7 +596,7 @@ Nothing of it is in our board. Whether to use any is not decided.
 | 4 or 6 channels out | 6. About $5 to 10 more, and Amp gets its own level. The Pi 5 has room for it, and it costs no other driver |
 | Only 48 000 per second | Yes. One clock |
 | Which plug for the modules | Springs and gold pads. See [the sound plug](#the-sound-plug-for-a-module) |
-| A click of 3 ms at most when somebody pulls the power while it plays | Accept it, and measure. The way out is a large capacitor. See [silence](#silence-at-switch-on-and-off) |
+| A click of 3 ms at most when somebody pulls the power while it plays | Accept it, and measure. The way out is C1006, a large capacitor with an empty place. See [silence](#silence-at-switch-on-and-off) |
 | Clock | Our own on the board, off at first. See [the clock](#the-clock) |
 | Power | A second supply for the pad lights and the speakers. The charging board alone is 6 W short |
 | Room in the case | Make the place for three boards before their outlines are fixed |
@@ -603,6 +614,29 @@ Nothing has to be bought for the first two:
 3. A Pi 5 alone, still without a board: load the setting, open 8 in and 8 out, join GPIO21 to 20 and GPIO23 to 22 with a wire, and see
    whether what goes out comes back. That proves the driver for the price of a Pi
 4. Only then order board A
+
+## Measure on the first board
+One list for everything that no sum and no simulation can say. First on a bench supply of 5 V with a limit of 1.4 A, without the Pi. "Test point" names are printed on the board.
+
+| | What | How | Limit | Nr |
+|---|---|---|---|---|
+| ☐ | The cable to the Pi has no short | No power. Meter from contacts 2 and 4 of the Pi to ground of the board | No short | [cable](#the-cable-to-the-pi) |
+| ☐ | Current while it starts | 0.1 ohm in the 5 V wire, oscilloscope over it, 10 times on | 0.34 A, or 1.03 A with C1006 | 31 |
+| ☐ | Supplies | Meter on the test points: ±6 V and 3.3 V, silent and at the loudest | +5.78 to 6.14 V, -5.67 to -6.20 V, 3.25 to 3.35 V | 31 |
+| ☐ | The guard cuts off | Turn the bench supply down, up, and load the board | 4.08 to 4.25 V, 5.29 to 5.49 V, 1.03 to 1.39 A | 31, 37 |
+| ☐ | **The plug is pulled while it plays** | Oscilloscope on XLR and Amp, and on `5 V`, `PWR OK`, `MUTE`, `XLR ON`. 20 times loud, **20 times silent**, 20 times with all outputs at their loudest | 10 mV. Up to 0.1 V we accept. Above that: fit C1006 and do it again | 10 |
+| ☐ | **How quick the relays let go** | From `XLR ON` going low until the contact is at ground | 3 ms. If it takes longer: [a Zener diode](audio-board-bench.md#when-somebody-pulls-the-plug) | 10 |
+| ☐ | Switching on and off, a crash of the program, only the Pi off, 5 V that fall slowly over a second | The same places, 20 times each | 10 mV. The amplifiers alone may make 7.5 | 10 |
+| ☐ | Loudest tone, and with contact 3 to ground | 10 000 ohm, then contact 3 to ground for an hour, with 1 m and 10 m of cable | +14 dBu, then 2 V. Below 0.01 % distortion, no oscillation up to 10 MHz | 2, 3 |
+| ☐ | 48 V into an output | Through 2 x 6810 ohm, 20 times in and out while it plays | Works as before afterwards | 4 |
+| ☐ | One output in another | A different tone on each of the 8 | 80 dB down | 1 |
+| ☐ | Guitar | A tone with and without 10 000 ohm in series, then +10 dBu | 0.2 dB, and no clipping | 14 |
+| ☐ | **Line in at its loudest** | +24 dBu in *loud*, also set to *normal* by mistake. +14 dBu in *normal*, from 150 ohm. The simulation gives 0.27 and 0.1 % of distortion there | No clipping, nothing breaks | 15 |
+| ☐ | Noise, distortion, all pitches | A cable from XLR to Line in, with REW. Also with our own clock | 100 dB, 0.01 %, 0.5 dB | 20 |
+| ☐ | What is left of the switching supply | Oscilloscope on the ±6 V, then a spectrum at XLR up to 10 MHz | 10 mV on ±7.5 V. At XLR we calculate 18 µV | 20 |
+| ☐ | Switching between inputs | Record silence and switch 50 times | Nothing above -80 dB | [inputs](#what-works-at-the-same-time) |
+| ☐ | Heat in the closed case | An hour at the loudest, a thermometer on each chip | 85 °C outside | 32 |
+| ☐ | Hum | The noise test again in the closed case, while it charges, and beside a DJ system | 100 dB | 33, 44 |
 
 ## Not checked
 - The driver on a real Pi 5, with 8 in and 8 out at once. It is only read in the source

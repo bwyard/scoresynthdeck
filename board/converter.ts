@@ -15,7 +15,7 @@ export const LAYERS = 4;
 export const HOLES = { diameter: 2.7, x: 56, y: 43 } as const;
 /** Bare round marks for the machine that places the parts. Not a mirror image of each other, so it sees a wrong turn. */
 export const MARKS: readonly Place[] = [
-  [-49.5, -42],
+  [-50.5, -42],
   [50.5, -42.5],
   [50.2, 42],
 ];
