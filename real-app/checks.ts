@@ -42,7 +42,7 @@ export const isInTune = (app: App, place: number) => {
   );
 };
 
-const CHOSEN_NOTE = '.device [data-chosen] b';
+export const CHOSEN_NOTE = '.device [data-chosen] b';
 
 /**
  * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
