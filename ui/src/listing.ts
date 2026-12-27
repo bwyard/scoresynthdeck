@@ -3,11 +3,15 @@ import { inRange, noteName } from './notes';
 import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
+import type { Track } from './types/Track';
 
 /** What the list shows: one layer, or the beat of one sound. */
-export type Shown =
-  | { readonly kind: 'layer'; readonly layer: number }
-  | { readonly kind: 'beat'; readonly part: number };
+export type Shown = Readonly<Track>;
+
+export const isSameShown = (one: Shown, other: Shown) =>
+  one.kind === 'layer'
+    ? other.kind === 'layer' && one.layer === other.layer
+    : other.kind === 'beat' && one.part === other.part;
 
 /** A note in the list. The steps of the beat have no loudness and no length of their own. */
 export type Listed = {
@@ -18,7 +22,7 @@ export type Listed = {
   readonly at?: number;
   /** From 0 to 1. */
   readonly loudness?: number;
-  /** In steps. */
+  /** In steps of the list. */
   readonly length?: number;
   readonly sound?: string;
   /** Set when it is between two steps. */
@@ -26,6 +30,8 @@ export type Listed = {
 };
 export type Row = {
   readonly step: number;
+  /** How long a step of the list is. */
+  readonly ticks: number;
   /** Which note of this step it is, when there are more. */
   readonly nth: number;
   readonly played?: Listed;
@@ -34,57 +40,68 @@ export type Row = {
 export type Spot = Pick<Row, 'step' | 'nth'>;
 
 const NOTES = 128;
-const STEPS_IN_BEAT = 4;
+const BEATS = 4;
+const TICKS_IN_BEAT = TICKS_IN_BAR / BEATS;
+/** How many steps the list can have in a beat. With 3, 6 and 12 they are triplets. */
+export const GRIDS: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16];
+/** What the beat has, and how the list begins. */
+export const FIRST_GRID = GRIDS.indexOf(STEPS / BEATS);
+export const ticksOf = (grid: number) => TICKS_IN_BEAT / (GRIDS[grid] ?? 1);
+export const gridText = (grid: number) => `${String(GRIDS[grid] ?? 1)} in a beat`;
 /** One click of a knob, for the loudness. */
 const LOUDER = 5;
 const SHORTEST = 0.5;
 
 /** A note stays under the step it comes after, so that the list is in the order of time. */
-export const lateText = (at: number) => {
-  const late = (at % STEP_TICKS) / STEP_TICKS;
+export const lateText = (at: number, ticks = STEP_TICKS) => {
+  const late = (at % ticks) / ticks;
   if (late === 0) return undefined;
-  return late <= 0.5 ? 'a bit late' : 'near the next';
+  return late <= 0.5 ? 'a bit late' : 'very late';
 };
 
 /** The moment of the nearest step. After the last one that is the first, because the loop goes round. */
-export const straight = (at: number, bars: number) =>
-  (Math.floor((at + STEP_TICKS / 2 - 1) / STEP_TICKS) * STEP_TICKS) % (bars * TICKS_IN_BAR);
+export const straight = (at: number, bars: number, ticks = STEP_TICKS) =>
+  (Math.floor((at + ticks / 2 - 1) / ticks) * ticks) % (bars * TICKS_IN_BAR);
 
-const listed = (note: Note, index: number, showsSound: boolean): Listed => {
-  const late = lateText(note.at);
+const listed = (note: Note, index: number, showsSound: boolean, ticks: number): Listed => {
+  const late = lateText(note.at, ticks);
   return {
     note: note.note,
     index,
     at: note.at,
     loudness: note.loudness,
-    length: note.length / STEP_TICKS,
+    length: note.length / ticks,
     ...(showsSound ? { sound: note.sound } : {}),
     ...(late ? { late } : {}),
   };
 };
 
-const rowsFrom = (count: number, on: (step: number) => readonly Listed[]): readonly Row[] =>
+const rowsFrom = (
+  count: number,
+  ticks: number,
+  on: (step: number) => readonly Listed[],
+): readonly Row[] =>
   Array.from({ length: count }, (_, step) => step).flatMap((step): readonly Row[] => {
     const here = on(step);
     return here.length > 0
-      ? here.map((played, nth) => ({ step, nth, played }))
-      : [{ step, nth: 0 }];
+      ? here.map((played, nth) => ({ step, ticks, nth, played }))
+      : [{ step, ticks, nth: 0 }];
   });
 
 /** A line for every note of a layer, and one for every step without any. */
-export const layerRows = ({ notes, sounds }: Layer, bars: number) => {
+export const layerRows = ({ notes, sounds }: Layer, bars: number, ticks = STEP_TICKS) => {
   const inTime = notes
     .map((note, index) => ({ note, index }))
     .toSorted((one, other) => one.note.at - other.note.at);
-  return rowsFrom(bars * STEPS, (step) =>
+  return rowsFrom((bars * TICKS_IN_BAR) / ticks, ticks, (step) =>
     inTime
-      .filter(({ note }) => Math.floor(note.at / STEP_TICKS) === step)
-      .map(({ note, index }) => listed(note, index, sounds.length > 1)),
+      .filter(({ note }) => Math.floor(note.at / ticks) === step)
+      .map(({ note, index }) => listed(note, index, sounds.length > 1, ticks)),
   );
 };
 
 export const beatRows = (steps: readonly (number | null)[]) =>
-  rowsFrom(STEPS, (step) => {
+  rowsFrom(STEPS, STEP_TICKS, (step) => {
     const note = steps[step] ?? null;
     return note === null ? [] : [{ note }];
   });
@@ -98,10 +115,23 @@ export const rowAt = (rows: readonly Row[], { step, nth }: Spot) =>
     0,
   );
 
-export const barOf = (step: number) => Math.floor(step / STEPS) + 1;
-export const isBeat = (step: number) => step % STEPS_IN_BEAT === 0;
-export const spotText = ({ step }: Pick<Row, 'step'>) =>
-  `Bar ${String(barOf(step))}, step ${String((step % STEPS) + 1)}`;
+type When = Pick<Row, 'step' | 'ticks'>;
+export const barOf = ({ step, ticks }: When) => Math.floor((step * ticks) / TICKS_IN_BAR) + 1;
+/** Which step of its bar it is, from 1 on. */
+export const stepInBarOf = ({ step, ticks }: When) => (step % (TICKS_IN_BAR / ticks)) + 1;
+export const isBeat = ({ step, ticks }: When) => (step * ticks) % TICKS_IN_BEAT === 0;
+export const spotText = (when: When) =>
+  `Bar ${String(barOf(when))}, step ${String(stepInBarOf(when))}`;
+
+/** Whether it plays, while the song is at one of its own steps. Those can be longer or shorter. */
+export const isPlaying = ({ step, ticks }: When, now: number | null) => {
+  if (now === null || now < 0) return false;
+  const from = now * STEP_TICKS;
+  const first = Math.ceil(from / ticks) * ticks;
+  const at = step * ticks;
+  if (first >= from + STEP_TICKS) return at === first - ticks;
+  return at >= from && at < from + STEP_TICKS;
+};
 
 /** The length in steps, with one number behind the point when it is not a whole one. */
 export const lengthText = (length: number) => String(Math.max(Math.round(length * 10) / 10, 0.1));

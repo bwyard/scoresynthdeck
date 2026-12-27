@@ -1,20 +1,30 @@
 <script lang="ts">
-  import { barOf, isBeat, lengthText, loudnessText, type Row, rowText } from '../listing';
+  import {
+    barOf,
+    isBeat,
+    lengthText,
+    loudnessText,
+    type Row,
+    rowText,
+    stepInBarOf,
+  } from '../listing';
   import { noteName } from '../notes';
-  import { STEPS } from '../song';
   import { comeIntoView } from '../steer';
 
   type Props = {
     row: Row;
     isChosen: boolean;
+    /** Whether it is one of the lines that are changed together. */
+    isPicked: boolean;
     /** Whether it plays now, and whether the list goes along with that. */
     isNow: boolean;
     isFollowed: boolean;
     onchoose: () => void;
     onok: () => void;
   };
-  const { row, isChosen, isNow, isFollowed, onchoose, onok }: Props = $props();
-  const { step, nth, played } = $derived(row);
+  const { row, isChosen, isPicked, isNow, isFollowed, onchoose, onok }: Props = $props();
+  const { nth, played } = $derived(row);
+  const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
 
   /** When a knob goes to another line, the arrows go on from there. */
   const bring = (line: HTMLElement) => {
@@ -26,13 +36,10 @@
 <!-- A line is too thin to be sure of, so a finger only chooses it. OK, which has no place, does more. -->
 <button
   type="button"
-  class={[
-    'row',
-    { beat: isBeat(step), bar: step % STEPS === 0 && nth === 0, now: isNow, on: isChosen },
-  ]}
+  class={['row', { beat: isBeat(row), bar: isFirst, now: isNow, picked: isPicked, on: isChosen }]}
   data-chosen={isChosen ? '' : undefined}
   aria-pressed={isChosen}
-  aria-label={rowText(row)}
+  aria-label="{rowText(row)}{isPicked ? ', picked' : ''}"
   onfocus={onchoose}
   onclick={(event) => {
     if (event.detail > 0) onchoose();
@@ -41,8 +48,8 @@
   {@attach isChosen && bring}
   {@attach isFollowed && comeIntoView}
 >
-  <span>{step % STEPS === 0 && nth === 0 ? `Bar ${String(barOf(step))}` : ''}</span>
-  <span class="number">{nth === 0 ? (step % STEPS) + 1 : ''}</span>
+  <span>{isFirst ? `Bar ${String(barOf(row))}` : ''}</span>
+  <span class="number">{nth === 0 ? stepInBarOf(row) : ''}</span>
   {#if played}
     <b>{noteName(played.note)}</b>
     <span class="number">{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span>
@@ -74,6 +81,10 @@
   }
   .bar {
     border-top: 2px solid var(--accent);
+  }
+  .picked {
+    box-shadow: inset 0.35em 0 0 var(--accent);
+    background: #6b4a35;
   }
   .on {
     color: var(--on-accent);

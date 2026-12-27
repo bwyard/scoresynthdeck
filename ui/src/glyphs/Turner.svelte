@@ -3,6 +3,8 @@
 
   type Props = {
     name: string;
+    /** For who can't see it, when it has no name because the rest is clear. */
+    label?: string;
     /** How it is now. Without it there is nothing to change. */
     text: string | undefined;
     /** What the buttons do, for who can't see them. */
@@ -12,11 +14,11 @@
     /** Something to press in the place of how it is now. */
     fix?: { readonly name: string; readonly onclick: () => void } | undefined;
   };
-  const { name, text, less, more, onturn, fix }: Props = $props();
+  const { name, label = name, text, less, more, onturn, fix }: Props = $props();
   const isOff = $derived(text === undefined);
 </script>
 
-<div role="group" aria-label={name}>
+<div role="group" aria-label={label}>
   <Button
     aria-label={less}
     disabled={isOff}

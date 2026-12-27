@@ -3,6 +3,8 @@ import {
   beatRows,
   closedText,
   hiddenText,
+  isBeat,
+  isPlaying,
   layerRows,
   lengthText,
   noteSliders,
@@ -50,7 +52,7 @@ describe('the lines of a layer', () => {
   it('keeps a note between two steps under the step before it, and says so', () => {
     const [first, second] = layerRows(layer([note(60), note(470)]), 1);
     expect(first?.played?.late).toBe('a bit late');
-    expect(second?.played?.late).toBe('near the next');
+    expect(second?.played?.late).toBe('very late');
   });
 
   it('knows the nearest step of a note between two, and that the loop goes round', () => {
@@ -58,6 +60,32 @@ describe('the lines of a layer', () => {
     expect(straight(3700, 1)).toBe(3600);
     expect(straight(3800, 1)).toBe(0);
     expect(straight(3800, 2)).toBe(3840);
+  });
+
+  it('can have triplets, and other steps too', () => {
+    const late = layerRows(layer([note(320), note(480)]), 2, 320);
+    expect(late).toHaveLength(25);
+    expect(late.slice(0, 3).map(({ played }) => played?.late)).toEqual([
+      undefined,
+      undefined,
+      'a bit late',
+    ]);
+    expect(late[1]?.played?.length).toBe(0.75);
+    expect(late.filter(isBeat).map(({ step }) => step)).toEqual([0, 3, 6, 9, 12, 15, 18, 21]);
+    expect(late[13] && rowText(late[13])).toBe('Bar 2, step 1, empty');
+    const fine = layerRows(layer([note(60)]), 1, 60);
+    expect(fine[1]?.played?.late).toBeUndefined();
+    expect(straight(500, 1, 320)).toBe(640);
+  });
+
+  it('lights the lines that begin in the step that plays, or the one it is in', () => {
+    const at = (ticks: number, now: number | null) =>
+      layerRows(layer([]), 1, ticks)
+        .filter((row) => isPlaying(row, now))
+        .map(({ step }) => step);
+    expect([at(240, 3), at(240, null), at(240, -1)]).toEqual([[3], [], []]);
+    expect([at(60, 1), at(160, 0), at(160, 1)]).toEqual([[4, 5, 6, 7], [0, 1], [2]]);
+    expect([at(320, 1), at(320, 3), at(960, 5)]).toEqual([[1], [2], [1]]);
   });
 
   it('names the sounds only when there is more than one', () => {

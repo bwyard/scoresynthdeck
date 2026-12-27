@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { titleOf } from '../../arranging';
   import StepRow from '../../glyphs/StepRow.svelte';
-  import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
-  import { lengthText, loudnessText } from '../../listing';
-  import { noteName } from '../../notes';
-  import { STEPS } from '../../song';
   import type { Session } from '../../session.svelte';
+  import StepLines from '../../sigils/StepLines.svelte';
+  import StepNote from '../../sigils/StepNote.svelte';
+  import StepTools from '../../sigils/StepTools.svelte';
   import Button from '../../sparks/Button.svelte';
   import ChoiceBox from '../../sparks/ChoiceBox.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
@@ -15,43 +14,28 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { listing, tape } = $derived(session);
-  const { played } = $derived(listing.row);
-  const text = <Value,>(value: Value | undefined, inWords: (value: Value) => string) =>
-    value === undefined ? undefined : inWords(value);
-  const turners = $derived([
-    {
-      what: 'note',
-      name: 'Note',
-      text: text(played?.note, noteName),
-      less: 'Lower note',
-      more: 'Higher note',
-    },
-    {
-      what: 'loudness',
-      name: 'Loudness',
-      text: text(played?.loudness, loudnessText),
-      less: 'Softer',
-      more: 'Louder',
-    },
-    {
-      what: 'length',
-      name: 'Length',
-      text: text(played?.length, lengthText),
-      less: 'Shorter',
-      more: 'Longer',
-    },
-  ] as const);
-
-  const { step } = $derived(listing.row);
-  const { rightStep } = $derived(listing);
+  const PANELS = { note: StepNote, more: StepTools, lines: StepLines } as const;
+  const Panel = $derived(PANELS[listing.panel]);
+  const isNote = $derived(listing.panel === 'note');
 
   let list = $state<HTMLElement>();
   /** A line can be gone after OK. The arrows then go on from the one that is chosen. */
-  const pressLine = async () => {
-    await listing.toggle();
+  const goToLine = async () => {
     await tick();
     list?.querySelector<HTMLElement>('[data-chosen]')?.focus();
   };
+  const pressLine = async () => {
+    // With lines picked, OK is for going on, and never takes one of them away.
+    if (listing.panel !== 'lines') await listing.toggle();
+    await goToLine();
+  };
+  let shownPanel = untrack(() => listing.panel);
+  /** The button that was pressed can be gone. The arrows then go on in the list too. */
+  $effect(() => {
+    if (listing.panel === shownPanel) return;
+    shownPanel = listing.panel;
+    if (document.activeElement === document.body) void goToLine();
+  });
 </script>
 
 <div class="page">
@@ -96,11 +80,12 @@
         </div>
         <Scroll>
           {#each listing.rows as row, at (`${String(row.step)}.${String(row.nth)}`)}
-            {const isNow = $derived(row.step === listing.now)}
+            {const isNow = $derived(listing.isNow(row))}
             <StepRow
               {row}
               {isNow}
               isChosen={at === listing.at}
+              isPicked={listing.picking.has(row.step)}
               isFollowed={isNow && listing.isFollowing}
               onchoose={() => {
                 listing.goTo(at);
@@ -141,29 +126,15 @@
             listing.goToBar(1);
           }}>▼</Button
         >
+        <Button
+          aria-label={isNote ? 'More' : 'Close'}
+          note={isNote ? 'more' : 'close'}
+          isOn={!isNote}
+          onclick={listing.togglePanel}>{isNote ? '•••' : '✕'}</Button
+        >
       </div>
       <div class="change">
-        <Turner
-          name="Step"
-          text={played && String((step % STEPS) + 1)}
-          less="Earlier"
-          more="Later"
-          onturn={listing.move}
-          fix={rightStep === undefined
-            ? undefined
-            : { name: `Put on step ${String(rightStep + 1)}`, onclick: listing.straighten }}
-        />
-        {#each turners as { what, ...turner } (what)}
-          <Turner {...turner} onturn={(by) => listing.nudge(what, by)} />
-        {/each}
-        <div class="line">
-          {#if !played || listing.hasChords}
-            <Button onclick={listing.add}>Add {listing.adds}</Button>
-          {/if}
-          {#if played}
-            <Button onclick={listing.toggle}>Take away</Button>
-          {/if}
-        </div>
+        <Panel {session} />
       </div>
     </section>
   {/if}
@@ -216,19 +187,11 @@
   }
   .ways {
     display: grid;
-    align-content: center;
-    gap: 0.3em;
+    align-content: space-between;
   }
   .change {
     display: grid;
     align-content: space-between;
-  }
-  .line {
-    display: grid;
-    grid-auto-columns: auto;
-    grid-auto-flow: column;
-    gap: 0.3em;
-    white-space: nowrap;
   }
   p {
     align-self: center;

@@ -5,6 +5,7 @@ import type { Arrange } from './types/Arrange';
 import type { Change } from './types/Change';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
+import type { Track } from './types/Track';
 
 /** The microphone can take a second to open. `unwanted` is when it was stopped before that. */
 type Microphone = 'closed' | 'opening' | 'unwanted' | 'open';
@@ -45,6 +46,13 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     step = null;
     running = whole ? 'whole' : 'part';
     await deck.run(countIn, whole);
+  };
+  /** Plays from a moment of the open part, in ticks. The whole song goes on from there in this place. */
+  const runFrom = async (from: number, at: number) => {
+    place = null;
+    step = null;
+    running = isWhole ? 'whole' : 'part';
+    await deck.runFrom(from, isWhole ? at : null);
   };
   const runOpenPart = async () => {
     if (running !== 'part') await run(true, false);
@@ -196,6 +204,12 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       }
       wantsWhole = whole;
       if (playing && (running === 'whole') !== whole) await start();
+    },
+    runFrom,
+    playOnly: deck.playOnly,
+    copy: deck.copy,
+    paste: async (track: Track, at: number) => {
+      song = await deck.paste(track, at);
     },
     draw: async (stroke: readonly Point[]) => {
       song = await deck.draw(stroke);

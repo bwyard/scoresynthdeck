@@ -46,6 +46,8 @@ import type { Sound } from './types/Sound';
 const MIDDLE_C = 60;
 const POINTS = 512;
 const PREVIEW = 500;
+/** The deck tells of a sound that is tried within this time. */
+const TRIED = 150;
 const LOOK_EVERY = 2000;
 /** The notes a pad can have, from the lowest A to the highest C of a real piano. */
 const PAD_NOTES = { least: 21, most: 108 } as const;
@@ -159,7 +161,10 @@ export const createSession = (deck: Deck, store: Store) => {
   const coach = createCoach();
 
   /** While the beat is open, the piano keys play the sound that is chosen there. */
-  const keysPart = $derived(side === 'beat' ? selected : PIANO);
+  const keysPart = $derived.by(() => {
+    if (side === 'beat') return selected;
+    return side === 'steps' ? listing.writing.keysPart : PIANO;
+  });
   let toldKeys = PIANO;
   const tellKeys = () => {
     if (keysPart === toldKeys) return;
@@ -199,7 +204,10 @@ export const createSession = (deck: Deck, store: Store) => {
     fingers.press(by, PIANO, note);
   };
 
+  /** A sound that is only tried is not something that somebody plays. */
+  let tried: { readonly part: number; readonly at: number } | undefined;
   const preview = () => {
+    tried = { part: selected, at: performance.now() };
     fingers.press('preview', selected, noteFor(selected));
     clearTimeout(previewEnd);
     previewEnd = setTimeout(() => {
@@ -261,6 +269,7 @@ export const createSession = (deck: Deck, store: Store) => {
     name: padName,
     noteFor,
     hear: deck.hear,
+    place: () => arranging.at,
     say,
   });
   /** The place in the order that was chosen last. */
@@ -342,6 +351,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const turnTheScreenTo = (next: Side) => {
     if (next !== 'gear') void gear.close();
+    if (next !== 'steps') listing.leave();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -373,11 +383,17 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
-    record: tape.toggleRecord,
+    record: () => {
+      listing.hearing.hearAll();
+      return tape.toggleRecord();
+    },
     pause: tape.togglePause,
-    microphone: tape.toggleMicrophone,
+    microphone: () => {
+      listing.hearing.hearAll();
+      return tape.toggleMicrophone();
+    },
     click: tape.toggleClick,
-    undo: tape.undo,
+    undo: listing.writing.undo,
     sounds: () => show('sounds'),
     beat: () => show('beat'),
     songs: () => show('songs'),
@@ -411,8 +427,12 @@ export const createSession = (deck: Deck, store: Store) => {
     if (job) commands[job]();
   };
 
+  /** Whether it is the sound that was tried just now, and not a key. */
+  const isTried = (event: DeckEvent) =>
+    event.kind === 'noteOn' && event.part === tried?.part && performance.now() - tried.at < TRIED;
   const follow = (event: DeckEvent) => {
     lights.follow(event);
+    if (!isTried(event)) listing.writing.heard(event);
     // The keys say so themselves. An arpeggio goes on while somebody hits a pad.
     if (event.kind !== 'noteOn' || event.part === PIANO) return;
     selected = event.part;
@@ -420,7 +440,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const followKey = (note: number) => {
     // In the beat the keys play the chosen sound. On the other pages they are the piano.
-    if (side !== 'beat') selected = PIANO;
+    if (keysPart === PIANO) selected = PIANO;
     if (selected === PIANO) hear(PIANO, note);
   };
   const touched = (control: Control) => {
@@ -613,6 +633,7 @@ export const createSession = (deck: Deck, store: Store) => {
       const end = deck.follow(listeners);
       const stopTelling = $effect.root(() => {
         $effect(tellKeys);
+        $effect(listing.hearing.tell);
       });
       void deck.everything().then((all) => {
         take(all);
