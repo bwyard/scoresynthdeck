@@ -18,7 +18,7 @@ const STRAP = 1_000;
 /** The Pi may be without power while this board has it. */
 const READ_BACK = 1_000;
 
-const TOP = 34.8;
+const TOP = 43.8;
 const ROW = 28.2;
 const inlet = (nr: number, name: string, y: number) =>
   R(`R10${String(nr)}`, LINE_OHM, [`PI_${name}`, `LINE_${name}`], [-51, y]);
@@ -29,6 +29,7 @@ export const FROM_PI: readonly Item[] = [
   inlet(3, 'DATA_MAIN', 4),
   inlet(4, 'DATA_HEAD', 6),
   inlet(5, 'DATA_AMP', 10),
+  inlet(6, 'DATA_MODULES', 13.4),
   ...move(
     [-43, 6],
     [
@@ -36,7 +37,8 @@ export const FROM_PI: readonly Item[] = [
         name: 'U13',
         part: SN74CBTLV3245A,
         nets: {
-          ...{ NC1: null, OE_N: 'GND', VCC: 'V3D', GND: 'GND', A8: 'GND', B8: 'GND' },
+          ...{ NC1: null, OE_N: 'GND', VCC: 'V3D', GND: 'GND' },
+          ...{ A8: 'LINE_DATA_MODULES', B8: 'DATA_MODULES' },
           ...{ A1: 'PI_SCL', A2: 'PI_SDA', A3: 'LINE_DATA_AMP', A4: 'LINE_DATA_HEAD' },
           ...{ A5: 'LINE_DATA_MAIN', A6: 'LINE_LRCK', A7: 'LINE_BCK' },
           ...{ B1: 'SCL', B2: 'SDA', B3: 'DATA_AMP', B4: 'DATA_HEAD' },
@@ -74,8 +76,8 @@ const buffers = (
  * heard. The lines of the Pi are slow when it lets go of them, so they go through the buffers too.
  */
 export const SILENCE: readonly Item[] = [
-  ...buffers('U18', ['PI_MUTE_N', 'ASK_MUTE_N', 'PI_MAIN_ON', 'ASK_MAIN_ON'], 26.4),
-  ...buffers('U19', ['PI_AMP_ON', 'ASK_AMP_ON', 'POWER_SEEN', 'POWER_OK'], 21.6),
+  ...buffers('U18', ['PI_MUTE_N', 'ASK_MUTE_N', 'PI_MAIN_ON', 'ASK_MAIN_ON'], 28.8),
+  ...buffers('U19', ['PI_AMP_ON', 'ASK_AMP_ON', 'POWER_SEEN', 'POWER_OK'], 24.6),
   ...move(
     [-43, 20],
     [
@@ -140,29 +142,42 @@ export const USES = {
   J7: 'Amp',
   J8: 'Headphone board',
   J9: 'Line in',
+  J10: 'Module left',
+  J11: 'Module right',
 } as const;
-/** Each has another number of contacts, except the two XLR, which carry left and right. */
+/** Nothing in it can hurt: no supply, and a resistor in each line. */
+const toModule = (name: string, place: 'A' | 'B', at: Place) => {
+  const mod = (net: string) => `MOD_${place}_${net}`;
+  // prettier-ignore
+  return J(name, [
+    mod('OUT_L'), mod('QUIET'), mod('OUT_R'), 'GND', mod('IN_L'), mod('QUIET'), mod('IN_R'), 'GND',
+    mod('PULSE'), 'GND', mod('HERE_N'),
+  ], at);
+};
+/** Each has another number of contacts, except the two XLR, which carry left and right, and the two for modules. */
 export const PLUGS: readonly Item[] = [
   // prettier-ignore
   J('J1', [
     'GND', 'PI_BCK', 'GND', 'PI_LRCK', 'GND', 'PI_DATA_MAIN',
-    'PI_DATA_HEAD', 'GND', 'PI_DATA_AMP', 'DATA_IN_1', 'DATA_IN_2', 'GND',
-  ], [-56.8, -6, 90]),
+    'PI_DATA_HEAD', 'GND', 'PI_DATA_AMP', 'DATA_IN_1', 'DATA_IN_2', 'GND', 'PI_DATA_MODULES', 'GND',
+  ], [-56.8, -15, 90]),
   // prettier-ignore
   J('J2', [
-    'GND', 'PI_SDA', 'PI_SCL', 'PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'INPUTS_THERE', 'PI_ARMED',
+    'GND', 'PI_SDA', 'PI_SCL', 'PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'INPUTS_THERE', 'PI_ARMED', 'PI_PULSE',
   ], [-50.2, TOP]),
-  J('J3', ['V5_PLUG', 'GND'], [-56.8, -25, 90]),
-  J('J4', ['MIC_P', 'GND', 'MIC_N', 'GND', 'INSTRUMENT', 'GND'], [-6.4, TOP]),
-  J('J5', ['XLR_L_HOT', 'GND', 'XLR_L_COLD'], [55.7, 16.5, 90]),
-  J('J6', ['XLR_R_HOT', 'GND', 'XLR_R_COLD'], [55.7, 2, 90]),
-  J('J7', ['AMP_TIP', 'GND', 'AMP_RING', 'GND'], [55.7, -13.5, 90]),
+  J('J3', ['V5_PLUG', 'GND'], [-56.8, -34, 90]),
+  J('J4', ['MIC_P', 'GND', 'MIC_N', 'GND', 'INSTRUMENT', 'GND'], [-4.8, TOP]),
+  J('J5', ['XLR_L_HOT', 'GND', 'XLR_L_COLD'], [55.7, 7.5, 90]),
+  J('J6', ['XLR_R_HOT', 'GND', 'XLR_R_COLD'], [55.7, -7, 90]),
+  J('J7', ['AMP_TIP', 'GND', 'AMP_RING', 'GND'], [55.7, -22.5, 90]),
   // prettier-ignore
   J('J8', [
     'C_HEAD_L_P', 'C_HEAD_L_N', 'GND', 'C_HEAD_R_P', 'C_HEAD_R_N', 'GND',
     'C_MAIN_L', 'C_MAIN_R', 'GND', 'BUILT_IN',
-  ], [-30.4, TOP]),
-  J('J9', ['LINE_L', 'GND', 'LINE_R', 'GND', 'GND'], [9.7, TOP]),
+  ], [-28.5, TOP]),
+  J('J9', ['LINE_L', 'GND', 'LINE_R', 'GND', 'GND'], [11, TOP]),
+  toModule('J10', 'A', [25, TOP]),
+  toModule('J11', 'B', [55.7, 17.2, 90]),
 ].map((item) => ({ ...item, says: USES[item.name as keyof typeof USES] }));
 
 type Probe = readonly [net: string, says: string];
@@ -209,11 +224,18 @@ const OTHERS: readonly Probe[] = [
   ['SPARE', 'SPARE'],
   ['SUPPLY_ON', 'SUP ON'],
 ];
+const AT_MODULES: readonly (readonly [string, string, Place])[] = [
+  ['V3M', '3.3 M', [-28.4, 37.8]],
+  ['DATA_MODULES', 'MOD', [-28.4, 34.8]],
+  ['PULSE_A', 'PULSE', [-48.4, 33.2]],
+  ['GUITAR', 'GUITAR', [24.6, 34]],
+];
 /** Each supply, each clock and each line with data can be reached with a probe, and the ground in three places. */
 export const TESTS: readonly Item[] = [
   ...inColumns(SUPPLIES, [35.4, -20], [9.2, 2.9]),
   ...inColumns(LINES, [-33.4, 12.5], [8.4, 2.75]),
   ...inColumns(OTHERS, [-26.6, 24.6], [6.6, 3]),
+  ...AT_MODULES,
 ].map(([net, says, at], i) => ({
   name: `TP${String(i + 1)}`,
   part: TEST_POINT,

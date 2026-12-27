@@ -7,9 +7,10 @@ const twoPads = (x: number, width: number, height: number): readonly Pad[] => [
 ];
 const ENDS = ['A', 'B'] as const;
 
-/** 2490 is written 2K49, and 49.9 is 49R9. */
+/** 2490 is written 2K49, 49.9 is 49R9, and a million is 1M. */
 const codeOf = (ohm: number) => {
-  const [value, letter] = ohm < 1000 ? [ohm, 'R'] : [ohm / 1000, 'K'];
+  const large = ohm < 1_000_000 ? ([ohm / 1000, 'K'] as const) : ([ohm / 1_000_000, 'M'] as const);
+  const [value, letter] = ohm < 1000 ? ([ohm, 'R'] as const) : large;
   const [whole = '', rest = ''] = String(value).split('.');
   return `${whole}${letter}${rest}`;
 };
@@ -87,6 +88,7 @@ const x7r = (number: string, size: keyof typeof SHAPES, volt: number): Capacitor
 /** C0G keeps its value under voltage, so those are in the way of the sound. X7R does not, so those are chosen large. */
 export const CAPACITORS = {
   '10pF': c0g('C0603C100J5GACTU'),
+  '100pF': c0g('C0603C101J5GACTU'),
   '150pF': c0g('C0603C151J5GACTU'),
   '330pF': c0g('C0603C331J5GACTU'),
   '470pF': c0g('C0603C471J5GACTU'),
@@ -104,12 +106,13 @@ export const CAPACITORS = {
 } as const;
 export type Farad = keyof typeof CAPACITORS;
 /** Holds the 5 V steady, and takes the ringing out of the ferrites. Its first contact is plus. */
+/** Pads: KEMET T2076 page 36, table 2, case B, density level B. */
 export const LARGE_CAPACITOR: Part = {
   number: 'T520B107M006ATE035',
   sheet: 'https://content.kemet.com/datasheets/KEM_T2076_T52X-530.pdf',
   pins: ['PLUS', 'MINUS'],
-  pads: twoPads(1.54, 1.34, 2.39),
-  room: around(2.46, 1.65),
+  pads: twoPads(1.46, 1.8, 2.23),
+  room: around(2.61, 1.75),
   kicad: 'Capacitor_Tantalum_SMD/CP_EIA-3528-21_Kemet-B',
   isPolar: true,
   height: 2.1,
@@ -153,12 +156,12 @@ export const INDUCTOR: Part = {
   kicad: 'Inductor_SMD/L_Bourns-SRN4018',
   height: 1.8,
 };
-/** Keeps the edges of the switching supply out of the wires. 60 ohm at 100 MHz, 0.02 ohm for the supply itself. */
+/** Keeps the edges of the switching supply out of the wires. 60 ohm at 100 MHz, 0.02 ohm for the supply itself. Pads: page 5. */
 export const FERRITE: Part = {
   number: 'MH2029-600Y',
   sheet: 'https://www.bourns.com/docs/product-datasheets/mh.pdf',
   pins: ENDS,
-  pads: twoPads(1.0625, 0.875, 1.2),
+  pads: twoPads(1, 1, 1),
   room: around(1.75, 0.85),
   kicad: 'Inductor_SMD/L_0805_2012Metric',
   height: 1.1,

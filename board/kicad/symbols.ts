@@ -203,6 +203,11 @@ const SIDES: Readonly<Record<string, Sides>> = {
     left: words('A7 A6 A5 A4 A3 - A2 A1 - A8 OE_N NC1'),
     right: words('B7 B6 B5 B4 B3 - B2 B1 - B8 VCC GND'),
   },
+  TMUX6234PWR: {
+    left: words('S1B S1A - S2B S2A - S4B S4A - S3B S3A - SEL1 SEL2 SEL3 SEL4'),
+    right: words('D1 - - D2 - - D4 - - D3 - - VPLUS VMINUS EN_N GND'),
+  },
+  TMUX6219DGKR: { left: words('S1 - S2 - SEL EN'), right: words('D - VPLUS VMINUS GND') },
   SN74LVC1G175DBVR: { left: words('D CLK CLR_N'), right: words('Q VCC GND') },
   TLV803EA29DBZR: { left: words('VDD GND'), right: words('RESET_N') },
   LMK1C1104PWR: { left: words('CLKIN 1G'), right: words('Y0 - Y2 - Y3 - Y1 - VDD GND') },
@@ -296,6 +301,10 @@ const quad = (part: Part): Drawing => ({
     ...['A', 'B', 'C', 'D'].map((letter) => amplifier(part, letter)),
     supply(part, 'VPLUS', 'VMINUS'),
   ],
+});
+const single = (part: Part): Drawing => ({
+  ...{ name: 'OPA1677', showsNames: false, prefix: 'U' },
+  units: [amplifier(part, ''), supply(part, 'VPLUS', 'VMINUS')],
 });
 /** One gate: high when both inputs are. */
 const gate = (part: Part, nr: string): Unit => ({
@@ -541,7 +550,7 @@ const probe = (part: Part): Drawing => ({
   ],
 });
 /** Plugs that send something to the sockets are on the right of the drawing, so their contacts are on the left. */
-const ON_THE_RIGHT = ['J5', 'J6', 'J7', 'J8'];
+const ON_THE_RIGHT = ['J5', 'J6', 'J7', 'J8', 'J10', 'J11'];
 const socket = (item: Item): Drawing => {
   const { pins } = item.part;
   const isRight = ON_THE_RIGHT.includes(item.name);
@@ -553,6 +562,7 @@ const socket = (item: Item): Drawing => {
 
 const SPECIAL: Readonly<Record<string, (part: Part) => Drawing>> = {
   OPA1679IPWR: quad,
+  OPA1677DBVR: single,
   SN74LVC08APWR: gates,
   SN74LVC2G17DBVR: buffers,
   'G6K-2F-Y DC4.5': relay,

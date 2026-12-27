@@ -35,17 +35,19 @@ test('no net ends at a single contact', () => {
   expect(alone).toEqual([]);
 });
 
-test('the three converters out have their own data and their own address', () => {
+test('the four converters out have their own data and their own address', () => {
   const dacs = namesOf(PCM5242);
   const address = (name: string) =>
     0x4c + (netOf(name, 'ADR1') === 'V3D' ? 1 : 0) + (netOf(name, 'ADR2') === 'V3D' ? 2 : 0);
-  expect(dacs.map(address)).toEqual([0x4d, 0x4c, 0x4e]);
-  expect(dacs.map((name) => netOf(name, 'DIN'))).toEqual(['DATA_MAIN', 'DATA_HEAD', 'DATA_AMP']);
+  expect(dacs.map(address)).toEqual([0x4d, 0x4c, 0x4e, 0x4f]);
+  expect(dacs.map((name) => netOf(name, 'DIN'))).toEqual([
+    ...['DATA_MAIN', 'DATA_HEAD', 'DATA_AMP', 'DATA_MODULES'],
+  ]);
 });
 
-test('all four converters get the same clocks and the same I2C', () => {
+test('all five converters get the same clocks and the same I2C', () => {
   const chips = [...namesOf(PCM5242), ...namesOf(PCM1865)];
-  expect(chips).toHaveLength(4);
+  expect(chips).toHaveLength(5);
   const shared = ['BCK', 'LRCK', 'SDA', 'SCL'];
   expect(chips.map((name) => shared.map((pin) => netOf(name, pin)))).toEqual(
     chips.map(() => shared),
@@ -53,12 +55,15 @@ test('all four converters get the same clocks and the same I2C', () => {
 });
 
 test('everything is silent until the program says otherwise', () => {
-  expect(namesOf(PCM5242).map((name) => netOf(name, 'XSMT'))).toEqual(Array(3).fill('MUTE_N'));
+  expect(namesOf(PCM5242).map((name) => netOf(name, 'XSMT'))).toEqual(Array(4).fill('MUTE_N'));
   expect(
-    ['MUTE_N', 'MAIN_ON', 'AMP_ON', 'SUPPLY_ON', 'CLOCK_ON'].map((net) => between(net, 'GND')),
-  ).toEqual(Array(5).fill(['10000ohm']));
-  const fromPi = ['PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON'];
-  expect(fromPi.map((net) => between(net, 'GND'))).toEqual(Array(3).fill(['4700ohm']));
+    [
+      ...['MUTE_N', 'MAIN_ON', 'AMP_ON', 'SUPPLY_ON', 'CLOCK_ON'],
+      ...['PICK_A', 'PICK_B', 'PICK_GUITAR'],
+    ].map((net) => between(net, 'GND')),
+  ).toEqual(Array(8).fill(['10000ohm']));
+  const fromPi = ['PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'PI_PULSE'];
+  expect(fromPi.map((net) => between(net, 'GND'))).toEqual(Array(4).fill(['4700ohm']));
   const relays = namesOf(G6K);
   expect(relays).toHaveLength(3);
   expect(relays.flatMap((name) => [netOf(name, 'REST_A'), netOf(name, 'REST_B')])).toEqual(
@@ -119,6 +124,51 @@ test.each(LEGS)('%s reaches %s, and 48 V from there meets 200 ohm and two diodes
   );
   expect(contacts).toContainEqual([`${to}_SAFE`, `${to}_RELAY`]);
   expect(Object.values(the(socket).nets)[contact]).toBe(to);
+});
+
+/** Lines of a module place, with its letter taken out, so that both can be compared. */
+const placeOf = (letter: 'A' | 'B') =>
+  ITEMS.flatMap(({ part, nets, value }) => {
+    const all = Object.values(nets).map(String);
+    const isMine = all.some((net) =>
+      new RegExp(`^(MOD|FROM)_${letter}_|^PULSE_${letter}$`).test(net),
+    );
+    if (!isMine || part.pins.length !== 2) return [];
+    const neutral = all.map((net) => net.replace(new RegExp(`(^|_)${letter}(_|$)`), '$1X$2'));
+    return [`${value ?? part.number} ${neutral.toSorted().join(' ')}`];
+  }).toSorted();
+test('both module places are the same, and each line has a resistor before it meets a chip', () => {
+  expect(placeOf('A')).toEqual(placeOf('B'));
+  // 6 at the plug, and 12 at the two amplifiers.
+  expect(placeOf('A')).toHaveLength(18);
+  const atPlug = Object.values(the('J10').nets).filter((net) => net !== 'GND');
+  const chips = ITEMS.filter(({ name }) => /^[UD]/.test(name)).flatMap(({ nets }) =>
+    Object.values(nets),
+  );
+  expect(atPlug.filter((net) => chips.includes(net ?? ''))).toEqual([]);
+});
+test('no supply reaches a module', () => {
+  const nets = new Set(Object.values(the('J10').nets));
+  expect([...nets].filter((net) => /^V|RAW/.test(net ?? ''))).toEqual([]);
+  expect(between('MOD_A_QUIET', 'GND')).toEqual(['10ohm']);
+});
+test('what the switches pick at rest is Line in and the instrument of the microphone board', () => {
+  // TMUX6234: low is B, SCDS442C page 27. TMUX6219: low is S1, SCDS420E page 32.
+  expect(['S1B', 'S2B', 'S4B', 'S3B'].map((pin) => netOf('U22', pin))).toEqual([
+    ...['TAP_NORMAL_L', 'TAP_NORMAL_R', 'TAP_LOUD_L', 'TAP_LOUD_R'],
+  ]);
+  expect(netOf('U23', 'S1')).toBe('INSTRUMENT');
+});
+test('with both modules picked, nothing but the guitar input hangs on the left contact of Line in', () => {
+  const on = ITEMS.filter(({ nets }) => Object.values(nets).includes('LINE_L'));
+  const ends = on.map(({ name, nets }) => [
+    name,
+    Object.values(nets).find((net) => net !== 'LINE_L'),
+  ]);
+  expect(Object.fromEntries(ends)).toEqual({
+    ...{ C418: 'GND', J9: 'GND', R414: 'TAP_NORMAL_L', R416: 'TAP_LOUD_L' },
+    ...{ R2401: 'GND', R2402: 'GUITAR_IN' },
+  });
 });
 
 test('names of nets are all written the same way', () => {
@@ -186,7 +236,10 @@ test('POWER_SEEN and the lines of the Pi are too slow for a gate, so they go thr
 
 /** SLASE12A page 9: 5000 ohm or more. High up the capacitor behind the first resistor is a short circuit. */
 test('no contact of a converter has to drive less than 5000 ohm in the range of the sound', () => {
-  const outs = ['MAIN_L_P', 'MAIN_L_N', 'MAIN_R_P', 'MAIN_R_N', 'AMP_L_N', 'AMP_R_N'];
+  const outs = [
+    ...['MAIN_L_P', 'MAIN_L_N', 'MAIN_R_P', 'MAIN_R_N'],
+    ...['AMP_L_N', 'AMP_R_N', 'MOD_L_N', 'MOD_R_N'],
+  ];
   const loads = outs.map((net) =>
     ITEMS.filter(({ nets, part }) => part.pins.length === 2 && Object.values(nets).includes(net)),
   );
@@ -212,14 +265,16 @@ test('every input that is used has its small capacitor, and it is one that keeps
   ).toBe(true);
 });
 test('all resistors in the way of the sound are thin film', () => {
-  const sound = /^(MAIN|AMP|HEAD)_[LR]_[PN]$|_(MID|SUM|AMP|SAFE)$|^(LOUD|NORMAL)_|_IN$/;
+  const sound =
+    /^(MAIN|AMP|HEAD|MOD)_[LR]_[PN]$|_(MID|SUM|AMP|SAFE|PLUS|MINUS)$|^(TAP_)?(LOUD|NORMAL)_|_IN$|^FROM_/;
   // One keeps an empty input at 0 V, and one is in a line with data.
+  const supplies = /^(RAW_)?(VPLUS|VMINUS|PLUS|MINUS)|^RAW_/;
   const others = ['R105', 'R411'];
   const thick = ITEMS.filter(
     ({ name, part, nets }) =>
       part.number.startsWith('RC0603') &&
       !others.includes(name) &&
-      Object.values(nets).some((net) => sound.test(net ?? '')),
+      Object.values(nets).some((net) => sound.test(net ?? '') && !supplies.test(net ?? '')),
   );
   expect(thick.map(({ name }) => name)).toEqual([]);
 });
@@ -245,7 +300,7 @@ test('ARMED goes when the power does, and only comes back when the Pi asks for s
 test('a Pi without power cannot be fed by the board, nor the board by the Pi', () => {
   const direct = new Set(Object.values(the('J1').nets).concat(Object.values(the('J2').nets)));
   // These chips let go without power, and the resistors keep the current small.
-  const gated = new Set(['U13', 'U18', 'U19', 'J1', 'J2']);
+  const gated = new Set(['U13', 'U18', 'U19', 'U25', 'J1', 'J2']);
   const wrong = ITEMS.filter(
     ({ name, nets }) =>
       !gated.has(name) &&
@@ -266,7 +321,8 @@ const HIGHEST: Readonly<Record<string, number>> = {
   },
   ...{ INVERT_COMP: CUT.stopsAbove[1], RAW_PLUS: raw.plus[1], RAW_MINUS: raw.minus[1] },
   ...{ VPLUS: rail.plus[1], VMINUS: rail.minus[1], CLEAN_SLOW: 1.21, LOUD_L: 6, LOUD_R: 6 },
-  ...{ NORMAL_L: 6, NORMAL_R: 6, LINE_L: 17.4, LINE_R: 17.4 },
+  ...{ NORMAL_L: 6, NORMAL_R: 6, LINE_L: 17.4, LINE_R: 17.4, GUITAR_IN: 6.7 },
+  ...{ FROM_A_L: 6.2, FROM_A_R: 6.2, FROM_B_L: 6.2, FROM_B_R: 6.2 },
 };
 const heldBy = ({ nets }: Item) =>
   Object.values(nets).reduce(
@@ -283,9 +339,11 @@ test('every ceramic capacitor takes a third more than the most it can get', () =
 });
 test('capacitors that shape the sound keep their value under voltage', () => {
   const shaping = CERAMIC.filter(({ nets }) =>
-    Object.values(nets).some((net) => /_(MID|SUM|AMP)$|^LINE_|^C_HEAD_/.test(net ?? '')),
+    Object.values(nets).some((net) =>
+      /_(MID|SUM|AMP)$|^LINE_|^C_HEAD_|^FROM_|^GUITAR/.test(net ?? ''),
+    ),
   );
-  expect(shaping).toHaveLength(18);
+  expect(shaping).toHaveLength(31);
   expect(new Set(shaping.map(({ value }) => CAPACITORS[value as Farad].kind))).toEqual(
     new Set(['C0G']),
   );
@@ -316,12 +374,17 @@ test('nothing gets 5 V without going through U10', () => {
   ]);
 });
 
-test('no two plugs can be swapped, except the two XLR', () => {
+test('no two plugs can be swapped, except the two XLR and the two for modules', () => {
   const plugs = PLUGS;
-  const counts = plugs.filter(({ name }) => name !== 'J6').map(({ part }) => part.pins.length);
+  const counts = plugs
+    .filter(({ name }) => name !== 'J6' && name !== 'J11')
+    .map(({ part }) => part.pins.length);
   expect(new Set(counts).size).toBe(counts.length);
   expect(Object.values(the('J5').nets).map((net) => net?.replace('_L_', '_R_'))).toEqual(
     Object.values(the('J6').nets),
+  );
+  expect(Object.values(the('J10').nets).map((net) => net?.replace('_A_', '_B_'))).toEqual(
+    Object.values(the('J11').nets),
   );
 });
 
@@ -342,7 +405,7 @@ const nearest = (chip: Item, pin: string) => {
 };
 const SUPPLIES = [
   ...['V5_PLUG', 'V5', 'V5_SWITCHER', 'V5_QUIET', 'RAW_PLUS', 'RAW_MINUS'],
-  ...['VPLUS', 'VMINUS', 'V3A', 'V3P', 'V3D'],
+  ...['VPLUS', 'VMINUS', 'V3A', 'V3P', 'V3D', 'V3M'],
 ];
 const FED = ITEMS.filter(({ name }) => name.startsWith('U')).flatMap((chip) =>
   Object.entries(chip.nets)
@@ -391,7 +454,11 @@ test('three marks for the machine, clear of the edge, that look different when t
   const isSame = turned.every(([x, y]) => MARKS.some(([a, b]) => Math.hypot(a - x, b - y) < 5));
   expect(isSame).toBe(false);
   // The factory wants 3.85 mm to the edge.
-  expect(MARKS.every(([x, y]) => 60 - Math.abs(x) >= 3.85 && 38 - Math.abs(y) >= 3.85)).toBe(true);
+  expect(
+    MARKS.every(
+      ([x, y]) => SIZE.width / 2 - Math.abs(x) >= 3.85 && SIZE.height / 2 - Math.abs(y) >= 3.85,
+    ),
+  ).toBe(true);
 });
 
 /** The other half of a JST PH is as large as the body, and the wires leave upwards. JST, pages 21 and 22. */
@@ -404,9 +471,10 @@ test('two plugs next to each other leave 0.8 mm between them, and so does a scre
   expect(near.filter(([, room]) => room < 0.8)).toEqual([]);
 });
 test('every plug is at an edge, and says what it is for', () => {
+  const [x, y] = [SIZE.width / 2, SIZE.height / 2];
   const far = PLUGS.filter((plug) => {
     const [left, bottom, right, top] = roomOf(plug);
-    return Math.min(left + 60, 60 - right, bottom + 38, 38 - top) > 1.5;
+    return Math.min(left + x, x - right, bottom + y, y - top) > 1.5;
   });
   expect(far.map(({ name }) => name)).toEqual([]);
   expect(new Set(PLUGS.map(({ says }) => says)).size).toBe(PLUGS.length);

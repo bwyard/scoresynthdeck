@@ -50,11 +50,12 @@ const LINES = [
   [3, 'DATA_MAIN', 37],
   [4, 'DATA_HEAD', 41],
   [5, 'DATA_AMP', 49],
+  [6, 'DATA_MODULES', 65],
 ] as const;
 const pi: Page = {
   title: 'From and to the Pi',
   placed: [
-    chip('J1', [22, 40]),
+    chip('J1', [22, 44]),
     ...LINES.map(([nr, net, y]) => flat(`R10${String(nr)}`, [nr === 4 ? 64 : 52, y], `PI_${net}`)),
     chip('U13', [104, 38]),
     upright('R1302', [140, 46]),
@@ -68,12 +69,9 @@ const pi: Page = {
     chip('U17', [118, 100]),
     upright('C1701', [146, 116]),
     ...[90, 94, 98, 102].map((y, i) =>
-      flat(
-        `R170${String([1, 2, 3, 4][i])}`,
-        [i % 2 === 0 ? 144 : 158, y],
-        `CLOCK_${String(i + 1)}`,
-      ),
+      flat(`R170${String(i + 1)}`, [i % 2 === 0 ? 144 : 158, y], `CLOCK_${String(i + 1)}`),
     ),
+    flat('R1706', [158, 86], 'CLOCK_1'),
   ],
   named: [
     'DATA_IN_1',
@@ -82,6 +80,7 @@ const pi: Page = {
     'PI_MAIN_ON',
     'PI_AMP_ON',
     'PI_ARMED',
+    'PI_PULSE',
     'CLOCK_ON',
     'PI_SCL',
     'PI_SDA',
@@ -163,7 +162,7 @@ const guarded: Page = {
   notes: [
     [
       ...([12, 12] as const),
-      'U10 lets the 5 V in slowly, and cuts them off below 4.3 V, above 5.3 to 5.5 V, and above 0.85 to 1.15 A.',
+      'U10 lets the 5 V in slowly, and cuts them off below 4.3 V, above 5.3 to 5.5 V, and above 1.03 to 1.39 A.',
     ],
     [12, 78, 'Analog, charge pumps and logic each have their own 3.3 V.'],
   ],
@@ -233,7 +232,7 @@ const clean: Page = {
   ],
 };
 
-const dac = (n: 1 | 2 | 3, y: number): readonly Placed[] => {
+const dac = (n: 1 | 2 | 3 | 20, y: number): readonly Placed[] => {
   const nr = String(n);
   const c = (i: number) => `C${nr}0${String(i)}`;
   return [
@@ -277,15 +276,14 @@ const out: Page = {
 };
 
 /** An input from another board: capacitor, resistor, and one that holds it at 0 V. */
-const boardIn = (nr: number, net: string, y: number) => [
-  upright(`R4${String(nr)}`, [44, y + 6]),
-  flat(`R4${String(nr + 10)}`, [58, y], net),
+const boardIn = (nr: number, net: string, y: number, from = net) => [
+  // The one of the instrument is on the next page, in front of the switch.
+  ...(from === net ? [upright(`R4${String(nr)}`, [44, y + 6])] : []),
+  flat(`R4${String(nr + 10)}`, [58, y], from),
   flat(`C4${String(nr)}`, [78, y], `${net}_IN`),
   upright(`C4${String(nr + 10)}`, [90, y + 6]),
 ];
-type Tap = readonly [line: string, node: string];
-const lineTap = (nr: number, [line, node]: Tap, y: number) => [
-  flat(`R4${String(nr)}`, [58, y], line),
+const lineTap = (nr: number, node: string, y: number) => [
   flat(`C4${String(nr)}`, [78, y], node),
   upright(`C4${String(nr + 10)}`, [90, y + 6]),
 ];
@@ -295,17 +293,14 @@ const input: Page = {
     chip('J4', [22, 36]),
     ...boardIn(12, 'MIC_P', 22),
     ...boardIn(10, 'MIC_N', 36),
-    ...boardIn(13, 'INSTRUMENT', 50),
+    ...boardIn(13, 'INSTRUMENT', 50, 'INSTRUMENT_PICKED'),
     ...boardIn(11, 'BUILT_IN', 66),
-    chip('J9', [20, 118]),
-    ...lineTap(14, ['LINE_L', 'NORMAL_L'], 82),
-    ...lineTap(16, ['LINE_L', 'LOUD_L'], 98),
+    ...lineTap(14, 'NORMAL_L', 82),
+    ...lineTap(16, 'LOUD_L', 98),
     upright('R418', [68, 106]),
-    ...lineTap(15, ['LINE_R', 'NORMAL_R'], 122),
-    ...lineTap(17, ['LINE_R', 'LOUD_R'], 138),
+    ...lineTap(15, 'NORMAL_R', 122),
+    ...lineTap(17, 'LOUD_R', 138),
     upright('R419', [68, 146]),
-    upright('C418', [36, 126]),
-    upright('C419', [46, 134]),
     chip('U4', [122, 76]),
     flat('R401', [160, 54], 'ADC_DATA_1'),
     flat('R402', [176, 58], 'ADC_DATA_2'),
@@ -313,11 +308,58 @@ const input: Page = {
     ...row(['C403', 'C407'], [178, 96]),
     ...row(['C402', 'C406', 'C404', 'C405', 'C408'], [164, 120]),
   ],
-  named: ['BCK', 'LRCK', 'MCLK_4', 'SDA', 'SCL', 'BUILT_IN', 'CLOCK_ON', 'SPARE'],
+  named: [
+    'BCK',
+    'LRCK',
+    'MCLK_4',
+    'SDA',
+    'SCL',
+    'BUILT_IN',
+    'CLOCK_ON',
+    'INSTRUMENT',
+    'INSTRUMENT_PICKED',
+  ],
   notes: [
     [
       ...([12, 12] as const),
-      'Line in reaches two contacts for each side: "normal" directly, "loud" through a divider. The program picks.',
+      'Four of these eight can be recorded at once. The next page has the switches in front of the lower four.',
+    ],
+  ],
+};
+
+const picks: Page = {
+  title: 'What is heard',
+  placed: [
+    chip('J9', [20, 44]),
+    upright('C418', [34, 54]),
+    upright('C419', [44, 62]),
+    flat('R414', [72, 28], 'LINE_L'),
+    flat('R415', [72, 36], 'LINE_R'),
+    flat('R416', [72, 44], 'LINE_L'),
+    flat('R417', [72, 52], 'LINE_R'),
+    chip('U22', [120, 43]),
+    ...row(['C2201', 'C2202'], [164, 40]),
+    upright('R2401', [50, 116]),
+    flat('R2402', [62, 108], 'LINE_L'),
+    upright('C2401', [72, 116]),
+    chip('U24', [88, 106]),
+    chip('U23', [140, 98]),
+    upright('R413', [114, 82]),
+    chip('U24', [30, 136], 1),
+    ...row(['C2402', 'C2403', 'C2301', 'C2302'], [44, 136]),
+  ],
+  named: [
+    ...['LINE_L', 'LINE_R', 'PICK_A', 'PICK_B', 'PICK_GUITAR', 'INSTRUMENT', 'INSTRUMENT_PICKED'],
+    ...['TAP_NORMAL_L', 'TAP_NORMAL_R', 'TAP_LOUD_L', 'TAP_LOUD_R'],
+  ],
+  notes: [
+    [
+      ...([12, 12] as const),
+      'At start Line in is heard. PICK_A puts the left module there instead, PICK_B the right one.',
+    ],
+    [
+      ...([12, 88] as const),
+      'With both on nothing else hangs on LINE_L. Then PICK_GUITAR makes it an input of a million ohm.',
     ],
   ],
 };
@@ -384,13 +426,100 @@ const amp: Page = {
     chip('U6', [180, 84], 4),
     upright('C601', [196, 84]),
     upright('C602', [210, 84]),
-    chip('U6', [56, 104], 2),
-    chip('U6', [96, 104], 3),
   ],
   named: [],
   notes: [
     [12, 12, 'The same as the main outputs, with left on the tip and right on the ring.'],
-    [40, 92, 'Two amplifiers are left over. They follow the ground, so that they stay still.'],
+    [40, 92, 'The other two amplifiers of U6 are on the page of the modules.'],
+  ],
+};
+/** From a converter to both modules. */
+const send = (amp: number, nr: number, [from, to]: readonly [string, string], y: number) => {
+  const part = (letter: string, i: number) => `${letter}${String(nr + i)}`;
+  return [
+    flat(part('R', 1), [26, y - 2], from),
+    upright(part('C', 1), [33, y + 4]),
+    flat(part('R', 2), [41, y - 2], `${to}_MID`),
+    flat(part('R', 3), [56, y - 9], `${to}_SUM`),
+    flat(part('C', 2), [56, y - 16], `${to}_SUM`),
+    chip('U21', [56, y], amp),
+    flat(part('R', 4), [72, y], `${to}_AMP`),
+  ];
+};
+type Heard = Readonly<{ quad: string; amp: number; nr: number; place: 'A' | 'B'; side: 'L' | 'R' }>;
+/** From a module: the difference between its line and its quiet ground. */
+const heard = ({ quad, amp, nr, place, side }: Heard, y: number) => {
+  const part = (letter: string, i: number) => `${letter}${String(nr + i)}`;
+  const to = `FROM_${place}_${side}`;
+  return [
+    flat(part('R', 3), [122, y - 2], `MOD_${place}_QUIET`),
+    flat(part('R', 1), [110, y + 2], `MOD_${place}_IN_${side}`),
+    upright(part('R', 2), [130, y + 10]),
+    upright(part('C', 1), [140, y + 10]),
+    chip(quad, [146, y], amp),
+    flat(part('R', 4), [146, y - 9], `${to}_MINUS`),
+    flat(part('C', 2), [146, y - 16], `${to}_MINUS`),
+  ];
+};
+const atPlace = (nr: 27 | 28, place: 'A' | 'B', y: number) =>
+  (
+    [
+      [1, 'SEND_L_SAFE'],
+      [2, 'SEND_R_SAFE'],
+      [4, `${place}_HERE_N`],
+      [5, 'V3D'],
+      [6, 'GND'],
+    ] as const
+  ).map(([n, net], i) => flat(`R${String(nr)}0${String(n)}`, [236, y + i * 8], net));
+const modules: Page = {
+  title: 'Sound of the modules',
+  paper: 'A3',
+  placed: [
+    ...dac(20, 40),
+    upright('C2601', [196, 50]),
+    chip('U26', [216, 43]),
+    upright('C2602', [236, 50]),
+    ...row(['R2001', 'R2002', 'R2003'], [260, 50], 14),
+    ...send(0, 2110, ['MOD_L_N', 'SEND_L'], 104),
+    ...send(1, 2120, ['MOD_R_N', 'SEND_R'], 140),
+    ...heard({ quad: 'U21', amp: 3, nr: 2130, place: 'A', side: 'L' }, 98),
+    ...heard({ quad: 'U21', amp: 2, nr: 2140, place: 'A', side: 'R' }, 132),
+    ...heard({ quad: 'U6', amp: 3, nr: 630, place: 'B', side: 'L' }, 166),
+    ...heard({ quad: 'U6', amp: 2, nr: 640, place: 'B', side: 'R' }, 200),
+    chip('U21', [30, 170], 4),
+    ...row(['C2101', 'C2102'], [44, 170]),
+    ...atPlace(27, 'A', 90),
+    ...atPlace(28, 'B', 140),
+    chip('J10', [290, 104]),
+    chip('J11', [290, 154]),
+    upright('R2501', [24, 206]),
+    chip('U25', [44, 198], 0),
+    chip('U25', [44, 212], 1),
+    flat('R2703', [66, 198], 'PULSE_A'),
+    flat('R2803', [66, 212], 'PULSE_B'),
+    chip('U25', [92, 196], 2),
+    upright('C2501', [92, 214]),
+  ],
+  named: [
+    ...['BCK', 'LRCK', 'MCLK_20', 'SDA', 'SCL', 'MUTE_N', 'DATA_MODULES', 'SPARE'],
+    ...['PICK_A', 'PICK_B', 'PICK_GUITAR', 'MOD_L_N', 'MOD_R_N', 'PI_PULSE'],
+    ...['SEND_L_SAFE', 'SEND_R_SAFE', 'A_HERE_N', 'B_HERE_N'],
+    ...['A', 'B'].flatMap((place) =>
+      ['OUT_L', 'OUT_R', 'IN_L', 'IN_R', 'QUIET', 'PULSE', 'HERE_N'].map(
+        (net) => `MOD_${place}_${net}`,
+      ),
+    ),
+  ],
+  notes: [
+    [
+      ...([12, 12] as const),
+      'A fourth converter, 0x4f, with its own 3.3 V. Its spare contacts work the switches of the page before.',
+    ],
+    [
+      112,
+      76,
+      'A is the module on the left, B the one on the right. Each is heard against its own quiet ground.',
+    ],
   ],
 };
 const PROBES = ITEMS.filter(({ name }) => name.startsWith('TP'));
@@ -405,5 +534,5 @@ const tests: Page = {
 
 export const PAGES: readonly Page[] = [
   ...[pi, silence, guarded, switched, clean],
-  ...[out, input, main, amp, tests],
+  ...[out, input, picks, modules, main, amp, tests],
 ];

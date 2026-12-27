@@ -1,5 +1,5 @@
 import { C, F, type Item, move, type Place, R, twoEnded } from './item';
-import { FILTER, OUT } from './limits';
+import { FILTER, OUT, RECEIVER_OHM } from './limits';
 import { BAT54S, G6K, MMBT3904, OPA1679 } from './parts';
 import { DIODE, largeResistor } from './small-parts';
 
@@ -15,16 +15,20 @@ type Leg = Readonly<{
   to: string;
   amp: 'A' | 'B' | 'C' | 'D';
 }>;
-/** An amplifier that turns the signal over, so the minus of the converter becomes the plus of the socket. */
-const leg = ({ nr, from, to, amp }: Leg): readonly Item[] => {
-  const [minus, middle, out] = [`${to}_SUM`, `${to}_MID`, `${to}_AMP`];
+/** Two columns of three places, on the side of the chip where this amplifier is. */
+const placesOf = (amp: Leg['amp']) => {
   const x = amp === 'A' || amp === 'B' ? -1 : 1;
   const y = amp === 'A' || amp === 'D' ? 1 : -1;
-  const at = (column: 0 | 1, row: 0 | 1 | 2): Place => [
+  return (column: 0 | 1, row: 0 | 1 | 2): Place => [
     x * ([5.65, 8.9] as const)[column],
     y * ([0.9, 2.65, 4.4] as const)[row],
     x === 1 ? 180 : 0,
   ];
+};
+/** An amplifier that turns the signal over, so the minus of the converter becomes the plus of the socket. */
+const leg = ({ nr, from, to, amp }: Leg): readonly Item[] => {
+  const [minus, middle, out] = [`${to}_SUM`, `${to}_MID`, `${to}_AMP`];
+  const at = placesOf(amp);
   const n = (i: number) => String(nr + i);
   return [
     F(`R${n(1)}`, FILTER.series, [from, middle], at(1, 0)),
@@ -35,25 +39,47 @@ const leg = ({ nr, from, to, amp }: Leg): readonly Item[] => {
     F(`R${n(4)}`, OUT.inner, [`${to}_SAFE`, out], at(1, 2)),
   ];
 };
-/** Without its own signal an amplifier follows the ground, so that it stays still. */
-const idle = (amp: string, i: number) => ({
-  [`IN${amp}_P`]: 'GND',
-  [`IN${amp}_N`]: `UNUSED_${String(i + 1)}`,
-  [`OUT${amp}`]: `UNUSED_${String(i + 1)}`,
-});
-const quad = (name: string, nr: number, legs: readonly Leg[]): readonly Item[] => {
+type Receiver = Leg & Readonly<{ quiet: string }>;
+/**
+ * Listens to the difference between a line of a module and the quiet ground of that module. So hum between the two grounds
+ * stays out, and an empty place gives nothing.
+ */
+const receiver = ({ nr, from, quiet, to, amp }: Receiver): readonly Item[] => {
+  const [plus, minus] = [`${to}_PLUS`, `${to}_MINUS`];
+  const at = placesOf(amp);
+  const n = (i: number) => String(nr + i);
+  return [
+    F(`R${n(1)}`, RECEIVER_OHM, [from, plus], at(0, 0)),
+    F(`R${n(2)}`, RECEIVER_OHM, ['GND', plus], at(1, 0)),
+    C(`C${n(1)}`, FILTER.across, ['GND', plus], at(1, 1)),
+    F(`R${n(3)}`, RECEIVER_OHM, [quiet, minus], at(1, 2)),
+    F(`R${n(4)}`, RECEIVER_OHM, [to, minus], at(0, 1)),
+    C(`C${n(2)}`, FILTER.across, [to, minus], at(0, 2)),
+  ];
+};
+type Quad = Readonly<{
+  name: string;
+  nr: number;
+  legs: readonly Leg[];
+  receivers: readonly Receiver[];
+}>;
+export const quad = ({ name, nr, legs, receivers }: Quad): readonly Item[] => {
   const used = legs.map(({ amp, to }) => ({
     [`IN${amp}_P`]: 'GND',
     [`IN${amp}_N`]: `${to}_SUM`,
     [`OUT${amp}`]: `${to}_AMP`,
   }));
-  const free = ['A', 'B', 'C', 'D'].filter((amp) => legs.every((other) => other.amp !== amp));
+  const heard = receivers.map(({ amp, to }) => ({
+    [`IN${amp}_P`]: `${to}_PLUS`,
+    [`IN${amp}_N`]: `${to}_MINUS`,
+    [`OUT${amp}`]: to,
+  }));
   return [
     {
       name,
       part: OPA1679,
       nets: Object.fromEntries(
-        [{ VPLUS: 'VPLUS', VMINUS: 'VMINUS' }, ...used, ...free.map(idle)].flatMap((nets) =>
+        [{ VPLUS: 'VPLUS', VMINUS: 'VMINUS' }, ...used, ...heard].flatMap((nets) =>
           Object.entries(nets),
         ),
       ),
@@ -62,23 +88,37 @@ const quad = (name: string, nr: number, legs: readonly Leg[]): readonly Item[] =
     C(`C${String(nr + 1)}`, '100nF', ['GND', 'VPLUS'], [-1.65, 3.75]),
     C(`C${String(nr + 2)}`, '100nF', ['GND', 'VMINUS'], [1.65, 3.75]),
     ...legs.flatMap(leg),
+    ...receivers.flatMap(receiver),
   ];
 };
 export const MAIN_AMPLIFIERS: readonly Item[] = move(
   [23, 4],
-  quad('U5', 500, [
-    { nr: 510, from: 'MAIN_L_N', to: 'XLR_L_HOT', amp: 'A' },
-    { nr: 520, from: 'MAIN_L_P', to: 'XLR_L_COLD', amp: 'B' },
-    { nr: 530, from: 'MAIN_R_N', to: 'XLR_R_HOT', amp: 'D' },
-    { nr: 540, from: 'MAIN_R_P', to: 'XLR_R_COLD', amp: 'C' },
-  ]),
+  quad({
+    name: 'U5',
+    nr: 500,
+    receivers: [],
+    legs: [
+      { nr: 510, from: 'MAIN_L_N', to: 'XLR_L_HOT', amp: 'A' },
+      { nr: 520, from: 'MAIN_L_P', to: 'XLR_L_COLD', amp: 'B' },
+      { nr: 530, from: 'MAIN_R_N', to: 'XLR_R_HOT', amp: 'D' },
+      { nr: 540, from: 'MAIN_R_P', to: 'XLR_R_COLD', amp: 'C' },
+    ],
+  }),
 );
 export const AMP_AMPLIFIERS: readonly Item[] = move(
   [23, -12],
-  quad('U6', 600, [
-    { nr: 610, from: 'AMP_L_N', to: 'AMP_TIP', amp: 'A' },
-    { nr: 620, from: 'AMP_R_N', to: 'AMP_RING', amp: 'B' },
-  ]),
+  quad({
+    ...{ name: 'U6', nr: 600 },
+    legs: [
+      { nr: 610, from: 'AMP_L_N', to: 'AMP_TIP', amp: 'A' },
+      { nr: 620, from: 'AMP_R_N', to: 'AMP_RING', amp: 'B' },
+    ],
+    // From the right module. Those of the left one are in `modules.ts`.
+    receivers: [
+      { nr: 630, from: 'MOD_B_IN_L', quiet: 'MOD_B_QUIET', to: 'FROM_B_L', amp: 'D' },
+      { nr: 640, from: 'MOD_B_IN_R', quiet: 'MOD_B_QUIET', to: 'FROM_B_R', amp: 'C' },
+    ],
+  }),
 );
 
 /**

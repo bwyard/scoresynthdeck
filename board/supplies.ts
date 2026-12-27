@@ -123,7 +123,7 @@ export const CLEAN: readonly Item[] = [
 ];
 
 /** 3.3 V for one kind of contact. */
-const regulator = (n: 7 | 8 | 9, out: string, at: Place): readonly Item[] => {
+export const regulator = (n: 7 | 8 | 9 | 26, out: string, at: Place): readonly Item[] => {
   const nr = String(n);
   return move(at, [
     {

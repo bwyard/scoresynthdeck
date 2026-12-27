@@ -99,12 +99,15 @@ const unlikeKicad = async ({ number, pads, room, kicad }: Part) => {
       ([, pin, atX, atY]) =>
         (!isNumbered || pin === ours) && Math.hypot(x - Number(atX), y + Number(atY)) <= NEAR,
     );
-  const isSameRoom = roomIn(text).every((side, i) => Math.abs(side - (room[i] ?? 0)) < 0.01);
+  // More is fine, for pads that the maker wants larger. The first two sides are to the left and below.
+  const isRoomy = roomIn(text).every(
+    (side, i) => (i < 2 ? -1 : 1) * ((room[i] ?? 0) - side) > -0.01,
+  );
   return [
     ...pads
       .filter((pad) => !isThere(pad))
       .map(([pin]) => `${number}: pad ${pin} is not where KiCad has it`),
-    ...(isSameRoom ? [] : [`${number}: KiCad leaves other room around it`]),
+    ...(isRoomy ? [] : [`${number}: KiCad leaves more room around it`]),
   ];
 };
 

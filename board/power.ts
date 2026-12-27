@@ -1,4 +1,4 @@
-import { DAC_LEG_PEAK, lostVolt, OUT, TO_HEADPHONES } from './limits';
+import { DAC_LEG_PEAK, lineLoadOhm, lostVolt, OUT, SEND_OHM, TO_HEADPHONES } from './limits';
 
 /**
  * Can every supply do its work on the worst day? 5 V as low as allowed, everything as loud as it goes, every socket
@@ -25,7 +25,18 @@ const SWITCH = 0.045;
 
 /** In ampere. */
 const MILLI = 1e-3;
-const OUTPUTS = 6;
+/** Each amplifier while nothing plays. SBOS855E page 8. */
+const AWAKE = 2.8 * MILLI;
+const AMPLIFIERS = 13;
+/** At the top of the wave: one contact of a socket joined to ground. */
+const LEG = DAC_LEG_PEAK / (OUT.inner + OUT.outer);
+/** A short circuit in the cable to the headphone board, one side. */
+const HEADPHONE = DAC_LEG_PEAK / TO_HEADPHONES.series;
+/** One side of one module place joined to ground, and one side of the sound that comes from a module. */
+const SEND = DAC_LEG_PEAK / (OUT.inner + SEND_OHM);
+const RECEIVE = DAC_LEG_PEAK / lineLoadOhm;
+/** Converters out for the sockets and headphones. The fourth, for the modules, has its own supply. */
+const CONVERTERS = 3;
 /** Its data sheet has only typical values, so 30 % more. A guess. */
 const ADC = { analog: 31 * 1.3, digital: 10 * 1.3 };
 /** ASE page 1. */
@@ -36,24 +47,23 @@ const CLOCK_BUFFER = 15;
 const LOGIC = 5;
 export const LOAD = {
   /**
-   * Eight amplifiers, at the top of the wave, with every output into nothing but its own resistors, and a short circuit in
-   * the cable to the headphone board.
+   * One supply of the amplifiers at the top of the wave, with every output joined to ground. The two contacts of an XLR
+   * always go opposite ways, so only one of them asks this supply. At Amp both may.
    */
-  amplifiers:
-    MILLI * 8 * 2.8 +
-    (OUTPUTS * DAC_LEG_PEAK) / (OUT.inner + OUT.outer) +
-    (2 * DAC_LEG_PEAK) / TO_HEADPHONES.series,
-  quiet: MILLI * 8 * 2.8,
+  amplifiers: AMPLIFIERS * AWAKE + (2 + 2) * LEG + 2 * HEADPHONE + 4 * SEND + 4 * RECEIVE,
+  /** Both supplies together at that moment. */
+  both: 2 * AMPLIFIERS * AWAKE + 6 * LEG + 2 * HEADPHONE + 4 * SEND + 4 * RECEIVE,
   /** AVDD and CPVDD are one number in the data sheet. So each of the two regulators has to be able to give all of it. */
-  analog: MILLI * (3 * 32 + ADC.analog),
-  digital: MILLI * (3 * 15 + ADC.digital + OSCILLATOR + CLOCK_BUFFER + LOGIC),
+  analog: MILLI * (CONVERTERS * 32 + ADC.analog),
+  modules: MILLI * 32,
+  digital: MILLI * ((CONVERTERS + 1) * 15 + ADC.digital + OSCILLATOR + CLOCK_BUFFER + LOGIC),
   /** Coils of 194 ohm, 10 % less when they are cold. */
   relays: (3 * PLUG.most) / (194 * 0.9),
 } as const;
 
 /** Resistors of the supplies, in ohm. */
 export const LIMIT = {
-  ...{ upper: 33_000, middle: 1_780, lower: 10_000, current: 3_320 },
+  ...{ upper: 33_000, middle: 1_780, lower: 10_000, current: 2_740 },
   /** From V5, for "the power is there". */
   there: [27_000, 10_000],
 } as const;
@@ -78,9 +88,8 @@ const DROPOUT = { plus: 0.5, minus: 0.4 } as const;
 
 /** Read from figures 8-4 and 8-10 at 45 mA, 0.8 and 0.72, and then 5 less. Typical is all there is. */
 const EFFICIENCY = 0.67;
-/** At the top of a wave one supply gives what the six outputs ask for, and the other only keeps the amplifiers awake. */
-const rawWatt = raw.plus[1] * (LOAD.amplifiers + LOAD.quiet);
-const at3V = LOAD.analog + LOAD.digital + LOAD.relays;
+const rawWatt = raw.plus[1] * LOAD.both;
+const at3V = LOAD.analog + LOAD.modules + LOAD.digital + LOAD.relays;
 /** The switching supply takes more when 5 V is lower, so this goes round until it does not change. */
 const settle = (volt: number, rounds: number): readonly [volt: number, amp: number] => {
   const amp = at3V + rawWatt / EFFICIENCY / volt;
@@ -89,8 +98,26 @@ const settle = (volt: number, rounds: number): readonly [volt: number, amp: numb
 };
 const [board, amp] = settle(PLUG.least, 20);
 export const BOARD = { volt: board, amp, watt: PLUG.least * amp } as const;
+/**
+ * What it takes on a usual day, for the battery: 5.0 V, music at a normal level, all relays on, the clock of the Pi.
+ * Typical values of the same pages. The amplifiers are counted at rest, because music into a mixer adds only a few mW.
+ */
+const TYPICAL = {
+  ...{ volt: 5, converter: 24 + 12, asleep: 0.7, adc: 31 + 10, relay: 23.2 },
+  ...{ amplifier: 2, plus: 1.213 * rawPlus, minus: 1.213 * rawMinus },
+};
+const usualWatt = (converters: number, asleep: number) =>
+  MILLI *
+  (TYPICAL.volt *
+    (converters * TYPICAL.converter +
+      asleep * TYPICAL.asleep +
+      TYPICAL.adc +
+      LOGIC +
+      3 * TYPICAL.relay) +
+    (AMPLIFIERS * TYPICAL.amplifier * (TYPICAL.plus + TYPICAL.minus)) / EFFICIENCY);
+export const USUAL = { withModules: usualWatt(4, 0), without: usualWatt(3, 1) } as const;
 /** What the deck has to give. The board cuts itself off above this. */
-export const DECK = { volt: PLUG.least, amp: 1.15 } as const;
+export const DECK = { volt: PLUG.least, amp: 1.4 } as const;
 
 /** Volts where the 5 V are let in, or cut off. The four resistors for this are 0.1 %. */
 const FINE = { low: 0.999, high: 1.001 } as const;
@@ -129,6 +156,12 @@ const coil = {
 /** 81 % of 4.5 V at 70 °C, Omron's own curve, and what the transistor keeps, MMBT3904 Rev. 1.1.0 page 3. */
 const RELAY_VOLT = 0.81 * 4.5 + 0.3;
 
+/** Lowest and highest, in ampere. SLVSFC9C page 9 has 0.85 to 1.15 for 3320 ohm, and page 30 says that it goes with 1/R. */
+export const CURRENT_LIMIT = [
+  (0.85 * 3_320) / LIMIT.current,
+  (1.15 * 3_320) / LIMIT.current,
+] as const;
+
 type Margin = Readonly<{
   /** Ampere that are asked for, and that the part gives for certain. */
   asked: number;
@@ -144,7 +177,7 @@ const threeVolt = (load: number): Margin => ({
 });
 /** One line for each supply. */
 export const MARGINS: Readonly<Record<string, Margin>> = {
-  '5 V': { asked: amp, given: 0.85, volt: atSwitch, needed: CUT.stopsBelow[1] },
+  '5 V': { asked: amp, given: CURRENT_LIMIT[0], volt: atSwitch, needed: CUT.stopsBelow[1] },
   '+7.5 V': { asked: coil.plus, given: 0.7, volt: raw.plus[0], needed: PLUG.most + 0.5 },
   '-7.5 V': { asked: coil.minus, given: 0.7, volt: board, needed: 2.7 },
   '+6 V': {
@@ -157,6 +190,7 @@ export const MARGINS: Readonly<Record<string, Margin>> = {
   },
   '3.3 V A': threeVolt(LOAD.analog),
   '3.3 V P': threeVolt(LOAD.analog),
+  '3.3 V M': threeVolt(LOAD.modules),
   '3.3 V D': threeVolt(LOAD.digital),
   Relays: { asked: LOAD.relays, given: Infinity, volt: board, needed: RELAY_VOLT },
 };
@@ -165,14 +199,16 @@ export const spareAmp = ({ asked, given }: Margin) => given / asked - 1;
 export const spareVolt = ({ volt, needed }: Margin) => volt - needed;
 
 /** Watt in each chip, with the sound of all outputs at its loudest for a long time. */
-const mean = LOAD.quiet + (LOAD.amplifiers - LOAD.quiet) / Math.PI;
+const mean = AMPLIFIERS * AWAKE + (LOAD.both - 2 * AMPLIFIERS * AWAKE) / Math.PI;
+/** The chip of the main outputs has the most to do: four contacts, and the lines to the headphone board. */
+const busiest = 4 * AWAKE + (4 * LEG + 2 * HEADPHONE) / Math.PI;
 const heat = {
   TPS7A39: (raw.plus[1] - rail.plus[0] + (raw.minus[1] - rail.minus[0])) * mean,
   TPS65130: 2 * raw.plus[1] * mean * (1 / EFFICIENCY - 1),
   TPS259474: amp * amp * SWITCH,
   'TPS7A20, analog': (PLUG.most - 3.3) * LOAD.analog,
   'TPS7A20, digital': (PLUG.most - 3.3) * LOAD.digital,
-  OPA1679: (rail.plus[1] + rail.minus[1]) * mean * (2 / 3),
+  OPA1679: (rail.plus[1] + rail.minus[1]) * busiest,
 } as const;
 /** °C for each watt, on the board that the maker measures with. Ours is smaller. */
 const RISE: Readonly<Record<keyof typeof heat, number>> = {

@@ -21,7 +21,7 @@ import { type Drawing, drawingOf, type Pin, type Side } from './symbols';
 /** Nets that get the sign of a supply. */
 export const SUPPLIES: readonly string[] = [
   ...['GND', 'V5_PLUG', 'V5', 'V5_SWITCHER', 'V5_QUIET', 'RAW_PLUS', 'RAW_MINUS'],
-  ...['VPLUS', 'VMINUS', 'V3A', 'V3P', 'V3D'],
+  ...['VPLUS', 'VMINUS', 'V3A', 'V3P', 'V3D', 'V3M'],
 ];
 export const itemOf = (name: string) => {
   const item = ITEMS.find((other) => other.name === name);

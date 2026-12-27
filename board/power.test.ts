@@ -18,7 +18,8 @@ test('a relay closes on the worst day, at 70 °C', () => {
 });
 
 test('4.75 V at the plug is let in, and 5.25 V is not cut off', () => {
-  expect(power.CUT.startsBelow).toBeLessThan(power.atSwitch);
+  // Nothing takes current yet when it decides that.
+  expect(power.CUT.startsBelow).toBeLessThan(power.PLUG.least - 0.05);
   expect(power.CUT.stopsBelow[1]).toBeLessThan(power.atSwitch - 0.2);
   expect(power.CUT.stopsAbove[0]).toBeGreaterThan(power.PLUG.most);
   // The power counts as good before everything is on, and goes on counting while it is.
@@ -47,6 +48,12 @@ test('what is left of each capacitor under voltage is still enough', () => {
   expect(FARAD.raw).toBeGreaterThan(12 * 1.2);
   expect(FARAD.rail).toBeGreaterThan(2.2 * 1.2);
   expect(FARAD.threeVolt).toBeGreaterThan(0.47 * 1.2);
+});
+
+test('the usual power is between 1.5 and 2.1 W, half of the worst day', () => {
+  expect(power.USUAL.without).toBeGreaterThan(1.5);
+  expect(power.USUAL.withModules).toBeLessThan(2.1);
+  expect(power.BOARD.watt).toBeLessThan(4);
 });
 
 test('the 5 V come up slowly, so that the deck does not see a short circuit', () => {

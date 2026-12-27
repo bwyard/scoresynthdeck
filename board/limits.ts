@@ -30,6 +30,10 @@ export const FILTER = {
   feedback: 10_000,
   across: '150pF',
 } as const;
+/** From the amplifiers to each module place. */
+export const SEND_OHM = 1_000;
+/** A guitar in the left side of Line in: what it sees, what protects the amplifier, and what is in front of the converter. */
+export const INSTRUMENT = { load: 1_000_000, series: 10_000, toConverter: 2_000 } as const;
 /** From a converter to the headphone board, as in SLASE12A page 44: 470 ohm, and a bit less than its 1.2 nF. */
 export const TO_HEADPHONES = { series: 470, across: '1000pF' } as const;
 /**
@@ -80,6 +84,27 @@ export const amplifierHiss = (ohm: number) =>
 export const DAC_HISS = (2 * DAC_LEG_VRMS) / 10 ** (114 / 20) / Math.SQRT2;
 /** dB that the amplifier adds to the hiss of the converter. */
 export const addedHiss = (ohm: number) => dB(Math.hypot(DAC_HISS, amplifierHiss(ohm)) / DAC_HISS);
+/** The hiss of an amplifier that listens to the difference of two lines, through four equal resistors. */
+export const RECEIVER_OHM = 10_000;
+const receiverHiss =
+  Math.hypot(Math.sqrt(4 * BOLTZMANN * KELVIN * 4 * RECEIVER_OHM), 2 * AMPLIFIER_NOISE) *
+  Math.sqrt(HERTZ);
+/** What the converter in hears when nobody plays. */
+const ADC_HISS = ADC_PIN_VRMS / 10 ** (ADC_NOISE_DB / 20);
+/** dB that it adds to the hiss of the converter in. */
+export const receiverAdds = dB(Math.hypot(ADC_HISS, receiverHiss) / ADC_HISS);
+/** How much smaller hum on the quiet ground gets, with resistors that differ by 0.1 % in the worst way. */
+export const humRejection = dB(2 / (4 * 0.001));
+/** The loudest instrument, and the hiss seen from its plug: converter, resistor in front, amplifier. */
+const toInstrument = (INSTRUMENT.toConverter + ADC_PIN_OHM) / ADC_PIN_OHM;
+export const instrumentMaxVrms = ADC_PIN_VRMS * toInstrument;
+export const instrumentHiss = Math.hypot(
+  ADC_HISS * toInstrument,
+  Math.hypot(Math.sqrt(4 * BOLTZMANN * KELVIN * INSTRUMENT.series), AMPLIFIER_NOISE) *
+    Math.sqrt(HERTZ),
+);
+/** dB lost by a source of 10 000 ohm. */
+export const instrumentLoss = dB(1 + 10_000 / INSTRUMENT.load);
 /** How much quieter 20 000 Hz are at the headphone board, in dB. */
 export const headphoneLoss = lossOfPole(20_000, TO_HEADPHONES.series, TO_HEADPHONES.across);
 /** A mixer sends 48 V through 6810 ohm into each contact, also when it is switched on by mistake. */
@@ -111,9 +136,12 @@ const tapOhm = ({ series, shunt }: Tap) => parallel(series, parallel(shunt, ADC_
 /** How much quieter 20 000 Hz are at each kind of input, in dB. */
 export const inputLoss = {
   board: lossOfPole(HERTZ, parallel(FROM_BOARD_OHM, ADC_PIN_OHM), INPUT_FILTER.board),
+  instrument: lossOfPole(HERTZ, parallel(INSTRUMENT.toConverter, ADC_PIN_OHM), INPUT_FILTER.board),
   loud: lossOfPole(HERTZ, tapOhm(LINE_IN.loud), INPUT_FILTER.loud),
   normal: lossOfPole(HERTZ, tapOhm(LINE_IN.normal), INPUT_FILTER.normal),
 } as const;
+/** What the amplifiers for the modules drive: the lower part of the divider, or the converter alone. */
+export const lineLoadOhm = parallel(2 * RECEIVER_OHM, parallel(LINE_IN.loud.shunt, ADC_PIN_OHM));
 export const lineInOhm =
   1 /
   Object.values(LINE_IN).reduce(

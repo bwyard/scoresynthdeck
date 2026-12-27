@@ -40,6 +40,18 @@ test('Line in takes +24 dBu, and a quiet source is still far above the noise', (
   expect(limits.clampAmp).toBeLessThan(limits.ADC_CLAMP_AMP);
 });
 
+test('a guitar sees a million ohm, and the loudest one is not cut', () => {
+  // Nr 14 of the document: +10 dBu, and less than 0.2 dB lost from 10 000 ohm.
+  expect(dBu(limits.instrumentMaxVrms)).toBeGreaterThan(10);
+  expect(limits.instrumentLoss).toBeLessThan(0.2);
+  // A quiet guitar of 0.1 V.
+  expect(20 * Math.log10(0.1 / limits.instrumentHiss)).toBeGreaterThan(75);
+});
+test('what a module sends stays as quiet as the converter, and hum of its ground stays out', () => {
+  expect(limits.receiverAdds).toBeLessThan(1);
+  expect(limits.humRejection).toBeGreaterThan(50);
+});
+
 test('each part takes 48 V from a mixer and +24 dBu into Line in, with half of its limit to spare', () => {
   const { PHANTOM, LOUD_INPUT } = limits;
   // RC1206: 0.25 W. RC0603: 0.1 W. BAT54S: 0.6 A for a moment and 0.2 A for ever, page 1.

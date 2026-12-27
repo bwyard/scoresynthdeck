@@ -95,10 +95,14 @@ const cross = (d: number) =>
     [0, -d],
     [0, d],
   ] as const;
+/**
+ * TI's pads, TLV803E SLVSES2J page 43. They reach further than those of onsemi for the BAT54S (Rev. 18 page 4) and stay
+ * inside those for the MMBT3904 (Rev. 1.1.0 page 12), so one drawing is right for all three.
+ */
 const SOT23: readonly Pad[] = [
-  ['1', -1, 0.95, 0.9, 0.8],
-  ['2', -1, -0.95, 0.9, 0.8],
-  ['3', 1, 0, 0.9, 0.8],
+  ['1', -1.05, 0.95, 1.3, 0.6],
+  ['2', -1.05, -0.95, 1.3, 0.6],
+  ['3', 1.05, 0, 1.3, 0.6],
 ];
 const SOT23_5: readonly Pad[] = [
   ['1', -1.3, 0.95, 1.1, 0.6],
@@ -172,6 +176,47 @@ export const OPA1679: Part = {
     power_in: ['VPLUS', 'VMINUS'],
   },
   height: 1.2,
+};
+/** One amplifier, the same as in the OPA1679. SBOS855E page 3. */
+export const OPA1677: Part = {
+  number: 'OPA1677DBVR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/opa1677.pdf',
+  pins: ['OUT', 'VMINUS', 'IN_P', 'IN_N', 'VPLUS'],
+  pads: SOT23_5,
+  room: around(2.05, 1.7),
+  kicad: 'Package_TO_SOT_SMD/SOT-23-5',
+  kinds: { input: ['IN_P', 'IN_N'], output: ['OUT'], power_in: ['VPLUS', 'VMINUS'] },
+  height: 1.45,
+};
+/** Four switches for sound, each between two sources. Low picks B. SCDS442C pages 3 and 27. TI calls its supplies VDD and VSS. VSS is
+ * -6 V here, and KiCad takes that name for a ground, so they are called as in the amplifiers. */
+export const TMUX6234: Part = {
+  number: 'TMUX6234PWR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/tmux6234.pdf',
+  // prettier-ignore
+  pins: [
+    'SEL1', 'S1A', 'D1', 'S1B', 'VMINUS', 'GND', 'S2B', 'D2', 'S2A', 'SEL2',
+    'SEL3', 'S3A', 'D3', 'S3B', 'EN_N', 'VPLUS', 'S4B', 'D4', 'S4A', 'SEL4',
+  ],
+  pads: twoRows({ count: 20, pitch: 0.65, x: 2.9, width: 1.5, height: 0.45 }),
+  room: around(3.85, 3.5),
+  kicad: 'Package_SO/TSSOP-20_4.4x6.5mm_P0.65mm',
+  kinds: {
+    input: ['SEL1', 'SEL2', 'SEL3', 'SEL4', 'EN_N'],
+    power_in: ['VPLUS', 'VMINUS', 'GND'],
+  },
+  height: 1.2,
+};
+/** One such switch. Low picks S1. SCDS420E pages 3 and 32, and page 50 for the pads. */
+export const TMUX6219: Part = {
+  number: 'TMUX6219DGKR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/tmux6219.pdf',
+  pins: ['D', 'S1', 'GND', 'VPLUS', 'EN', 'SEL', 'VMINUS', 'S2'],
+  pads: twoRows({ count: 8, pitch: 0.65, x: 2.2, width: 1.4, height: 0.45 }),
+  room: around(3.18, 1.75),
+  kicad: 'Package_SO/VSSOP-8_3x3mm_P0.65mm',
+  kinds: { input: ['EN', 'SEL'], power_in: ['VPLUS', 'VMINUS', 'GND'] },
+  height: 1.1,
 };
 export const TPS7A2033: Part = {
   number: 'TPS7A2033PDBVR',
@@ -441,6 +486,9 @@ export const CHIPS = [
   PCM5242,
   PCM1865,
   OPA1679,
+  OPA1677,
+  TMUX6234,
+  TMUX6219,
   TPS7A2033,
   TPS259474,
   TPS65130,
