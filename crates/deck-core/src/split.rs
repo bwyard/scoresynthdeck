@@ -277,9 +277,12 @@ fn split_in(section: &mut Section, at: usize, known: Numbers, next: u32) -> Numb
     let mut numbers = known;
     for piece in pieces.iter_mut().filter(|_| is_followed) {
         let known = numbers.iter().find(|(sound, _)| *sound == piece.sound);
-        let id = known.map(|(_, id)| *id).or_else(|| new.next()).unwrap_or(0);
+        let known = known.map(|(_, id)| *id);
+        let id = known.or_else(|| new.next()).unwrap_or(0);
         piece.layer.id = id;
-        numbers.push((piece.sound, id));
+        if known.is_none() {
+            numbers.push((piece.sound, id));
+        }
     }
     section.layers = put_in(std::mem::take(&mut section.layers), at, pieces);
     numbers

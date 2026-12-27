@@ -568,6 +568,38 @@ fn where_the_part_is_different_it_is_split_too_and_nothing_is_heard_twice() {
 }
 
 #[test]
+fn where_the_part_is_different_in_many_places_each_of_them_is_split_once() {
+    let quiet = |volume| Change::Loudness {
+        layer: Some(1),
+        volume,
+    };
+    let arrange = |how| Change::Arrange { how };
+    let different = |place| arrange(Arrange::Here { place });
+    let open = arrange(Arrange::Open { section: 0 });
+    let changes = [
+        arrange(Arrange::Again { section: 0 }),
+        different(1),
+        quiet(0.6),
+        open,
+        arrange(Arrange::Again { section: 0 }),
+        different(3),
+        quiet(0.1),
+        open,
+    ];
+    let first = in_two_places(three(), quiet(0.3));
+    let before = changes.iter().fold(first, |song, it| edit(&song, *it));
+    let after = split(&before, 1);
+    assert_eq!(before.sections().count(), 4);
+    assert_eq!(differ(&bits(&before, 1), &bits(&after, 1)), None);
+    let usual = ids(&after, 0);
+    assert_eq!(usual.len(), 4);
+    for section in 1..4 {
+        assert_eq!(after.of(section), Some(0));
+        assert_eq!(ids(&after, section), usual);
+    }
+}
+
+#[test]
 fn a_layer_that_is_split_only_here_stays_whole_everywhere_else() {
     let song = in_two_places(three(), Change::Bars { bars: 1 });
     let here = edit(
