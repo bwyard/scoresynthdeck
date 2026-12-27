@@ -66,6 +66,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
+| Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
 | A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |

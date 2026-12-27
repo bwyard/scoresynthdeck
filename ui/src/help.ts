@@ -115,7 +115,6 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   },
 ];
 
-/** For the window on a PC. A test presses along, so a name that no button has is an error. */
 /** Own samples. The same on the computer and on the deck. */
 const SAMPLE_GUIDES: readonly Guide[] = [
   {
@@ -151,6 +150,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
   },
 ];
 
+/** For the window on a PC. A test presses along, so a name that no button has is an error. */
 export const GUIDES: readonly Guide[] = [
   {
     title: 'Make your first song',

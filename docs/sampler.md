@@ -59,7 +59,8 @@ last letter, and keeps its number. An app from before the sampler refuses format
 of Synth Deck", and leaves the file as it was. Versions from before there were numbers find a sound they don't have and
 say that the file is damaged. They leave it whole too.
 
-Should another feature get number 5 first, this becomes the next one. No released version has written it.
+A loop that is kept for other songs brings its samples along in the same way. If the song has no room for them, or a file
+is gone, nothing is put in and the message says why.
 
 ## Memory
 
