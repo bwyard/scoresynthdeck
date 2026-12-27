@@ -93,7 +93,7 @@ impl Reach {
 }
 
 /// A MIDI device, and what somebody holds down on it.
-struct Device {
+pub struct Device {
     /// What its jobs are kept under.
     label: String,
     is_panel: bool,
@@ -102,7 +102,7 @@ struct Device {
 }
 
 impl Device {
-    fn new(label: String, is_panel: bool) -> Self {
+    pub fn new(label: String, is_panel: bool) -> Self {
         Self {
             label,
             is_panel,
@@ -110,8 +110,14 @@ impl Device {
         }
     }
 
-    fn hear(&self, reach: &Reach, message: &[u8]) {
-        self.follow(message);
+    pub fn hear(&self, reach: &Reach, message: &[u8]) {
+        if let Some([channel, note]) = self.follow(message) {
+            self.pass(reach, &[0x80 | channel, note, 0]);
+        }
+        self.pass(reach, message);
+    }
+
+    fn pass(&self, reach: &Reach, message: &[u8]) {
         if self.is_panel {
             hear(&reach.wires, message, true);
         } else {
@@ -119,23 +125,28 @@ impl Device {
         }
     }
 
-    fn follow(&self, message: &[u8]) {
+    /// Remembers what is down. Gives a key that goes down once more without having come up. It has to be let
+    /// go first, because this time it may get a job, and then nobody would end its note.
+    fn follow(&self, message: &[u8]) -> Option<[u8; 2]> {
         let [status @ 0x80..=0x9F, note, velocity] = *message else {
-            return;
+            return None;
         };
         let key = [status & 0x0F, note];
+        let is_press = status >= 0x90 && velocity > 0;
         let mut down = locked(&self.down);
+        let was_down = down.contains(&key);
         down.retain(|other| *other != key);
-        if status >= 0x90 && velocity > 0 {
+        if is_press {
             down.push(key);
         }
+        (is_press && was_down).then_some(key)
     }
 
     /// It was pulled out. Nobody can let go any more of what was down, so that happens here.
-    fn unplug(&self, reach: &Reach) {
+    pub fn unplug(&self, reach: &Reach) {
         let down = std::mem::take(&mut *locked(&self.down));
         for [channel, note] in down {
-            self.hear(reach, &[0x80 | channel, note, 0]);
+            self.pass(reach, &[0x80 | channel, note, 0]);
         }
         reach.with_jobs(|jobs| jobs.unplug(&self.label));
     }
@@ -349,6 +360,25 @@ mod tests {
             orders[..],
             [Order::Hold(true), Order::Hold(false)]
         ));
+    }
+
+    /// Its next release belongs to the job, so nobody else would end the note.
+    #[test]
+    fn a_key_that_is_down_and_gets_a_job_stops_playing() {
+        let (reach, device) = (reach(), Device::new("Keys".into(), false));
+        device.hear(&reach, &[0x90, 60, 100]);
+        reach.with_jobs(|jobs| jobs.learn(Some("play")));
+        device.hear(&reach, &[0x90, 60, 100]);
+        device.hear(&reach, &[0x80, 60, 0]);
+        let orders: Vec<_> = std::iter::from_fn(|| reach.wires.orders.pop()).collect();
+        let is_right = matches!(
+            orders[..],
+            [
+                Order::Play(Event::NoteOn { note: 60, .. }),
+                Order::Play(Event::NoteOff { note: 60, .. })
+            ]
+        );
+        assert!(is_right, "{orders:?}");
     }
 
     #[test]
