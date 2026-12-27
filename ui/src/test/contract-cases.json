@@ -65,6 +65,32 @@
       ]
     },
     {
+      "name": "undo takes back notes and no settings",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["edit", { "change": { "kind": "tempo", "tempo": 140 } }],
+        ["edit", { "change": { "kind": "effect", "dial": "echo", "value": 0.5 } }],
+        ["edit", { "change": { "kind": "mix", "dial": "two", "value": 0.25 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "easy",
+              "easy": {
+                "scale": "minor",
+                "home": 2,
+                "chord": "simple",
+                "strum": "off",
+                "arpeggio": "up",
+                "pace": "two"
+              }
+            }
+          }
+        ],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "the loop gets longer, and undo makes it short again",
       "does": [
         ["edit", { "change": { "kind": "bars", "bars": 4 } }],
