@@ -164,18 +164,22 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   section {
     display: grid;
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   .seen {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.5em;
+  }
+  .ways,
+  .pieces {
+    grid-auto-rows: var(--touch);
   }
   .ways {
     grid-template-columns: 1fr 1fr 1fr 1.6fr;
@@ -186,10 +190,11 @@
   span {
     display: grid;
     grid-template-columns: 1fr 1.5fr 1fr;
-    align-items: center;
+    align-items: stretch;
     text-align: center;
   }
   b {
+    align-self: center;
     line-height: 1.3;
     white-space: nowrap;
   }

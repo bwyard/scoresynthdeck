@@ -54,7 +54,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-auto-rows: 1fr;
-    gap: 0.35em;
+    gap: var(--gap);
   }
   b {
     border-bottom: 3px solid;

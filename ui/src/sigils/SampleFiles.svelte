@@ -97,7 +97,7 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   section {
@@ -135,6 +135,6 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.6em;
-    height: 3.4em;
+    height: var(--big);
   }
 </style>

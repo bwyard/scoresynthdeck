@@ -55,6 +55,9 @@
     knobsFrom = 0,
   }: Props = $props();
 
+  /** As high as the 8 inch screen. Pages with a sample on them use it for larger buttons. */
+  const ROOMY = 480;
+
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
     { side: 'pads', command: 'back', content: DeckMain },
@@ -115,7 +118,7 @@
 </script>
 
 <section
-  class="device"
+  class={['device', { roomy: height >= ROOMY }]}
   aria-label="Screen"
   style:width="{width}px"
   style:height="{height}px"
@@ -155,6 +158,16 @@
     gap: 0.65rem;
     font-size: 1rem;
     background: var(--ground);
+    --gap: 0.35em;
+    --touch: 44px;
+    --big: 3em;
+    --time: 1.4em;
+  }
+  .roomy {
+    --gap: 0.6em;
+    --touch: 52px;
+    --big: 4.5em;
+    --time: 2em;
   }
   section > :global(:not(.knobs)) {
     margin: 0 0.75rem;
