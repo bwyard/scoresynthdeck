@@ -1,3 +1,5 @@
+use crate::beepbox::{self, BeepBox, SETTINGS};
+use crate::between::Between;
 use crate::big::{self, Big};
 use crate::comb::Comb;
 use crate::little::{self, Little};
@@ -72,6 +74,10 @@ impl Note {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a box would ask for memory in the middle of the sound"
+)]
 enum Maker {
     Ring(Moving<Ring, 4>),
     Comb(Moving<Comb, 6>),
@@ -82,6 +88,7 @@ enum Maker {
     Pocket(Moving<Pocket, 8>),
     Little(Moving<Little, 11>),
     Royal(Moving<Royal, 13>),
+    BeepBox(Moving<BeepBox, SETTINGS>),
 }
 
 /// The same for every kind of voice.
@@ -97,6 +104,7 @@ macro_rules! each {
             Maker::Pocket($moving) => Maker::Pocket($after),
             Maker::Little($moving) => Maker::Little($after),
             Maker::Royal($moving) => Maker::Royal($after),
+            Maker::BeepBox($moving) => Maker::BeepBox($after),
         }
     };
 }
@@ -113,6 +121,7 @@ impl Maker {
             Kind::PocketChip => Self::Pocket(Moving::new(seed)),
             Kind::LittleMono => Self::Little(Moving::new(seed)),
             Kind::RoyalPoly => Self::Royal(Moving::new(seed)),
+            Kind::BeepBoxFm => Self::BeepBox(Moving::new(seed)),
         }
     }
 
@@ -145,6 +154,7 @@ pub struct Voice {
     age: f32,
     /// They follow the real ones. A new note begins right at them.
     knobs: Option<[f32; KNOBS]>,
+    between: Between,
     /// How loud the note is, and what is left of the sound that was here before.
     levels: Ramp<2>,
     /// The next sample of the block.
@@ -170,6 +180,7 @@ impl Voice {
             strength: 0.0,
             age: 0.0,
             knobs: None,
+            between: Between::OPEN,
             levels: starting(0.0),
             at: 0,
             last: 0.0,
@@ -205,6 +216,7 @@ impl Voice {
             strength: 1.0,
             age: 0.0,
             knobs: None,
+            between: Between::OPEN,
             levels: starting(self.last),
             at: 0,
             bend: [self.bend[1]; 2],
@@ -307,6 +319,7 @@ impl Voice {
         let seconds = BLOCK as f32 / self.rate;
         let slide = self.slide.unwrap_or(Slide::at(FIRST_HZ));
         let (before, knobs) = self.followed(knobs, seconds);
+        let (between, knobs) = self.between.followed(self.kind, (before, knobs), seconds);
         let [bent_before, bent] = self.bend;
         let from = Place {
             hz: playable(slide.hz() * bent_before, self.rate),
@@ -335,10 +348,11 @@ impl Voice {
             age: to.age,
             bend: [bent; 2],
             knobs: Some(knobs),
+            between,
             levels: Ramp {
                 from: self.levels.to,
                 to: [
-                    loudness * strength * self.velocity,
+                    loudness * strength * self.velocity * between.gain(),
                     low_pass(seam, 0.0, SEAM_SECONDS, seconds),
                 ],
             },
@@ -403,6 +417,7 @@ fn envelope(kind: Kind, place: Place) -> Envelope {
         Kind::PocketChip => pocket::ENVELOPE,
         Kind::LittleMono => little::ENVELOPE,
         Kind::RoyalPoly => royal::envelope(place),
+        Kind::BeepBoxFm => beepbox::envelope(place),
         Kind::Comb | Kind::SyncLead | Kind::Toy => USUAL,
     }
 }

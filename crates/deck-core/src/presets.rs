@@ -25,6 +25,7 @@ const WARM_POLY: u8 = 50;
 const POCKET_CHIP: u8 = 51;
 const LITTLE_MONO: u8 = 52;
 const ROYAL_POLY: u8 = 53;
+const BEEPBOX_FM: u8 = 54;
 
 type Setting = (u8, [f32; KNOBS]);
 
@@ -68,6 +69,11 @@ const fn little(waves: u8, [brightness, squelch, glide]: [f32; 3]) -> Setting {
 /// One of the waves of Royal poly, with its other knobs.
 const fn royal(waves: u8, [brightness, apart, punch]: [f32; 3]) -> Setting {
     (ROYAL_POLY, [middle(waves, 7), brightness, apart, punch])
+}
+
+/// One of the sounds of `BeepBox` FM, as it is in `BeepBox`.
+const fn four(at: u8, name: &'static str) -> Preset {
+    preset(name, (BEEPBOX_FM, [middle(at, 91), 0.5, 0.5, 0.5]))
 }
 
 /// The same sound, which takes a while to begin.
@@ -146,6 +152,12 @@ pub const GROUPS: [Group; 10] = [
             preset("Glowing keys", warm(0, [0.5, 0.6, 0.4])),
             preset("Shining keys", royal(0, [0.35, 0.4, 0.65])),
             preset("Hollow keys", royal(1, [0.3, 0.35, 0.6])),
+            four(4, "FM electric piano"),
+            four(5, "FM clavinet"),
+            four(3, "FM organ"),
+            four(34, "Percussive organ"),
+            four(35, "Rock organ"),
+            four(36, "Pipe organ"),
         ],
     ),
     group(
@@ -168,6 +180,18 @@ pub const GROUPS: [Group; 10] = [
             preset("Short bell", own(20, [0.3, 0.6, 0.3, 0.4])),
             preset("Clanging bell", own(20, [0.8, 0.5, 0.8, 0.8])),
             preset("Soft bell", own(31, [middle(1, 5), 0.33, 0.5, 0.4])),
+            four(6, "Celesta"),
+            four(7, "FM glockenspiel"),
+            four(8, "FM vibraphone"),
+            four(9, "FM marimba"),
+            four(11, "FM xylophone"),
+            four(10, "Kalimba"),
+            four(12, "Synth bell"),
+            four(14, "Crystal"),
+            four(15, "Tinkling bell"),
+            four(16, "Agogo bell"),
+            four(86, "Steel pan"),
+            four(87, "Synth steel pan"),
         ],
     ),
     group(
@@ -184,6 +208,17 @@ pub const GROUPS: [Group; 10] = [
             preset("Bubble pluck", little(1, [0.2, 0.75, 0.0])),
             preset("Diamond pluck", royal(2, [0.25, 0.45, 1.0])),
             preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
+            four(17, "Nylon guitar"),
+            four(18, "Muted guitar"),
+            four(31, "Guitar harmonics"),
+            four(26, "Banjo"),
+            four(27, "Ukulele"),
+            four(30, "Synth charango"),
+            four(24, "FM harp"),
+            four(29, "FM koto"),
+            four(28, "Shamisen"),
+            four(25, "FM sitar"),
+            four(23, "Pizzicato strings"),
         ],
     ),
     group(
@@ -215,6 +250,11 @@ pub const GROUPS: [Group; 10] = [
             preset("Pocket bass", chip(3, [0.0, 0.5, 1.0])),
             preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
             preset("Warm bass", warm(4, [0.25, 0.0, 0.2])),
+            four(1, "FM bass"),
+            four(19, "Picked bass"),
+            four(20, "Slap bass"),
+            four(21, "Sharp synth bass"),
+            four(22, "Round synth bass"),
         ],
     ),
     group(
@@ -245,6 +285,37 @@ pub const GROUPS: [Group; 10] = [
             preset("Double bass", own(32, [middle(3, 4), 0.5, 0.67, 0.4])),
             preset("Flute", own(33, [middle(0, 2), 0.67, 0.3, 0.3])),
             preset("Clarinet", own(33, [middle(1, 2), 0.67, 0.2, 0.3])),
+            four(37, "FM violin"),
+            four(38, "FM viola"),
+            four(39, "FM cello"),
+            four(40, "Contrabass"),
+            four(41, "Fiddle"),
+            four(42, "Tremolo strings"),
+            four(43, "FM strings"),
+            four(44, "Slow strings"),
+            four(45, "Thick strings"),
+            four(54, "FM trumpet"),
+            four(57, "Muted trumpet"),
+            four(55, "Trombone"),
+            four(56, "Tuba"),
+            four(58, "French horn"),
+            four(59, "Brass section"),
+            four(60, "Synth brass"),
+            four(61, "Fading synth brass"),
+            four(62, "Soprano sax"),
+            four(63, "Alto sax"),
+            four(64, "Tenor sax"),
+            four(65, "Baritone sax"),
+            four(68, "Oboe"),
+            four(69, "English horn"),
+            four(70, "Bassoon"),
+            four(67, "Shehnai"),
+            four(2, "FM flute"),
+            four(72, "Airy flute"),
+            four(73, "Piccolo"),
+            four(74, "Shakuhachi"),
+            four(75, "Blown bottle"),
+            four(71, "Harmonica"),
         ],
     ),
     group(
@@ -303,6 +374,12 @@ pub const GROUPS: [Group; 10] = [
             preset("Thin beep", chip(0, [0.0, 0.5, 1.0])),
             preset("Wide beep", chip(1, [0.6, 0.5, 1.0])),
             preset("Pocket voice", chip(6, [0.3, 0.5, 1.0])),
+            four(0, "FM twang"),
+            four(32, "FM overdrive"),
+            four(33, "FM distortion"),
+            four(90, "Buzz saw"),
+            four(48, "Voice lead"),
+            four(66, "Synth sax"),
         ],
     ),
     group(
@@ -337,6 +414,14 @@ pub const GROUPS: [Group; 10] = [
             preset("Texture", fm(2, 18)),
             preset("Soundtrack", fm(2, 9)),
             preset("Old film", fm(2, 22)),
+            four(76, "New age pad"),
+            four(77, "Slow warm pad"),
+            four(78, "Space voice pad"),
+            four(79, "Bowed glass pad"),
+            four(80, "Metallic pad"),
+            four(81, "Atmosphere"),
+            four(84, "Flutter pad"),
+            four(85, "Feedback pad"),
         ],
     ),
     group(
@@ -374,6 +459,17 @@ pub const GROUPS: [Group; 10] = [
             preset("Rain", own(18, [0.6, 0.6, 0.6, 0.6])),
             preset("Drizzle", own(18, [0.6, 0.25, 0.6, 0.6])),
             preset("Heavy rain", own(18, [0.6, 0.95, 0.6, 0.6])),
+            four(13, "Raindrop"),
+            four(46, "Orchestra hit"),
+            four(47, "Short orchestra hit"),
+            four(49, "Tiny robot"),
+            four(50, "Yowling voice"),
+            four(51, "Squeaky mouse"),
+            four(52, "Gumdrop"),
+            four(53, "Echo drop"),
+            four(82, "Goblins"),
+            four(83, "Sci-fi"),
+            four(89, "Telephone ring"),
         ],
     ),
     group(
@@ -416,6 +512,7 @@ pub const GROUPS: [Group; 10] = [
             as_it_comes(46),
             as_it_comes(47),
             as_it_comes(48),
+            four(88, "Synth kick"),
         ],
     ),
 ];

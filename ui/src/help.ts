@@ -210,6 +210,7 @@ export const GUIDES: readonly Guide[] = [
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the synths that all the sounds are made with.',
+      'One of them is BeepBox FM. Its first slider picks one of 91 sounds. They are in the other groups too.',
       'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
     ],
   },
