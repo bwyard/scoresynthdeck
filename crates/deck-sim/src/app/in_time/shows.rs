@@ -17,6 +17,8 @@ const LOOK: f64 = 0.005;
 
 struct OnStage {
     show: Show,
+    /// How far somebody pushes the speed.
+    push: f32,
     /// The songs are in it.
     _folder: tempfile::TempDir,
 }
@@ -65,6 +67,7 @@ impl OnStage {
         app.share_beat(way);
         let mut on_stage = Self {
             show: Show::of(app, devices),
+            push: 0.0,
             _folder: folder,
         };
         on_stage.show.app.begin_show(0).unwrap();
@@ -72,9 +75,18 @@ impl OnStage {
         on_stage
     }
 
-    /// The window is told meanwhile, as in the app.
+    fn push(&mut self, how: f32) {
+        self.push = how;
+        self.show.app.push(how);
+    }
+
+    /// The window is told meanwhile, as in the app. It says again and again that somebody still pushes, because the
+    /// app forgets that after two seconds, and these go by on the clock of the computer.
     fn pass(&mut self, until: f64, mail: &mut Mail) {
         while self.show.now < until {
+            if self.push.abs() > 0.0 {
+                self.push(self.push);
+            }
             self.show.pass(self.show.now + LOOK, mail);
             self.show.told();
         }
@@ -140,7 +152,7 @@ fn the_clock_stays_with_the_song_through_every_push() {
     on_stage.quietly(10.0);
     let mut beats = 20.0;
     for (push, speed) in [(1.0, 124.8), (0.0, 120.0), (-1.0, 115.2)] {
-        on_stage.show.app.push(push);
+        on_stage.push(push);
         on_stage.quietly(50.0);
         beats += speed * 50.0 / 60.0;
     }
@@ -148,7 +160,7 @@ fn the_clock_stays_with_the_song_through_every_push() {
     (0..6).for_each(|tap| on_stage.show.app.tap(f64::from(tap) * 0.4));
     on_stage.quietly(40.0);
     beats += 150.0 * 0.96 * 40.0 / 60.0;
-    on_stage.show.app.push(0.0);
+    on_stage.push(0.0);
     on_stage.quietly(40.0);
     beats += 150.0 * 40.0 / 60.0;
     assert!((song_tempo(&on_stage.show) - 150.0).abs() < 0.01);
@@ -180,12 +192,12 @@ fn the_next_song_begins_for_the_others_too() {
         }));
     }
     // A push that is held goes on in the next song.
-    on_stage.show.app.push(1.0);
+    on_stage.push(1.0);
     on_stage.until_ready(&mut Mail::new());
     on_stage.quietly(9.0);
     assert_eq!(on_stage.at(), Some(1));
     on_stage.until_ready(&mut Mail::new());
-    on_stage.show.app.push(0.0);
+    on_stage.push(0.0);
     on_stage.quietly(17.0);
     assert_eq!(on_stage.at(), Some(2));
     on_stage.quietly(8.0);
@@ -246,7 +258,7 @@ fn the_next_song_stays_with_the_device_that_the_deck_follows() {
     let mut mail = drums(begins, 100.0, 30.0, |_| 0.0);
     on_stage.pass(begins + 8.0, &mut mail);
     // The other device says how fast it goes, and a push does nothing.
-    on_stage.show.app.push(1.0);
+    on_stage.push(1.0);
     on_stage.show.app.next_song(true).unwrap();
     on_stage.pass(begins + 25.0, &mut mail);
     assert_eq!(on_stage.at(), Some(1));
