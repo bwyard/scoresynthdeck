@@ -72,10 +72,12 @@ impl Song {
         Some(self.with_samples(&kept.samples))
     }
 
-    /// Only a kept loop, as it would sound in this song: with its speed and its effects, and round by itself.
+    /// Only a kept loop, as it would sound in this song: with its speed, its swing and its effects, and round by
+    /// itself.
     pub fn only_kept(&self, kept: Self) -> Option<Self> {
         let empty = Self {
             tempo: self.tempo,
+            swing: self.swing,
             bars: kept.bars,
             parts: self.parts.clone(),
             effects: self.effects,

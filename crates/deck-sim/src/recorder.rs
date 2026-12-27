@@ -536,7 +536,9 @@ impl Recorder {
         }
     }
 
-    /// Follows what is played by hand. `at` is where the song was, if it was playing.
+    /// Follows what is played by hand. A note is written where the swing brings it back to that moment. A hand
+    /// on the theremin is no note, and stays where it was.
+    /// `at` is where the song was, if it was playing.
     pub fn heard(self, at: Option<i64>, event: Event) -> Self {
         let next = Self {
             parts: changed(self.parts, event),
@@ -655,7 +657,7 @@ impl Recorder {
             return self;
         };
         let begun = Note {
-            at,
+            at: self.song.swing.written_tick(at),
             length: 0,
             part,
             note,
@@ -679,6 +681,7 @@ impl Recorder {
             return self;
         };
         let length = self.song.length();
+        let end = self.song.swing.written_tick(end);
         let played = Note {
             at: note.at % length,
             length: (end - note.at).clamp(1, length),
@@ -1366,6 +1369,62 @@ mod tests {
     }
 
     #[test]
+    fn a_note_in_time_with_the_swing_is_written_on_its_step_and_a_hand_stays_where_it_was() {
+        let swung = Recorder::default().edited(Change::Swing { amount: 1.0 });
+        let hand = |volume| Event::Theremin {
+            pitch: 60.0,
+            volume,
+        };
+        let events = [
+            (320, on(60)),
+            (480, off(60)),
+            (800, hand(0.5)),
+            (960, hand(0.0)),
+            (2 * BAR + 800, on(62)),
+        ];
+        let recorder = played(swung.started(), &events).finished(Some(2 * BAR + 960));
+        assert_eq!(times(&recorder), [[(240, 240), (720, 240)]]);
+        let line = recorder.song().layers[0].lines[0].points();
+        let ends = [line.first(), line.last()].map(|point| point.map(|it| it.at));
+        assert_eq!(ends, [Some(800), Some(960)]);
+    }
+
+    #[test]
+    fn one_turn_of_the_swing_is_one_undo_and_leaves_the_notes_alone() {
+        let old = recording(&[(0, on(60)), (300, off(60))]).finished(None);
+        let song = Arc::clone(old.song());
+        let turned = [0.2, 0.7, 0.4].into_iter().fold(old, |recorder, amount| {
+            recorder.edited(Change::Swing { amount })
+        });
+        assert_eq!(turned.song().swing.amount(), 0.4);
+        assert_eq!(turned.song().layers, song.layers);
+        // The same again is no change.
+        let same = turned.edited(Change::Swing { amount: 0.4 });
+        assert_eq!(same.undone().song(), &song);
+        let kept = Recorder::default().edited(Change::Swing { amount: 0.0 });
+        assert!(!kept.can_undo());
+    }
+
+    proptest! {
+        #[test]
+        fn a_recorded_note_is_heard_again_when_it_was_played(
+            (at, long) in (0..2 * BAR - 1, 2_i64..BAR),
+            amount in 0.0_f32..=1.0,
+        ) {
+            let swung = Recorder::default().edited(Change::Swing { amount });
+            let recorder = played(swung.started(), &[(at, on(60)), (at + long, off(60))]);
+            let song = recorder.song();
+            let [note] = song.layers[0].notes[..] else {
+                panic!("one note");
+            };
+            let again = song.swing.heard(note.at as f64);
+            prop_assert!((again - at as f64).abs() < 1.0 || note.at == 0 && at > 2 * BAR - 2);
+            let end = song.swing.heard((note.at + note.length) as f64);
+            prop_assert!((end - (at + long) as f64).abs() < 2.5);
+        }
+    }
+
+    #[test]
     fn undo_keeps_the_tempo_and_the_effects_and_does_nothing_at_the_start() {
         let recorder = Recorder::default()
             .edited(Change::Bars { bars: 4 })
@@ -1730,6 +1789,8 @@ mod tests {
                 .prop_map(|(part, step, note)| Act::Edit(Change::Step { part, step, note })),
             any::<u8>().prop_map(|bars| Act::Edit(Change::Bars { bars })),
             any::<f32>().prop_map(|tempo| Act::Edit(Change::Tempo { tempo })),
+            prop_oneof![any::<f32>(), 0.0_f32..1.0]
+                .prop_map(|amount| Act::Edit(Change::Swing { amount })),
             Just(Act::Edit(Change::Clear)),
             Just(Act::Edit(Change::NewLayer)),
             levels().prop_map(Act::Edit),

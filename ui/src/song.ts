@@ -17,6 +17,7 @@ export const AS_MADE = { muted: false, volume: 1, when: 'always' } as const;
 
 export const EMPTY: Song = {
   tempo: 100,
+  swing: 0,
   bars: 2,
   steps: [],
   layers: [],

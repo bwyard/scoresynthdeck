@@ -688,6 +688,12 @@ impl Synth {
         })
     }
 
+    /// Whether a note of this part is a recording.
+    pub(crate) fn plays_sample(&self, part: u8, own: Option<Part>) -> bool {
+        let part = own.or_else(|| self.parts.get(usize::from(part)).copied());
+        part.is_some_and(|part| part.sample.is_some())
+    }
+
     /// Plays the samples of this song from now on.
     pub(crate) fn follow(&mut self, song: &Arc<Song>) {
         self.song = Some(Arc::clone(song));

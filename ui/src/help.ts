@@ -434,6 +434,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Make a beat swing',
+    steps: [
+      'Press [Beat] and move Swing. Every second step comes a little late. In the window, press Show one sound to see it.',
+      'At 0 % the song is straight. At 100 % the first of two steps is twice as long as the second.',
+      'It is for all notes in the whole song. They stay where they are in Notes and Beat, and only sound later. At 0 % it is the old song again.',
+      'The click, what the microphone heard and what the theremin plays do not move.',
+      'You can record while it swings. A note comes back when you played it.',
+      '[Undo] takes it back. A new song begins without it.',
+    ],
+  },
+  {
     title: 'Undo and start again',
     steps: [
       '[Undo] takes back the last change to the song. Press it more often to go back further.',

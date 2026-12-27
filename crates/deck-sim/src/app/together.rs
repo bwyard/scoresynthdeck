@@ -1,5 +1,5 @@
 //! The parts of the app that were made one after the other, in one song: a sample on a pad and in a layer, a synth of
-//! our own, loops of different length, a fill and an ending.
+//! our own, loops of different length, a fill, an ending and a swing.
 
 use super::faults::{Plugs, RATE, USUAL, told};
 use super::*;
@@ -94,7 +94,8 @@ fn made(app: App) -> (tempfile::TempDir, App) {
             note: Some(60),
         })
     };
-    let song = step(step(song, 4), 12).changed(Change::Arrange {
+    let swung = song.changed(Change::Swing { amount: 0.6 });
+    let song = step(step(swung, 4), 12).changed(Change::Arrange {
         how: Arrange::Ending {
             place: 0,
             ending: Some(Ending {
@@ -276,6 +277,7 @@ fn a_synth_and_a_sample_go_into_another_song_as_kept_loops() {
     other.go_on_with(Song {
         bars: song.bars,
         tempo: song.tempo,
+        swing: song.swing,
         order: song.order.clone(),
         ..Song::default()
     });

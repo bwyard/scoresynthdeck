@@ -357,7 +357,7 @@ const isForUndo = (song: Song, next: Song, change: Change) =>
 
 const written = (
   song: Song,
-  change: Exclude<Change, Setting | LayerChange | LevelChange>,
+  change: Exclude<Change, Setting | LayerChange | LevelChange | { kind: 'swing' }>,
 ): Song => {
   switch (change.kind) {
     case 'step':
@@ -372,7 +372,7 @@ const written = (
     case 'levelEverywhere':
       return song;
     case 'clear':
-      return { ...song, steps: emptySteps(), layers: [] };
+      return { ...song, swing: 0, steps: emptySteps(), layers: [] };
     case 'output':
       return sent(song, change);
     case 'bars': {
@@ -386,6 +386,7 @@ const written = (
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
+  if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
 };
 
