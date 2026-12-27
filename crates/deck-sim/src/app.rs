@@ -19,6 +19,8 @@ use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant, SystemTime};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
+/// How often it looks for a speaker while there is no sound.
+const LOOK_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
 /// The song plays while the microphone records. When it is quiet for so long, it won't play any more.
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
@@ -116,8 +118,12 @@ pub struct App {
     /// The part that the knobs of MIDI devices change.
     knobs_part: Arc<AtomicU8>,
     sound: Sender<Wanted>,
+    /// The speaker that worked last. Whoever asks for another one holds this until it plays.
+    speaker: Arc<Mutex<Option<String>>>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
+    /// The sound came back by itself, and the window does not know yet.
+    is_back: Arc<AtomicBool>,
     trouble: Arc<Mutex<Trouble>>,
     /// What the window was told of that last.
     told_trouble: Arc<Mutex<Option<String>>>,
@@ -152,25 +158,48 @@ impl App {
             jobs,
             knobs_part: Arc::default(),
             sound,
+            speaker: Arc::default(),
             problem: Arc::default(),
+            is_back: Arc::default(),
             trouble: Arc::new(Mutex::new(trouble)),
             told_trouble: Arc::default(),
             folder,
         };
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
         app.first_sound();
+        let looking = app.clone();
+        spawn(move || {
+            loop {
+                sleep(LOOK_EVERY);
+                looking.look_for_sound();
+            }
+        });
         app
     }
 
     /// Without the speaker of the last time, there is still sound from the usual one.
     fn first_sound(&self) {
-        let speaker = locked(&self.chosen).speaker.clone();
-        let has_chosen = speaker.is_some();
-        let mut sound = self.sound_from(speaker);
-        if has_chosen && sound.is_err() {
-            sound = self.sound_from(None);
+        *locked(&self.problem) = self.find_sound(&mut locked(&self.speaker)).err();
+    }
+
+    /// Goes on by itself when a speaker is there again, or for the first time.
+    fn look_for_sound(&self) {
+        let mut speaker = locked(&self.speaker);
+        if self.problem().is_some() && self.find_sound(&mut speaker).is_ok() {
+            *locked(&self.problem) = None;
+            self.is_back.store(true, Ordering::Relaxed);
         }
-        *locked(&self.problem) = sound.err();
+    }
+
+    /// Takes the speaker that somebody chose, or the one that worked last. It never goes to one that nobody
+    /// heard before: not everybody wants to be heard when the headphones are pulled out.
+    fn find_sound(&self, last: &mut Option<String>) -> Result<(), String> {
+        let chosen = locked(&self.chosen).speaker.clone();
+        let sound = self.sound_from(chosen.clone());
+        if sound.is_err() && *last != chosen {
+            return self.sound_from(last.clone());
+        }
+        sound.map(|()| *last = chosen)
     }
 
     fn sound_from(&self, speaker: Option<String>) -> Result<(), String> {
@@ -179,7 +208,7 @@ impl App {
             // No other song can come in between.
             let mut keeper = locked(&self.keeper);
             self.wires.forget_orders();
-            keeper.lend()
+            keeper.lend_as_now()
         };
         let volume = self.volume();
         let begin = Begin {
@@ -364,11 +393,12 @@ impl App {
 
     /// Goes on with another speaker. The song stops. When it doesn't work, the old one is used again.
     pub fn use_speaker(&self, speaker: Option<String>) -> Result<(), String> {
-        let before = locked(&self.chosen).speaker.clone();
+        let mut last = locked(&self.speaker);
         if let Err(problem) = self.sound_from(speaker.clone()) {
-            *locked(&self.problem) = self.sound_from(before).err();
+            *locked(&self.problem) = self.find_sound(&mut last).err();
             return Err(problem);
         }
+        last.clone_from(&speaker);
         *locked(&self.problem) = None;
         self.remember_gear(|chosen| chosen.speaker = speaker);
         Ok(())
@@ -703,8 +733,11 @@ impl App {
         }
     }
 
-    /// Says that there is no sound any more, once.
+    /// Says that there is no sound any more, or that it is back. Each once.
     fn tell_lost(&self, window: &impl Window) {
+        if self.is_back.swap(false, Ordering::Relaxed) {
+            window.tell("lost", None::<&str>);
+        }
         while let Some(complaint) = self.wires.complaints.pop() {
             eprintln!("sound: {complaint}");
         }
@@ -796,7 +829,9 @@ impl App {
             jobs: Arc::default(),
             knobs_part: Arc::default(),
             sound: channel().0,
+            speaker: Arc::default(),
             problem: Arc::default(),
+            is_back: Arc::default(),
             trouble: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
@@ -816,7 +851,7 @@ impl App {
         (rate, channels): (u32, u16),
         helper: H,
     ) -> audio::Speakers<H> {
-        let song = locked(&self.keeper).lend();
+        let song = locked(&self.keeper).lend_as_now();
         audio::Speakers::new(deck_core::Deck::new(rate, song, helper), channels)
     }
 
@@ -834,7 +869,9 @@ impl App {
             jobs,
             knobs_part: _,
             sound: _,
+            speaker,
             problem,
+            is_back: _,
             trouble,
             told_trouble,
             folder: _,
@@ -843,7 +880,7 @@ impl App {
             (locked(keeper), locked(keyboards), locked(kept)),
             (locked(listening), locked(trying), locked(chosen)),
             (locked(jobs), locked(problem), locked(trouble)),
-            locked(told_trouble),
+            (locked(told_trouble), locked(speaker)),
         );
         then()
     }
@@ -873,6 +910,7 @@ fn keep_sound<S>(
             // Two at once would both take what is played.
             drop(playing.take());
             wires.stopped();
+            wires.lost.store(false, Ordering::Relaxed);
             let _ = tell.send(start(&wires, begin).map(|stream| {
                 playing = Some(stream);
             }));

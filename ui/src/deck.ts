@@ -41,8 +41,8 @@ export type News = {
   midi: Midi;
   /** Why the song or the settings can't be kept now. Nothing once they are. */
   trouble: string | null;
-  /** Why there is no sound any more. The song has stopped. */
-  lost: string;
+  /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
+  lost: string | null;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };

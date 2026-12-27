@@ -418,6 +418,145 @@ fn a_new_speaker_does_not_play_what_was_asked_while_there_was_none() {
     assert!(sound.iter().all(|x| x.to_bits() == 0));
 }
 
+/// The name of a speaker, and what plays on it.
+type Playing = Option<(String, audio::Speakers<Alone>)>;
+
+/// Speakers that can be plugged in and pulled out.
+#[derive(Clone, Default)]
+struct Plugs {
+    there: Arc<Mutex<Vec<&'static str>>>,
+    playing: Arc<Mutex<Playing>>,
+}
+
+const USUAL: &str = "the usual one";
+
+impl Plugs {
+    fn app(&self) -> App {
+        let (sound, wanted) = channel();
+        let app = App {
+            sound,
+            ..App::quiet()
+        };
+        let Self { there, playing } = self.clone();
+        keep_sound(Arc::clone(&app.wires), wanted, move |_, begin| {
+            let name = begin.speaker.unwrap_or_else(|| USUAL.into());
+            if !locked(&there).contains(&name.as_str()) {
+                return Err("it is not plugged in".into());
+            }
+            let deck = deck_core::Deck::new(RATE, begin.song, Alone::default());
+            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), 2);
+            *locked(&playing) = Some((name, speakers));
+            Ok(())
+        });
+        app
+    }
+
+    fn are(&self, there: &[&'static str]) {
+        *locked(&self.there) = there.to_vec();
+    }
+
+    /// Pulls out the one that plays.
+    fn pull_out(&self, app: &App) {
+        self.are(&[]);
+        *locked(&self.playing) = None;
+        let gone = cpal::ErrorKind::DeviceNotAvailable;
+        app.wires.complain(cpal::Error::new(gone));
+        assert_eq!(told(app), [("lost".to_owned(), json!(LOST))]);
+    }
+
+    fn name(&self) -> Option<String> {
+        locked(&self.playing).as_ref().map(|(name, _)| name.clone())
+    }
+
+    fn hear(&self, app: &App, frames: usize) -> Vec<f32> {
+        let mut playing = locked(&self.playing);
+        let (_, speakers) = playing.as_mut().expect("there is no speaker");
+        filled(speakers, &app.wires, frames)
+    }
+
+    /// What a key sounds like from now on, with the sounds and the volume of now.
+    fn key(&self, app: &App) -> Vec<f32> {
+        app.wires.order(on(60));
+        self.hear(app, 4_800)
+    }
+}
+
+fn back() -> (String, Value) {
+    ("lost".to_owned(), json!(null))
+}
+
+#[test]
+fn the_sound_comes_back_with_the_speaker_as_it_was_and_without_old_keys() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    app.set_volume(0.3);
+    let organ = Event::Sound {
+        part: KEYS,
+        sound: 9,
+    };
+    app.wires.order(Order::Play(organ));
+    plugs.hear(&app, 4_800);
+    told(&app);
+    let before = plugs.key(&app);
+    told(&app);
+
+    plugs.pull_out(&app);
+    (40..90).for_each(|note| app.wires.order(on(note)));
+    app.look_for_sound();
+    assert_eq!((plugs.name(), told(&app)), (None, vec![]));
+    assert!(app.problem().is_some());
+
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!((app.problem(), told(&app)), (None, vec![back()]));
+    let silence = plugs.hear(&app, 4_800);
+    assert!(silence.iter().all(|x| x.to_bits() == 0), "old keys sound");
+    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    let [before, now] = [before, plugs.key(&app)].map(|sound| loudest(&sound));
+    assert!(
+        before > 0.01 && (now / before - 1.0).abs() < 0.05,
+        "{before} {now}"
+    );
+
+    // Nothing is begun again while it works.
+    told(&app);
+    app.look_for_sound();
+    assert_eq!(told(&app), []);
+}
+
+#[test]
+fn a_speaker_that_was_missing_at_the_start_is_used_when_it_comes() {
+    let plugs = Plugs::default();
+    let app = plugs.app();
+    app.first_sound();
+    assert!(app.problem().is_some());
+    app.look_for_sound();
+    assert_eq!(told(&app), []);
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!((app.problem(), told(&app)), (None, vec![back()]));
+    assert_eq!(plugs.name().as_deref(), Some(USUAL));
+}
+
+/// Somebody who pulls out headphones does not want everybody to hear it.
+#[test]
+fn the_sound_does_not_jump_from_headphones_to_the_loudspeakers() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL, "headphones"]);
+    let app = plugs.app();
+    app.first_sound();
+    app.use_speaker(Some("headphones".into())).unwrap();
+    plugs.pull_out(&app);
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!(plugs.name(), None);
+    plugs.are(&[USUAL, "headphones"]);
+    app.look_for_sound();
+    assert_eq!(plugs.name().as_deref(), Some("headphones"));
+}
+
 #[test]
 fn a_helper_that_breaks_gives_silence_and_a_word_and_no_endless_wait() {
     let app = App::quiet();

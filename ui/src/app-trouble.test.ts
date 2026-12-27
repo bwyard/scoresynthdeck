@@ -41,6 +41,19 @@ describe('a speaker that is gone', () => {
     expect(button(/^Play Space/)).toBeVisible();
   });
 
+  it('is said to be back, and gets everything again that only this window knows', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Click'));
+    deck.tell('lost', 'the speaker is gone');
+    await says('No sound: the speaker is gone');
+    deck.click.mockClear();
+    deck.keysPlay.mockClear();
+    deck.tell('lost', null);
+    await says('The sound is back');
+    expect(deck.click.mock.calls).toEqual([[false]]);
+    expect(deck.keysPlay).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps what was recorded until then', async () => {
     const { deck, user } = await open();
     await user.click(button(/^Record/));
