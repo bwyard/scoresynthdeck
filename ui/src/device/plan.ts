@@ -1,23 +1,28 @@
-import { PLANNED_DECK as deck } from './decks';
+import type { DeckSize } from './decks';
 import { thickness } from './fit';
 import { type Area, type Box, CASE, type Item } from './measurements';
 
 /**
- * How the planned deck is built: what is inside, the sockets in its edges, its screws and its openings.
+ * How a deck is built: what is inside, the sockets in its edges, its screws and its openings.
+ * designs.ts says which decks there are.
  * `x` and `y` begin at the top left of the front, `z` right behind the front.
  */
-type Edge = 'back' | 'left' | 'right';
+export type Edge = 'back' | 'front' | 'left' | 'right';
 /** A socket or a switch in an edge. The back edge is the one far from the player. */
 export type Port = {
   readonly name: string;
   readonly use: string;
   readonly edge: Edge;
-  /** Its middle, from the left on the back edge and from the back on the others. */
+  /** Its middle, from the left on the back and the front edge and from the back on the others. */
   readonly at: number;
   readonly opening: readonly [width: number, height: number];
   readonly isRound?: boolean;
   /** How far its two M3 screws are apart. Without them a nut or a snap holds it. */
   readonly screws?: number;
+  /** What stays outside, and how far its two screws are apart, across and down. */
+  readonly plate?: Pick<Area, 'width' | 'height'> & { readonly screws: readonly [number, number] };
+  /** How much further from the front than the other sockets, when it is too high for the room there. */
+  readonly lower?: number;
   /** How far the two brass nuts for a module are apart. */
   readonly nuts?: number;
   /** The room it needs behind the wall. */
@@ -26,58 +31,39 @@ export type Port = {
 };
 
 /** For the small plug of headphones, and for MIDI. */
-const SMALL_JACK = {
+export const SMALL_JACK = {
   opening: [8, 8],
   isRound: true,
   room: [12, 12, 17],
   size: 'guess',
 } as const;
-/** For the big plug (6.35 mm) that is used on a stage. It does not slip out. */
-const BIG_JACK = {
+/** For the big plug (6.35 mm) of amps, instruments and most synths. */
+export const BIG_JACK = {
   opening: [11, 11],
   isRound: true,
   room: [16, 16, 30],
   size: 'guess',
 } as const;
+/**
+ * The plug of microphones, which locks. Only its round body goes through the wall, its plate and
+ * two screws in opposite corners stay outside. That is why it fits below the screen.
+ */
+export const XLR = {
+  opening: [24, 24],
+  isRound: true,
+  plate: { width: 26, height: 31, screws: [19, 24] },
+  room: [26, 24, 30],
+  size: 'guess',
+} as const;
 /** With 18 mm between the screws, as SparkFun sells it. */
-const USB_C = { opening: [10.5, 4.6], screws: 18, room: [24, 12, 25], size: 'guess' } as const;
+export const USB_C = {
+  opening: [10.5, 4.6],
+  screws: 18,
+  room: [24, 12, 25],
+  size: 'guess',
+} as const;
 /** Power and data in one socket, and a brass nut on each side of it that holds the module. */
-const MODULE = { at: 104, ...USB_C, nuts: 36 } as const;
-
-export const PORTS: readonly Port[] = [
-  { name: 'Mic in', use: 'A microphone to sing or to sample', edge: 'back', at: 14, ...BIG_JACK },
-  { name: 'Line in', use: 'An instrument or a phone, stereo', edge: 'back', at: 31, ...BIG_JACK },
-  { name: 'Out left', use: 'The sound system on a stage', edge: 'back', at: 48, ...BIG_JACK },
-  { name: 'Out right', use: 'The sound system on a stage', edge: 'back', at: 65, ...BIG_JACK },
-  { name: 'Pedal', use: 'A foot pedal: record, hold, next', edge: 'back', at: 82, ...BIG_JACK },
-  { name: 'MIDI in', use: 'Follow another instrument', edge: 'back', at: 97, ...SMALL_JACK },
-  { name: 'MIDI out', use: 'Lead another instrument', edge: 'back', at: 110, ...SMALL_JACK },
-  { name: 'USB', use: 'A keyboard, or a box for studio mics', edge: 'back', at: 129, ...USB_C },
-  { name: 'Computer', use: 'Songs, and to play a computer', edge: 'back', at: 154, ...USB_C },
-  { name: 'Power', use: 'Charging, also while it plays', edge: 'back', at: 179, ...USB_C },
-  {
-    name: 'On and off',
-    use: 'Hold it, so that nothing is lost',
-    edge: 'back',
-    at: 199.5,
-    opening: [12, 12],
-    isRound: true,
-    room: [15, 15, 22],
-    size: 'guess',
-  },
-  {
-    name: 'SD card',
-    use: 'Songs and samples',
-    edge: 'left',
-    at: 50,
-    opening: [26, 3.5],
-    room: [30, 6, 45],
-    size: 'guess',
-  },
-  { name: 'Headphones', use: 'Headphones', edge: 'left', at: 72, ...SMALL_JACK },
-  { name: 'Module left', use: 'Such as the theremin', edge: 'left', ...MODULE },
-  { name: 'Module right', use: 'Such as the strum plate', edge: 'right', ...MODULE },
-];
+export const MODULE = { at: 113, ...USB_C, nuts: 36 } as const;
 
 /** What can be hooked on to the deck. It lies against the edge and must not cover another socket. */
 export type Module = {
@@ -87,26 +73,38 @@ export type Module = {
   readonly width: number;
   readonly height: number;
 };
-export const MODULES: readonly Module[] = [
-  { name: 'Theremin', edge: 'left', y: 82, width: 60, height: 100 },
-  { name: 'Strum plate', edge: 'right', y: 34, width: 60, height: 140 },
-];
 /** Behind the screen, in the middle of the edge. */
-export const PORT_DEPTH = 21;
+export const PORT_DEPTH = 20.5;
 
 /** Room in an edge, right behind the wall. */
-const behind = (edge: Edge, at: number, [wide, deep]: readonly [number, number]) => {
+const behind = (
+  deck: DeckSize,
+  edge: Edge,
+  at: number,
+  [wide, deep]: readonly [number, number],
+) => {
   const first = at - wide / 2;
   if (edge === 'back') return { x: first, y: CASE.wall, width: wide, height: deep };
+  if (edge === 'front')
+    return { x: first, y: deck.height - CASE.wall - deep, width: wide, height: deep };
   const x = edge === 'left' ? CASE.wall : deck.width - CASE.wall - deep;
   return { x, y: first, width: deep, height: wide };
 };
 
-const roomFor = ({ name, edge, at, room: [wide, high, deep], size }: Port): Item => {
-  const z = PORT_DEPTH - high / 2;
+/** How far behind the front the middle of a socket is. */
+export const depthOf = ({ lower = 0 }: Pick<Port, 'lower'>) => PORT_DEPTH + lower;
+const roomFor = (deck: DeckSize, port: Port): Item => {
+  const {
+    name,
+    edge,
+    at,
+    room: [wide, high, deep],
+    size,
+  } = port;
+  const z = depthOf(port) - high / 2;
   return {
     name,
-    ...behind(edge, at, [wide, deep]),
+    ...behind(deck, edge, at, [wide, deep]),
     z,
     depth: high,
     shape: 'square',
@@ -115,7 +113,7 @@ const roomFor = ({ name, edge, at, room: [wide, high, deep], size }: Port): Item
   };
 };
 
-const part = (name: string, box: Box, size: Item['size'] = 'guess'): Item => ({
+export const part = (name: string, box: Box, size: Item['size'] = 'guess'): Item => ({
   name,
   ...box,
   shape: 'square',
@@ -125,35 +123,29 @@ const part = (name: string, box: Box, size: Item['size'] = 'guess'): Item => ({
 
 /** A brass nut sits in a block behind the wall, so that a module does not pull on its plug. */
 const NUT_BLOCK = { wide: 8, deep: 9 } as const;
-export const NUTS: readonly (Item & Pick<Port, 'edge' | 'at'>)[] = PORTS.flatMap(
-  ({ name, edge, at, nuts }) =>
-    nuts
-      ? [-1, 1].map((side) => {
-          const { wide, deep } = NUT_BLOCK;
-          const middle = at + (side * nuts) / 2;
-          const box = { z: PORT_DEPTH - wide / 2, depth: wide };
-          return {
-            ...part(`Nut, ${name.toLowerCase()}`, {
-              ...behind(edge, middle, [wide, deep]),
-              ...box,
-            }),
-            edge,
-            at: middle,
-          };
-        })
-      : [],
-);
+export type Nut = Item & Pick<Port, 'edge' | 'at'>;
+const nutsOf = (deck: DeckSize, { name, edge, at, nuts }: Port): readonly Nut[] => {
+  const { wide, deep } = NUT_BLOCK;
+  const sides = nuts ? [-nuts / 2, nuts / 2] : [];
+  return sides.map((side) => ({
+    ...part(`Nut, ${name.toLowerCase()}`, {
+      ...behind(deck, edge, at + side, [wide, deep]),
+      z: PORT_DEPTH - wide / 2,
+      depth: wide,
+    }),
+    edge,
+    at: at + side,
+  }));
+};
 
-/** From the front to the inside of the bottom. */
-const INSIDE = 33;
 /** Behind the pads and their board. Its chip looks down, at the heat sink. */
-const PI = { x: 215, y: 5, z: 10, width: 56.5, height: 85.6, depth: 19 } as const;
-const SPEAKER = { y: 149, z: 0, width: 20, height: 30, depth: 5.2 } as const;
-export const SPEAKERS: readonly Item[] = [
-  part('Left speaker', { x: 14, ...SPEAKER }, 'known'),
-  part('Right speaker', { x: deck.width - 14 - SPEAKER.width, ...SPEAKER }, 'known'),
+export const PI = { x: 226, y: 5, z: 10, width: 56.5, height: 85.6, depth: 19 } as const;
+const SPEAKER = { y: 147, z: 0, width: 20, height: 30, depth: 5.2 } as const;
+const speakersOf = ({ width }: DeckSize): readonly Item[] => [
+  part('Left speaker', { x: 4, ...SPEAKER }, 'known'),
+  part('Right speaker', { x: width - 4 - SPEAKER.width, ...SPEAKER }, 'known'),
 ];
-export const MICROPHONE = part('Microphone', {
+const MICROPHONE = part('Microphone', {
   x: 234,
   y: 27,
   z: 0,
@@ -164,54 +156,43 @@ export const MICROPHONE = part('Microphone', {
 
 const POST = 7;
 /** Screws from below hold the front at these places. Hooks hold it at the back edge. */
-export const POSTS: readonly Item[] = [
-  [9, 130],
-  [9, 181.5],
-  [278, 66],
-  [278, 130],
-  [278, 181.5],
-].map(([x = 0, y = 0], at) => ({
-  ...part(`Screw ${String(at + 1)}`, {
-    x: x - POST / 2,
-    y: y - POST / 2,
-    z: 0,
-    width: POST,
-    height: POST,
-    depth: INSIDE,
-  }),
-  shape: 'round',
-}));
-/** Their middles on the back edge. */
-export const HOOKS: readonly number[] = [40, 110, 180, 245];
-export const HOOK = { width: 14, z: 5.5, height: 2 } as const;
-
-export const PARTS: readonly Item[] = [
-  part('Raspberry Pi 4', PI),
-  // A metal plate, with a block of metal up to the chip. Air passes it through the slots in the bottom.
-  part('Heat sink', { ...PI, z: PI.z + PI.depth, depth: INSIDE - PI.z - PI.depth }),
-  part('Audio board', { x: 40, y: 117, z: 16, width: 65, height: 56.5, depth: 17 }),
-  part('Room for the USB plug of the Pico', {
-    x: 213,
-    y: PI.y + PI.height,
-    z: PI.z,
-    width: 44,
-    height: 35,
-    depth: 17,
-  }),
-  // Four cells of the size 21700, next to each other.
-  part('Battery, 4 cells', { x: 55, y: 42, z: 11, width: 100, height: 72, depth: 22 }),
-  part('Board for charging', { x: 160, y: 42, z: 15, width: 40, height: 60, depth: 12 }),
-  part('Pico', { x: 113, y: 154, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
-  ...SPEAKERS,
-  MICROPHONE,
+const postsOf = ({ width }: DeckSize, inside: number): readonly Item[] =>
+  [
+    [9, 142],
+    [9, 181.5],
+    [206.5, 66],
+    [width - 9.1, 142],
+    [width - 9.1, 181.5],
+  ].map(([x = 0, y = 0], at) => ({
+    ...part(`Screw ${String(at + 1)}`, {
+      x: x - POST / 2,
+      y: y - POST / 2,
+      z: 0,
+      width: POST,
+      height: POST,
+      depth: inside,
+    }),
+    shape: 'round',
+  }));
+/** Rubber, so that air gets below the case. */
+export const FOOT = { across: 14, height: 5 } as const;
+type Place = readonly [x: number, y: number];
+const feetOf = ({ width, height }: DeckSize): readonly Place[] => [
+  [22, 11],
+  [width - 22, 11],
+  [22, height - 24],
+  [width - 22, height - 24],
 ];
+/** Their middles on the back edge. */
+const HOOKS: readonly number[] = [40, 110, 180, 245];
+export const HOOK = { width: 14, z: 5.5, height: 2 } as const;
 
 /** Rows of slots that let warm air out: in the back edge behind the Pi, and below it. */
 type Slots = Area & { readonly count: number; readonly step: number };
-export const EDGE_SLOTS: Slots = { x: 220, y: 0, width: 3, height: 16, count: 9, step: 6 };
-export const BOTTOM_SLOTS: Slots = { x: 220, y: 20, width: 3, height: 55, count: 9, step: 6 };
-export const slotsOf = ({ count, step, ...slot }: Slots): readonly Area[] =>
-  Array.from({ length: count }, (_, at) => ({ ...slot, x: slot.x + at * step }));
+const EDGE_SLOTS: Slots = { x: 228, y: 0, width: 3, height: 16, count: 9, step: 6 };
+const BOTTOM_SLOTS: Slots = { x: 230, y: 20, width: 3, height: 55, count: 9, step: 6 };
+const slotsOf = ({ count, step, ...slot }: Slots, right: number): readonly Area[] =>
+  Array.from({ length: count }, (_, at) => ({ ...slot, x: slot.x + right + at * step }));
 
 /** Small round holes in the front, above a speaker or a microphone. */
 export type Hole = { readonly x: number; readonly y: number; readonly across: number };
@@ -224,8 +205,8 @@ const grille = ({ x, y, width, height }: Area, step: number, across: number): re
     across,
   }));
 };
-export const SOUND_HOLES: readonly Hole[] = [
-  ...SPEAKERS.flatMap((speaker) => grille(speaker, 4, 2.2)),
+const soundHolesOf = (deck: DeckSize): readonly Hole[] => [
+  ...speakersOf(deck).flatMap((speaker) => grille(speaker, 4, 2.2)),
   {
     x: MICROPHONE.x + MICROPHONE.width / 2,
     y: MICROPHONE.y + MICROPHONE.height / 2,
@@ -233,10 +214,51 @@ export const SOUND_HOLES: readonly Hole[] = [
   },
 ];
 
-const inside: readonly Item[] = [...PARTS, ...PORTS.map(roomFor), ...NUTS, ...POSTS];
-export const PLAN = {
-  deck,
-  inside,
-  items: [...deck.front, ...inside],
-  thickness: thickness([...deck.front, ...inside]),
-} as const;
+/** What is joined to what inside, by a cable. */
+type Kind = 'sound' | 'data' | 'power';
+export type Wire = readonly [from: string, to: string, kind: Kind];
+
+/** What is different from deck to deck. */
+export type Design = {
+  /** Part of the names of its files. */
+  readonly id: string;
+  readonly title: string;
+  readonly deck: DeckSize;
+  /** From the front to the inside of the bottom. */
+  readonly inside: number;
+  readonly ports: readonly Port[];
+  readonly parts: readonly Item[];
+  readonly wires: readonly Wire[];
+  readonly modules: readonly Module[];
+  /** How much further to the right the Pi is, with the slots for its air. */
+  readonly piRight?: number;
+  /** Hooks of the back edge, besides the ones every deck has. */
+  readonly hooks?: readonly number[];
+};
+
+/** Everything that follows from a design. */
+export const planOf = (design: Design) => {
+  const { deck, ports, hooks = [], piRight = 0 } = design;
+  const parts = [...design.parts, ...speakersOf(deck), MICROPHONE];
+  const nuts = ports.flatMap((port) => nutsOf(deck, port));
+  const posts = postsOf(deck, design.inside);
+  const sockets = ports.map((port) => roomFor(deck, port));
+  const inside: readonly Item[] = [...parts, ...sockets, ...nuts, ...posts];
+  const items = [...deck.front, ...inside];
+  return {
+    ...design,
+    parts,
+    nuts,
+    posts,
+    sockets,
+    inside,
+    items,
+    feet: feetOf(deck),
+    hooks: [...HOOKS, ...hooks],
+    soundHoles: soundHolesOf(deck),
+    edgeSlots: slotsOf(EDGE_SLOTS, piRight),
+    bottomSlots: slotsOf(BOTTOM_SLOTS, piRight),
+    thickness: thickness(items),
+  };
+};
+export type Plan = ReturnType<typeof planOf>;

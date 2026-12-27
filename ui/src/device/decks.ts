@@ -175,23 +175,92 @@ const slider = (
  */
 const SLIDERS: readonly Item[] = [
   slider('Fade', 'across', LONG, [152, 131.5]),
-  slider('Group 1', 'up', SHORT, [221, 100]),
-  slider('Group 2', 'up', SHORT, [239, 100]),
-  slider('Volume', 'up', SHORT, [257, 100]),
+  slider('Group 1', 'up', SHORT, [218, 104]),
+  slider('Group 2', 'up', SHORT, [236, 104]),
+  slider('Volume', 'up', SHORT, [254, 104]),
 ];
+/** Pads and white keys that are easier to hit. The 8 inch deck has room for them. */
+const LARGER = {
+  pad: 14.5,
+  padPitch: 16,
+  white: { width: 14, height: 17 },
+  spread: 15.5 / 14,
+  gap: 1.5,
+} as const;
+/**
+ * The black keys fill their row, as the white ones do: two of them above the first three white keys of an octave,
+ * three above the other four.
+ */
+const BLACK_ROW = [
+  { from: 0, over: 3, among: 2, place: 0 },
+  { from: 0, over: 3, among: 2, place: 1 },
+  { from: 3, over: 4, among: 3, place: 0 },
+  { from: 3, over: 4, among: 3, place: 1 },
+  { from: 3, over: 4, among: 3, place: 2 },
+] as const;
+const withLargerKeys = (deck: Controls): Controls => {
+  const { pad, padPitch, white, spread, gap } = LARGER;
+  const middleOf = ({ x, width }: Item) => x + width / 2;
+  const [first] = deck.pads;
+  const [top, across] = [(first?.y ?? 0) - 1, deck.pads.slice(0, 4).map(middleOf)];
+  const padsAt = (Math.min(...across) + Math.max(...across)) / 2 - (3 * padPitch + pad) / 2;
+  const pads = deck.pads.map((item, at) => ({
+    ...item,
+    x: padsAt + (at % 4) * padPitch,
+    y: top + Math.floor(at / 4) * padPitch,
+    width: pad,
+    height: pad,
+  }));
+  const lowest = Math.max(...deck.keys.map(({ y }) => y));
+  const spreadOut = (item: Item) => deck.width / 2 + (middleOf(item) - deck.width / 2) * spread;
+  const whites = deck.keys.filter(({ y }) => y === lowest).map(spreadOut);
+  const pitch = (whites[1] ?? 0) - (whites[0] ?? 0);
+  const start = (whites[0] ?? 0) - pitch / 2;
+  const blackKey = (item: Item, at: number): Item => {
+    const { from, over, among, place } = BLACK_ROW[at % BLACK_ROW.length] ?? {
+      from: 0,
+      over: 1,
+      among: 1,
+      place: 0,
+    };
+    const octave = Math.floor(at / BLACK_ROW.length) * 7;
+    const share = (over * pitch) / among;
+    return {
+      ...item,
+      x: start + (octave + from) * pitch + place * share + gap / 2,
+      width: share - gap,
+    };
+  };
+  const blacks = deck.keys.filter(({ y }) => y !== lowest).map(blackKey);
+  const keys = deck.keys.map(
+    (item): Item =>
+      blacks.find(({ name }) => name === item.name) ?? {
+        ...item,
+        ...white,
+        x: spreadOut(item) - white.width / 2,
+      },
+  );
+  const { screen, buttons, arrows, knobs } = deck;
+  return {
+    ...deck,
+    pads,
+    keys,
+    front: [screen, ...buttons, ...arrows, ...pads, ...knobs, ...keys],
+  };
+};
 const withSliders = (deck: Controls, sliders: readonly Item[]): DeckSize => {
   const knobs = sliders.length ? deck.knobs.slice(0, -1) : deck.knobs;
   const front = deck.front.filter((item) => !deck.knobs.includes(item) || knobs.includes(item));
   return { ...deck, knobs, sliders, front: [...front, ...sliders] };
 };
 
-/** Only the planned one has room for sliders. */
+export const PLANNED_DECK = withSliders(withLargerKeys(deckWith(LARGE)), SLIDERS);
+/** Only the planned one has room for sliders and for larger pads and keys. */
 export const DECKS: readonly DeckSize[] = PANELS.map((panel) =>
-  withSliders(deckWith(panel), panel === LARGE ? SLIDERS : []),
+  panel === LARGE ? PLANNED_DECK : withSliders(deckWith(panel), []),
 );
 /** The size that is planned. The others are to compare. */
 export const PLANNED = LARGE.inches;
-export const PLANNED_DECK = withSliders(deckWith(LARGE), SLIDERS);
 /** Where it is in the list. */
 export const PLANNED_AT = PANELS.indexOf(LARGE);
 

@@ -5,29 +5,37 @@ import { measured } from '../ui/src/device/measured';
 import { CASE } from '../ui/src/device/measurements';
 import { caseModel } from '../ui/src/device/model';
 import { paper } from '../ui/src/device/paper';
-import * as plan from '../ui/src/device/plan';
+import { PLANS } from '../ui/src/device/designs';
+import * as device from '../ui/src/device/plan';
 
 const OUT = new URL('./out/', import.meta.url);
 
-const { deck, items, thickness } = plan.PLAN;
-const name = `deck-${String(deck.panel.inches)}`;
+const nameOf = ({ id, deck }: device.Plan) => `deck-${String(deck.panel.inches)}-${id}`;
 /** For case/picture.py, which makes pictures in Blender. */
-const forPictures = {
-  ...deck,
+const forPictures = (plan: device.Plan) => ({
+  ...plan.deck,
   wall: CASE.wall,
-  thickness,
-  inside: plan.PARTS,
-  ports: plan.PORTS,
-  portDepth: plan.PORT_DEPTH,
-  soundHoles: plan.SOUND_HOLES,
-  nuts: plan.NUTS,
-  modules: plan.MODULES,
-  edgeSlots: plan.slotsOf(plan.EDGE_SLOTS),
-};
+  thickness: plan.thickness,
+  inside: plan.parts,
+  sockets: plan.sockets,
+  posts: plan.posts,
+  feet: plan.feet,
+  foot: device.FOOT,
+  wires: plan.wires,
+  ports: plan.ports,
+  portDepth: device.PORT_DEPTH,
+  soundHoles: plan.soundHoles,
+  nuts: plan.nuts,
+  modules: plan.modules,
+  edgeSlots: plan.edgeSlots,
+});
+const filesOf = (plan: device.Plan) => ({
+  [`${nameOf(plan)}.scad`]: caseModel(plan),
+  [`${nameOf(plan)}.json`]: JSON.stringify(forPictures(plan), null, 2),
+  [`${nameOf(plan)}-measured.html`]: measured(plan),
+});
 const files = {
-  [`${name}.scad`]: caseModel(),
-  [`${name}.json`]: JSON.stringify(forPictures, null, 2),
-  [`${name}-measured.html`]: measured(),
+  ...Object.fromEntries(PLANS.flatMap((plan) => Object.entries(filesOf(plan)))),
   ...Object.fromEntries(
     DECKS.map((size) => [`real-size-${String(size.panel.inches)}.html`, paper(size)]),
   ),
@@ -35,9 +43,12 @@ const files = {
 
 await mkdir(OUT, { recursive: true });
 await Promise.all(Object.entries(files).map(([file, text]) => writeFile(new URL(file, OUT), text)));
-console.log({
-  case: [deck.width, deck.height, thickness].map((size) => size.toFixed(1)).join(' x '),
-  thickestBecauseOf: deepest(items).name,
-  stickingOut: stickingOut(items, deck),
-  collisions: collisions(items),
-});
+console.log(
+  PLANS.map(({ id, deck, items, thickness }) => ({
+    id,
+    case: [deck.width, deck.height, thickness].map((size) => size.toFixed(1)).join(' x '),
+    thickestBecauseOf: deepest(items).name,
+    stickingOut: stickingOut(items, deck),
+    collisions: collisions(items),
+  })),
+);
