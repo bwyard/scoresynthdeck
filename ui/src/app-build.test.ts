@@ -28,6 +28,17 @@ describe('the parts of a song', () => {
     expect(button(/^Part 2, place 2/)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('says again that it is saved, also on a page that was opened after the last time', async () => {
+    const { user } = await openBuild();
+    const said = () => screen.getAllByRole('status')[0];
+    await user.click(button(/^Save/));
+    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+    await user.click(button('Layers'));
+    expect(said()).toHaveTextContent('100 is as loud as it was made');
+    await user.click(button(/^Save/));
+    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+  });
+
   it('names, repeats, moves and takes out the chosen part', async () => {
     const { user } = await withTwoParts();
     await user.selectOptions(screen.getByLabelText('Name of this part'), 'Chorus');

@@ -86,6 +86,8 @@ export type Side =
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
 const AFTER_SHAPE: Partial<Record<Turning, Turning>> = { shape: 'move', move: 'sound' };
+/** What was said last. Every time it is a new one, also with the same words. */
+export type News = { readonly text: string };
 const BEGIN = 'Play something!';
 const SHAPING_SAYS: Partial<Record<Turning, string>> = {
   shape: 'Press again: let it move',
@@ -106,7 +108,7 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The last note that was heard of a part. That is what goes on a step of the beat. */
   let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
-  let message = $state(BEGIN);
+  let news = $state.raw<News>({ text: BEGIN });
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
@@ -157,7 +159,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const called = $derived(calledFor(selected));
 
   const say = (next: string) => {
-    message = next;
+    news = { text: next };
   };
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
@@ -635,8 +637,11 @@ export const createSession = (deck: Deck, store: Store) => {
     get side() {
       return side;
     },
+    get news() {
+      return news;
+    },
     get message() {
-      return message;
+      return news.text;
     },
     get keyboards() {
       return keyboards;

@@ -27,7 +27,7 @@
 
 <div>
   <Where
-    message={session.message}
+    news={session.news}
     path={['Build', whereText(tape.song)]}
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >

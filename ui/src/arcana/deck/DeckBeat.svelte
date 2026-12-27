@@ -26,7 +26,7 @@
 
 <div>
   <Where
-    message={session.message}
+    news={session.news}
     path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
     next="Hit a pad to go to its beat"
   />
