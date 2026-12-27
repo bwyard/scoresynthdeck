@@ -24,13 +24,38 @@ What goes in and out of the deck, what each port is for, and what other instrume
 
 | Port | What it does | Why not |
 |---|---|---|
-| XLR through | Sends the same sound on to the next speaker | Speakers for a stage have it themselves |
+| XLR through | Sends the sound of a microphone or a speaker cable on, unchanged | See [XLR through](#xlr-through) |
 | MIDI through | Sends on what comes in | MIDI out can do that in the program. Not written yet |
 | MIDI with the large round plug | The same as MIDI with the small plug | A short adapter does it |
-| RCA | DJ mixers and hi-fi | A cable from 6.35 mm does it |
+| RCA | DJ mixers and hi-fi | Two cables from XLR to RCA do it. Not from Amp: that has left and right together |
 | Clock or sync, 3.5 mm | Keeps small synths in time | MIDI carries it. For synths that only have sync, a module |
 | Digital sound (S/PDIF, ADAT) | Sound to a studio without loss | Rare on instruments of this kind |
 | Network, HDMI | | No use for it yet |
+
+## XLR through
+It has two uses, and neither needs a socket on the deck:
+
+- **To the next speaker.** Speakers for a stage can have it themselves: the [QSC K.2](https://manualmachine.com/qsc/k82/7198695-user-manual)
+  has two XLR outputs for this
+- **A singer's microphone to the deck and to the mixer at once.** A small
+  [splitter box](https://www.soundonsound.com/sound-advice/q-should-use-active-or-passive-mic-splitter) does it for any
+  microphone. In the deck it would be a third XLR socket, and 48 V could reach it from two sides
+
+The Zynthian has "through" for MIDI, not for XLR. Its sound sockets are 6.35 mm.
+
+## Is XLR old?
+Old, and still what stages use. Large shows send many channels over a network cable (Dante, AES67), but microphones and
+small systems stay on XLR. A network socket would not fit most speakers or DJ gear, so XLR is the one to have.
+
+| To | Cable |
+|---|---|
+| Stage speakers, a mixer | XLR to XLR |
+| Studio speakers with 6.35 mm | XLR to 6.35 mm, balanced |
+| A DJ system such as the [XDJ-RX3](https://www.pioneerdj.com/en/product/all-in-one-system/xdj-rx3/black/specs/) | XLR to RCA, two of them, into LINE or AUX. Its XLR inputs are for microphones: too sensitive for the deck |
+| From that DJ system into the deck | Its BOOTH output (6.35 mm), or RCA, into Line in with a cable that joins left and right in one plug |
+
+The XLR outputs have to keep working when an RCA cable connects one of their two signal wires to ground. That is a demand
+on the audio board.
 
 ## What others have
 Read on the makers' pages on 2026-12-26. "?" is not stated there.

@@ -84,7 +84,7 @@ WIRE_LIFT = 4
 
 BLACK_KEYS = {1, 3, 6, 8, 10}
 
-# To show how large the deck is: a ruler of 12 inch, short ones that stand up, and a bank card (ISO 7810).
+# To show how large the deck is: rulers along its width, its depth and its height, and a bank card (ISO 7810).
 INCH = 25.4
 RULER = {"wide": 28, "thick": 1.2, "away": 14}
 CARD = (85.6, 54)
@@ -329,28 +329,56 @@ def standing(name, place, parent_turn=0):
     return ruler
 
 
+def lying(name, inches, place, turn=0):
+    """A ruler on the table."""
+    made = group(name, 0)
+    made.location, made.rotation_euler.z = place, math.radians(turn)
+    make_ruler(f"{name}.Body", inches, made)
+    return made
+
+
+def written(name, words, place, turn=0):
+    """The real size, on the table next to its ruler. It begins at this place."""
+    made = group(name, 0)
+    made.location, made.rotation_euler.z = place, math.radians(turn)
+    make_words(words, {"x": 0, "y": 0, "width": 0, "height": 0}, 0.1, made, 8, "dark mark")
+    return made
+
+
+def in_both(size):
+    return f"{size / INCH:.1f} in  /  {size:.0f} mm"
+
+
 def make_sizes(deck):
     """What lies beside the deck, and in which pictures."""
-    table = -deck["thickness"] - deck["foot"]["height"]
-    side, front = deck["width"] / 2, deck["height"] / 2
-    flat = group("Size.Ruler", -side)
-    flat.location.y, flat.location.z = -front - RULER["away"], table
-    make_ruler("Ruler", 12, flat)
+    high = deck["thickness"] + deck["foot"]["height"]
+    side, front, table = deck["width"] / 2, deck["height"] / 2, -high
+    away, broad = RULER["away"], RULER["wide"]
+    long = 12 if deck["width"] <= 12 * INCH else 14
+    beyond = max((module["width"] for module in deck["modules"] if module["edge"] == "right"), default=16)
+    wide, deep, tall = in_both(deck["width"]), in_both(deck["height"]), f"{in_both(high)} with feet"
+    low, right = -front - away - broad, side + beyond
     card = group("Size.Card", side - CARD[0])
-    card.location.y, card.location.z = -front - RULER["away"] - RULER["wide"] - 8, table
+    card.location.y, card.location.z = low - 8, table
     shape = outline(0, 0, *CARD, 3.2)
     raised("Card", shape, shape, 0, 0.8, material("card", 0.4), card, 0.1)
     make_words("Bank card", {"x": 0, "y": 0, "width": CARD[0], "height": CARD[1]}, 0.8, card, 7)
-    behind = group("Size.Ruler behind", side)
-    behind.location.y, behind.location.z = front + RULER["away"], table
-    behind.rotation_euler.z = math.pi
-    make_ruler("Ruler behind", 12, behind)
     return {
-        flat: ("front", "above", "modules", "inside"),
+        lying("Size.Width", long, (-side, -front - away, table)): ("front", "above", "modules", "inside"),
+        written("Size.Width words", wide, (-side + 60, low - 10, table)): ("front", "above", "modules", "inside"),
+        lying("Size.Depth", 8, (-side - away, front, table), -90): ("front", "above", "inside"),
+        written("Size.Depth words", deep, (-side - away - broad - 9, 0, table), 90): ("front", "above", "inside"),
+        lying("Size.Depth right", 8, (right + away, -front, table), 90): ("modules",),
+        written("Size.Depth right words", deep, (right + away + broad + 9, 0, table), 90): ("modules",),
+        standing("Size.Height", (side + 6, -front, table)): ("above", "modules"),
+        written("Size.Height words", tall, (side + 58, -front - 8, table)): ("above", "modules"),
         card: ("above", "modules"),
-        standing("Size.High", (side + 6, -front, table)): ("above", "modules"),
-        behind: ("behind",),
-        standing("Size.High behind", (-side - 6, front, table), 180): ("behind",),
+        lying("Size.Width behind", long, (side, front + away, table), 180): ("behind",),
+        written("Size.Width behind words", wide, (side - 60, front + away + broad + 10, table), 180): ("behind",),
+        lying("Size.Depth behind", 8, (side + away, -front, table), 90): ("behind",),
+        written("Size.Depth behind words", deep, (side + away + broad + 9, 0, table), -90): ("behind",),
+        standing("Size.Height behind", (-side - 6, front, table), 180): ("behind",),
+        written("Size.Height behind words", tall, (-side - 58, front + 8, table), 180): ("behind",),
     }
 
 
@@ -723,15 +751,15 @@ def main():
     beside = make_sizes(deck)
     wide = deck["width"]
     cameras = {
-        "front": make_camera("Camera.Front", (0, -0.001, 1), (0, -14, 0), wide * 1.3, True),
-        "above": make_camera("Camera.Above", (-0.3, -1, 1.2), (0, -30, -20), wide * 1.62),
-        "behind": make_camera("Camera.Behind", (0.45, 1, 0.5), (0, 24, -14), wide * 1.5),
-        "modules": make_camera("Camera.Modules", (-0.25, -1, 0.95), (-12, -10, 10), wide * 2.15),
+        "front": make_camera("Camera.Front", (0, -0.001, 1), (-8, -20, 0), wide * 1.5, True),
+        "above": make_camera("Camera.Above", (-0.3, -1, 1.2), (6, -28, -20), wide * 1.95),
+        "behind": make_camera("Camera.Behind", (0.45, 1, 0.5), (6, 24, -14), wide * 1.9),
+        "modules": make_camera("Camera.Modules", (-0.25, -1, 0.95), (20, -12, 10), wide * 2.4),
         "open": make_camera("Camera.Open", (-0.3, -1, 1.1), (0, 85, 10), wide * 2.15),
     }
     bpy.context.scene.camera = cameras["above"]
     bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{sizes.stem}.blend"))
-    cameras["inside"] = make_camera("Camera.Inside", (0, -0.001, 1), (0, -14, 0), wide * 1.3, True)
+    cameras["inside"] = make_camera("Camera.Inside", (0, -0.001, 1), (-8, -20, 0), wide * 1.5, True)
     for name, camera in cameras.items():
         for things, pictures in beside.items():
             for part in things.children:
