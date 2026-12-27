@@ -79,6 +79,8 @@ fn main() -> tauri::Result<()> {
             commands::keep_loop,
             commands::kept_loops,
             commands::put_loop,
+            commands::hear_loop,
+            commands::throw_loop,
             commands::songs,
             commands::open,
             commands::begin

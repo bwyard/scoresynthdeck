@@ -138,7 +138,10 @@ impl App {
 
     fn sound_from(&self, speaker: Option<String>) -> Result<(), String> {
         let (tell, told) = channel();
-        let song = locked(&self.keeper).lend();
+        let song = {
+            let mut keeper = locked(&self.keeper);
+            keeper.end_trying().unwrap_or_else(|| keeper.lend())
+        };
         let wanted = Wanted {
             speaker,
             song,
@@ -502,6 +505,9 @@ impl App {
         let mut keeper = locked(&self.keeper);
         let song = keeper.update(step);
         let is_new = song.is_some();
+        if is_new && keeper.end_trying().is_some() {
+            self.wires.order(Order::Stop);
+        }
         song.into_iter()
             .map(order)
             .for_each(|order| self.wires.order(order));
@@ -514,8 +520,48 @@ impl App {
         order: fn(Arc<Song>) -> Order,
         step: impl FnOnce(Recorder) -> Recorder,
     ) -> ShownSong {
+        self.end_trying();
         self.change(order, step);
         self.shown_song()
+    }
+
+    /// Whoever wants to try something asks for this first, and then takes as long as it needs.
+    pub fn ticket(&self) -> u64 {
+        locked(&self.keeper).ticket()
+    }
+
+    /// Plays something else round and round, and leaves the song as it is. Says whether it plays, because
+    /// something else may have been done since the ticket.
+    pub fn try_out(&self, ticket: u64, other: Song) -> bool {
+        let mut keeper = locked(&self.keeper);
+        let Some(other) = keeper.try_out(ticket, other) else {
+            return false;
+        };
+        self.wires.order(Order::Song(other));
+        self.wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
+        true
+    }
+
+    /// Goes back to the song when something else was tried. It stands still then.
+    pub fn end_trying(&self) {
+        let mut keeper = locked(&self.keeper);
+        if let Some(song) = keeper.end_trying() {
+            self.wires.order(Order::Stop);
+            self.wires.order(Order::Song(song));
+        }
+    }
+
+    /// Begins or ends the song, and not what was only tried.
+    pub fn conduct(&self, order: Order) {
+        self.end_trying();
+        self.wires.order(order);
+    }
+
+    pub fn is_listening(&self) -> bool {
+        locked(&self.listening).is_some()
     }
 
     /// Changes the song. One note that was added or changed is heard once.
@@ -554,6 +600,7 @@ impl App {
         if self.problem().is_some() {
             return Err("the deck has no sound to sing along with".into());
         }
+        self.end_trying();
         *locked(&self.trying) = None;
         let microphone = self.microphone()?;
         self.listen_to(microphone);

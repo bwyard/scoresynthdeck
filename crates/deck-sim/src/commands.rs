@@ -175,19 +175,19 @@ pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
 
 #[tauri::command]
 pub fn run(app: State<App>, count_in: bool, whole: bool) {
-    app.wires.order(Order::Run { count_in, whole });
+    app.conduct(Order::Run { count_in, whole });
 }
 
 /// Plays from a moment of the open part, or of a place in the whole song, in ticks.
 #[tauri::command]
 pub fn run_from(app: State<App>, from: i64, place: Option<usize>) {
-    app.wires.order(Order::RunFrom { from, place });
+    app.conduct(Order::RunFrom { from, place });
 }
 
 /// Plays the end of a place in the whole song and the begin of the next one, round and round.
 #[tauri::command]
 pub fn run_around(app: State<App>, place: usize) {
-    app.wires.order(Order::Around { place });
+    app.conduct(Order::Around { place });
 }
 
 /// Lets only one layer or beat of the open part be heard, or everything again.
@@ -198,7 +198,7 @@ pub fn play_only(app: State<App>, track: Option<Track>) {
 
 #[tauri::command]
 pub fn stop(app: State<App>) {
-    app.wires.order(Order::Stop);
+    app.conduct(Order::Stop);
 }
 
 #[tauri::command]
@@ -260,6 +260,21 @@ pub fn kept_loops() -> Vec<KeptLoop> {
 pub async fn put_loop(app: State<'_, App>, name: String) -> Answer<ShownSong> {
     let folder = files::folder().map_err(in_words)?;
     app.put_loop_in(&folder, &name).map_err(in_words)
+}
+
+/// Plays a kept loop round and round, without putting it in the song. Says whether it plays: it does not when
+/// something else was done meanwhile.
+#[tauri::command]
+pub async fn hear_loop(app: State<'_, App>, name: String) -> Answer<bool> {
+    let folder = files::folder().map_err(in_words)?;
+    app.hear_loop_in(&folder, &name).map_err(in_words)
+}
+
+/// Throws a kept loop away. Songs that have it keep it.
+#[tauri::command]
+pub async fn throw_loop(app: State<'_, App>, name: String) -> Answer<()> {
+    let folder = files::folder().map_err(in_words)?;
+    app.throw_loop_in(&folder, &name).map_err(in_words)
 }
 
 #[tauri::command]
