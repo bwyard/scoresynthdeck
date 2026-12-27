@@ -8,7 +8,7 @@ import {
   isInTune,
   SAVED,
   showsEmptyBeat,
-  SOUNDS,
+  NAMES,
   STATUS,
   STEPS_ON,
   textThatDoesNotFit,
@@ -58,7 +58,7 @@ describe('the window on a computer', () => {
     await hearNothing(app);
     await app.press('Sounds');
     await app.pressOnScreen('Drums');
-    const sound = (await app.texts(SOUNDS))[1] ?? '';
+    const sound = (await app.texts(NAMES))[1] ?? '';
     await hear(app, () => app.pressOnScreen(sound));
     await app.press('Sounds');
     await expect.poll(() => app.text('.screen strong')).toBe(sound);

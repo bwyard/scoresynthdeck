@@ -40,6 +40,7 @@ mod sound_file;
 mod sound_thread;
 mod sounds;
 mod trim;
+mod used;
 mod wav;
 
 use app::{App, is_device};

@@ -58,7 +58,8 @@ const TIPS: readonly Guide[] = [
       'You can stay in the beat. The arrows beside the name of a sound go to the sound before and after it, and you hear each one.',
       'Try a sound low and high on the keys. Many are quite different there.',
       'Find a sound, in Sounds, looks for a word, like soft or bell.',
-      'Make a sound a favourite when you like it. Then it is easy to find again.',
+      'Make a sound a favorite when you like it. Then it is easy to find again. Recent has the last twelve you chose.',
+      'Look around as long as you want. Back to, at the top of Sounds, brings back the sound you came with, just as it was.',
       'Turn one knob all the way to both ends, to hear what it does.',
     ],
   },
@@ -142,6 +143,16 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Choose which sounds show',
+    steps: [
+      'Press [Settings], then Which sounds show. Every line is one kind of synth. Touch it to turn it on or off.',
+      'Off only hides those sounds in Sounds, so that there is less to look through. Songs, pads and Favorites keep them and play them.',
+      'Find a sound finds them too. There they say switched off, and you can use them.',
+      'A group says how many of its sounds are switched off. The button beside it brings you here.',
+      'While the deck is locked, in Playing live, this stays as it is.',
+    ],
+  },
+  {
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
@@ -203,7 +214,7 @@ const KEEP_A_SOUND: Guide = {
     'Hit the pad that has the sound, or a piano key. Then press [Sounds], the group My sounds, and Keep this sound.',
     'Give it a name. All four knobs, Shape, Move and how loud it is are kept. A pad keeps its note too.',
     'It is there in every song. Hit any pad or a piano key, open My sounds and touch the sound. [Undo] brings the old one back.',
-    'Find a sound finds it too, and ☆ Favourite works as for every other sound.',
+    'Find a sound finds it too, and ☆ Favorite works as for every other sound.',
     'Each song has its own copy. When you change, rename or throw away a kept sound, your songs stay as they are.',
     'After you turned a knob, Keep this sound makes a new one. The old one stays, and the same name twice gets a number.',
     'Throw away asks first. A sound that can not be used says why.',
@@ -238,9 +249,11 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
+      'A group begins with a few sounds that are far apart. Under More are the others in families, such as Pianos. Press one to open it.',
+      'Back to, at the top, brings back the sound you came with, with everything you had changed about it. It is there until you leave Sounds.',
       'Group and Sound, the first two sliders under the screen, do the same.',
       'Looking for one? Press Find a sound, above the groups. Tap a few letters, or type them.',
-      'Press ☆ Favourite to keep the sound you hear. The group Favourites has all of them.',
+      'Press ☆ Favorite to keep the sound you hear. The group Favorites has all of them. Recent has the last ones you chose.',
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
@@ -566,6 +579,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
+      'A group begins with a few sounds that are far apart. Under More are the others in families, such as Pianos. Touch one to open it. Knob 2 goes on into them by itself.',
+      'Back to, at the top, brings back the sound you came with, with everything you had changed about it. It is there until you leave Sounds.',
       'Press [Sounds] again. Now the knobs change the sound.',
     ],
   },
@@ -607,7 +622,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Find it again',
     steps: [
-      'Press [Sounds], then ☆ Favourite, to keep the sound you hear. The group Favourites has all of them.',
+      'Press [Sounds], then ☆ Favorite, to keep the sound you hear. The group Favorites has all of them. Recent has the last ones you chose.',
       'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
     ],
   },

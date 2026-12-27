@@ -1,7 +1,8 @@
 //! Measures the ready-made sounds with settings from `BeepBox` against what those settings mean.
 #![allow(clippy::unwrap_used, clippy::cast_precision_loss)]
 
-use deck_core::{BLOCK, Event, GROUPS, KEYS, Preset, Shape, Synth, first_parts};
+use deck_core::{BLOCK, Event, GROUPS, Group, KEYS, Preset, Shape, Synth, first_parts};
+use std::collections::BTreeSet;
 use std::f32::consts::TAU;
 
 const RATE: u32 = 48_000;
@@ -45,7 +46,7 @@ const SOUNDS: [Meant; 7] = [
 ];
 
 fn made(name: &str) -> &'static Preset {
-    let mut all = GROUPS.iter().flat_map(|group| group.presets);
+    let mut all = GROUPS.iter().flat_map(Group::presets);
     all.find(|preset| preset.name == name).unwrap()
 }
 
@@ -102,10 +103,12 @@ fn loudest(sound: &[f32]) -> f32 {
 fn every_sound_from_there_is_measured() {
     let from_there = GROUPS
         .iter()
-        .flat_map(|group| group.presets)
+        .flat_map(Group::presets)
         .filter(|preset| preset.shape != Shape::PLAIN && preset.sound < 49)
         .map(|preset| preset.name);
-    assert!(from_there.eq(SOUNDS.iter().map(|meant| meant.name)));
+    // They can move to another group.
+    let measured: BTreeSet<_> = SOUNDS.iter().map(|meant| meant.name).collect();
+    assert_eq!(from_there.collect::<BTreeSet<_>>(), measured);
 }
 
 #[test]

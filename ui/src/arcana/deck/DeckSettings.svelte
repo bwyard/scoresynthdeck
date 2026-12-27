@@ -8,7 +8,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, concert, stage, tape } = $derived(session);
+  const { gear, looks, midi, concert, showing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
@@ -23,6 +23,7 @@
     midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
     live: stage.text || 'Save nothing, lock, and Panic',
     show: concert.text,
+    shows: showing.text,
     tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
   });
 </script>

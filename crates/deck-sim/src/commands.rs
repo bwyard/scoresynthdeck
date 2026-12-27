@@ -10,9 +10,10 @@ use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
-use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds};
+use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds, switches};
 use crate::shows::List;
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use std::collections::BTreeSet;
 use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
@@ -21,6 +22,7 @@ type Answer<T> = Result<T, String>;
 pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
     builder.manage(app).invoke_handler(tauri::generate_handler![
         everything,
+        synths_used,
         keyboards,
         midi,
         learn,
@@ -108,6 +110,13 @@ fn in_words(problem: impl ToString) -> String {
     problem.to_string()
 }
 
+/// The numbers of the synths that somebody already uses. A new version may hide only the others.
+#[tauri::command]
+pub async fn synths_used(app: State<'_, App>) -> Answer<BTreeSet<u8>> {
+    let folder = app.folder()?;
+    app.synths_used_in(folder.into()).map_err(in_words)
+}
+
 #[tauri::command]
 pub fn everything(app: State<App>) -> Everything {
     let stage = app.stage();
@@ -115,6 +124,7 @@ pub fn everything(app: State<App>) -> Everything {
         sounds: sounds(),
         sampler: sampler(),
         groups: groups(),
+        switches: switches(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),

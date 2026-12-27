@@ -13,6 +13,7 @@ import { createFaders } from './faders';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
+  entryAt,
   further,
   isExactly,
   isSame,
@@ -23,6 +24,7 @@ import {
   presetAt,
   samplePlace,
   type Shelf,
+  shelfOf,
 } from './ready';
 import type { Group } from './types/Group';
 import { type Command, isCommand } from './commands';
@@ -49,7 +51,10 @@ import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
+import { createRecent } from './recent.svelte';
+import { createReturning } from './returning.svelte';
 import { createRuler } from './ruler.svelte';
+import { createShowing } from './showing.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
 import { createTrying } from './trying.svelte';
@@ -64,6 +69,7 @@ import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Part } from './types/Part';
 import type { Sound } from './types/Sound';
+import type { Switch } from './types/Switch';
 
 const MIDDLE_C = 60;
 const POINTS = 512;
@@ -103,6 +109,7 @@ export type Side =
   | 'live'
   | 'show'
   | 'tapping'
+  | 'shows'
   | 'files'
   | 'record'
   | 'sample'
@@ -130,6 +137,8 @@ export const createSession = (deck: Deck, store: Store) => {
   /** What the knobs do while a sample plays. */
   let sampler = $state.raw<Sound | null>(null);
   let groups = $state.raw<readonly Group[]>([]);
+  /** What can be turned off, so that a part of the sounds does not show. */
+  let switches = $state.raw<readonly Switch[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
   /** Which front page it needs. Nobody knows until the deck has answered. */
   let front = $state<Front | undefined>();
@@ -195,6 +204,13 @@ export const createSession = (deck: Deck, store: Store) => {
   });
 
   const favourites = createFavourites(store);
+  const recent = createRecent(store);
+  const showing = createShowing({
+    store,
+    switches: () => switches,
+    isLocked: () => stage.isLocked,
+    say,
+  });
   const ruler = createRuler(store);
   const desk = createDesk(store);
   const trying = createTrying(store);
@@ -211,8 +227,15 @@ export const createSession = (deck: Deck, store: Store) => {
       picked = { ...picked, [selected]: { list: 'mine', at: id } };
     },
   });
-  const stock: Shelf = $derived({ groups, sounds, samples: sampling.own, mine: mine.list });
-  const shelf: Shelf = $derived({ ...stock, favourites: favourites.placesOn(stock) });
+  const stock: Shelf = $derived(
+    shelfOf({ groups, sounds, switches, samples: sampling.own, mine: mine.list }),
+  );
+  const shelf: Shelf = $derived({
+    ...stock,
+    favourites: favourites.placesOn(stock),
+    recent: recent.placesOn(stock),
+    off: showing.off,
+  });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
   /** What each part played before it got a kept sound, because Undo brings that back. */
@@ -260,9 +283,35 @@ export const createSession = (deck: Deck, store: Store) => {
     const isMoving = part && !isStill(part.movement);
     return [isOff, isShaped, isMoving].some(Boolean);
   };
+  /** The switches of everything somebody has, which a new version may not turn off. */
+  const switchesUsed = async () => {
+    const synths = await deck.synthsUsed();
+    const liked = (shelf.favourites ?? []).map((one) => entryAt(shelf, one)?.switchId);
+    return [...synths.map((synth) => sounds[synth]?.switchId), ...liked].filter(
+      (id) => typeof id === 'string',
+    );
+  };
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
 
+  /** The way back to what each part had when somebody began to look for another sound. */
+  const returning = createReturning({
+    deck,
+    song: () => tape.song,
+    selected: () => selected,
+    parts: () => parts,
+    isLooking: () => side === 'sounds',
+    now: (at) => ({ name: nameFor(at), place: picked[at], before: wasBefore[at] }),
+    say,
+    wear,
+    onback: (at, { part: old, place: from, before }) => {
+      parts = parts.with(at, old);
+      picked = from ? { ...picked, [at]: from } : without(picked, at);
+      wasBefore = { ...wasBefore, [at]: before };
+      recent.took(at);
+      tryOut();
+    },
+  });
   const viewing = createViewing(deck);
   const chopping = createChopping({
     deck,
@@ -342,6 +391,7 @@ export const createSession = (deck: Deck, store: Store) => {
     const at = selected;
     if (!(await sampling.use(id))) return;
     picked = without(picked, at);
+    recent.chose(shelf, at, { list: 'sample', at: id });
     tryOut();
   };
   const chooseMine = async (next: Place) => {
@@ -357,12 +407,14 @@ export const createSession = (deck: Deck, store: Store) => {
     const isOther = before && kept?.part && !isSameSound(before.part, kept.part);
     wasBefore = { ...wasBefore, [at]: isOther ? before : undefined };
     picked = { ...picked, [at]: next };
+    recent.chose(shelf, at, next);
     tryOut();
   };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
   const choose = (next: Place) => {
     fingers.letGo('preview');
     mine.forget();
+    returning.remember();
     if (next.list === 'sample') {
       void chooseSample(next.at);
       return;
@@ -373,6 +425,7 @@ export const createSession = (deck: Deck, store: Store) => {
     }
     const preset = presetAt(shelf, next);
     picked = { ...picked, [selected]: next };
+    recent.chose(shelf, selected, next);
     // The deck says the same a moment later. Until then the screen would call it changed.
     if (part && preset)
       parts = parts.with(selected, {
@@ -529,6 +582,8 @@ export const createSession = (deck: Deck, store: Store) => {
     if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
     mine.forget();
+    returning.forget();
+    recent.renew();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -569,7 +624,9 @@ export const createSession = (deck: Deck, store: Store) => {
     picked = { ...picked, ...Object.fromEntries(kept) };
   };
   const take = (all: Everything) => {
-    ({ sounds, sampler, groups, parts } = all);
+    ({ sounds, sampler, groups, switches, parts } = all);
+    returning.forget();
+    recent.renew();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
@@ -757,6 +814,10 @@ export const createSession = (deck: Deck, store: Store) => {
     sampling,
     /** Sounds that somebody changed and kept. */
     mine,
+    /** Which synths show their sounds. */
+    showing,
+    /** The sound a part had before somebody looked for another one. */
+    returning,
     /** A recording for a pad. */
     capture,
     /** The lines that cut a sample into pieces. */
@@ -957,6 +1018,7 @@ export const createSession = (deck: Deck, store: Store) => {
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);
+        void showing.settle(switchesUsed);
       });
       const look = async () => {
         keyboards = await deck.keyboards();

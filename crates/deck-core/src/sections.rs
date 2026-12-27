@@ -116,7 +116,7 @@ pub enum Arrange {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Round<'a> {
     bars: u8,
-    steps: &'a [[Option<u8>; STEPS]],
+    pub(crate) steps: &'a [[Option<u8>; STEPS]],
     layers: &'a [Layer],
     beat: Level,
     /// The only thing that is heard, if not everything is.

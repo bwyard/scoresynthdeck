@@ -6,12 +6,12 @@ import App from './App.svelte';
 import type { Store } from './buttons.svelte';
 import { find } from './find';
 import { DECK_GUIDES, GUIDES } from './help';
-import { allEntries, further, type Place } from './ready';
+import { allEntries, further, type Place, shelfOf } from './ready';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
 import { createStore } from './test/app';
-import { createFakeDeck } from './test/fake-deck';
+import { createFakeDeck, starter } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
 const favourites = (...kept: readonly (readonly [string, string])[]) =>
@@ -35,17 +35,17 @@ const names = () =>
     .filter((button) => button.closest('[data-scrolls]') && !button.closest('nav'))
     .map((button) => button.getAttribute('aria-label') ?? button.textContent.trim());
 
-const MARK = 'Favourite';
+const MARK = 'Favorite';
 const isMarked = () => shown().getByRole('button', { name: MARK }).getAttribute('aria-pressed');
 
-const preset = (name: string) => ({ name, sound: 0, knobs: [], shape: PLAIN });
-const shelf = {
+const preset = (name: string) => starter(name, 0, 0.5, '');
+const shelf = shelfOf({
   groups: [
     { name: 'Bells and bars', presets: ['Marimba', 'Big bell', 'Bells'].map(preset) },
     { name: 'Bass', presets: ['Deep bass', 'Rubber bass'].map(preset) },
   ],
-  sounds: [{ name: 'Bells', about: '', dials: [] }],
-};
+  sounds: [{ name: 'Bells', about: '', dials: [], switchId: null }],
+});
 
 describe('finding', () => {
   const found = (text: string) =>
@@ -102,15 +102,16 @@ describe('favourites', () => {
     const groups = within(shown().getByRole('navigation', { name: 'Groups of sounds' }));
     expect(groups.getAllByRole('button').map((it) => it.textContent.trim())).toEqual([
       'Find a sound',
-      'Favourites',
+      'Favorites',
+      'Recent',
       'My samples',
       'My sounds',
       'Keys',
       'Drums',
       'Make your own',
     ]);
-    await tap('Favourites');
-    expect(shown().getByText(/^No favourites yet\. .*press ☆ Favourite\.$/)).toBeVisible();
+    await tap('Favorites');
+    expect(shown().getByText(/^No favorites yet\. .*press ☆ Favorite\.$/)).toBeVisible();
   });
 
   it('are added and taken away, and remembered by name', async () => {
@@ -120,8 +121,8 @@ describe('favourites', () => {
     await tap(MARK);
     expect(kept(store)).toEqual([{ list: 'ready', name: 'Church organ' }]);
     expect(isMarked()).toBe('true');
-    expect(shown().getByRole('button', { name: MARK })).toHaveTextContent('★ Favourite');
-    await tap('Favourites');
+    expect(shown().getByRole('button', { name: MARK })).toHaveTextContent('★ Favorite');
+    await tap('Favorites');
     expect(names()).toEqual(['Church organ, Keys']);
     await tap(MARK);
     expect(names()).toEqual([]);
@@ -129,11 +130,11 @@ describe('favourites', () => {
   });
 
   it('can be a synth, also one with the name of a ready-made sound', async () => {
-    const rain = { name: 'Rain', sound: 2, knobs: [0.1], shape: PLAIN };
+    const rain = starter('Rain', 2, 0.1, 'Weather');
     const groups = [{ name: 'Effects', presets: [rain] }];
     const store = favourites(['ready', 'Rain'], ['own', 'Rain']);
     const { tap, deck } = await open(store, { device: true, groups });
-    await tap('Favourites');
+    await tap('Favorites');
     expect(names()).toEqual(['Rain, Effects', 'Rain, Make your own']);
     await tap('Rain, Make your own');
     expect(deck.play).toHaveBeenCalledWith({ kind: 'sound', part: 0, sound: 2 });
@@ -144,18 +145,18 @@ describe('favourites', () => {
   it('are what the next sound goes through after one was picked there', async () => {
     const store = favourites(['ready', 'Big kick'], ['own', 'Organ']);
     const { tap, user } = await open(store, {});
-    await tap('Favourites');
+    await tap('Favorites');
     await tap('Big kick, Drums');
-    expect(where()).toBe('Piano › Favourites › Big kick');
+    expect(where()).toBe('Piano › Favorites › Big kick');
     await user.click(screen.getByRole('button', { name: 'Next sound' }));
-    expect(where()).toBe('Piano › Favourites › Organ');
+    expect(where()).toBe('Piano › Favorites › Organ');
     await user.click(screen.getByRole('button', { name: 'Next sound' }));
-    expect(where()).toBe('Piano › Favourites › Big kick');
+    expect(where()).toBe('Piano › Favorites › Big kick');
   });
 
   it('stay on the screen when the last one that was picked is taken away', async () => {
     const { tap } = await open(favourites(['ready', 'Big kick'], ['ready', 'Church organ']));
-    await tap('Favourites');
+    await tap('Favorites');
     await tap('Church organ, Keys');
     await tap(MARK);
     expect(names()).toEqual(['Big kick, Drums']);
@@ -184,14 +185,14 @@ describe('favourites', () => {
     '[null,3,"Organ",{"list":"ready"},{"list":"x","name":"Organ"}]',
   ])('are empty when what was kept is damaged: %s', async (text) => {
     const { tap } = await open(createStore({ favourites: text }));
-    await tap('Favourites');
+    await tap('Favorites');
     expect(names()).toEqual([]);
   });
 
   it('forget a sound that is gone, and one that was kept twice', async () => {
     const store = favourites(['ready', 'Gone'], ['own', 'Organ'], ['own', 'Organ']);
     const { tap } = await open(store);
-    await tap('Favourites');
+    await tap('Favorites');
     expect(names()).toEqual(['Organ, Make your own']);
     await tap('Keys');
     await tap('Grand piano');
@@ -239,10 +240,10 @@ describe('the knobs while sounds are shown', () => {
   it('stop at the ends', async () => {
     const { deck, turn } = await setUp();
     await turn(0, -9);
-    expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
+    expect(isOpen('Favorites')).toHaveAttribute('aria-current', 'true');
     await turn(1, 1);
     expect(deck.play).not.toHaveBeenCalled();
-    await turn(0, 3);
+    await turn(0, 4);
     await turn(1, 9);
     expect(where()).toBe('Piano › Keys › Church organ');
     deck.play.mockClear();
@@ -278,7 +279,7 @@ describe('the knobs while sounds are shown', () => {
     await turn(1, 2);
     expect(where()).toBe('Piano › Find a sound › Big kick');
     await turn(0, 1);
-    expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
+    expect(isOpen('Favorites')).toHaveAttribute('aria-current', 'true');
   });
 
   it('are lists with a count on the computer', async () => {
@@ -326,9 +327,9 @@ it('keeps the group open that somebody looks in while a pad changes', async () =
   expect(names()).toEqual(['Big kick']);
 });
 
-it('says news on the page with sounds, where there is no other hint', async () => {
+it('says news on the page with sounds, in the place of the hint', async () => {
   const { deck } = await open();
-  expect(shown().getByRole('status').textContent.trim()).toBe('');
+  expect(shown().getByRole('status').textContent.trim()).toBe('Touch a sound to hear it');
   deck.tell('control', { kind: 'press', button: 'click' });
   await waitFor(() => {
     expect(shown().getByRole('status')).toHaveTextContent('The click is off');
@@ -414,13 +415,13 @@ describe('the page to find a sound', () => {
 
 it('is in both lists of help, with the names the buttons have', async () => {
   const { tap } = await open();
-  const named = ['Find a sound', 'Favourites', '☆ Favourite'];
+  const named = ['Find a sound', 'Favorites', '☆ Favorite'];
   [GUIDES, DECK_GUIDES].forEach((guides) => {
     const text = guides.flatMap(({ steps }) => steps).join(' ');
     named.forEach((name) => {
       expect(text).toContain(name);
     });
   });
-  await tap('Favourites');
+  await tap('Favorites');
   expect(shown().getByRole('button', { name: 'Find a sound' })).toBeVisible();
 });

@@ -10,6 +10,10 @@ const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
+/** Only the names, without what is under them. */
+export const NAMES = `${SOUNDS}[aria-pressed] > span`;
+/** The buttons that open the rest of a group. */
+const FAMILIES = `${SOUNDS}[aria-expanded] .line > span`;
 export const SAVED = '.songs [data-scrolls] button';
 /** The parts of a song, in the order they play. */
 export const PLACES = '.device [aria-label*=", place "]';
@@ -180,6 +184,23 @@ export const textThatDoesNotFit = async (app: App) => {
     await until(isOpen, () => `${name} does not open`);
     return mistakesOn(name);
   };
+  const openFamily = async (group: string, name: string) => {
+    await app.pressOnScreen(name);
+    await until(
+      async () => (await app.texts(FAMILIES)).includes(`▾ ${name}`),
+      () => `${name} does not open`,
+    );
+    return mistakesOn(`${group}, ${name}`);
+  };
+  const inFamilies = await groups.reduce<Promise<readonly string[]>>(async (before, group) => {
+    const found = await before;
+    await app.pressOnScreen(group);
+    const names = (await app.texts(FAMILIES)).map((text) => text.replace(/^[▸▾] /, ''));
+    return names.reduce<Promise<readonly string[]>>(
+      async (others, name) => [...(await others), ...(await openFamily(group, name))],
+      Promise.resolve(found),
+    );
+  }, Promise.resolve([]));
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
@@ -218,6 +239,7 @@ export const textThatDoesNotFit = async (app: App) => {
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
   const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
+  const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
@@ -258,6 +280,7 @@ export const textThatDoesNotFit = async (app: App) => {
   return [
     ...onPages,
     ...inGroups,
+    ...inFamilies,
     ...inFind,
     ...inShape,
     ...inMove,
@@ -272,6 +295,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inButtons,
     ...inNews,
     ...inMidi,
+    ...inShows,
     ...inEffects,
     ...inParts,
     ...inNotes,

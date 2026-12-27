@@ -287,6 +287,8 @@ export const deck = {
   hideKit: (name: string) => invoke<null>('hide_kit', { name }),
   /** Keeps what a part plays now, for every song. A name that another one has gets a number. */
   keepSound: (part: number, name: string) => invoke<KeptSound>('keep_sound', { part, name }),
+  /** The numbers of the synths in everything that is kept, or a reason why nobody knows. */
+  synthsUsed: () => invoke<readonly number[]>('synths_used'),
   keptSounds: () => invoke<readonly KeptSound[]>('kept_sounds'),
   useSound: (id: number, part: number) => invoke<Dressed>('use_sound', { id, part }),
   nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),
