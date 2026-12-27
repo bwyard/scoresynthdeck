@@ -165,6 +165,63 @@ fn a_song_with_everything_in_it_sounds_the_same_when_it_is_opened_again() {
     assert!(is_same(&sound(&song_of(&last)), &before));
 }
 
+/// A synth and a sample that somebody kept, and one of `BeepBox`, on the keys and pads of the song that swings.
+#[test]
+fn a_song_that_swings_with_kept_sounds_and_one_of_beepbox_opens_the_same() {
+    let (folder, app) = made(App::quiet());
+    let place = folder.path();
+    let dress = |part: u8, to: Part| app.dress(&[(part, to)], &Nobody).unwrap();
+    let keys = song_of(&app).parts[usize::from(KEYS)];
+    let sound_of = |name, knobs| Part {
+        sound: number_of(name),
+        knobs,
+        ..keys
+    };
+    dress(KEYS, sound_of("BeepBox FM", [0.3, 0.8, 0.2, 0.6]));
+    let fm = app.keep_sound_in(place.into(), KEYS, "My bell").unwrap();
+    let drip = app.keep_sound_in(place.into(), PAD, "My drip").unwrap();
+    dress(KEYS, sound_of("Warm poly", [0.5; 4]));
+    let used = |id, part| {
+        let dressed = app.use_sound_in(place.into(), id, part, &Nobody).unwrap();
+        dressed.parts[usize::from(part)]
+    };
+    let voices = [
+        used(fm.id, 4),
+        used(drip.id, 5),
+        sound_of("BeepBox FM", [0.7, 0.2, 0.9, 0.1]),
+    ];
+    let mut song = song_of(&app);
+    let late = |voice| {
+        layer(
+            vec![note(STEP, 60, voice), note(3 * STEP, 64, voice)],
+            None,
+            When::Always,
+        )
+    };
+    song.layers.extend(voices.map(late));
+    app.go_on_with(song);
+
+    let song = song_of(&app);
+    let before = sound(&song);
+    for gone in NAMES.len()..song.layers.len() {
+        let mut less = song.clone();
+        less.layers.remove(gone);
+        assert!(sound(&less) != before, "layer {gone} is not heard");
+    }
+    let straight = song.clone().changed(Change::Swing { amount: 0.0 });
+    assert!(sound(&straight) != before, "the swing is not heard");
+
+    // The song does not need the kept sounds any more.
+    let (name, _) = app.save_in(place).unwrap();
+    for id in [fm.id, drip.id] {
+        crate::sounds::throw(place.into(), id).unwrap();
+    }
+    let later = App::quiet();
+    later.open_in(place, &name).unwrap();
+    assert_eq!((later.trouble(), song_of(&later)), (None, song));
+    assert!(is_same(&sound(&song_of(&later)), &before));
+}
+
 #[test]
 fn the_speaker_goes_away_in_the_middle_of_it_and_the_song_plays_the_same_afterwards() {
     let plugs = Plugs::default();
