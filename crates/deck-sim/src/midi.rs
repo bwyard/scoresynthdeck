@@ -92,10 +92,58 @@ impl Reach {
     }
 }
 
-struct Keyboard {
-    name: String,
+/// A MIDI device, and what somebody holds down on it.
+struct Device {
     /// What its jobs are kept under.
     label: String,
+    is_panel: bool,
+    /// The channel and the number of every key and pad that is down.
+    down: Mutex<Vec<[u8; 2]>>,
+}
+
+impl Device {
+    fn new(label: String, is_panel: bool) -> Self {
+        Self {
+            label,
+            is_panel,
+            down: Mutex::default(),
+        }
+    }
+
+    fn hear(&self, reach: &Reach, message: &[u8]) {
+        self.follow(message);
+        if self.is_panel {
+            hear(&reach.wires, message, true);
+        } else {
+            reach.hear(&self.label, message);
+        }
+    }
+
+    fn follow(&self, message: &[u8]) {
+        let [status @ 0x80..=0x9F, note, velocity] = *message else {
+            return;
+        };
+        let key = [status & 0x0F, note];
+        let mut down = locked(&self.down);
+        down.retain(|other| *other != key);
+        if status >= 0x90 && velocity > 0 {
+            down.push(key);
+        }
+    }
+
+    /// It was pulled out. Nobody can let go any more of what was down, so that happens here.
+    fn unplug(&self, reach: &Reach) {
+        let down = std::mem::take(&mut *locked(&self.down));
+        for [channel, note] in down {
+            self.hear(reach, &[0x80 | channel, note, 0]);
+        }
+        reach.with_jobs(|jobs| jobs.unplug(&self.label));
+    }
+}
+
+struct Keyboard {
+    name: String,
+    device: Arc<Device>,
     _open: MidiInputConnection<()>,
 }
 
@@ -133,7 +181,7 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
     connected.retain(|id, keyboard| {
         let is_there = ports.iter().any(|(_, port)| port.id() == *id);
         if !is_there {
-            reach.with_jobs(|jobs| jobs.unplug(&keyboard.label));
+            keyboard.device.unplug(reach);
         }
         is_there
     });
@@ -145,22 +193,19 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
         let Ok(input) = MidiInput::new("synth deck") else {
             continue;
         };
-        let taken: Vec<&str> = connected.values().map(|it| it.label.as_str()).collect();
-        let label = label(&name, &taken);
-        let (within, device) = (reach.clone(), label.clone());
+        let taken: Vec<&str> = connected
+            .values()
+            .map(|it| it.device.label.as_str())
+            .collect();
         let is_panel = name.contains(deck_panel::NAME);
-        let heard = move |_: u64, message: &[u8], (): &mut ()| {
-            if is_panel {
-                hear(&within.wires, message, true);
-            } else {
-                within.hear(&device, message);
-            }
-        };
+        let device = Arc::new(Device::new(label(&name, &taken), is_panel));
+        let (within, heard_by) = (reach.clone(), Arc::clone(&device));
+        let heard = move |_: u64, message: &[u8], (): &mut ()| heard_by.hear(&within, message);
         if let Ok(open) = input.connect(&port, "keys", heard, ()) {
-            reach.with_jobs(|jobs| jobs.plug_in(&label));
+            reach.with_jobs(|jobs| jobs.plug_in(&device.label));
             let keyboard = Keyboard {
                 name,
-                label,
+                device,
                 _open: open,
             };
             connected.insert(id, keyboard);
@@ -225,6 +270,48 @@ mod tests {
         assert_eq!(wires.controls.pop(), None);
     }
 
+    fn reach() -> Reach {
+        Reach {
+            wires: Arc::new(Wires::new()),
+            jobs: Arc::default(),
+        }
+    }
+
+    #[test]
+    fn what_is_held_on_a_device_that_is_pulled_out_is_let_go() {
+        for is_panel in [false, true] {
+            let (reach, device) = (reach(), Device::new("Keys".into(), is_panel));
+            for message in [
+                [0x90, 60, 100],
+                [0x91, 60, 100],
+                [0x90, 62, 100],
+                [0x80, 62, 0],
+                [0x90, 64, 100],
+                [0x90, 64, 0],
+                [0x99, FIRST_PAD, 100],
+            ] {
+                device.hear(&reach, &message);
+            }
+            while reach.wires.orders.pop().is_some() {}
+            device.unplug(&reach);
+            let let_go: Vec<_> = std::iter::from_fn(|| reach.wires.orders.pop()).collect();
+            let key = Event::NoteOff {
+                part: KEYS,
+                note: 60,
+            };
+            assert!(
+                matches!(let_go[..], [
+                    Order::Play(one),
+                    Order::Play(two),
+                    Order::Hit { part: 1, velocity: 0.0 }
+                ] if one == key && two == key),
+                "{let_go:?}"
+            );
+            device.unplug(&reach);
+            assert!(reach.wires.orders.is_empty());
+        }
+    }
+
     #[test]
     fn a_device_keeps_its_name_wherever_it_is_plugged_in() {
         for (name, taken, wanted) in [
@@ -241,10 +328,7 @@ mod tests {
 
     #[test]
     fn what_has_a_job_does_not_play_and_the_rest_does() {
-        let reach = Reach {
-            wires: Arc::new(Wires::new()),
-            jobs: Arc::default(),
-        };
+        let reach = reach();
         reach.with_jobs(|jobs| jobs.learn(Some("play")));
         reach.hear("Keys", &[0x90, 36, 100]);
         reach.hear("Keys", &[0x80, 36, 0]);
