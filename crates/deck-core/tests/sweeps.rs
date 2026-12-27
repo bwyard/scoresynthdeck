@@ -440,6 +440,44 @@ fn a_hand_keeps_the_knob_until_the_move_begins_again() {
 }
 
 #[test]
+fn a_hand_on_one_pad_leaves_the_others_to_the_move_of_the_beat() {
+    let beat = |pads: &[u8]| {
+        let steps = pads.iter().map(|part| Change::Step {
+            part: *part,
+            step: 8,
+            note: Some(60),
+        });
+        let empty = Song {
+            layers: Vec::new(),
+            parts: vec![voice(SUPERSAW); first_parts().len()],
+            ..song(1, 1)
+        };
+        steps.fold(empty, Song::changed).changed(Change::Sweep {
+            layer: None,
+            dial: CUTOFF,
+            from: 0.2,
+            to: 0.2,
+            bars: 1,
+        })
+    };
+    let turn = || {
+        Order::Play(Event::Shape {
+            part: 1,
+            dial: ShapeDial::Cutoff,
+            value: 0.9,
+        })
+    };
+    let of = |pads: &[u8], hand: bool| {
+        let mut stage = Stage::new(&beat(pads), []);
+        stage.pass(BLOCK, []);
+        let orders = hand.then(turn).into_iter().collect::<Vec<_>>();
+        brightness(&stage.pass(BAR_FRAMES * 3 / 4, orders)[BAR_FRAMES / 2..])
+    };
+    assert!(of(&[1], true) > of(&[1], false) * 2.0);
+    assert!((of(&[2], true) / of(&[2], false) - 1.0).abs() < 1e-6);
+}
+
+#[test]
 fn a_layer_alone_is_heard_with_its_move() {
     let song = swept(song(1, 1), CUTOFF, (0.2, 0.2), 1);
     let only = Order::Only(Some(Track::Layer { layer: 0 }));

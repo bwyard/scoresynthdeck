@@ -604,31 +604,36 @@ pub(crate) struct Turning<'a, Layers> {
 }
 
 impl<'a, Layers: Iterator<Item = &'a Layer> + Clone> Turning<'a, Layers> {
-    fn values(&self, is_for: impl Fn(&Sweep) -> bool) -> impl Iterator<Item = (SweepDial, f32)> {
+    /// Where these moves have their knobs. In the beat, a hand has the knobs of `part`.
+    fn values(
+        &self,
+        part: u8,
+        is_for: impl Fn(&Sweep) -> bool,
+    ) -> impl Iterator<Item = (SweepDial, f32)> {
         let layers = self.layers.clone();
         let sweeps = layers.filter_map(|layer| layer.sweep_at(self.passed));
         sweeps
             .filter(move |(sweep, ..)| is_for(sweep))
-            .map(|(sweep, value, since)| {
-                let held = self.hand_on(sweep, since);
+            .map(move |(sweep, value, since)| {
+                let held = self.hand_on(sweep, since, part);
                 (sweep.dial, held.unwrap_or(value))
             })
     }
 
-    fn hand_on(&self, sweep: &Sweep, since: f64) -> Option<f32> {
+    fn hand_on(&self, sweep: &Sweep, since: f64, pad: u8) -> Option<f32> {
         let part = match &sweep.whose {
             Whose::Sound { part, voice } => {
                 let hand = self.parts.get(usize::from(*part))?;
                 is_same_sound(hand, voice).then_some(*part)?
             }
-            Whose::Beat => return None,
+            Whose::Beat => pad,
             Whose::Song => 0,
         };
         self.grabs.held(part, sweep.dial, self.now, since)
     }
 
     pub fn of(&self, it: Sounding) -> Swept {
-        self.values(|sweep| sweep.is_for(it))
+        self.values(it.part, |sweep| sweep.is_for(it))
             .fold(Swept::default(), |swept, (dial, value)| {
                 swept.with(dial, value)
             })
@@ -636,7 +641,7 @@ impl<'a, Layers: Iterator<Item = &'a Layer> + Clone> Turning<'a, Layers> {
 
     /// Where the effects are, if the song turns any of them.
     pub fn effects(&self) -> impl Iterator<Item = (EffectDial, f32)> {
-        self.values(|sweep| matches!(sweep.whose, Whose::Song))
+        self.values(0, |sweep| matches!(sweep.whose, Whose::Song))
             .filter_map(|(dial, value)| match dial {
                 SweepDial::Effect { dial } => Some((dial, value)),
                 _ => None,
