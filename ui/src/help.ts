@@ -110,7 +110,17 @@ export const GUIDES: readonly Guide[] = [
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the synths that all the sounds are made with.',
-      'Volume makes only this pad or the piano louder.',
+      'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
+    ],
+  },
+  {
+    title: 'Make everything louder or softer',
+    steps: [
+      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
+      'It belongs to this computer and not to the song. It stays where it is when you open another one.',
+      'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
+      'To change only one sound, hit its pad or a piano key. Then move This sound, the last slider under the screen.',
     ],
   },
   {
@@ -292,8 +302,8 @@ export const GUIDES: readonly Guide[] = [
     kind: 'more',
     isReading: true,
     steps: [
-      'No sound at all: press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
-      'One sound is silent: turn up its Volume. Some sounds are also silent with a slider all the way down.',
+      'No sound at all: look at Volume, above the pads. If that is up, press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
+      'One sound is silent: choose it and turn up This sound, the last slider. Some sounds are also silent with a slider all the way down.',
       'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
       'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
       'No microphone: pick one on the same page and press Try it. The computer also has to let apps use it.',
@@ -329,6 +339,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
       'Press [Sounds] again. Now the knobs change the sound.',
+    ],
+  },
+  {
+    title: 'Make it louder or softer',
+    steps: [
+      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'It is not a part of the song, so it stays where it is when you open another one.',
+      'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
+      'Does the last knob do something else now? Press [Groups] on [Main] first.',
     ],
   },
   {

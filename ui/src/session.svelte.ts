@@ -26,6 +26,7 @@ import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
 import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
+import { createMaster } from './master.svelte';
 import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
@@ -254,6 +255,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
   });
   const easy = createEasy({ easy: () => tape.song.easy, edit: tape.edit });
+  const master = createMaster(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
@@ -355,6 +357,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const take = (all: Everything) => {
     ({ sounds, groups, parts } = all);
     front = all.device ? 'deck' : 'computer';
+    master.show(all.volume);
     // Such a sound keeps its name when a knob is turned.
     heardNotes = { [PIANO]: MIDDLE_C };
     picked = Object.fromEntries(
@@ -482,6 +485,8 @@ export const createSession = (deck: Deck, store: Store) => {
     arranging,
     /** What makes the piano keys easier to play. */
     easy,
+    /** The volume of everything. */
+    master,
     /** The two groups of sounds and their sliders. */
     mixing,
     get dials() {

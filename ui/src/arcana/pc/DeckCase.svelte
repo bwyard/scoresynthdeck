@@ -1,6 +1,7 @@
 <script lang="ts">
   import { BUTTONS as CHOSEN } from '../../buttons.svelte';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
   import type { DeckSize } from '../../device/decks';
   import type { Area } from '../../device/measurements';
   import { isBlack } from '../../notes';
@@ -24,24 +25,26 @@
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
 
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
-  const VOLUME = 'Volume';
-  /** The volume is a knob on every page. The others are always there. */
-  const sliderFor = (name: string) =>
-    name === VOLUME
-      ? { dial: session.dials.find((dial) => dial.name === name), turnTo: session.turnTo }
-      : {
-          dial: session.mixing.dials.find((dial) => dial.name === name),
-          turnTo: session.mixing.turnTo,
-        };
+  const { master, mixing } = $derived(session);
+  /** They do the same on every page. */
+  const faders = $derived([
+    { dial: master.dial, turnTo: master.turnTo },
+    ...mixing.dials.map((dial) => ({
+      dial,
+      turnTo: (value: number) => {
+        mixing.turnTo(dial.knob, value);
+      },
+    })),
+  ]);
   const sliders = $derived(
     deck.sliders.map((slider) => ({
       slider,
       slot: slider.window ?? slider,
       isUp: slider.height > slider.width,
-      ...sliderFor(slider.name),
+      fader: faders.find(({ dial }) => dial.name === slider.name),
     })),
   );
-  const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
+  const dials = $derived(dialsOf(session.dials, deck.knobs.length));
   const keys = $derived(deck.keys.map((key, at) => ({ key, note: session.lowest + at })));
   const buttons = $derived(
     deck.buttons.map((box, at) => {
@@ -67,7 +70,7 @@
     class="picture"
     style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
   >
-    <DeckScreen {session} height={deck.drawn.height} />
+    <DeckScreen {session} height={deck.drawn.height} knobCount={deck.knobs.length} />
   </div>
   {#each buttons as { box, label, press } (box.name)}
     <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
@@ -105,13 +108,13 @@
           text={dials[at] && `${dials[at].name} ${dials[at].text}`}
           places={dials[at]?.choices.length}
           onchange={(value) => {
-            session.turnTo(at, value);
+            session.turnTo(dials[at]?.knob ?? at, value);
           }}
         />
       </div>
     </div>
   {/each}
-  {#each sliders as { slider, slot, isUp, dial, turnTo } (slider.name)}
+  {#each sliders as { slider, slot, isUp, fader } (slider.name)}
     <span class="name" style={place({ ...slider, y: slider.y - 3.2, height: 3 })}
       >{slider.name}</span
     >
@@ -124,13 +127,12 @@
           : { ...slot, y: slider.y, height: slider.height },
       )}
       aria-label={slider.name}
-      aria-valuetext={dial?.text}
-      disabled={!dial}
+      aria-valuetext={fader?.dial.text}
       min={0}
       max={100}
-      value={(dial?.value ?? 0) * 100}
+      value={(fader?.dial.value ?? 0) * 100}
       oninput={(event) => {
-        if (dial) turnTo(dial.knob, event.currentTarget.valueAsNumber / 100);
+        fader?.turnTo(event.currentTarget.valueAsNumber / 100);
       }}
     />
   {/each}

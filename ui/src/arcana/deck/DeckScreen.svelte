@@ -19,6 +19,7 @@
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
 
   import Button from '../../sparks/Button.svelte';
 
@@ -28,8 +29,10 @@
     height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
+    /** How many knobs are under it. */
+    knobCount?: number;
   };
-  const { session, height, beat = DeckBeat }: Props = $props();
+  const { session, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -60,11 +63,12 @@
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
   const edges = [0, ...middles.slice(1).map((middle, at) => (middle + (middles[at] ?? 0)) / 2), 1];
   /** What every real knob does now, right above it. One that does nothing leaves its room to the others. */
+  const dials = $derived(dialsOf(session.dials, knobCount));
   const knobs = $derived(
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: session.dials.find(({ knob }) => knob === at),
+      dial: dials[at],
     })),
   );
 </script>

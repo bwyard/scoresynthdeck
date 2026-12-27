@@ -185,6 +185,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     parts: [...PARTS],
     song,
     problem: null,
+    volume: 1,
     device: false,
     ...start,
   });
@@ -209,6 +210,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       keysPart = part;
     }),
     click: vi.fn<Deck['click']>(),
+    volume: vi.fn<Deck['volume']>(),
     edit: vi.fn((next: Change) => change(changed(song, next))),
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({

@@ -36,13 +36,6 @@ describe('the sliders of the drawn deck', () => {
     });
     expect(screen.getByRole('slider', { name })).toHaveValue('20');
   });
-
-  it('keep the volume for the chosen sound', async () => {
-    const { deck } = await openRealDeck();
-    await slide('Volume', 70);
-    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.7 });
-    expect(deck.edit).not.toHaveBeenCalled();
-  });
 });
 
 describe('the page Groups', () => {
@@ -92,7 +85,7 @@ describe('the page Groups', () => {
 
   it('gives the sliders to the first three knobs', async () => {
     const { session, deck, turn, names } = await openGroups();
-    expect(names()).toEqual(['Fade', 'Group 1', 'Group 2', 'Volume']);
+    expect(names()).toEqual(['Fade', 'Group 1', 'Group 2', 'This sound']);
     turn(1, -10);
     await waitFor(() => {
       expect(session.dials[1]?.text).toBe('70');

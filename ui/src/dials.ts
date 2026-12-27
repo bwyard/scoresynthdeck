@@ -18,7 +18,8 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly isPlainAlone?: boolean;
 };
 
-const VOLUME: Dial = { name: 'Volume', ends: ['Quiet', 'Loud'], choices: [] };
+/** Not called a volume, because that is the slider for everything. */
+const LOUDNESS: Dial = { name: 'This sound', ends: ['Quiet', 'Loud'], choices: [] };
 /** What a knob is called that goes through sounds. */
 export const SOUND = 'Sound';
 /** The knob that picks a word, while the first one picks a list of words. */
@@ -102,8 +103,20 @@ export const listKnobs = (lists: () => readonly Listed[]) => {
   };
 };
 
+/** How loud the chosen sound is, next to the others. */
 export const volumeSlider = (part: Part | undefined) =>
-  sliderOf(VOLUME, VOLUME_KNOB, part?.volume ?? 0);
+  sliderOf(LOUDNESS, VOLUME_KNOB, part?.volume ?? 0);
+
+/**
+ * What each knob of a deck does. Where the slider for everything took the place of the last knob, the one before
+ * it has the volume of the chosen sound, on every page where it does nothing else.
+ */
+export const dialsOf = (dials: readonly Slider[], knobs: number) => {
+  const on = (at: number) => dials.find(({ knob }) => knob === at);
+  return Array.from({ length: knobs }, (_, at) =>
+    knobs === VOLUME_KNOB && at === knobs - 1 ? (on(at) ?? on(VOLUME_KNOB)) : on(at),
+  );
+};
 
 /** What every knob of a sound does now. Knobs that do nothing are left out. */
 export const slidersOf = (sound: Sound | undefined, part: Part | undefined): readonly Slider[] => {

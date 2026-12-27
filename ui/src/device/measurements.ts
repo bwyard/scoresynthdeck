@@ -124,7 +124,7 @@ export const ARROW_KEYS = ARROWS.map(
   }),
 );
 
-const KNOB_NAMES = ['Knob 1', 'Knob 2', 'Knob 3', 'Knob 4', 'Volume'] as const;
+const KNOB_NAMES = ['Knob 1', 'Knob 2', 'Knob 3', 'Knob 4', 'Knob 5'] as const;
 export const KNOBS = KNOB_NAMES.map(
   (name, at): Item => ({
     name,

@@ -39,14 +39,12 @@ it('knows which one is planned', () => {
   expect(DECKS[PLANNED_AT]?.drawn).toEqual({ width: 640, height: 400 });
 });
 
-it('has sliders only on the planned one, and still one thing for the volume', () => {
+it('has sliders only on the planned one, where the one for the volume is there instead of the last knob', () => {
   expect(DECKS.map(({ sliders }) => sliders.length > 0)).toEqual(
     DECKS.map((_, at) => at === PLANNED_AT),
   );
-  const volumes = DECKS.map(
-    ({ knobs, sliders }) => [...knobs, ...sliders].filter(({ name }) => name === 'Volume').length,
-  );
-  expect(volumes).toEqual(DECKS.map(() => 1));
+  const last = DECKS.map(({ knobs, sliders }) => [...knobs, ...sliders].at(-1)?.name);
+  expect(last).toEqual(DECKS.map((_, at) => (at === PLANNED_AT ? 'Volume' : 'Knob 5')));
 });
 
 describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
@@ -55,8 +53,8 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
     const { screen, picture, glass, knobs } = deck;
 
     it('has all the same parts, in the same order', () => {
-      const instead = deck.sliders.map(({ name }) => name);
-      const others = PARTS.filter(({ name }) => !instead.includes(name));
+      const gone = deck.sliders.length > 0 ? KNOBS.at(-1)?.name : undefined;
+      const others = PARTS.filter(({ name }) => name !== gone);
       expect(partsOf(deck).map(({ name }) => name)).toEqual(others.map(({ name }) => name));
     });
 

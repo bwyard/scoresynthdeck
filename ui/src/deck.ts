@@ -74,6 +74,10 @@ export const deck = {
   click: (on: boolean) => {
     send('click', { on });
   },
+  /** How loud everything is, from 0 to 1. The deck keeps it, and it is not in the song. */
+  volume: (value: number) => {
+    send('volume', { value });
+  },
   edit: (change: Change) => invoke<Song>('edit', { change }),
   /** Adds a line for the theremin, as it was drawn. */
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
