@@ -19,7 +19,7 @@ The screws carry the module, so that nothing pulls on the plug. A module can als
 - As a USB MIDI device (class compliant). Then it also works on a computer without the deck, and the deck needs no
   code for it
 - Notes are notes. Sliding between notes is pitch bend. Anything else that moves is a control change
-- It takes its power from the socket. How much the deck can give is not measured yet
+- It takes its power from the socket. At most 500 mA at 5 V, not measured yet
 - Sound of its own goes to `Line in` with a cable
 
 ## A theremin

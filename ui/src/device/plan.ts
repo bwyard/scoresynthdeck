@@ -304,7 +304,7 @@ export const WIRES: readonly (readonly [from: string, to: string, kind: Kind])[]
   ['Module left', 'USB hub', 'data'],
   ['Module right', 'USB hub', 'data'],
   ['Pico', 'USB hub', 'data'],
-  ['USB', 'Raspberry Pi 4', 'data'],
+  ['USB', 'USB hub', 'data'],
   ['USB hub', 'Raspberry Pi 4', 'data'],
   ['SSD', 'Raspberry Pi 4', 'data'],
   ['Audio board', 'Raspberry Pi 4', 'data'],
@@ -312,6 +312,8 @@ export const WIRES: readonly (readonly [from: string, to: string, kind: Kind])[]
   ['Power', 'Board for charging', 'power'],
   ['Battery, 4 cells', 'Board for charging', 'power'],
   ['Board for charging', 'Raspberry Pi 4', 'power'],
+  // Not through the Pi: all its USB sockets together give only 1.2 A.
+  ['Board for charging', 'USB hub', 'power'],
   ['On and off', 'Board for charging', 'power'],
 ];
 

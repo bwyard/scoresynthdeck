@@ -61,10 +61,38 @@ The other two are only there to compare, in "See the real deck" in the computer 
 - Only the round body of an XLR socket goes through the wall, its plate stays outside. So it fits under the screen
 - Effect pedals, such as a delay, go between an output and the amp
 - A studio microphone needs 48 V. Whether the audio board gives that is one of the things to choose it by
-- A Pi 4 has four USB sockets. The SSD has one to itself (USB 3), the others and a small hub inside are for the Pico,
-  `USB` and the two modules. `Computer` is its USB-C socket, so its power
+- A Pi 4 has four USB sockets. The SSD has one to itself (USB 3). A small hub on another one is for the Pico,
+  the card reader, `USB` and the two modules. `Computer` is its USB-C socket, so its power
   has to come in another way
 - The audio board is not chosen, see below
+
+## Power
+On paper, in watts. Nothing is measured. "Known" is from the maker or published measurements, the rest is our guess.
+
+| Part | While playing | At most | |
+|---|---|---|---|
+| Raspberry Pi 4 | 4 | 6.4 | known |
+| Screen, [520 mA](https://waveshare.com/wiki/8inch_DSI_LCD_(C)) | 2.6 | 2.6 | known |
+| SSD (SATA, not NVMe) | 0.7 | 4.5 | guess |
+| Audio board and headphones | 0.5 | 1 | guess |
+| 48 V for two microphones | 0.3 | 1 | guess |
+| Speakers | 0.5 | 3 | guess |
+| 16 pad lights | 0.5 | 4.8 | 60 mA each at full white |
+| Pico, hub, card reader | 0.5 | 1 | guess |
+| **The deck alone** | **9.6** | **24.3** | |
+| Two modules | 1 | 5 | the limit we give them |
+| A controller on `USB` | 0.5 | 2.5 | the limit of a USB 2 socket |
+| **With all of them** | **11.1** | **31.8** | |
+
+- A board such as the [UPS HAT (E)](https://www.waveshare.com/wiki/UPS_HAT_(E)) gives 5 V and 6 A, so 30 W. All at their most
+  at once is over that. The firmware therefore keeps the pad lights below 1.5 W, which makes it 28.5 W. That is close,
+  so a stronger board is better if there is one
+- All USB sockets of a Pi 4 together give 1.2 A (6 W). So the hub gets its power from the charging board, not from the Pi
+- An NVMe SSD can take 9 W while writing. A SATA one is enough: the USB of the Pi is the slower part
+- Four 21700 cells hold 72 Wh, about 61 Wh after losses: about 6 hours alone, 5.5 with everything plugged in, 2 at the
+  most it can take
+- That board charges with up to 40 W. Playing takes about 13 W of that, the rest fills the battery. So it can stay
+  plugged in for as long as wanted, with a USB-C charger of 45 W or more
 
 ## Audio board
 It needs a microphone input, a stereo line input, two balanced outputs and headphones. Nothing is bought or tried.
@@ -94,7 +122,7 @@ They need analog inputs. The Pico has three, so four sliders need a small extra 
 
 ## Case and heat
 The case is aluminium, and all of it is the heat sink. A block of metal and a soft thermal pad join the chip of the Pi to
-the bottom. Together the parts make about 10 to 12 W on paper, half of it in the Pi, and more while charging.
+the bottom. Together the parts make about 10 to 13 W on paper, a third of it in the Pi, and more while charging.
 
 - Rubber feet of 5 mm let air below it. The slots at the back stay, for when it lies on a lap
 - The battery has insulation below it and needs its own temperature sensor. Charging has to stop when it gets warm
