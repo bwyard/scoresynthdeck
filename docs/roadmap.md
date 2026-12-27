@@ -18,7 +18,7 @@ thing in a case.
 | 5. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios, knobs of a MIDI keyboard | |
 | 6. Your own sounds | Record or open any sound, play it on the keys and cut it up on the pads. Real recorded instruments | |
 | 7. More synths | Bowed, blown and struck sounds, an FM synth you build yourself, singing through a synth | Score |
-| 8. The real deck | The same app in a case, with a battery. Three designs are drawn, none is chosen | An audio board of our own, parts, and a test on a Pi 4 |
+| 8. The real deck | The same app in a case, with a battery. Three designs are drawn, none is chosen | An audio board of our own, parts, and a test on a Pi 5 |
 
 Steps 2, 5 and 6 wait for nobody, so they can go first when 3 or 4 has to wait. Every effect and synth is
-measured on a Pi 4 before it goes in the real deck.
+measured on a Pi 5 before it goes in the real deck.

@@ -4,7 +4,7 @@ The plan for the real deck. Nothing is built. The firmware has only run on a sim
 (`firmware/panel/simulate`).
 
 ```
-keys, pads, knobs, buttons -> Pico --USB (MIDI)--> Pi 4 -> audio board
+keys, pads, knobs, buttons -> Pico --USB (MIDI)--> Pi 5 -> audio board
                                                     |
                                                     +----> 8" touch screen
 ```
@@ -87,7 +87,7 @@ These are the ones of `separate`.
 - Only the round body of an XLR socket goes through the wall, its plate stays outside. So it fits under the screen
 - Effect pedals, such as a delay, go between an output and the amp
 - A studio microphone needs 48 V. Whether the audio board gives that is one of the things to choose it by
-- A Pi 4 has four USB sockets. The SSD has one to itself (USB 3). A small hub on another one is for the Pico,
+- A Pi 5 has four USB sockets. The SSD has one to itself (USB 3). A small hub on another one is for the Pico,
   the card reader, `USB` and the two modules. `Computer` is its USB-C socket, so its power
   has to come in another way
 - The audio board is not chosen, see below
@@ -97,30 +97,31 @@ On paper, in watts. Nothing is measured. "Known" is from the maker or published 
 
 | Part | While playing | At most | |
 |---|---|---|---|
-| Raspberry Pi 4 | 4 | 6.4 | known |
+| Raspberry Pi 5 | 5 | [10.1](https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/) | a guess while playing. The most is known, with a fan |
 | Screen, [520 mA](https://waveshare.com/wiki/8inch_DSI_LCD_(C)) | 2.6 | 2.6 | known |
 | SSD (SATA, not NVMe) | 0.7 | 4.5 | guess |
-| Audio board and headphones | 0.5 | 1 | guess |
-| 48 V for two microphones | 0.3 | 1 | guess |
+| Audio boards and headphones | 1.3 | 1.6 | [guess](audio-board.md#power-and-heat) |
+| Microphone and its 48 V | 0.6 | 1.3 | guess |
 | Speakers | 0.5 | 3 | guess |
 | 16 pad lights | 0.5 | 4.8 | 60 mA each at full white |
 | Pico, hub, card reader | 0.5 | 1 | guess |
-| **The deck alone** | **9.6** | **24.3** | |
+| **The deck alone** | **11.7** | **28.9** | |
 | Two modules | 1 | 5 | the limit we give them |
 | A controller on `USB` | 0.5 | 2.5 | the limit of a USB 2 socket |
-| **With all of them** | **11.1** | **31.8** | |
+| **With all of them** | **13.2** | **36.4** | |
 
 - A board such as the [UPS HAT (E)](https://www.waveshare.com/wiki/UPS_HAT_(E)) gives 5 V and 6 A, so 30 W. All at their most
-  at once is over that. The firmware therefore keeps the pad lights below 1.5 W, which makes it 28.5 W. That is close,
-  so a stronger board is better if there is one
+  at once is over that. The firmware keeps the pad lights below 1.5 W, which makes it 33 W. **That is still over it**, so a second
+  supply is needed, or a stronger board
 - `everything` has room for a second power board: a converter that gives the lights, the speakers and the hub their own
   5 V, straight from the battery. With 5 V and 4 A more that is about 50 W in all, and the lights need no limit. Not chosen,
   and first to find out: how much the protection of the battery lets through, and how warm it gets
-- All USB sockets of a Pi 4 together give 1.2 A (6 W). So the hub gets its power from the charging board, not from the Pi
+- All USB sockets of a Pi 5 together give [1.6 A](https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc) (8 W), and only 0.6 A when it does not know its supply can give 5 A. That
+  is a setting (`usb_max_current_enable`), and the SSD needs it. So the hub gets its power from the charging board, not from the Pi
 - An NVMe SSD can take 9 W while writing. A SATA one is enough: the USB of the Pi is the slower part
-- Four 21700 cells hold 72 Wh, about 61 Wh after losses: about 6 hours alone, 5.5 with everything plugged in, 2 at the
+- Four 21700 cells hold 72 Wh, about 61 Wh after losses: about 5 hours alone, 4.5 with everything plugged in, 1.5 at the
   most it can take
-- That board charges with up to 40 W. Playing takes about 13 W of that, the rest fills the battery. So it can stay
+- That board charges with up to 40 W. Playing takes about 15 W of that, the rest fills the battery. So it can stay
   plugged in for as long as wanted, with a USB-C charger of 45 W or more
 
 ## Audio board
@@ -136,8 +137,8 @@ The [Zynthian](https://blog.zynthian.org/2021/05/zynadac-v1-0-an-open-hardware-s
 own board with the chips PCM5242 (out) and PCM1863 (in). We want a board of our own from the start. A bought one is only to compare it with. The first of
 the three is not one of those, because it is not sold to us.
 
-What ours must do, and what is still to decide, is in [audio-board.md](audio-board.md). It needs more power than the table above
-says, and about four times the room it has now.
+What ours must do, and what is still to decide, is in [audio-board.md](audio-board.md). It is three small boards on the
+sound pins of a Pi 5, and they need about three times the room there is now.
 
 ## Songs and samples
 An M.2 SSD, such as one of 1 TB, on the USB 3 of the Pi. The Pi can also start from it. It is changed by opening the
@@ -155,7 +156,7 @@ They need analog inputs. The Pico has three, so four sliders need a small extra 
 
 ## Case and heat
 The case is aluminium, and all of it is the heat sink. A block of metal and a soft thermal pad join the chip of the Pi to
-the bottom. Together the parts make about 10 to 13 W on paper, a third of it in the Pi, and more while charging.
+the bottom. Together the parts make about 12 to 15 W on paper, more than a third of it in the Pi, and more while charging.
 
 - Rubber feet of 5 mm let air below it. The slots at the back stay, for when it lies on a lap
 - The battery has insulation below it and needs its own temperature sensor. Charging has to stop when it gets warm
@@ -172,13 +173,14 @@ heaviest song for an hour, writing down the temperatures.
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
 - Which of the three designs. `modules` is the favourite
-- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it needs [about four times that](audio-board.md)
+- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it needs [about three times that](audio-board.md)
 - The theremin inside `everything`: which board, how large it really is, and whether the antennas work this close to
   a metal case. A theremin feels everything metal near it. Try that before the case is made
 - Turning off safely
 - Most sizes inside are guesses until the real parts are here
 - The case is longer than many 3D printers can print in one piece
-- Whether a Pi 4 is fast enough for the sound and the window
+- The places of the sockets on the Pi. The drawings still show a Pi 4, on a Pi 5 some of them are elsewhere
+- Whether a Pi 5 is fast enough for the sound and the window
 - Recording from a microphone on the real deck. The app can do it, and it needs an audio board with a microphone.
   It starts with a button on the screen, or with a real button that you give that job
 - Recording from a cable, a foot pedal, MIDI out and surround sound

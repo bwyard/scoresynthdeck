@@ -5,10 +5,14 @@ marked "calculated" come from `board/limits.ts`, and its tests fail when one of 
 
 ## In short
 - 4 channels in, 6 channels out, one clock, one sound device in Linux
-- **The ready driver for a Pi does not hold any more.** A Pi 4 sends two channels over its sound pins, not four or six.
-  So the converters hang on a small USB sound chip, and Linux uses the driver that every USB sound card uses
-- Four small boards instead of three: USB, converters, microphone, and headphones with speakers
-- They need about four times the room that is in the case now
+- **The deck gets a Raspberry Pi 5.** It sends and receives up to 8 channels over its own sound pins, with a driver that is
+  already in its Linux. So there is no USB sound chip
+- Three small boards: converters, microphone, and headphones with speakers. The first one is useful alone, and the microphone
+  board can come later
+- They need about three times the room that is in the case now
+
+**Where it stands:** the parts and values for the converter board are checked, see [`board`](../board/README.md). Its schematic is not begun.
+Nothing is bought for now. [The next step](#the-next-step) is below.
 
 ## What it must do
 
@@ -41,16 +45,16 @@ marked "calculated" come from `board/limits.ts`, and its tests fail when one of 
 ### Sound and time
 | Nr | Requirement | Why, and where it comes from | Test |
 |---|---|---|---|
-| 19 | 48 000 per second, 24 bit, one rate only | The instrument works at 48 000. One clock part instead of two | A tone of 1000 Hz against a known counter |
+| 19 | 48 000 per second, 24 bit, one rate only | The instrument works at 48 000. One clock | A tone of 1000 Hz against a known counter |
 | 20 | From XLR out to Line in: noise 100 dB below the loudest, distortion below 0.01 %, level within 0.5 dB from 20 Hz to 20 kHz | A little below what the chips can do. The output gives 114 dB, the input 106 | A cable, and the free program REW |
-| 21 | In and out again in 10 ms or less | More is felt while playing. Blocks of 64: 2.7 ms for two. Converters: about 1 ms. USB: 1 to 2 ms (estimate) | A click through the cable of nr 20 |
-| 22 | All 10 channels on one clock, less than one sample between any two outputs, for an hour | With two clocks a click or a gap comes every few minutes | The same click on all 6, at the start and after an hour |
+| 21 | In and out again in 10 ms or less | More is felt while playing. Blocks of 64: 2.7 ms for two. Converters: about 1 ms | A click through the cable of nr 20 |
+| 22 | All channels on one clock, less than one sample between any two outputs, for an hour | With two clocks a click or a gap comes every few minutes | The same click on all 6, at the start and after an hour |
 
 ### 48 V for a microphone
 | Nr | Requirement | Why, and where it comes from | Test |
 |---|---|---|---|
 | 23 | 44 to 52 V with 10 mA, through 6810 ohm in each contact, the two within 0.4 % | The standard for it (IEC 61938) | Meter, open and with a load of 10 mA |
-| 24 | Off at start and after a crash. On only after somebody asks. The light for it shows the 48 V itself, not the setting | A ribbon microphone can break. A light that follows the setting can lie | Stop the program while it is on |
+| 24 | Switched by the program. Off at start and after a crash. On only after somebody asks. The light for it shows the 48 V itself, not the setting | A ribbon microphone can break. A light that follows the setting can lie | Stop the program while it is on |
 | 25 | Goes up over about 1.5 seconds. That input is silent for 3 seconds. Below 5 V within 5 seconds after switching off | No bang | Record while switching |
 | 26 | Survives a short circuit of one or both contacts, 20 times | Plugging in with 48 V on. At most 14 mA in all, but the capacitors give amperes for a moment | Then nr 13 and nr 20 again |
 
@@ -59,38 +63,66 @@ marked "calculated" come from `board/limits.ts`, and its tests fail when one of 
 |---|---|---|---|
 | 27 | MIDI in and out, 3.5 mm type A. In is separated by light | The usual way for this plug. No hum from another instrument | Out to in, 10 000 messages, none lost |
 | 28 | One stereo socket for two pedals, and four sliders: 10 bit or better, 100 times a second or more | Steps should not be heard | Move slowly, look for jumps |
-| 29 | One sound device in Linux, with a driver that is in the Linux of the Pi. No kernel of our own | A driver of our own has to be repaired with every update | A new SD card, plug in, `aplay -l` |
+| 29 | One sound device in Linux, with a driver that is in the Linux of the Pi. No kernel and no driver of our own | A driver of our own has to be repaired with every update | A new SD card, plug in, `aplay -l` |
 | 30 | Sound to and from a computer over the `Computer` socket: 2 channels each way or more | Decided. Only software: the Pi acts as a sound card there. The audio board does nothing for it | Record on a computer for an hour |
-| 31 | 5 V in, 4.75 to 5.25 V. At most 1.3 A, of which 0.7 A for the speakers on their own pair of wires | See [power](#power-and-heat) | Meter in series |
+| 31 | 5 V in, 4.75 to 5.25 V. At most 1.2 A, of which 0.6 A for the speakers on their own pair of wires | See [power](#power-and-heat) | Meter in series |
 | 32 | Works in the closed case with the air around the boards at 60 °C. No part above 85 °C | The case is the heat sink | One hour at the loudest, with a thermometer on each chip |
 | 33 | Boards touch the case at **one** point. Contact 1 of each XLR goes to the case at the socket, by the shortest way. All other sockets are insulated | More than one way for the current gives hum | Everything of nr 13 and nr 20 again in the closed case, also while charging |
 | 34 | Every wire to a socket ends in a plug that fits one way only. Different numbers of contacts, so that two cannot be swapped | Wired by hand | Try to swap them |
 | 35 | At most 17 mm high, with the plugs in | The place in the case | Calliper |
-| 36 | 4 pins of the Pi and 2 contacts of the converters stay free, on test points | For what we forgot | Look at the drawing |
+| 36 | 3 pins of the Pi and 2 contacts of the converters stay free, on test points | For what we forgot | Look at the drawing |
 | 37 | Only our own 5 V comes in. No mains. A fuse or a current limit for each board, and 48 V is marked on the board | A short circuit must not reach the battery | Short each supply, on a bench supply with a limit |
 
 ## Why it is like this
 
 ### The driver
-Read in the source of the Linux of the Pi, 6.12, on 2026-12-26:
+Read on 2026-12-26. Nothing of it is tried on a real Pi 5.
 
-- [The driver of the sound pins](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/sound/soc/bcm/bcm2835-i2s.c) allows exactly
-  2 channels each way. The Pi 4 has one line for sound in and one for sound out
-- The plan was [this ready driver](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/sound/soc/bcm/hifiberry_dacplusadcpro.c) for a
-  PCM5242 and a PCM1863. It is one pair each way. **So it does not work for 4 channels out, nor for 6**
-
-| Way out | Good | Bad |
+| Question | Answer | Where it says so |
 |---|---|---|
-| **A USB sound chip on our board, [XMOS XU316](https://www.xmos.com/xcore-ai) (recommended)** | The driver is in every Linux. One device, one clock, 6 out and 4 in. The [program for the chip](https://github.com/xmos/sw_usb_audio) is ready and free to use on their chips. Works on any computer, so it can be tested without a Pi | One more chip (about $10) and board. We set up its program with their tool, which may ask for an account. Takes one of the two free USB sockets |
-| A Pi 5 | Has 4 lines each way. Drivers for 8 channels are there, only for the Pi 5 | More power and heat. The plan for the case and the battery starts again |
-| A bought module, [miniDSP MCHStreamer](https://www.minidsp.com/products/usb-audio-interface/mchstreamer) | Does what the USB chip does, ready made. Good for the first test | About $105 to $180, and one more board |
-| Extra chips that fool the Pi, as in the driver `audioinjector-octo` | Stays on the Pi 4 | A driver of our own. Channels can change places, and then the headphone sound goes to the speakers on stage |
-| Two sound cards | Cheap | Two clocks. Does not meet nr 22 and nr 29 |
+| How many lines for sound reach the pins? | **Four in and four out**, each with 2 channels | [Raspberry Pi's paper on I2S](https://pip-assets.raspberrypi.com/categories/1259-audio-camera-and-display/documents/RP-009699-WP-1-Using%20the%20I2S%20peripherals%20on%20Raspberry%20Pi%20SBCs.pdf), tables 3 and 4. The same in [the document of the chip](https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf), 3.7.1, and in [its driver for the pins](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/drivers/pinctrl/pinctrl-rp1.c) |
+| "Only two are connected to usable pins"? | That is about the three sound *units* in the chip, not about lines. The two are the same pins twice: one unit makes the clock, the other follows one | The same paper, "Raspberry Pi 5" |
+| 6 out and 4 in at once? | Yes, on one clock, when the program opens **6 in and 6 out**. Two of the inputs stay silent | [The ready driver](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/sound/soc/bcm/rpi-simple-soundcard.c), `hifiberry-dac8x`: up to 8 each way, and as many in as out. [The driver below it](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/sound/soc/dwc/dwc-i2s.c) takes 2, 4, 6 or 8 |
+| Has anybody done it? | HiFiBerry sells 8 out with 8 in for the Pi 5, and [shows it recording 8 channels](https://www.hifiberry.com/docs/projects/build-a-multi-channel-digital-audio-workstation-daw/) | We found no measurement with all in and out at the same time |
+| Who makes the clock? | The Pi. 3.072 MHz, which is exactly one twentieth of its sound clock of 61.44 MHz | [The list of its clocks](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/rp1.dtsi) |
 
-**So that nothing is lost if this choice changes**, the converter board only has converters and a plain plug for digital sound.
-That plug fits a Pi 5, a bought module or our USB board. On a Pi 4 alone it plays the main pair with the ready driver.
+What follows from it:
+
+- **No driver of our own.** `dtoverlay=hifiberry-dac8x` is enough for the first test. It looks at GPIO5: joined to ground means that there are
+  inputs. So the board joins it to ground through 1000 ohm
+- That setting also takes GPIO24, 26 and 27, which we do not need. A file of our own of about 40 lines gives those back. It is a
+  setting, not a driver
+- The program has to open it with **32 bits**. The ready driver does not fix the speed of the clock, and with 24 bits it becomes 48 instead of 64
+  steps for each sample
+- Linux does not know which converters are there. So **our program sets them up** over I2C at every start: volume, which input,
+  and that they take their clock from the Pi. The converters stay silent until that is done
+- A Pi gives no fast clock (MCLK). The PCM5242 and the PCM1865 make it themselves from the slow one, both data sheets describe that. The
+  first chip needs a setting for it, the second does it by itself
+- If the clock of the Pi turns out to be too restless, the board makes it: there is a place for an oscillator of 24.576 MHz, left empty at first. The
+  PCM1865 then leads and the Pi follows, on the same pins. That needs only another setting file, not another board
+
+A Pi 4 has one line each way, so it can only play the main pair. Before this choice the plan was a USB sound chip on a fourth board. That
+is still the way out if the Pi 5 disappoints: the converter board would stay the same.
 
 The app has to learn it too: it opens one device with 2 channels now, and needs 6.
+
+### The pins of the Pi
+| Pins | For |
+|---|---|
+| GPIO18, 19 | Clock for each bit, and for left and right |
+| GPIO21, 23, 25 | Out: main, headphones, Amp |
+| GPIO20, 22 | In: Line in, then microphone with instrument |
+| GPIO2, 3 | I2C: the four converters, the first headphone amp, speakers, sliders and pedals |
+| GPIO12, 13 | A second I2C, for the second headphone amp. Both have the same address, which cannot be changed |
+| GPIO6 | Silences the converters. Silent until the program says otherwise |
+| GPIO16, 17 | Relays of the XLR sockets, and of Amp |
+| GPIO8, 9, 10, 11 | SPI: gain of the microphone |
+| GPIO7 | 48 V on. Off until the program says otherwise |
+| GPIO14, 15 | MIDI in and out (`midi-uart0-pi5`) |
+| GPIO5 | Joined to ground on the converter board, see above |
+| **Free** | GPIO0, 1 and 4. With our own setting file also 24, 26 and 27 |
+
+The Pico with the keys and pads, the card reader, `USB` and the modules use no pins, they are on USB. A fan has its own plug on a Pi 5.
 
 ### 4 or 6 channels out
 | | 4 | **6 (recommended)** |
@@ -101,7 +133,7 @@ The app has to learn it too: it opens one device with 2 channels now, and needs 
 | Room | About the same | About 3 cm² more |
 
 An amp for instruments wants about 10 dB less than a mixer. With 4 channels, turning it down also turns down the XLR. The
-USB chip can do either. The three converters are the same chip with another address (0x4d, 0x4c, 0x4e).
+Pi 5 can do either. The three converters are the same chip with another address (0x4d, 0x4c, 0x4e).
 
 ### The Amp socket
 Tip and ring each have their own channel and their own 250 ohm. So no setting and no plug can do harm.
@@ -139,7 +171,7 @@ A booth output of +24 dBu is the most a mixer usually has. **There is no XLR thr
 
 ### What works at the same time
 The [PCM1865](https://www.ti.com/lit/ds/symlink/pcm1865.pdf) has 4 channels and is as large as the PCM1863, which has 2.
-It costs about $3.50 more, and a second line to the USB chip.
+It costs about $3.50 more, and a second line to the Pi.
 
 | Channel | Gets |
 |---|---|
@@ -151,27 +183,30 @@ With the smaller chip it would be Line in *or* a microphone. Singing over a song
 
 ### Silence at switch-on and off
 1. Power comes. Relays are at rest, so all sockets are joined to ground. Converters are muted by their own contact
-2. The USB chip starts the clock and sets up the converters
-3. The program opens the device, sends silence, and only then switches the relays
+2. The program opens the sound device and sends silence, so the clock runs
+3. It sets up the converters, takes away their mute, and only then switches the relays
 
 Off goes the other way round. When 5 V drops, the relays fall by themselves.
 
 ### Power and heat
-Estimates, in watts:
+In watts. The Pi is from its maker, the rest are estimates:
 
 | Part | While playing | At most |
 |---|---|---|
-| USB chip | 0.4 | 0.5 |
-| Converters and clock | 0.5 | 0.6 |
+| Converters | 0.5 | 0.6 |
 | Amplifiers of the outputs | 0.3 | 0.3 |
 | Three relays | 0.3 | 0.3 |
 | Microphone and 48 V | 0.6 | 1.3 |
 | Headphones | 0.2 | 0.4 |
 | Speakers | 0.5 | 3 |
-| **All** | **2.8** | **6.4** |
+| **The three boards** | **2.4** | **5.9** |
+| Pi 5 | 5 (estimate) | [10.1](https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/) |
 
-[hardware.md](hardware.md) has 1.3 and 5 for these. With the pad lights limited, everything at its most then comes to about 29.9 W, and the charging board gives 30 W.
-Too close: a second supply or a limit on the speakers is needed.
+- The same page gives 3.0 W for a Pi 5 that does nothing, and 6.8 W at full work without cooling, because it slows down at 80 °C. A Pi 4: 2.6 and 6.2 W
+- The deck with everything at its most, and the pad lights limited, comes to about **33 W. The charging board is good for 30.** So a second supply
+  for lights and speakers is needed, or a limit on both. The numbers are in [hardware.md](hardware.md#power)
+- Playing makes about 2 W more heat than planned for the Pi 4, and at full work about 4 W more in one spot. The block of metal
+  from the chip to the case matters more now. Test it before the case is made
 
 | Supply | Made from 5 V by | For |
 |---|---|---|
@@ -182,37 +217,45 @@ Too close: a second supply or a limit on the speakers is needed.
 
 ## How it hangs together
 ```
-Pi 4 --USB--> D: USB chip --digital sound--> A: converters --> relays --> XLR left, XLR right
-  |                                          |    |     \---> relay ---> Amp
-  |                                          |    +--headphone pair---> C: headphones 1 and 2
-  |                                          |    +--main pair--------> C: speakers
-  |                                          +<-- Line in
-  |                                          +<-- B: microphone, instrument
-  |                                          +<-- C: built-in microphone
-  +--SPI, two wires-----> B: gain, 48 V on
-  +--I2C, serial--------> C: volumes, sliders, pedals, MIDI
-  +--Computer socket----> sound to and from a computer (software)
+Pi 5 --sound pins------> A: converters --> relays --> XLR left, XLR right
+  |                      |    |     \---> relay ---> Amp
+  |                      |    +--headphone pair---> C: headphones 1 and 2
+  |                      |    +--main pair--------> C: speakers
+  |                      +<-- Line in
+  |                      +<-- B: microphone, instrument
+  |                      +<-- C: built-in microphone
+  +--SPI, one wire-----> B: gain, 48 V on
+  +--I2C, serial-------> C: volumes, sliders, pedals, MIDI
+  +--its USB-C socket--> Computer: sound and notes to and from a computer (software)
 ```
 
-| Board | What is on it | Size (estimate), mm |
-|---|---|---|
-| A, converters | 3 x PCM5242, PCM1865, clock, output amplifiers, relays, ±4.5 V, 3.3 V | 100 x 56.5 |
-| B, microphone | One preamp, instrument input, 48 V, ±5 V | 65 x 45 |
-| C, headphones and the rest | 2 headphone amps, speaker amp, MIDI, pedals, sliders, built-in microphone | 65 x 56.5 |
-| D, USB | XU316, its memory, its supplies | 40 x 35 |
+| Board | What is on it | Size (estimate), mm | When |
+|---|---|---|---|
+| A, converters | 3 x PCM5242, PCM1865, output amplifiers, relays, ±4.5 V, 3.3 V | 100 x 56.5 | First |
+| C, headphones and the rest | 2 headphone amps, speaker amp, MIDI, pedals, sliders, built-in microphone | 65 x 56.5 | Second |
+| B, microphone | One preamp, instrument input, 48 V, ±5 V | 65 x 45 | Last. Nothing else waits for it |
 
-| Cable | What goes over it |
-|---|---|
-| D to A, 16 wires | Three clocks, 3 lines out, 2 lines in, control (I2C), mute, 5 of ground. The clock is on A. As short as possible |
-| A to B, 8 wires | Microphone (2), instrument, ground between them. 5 V has its own pair |
-| A to C, 8 wires | Headphone pair, main pair, built-in microphone, ground between them |
-| Pi to B, Pi to C | Control, 3.3 V, ground |
-| To the sockets | 3 wires for each XLR and for Amp, Line in and combo. Shielded for everything that comes in |
+**Board A alone, with a Pi 5, already plays to XLR and Amp and records from Line in.** The inputs for B and C are quiet while nothing is
+plugged in there.
+
+| Cable | What goes over it | Contacts |
+|---|---|---|
+| Pi to A, sound | 2 clocks, 3 lines out, 2 lines in, ground between them. 15 cm at most | 12 |
+| Pi to A, control | I2C (2), mute, 2 relays, GPIO5, ground | 7 |
+| Charging board to A | 5 V, ground | 2 |
+| B to A | Microphone (2), instrument, ground between them | 6 |
+| A to C | Headphone pair, balanced (4), main pair (2), built-in microphone, ground between them | 10 |
+| Pi to B, Pi to C | Control, 3.3 V, ground | Not counted yet |
+| A to each XLR | Contacts 2 and 3, and the screen of the wire. Contact 1 goes to the case at the socket | 3 |
+| A to Amp | Tip, ring, 2 of ground | 4 |
+| A to Line in | Left, right, 3 of ground | 5 |
 
 - The plugs are JST PH, upright, about 6 mm high. The wire to a socket is soldered there
-- **Room in the case:** all four are about 13 700 mm². The place now is 65 x 56.5 mm, a quarter of that. Add about 15 mm on one side of
+- **Room in the case:** all three are about 12 200 mm². The place now is 65 x 56.5 mm, a third of that. Add about 15 mm on one side of
   each for plugs. A slightly thicker case is probably the cheapest way. Not calculated
-- B stays as far from the charging board and the speakers as the case allows. D sits next to the Pi
+- A Pi 5 is as large as a Pi 4, but its network socket is on the other side of the USB sockets, and its USB-C and screen plugs
+  moved. The drawings still show a Pi 4
+- B stays as far from the charging board and the speakers as the case allows
 
 ## What others do: pedal-codec
 [pedal-codec](https://github.com/pedal-science/pedal-codec) is an audio board for a Pi in a guitar pedal, with one chip for in and out (TAC5212).
@@ -227,7 +270,7 @@ are simulated.
 | Protection of the microphone input | 23.5 µF, 10 ohm, diodes to the supply (SS14), 22 ohm | Not designed yet |
 | 48 V coming back into the XLR outputs | Blocked by capacitors (2 x 47 µF, 63 V in each contact), then diodes. 4.25 A for a moment when a contact is shorted, 13.4 mA at most in the amplifier | No capacitors: relay, 200 ohm and diodes. 0.24 A for a moment |
 | Loudest at XLR | +8.1 dBu, from 5 V only | +14.3 dBu, from ±4.5 V |
-| Driver | None in Linux yet. TI's was sent in, and changes were asked for. They set up the chip from a program | In Linux already |
+| Driver | None in Linux yet for the chip. TI's was sent in, and changes were asked for. They set up the chip from a program | A ready one for the Pi 5. The chips are set up from our program, as they do |
 | Channels | 2 in, 2 out | 4 in, 6 out |
 
 What we take from it as ideas:
@@ -237,9 +280,9 @@ What we take from it as ideas:
 - A shorted contact puts 0.34 W into its 6810 ohm. One small resistor is too weak, they use two in series
 - Their capacitors differ by up to 20 %, which lets some hum through. A reason to stay without them at our outputs
 - Quieter for the microphone input of a stage box: they have a switch of -20 dB. We can turn down the main pair in the program
-- A real switch for 48 V is safer than a program. Worth thinking about, there is little room for it on the back
+- A real switch for 48 V is safer than a program. Decided: the program, with nr 24 as the answer to that
 
-Their chip has no driver in Linux and only one pair out, so it does not change our choice. An XLR cable with a grounded contact is not in what we read.
+Their chip has only one pair out, so it does not change our choice. An XLR cable with a grounded contact is not in what we read.
 
 **May we use parts of it?** Yes. The hardware and its documents are under
 [CERN-OHL-P 2.0](https://github.com/pedal-science/pedal-codec/blob/main/LICENSE-CERN-OHL-P), the free kind: our board does not have to
@@ -252,25 +295,42 @@ get the same licence. The scripts are MIT. If we copy a part of the design, we h
 
 Nothing of it is in our board. Whether to use any is not decided.
 
+## Decided
+| What | Since |
+|---|---|
+| Raspberry Pi 5, its own sound pins, no USB sound chip | 2026-12-26 |
+| Two pairs or more: main, and headphones with their own sound | 2026-12-26 |
+| 48 V stays, switched by the program, on the microphone board. That board may come last | 2026-12-26 |
+| No XLR through | 2026-12-26 |
+
 ## To decide
 | Question | Our advice |
 |---|---|
-| 4 or 6 channels out | 6. About $5 to 10 more, and Amp gets its own level |
-| How Linux gets the sound | The USB chip. First try the converter board with a bought module or a Pi 5, before our USB board is made |
-| Is the extra money all right | About $25 more in parts for each deck. For the design about $650 to $950 more (one more board made twice, a kit to try, more review). Estimates |
+| 4 or 6 channels out | 6. About $5 to 10 more, and Amp gets its own level. The Pi 5 has room for it, and it costs no other driver |
 | Only 48 000 per second | Yes. One clock |
 | Line in and microphone together | Yes, the PCM1865 |
-| USB chip on its own board | Yes, until it works. Later it can move onto A |
-| 48 V: by the program or a real switch | By the program, with the light on the 48 V itself. Ask the reviewer |
-| Is 48 V needed at all | Keep it, on its own board. Everything else works without that board |
-| Room in the case | Make the place for four boards before their outlines are fixed |
+| Power | A second supply for the pad lights and the speakers. The charging board alone is 3 W short |
+| Room in the case | Make the place for three boards before their outlines are fixed |
 | Parts from pedal-codec | Not now. Look again at its microphone protection when board B starts |
-| Who reviews it | Somebody with experience, before anything is ordered. The 48 V first |
+| Who reviews it | Somebody with experience, before anything is ordered |
+
+**Money (estimates).** Without the USB chip: about $13 less in parts for each deck, and one board less to design, about $500 with both tries.
+A Pi 5 costs more than a Pi 4, look up today's price before buying. The first board, two tries with a review of it: about $700.
+
+## The next step
+Nothing has to be bought for the first two:
+
+1. The app opens 6 channels, on any sound card that has them
+2. The schematic of board A as code, with KiCad's check at 0 errors, then the placement. The values are in `board/limits.ts`, the chips in
+   `board/parts.ts`. Still missing there: the plugs, the resistors and capacitors with their numbers, a fuse and the protection of the supplies
+3. A Pi 5 alone, still without a board: load the setting, open 6 in and 6 out, join GPIO21 to 20 and GPIO23 to 22 with a wire, and see
+   whether what goes out comes back. That proves the driver for the price of a Pi
+4. Only then order board A
 
 ## Not checked
+- The driver on a real Pi 5, with 6 in and 6 out at once. It is only read in the source
+- How restless the clock of the Pi 5 is, and what that does to nr 20
 - Everything that needs a real board: hum, noise, heat, distortion with a grounded contact
-- The conditions for downloading the tool of XMOS. The page did not open
-- How the USB chip's program is set to 6 out and 4 in with these converters. It is described as possible, not tried
 - Whether the LM27762 can be had where the boards are made. It was not in the list of that shop
 - The drawing of the JST plugs
-- What Linux does with sound out of `Computer` and the USB chip at the same time. Those have two clocks, so the program has to even them out
+- What Linux does with sound out of `Computer` and the converters at the same time. Those have two clocks, so the program has to even them out
