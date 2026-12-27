@@ -1,21 +1,42 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "only what the sound thread does may not wait. Its files forbid it again"
+)]
 
 mod apart;
 mod app;
 mod audio;
+mod browse;
 mod commands;
+#[cfg(test)]
+mod contract;
+mod disk;
 mod files;
 mod gear;
 mod jobs;
 mod keeper;
+mod kits;
 mod loops;
 mod mic;
 mod midi;
 #[cfg(target_os = "linux")]
 mod pen;
+#[cfg(test)]
+mod pretend_disk;
 mod recorder;
+#[cfg(test)]
+mod rubbish;
+mod sampler_commands;
+mod samples;
 mod second_core;
 mod shown;
+#[cfg(test)]
+mod sound_thread;
+mod trim;
+mod wav;
 
 use app::{App, is_device};
 use tauri::Manager;
@@ -40,51 +61,7 @@ fn main() -> tauri::Result<()> {
     let deck = App::start();
     deck.remember();
     let closing = deck.clone();
-    tauri::Builder::default()
-        .manage(deck.clone())
-        .invoke_handler(tauri::generate_handler![
-            commands::everything,
-            commands::keyboards,
-            commands::midi,
-            commands::learn,
-            commands::forget,
-            commands::reverse,
-            commands::gear,
-            commands::use_speaker,
-            commands::use_microphone,
-            commands::try_microphone,
-            commands::play,
-            commands::keys_play,
-            commands::knobs_turn,
-            commands::edit,
-            commands::hear,
-            commands::copy,
-            commands::paste,
-            commands::draw,
-            commands::undo,
-            commands::run,
-            commands::run_from,
-            commands::run_around,
-            commands::play_only,
-            commands::stop,
-            commands::click,
-            commands::volume,
-            commands::record,
-            commands::pause,
-            commands::microphone,
-            commands::save,
-            commands::layers_apart,
-            commands::save_apart,
-            commands::stop_apart,
-            commands::keep_loop,
-            commands::kept_loops,
-            commands::put_loop,
-            commands::hear_loop,
-            commands::throw_loop,
-            commands::songs,
-            commands::open,
-            commands::begin
-        ])
+    commands::given_to(tauri::Builder::default(), deck.clone())
         .setup(move |app| {
             if is_device()
                 && let Some(window) = app.get_webview_window("main")

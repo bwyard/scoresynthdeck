@@ -1,5 +1,42 @@
 # Testing
 
+## What can hurt somebody
+
+How likely and how bad go from 1 to 3. The highest product comes first. "Not covered" is a gap, not a plan.
+
+| What goes wrong | Likely | Bad | Covered by | Not covered |
+|---|---|---|---|---|
+| A song is lost or damaged, or loses its samples | 2 | 3 | Every step of saving fails once, and the power goes off after every step: `app/faults.rs` with the disk of `pretend_disk.rs`; files, recordings that can not be read, and numbers that a wrong clock gives twice: `files.rs`, `app.rs`; samples that moved, are gone or changed: `samples.rs` | What a real card does when it wears out |
+| A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; a MIDI device that is pulled out: `midi.rs`; any order of MIDI messages: `rubbish.rs` | A real keyboard, and a panel that is pulled out of a real deck |
+| The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`; a speaker that goes and comes back, a helper that breaks: `app/faults.rs`, `app-trouble.test.ts` | A real sound card that is pulled out |
+| A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs`, `rubbish.rs`; old keys do not sound on a new speaker, and settings survive a power cut: `app/faults.rs`; damaged settings begin softly: `gear.rs` | A real loudspeaker |
+| It crackles | 2 | 2 | The sound thread asks for no memory and waits for no lock, whatever is played: `sound_thread.rs`, `clippy.toml`; clicks: `playing.rs`, `volume.rs`, `effects.rs`; how long it takes: `speed.rs` | A real sound card, and the time on a Pi |
+| Wrong pitch or time | 2 | 2 | Whole songs sound as before: `known.rs`; `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Songs with noise in them, which is different every time |
+| The app freezes or stops | 1 | 3 | Rubbish in songs, settings, recordings and MIDI: `rubbish.rs`; files that are too large: `files.rs`; a stuck window, a broken helper: `app/faults.rs`; lints that forbid a panic | A slow card: opening a song and beginning a new one wait for it in the window |
+| The window shows something else than the deck does | 2 | 2 | The same cases for the real and the pretend deck: `contract.rs`, `contract.test.ts`; the types come from the Rust code; the real app on Linux | Sound cards and microphones, which only the real app has |
+| The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-record.test.ts`, `app-settings.test.ts`, `app.rs`. It closes when somebody leaves the page | A real microphone. The Rust tests can't open one, and the only one that the test of the real app has hears the app itself |
+| An update fails | 1 | 3 | Songs from every older version open: `files.rs` | There is no installer yet, so neither is a test for one |
+
+### On the deck itself
+
+The deck is a Raspberry Pi 5 with a small Linux that starts straight into this app. There is no keyboard and no
+desktop to get out of a problem, so whatever goes wrong has to get better by itself or say what to do on its
+own screen. Windows is only for developers: the code has to build there, and that is all.
+
+| What goes wrong | Likely | Bad | A test on the PC can show | Only the real deck can show |
+|---|---|---|---|---|
+| The power goes off at any moment | 3 | 3 | After a cut between any two steps of saving, the old song or the new one opens, whole. With a pretend disk that forgets what was not made safe | Whether the card keeps its word: pull the plug a hundred times while it saves |
+| The card is full, worn out or can only be read | 2 | 3 | Every step of saving fails once: it is said, the last good song stays, and it is tried again | How a dying card behaves: slow, or wrong without an error |
+| The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. That belongs to its Linux and not to this app, see [hardware](docs/hardware.md). Nothing does it yet |
+| Nobody can get out of a problem | 2 | 3 | Every message about a problem says so on the screen, and everything can be reached with the buttons beside it | A person with only the deck in their hands |
+| The Pico panel is not there at the start, or goes | 2 | 2 | It is looked for again every two seconds, and what was held is let go | The real USB plug, and the order in which things start |
+| The screen is not there at the start | 1 | 3 | Nothing: it is a matter of Linux and the cable | All of it |
+| The speaker or sound card is not there at the start, or goes | 2 | 3 | It is said. It is looked for every two seconds, and then the sound goes on as loud as it was, without old keys | The real sound card, and how long it takes to start |
+| The Pi is slow or hot | 2 | 2 | How much time the sound takes next to a sum that is always the same, and that a slow window stops nothing | Real time on its own processor, also after an hour in a closed case |
+| An update fails | 1 | 3 | Songs of every older version open | Going back to the version before, by itself. Neither updates nor that exist yet |
+
+## All tests
+
 `pnpm check` runs lint, types and these tests:
 
 | What | Where |
@@ -19,10 +56,25 @@
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
+| Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
+| The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
+| Our own synths are as loud as the others, and one that plays a note at a time slides and goes back to the key below | `crates/deck-core/tests/own.rs` |
 | How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
 | Fills: layers and beats in only the last bar, or in all others | `crates/deck-core/tests/fills.rs` |
 | Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
+| Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
+| Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
+| WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
+| Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
+| The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
+| Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
+| Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song, which stay there when they are thrown away. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
+| The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
+| A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
+| Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
+| The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
+| Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -37,21 +89,37 @@ screen. It listens to what is played:
 - whether a note that is changed follows the group of its layer and the volume
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
+- whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
+- whether a sound that is recorded onto a pad is played by that pad, at the same pitch
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
 has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
-every layer, and puts a loop of it in a song with another speed. It lets a beat swing and looks in the file
-when the late step begins. It saves
-and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
+every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
+of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It lets a beat swing and
+looks in the file when the late step begins. It saves
+and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.
 
 The Rust tests also write the types in `ui/src/types`. Change those in the Rust code.
 
+Some tests compare with what was before. Look at what changed before you keep it:
+
+- `CONTRACT_ANSWERS=write cargo test --release -p deck-sim contract` keeps how the real deck answers from now on,
+  in `ui/src/test/contract-answers.json`. Then `contract.test.ts` says where the pretend deck has to follow
+- `KNOWN_SOUNDS=write cargo test --release -p deck-core --test known` keeps how the known songs sound from now on.
+  Listen to them first
+- `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
+  release settings it fails and says why
+
+`gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
+more times.
+
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:
   see `firmware/panel/simulate`
-- `cargo run --release --example speed -p deck-core` measures how much time the sound takes
+- `cargo run --release --example speed -p deck-core` measures how much time the sound takes, for one note and for twelve
+- `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
 
-Not tested: a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.
+Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.

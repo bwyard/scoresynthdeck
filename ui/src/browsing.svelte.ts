@@ -12,6 +12,7 @@ import {
   isSame,
   OWN,
   type Place,
+  SAMPLES,
   type Shelf,
 } from './ready';
 
@@ -35,8 +36,10 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
     return from ? groupAt(shelf(), from) : OWN;
   });
   const chosen = $derived([selected(), place()?.list ?? 'nothing', place()?.at].join(' '));
+  /** Pad after pad gets a sample, so hitting the next one does not leave them. */
+  let isInSamples = false;
   /** Follows the sound that is picked. In between, it stays where somebody looks. */
-  let looked = $derived(chosen && untrack(() => home));
+  let looked = $derived(chosen && untrack(() => (isInSamples ? SAMPLES : home)));
   let isFinding = $state(false);
   let text = $state('');
 
@@ -47,6 +50,7 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
   const openGroup = (group: string) => {
     isFinding = group === FIND;
     text = '';
+    isInSamples = group === SAMPLES;
     if (!isFinding) looked = group;
   };
 

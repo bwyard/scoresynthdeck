@@ -124,7 +124,7 @@ fn write_all(
             continue;
         }
         let file = folder.join(file_name(&stem.name));
-        write_sound(&file, has_sides, &sound)?;
+        write_sound(&mut fs::File::create(&file)?, has_sides, &sound)?;
         made.push((file, sound.len()));
     }
     let Some(longest) = made.iter().map(|(_, length)| *length).max() else {

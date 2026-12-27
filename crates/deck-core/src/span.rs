@@ -70,6 +70,10 @@ impl Clip {
     pub fn count(&self) -> usize {
         self.notes.len()
     }
+
+    pub(crate) fn notes(&self) -> impl Iterator<Item = &Note> {
+        self.notes.iter()
+    }
 }
 
 impl Span {
@@ -117,7 +121,7 @@ impl Song {
             notes: notes
                 .filter(|note| span.has(note.at))
                 .map(|note| Note {
-                    at: note.at - span.from,
+                    at: note.at.saturating_sub(span.from),
                     ..note
                 })
                 .collect(),
@@ -259,7 +263,8 @@ impl Song {
                 let round = self.round_of_track(span.track);
                 let end = span.to.min(round);
                 let length = length.clamp(1, round);
-                let moments = std::iter::successors(Some(span.from.max(0)), |at| Some(at + every));
+                let moments =
+                    std::iter::successors(Some(span.from.max(0)), |at| at.checked_add(every));
                 moments.take_while(|at| *at < end).fold(self, |song, at| {
                     song.with_one(
                         span.track,

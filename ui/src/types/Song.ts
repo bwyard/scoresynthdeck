@@ -5,6 +5,7 @@ import type { Layer } from "./Layer";
 import type { Level } from "./Level";
 import type { Mix } from "./Mix";
 import type { Place } from "./Place";
+import type { Sample } from "./Sample";
 import type { Section } from "./Section";
 
 export type Song = { tempo: number, 
@@ -23,4 +24,4 @@ sections: Array<Section>, open: number,
 /**
  * How the whole song goes. Empty while it is only one loop.
  */
-order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, };
+order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, samples: Array<Sample>, };

@@ -1,0 +1,161 @@
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { deck, type Deck, type Listeners } from './deck';
+import answers from './test/contract-answers.json';
+import cases from './test/contract-cases.json';
+import { createFakeDeck } from './test/fake-deck';
+
+/**
+ * The same cases go to the real deck, in `crates/deck-sim/src/contract.rs`. Its answers are kept in
+ * `contract-answers.json`, and here the pretend one has to give the same.
+ */
+type Asked = readonly [command: string, details: object];
+const isAsked = (value: unknown): value is Asked =>
+  Array.isArray(value) && value.length === 2 && typeof value[0] === 'string';
+const askedIn = (all: readonly unknown[]) => all.filter(isAsked);
+const same = cases.same.map(({ name, does }) => ({ name, does: askedIn(does) }));
+const wanted = new Map<string, readonly unknown[]>(Object.entries(answers));
+const everythingAsked = [...same.flatMap(({ does }) => does), ...askedIn(cases.understood)];
+
+/** What the window calls for every command, with the details in the same order. */
+const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
+  ['everything', 'everything'],
+  ['keyboards', 'keyboards'],
+  ['play', 'play'],
+  ['keys_play', 'keysPlay'],
+  ['knobs_turn', 'knobsTurn'],
+  ['midi', 'midi'],
+  ['learn', 'learn'],
+  ['forget', 'forget'],
+  ['reverse', 'turnRound'],
+  ['click', 'click'],
+  ['volume', 'volume'],
+  ['edit', 'edit'],
+  ['hear', 'hear'],
+  ['copy', 'copy'],
+  ['paste', 'paste'],
+  ['draw', 'draw'],
+  ['undo', 'undo'],
+  ['record', 'record'],
+  ['pause', 'pause'],
+  ['microphone', 'microphone'],
+  ['gear', 'gear'],
+  ['use_speaker', 'useSpeaker'],
+  ['use_microphone', 'useMicrophone'],
+  ['try_microphone', 'tryMicrophone'],
+  ['run', 'run'],
+  ['run_from', 'runFrom'],
+  ['run_around', 'runAround'],
+  ['play_only', 'playOnly'],
+  ['stop', 'stop'],
+  ['save', 'save'],
+  ['layers_apart', 'layersApart'],
+  ['save_apart', 'saveApart'],
+  ['stop_apart', 'stopApart'],
+  ['keep_loop', 'keepLoop'],
+  ['kept_loops', 'keptLoops'],
+  ['put_loop', 'putLoop'],
+  ['hear_loop', 'hearLoop'],
+  ['throw_loop', 'throwLoop'],
+  ['songs', 'songs'],
+  ['open', 'open'],
+  ['begin', 'begin'],
+  ['begins', 'begins'],
+  ['folder', 'folder'],
+  ['try_file', 'tryFile'],
+  ['use_file', 'useFile'],
+  ['record_sample', 'recordSample'],
+  ['finish_sample', 'finishSample'],
+  ['own', 'own'],
+  ['use_sample', 'useSample'],
+  ['name_sample', 'nameSample'],
+  ['hide_sample', 'hideSample'],
+  ['keep_settings', 'keepSettings'],
+  ['outline', 'outline'],
+  ['chop', 'hits'],
+  ['dress', 'dress'],
+  ['hear_as', 'hearAs'],
+  ['kits', 'kits'],
+  ['keep_kit', 'keepKit'],
+  ['open_kit', 'openKit'],
+  ['hide_kit', 'hideKit'],
+]);
+const ask = (to: Deck, [command, details]: Asked): unknown =>
+  Reflect.apply(to[CALLS.get(command) ?? 'stop'], to, Object.values(details));
+
+/** Only the steps with a note in them, because there are 272. */
+const stepsIn = (steps: unknown) =>
+  (Array.isArray(steps) ? steps : []).flatMap((notes: unknown, part) =>
+    (Array.isArray(notes) ? notes : []).flatMap((note: unknown, step) =>
+      note === null ? [] : [`part ${String(part)} step ${String(step)}: ${JSON.stringify(note)}`],
+    ),
+  );
+/** The pretend deck has a few sounds and jobs of its own, so those are not compared. */
+const OWN = ['sounds', 'sound', 'groups', 'parts', 'jobs', 'device'];
+const compared = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value ?? null, (name, inner: unknown) => {
+      if (OWN.includes(name)) return undefined;
+      if (name === 'steps') return stepsIn(inner);
+      // The deck counts with fewer digits.
+      return typeof inner === 'number' ? Number(inner.toFixed(5)) : inner;
+    }),
+  );
+
+const answerOf = async (fake: Deck, asked: Asked) => {
+  const tell = vi.fn<(what: string, how: unknown) => void>();
+  const hear = (what: string) => (how: unknown) => {
+    tell(what, compared(how));
+  };
+  const listeners: Listeners = {
+    live: hear('live'),
+    key: hear('key'),
+    parts: hear('parts'),
+    song: hear('song'),
+    control: hear('control'),
+    loop: hear('loop'),
+    step: hear('step'),
+    place: hear('place'),
+    end: hear('end'),
+    apart: hear('apart'),
+    drawing: hear('drawing'),
+    microphone: hear('microphone'),
+    loudness: hear('loudness'),
+    sampling: hear('sampling'),
+    volume: hear('volume'),
+    midi: hear('midi'),
+    trouble: hear('trouble'),
+    lost: hear('lost'),
+    pen: hear('pen'),
+  };
+  const end = fake.follow(listeners);
+  const answer = compared(await ask(fake, asked));
+  end();
+  return { answer, told: tell.mock.calls };
+};
+
+afterEach(clearMocks);
+
+describe('the pretend deck answers as the real one', () => {
+  test.each(same)('$name', async ({ name, does }) => {
+    expect(wanted.get(name)).toHaveLength(does.length);
+    const fake = createFakeDeck({}, []);
+    await does.reduce(async (before, asked, at) => {
+      await before;
+      expect([asked, await answerOf(fake, asked)]).toEqual([asked, wanted.get(name)?.[at]]);
+    }, Promise.resolve());
+  });
+});
+
+test('the window sends every command with the details that the real deck understands', () => {
+  const send = vi.fn<(command: string, details: unknown) => void>();
+  mockIPC(send);
+  everythingAsked.forEach((asked) => void ask(deck, asked));
+  const sent = send.mock.calls.map(([command, details]) => [command, details ?? {}]);
+  expect(sent).toEqual(everythingAsked);
+});
+
+test('there is a case for everything that the window can ask', () => {
+  const asked = new Set(everythingAsked.map(([command]) => CALLS.get(command)));
+  expect(asked).toEqual(new Set(Object.keys(deck).filter((name) => name !== 'follow')));
+});

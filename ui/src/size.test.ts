@@ -42,6 +42,13 @@ it.each([
   'Groups',
   'Theremin',
   'Draw',
+  'Open a sample',
+  'Record a sample',
+  'Drum kits',
+  'Change this sample',
+  'Give it a name',
+  'Cut it up',
+  'Pads it stops',
 ])('can be read and touched on the real screen: %s', async (page) => {
   const session = createSession(createFakeDeck({ device: true }), {
     getItem: () => null,
@@ -53,9 +60,17 @@ it.each([
     expect(session.device).toBe(true);
   });
   const shown = within(await screen.findByRole('region', { name: 'Screen' }));
+  const change = ['Sounds', 'My samples', 'Door', 'Change this sample'];
   const ways: Readonly<Record<string, readonly string[]>> = {
     'Find a sound': ['Sounds', page],
     Draw: ['Theremin', page],
+    'Open a sample': ['Sounds', 'My samples', page],
+    'Record a sample': ['Sounds', 'My samples', page],
+    'Drum kits': ['Sounds', 'My samples', page],
+    'Change this sample': change,
+    'Give it a name': [...change, 'More', page],
+    'Cut it up': [...change, page],
+    'Pads it stops': ['Settings', 'Pads', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],
@@ -66,7 +81,7 @@ it.each([
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {
     await before;
-    await user.click(shown.getByRole('button', { name }));
+    await user.click(await shown.findByRole('button', { name }));
   }, Promise.resolve());
 
   const all = [...document.querySelectorAll('.device *')];

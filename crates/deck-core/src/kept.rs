@@ -14,7 +14,7 @@ impl Song {
         let (name, bars, layer) = match layer {
             Some(at) => {
                 let layer = self.layers.get(at)?;
-                let sounds: Vec<_> = layer.sounds().into_iter().collect();
+                let sounds: Vec<_> = layer.sounds(&self.samples).into_iter().collect();
                 let bars = u8::try_from(self.round_of(at) / BAR).ok()?;
                 (sounds.join(", "), bars, layer.clone())
             }
@@ -31,8 +31,10 @@ impl Song {
                 output: Self::default().mix.keys,
                 ..layer
             }],
+            samples: self.samples.clone(),
             ..Self::default()
-        };
+        }
+        .with_needed_samples();
         (!song.is_empty()).then_some((name, song))
     }
 
@@ -67,7 +69,7 @@ impl Song {
             bars: (kept.bars != self.bars).then_some(kept.bars),
             ..layer
         });
-        Some(self)
+        Some(self.with_samples(&kept.samples))
     }
 
     /// Only a kept loop, as it would sound in this song: with its speed, its swing and its effects, and round by

@@ -103,8 +103,10 @@ pub(crate) struct Player {
 
 impl Player {
     pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
+        let mut synth = Synth::new(sample_rate, song.first());
+        synth.follow(&song);
         Self {
-            synth: Synth::new(sample_rate, song.first()),
+            synth,
             theremin: Theremin::new(sample_rate),
             line: Route::default(),
             line_gain: Gain::default(),
@@ -155,6 +157,7 @@ impl Player {
         let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
         let song = &self.song;
+        self.synth.follow(song);
         let last = song.order.len().saturating_sub(1);
         self.around = self
             .around
@@ -441,12 +444,19 @@ impl Player {
         let section = section.map_or(self.song.open(), |place| place.section);
         for due in round.due(tick - began, self.song.mix.beat) {
             let length = self.song.swing.heard_length(tick, due.length);
+            // A late step is shorter, but that takes nothing off a recording.
+            let least = if self.synth.plays_sample(due.part, due.own) {
+                due.length as f64
+            } else {
+                1.0
+            };
+            let blocks = length.max(least) / ticks_per_block;
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
                 velocity: due.velocity,
                 own: due.own,
-                blocks: Some((length / ticks_per_block).max(1.0) as u32),
+                blocks: Some(blocks.max(1.0) as u32),
                 route: due.route,
                 from: Some((section, due.layer)),
             });
@@ -536,13 +546,13 @@ fn rendered<const CHANNELS: usize>(
         }
         block(&mut player, &mut rack);
     }
-    if !has_effects {
-        return sound;
+    if !is_over(&player, &rack) {
+        return faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS);
     }
-    if is_over(&player, &rack) {
+    if has_effects {
         without_silent_end(sound, loops, CHANNELS)
     } else {
-        faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS)
+        sound
     }
 }
 

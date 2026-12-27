@@ -1,9 +1,9 @@
 //! Records one round of the loop from the microphone.
 
 use crate::audio::Moment;
-use crate::gear::{self, Kind};
+use crate::gear::{self, Kind, is_the_end};
 use cpal::traits::{DeviceTrait, StreamTrait};
-use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::Take;
 use std::error::Error;
@@ -43,7 +43,7 @@ impl Ear {
     }
 
     /// Keeps what came in, with all channels as one. It is lost when nobody takes it away.
-    fn hear<T: Sample>(&self, input: &[T], channels: usize)
+    pub fn hear<T: Sample>(&self, input: &[T], channels: usize)
     where
         f32: FromSample<T>,
     {
@@ -136,14 +136,6 @@ where
             }
         },
         None,
-    )
-}
-
-/// Whether nothing comes from the microphone any more. After a hiccup it goes on.
-fn is_the_end(kind: ErrorKind) -> bool {
-    !matches!(
-        kind,
-        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
     )
 }
 
@@ -278,6 +270,7 @@ impl Catch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cpal::ErrorKind;
     use std::time::Duration;
 
     const RATE: u32 = 1_000;

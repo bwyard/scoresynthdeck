@@ -5,7 +5,9 @@ use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
 };
 use crate::notes::NoteChange;
+use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
+use crate::sounds::is_from_before;
 use crate::span::SpanChange;
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -227,6 +229,9 @@ pub struct Song {
     /// How the whole song goes. Empty while it is only one loop.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Place>,
+    /// Every sample that is played in it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<Sample>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -381,6 +386,7 @@ impl Default for Song {
             before: Vec::new(),
             after: Vec::new(),
             order: Vec::new(),
+            samples: Vec::new(),
         }
     }
 }
@@ -389,6 +395,13 @@ impl Song {
     /// Whether every layer and every beat is as loud as it was made, and no beat is off.
     pub fn has_first_levels(&self) -> bool {
         self.rounds().all(Round::has_first_levels)
+    }
+
+    /// Whether everything is played with a sound that the versions before our own synths have too.
+    pub fn has_first_sounds(&self) -> bool {
+        let notes = self.all_layers().flat_map(|layer| &layer.notes);
+        let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
+        parts.map(|part| part.sound).all(is_from_before)
     }
 
     /// Whether any layer goes round by itself.
@@ -543,6 +556,7 @@ impl Song {
                     effects: self.effects,
                     easy: self.easy,
                     mix: self.mix,
+                    samples: self.samples,
                     ..Self::default()
                 };
             }

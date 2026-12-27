@@ -1,0 +1,210 @@
+//! The families of synths, and everything that differs between them. The rest of the deck only knows a `Sound`.
+//!
+//! A new family is a file of its own with its body and its row for each sound, one more `Engine` with what the
+//! compiler then asks for in here, and its rows at the end of `SOUNDS`.
+
+use crate::dials::Dial;
+use crate::fm::Rings;
+use crate::own::{self, OwnBody};
+use crate::plaits::{Plaits, PlaitsBody, RAIN};
+use crate::sample::{Play, Sample};
+use crate::sampler::{self, SamplerBody};
+use crate::score::{Instruments, Played, Recipe, ScoreNote};
+use crate::sounds::Sound;
+use crate::synth::{BLOCK, KNOBS, Part};
+use deck_synths::Kind;
+
+/// What makes a sound, and what its first knobs do.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Engine {
+    Plaits(Plaits),
+    Score(&'static Recipe),
+    /// A recording, or a piece of one. Which one is in the part.
+    Sample,
+    /// One of our own.
+    Own(Kind),
+}
+
+/// The keys between which `lift` goes up, half an octave apart.
+pub(crate) const LIFTED: [f32; 6] = [78.0, 84.0, 90.0, 96.0, 102.0, 108.0];
+
+impl Engine {
+    /// Makes the sounds about as loud as each other.
+    pub fn level(self) -> f32 {
+        match self {
+            Self::Plaits(engine) => engine.level(),
+            Self::Score(recipe) => recipe.level,
+            Self::Sample => sampler::LEVEL,
+            Self::Own(_) => own::LEVEL,
+        }
+    }
+
+    /// Decibels to add at the `LIFTED` keys, for what gets far quieter up there.
+    pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
+        match self {
+            Self::Plaits(engine) => engine.lift(knobs),
+            Self::Score(_) | Self::Sample | Self::Own(_) => [0.0; LIFTED.len()],
+        }
+    }
+
+    /// What a knob does, without the one that fades the sound.
+    pub fn dial(self, knob: usize) -> Option<Dial> {
+        match self {
+            Self::Plaits(engine) => engine.dials.get(knob).copied(),
+            Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
+            Self::Sample => sampler::dial(knob),
+            Self::Own(kind) => own::dial(kind, knob),
+        }
+    }
+
+    /// How far a knob that is at `value` can move by itself.
+    pub fn moving_range(self, knob: usize, value: f32) -> (f32, f32) {
+        match self {
+            Self::Plaits(engine) => engine.moving_range(knob, value),
+            Self::Score(_) | Self::Sample | Self::Own(_) => (0.0, 1.0),
+        }
+    }
+
+    /// Whether it can be quiet for a while and go on.
+    pub fn pauses(self) -> bool {
+        matches!(self, Self::Plaits(Plaits { number: RAIN, .. }))
+    }
+
+    /// Seconds that it is heard after its key, when it fades by a time of its own.
+    pub fn ring_seconds(self, sound: &Sound, part: &Part, note: u8, rings: &Rings) -> Option<f32> {
+        match self {
+            Self::Plaits(engine) => engine.ring_seconds(part, note, rings),
+            Self::Sample if part.sample.is_some_and(|cut| cut.play == Play::Once) => {
+                Some(f32::INFINITY)
+            }
+            Self::Score(_) | Self::Sample => Some(sound.fade_seconds(part.knobs)),
+            Self::Own(kind) => Some(kind.fade_seconds(part.knobs)),
+        }
+    }
+
+    /// Whether a new key takes the place of the one before, instead of sounding along with it.
+    pub fn is_alone(self) -> bool {
+        matches!(self, Self::Own(kind) if kind.is_alone())
+    }
+
+    /// Whether a new key goes on from the note before without a start of its own.
+    pub fn slides(self, knobs: [f32; KNOBS]) -> bool {
+        matches!(self, Self::Own(kind) if kind.glide_seconds(knobs) > 0.0)
+    }
+}
+
+/// Everything a body may know. No clock, no song and no other voice.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ask {
+    pub sound: &'static Sound,
+    /// The knobs have the movement in them.
+    pub part: Part,
+    pub note: u8,
+    /// How far its pitch is moved.
+    pub notes: f32,
+    pub velocity: f32,
+    /// How much the key is still held.
+    pub lasting: f32,
+    /// The first block of a note.
+    pub begins: bool,
+    /// Whether it takes the place of a note of the same keys, and can slide from there.
+    pub follows: bool,
+    /// The block without a trigger, for a voice that is taken over.
+    pub restarts: bool,
+    /// For what is a little different in every note. The same one gives the same samples.
+    pub seed: u32,
+}
+
+/// What all voices share.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tools<'a> {
+    pub instruments: &'a Instruments,
+    pub samples: &'a [Sample],
+    pub sample_rate: f32,
+    pub block_seconds: f32,
+}
+
+/// A voice of every family. All are there from the start, so that nothing is made while it plays.
+#[derive(Debug)]
+pub(crate) struct Bodies {
+    plaits: PlaitsBody,
+    score: ScoreNote,
+    sampler: SamplerBody,
+    own: OwnBody,
+}
+
+impl Bodies {
+    pub fn new(rate: f32) -> Self {
+        Self {
+            plaits: PlaitsBody::new(rate),
+            score: ScoreNote::default(),
+            sampler: SamplerBody::default(),
+            own: OwnBody::new(rate),
+        }
+    }
+
+    /// Whether it has to be without a trigger for a block before it can start again.
+    pub fn is_triggered(&self) -> bool {
+        self.plaits.is_triggered()
+    }
+
+    /// Whether it has nothing more to play. Only a sample knows that, and it can be quiet before.
+    pub fn is_over(&self, engine: Engine) -> Option<bool> {
+        matches!(engine, Engine::Sample).then(|| !self.sampler.is_playing())
+    }
+
+    /// The bare tone, and whether it takes the place of another in a way that would click.
+    pub fn block(&mut self, ask: &Ask, tools: Tools) -> ([f32; BLOCK], bool) {
+        match ask.sound.engine {
+            Engine::Plaits(engine) => {
+                let replaces =
+                    self.score.is_playing() || self.sampler.is_playing() || self.own.is_playing();
+                self.score.stop();
+                self.sampler.stop();
+                self.own.stop();
+                (self.plaits.block(engine, ask), replaces)
+            }
+            Engine::Score(recipe) => {
+                self.sampler.stop();
+                self.own.stop();
+                self.by_score(recipe, ask, tools)
+            }
+            Engine::Sample => {
+                self.score.stop();
+                self.own.stop();
+                self.sampler.block(ask, &tools)
+            }
+            Engine::Own(kind) => {
+                self.score.stop();
+                self.sampler.stop();
+                self.own.block(kind, ask)
+            }
+        }
+    }
+
+    fn by_score(
+        &mut self,
+        recipe: &'static Recipe,
+        ask: &Ask,
+        tools: Tools,
+    ) -> ([f32; BLOCK], bool) {
+        let played = Played {
+            sound: ask.part.sound,
+            recipe,
+            knobs: ask.part.knobs,
+            note: ask.note,
+            notes: ask.notes,
+            velocity: ask.velocity,
+            fade: ask.sound.fade_seconds(ask.part.knobs),
+            seed: ask.seed,
+        };
+        let is_held = ask.lasting > 0.0;
+        let begins = ask.begins || (is_held && !self.score.is_of(played.sound));
+        if begins {
+            self.score
+                .start(tools.instruments, &played, tools.sample_rate);
+        }
+        let out = self.score.next(&played, is_held, tools.block_seconds);
+        (out, begins)
+    }
+}

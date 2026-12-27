@@ -1,13 +1,16 @@
 //! Loops that are kept apart from their songs, to put them in any other one.
 
 use crate::app::App;
+use crate::app::sampler::check_room;
+use crate::disk::Place;
 use crate::files::{self, Result, Saved, look_at_loop, names, open_loop, save_loop};
 use crate::recorder::Recorder;
+use crate::samples;
 use crate::shown::ShownSong;
 use deck_core::{Order, Song};
 use serde::Serialize;
 use std::error::Error;
-use std::path::Path;
+use std::string::FromUtf8Error;
 use ts_rs::TS;
 
 #[derive(Debug, PartialEq, Serialize, TS)]
@@ -49,7 +52,7 @@ impl KeptLoop {
 
 /// What the system or the reader says about a file is not for whoever makes music.
 fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
-    if problem.is::<serde_json::Error>() {
+    if problem.is::<serde_json::Error>() || problem.is::<FromUtf8Error>() {
         return "the file is damaged".into();
     }
     match problem.downcast_ref::<std::io::Error>() {
@@ -62,45 +65,53 @@ fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
 }
 
 /// All of them, newest first. One that can't be used is there too, and says why.
-pub fn list(folder: &Path) -> Vec<KeptLoop> {
-    let look = |name: String| match look_at_loop(folder, &name) {
+pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
+    let place = place.into();
+    let look = |name: String| match look_at_loop(place, &name) {
         Ok((title, song)) => {
-            let is_whole = files::has_recordings(folder, &song);
+            let is_whole = files::has_recordings(place, &song);
+            let gone = (!is_whole).then(|| "its recording is gone".into());
             KeptLoop {
-                problem: (!is_whole).then(|| "its recording is gone".into()),
+                problem: gone.or_else(|| samples::first_missing(place, &song)),
                 ..KeptLoop::new(name, title, &song)
             }
         }
         Err(problem) => {
-            let title = files::title_of_loop(folder, &name).unwrap_or_default();
+            let title = files::title_of_loop(place, &name).unwrap_or_default();
             KeptLoop::unread(name, title, problem.as_ref())
         }
     };
-    names(folder, Saved::Loop).into_iter().map(look).collect()
+    names(place, Saved::Loop).into_iter().map(look).collect()
 }
 
 impl App {
     /// Keeps a layer of the open part, or its beat when there is no layer. The song stays as it is.
-    pub fn keep_loop_in(&self, folder: &Path, layer: Option<usize>) -> Result<KeptLoop> {
+    pub fn keep_loop_in<'a>(
+        &self,
+        place: impl Into<Place<'a>>,
+        layer: Option<usize>,
+    ) -> Result<KeptLoop> {
         let song = self.look(Recorder::to_save);
         let (title, kept) = song.kept(layer).ok_or("there is nothing in it yet")?;
-        let name = save_loop(folder, title.clone(), &kept)?;
+        let name = save_loop(place, title.clone(), &kept)?;
         Ok(KeptLoop::new(name, title, &kept))
     }
 
     /// Puts a kept loop in the open part, as one more layer.
-    pub fn put_loop_in(&self, folder: &Path, name: &str) -> Result<ShownSong> {
-        let kept = open_loop(folder, name)?;
+    pub fn put_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<ShownSong> {
+        let kept = open_loop(place, name)?;
         if self.look(Recorder::is_recording) {
             return Err("finish the recording first".into());
         }
+        let song = self.look(|recorder| Song::clone(recorder.song()));
+        check_room(&song.with_samples(&kept.samples))?;
         Ok(self.step(Order::Song, |recorder| recorder.with_kept(kept)))
     }
 
     /// Plays a kept loop round and round, as it would sound in this song. The song stays as it is.
-    pub fn hear_loop_in(&self, folder: &Path, name: &str) -> Result<bool> {
+    pub fn hear_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<bool> {
         let ticket = self.ticket();
-        let kept = open_loop(folder, name)?;
+        let kept = open_loop(place, name)?;
         if self.look(Recorder::is_recording) || self.is_listening() {
             return Err("finish the recording first".into());
         }
@@ -110,8 +121,8 @@ impl App {
     }
 
     /// Throws a kept loop away. Every song that has it keeps it.
-    pub fn throw_loop_in(&self, folder: &Path, name: &str) -> Result<()> {
-        files::throw_loop(folder, name)?;
+    pub fn throw_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<()> {
+        files::throw_loop(place.into(), name)?;
         self.end_trying();
         Ok(())
     }
@@ -123,6 +134,7 @@ mod tests {
     use crate::app::tests::quiet;
     use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
     use std::fs;
+    use std::path::Path;
 
     fn step(note: Option<u8>) -> Change {
         Change::Step {

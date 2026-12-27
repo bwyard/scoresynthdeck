@@ -1,8 +1,8 @@
 use deck_core::{
-    Arrange, Change, Clip, Event, Layer, Line, Mix, Note, Output, PARTS, Part, Point, STEP, Song,
-    Span, Take, Track, changed, first_parts,
+    Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS,
+    Part, Point, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 const MOST_UNDOS: usize = 200;
@@ -12,6 +12,24 @@ const EARLY: i64 = STEP / 2;
 const STILL: i64 = 48;
 
 type Key = (u8, u8);
+type Parts = [Part; PARTS];
+
+/// What undo goes back to.
+#[derive(Clone, Debug)]
+struct Before {
+    song: Arc<Song>,
+    /// Only when the sounds were changed too, by picking a sample, a kit or pieces. A knob does not count.
+    parts: Option<Box<Parts>>,
+}
+
+impl From<&Arc<Song>> for Before {
+    fn from(song: &Arc<Song>) -> Self {
+        Self {
+            song: Arc::clone(song),
+            parts: None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 struct Recording {
@@ -34,12 +52,14 @@ struct Recording {
 pub struct Recorder {
     parts: [Part; PARTS],
     song: Arc<Song>,
-    before: Vec<Arc<Song>>,
+    before: Vec<Before>,
     recording: Option<Recording>,
     /// The last turn of a knob for a note, or for many, and the song after it.
     turned: Option<(Change, Arc<Song>)>,
     /// What was copied last. It is no part of the song, so another song can get it too.
     clip: Arc<Clip>,
+    /// The samples it needs, for a song that does not have them.
+    clip_samples: Vec<Sample>,
 }
 
 impl Default for Recorder {
@@ -51,17 +71,34 @@ impl Default for Recorder {
             recording: None,
             turned: None,
             clip: Arc::default(),
+            clip_samples: Vec::new(),
         }
     }
 }
 
-fn remembered(before: Vec<Arc<Song>>, song: &Arc<Song>) -> Vec<Arc<Song>> {
+fn remembered<T>(before: Vec<T>, last: T) -> Vec<T> {
     let too_many = (before.len() + 1).saturating_sub(MOST_UNDOS);
-    before
-        .into_iter()
-        .skip(too_many)
-        .chain([Arc::clone(song)])
-        .collect()
+    before.into_iter().skip(too_many).chain([last]).collect()
+}
+
+/// As many of the last changes as there is memory for their samples. Most of them have the same ones.
+fn as_far_as_they_fit(before: Vec<Before>) -> Vec<Before> {
+    let mut known = BTreeSet::new();
+    let mut frames = 0;
+    let count = before
+        .iter()
+        .rev()
+        .take_while(|before| {
+            for sample in &before.song.samples {
+                if known.insert(Arc::as_ptr(&sample.wave)) {
+                    frames += sample.wave.frames();
+                }
+            }
+            frames <= MOST_FRAMES_IN_A_SONG
+        })
+        .count();
+    let too_many = before.len() - count;
+    before.into_iter().skip(too_many).collect()
 }
 
 /// The hand at the next moment. Where it was not heard of for a while, it stayed where it was.
@@ -131,8 +168,9 @@ impl Recorder {
 
     /// The song that undo goes back to. What is recorded belongs to the part that is open, so that one stays
     /// open meanwhile.
-    fn song_before(&self) -> Option<&Arc<Song>> {
-        let can_go = |last: &&Arc<Song>| self.recording.is_none() || last.has_parts_of(&self.song);
+    fn song_before(&self) -> Option<&Before> {
+        let can_go =
+            |last: &&Before| self.recording.is_none() || last.song.has_parts_of(&self.song);
         self.before.last().filter(can_go)
     }
 
@@ -141,6 +179,51 @@ impl Recorder {
         Song {
             parts: self.parts.to_vec(),
             ..Song::clone(&self.song)
+        }
+        .with_needed_samples()
+    }
+
+    /// Goes on with other sounds, and the samples they need. What was played in between stays as it is.
+    pub fn with_parts(self, new: &[(u8, Part)], samples: &[Sample]) -> Self {
+        let set = |parts, (part, to): &(u8, Part)| {
+            let (part, to) = (*part, *to);
+            changed(parts, Event::Part { part, to })
+        };
+        let parts = new.iter().fold(self.parts, set);
+        let song = Song {
+            parts: parts.to_vec(),
+            ..Song::clone(&self.song)
+        };
+        let next = Self {
+            song: Arc::new(song.with_samples(samples).with_needed_samples()),
+            turned: None,
+            ..self
+        };
+        if parts == next.parts {
+            return next;
+        }
+        let before = Before {
+            song: self.song,
+            parts: Some(Box::new(next.parts)),
+        };
+        Self {
+            before: as_far_as_they_fit(remembered(next.before, before)),
+            recording: next.recording.map(Recording::interrupted),
+            parts,
+            ..next
+        }
+    }
+
+    /// Gives a sample of the song another name.
+    pub fn with_name_of(self, id: u64, name: &str) -> Self {
+        let mut song = Song::clone(&self.song);
+        let samples = song.samples.iter_mut();
+        samples
+            .filter(|sample| sample.id == id)
+            .for_each(|sample| name.clone_into(&mut sample.name));
+        Self {
+            song: Arc::new(song),
+            ..self
         }
     }
 
@@ -172,11 +255,7 @@ impl Recorder {
         let song = self.next(Song::clone(&self.song).changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
-            Change::NewLayer | Change::RemoveLayer { .. } | Change::Round { .. } => {
-                song.layers == self.song.layers
-            }
-            Change::Swing { .. } => song.swing == self.song.swing,
-            _ => false,
+            _ => song == self.song,
         };
         if is_same {
             return self;
@@ -202,12 +281,13 @@ impl Recorder {
             before: if goes_on {
                 self.before
             } else {
-                remembered(self.before, &self.song)
+                remembered(self.before, Before::from(&self.song))
             },
             song,
             parts: self.parts,
             recording: self.recording.map(Recording::interrupted),
             clip: self.clip,
+            clip_samples: self.clip_samples,
         }
         .without_lost_layer()
     }
@@ -243,7 +323,7 @@ impl Recorder {
             before: if goes_on {
                 self.before
             } else {
-                remembered(self.before, &self.song)
+                remembered(self.before, Before::from(&self.song))
             },
             song,
             ..self
@@ -252,8 +332,10 @@ impl Recorder {
 
     /// Remembers these notes, to put them somewhere else.
     pub fn copied(self, span: Span) -> Self {
+        let clip = self.to_save().copied(span);
         Self {
-            clip: Arc::new(self.to_save().copied(span)),
+            clip_samples: self.song.samples_for(&clip),
+            clip: Arc::new(clip),
             ..self
         }
     }
@@ -264,15 +346,21 @@ impl Recorder {
 
     /// Puts what was copied into a layer or a beat, from this moment on, but not while it records.
     pub fn pasted(self, track: Track, at: i64) -> Self {
-        let next = self.to_save().pasted(&self.clip, track, at);
+        let next = self
+            .to_save()
+            .pasted(&self.clip, track, at)
+            .with_samples(&self.clip_samples)
+            .with_needed_samples();
+        let frames: usize = next.samples.iter().map(|it| it.wave.frames()).sum();
         if self.recording.is_some()
+            || frames > MOST_FRAMES_IN_A_SONG
             || (next.layers == self.song.layers && next.steps == self.song.steps)
         {
             return self;
         }
         Self {
             song: self.next(next),
-            before: remembered(self.before, &self.song),
+            before: remembered(self.before, Before::from(&self.song)),
             turned: None,
             ..self
         }
@@ -293,7 +381,7 @@ impl Recorder {
         }
         Self {
             song: self.next(next),
-            before: remembered(self.before, &self.song),
+            before: remembered(self.before, Before::from(&self.song)),
             parts: self.parts,
             recording: self.recording.map(|recording| Recording {
                 layer: None,
@@ -302,6 +390,7 @@ impl Recorder {
             }),
             turned: None,
             clip: self.clip,
+            clip_samples: self.clip_samples,
         }
     }
 
@@ -317,7 +406,7 @@ impl Recorder {
                 layers,
                 ..Song::clone(&self.song)
             }),
-            before: remembered(self.before, &self.song),
+            before: remembered(self.before, Before::from(&self.song)),
             recording: self.recording.map(Recording::interrupted),
             ..self
         }
@@ -331,7 +420,7 @@ impl Recorder {
         };
         Self {
             song: self.next(next),
-            before: remembered(self.before, &self.song),
+            before: remembered(self.before, Before::from(&self.song)),
             turned: None,
             ..self
         }
@@ -341,18 +430,25 @@ impl Recorder {
         self.recording.is_some()
     }
 
-    /// This song with the tempo, the effects, the sliders and the way the keys are played of now.
+    /// This song with the tempo, the effects, the sliders and the way the keys are played of now. It has the samples
+    /// of the sounds of now too. One whose file was found in the meantime is not missing again.
     fn as_now(&self, song: &Song) -> Arc<Song> {
-        Arc::new(Song {
-            tempo: self.song.tempo,
-            effects: self.song.effects,
-            easy: self.song.easy,
-            mix: Mix {
-                levels: self.song.mix.levels,
-                ..song.mix
-            },
-            ..song.clone()
-        })
+        Arc::new(
+            Song {
+                tempo: self.song.tempo,
+                effects: self.song.effects,
+                easy: self.song.easy,
+                mix: Mix {
+                    levels: self.song.mix.levels,
+                    ..song.mix
+                },
+                parts: self.parts.to_vec(),
+                samples: self.song.samples.clone(),
+                ..song.clone()
+            }
+            .with_samples(&song.samples)
+            .with_needed_samples(),
+        )
     }
 
     /// Goes back one change. While it records, that is the last thing that was played.
@@ -364,12 +460,13 @@ impl Recorder {
                 ..self
             };
         }
-        let Some(last) = self.song_before().map(|last| self.as_now(last)) else {
+        let Some(last) = self.song_before().cloned() else {
             return self;
         };
         self.before.pop();
+        self.parts = last.parts.map_or(self.parts, |parts| *parts);
         Self {
-            song: last,
+            song: self.as_now(&last.song),
             recording: self.recording.map(Recording::interrupted),
             ..self
         }
@@ -384,6 +481,7 @@ impl Recorder {
             recording: None,
             turned: None,
             clip: self.clip,
+            clip_samples: self.clip_samples,
         }
     }
 
@@ -525,9 +623,15 @@ impl Recorder {
         // All of it is one change afterwards. Until then every step of it can be undone.
         let goes_on = recording.layer.is_some() && !recording.interrupted;
         let (before, steps) = if goes_on {
-            (self.before, remembered(recording.steps, &self.song))
+            (
+                self.before,
+                remembered(recording.steps, Arc::clone(&self.song)),
+            )
         } else {
-            (remembered(self.before, &self.song), Vec::new())
+            (
+                remembered(self.before, Before::from(&self.song)),
+                Vec::new(),
+            )
         };
         Self {
             parts: self.parts,
@@ -543,6 +647,7 @@ impl Recorder {
             }),
             turned: None,
             clip: self.clip,
+            clip_samples: self.clip_samples,
         }
     }
 
@@ -960,6 +1065,28 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_something_that_is_not_there_leaves_nothing_to_undo() {
+        let step = |part, step, note| Change::Step { part, step, note };
+        let one = Recorder::default().edited(step(1, 0, Some(33)));
+        let nothing = [
+            step(1, 99, Some(33)),
+            step(99, 0, Some(33)),
+            step(1, 0, Some(33)),
+            step(1, 1, None),
+            Change::Mute {
+                layer: Some(5),
+                muted: true,
+            },
+            Change::Bars { bars: 2 },
+        ];
+        for change in nothing {
+            let same = one.clone().edited(change);
+            assert!(Arc::ptr_eq(same.song(), one.song()), "{change:?}");
+            assert!(same.undone().song().is_empty(), "{change:?}");
+        }
+    }
+
+    #[test]
     fn a_turn_that_changes_nothing_leaves_nothing_to_undo() {
         let same = two_notes().edited(pitch(0, 60)).edited(pitch(9, 60));
         assert!(same.undone().song().is_empty());
@@ -1230,7 +1357,7 @@ mod tests {
             recorder.edited(Change::Step {
                 part: 0,
                 step: 0,
-                note: Some(if at == 0 { 100 } else { 40 }),
+                note: Some(if at == 0 { 100 } else { 40 + (at % 2) as u8 }),
             })
         });
         let oldest = (0..MOST_UNDOS).fold(many, |recorder, _| {

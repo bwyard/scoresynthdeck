@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
@@ -294,5 +294,46 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
     await begins(0.45);
     await app.pressOnScreen('Show all sounds');
+  });
+
+  it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {
+    const pick = async (group: string, sound: string) => {
+      await app.press('Sounds');
+      await app.pressOnScreen(group);
+      await app.pressOnScreen(sound);
+      await app.press('Sounds');
+      await expect.poll(() => app.text('.screen strong')).toBe(sound);
+    };
+    await app.press('New');
+    await app.set('Loop', '4 bars');
+    await app.press('Note 60');
+    await pick('Leads', 'Big mono');
+    await record(48);
+    await pick('Soft pads', 'Warm poly');
+    await record(60);
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await app.pressOnScreen('Shorter');
+    await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
+    const { name } = await saveSong(app);
+    const sound = readFileSync(join(app.songs, `${name}.wav`));
+
+    await app.press('New');
+    await app.press('Songs');
+    // The newest is on top.
+    await app.pressOnScreen((await app.texts(SAVED))[0] ?? '');
+    await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    const rows = await app.texts(ROWS);
+    expect(rows).toContainEqual(expect.stringMatching(/^1 .*Big mono.*every bar/));
+    expect(rows).toContainEqual(expect.stringMatching(/^2 .*Warm poly/));
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await app.press('Stop');
+    const again = await saveSong(app);
+    expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
   });
 });

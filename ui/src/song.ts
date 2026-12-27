@@ -30,6 +30,7 @@ export const EMPTY: Song = {
   easy: NO_HELP,
   mix: NO_MIX,
   canUndo: false,
+  samples: [],
 };
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;

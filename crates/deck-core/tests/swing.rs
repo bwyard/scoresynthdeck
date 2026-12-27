@@ -2,8 +2,9 @@
 //! written every note where the swing brings it.
 
 use deck_core::{
-    Alone, Arpeggio, Arrange, BAR, BEAT, BLOCK, Change, Deck, Easy, Ending, EndingKind, Event,
-    Heard, KEYS, Layer, Note, Order, Pace, Point, STEP, Song, Swing, Take, first_parts, render,
+    Alone, Arpeggio, Arrange, BAR, BEAT, BLOCK, Change, Cut, Deck, Easy, Ending, EndingKind, Event,
+    Heard, KEYS, Layer, Note, Order, Pace, Part, Play, Point, SAMPLE, STEP, Sample, Song, Swing,
+    Take, Wave, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -240,6 +241,81 @@ fn a_recording_a_line_and_the_click_stay_where_they_are() {
     let empty = song(vec![]);
     assert!(loudest(&clicks(&empty)) > 0.05);
     assert_eq!(clicks(&empty), clicks(&swung(&empty, 1.0)));
+}
+
+/// A song with a sample of so many seconds on a pad, and that pad on the second step.
+fn sampled(play: Play, seconds: f32) -> Song {
+    let count = (seconds * RATE as f32) as u32;
+    let wave = Wave::new(
+        RATE,
+        (0..count)
+            .map(|at| (at as f32 * 0.03).sin() * 0.5)
+            .collect(),
+    );
+    let part = Part {
+        sound: SAMPLE,
+        note: 60,
+        knobs: [0.0, 1.0, 0.0, 0.0],
+        sample: Some(Cut {
+            id: 1,
+            root: 60,
+            fine: 0.0,
+            play,
+            backwards: false,
+            piece: 0,
+        }),
+        ..first_parts()[1]
+    };
+    let mut song = Song {
+        bars: 1,
+        samples: vec![Sample {
+            id: 1,
+            name: "Voice".into(),
+            wave: Arc::new(wave),
+            is_changed: false,
+        }],
+        ..song(vec![])
+    };
+    let pads = song.parts.split_off(2);
+    song.parts.pop();
+    song.parts.extend([part].into_iter().chain(pads));
+    song.changed(Change::Step {
+        part: 1,
+        step: 1,
+        note: Some(60),
+    })
+}
+
+/// From the first moment that is not silent.
+fn from_its_start(sound: &[f32]) -> &[f32] {
+    let start = sound.iter().position(|x| *x != 0.0);
+    let start = start.unwrap_or(sound.len()) / BLOCK * BLOCK;
+    sound.get(start..).unwrap_or_default()
+}
+
+#[test]
+fn a_sample_on_a_late_step_is_the_same_sample_only_later() {
+    for play in [Play::Once, Play::Held, Play::Round, Play::Toggle] {
+        // Shorter than the step, just as long as it was, and much longer.
+        for seconds in [0.02, 0.13, 0.6] {
+            let song = sampled(play, seconds);
+            let [straight, late] =
+                [0.0, 1.0].map(|amount| render(&Arc::new(swung(&song, amount)), RATE, 1));
+            let [one, other] = [&straight, &late].map(|sound| from_its_start(sound));
+            let moved = (straight.len() - one.len()).abs_diff(late.len() - other.len());
+            assert!(moved.abs_diff(frames(80)) <= BLOCK, "{play:?}: {moved}");
+            let both = one.len().min(other.len());
+            assert!(loudest(&one[..both]) > 0.05);
+            assert_eq!(one[..both], other[..both], "{play:?} {seconds}");
+            assert!(loudest(&one[both..]).max(loudest(&other[both..])) < 1e-3);
+            let recorded = Song {
+                layers: song.kept(None).unwrap().1.layers,
+                ..song.clone().changed(Change::Clear)
+            };
+            let own = render(&Arc::new(swung(&recorded, 1.0)), RATE, 1);
+            assert_eq!(from_its_start(&own).len(), other.len(), "{play:?}");
+        }
+    }
 }
 
 #[test]

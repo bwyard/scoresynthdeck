@@ -9,12 +9,78 @@ use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
-use crate::recorder::Recorder;
-use crate::shown::{Everything, ShownSong, groups, sounds};
+use crate::sampler_commands;
+use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
-use tauri::State;
+use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
+
+/// Lets the window ask this app for everything below.
+pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
+    builder.manage(app).invoke_handler(tauri::generate_handler![
+        everything,
+        keyboards,
+        midi,
+        learn,
+        forget,
+        reverse,
+        gear,
+        use_speaker,
+        use_microphone,
+        try_microphone,
+        play,
+        keys_play,
+        knobs_turn,
+        edit,
+        hear,
+        copy,
+        paste,
+        draw,
+        undo,
+        run,
+        run_from,
+        run_around,
+        play_only,
+        stop,
+        click,
+        volume,
+        record,
+        pause,
+        microphone,
+        save,
+        layers_apart,
+        save_apart,
+        stop_apart,
+        keep_loop,
+        kept_loops,
+        put_loop,
+        hear_loop,
+        throw_loop,
+        songs,
+        open,
+        begin,
+        sampler_commands::begins,
+        sampler_commands::folder,
+        sampler_commands::try_file,
+        sampler_commands::use_file,
+        sampler_commands::record_sample,
+        sampler_commands::finish_sample,
+        sampler_commands::own,
+        sampler_commands::use_sample,
+        sampler_commands::name_sample,
+        sampler_commands::hide_sample,
+        sampler_commands::keep_settings,
+        sampler_commands::outline,
+        sampler_commands::chop,
+        sampler_commands::dress,
+        sampler_commands::hear_as,
+        sampler_commands::kits,
+        sampler_commands::keep_kit,
+        sampler_commands::open_kit,
+        sampler_commands::hide_kit
+    ])
+}
 
 fn in_words(problem: impl ToString) -> String {
     problem.to_string()
@@ -24,10 +90,12 @@ fn in_words(problem: impl ToString) -> String {
 pub fn everything(app: State<App>) -> Everything {
     app.look(|recorder| Everything {
         sounds: sounds(),
+        sampler: sampler(),
         groups: groups(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
+        trouble: app.trouble(),
         volume: app.volume(),
         device: is_device(),
     })
@@ -133,8 +201,8 @@ pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
 }
 
 #[tauri::command]
-pub fn undo(app: State<App>) -> ShownSong {
-    app.step(Order::Song, Recorder::undone)
+pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
+    app.undo(&window)
 }
 
 #[tauri::command]
@@ -214,9 +282,9 @@ pub fn volume(app: State<App>, value: f32) {
 
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
-    let folder = files::folder().map_err(in_words)?;
-    let (name, song) = app.save_in(&folder)?;
-    files::save_sound(&folder, &name, song).map_err(in_words)?;
+    let folder = app.folder()?;
+    let (name, song) = app.save_in(folder)?;
+    files::save_sound(folder, &name, song).map_err(in_words)?;
     Ok(name)
 }
 
@@ -228,13 +296,13 @@ pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
 
 /// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
 #[tauri::command]
-pub async fn save_apart(
+pub async fn save_apart<R: Runtime>(
     app: State<'_, App>,
-    window: tauri::AppHandle,
+    window: AppHandle<R>,
     whole: bool,
 ) -> Answer<SavedApart> {
-    let folder = files::folder().map_err(in_words)?;
-    app.save_apart_in(&folder, whole, &window)
+    let folder = app.folder()?;
+    app.save_apart_in(folder, whole, &window)
 }
 
 /// Makes no more files after this one, and keeps none of them.
@@ -246,52 +314,51 @@ pub fn stop_apart(app: State<App>) {
 /// Keeps a layer of the open part for other songs, or its beat when there is no layer.
 #[tauri::command]
 pub async fn keep_loop(app: State<'_, App>, layer: Option<usize>) -> Answer<KeptLoop> {
-    let folder = files::folder().map_err(in_words)?;
-    app.keep_loop_in(&folder, layer).map_err(in_words)
+    let folder = app.folder()?;
+    app.keep_loop_in(folder, layer).map_err(in_words)
 }
 
 #[tauri::command]
-pub fn kept_loops() -> Vec<KeptLoop> {
-    files::folder().map_or_default(|folder| loops::list(&folder))
+pub fn kept_loops(app: State<App>) -> Vec<KeptLoop> {
+    app.folder().map_or_default(loops::list)
 }
 
 /// Puts a kept loop in the open part, as one more layer.
 #[tauri::command]
 pub async fn put_loop(app: State<'_, App>, name: String) -> Answer<ShownSong> {
-    let folder = files::folder().map_err(in_words)?;
-    app.put_loop_in(&folder, &name).map_err(in_words)
+    let folder = app.folder()?;
+    app.put_loop_in(folder, &name).map_err(in_words)
 }
 
 /// Plays a kept loop round and round, without putting it in the song. Says whether it plays: it does not when
 /// something else was done meanwhile.
 #[tauri::command]
 pub async fn hear_loop(app: State<'_, App>, name: String) -> Answer<bool> {
-    let folder = files::folder().map_err(in_words)?;
-    app.hear_loop_in(&folder, &name).map_err(in_words)
+    let folder = app.folder()?;
+    app.hear_loop_in(folder, &name).map_err(in_words)
 }
 
 /// Throws a kept loop away. Songs that have it keep it.
 #[tauri::command]
 pub async fn throw_loop(app: State<'_, App>, name: String) -> Answer<()> {
-    let folder = files::folder().map_err(in_words)?;
-    app.throw_loop_in(&folder, &name).map_err(in_words)
+    let folder = app.folder()?;
+    app.throw_loop_in(folder, &name).map_err(in_words)
 }
 
 #[tauri::command]
-pub fn songs() -> Vec<String> {
-    files::folder().map_or_default(|folder| files::names(&folder, Saved::Song))
+pub fn songs(app: State<App>) -> Vec<String> {
+    app.folder()
+        .map_or_default(|folder| files::names(folder, Saved::Song))
 }
 
 #[tauri::command]
-pub fn open(app: State<App>, name: String) -> Answer<Everything> {
-    let folder = files::folder().map_err(in_words)?;
-    app.open_in(&folder, &name)?;
+pub async fn open(app: State<'_, App>, name: String) -> Answer<Everything> {
+    app.open_in(app.folder()?, &name)?;
     Ok(everything(app))
 }
 
 /// Begins another song, and gives the name of the old one if there was anything in it.
 #[tauri::command]
 pub fn begin(app: State<App>) -> Answer<Option<String>> {
-    let folder = files::folder().map_err(in_words)?;
-    app.begin_in(&folder)
+    app.begin_in(app.folder()?)
 }

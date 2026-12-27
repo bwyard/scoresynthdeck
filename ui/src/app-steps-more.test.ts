@@ -138,12 +138,12 @@ describe('writing with the keys', () => {
     await play(60);
     const one = session.tape.song;
     await play(62);
-    deck.undo.mockImplementationOnce(() => Promise.resolve({ ...one }));
+    deck.undo.mockImplementationOnce(() => Promise.resolve({ parts: [], song: { ...one } }));
     await session.commands.undo();
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName('Bar 1, step 2, empty');
     });
-    deck.undo.mockImplementationOnce(() => Promise.resolve({ ...before }));
+    deck.undo.mockImplementationOnce(() => Promise.resolve({ parts: [], song: { ...before } }));
     await session.commands.undo();
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');

@@ -89,7 +89,8 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Change what a pad plays',
     steps: [
       'Press [Settings], then Pads, and pick a pad.',
-      'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note.',
+      'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note. Steps that are already in the beat keep theirs.',
+      'Pads it stops is for pads that end when this one is hit, such as an open hi-hat at the closed one.',
       'Every pad keeps its own sound, note and knobs, also when you go to another pad.',
     ],
   },
@@ -110,6 +111,52 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
       'On a computer you can also make everything larger or smaller.',
+    ],
+  },
+];
+
+/** Own samples. The same on the computer and on the deck. */
+const SAMPLE_GUIDES: readonly Guide[] = [
+  {
+    title: 'Play a sound of your own',
+    steps: [
+      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Open a sample.',
+      'Pick a place on the left, and touch a WAV file to hear it. Your own recordings are there too. Use it keeps it.',
+      'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
+      'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
+      'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, Its key says which key plays it as it was recorded.',
+      'More has its name, and Always begin like this, for the next time you pick it.',
+      'The deck keeps a copy, so the first file may move or go. A song says so when it misses a sample. Open the same file again, and it is back.',
+    ],
+  },
+  {
+    title: 'Record a sound onto a pad',
+    steps: [
+      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Record a sample.',
+      'Press Start recording, and clap, sing or knock on something. The page shows what the microphone hears.',
+      'Press End recording. The pad plays it at once. The silence before it and after it is left out, and you can move Start and End with the first two sliders or knobs.',
+      'Give it a name says what it is called in My samples. Record again keeps this one there, and gives the pad the new one.',
+      'When you go to another page, the recording ends and is kept.',
+      'It is the same microphone as in [Settings], Speaker and microphone.',
+    ],
+  },
+  {
+    title: 'Make a drum kit',
+    steps: [
+      'Give every pad you want a sound: press [Sounds], and hit the next pad each time.',
+      'An open hi-hat ends when you hit the closed one: choose the closed one, press Change this sample, then Pads it stops, and touch the pad of the open one.',
+      'Press Drum kits in the group My samples, and Keep these pads as a kit. All 16 pads are in it.',
+      'Touch a kit to open it. [Undo] brings back the pads you had. What you recorded keeps its own sounds.',
+    ],
+  },
+  {
+    title: 'Cut up a sample',
+    steps: [
+      'Pick one in My samples, press Change this sample and then Cut it up.',
+      'At its hits finds where something begins. With + it finds more of them, and with − fewer. Equal parts is good for a loop.',
+      'By hand: touch the waveform where a piece begins. The + beside it shows it larger. You can always drag a line, or take it away.',
+      'Touch a piece to hear it. Undo line takes back the last cut.',
+      'Put on the pads gives every pad one piece, sixteen at a time. The recording itself never changes, and [Undo] brings the old pads back.',
     ],
   },
 ];
@@ -413,6 +460,7 @@ export const GUIDES: readonly Guide[] = [
       'Played together they sound almost like your song. Only very loud moments can be a little different.',
     ],
   },
+  ...SAMPLE_GUIDES,
   ...SETTINGS_GUIDES,
   ...TIPS,
   {
@@ -618,6 +666,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
+  ...SAMPLE_GUIDES,
   ...SETTINGS_GUIDES,
   ...TIPS,
 ];

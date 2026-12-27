@@ -32,7 +32,9 @@ gtk = "0.19"
 custom-protocol = ["tauri/custom-protocol"]
 
 [dev-dependencies]
+deck-watch.workspace = true
 proptest.workspace = true
+tauri = { version = "2", features = ["test"] }
 tempfile.workspace = true
 
 [lints]

@@ -1,0 +1,21 @@
+[package]
+name = "deck-watch"
+description = "Only for tests: counts how often a thread asks for memory or gives it back"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The same as in the workspace, except for unsafe code: Rust has no other way to see every request for memory.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+undocumented_unsafe_blocks = "deny"

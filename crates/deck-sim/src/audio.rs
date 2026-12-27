@@ -1,3 +1,9 @@
+#![deny(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros
+)]
+
 use crate::gear::{self, Kind};
 use crate::second_core::SecondCore;
 use crate::shown::Touched;
@@ -7,7 +13,7 @@ use crossbeam_queue::ArrayQueue;
 use deck_core::{Deck, Heard, Helper, Order, Song};
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::{Duration, Instant};
 
 const WAITING: usize = 1_024;
@@ -34,6 +40,10 @@ pub struct Wires {
     pub controls: ArrayQueue<Touched>,
     /// Only the latest are kept.
     pub moments: ArrayQueue<Moment>,
+    /// What the sound card complained about. It is only told to somebody outside the sound thread.
+    pub complaints: ArrayQueue<cpal::Error>,
+    /// Nothing is heard any more: the speaker is gone, or the helper that plays the song.
+    pub lost: AtomicBool,
     position: AtomicI64,
 }
 
@@ -45,6 +55,8 @@ impl Wires {
             drawing: ArrayQueue::new(WAITING),
             controls: ArrayQueue::new(WAITING),
             moments: ArrayQueue::new(MOMENTS),
+            complaints: ArrayQueue::new(MOMENTS),
+            lost: AtomicBool::new(false),
             position: AtomicI64::new(STOPPED),
         }
     }
@@ -52,6 +64,18 @@ impl Wires {
     /// Says that nothing plays, while there is no sound.
     pub fn stopped(&self) {
         self.position.store(STOPPED, Ordering::Relaxed);
+    }
+
+    /// Forgets what nobody listened to, so that it does not all sound at once when a speaker is back.
+    pub fn forget_orders(&self) {
+        while self.orders.pop().is_some() {}
+    }
+
+    pub fn complain(&self, error: cpal::Error) {
+        if gear::is_the_end(error.kind()) {
+            self.lost.store(true, Ordering::Relaxed);
+        }
+        let _ = self.complaints.push(error);
     }
 
     /// Asks the sound thread for something. It is lost when far too much is waiting.
@@ -66,16 +90,10 @@ impl Wires {
 }
 
 /// Starts the sound. It stops when the stream is dropped.
-pub fn start(
-    wires: &Arc<Wires>,
-    song: Arc<Song>,
-    volume: f32,
-    speaker: Option<&str>,
-) -> Result<Stream, Box<dyn Error>> {
-    let device = gear::find(Kind::Speaker, speaker)?;
+pub fn start(wires: &Arc<Wires>, begin: Begin) -> Result<Stream, Box<dyn Error>> {
+    let device = gear::find(Kind::Speaker, begin.speaker.as_deref())?;
     let config = device.default_output_config()?;
     let wires = Arc::clone(wires);
-    let begin = Begin { song, volume };
     let stream = match config.sample_format() {
         SampleFormat::F32 => open::<f32>(&device, config.into(), wires, begin),
         SampleFormat::I16 => open::<i16>(&device, config.into(), wires, begin),
@@ -89,20 +107,22 @@ pub fn start(
 }
 
 /// What the sound begins with.
-struct Begin {
-    song: Arc<Song>,
-    volume: f32,
+pub struct Begin {
+    /// The id of the speaker, or nothing for the usual one.
+    pub speaker: Option<String>,
+    pub song: Arc<Song>,
+    pub volume: f32,
 }
 
 /// Makes the sound for as many speakers as there are.
-struct Speakers<H> {
+pub struct Speakers<H> {
     deck: Deck<H>,
     sound: Vec<f32>,
     channels: usize,
 }
 
 impl<H: Helper> Speakers<H> {
-    fn new(deck: Deck<H>, channels: u16) -> Self {
+    pub fn new(deck: Deck<H>, channels: u16) -> Self {
         Self {
             deck,
             sound: vec![0.0; PIECE * usize::from(channels).max(1)],
@@ -111,7 +131,7 @@ impl<H: Helper> Speakers<H> {
     }
 
     /// Writes the next frames. They are heard `late` after `now`.
-    fn fill<T: SizedSample + FromSample<f32>>(
+    pub fn fill<T: SizedSample + FromSample<f32>>(
         &mut self,
         output: &mut [T],
         wires: &Wires,
@@ -141,6 +161,9 @@ impl<H: Helper> Speakers<H> {
                 wires.drawing.force_push(drawn(frame));
             }
         }
+        if !deck.is_whole() {
+            wires.lost.store(true, Ordering::Relaxed);
+        }
         wires
             .position
             .store(deck.position().unwrap_or(STOPPED), Ordering::Relaxed);
@@ -159,10 +182,11 @@ fn open<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: StreamConfig,
     wires: Arc<Wires>,
-    Begin { song, volume }: Begin,
+    Begin { song, volume, .. }: Begin,
 ) -> Result<Stream, cpal::Error> {
     let deck = Deck::new(config.sample_rate, song, SecondCore::start()).at_volume(volume);
     let mut speakers = Speakers::new(deck, config.channels);
+    let complains = Arc::clone(&wires);
     device.build_output_stream(
         config,
         move |output: &mut [T], info: &cpal::OutputCallbackInfo| {
@@ -170,7 +194,7 @@ fn open<T: SizedSample + FromSample<f32>>(
             let late = times.playback.duration_since(times.callback);
             speakers.fill(output, &wires, (Instant::now(), late));
         },
-        |error| eprintln!("sound: {error}"),
+        move |error| complains.complain(error),
         None,
     )
 }
