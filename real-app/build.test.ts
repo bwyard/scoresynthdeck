@@ -294,6 +294,8 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
     await begins(0.45);
     await app.pressOnScreen('Show all sounds');
+    // On Beat the keys go on with the pad.
+    await app.pressOnScreen('Main');
   });
 
   it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {
