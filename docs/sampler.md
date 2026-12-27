@@ -1,0 +1,111 @@
+# The sampler
+
+A sample is a recording that plays like any other sound: over the keys, on the pads, in layers, in the beat, in
+**Notes**, with Shape and Move. It can also be cut into pieces.
+
+## What the player does
+
+**A sample as a sound**
+1. **Sounds**, the group **My samples**, **Open a sample**. It shows the folders and WAV files of this computer or deck,
+   and the recordings the app made itself
+2. Touch a file to hear it. **Use it** puts it on the keys or the pad that is chosen, and in **My samples**
+3. **Change this sample** shows its waveform. Drag **Start** and **End**, choose **Plays once**, **While held**,
+   **Goes round** or **Goes round until hit again**, and say which key plays it as it was recorded
+
+**Samples on the pads**
+1. Hit a pad and pick a sample for it, as for any other sound. Its volume is the last knob, its note is its pitch
+2. **Pads** on the page of the sample: which pads this one stops, such as the open hat when the closed one is hit
+3. **Drum kits** keeps the 16 pads under a name, and brings them back. The kit you had is one **Undo** away
+
+**Chopping**
+1. **Cut it up** on the page of the sample: **At its hits**, **Equal parts**, or touch the waveform
+2. Touch a piece to hear it. Drag a line to move it, and **Take line away** to remove it
+3. **Put on the pads**. The pieces are places in the same recording, which never changes
+
+## Where samples live
+
+- A file that is used is **copied, byte for byte**, to `samples` in the folder of the songs. The file it came from can
+  then be moved, renamed or on a stick that is pulled out
+- The name is `Kick 0a1b2c3d4e5f67.wav`: what it is called, and a number that is worked out from everything in the file.
+  The same file twice is one copy
+- `samples/samples.json` has the names and settings of **My samples**. When it is gone or damaged, the list is made again
+  from the files. The damaged one is kept beside it
+- Trying a file copies nothing
+- **Nothing is ever deleted.** **Take off the list** only hides a sample, and songs that use it go on. Its file stays,
+  and the page says how much room all of them take
+
+## How a song finds them again
+
+A part and every recorded note say which sample they play, from where to where, and how. The song has a list of its
+samples with number and name. The sound itself is never in the song's file.
+
+| What happened | What the player gets |
+|---|---|
+| The original moved or was renamed | Nothing changes, the copy is used |
+| The copy was renamed by hand | It is found by its number, or by reading the WAV files in `samples` |
+| The copy is gone | The song opens. A message names the sample. Its notes stay, without sound. Open the same file again anywhere in the app, and every song that needs it has it back, because the number is the same |
+| The copy was changed by another program | It plays as it is now, and a message says so |
+| The song is opened, saved or played meanwhile | What is missing stays in the song, so nothing is lost by saving |
+
+## The format of a song
+
+A song with a sample, or with a pad that stops another, gets format **5**. Any other song is written as before, to the
+last letter, and keeps its number. An app from before the sampler refuses format 5 with "it was made with a newer version
+of Synth Deck", and leaves the file as it was. Versions from before there were numbers find a sound they don't have and
+say that the file is damaged. They leave it whole too.
+
+Should another feature get number 5 first, this becomes the next one. No released version has written it.
+
+## Memory
+
+Sound is kept as 32-bit numbers for one channel, with softened copies at half, a quarter and so on of its rate for high
+keys. That is 8 bytes for each moment.
+
+| | At most | In memory |
+|---|---|---|
+| One sample | 14.4 million moments: 5 minutes at 48 kHz | 115 MB |
+| All samples of a song | Twice that | 230 MB, on a Pi with 4 GB |
+
+A file that is longer is refused, with its length and the most there is. Two channels become one for now, as every voice
+of the deck has one. The copy keeps both, so later versions can use them.
+
+## How it sounds
+
+- **Pitch**: a window of 32 samples around each moment, longer when it plays higher, so that what is too high to hear is
+  taken out first and does not come back as a false tone. From one octave up, the softened copies are used
+- **Goes round**: the last 10 ms before the end go over into what comes before the start, so there is no step
+- **Start and end** fade in over 1 ms and out over 3 ms, so a cut in the middle of a tone is no click
+- **One stops another**: gone within 5 ms
+- The same song gives the same samples, always. There is no chance in it
+
+Files are read and worked out on another thread. The song that goes to the sound thread has everything ready, and
+whoever sent it keeps it until the sound thread has let go.
+
+## The screen
+
+Nothing beside the screen moves or changes. **My samples** is one more group in **Sounds**, and what it opens are inner
+pages, as **Layers** and **Notes** are for **Build**. The knobs under the screen are Start, End, Comes back to and
+Fades out while a sample plays, as they are for every other sound.
+
+## What can go wrong, and its test
+
+| Risk | Test |
+|---|---|
+| A song loses its samples, or saving it does | `samples.rs`: moved, renamed, gone, changed; saved and opened again |
+| An old song sounds different or gets another file | `files.rs`: the text of old songs; the known sounds |
+| A broken or strange WAV stops the app or eats its memory | `wav.rs`: every kind of WAV, cut off at every place, random rubbish |
+| Silence without a word | `samples.rs`, `app-sampler.test.ts`: the message, and which pads |
+| The sound thread waits or asks for memory | `sound_thread.rs`: samples played, changed, stopped and replaced |
+| False tones, clicks, wrong pitch | `deck-core/tests/sampler.rs`, with a limit for each |
+| A note that never ends | `deck-core/tests/sampler.rs`: every way to play, Stop, the end of the song |
+| A cut in the wrong place | `deck-core/tests/chop.rs`: made-up beats, silence, noise, one long tone |
+| Undo does not bring back what was there | `recorder.rs`, `app-sampler.test.ts` |
+| A full disk | `samples.rs` with the pretend disk |
+
+## Left room for
+
+- Loops that follow the speed without changing pitch: a part says how a sample is played, so this is one more way
+- SF2 and SFZ, and recorded instruments: a part names one sample now, and would name a list with keys for each
+- Grains, scratching: other ways to read the same sound
+- Recording the deck's own sound onto a pad: it ends in the same place as opening a file
+- Samples from a USB stick already work, as the page shows what is plugged in
