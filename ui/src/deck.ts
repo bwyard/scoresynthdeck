@@ -43,6 +43,10 @@ export type News = {
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
   midi: Midi;
+  /** Why the song or the settings can't be kept now. Nothing once they are. */
+  trouble: string | null;
+  /** Why there is no sound any more. The song has stopped. */
+  lost: string;
   /** How hard a pen presses, and whether it is its eraser. Only Linux needs to tell this. */
   pen: readonly [pressure: number, isEraser: boolean] | null;
 };
@@ -64,6 +68,8 @@ const NAMES = [
   'loudness',
   'volume',
   'midi',
+  'trouble',
+  'lost',
   'pen',
 ] as const;
 

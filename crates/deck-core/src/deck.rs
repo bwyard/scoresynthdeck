@@ -397,6 +397,11 @@ impl<H: Helper> Deck<H> {
         }
     }
 
+    /// Whether the helper gave the song back. Without it there is only silence.
+    pub fn is_whole(&self) -> bool {
+        self.song.is_some()
+    }
+
     /// Where the song is, in ticks since it began to play.
     pub fn position(&self) -> Option<i64> {
         self.song.as_ref().and_then(|song| song.player.position())
@@ -545,6 +550,8 @@ impl<H: Helper> Deck<H> {
                 }
             }
             song.heard.drain(..).for_each(heard);
+        } else {
+            self.piece = [SILENCE; PIECE];
         }
     }
 }

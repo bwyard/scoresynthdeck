@@ -1,5 +1,42 @@
 # Testing
 
+## What can hurt somebody
+
+How likely and how bad go from 1 to 3. The highest product comes first. "Not covered" is a gap, not a plan.
+
+| What goes wrong | Likely | Bad | Covered by | Not covered |
+|---|---|---|---|---|
+| A song is lost or damaged | 2 | 3 | Files: `files.rs`, `app.rs` | Full disk, no permission, a file that another program holds, a power cut between two steps, and whether anybody is told |
+| A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; the end of every sound: `playing.rs` | A keyboard that is pulled out while a key is down |
+| The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`, the window tests | A speaker that is pulled out while it plays |
+| A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs` | Damaged settings that lose the volume, old keys that all sound when a speaker comes back |
+| It crackles | 2 | 2 | Clicks and jumps: `playing.rs`, `volume.rs`, `effects.rs`; two cores give the same: `second_core.rs` | Whether the sound thread makes memory or waits, how fast it is, a real sound card |
+| Wrong pitch or time | 2 | 2 | `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Whether a whole song still sounds as before |
+| The app freezes or stops | 1 | 3 | Lints that forbid a panic | Rubbish in a song, in the settings or from a MIDI device, a sound helper that dies |
+| The window shows something else than the deck does | 2 | 2 | The types come from the Rust code; the real app on Linux | Whether the pretend deck of the window tests does what the real one does |
+| The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-settings.test.ts`, `app.rs` | A real microphone: the test of the real app never opens one |
+| An update fails | 1 | 3 | Songs from every older version open: `files.rs` | There is no installer yet, so neither is a test for one |
+
+### On the deck itself
+
+The deck is a Raspberry Pi 5 with a small Linux that starts straight into this app. There is no keyboard and no
+desktop to get out of a problem, so whatever goes wrong has to get better by itself or say what to do on its
+own screen. Windows is only for developers: the code has to build there, and that is all.
+
+| What goes wrong | Likely | Bad | A test on the PC can show | Only the real deck can show |
+|---|---|---|---|---|
+| The power goes off at any moment | 3 | 3 | After a cut between any two steps of saving, the old song or the new one opens, whole. With a pretend disk that forgets what was not made safe | Whether the card keeps its word: pull the plug a hundred times while it saves |
+| The card is full, worn out or can only be read | 2 | 3 | Every step of saving fails once: it is said, the last good song stays, and it is tried again | How a dying card behaves: slow, or wrong without an error |
+| The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. Nothing does that yet |
+| Nobody can get out of a problem | 2 | 3 | Every message about a problem says so on the screen, and everything can be reached with the buttons beside it | A person with only the deck in their hands |
+| The Pico panel is not there at the start, or goes | 2 | 2 | It is looked for again every two seconds, and what was held is let go | The real USB plug, and the order in which things start |
+| The screen is not there at the start | 1 | 3 | Nothing: it is a matter of Linux and the cable | All of it |
+| The speaker or sound card is not there at the start, or goes | 2 | 3 | It is said, and nothing old sounds when it comes back | The real sound card, and how long it takes to start |
+| The Pi is slow or hot | 2 | 2 | How much time the sound takes next to a sum that is always the same, and that a slow window stops nothing | Real time on its own processor, also after an hour in a closed case |
+| An update fails | 1 | 3 | Songs of every older version open | Going back to the version before, by itself. Neither updates nor that exist yet |
+
+## All tests
+
 `pnpm check` runs lint, types and these tests:
 
 | What | Where |

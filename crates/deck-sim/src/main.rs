@@ -1,9 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "only what the sound thread does may not wait. Its files forbid it again"
+)]
 
 mod apart;
 mod app;
 mod audio;
 mod commands;
+mod disk;
 mod files;
 mod gear;
 mod jobs;
@@ -12,9 +19,13 @@ mod mic;
 mod midi;
 #[cfg(target_os = "linux")]
 mod pen;
+#[cfg(test)]
+mod pretend_disk;
 mod recorder;
 mod second_core;
 mod shown;
+#[cfg(test)]
+mod sound_thread;
 
 use app::{App, is_device};
 use tauri::Manager;

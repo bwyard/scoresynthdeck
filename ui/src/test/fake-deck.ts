@@ -353,6 +353,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     parts: [...PARTS],
     song,
     problem: null,
+    trouble: null,
     volume: 1,
     device: false,
     ...start,

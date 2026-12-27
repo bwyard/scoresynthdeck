@@ -1,5 +1,10 @@
 //! How long one voice takes to make a second of sound.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells on the screen what it found"
+)]
+
 use deck_synths::{BLOCK, KINDS, KNOBS, Kind, Note, Voice};
 use std::hint::black_box;
 use std::time::Instant;

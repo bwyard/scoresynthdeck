@@ -1,5 +1,10 @@
 //! How much of one core one note takes, for every instrument.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells on the screen what it found"
+)]
+
 use deck_models::{Hands, INSTRUMENTS, Note, Voice, lines};
 use std::hint::black_box;
 use std::time::Instant;

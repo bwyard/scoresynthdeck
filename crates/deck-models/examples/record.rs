@@ -1,6 +1,11 @@
 //! Writes a few notes of every instrument to WAV files, to listen to:
 //! `cargo run --release -p deck-models --example record -- some/folder`
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells on the screen what it found"
+)]
+
 use deck_models::{INSTRUMENTS, Note, Player};
 use std::path::PathBuf;
 

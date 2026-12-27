@@ -1,12 +1,12 @@
+use crate::disk::{NewFile, Place};
 use deck_core::{Layer, Song, Take, render, render_sides};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs::File;
-use std::io::Write;
+use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How often a loop is played in the sound file. A song with parts is played once.
 const TIMES: u16 = 4;
@@ -68,24 +68,33 @@ struct Page<'a> {
 const MOST_MINUTES: f64 = 30.0;
 
 /// A name that no song has yet. It is the time in seconds, or the next one that is free.
-pub fn new_name(folder: &Path) -> Result<String> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+pub fn new_name<'a>(place: impl Into<Place<'a>>) -> Result<String> {
+    free_name(place.into(), "song-", Duration::as_secs)
+}
+
+fn free_name(place: Place, begin: &str, count: fn(&Duration) -> u64) -> Result<String> {
+    let now = count(&SystemTime::now().duration_since(UNIX_EPOCH)?);
     (now..u64::MAX)
-        .map(|seconds| format!("song-{seconds}"))
-        .find(|name| !notes_file(folder, name).exists())
-        .ok_or_else(|| "no name is free".into())
+        .map(|number| format!("{begin}{number}"))
+        // One that can't be looked at may be there.
+        .find_map(|name| match place.has(&notes_file(&name)) {
+            Ok(true) => None,
+            Ok(false) => Some(Ok(name)),
+            Err(error) => Some(Err(error.into())),
+        })
+        .unwrap_or_else(|| Err("no name is free".into()))
 }
 
 fn is_song(name: &str) -> bool {
     name.starts_with("song-") && Path::new(name).file_name().is_some_and(|file| file == name)
 }
 
-fn notes_file(folder: &Path, name: &str) -> PathBuf {
-    folder.join(format!("{name}.json"))
+fn notes_file(name: &str) -> String {
+    format!("{name}.json")
 }
 
-fn take_file(folder: &Path, take: &Take) -> PathBuf {
-    folder.join(format!("microphone-{}.wav", take.id))
+fn take_file(take: &Take) -> String {
+    format!("microphone-{}.wav", take.id)
 }
 
 /// The oldest format that keeps everything in this song.
@@ -101,48 +110,54 @@ fn format_of(song: &Song) -> u32 {
     }
 }
 
-/// Puts the notes beside the old ones first, so that a power cut or a full disk never leaves half a song.
-fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
-    let new = folder.join(format!("{name}.new"));
-    let mut file = File::create(&new)?;
+fn write_notes(place: Place, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
     let head = Head {
         format: format_of(song),
         saved_as: saved_as.map(str::to_owned),
     };
-    file.write_all(serde_json::to_string(&Page { head, song })?.as_bytes())?;
-    file.sync_all()?;
-    Ok(std::fs::rename(new, notes_file(folder, name))?)
+    let text = serde_json::to_string(&Page { head, song })?;
+    place.write(&notes_file(name), &format!("{name}.new"), |file| {
+        Ok(file.write_all(text.as_bytes())?)
+    })
+}
+
+/// Writes sound into a file, a piece at a time.
+fn write_wav<S: hound::Sample>(
+    file: &mut dyn NewFile,
+    spec: hound::WavSpec,
+    sound: impl IntoIterator<Item = S>,
+) -> Result<()> {
+    let mut wav = hound::WavWriter::new(BufWriter::new(file), spec)?;
+    sound.into_iter().try_for_each(|x| wav.write_sample(x))?;
+    Ok(wav.finalize()?)
 }
 
 /// Writes what the microphone heard, unless that was done before. A recording never changes.
-fn write_takes(folder: &Path, song: &Song) -> Result<()> {
+fn write_takes(place: Place, song: &Song) -> Result<()> {
     let _alone = WRITING_TAKES.lock().unwrap_or_else(PoisonError::into_inner);
     let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
     for take in takes.filter(|take| !take.sound.is_empty()) {
-        let file = take_file(folder, take);
-        if file.exists() {
+        let file = take_file(take);
+        if place.has(&file)? {
             continue;
         }
-        let new = file.with_extension("new");
+        let new = format!("microphone-{}.new", take.id);
         let spec = hound::WavSpec {
             channels: 1,
             sample_rate: take.sample_rate,
             bits_per_sample: TAKE_BITS,
             sample_format: hound::SampleFormat::Float,
         };
-        let mut wav = hound::WavWriter::create(&new, spec)?;
-        take.sound.iter().try_for_each(|x| wav.write_sample(*x))?;
-        wav.finalize()?;
-        File::options().write(true).open(&new)?.sync_all()?;
-        std::fs::rename(new, file)?;
+        place.write(&file, &new, |file| {
+            write_wav(file, spec, take.sound.iter().copied())
+        })?;
     }
     Ok(())
 }
 
-fn take_sound(file: &Path) -> Result<Vec<f32>> {
-    let sound: std::result::Result<Vec<f32>, _> =
-        hound::WavReader::open(file)?.into_samples().collect();
-    let sound = sound?;
+fn take_sound(file: &[u8]) -> Result<Vec<f32>> {
+    let samples = hound::WavReader::new(file)?.into_samples();
+    let sound = samples.collect::<std::result::Result<Vec<f32>, _>>()?;
     sound
         .iter()
         .all(|x| x.is_finite())
@@ -152,20 +167,19 @@ fn take_sound(file: &Path) -> Result<Vec<f32>> {
 
 /// The sound of every take, by its number. A copied part has the same ones, which are read once. Without
 /// its file a take is silent, so that the rest of the song still opens.
-fn take_sounds(folder: &Path, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
+fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
     let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let files: BTreeMap<_, _> = takes
-        .map(|take| (take.id, take_file(folder, take)))
-        .collect();
-    let read = |file: PathBuf| take_sound(&file).unwrap_or_default().into();
+    let files: BTreeMap<_, _> = takes.map(|take| (take.id, take_file(take))).collect();
+    let sound = |file: String| take_sound(&place.read(&file)?);
+    let read = |file| sound(file).unwrap_or_default().into();
     files
         .into_iter()
         .map(|(id, file)| (id, read(file)))
         .collect()
 }
 
-fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
-    let text = std::fs::read_to_string(notes_file(folder, name))?;
+fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
+    let text = String::from_utf8(place.read(&notes_file(name))?)?;
     let Head { format, saved_as } = serde_json::from_str(&text)?;
     if format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());
@@ -174,7 +188,7 @@ fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
-    let sounds = take_sounds(folder, &song);
+    let sounds = take_sounds(place, &song);
     let song = song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| Take {
             sound: sounds.get(&take.id).cloned().unwrap_or_default(),
@@ -186,30 +200,39 @@ fn read(folder: &Path, name: &str) -> Result<(Song, Option<String>)> {
 }
 
 /// Keeps the song that is being made, for the next start, and also where it is saved.
-pub fn keep(folder: &Path, song: &Song, saved_as: Option<&str>) -> Result<()> {
-    std::fs::create_dir_all(folder)?;
-    write_takes(folder, song)?;
-    write_notes(folder, CURRENT, song, saved_as)?;
-    saved_as.map_or(Ok(()), |name| save(folder, name, song))
+pub fn keep<'a>(place: impl Into<Place<'a>>, song: &Song, saved_as: Option<&str>) -> Result<()> {
+    let place = place.into();
+    place.make()?;
+    write_takes(place, song)?;
+    write_notes(place, CURRENT, song, saved_as)?;
+    saved_as.map_or(Ok(()), |name| save(place, name, song))
 }
 
-/// Moves a song that can't be read out of the way of the next one, so that it is not lost.
-pub fn set_aside(folder: &Path) -> Result<()> {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
-    let aside = notes_file(folder, &format!("{CURRENT}-damaged-{now}"));
-    Ok(std::fs::rename(notes_file(folder, CURRENT), aside)?)
+/// Moves a song that can't be read out of the way of the next one, so that it is not lost. Gives its new name.
+pub fn set_aside<'a>(place: impl Into<Place<'a>>) -> Result<String> {
+    let place = place.into();
+    let begin = format!("{CURRENT}-damaged-");
+    let aside = notes_file(&free_name(place, &begin, Duration::as_secs)?);
+    place.rename(&notes_file(CURRENT), &aside)?;
+    Ok(aside)
+}
+
+/// Whether there is a song of the last time, also when it can't be read. What nobody can look at may be there.
+pub fn has_kept<'a>(place: impl Into<Place<'a>>) -> bool {
+    place.into().has(&notes_file(CURRENT)).unwrap_or(true)
 }
 
 /// The song that was being made the last time, and where it is saved.
-pub fn kept(folder: &Path) -> Result<(Song, Option<String>)> {
-    read(folder, CURRENT)
+pub fn kept<'a>(place: impl Into<Place<'a>>) -> Result<(Song, Option<String>)> {
+    read(place.into(), CURRENT)
 }
 
 /// Puts a song in the list of saved ones.
-pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
-    std::fs::create_dir_all(folder)?;
-    write_takes(folder, song)?;
-    write_notes(folder, name, song, None)
+pub fn save<'a>(place: impl Into<Place<'a>>, name: &str, song: &Song) -> Result<()> {
+    let place = place.into();
+    place.make()?;
+    write_takes(place, song)?;
+    write_notes(place, name, song, None)
 }
 
 /// Whether its sound file would not get too long.
@@ -226,33 +249,33 @@ pub fn sound_of(song: Song, has_sides: bool) -> Vec<f32> {
     make(&Arc::new(song), WAV.sample_rate, TIMES)
 }
 
-pub fn write_sound(file: &Path, has_sides: bool, sound: &[f32]) -> Result<()> {
+pub fn write_sound(file: &mut dyn NewFile, has_sides: bool, sound: &[f32]) -> Result<()> {
     let channels = if has_sides { 2 } else { 1 };
-    let mut wav = hound::WavWriter::create(file, hound::WavSpec { channels, ..WAV })?;
-    sound
-        .iter()
-        .try_for_each(|x| wav.write_sample((x * LOUDEST) as i32))?;
-    Ok(wav.finalize()?)
+    let sound = sound.iter().map(|x| (x * LOUDEST) as i32);
+    write_wav(file, hound::WavSpec { channels, ..WAV }, sound)
 }
 
 /// Makes the sound file of a saved song. The one from before stays until the new one is whole. It has two
 /// channels when something comes from only one side.
-pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
+pub fn save_sound<'a>(place: impl Into<Place<'a>>, name: &str, song: Song) -> Result<()> {
     check_length(&song)?;
-    let new = folder.join(format!("{name}.wav.new"));
     let has_sides = song.has_sides();
-    write_sound(&new, has_sides, &sound_of(song, has_sides))?;
-    Ok(std::fs::rename(new, folder.join(format!("{name}.wav")))?)
+    let sound = sound_of(song, has_sides);
+    let file = format!("{name}.wav");
+    let new = format!("{file}.new");
+    place
+        .into()
+        .write(&file, &new, |file| write_sound(file, has_sides, &sound))
 }
 
 /// The names of the saved songs, newest first.
-pub fn names(folder: &Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(folder)
-        .into_iter()
-        .flatten()
+pub fn names<'a>(place: impl Into<Place<'a>>) -> Vec<String> {
+    let mut names: Vec<String> = place
+        .into()
+        .names()
+        .iter()
         .filter_map(|file| {
-            let name = file.ok()?.file_name().into_string().ok()?;
-            let name = name.strip_suffix(".json")?;
+            let name = file.strip_suffix(".json")?;
             is_song(name).then(|| name.to_owned())
         })
         .collect();
@@ -260,12 +283,13 @@ pub fn names(folder: &Path) -> Vec<String> {
     names
 }
 
-pub fn open(folder: &Path, name: &str) -> Result<Song> {
+pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
+    let place = place.into();
     // Only names from the list, so that no other file can be asked for.
-    if !names(folder).iter().any(|known| known == name) {
+    if !names(place).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
-    Ok(read(folder, name)?.0)
+    Ok(read(place, name)?.0)
 }
 
 #[cfg(test)]
@@ -362,7 +386,7 @@ mod tests {
         };
         let went_well = std::thread::scope(|threads| {
             let writers: Vec<_> = (0..8)
-                .map(|_| threads.spawn(|| write_takes(place.path(), &song).is_ok()))
+                .map(|_| threads.spawn(|| write_takes(place.path().into(), &song).is_ok()))
                 .collect();
             writers
                 .into_iter()
@@ -893,7 +917,7 @@ mod tests {
     fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
         let place = tempfile::tempdir()?;
         for name in ["../song-1", "song-/../../x", "settings"] {
-            write_notes(place.path(), CURRENT, &beat(), Some(name))?;
+            write_notes(place.path().into(), CURRENT, &beat(), Some(name))?;
             assert_eq!(kept(place.path())?.1, None, "{name}");
         }
         Ok(())

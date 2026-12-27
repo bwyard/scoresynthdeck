@@ -27,6 +27,7 @@ pub fn everything(app: State<App>) -> Everything {
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
+        trouble: app.trouble(),
         volume: app.volume(),
         device: is_device(),
     })
@@ -207,9 +208,9 @@ pub fn volume(app: State<App>, value: f32) {
 
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
-    let folder = files::folder().map_err(in_words)?;
-    let (name, song) = app.save_in(&folder)?;
-    files::save_sound(&folder, &name, song).map_err(in_words)?;
+    let folder = app.folder()?;
+    let (name, song) = app.save_in(folder)?;
+    files::save_sound(folder, &name, song).map_err(in_words)?;
     Ok(name)
 }
 
@@ -237,20 +238,18 @@ pub fn stop_apart(app: State<App>) {
 }
 
 #[tauri::command]
-pub fn songs() -> Vec<String> {
-    files::folder().map_or_default(|folder| files::names(&folder))
+pub fn songs(app: State<App>) -> Vec<String> {
+    app.folder().map_or_default(files::names)
 }
 
 #[tauri::command]
 pub fn open(app: State<App>, name: String) -> Answer<Everything> {
-    let folder = files::folder().map_err(in_words)?;
-    app.open_in(&folder, &name)?;
+    app.open_in(app.folder()?, &name)?;
     Ok(everything(app))
 }
 
 /// Begins another song, and gives the name of the old one if there was anything in it.
 #[tauri::command]
 pub fn begin(app: State<App>) -> Answer<Option<String>> {
-    let folder = files::folder().map_err(in_words)?;
-    app.begin_in(&folder)
+    app.begin_in(app.folder()?)
 }
