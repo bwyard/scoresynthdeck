@@ -6,10 +6,10 @@ use crate::audio::Speakers;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid, KEYS,
-    KNOBS, Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point,
-    SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
-    first_parts,
+    Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid,
+    HowFar, KEYS, KNOBS, Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part,
+    Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum,
+    Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -403,6 +403,18 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     playing
         .app
         .step(Order::Song, crate::recorder::Recorder::started);
+    let pull = Pull {
+        grid: Grid::default(),
+        how_far: HowFar::Fully,
+    };
+    playing.app.step(Order::Song, |it| it.pulling(Some(pull)));
+    // More than there is room for, so that some are forgotten.
+    let ahead = |note| Ahead {
+        part: KEYS,
+        note,
+        at: 0,
+    };
+    playing.order((0..40).map(|note| Order::Ahead(ahead(note))));
     let ways = [
         (Chord::Off, Strum::Off, Arpeggio::Off),
         (Chord::Rich, Strum::Slow, Arpeggio::Off),

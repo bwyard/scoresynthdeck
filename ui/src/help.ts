@@ -471,6 +471,19 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Pull what you played into time',
+    steps: [
+      'Press [Build], then Layers, then Pull into time. It is for notes that you played a little early or late.',
+      'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
+      'Choose a layer with − and +. Pull it a little goes half of the way, so it still sounds like you. Pull it fully goes all the way. [Undo] brings it back.',
+      'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
+      'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
+      'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',
+      'A roll from Hold to repeat is in time already, so only its first hit is pulled while you record.',
+      'Your voice and the theremin are never pulled. It is off when you start the app.',
+    ],
+  },
+  {
     title: 'Undo and start again',
     steps: [
       '[Undo] takes back the last change to the song. Press it more often to go back further.',

@@ -51,7 +51,7 @@ const takesAway = (change: Change) => {
   if (change.kind === 'note') return change.how.kind === 'remove';
   if (change.kind === 'notes') return change.how.kind === 'takeAway';
   if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
-  return ['erase', 'clearLines', 'removeLayer', 'clear'].includes(change.kind);
+  return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull'].includes(change.kind);
 };
 const GROUPS = [
   {
@@ -366,9 +366,26 @@ const isForUndo = (song: Song, next: Song, change: Change) =>
   !(change.kind === 'arrange' && change.how.kind === 'open') &&
   !isSame(song, next);
 
+/** The nearest step, or half of the way to it. The loop goes round. */
+const pulled = (song: Song, { layer, pull }: Extract<Change, { kind: 'pull' }>): Song => {
+  const beats = { quarter: 1, eighth: 2, sixteenth: 4, thirtySecond: 8 }[pull.grid.length];
+  const step = (TICKS_IN_BAR / 4 / beats) * (pull.grid.triplet ? 2 / 3 : 1);
+  const moved = (at: number) => {
+    const nearest = Math.floor((at + step / 2) / step) * step;
+    const to = pull.howFar === 'fully' ? nearest : at + Math.trunc((nearest - at) / 2);
+    return to % (song.bars * TICKS_IN_BAR);
+  };
+  const layers = song.layers.map((one, at) =>
+    at === layer
+      ? { ...one, notes: one.notes.map((note) => ({ ...note, at: moved(note.at) })) }
+      : one,
+  );
+  return { ...song, layers };
+};
+
 const written = (
   song: Song,
-  change: Exclude<Change, Setting | LayerChange | LevelChange | { kind: 'swing' }>,
+  change: Exclude<Change, Setting | LayerChange | LevelChange | { kind: 'swing' | 'pull' }>,
 ): Song => {
   switch (change.kind) {
     case 'step':
@@ -398,6 +415,7 @@ const written = (
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
+  if (change.kind === 'pull') return pulled(song, change);
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
 };
 
@@ -585,6 +603,7 @@ export const createFakeDeck = (
       play(event);
     }),
     repeat: vi.fn<Deck['repeat']>(),
+    pullRecorded: vi.fn<Deck['pullRecorded']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) =>
       unless(takesAway(how) ? whyLocked() : undefined, () => {

@@ -26,6 +26,7 @@ mod own;
 mod plaits;
 mod player;
 mod presets;
+mod pull;
 mod repeats;
 mod sample;
 mod sampler;
@@ -59,6 +60,7 @@ pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
 pub use player::{render, render_sides};
 pub use presets::{GROUPS, Group, Preset, name_of};
+pub use pull::{Ahead, HowFar, Pull, with_once};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };

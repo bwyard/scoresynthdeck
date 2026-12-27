@@ -1,6 +1,7 @@
 use deck_core::{
-    Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS,
-    Part, Point, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
+    Ahead, Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output,
+    PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
+    with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -38,6 +39,14 @@ struct Step {
     by: Option<u64>,
 }
 
+/// A note that is still played.
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    note: Note,
+    /// Where it will be written, when it is pulled into time.
+    pulled: Option<i64>,
+}
+
 #[derive(Clone, Debug, Default)]
 struct Recording {
     /// Made by the first note, so that recording nothing adds nothing.
@@ -45,7 +54,7 @@ struct Recording {
     /// Something else was changed since the last note, so the next one can be undone by itself.
     interrupted: bool,
     /// The notes that are held, by part and note.
-    held: BTreeMap<Key, Note>,
+    held: BTreeMap<Key, Held>,
     /// Which hold every key or pad is in. All that it plays by itself meanwhile belongs to that.
     holds: BTreeMap<Key, u64>,
     count: u64,
@@ -72,6 +81,10 @@ pub struct Recorder {
     clip: Arc<Clip>,
     /// The samples it needs, for a song that does not have them.
     clip_samples: Vec<Sample>,
+    /// How notes are pulled into time while they are recorded. It is no part of the song either.
+    pull: Option<Pull>,
+    /// What was written just now, at a moment that the song still comes to.
+    ahead: Vec<Ahead>,
 }
 
 impl Default for Recorder {
@@ -84,6 +97,8 @@ impl Default for Recorder {
             turned: None,
             clip: Arc::default(),
             clip_samples: Vec::new(),
+            pull: None,
+            ahead: Vec::new(),
         }
     }
 }
@@ -267,6 +282,7 @@ impl Recorder {
                 | Change::NewLayer
                 | Change::RemoveLayer { .. }
                 | Change::Round { .. }
+                | Change::Pull { .. }
         );
         if waits && self.recording.is_some() {
             return self;
@@ -315,6 +331,8 @@ impl Recorder {
             recording: self.recording.map(Recording::interrupted),
             clip: self.clip,
             clip_samples: self.clip_samples,
+            pull: self.pull,
+            ahead: self.ahead,
         }
         .without_lost_layer()
     }
@@ -419,6 +437,8 @@ impl Recorder {
             turned: None,
             clip: self.clip,
             clip_samples: self.clip_samples,
+            pull: self.pull,
+            ahead: self.ahead,
         }
     }
 
@@ -510,6 +530,8 @@ impl Recorder {
             turned: None,
             clip: self.clip,
             clip_samples: self.clip_samples,
+            pull: self.pull,
+            ahead: self.ahead,
         }
     }
 
@@ -518,6 +540,7 @@ impl Recorder {
         Self {
             clip: self.clip,
             clip_samples: self.clip_samples,
+            pull: self.pull,
             ..before
         }
     }
@@ -525,6 +548,16 @@ impl Recorder {
     /// Which part this place in the order plays.
     pub fn section_at(&self, place: usize) -> Option<usize> {
         self.song.order.get(place).map(|place| place.section)
+    }
+
+    /// From now on every note that a hand plays into a recording is pulled into time like this, or none is.
+    pub fn pulling(self, pull: Option<Pull>) -> Self {
+        Self { pull, ..self }
+    }
+
+    /// What was written by the last step, at a moment that the song still comes to.
+    pub fn ahead(&self) -> &[Ahead] {
+        &self.ahead
     }
 
     pub fn started(self) -> Self {
@@ -563,7 +596,8 @@ impl Recorder {
     }
 
     /// Writes what is held into the song.
-    pub fn let_go(self, now: Option<i64>) -> Self {
+    pub fn let_go(mut self, now: Option<i64>) -> Self {
+        self.ahead.clear();
         let held: Vec<Key> = self
             .recording
             .iter()
@@ -593,6 +627,7 @@ impl Recorder {
     fn followed(self, at: Option<i64>, event: Event, is_again: bool) -> Self {
         let next = Self {
             parts: changed(self.parts, event),
+            ahead: Vec::new(),
             ..self
         };
         if next.recording.as_ref().is_some_and(|now| now.is_paused) {
@@ -609,7 +644,9 @@ impl Recorder {
             ) if at >= -EARLY => {
                 let (key, at) = ((part, note), at.max(0));
                 let next = next.released(key, at).holding(key, is_again);
-                next.pressed(key, velocity, at)
+                // What plays by itself is in time already, maybe on finer steps than these.
+                let pull = next.pull.filter(|_| !is_again);
+                next.pressed(key, (velocity, at), pull)
             }
             (Some(at), Event::NoteOff { part, note }) => next.released((part, note), at),
             (Some(at), Event::Theremin { pitch, volume }) if at >= -EARLY && volume > 0.0 => next
@@ -714,6 +751,8 @@ impl Recorder {
             turned: None,
             clip: self.clip,
             clip_samples: self.clip_samples,
+            pull: self.pull,
+            ahead: self.ahead,
         }
     }
 
@@ -730,7 +769,7 @@ impl Recorder {
         Self { recording, ..self }
     }
 
-    fn pressed(self, key: Key, velocity: f32, at: i64) -> Self {
+    fn pressed(self, key: Key, (velocity, at): (f32, i64), pull: Option<Pull>) -> Self {
         let (part, note) = key;
         let Some(voice) = self.parts.get(usize::from(part)).copied() else {
             return self;
@@ -743,9 +782,13 @@ impl Recorder {
             velocity: velocity.clamp(0.0, 1.0),
             voice,
         };
+        let held = Held {
+            note: begun,
+            pulled: pull.map(|pull| pull.moved(begun.at)),
+        };
         Self {
             recording: self.recording.map(|recording| Recording {
-                held: recording.held.into_iter().chain([(key, begun)]).collect(),
+                held: recording.held.into_iter().chain([(key, held)]).collect(),
                 ..recording
             }),
             ..self
@@ -758,19 +801,27 @@ impl Recorder {
             return self;
         };
         let by = recording.holds.get(&key).copied();
-        let Some(note) = recording.held.remove(&key) else {
+        let Some(Held { note, pulled }) = recording.held.remove(&key) else {
             return self;
         };
         let length = self.song.length();
         let end = self.song.swing.written_tick(end);
+        let at = pulled.unwrap_or(note.at);
         let played = Note {
-            at: note.at % length,
+            at: at % length,
             length: (end - note.at).clamp(1, length),
             ..note
         };
+        if at > end {
+            let (part, note) = key;
+            self.ahead.push(Ahead { part, note, at });
+        }
         let output = self.song.mix.played(note.part);
         self.written(output, by, |layer| Layer {
-            notes: layer.notes.into_iter().chain([played]).collect(),
+            notes: match pulled {
+                Some(_) => with_once(layer.notes, played),
+                None => layer.notes.into_iter().chain([played]).collect(),
+            },
             ..layer
         })
     }
@@ -792,8 +843,8 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, MixDial, NoteChange, ShapeDial, SoundGroup, Source,
-        SpanChange, Speakers, When,
+        BAR, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, NoteChange, ShapeDial,
+        SoundGroup, Source, SpanChange, Speakers, When,
     };
     use proptest::prelude::*;
 
@@ -993,6 +1044,156 @@ mod tests {
             .finished(Some(500));
         assert_eq!(times(&late), [[(240, 60), (480, 20)]]);
         assert!(late.undone().song().is_empty());
+    }
+
+    fn pull(how_far: HowFar) -> Pull {
+        Pull {
+            grid: Grid::default(),
+            how_far,
+        }
+    }
+
+    fn pulling(how_far: HowFar) -> Recorder {
+        Recorder::default().pulling(Some(pull(how_far))).started()
+    }
+
+    fn ahead(recorder: &Recorder) -> Vec<i64> {
+        recorder.ahead().iter().map(|it| it.at).collect()
+    }
+
+    #[test]
+    fn while_it_records_a_note_is_written_on_its_step_with_the_length_it_was_played_with() {
+        let events = [
+            (20, on(60)),
+            (130, off(60)),
+            (230, on(62)),
+            (700, off(62)),
+            // Just before the end it is for the begin of the next round.
+            (2 * BAR - 30, on(64)),
+            (2 * BAR + 100, off(64)),
+        ];
+        let full = played(pulling(HowFar::Fully), &events);
+        assert_eq!(times(&full), [[(0, 110), (240, 470), (0, 130)]]);
+        let little = played(pulling(HowFar::Little), &events);
+        assert_eq!(
+            times(&little),
+            [[(10, 110), (235, 470), (2 * BAR - 15, 130)]]
+        );
+        let none = played(Recorder::default().started(), &events);
+        assert_eq!(times(&none)[0][0], (20, 110));
+    }
+
+    #[test]
+    fn a_note_that_comes_early_is_told_once_so_that_it_is_not_heard_twice() {
+        let next = |recorder: Recorder, at, event| recorder.heard(Some(at), event);
+        let early = next(next(pulling(HowFar::Fully), 230, on(60)), 236, off(60));
+        assert_eq!(ahead(&early), [240]);
+        assert_eq!(ahead(&next(early.clone(), 300, on(62))), [] as [i64; 0]);
+        assert_eq!(ahead(&early.clone().let_go(Some(300))), [] as [i64; 0]);
+        // One that is held until then was not in the song yet when its moment came.
+        let long = next(next(early.clone(), 470, on(60)), 490, off(60));
+        assert_eq!(ahead(&long), [] as [i64; 0]);
+        // In the next round too, counted from where the song began.
+        let later = next(next(early, 2 * BAR + 230, on(60)), 2 * BAR + 239, off(60));
+        assert_eq!(ahead(&later), [2 * BAR + 240]);
+        // Two keys that are down when it ends.
+        let both = next(next(pulling(HowFar::Fully), 230, on(60)), 231, on(62));
+        assert_eq!(ahead(&both.finished(Some(235))), [240, 240]);
+        // A tap before the first beat is written there, also when nothing is pulled.
+        let tap = next(
+            next(Recorder::default().started(), -50, on(60)),
+            -20,
+            off(60),
+        );
+        assert_eq!(ahead(&tap), [0]);
+    }
+
+    #[test]
+    fn the_same_note_on_the_same_step_is_there_once_and_one_undo_takes_back_one_press() {
+        let one = played(pulling(HowFar::Fully), &[(10, on(60)), (60, off(60))]);
+        let two = played(one, &[(2 * BAR + 5, on(60)), (2 * BAR + 205, off(60))]);
+        assert_eq!(times(&two), [[(0, 200)]]);
+        let undone = two.undone();
+        assert_eq!(times(&undone), [[(0, 50)]]);
+        assert!(undone.undone().song().is_empty());
+        // Without it both stay, as they were played.
+        let free = played(
+            Recorder::default().started(),
+            &[
+                (0, on(60)),
+                (60, off(60)),
+                (2 * BAR, on(60)),
+                (2 * BAR + 9, off(60)),
+            ],
+        );
+        assert_eq!(times(&free)[0].len(), 2);
+    }
+
+    #[test]
+    fn only_the_first_hit_of_a_roll_is_pulled_because_the_others_are_in_time() {
+        let recorder = pulling(HowFar::Fully)
+            .heard(Some(37), on(60))
+            .heard_again(Some(110), off(60))
+            .heard_again(Some(120), on(60))
+            .heard_again(Some(220), off(60))
+            .heard_again(Some(240), on(60))
+            .heard(Some(300), off(60));
+        // Every 32nd, though it pulls to 16ths.
+        assert_eq!(times(&recorder), [[(0, 73), (120, 100), (240, 60)]]);
+        assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn with_swing_a_note_is_pulled_to_the_step_that_is_heard_late() {
+        let swung = pulling(HowFar::Fully).edited(Change::Swing { amount: 1.0 });
+        // The second step is heard at 320, so 270 is nearer to it than to the first one.
+        let recorder = played(swung, &[(270, on(60)), (290, off(60))]);
+        assert_eq!(times(&recorder)[0][0].0, STEP);
+        assert_eq!(ahead(&recorder), [STEP]);
+    }
+
+    #[test]
+    fn a_hand_on_the_theremin_is_never_pulled() {
+        let lines = |recorder: Recorder| {
+            let done = recorder
+                .heard(Some(33), hand(60.0))
+                .heard(Some(77), hand(62.0))
+                .heard(Some(130), hand(0.0))
+                .finished(Some(130));
+            lines(&done)
+        };
+        let pulled = lines(pulling(HowFar::Fully));
+        assert_eq!(pulled.len(), 1);
+        assert_eq!(pulled, lines(Recorder::default().started()));
+    }
+
+    #[test]
+    fn pulling_goes_on_in_another_song_and_after_a_show() {
+        let keys = [(10, on(60)), (60, off(60))];
+        let opened = pulling(HowFar::Fully).opened(Song::default());
+        assert_eq!(times(&played(opened.started(), &keys))[0][0].0, 0);
+        let back = pulling(HowFar::Fully).back_to(Recorder::default());
+        assert_eq!(times(&played(back.started(), &keys))[0][0].0, 0);
+    }
+
+    #[test]
+    fn a_layer_is_pulled_afterwards_as_one_change_but_not_while_it_records() {
+        let change = Change::Pull {
+            layer: 0,
+            pull: pull(HowFar::Fully),
+        };
+        let recorder = recording(&[(20, on(60)), (90, off(60)), (250, on(62)), (300, off(62))]);
+        assert!(Arc::ptr_eq(
+            recorder.clone().edited(change).song(),
+            recorder.song()
+        ));
+        let done = recorder.finished(None);
+        let pulled = done.clone().edited(change);
+        assert_eq!(times(&pulled), [[(0, 70), (240, 50)]]);
+        // What is in time already leaves nothing to undo.
+        let again = pulled.clone().edited(change);
+        assert!(Arc::ptr_eq(again.song(), pulled.song()));
+        assert_eq!(again.undone().song(), done.song());
     }
 
     #[test]

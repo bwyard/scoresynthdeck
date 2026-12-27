@@ -1,18 +1,7 @@
 import type { Deck } from './deck';
+import { gridText } from './lengths';
 import type { Grid } from './types/Grid';
 import type { NoteLength } from './types/NoteLength';
-
-export const LENGTHS: readonly { readonly length: NoteLength; readonly name: string }[] = [
-  { length: 'quarter', name: 'Quarter' },
-  { length: 'eighth', name: 'Eighth' },
-  { length: 'sixteenth', name: '16th' },
-  { length: 'thirtySecond', name: '32nd' },
-];
-export const TRIPLET = 'Triplet';
-
-/** Such as "16th" or "16th Triplet". */
-export const gridText = ({ length, triplet }: Grid) =>
-  [LENGTHS.find((it) => it.length === length)?.name, ...(triplet ? [TRIPLET] : [])].join(' ');
 
 type Around = {
   readonly deck: Pick<Deck, 'repeat'>;

@@ -3,6 +3,7 @@ use crate::effects::{Rack, SILENT, Wanted};
 use crate::ending::{Closing, Door, EndingKind, Riser};
 use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
+use crate::pull::Ahead;
 use crate::sections::{Place, Round};
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::span::Track;
@@ -20,6 +21,8 @@ const LAST_FADE_SECONDS: usize = 3;
 /// How much is heard of both places around a change. After the last place comes one empty bar.
 const AROUND: i64 = 2 * BAR;
 const REST: i64 = BAR;
+/// More than two hands play within one step.
+const MOST_AHEAD: usize = 32;
 
 /// What a beat of the click sounds like.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,6 +97,8 @@ pub(crate) struct Player {
     first: i64,
     /// The only thing that is heard of the open part, while that goes round.
     only: Option<Track>,
+    /// Notes that a hand played already, a little before the song comes to them.
+    ahead: [Option<Ahead>; MOST_AHEAD],
     /// The tick from which nothing begins any more. A file has one.
     end: i64,
     block_seconds: f32,
@@ -127,6 +132,7 @@ impl Player {
             origin: 0,
             first: 0,
             only: None,
+            ahead: [None; MOST_AHEAD],
             end: i64::MAX,
             block_seconds: BLOCK as f32 / sample_rate as f32,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
@@ -141,6 +147,15 @@ impl Player {
     /// Where it is, in ticks since the open part first began to go round.
     pub fn position(&self) -> Option<i64> {
         self.now.map(|now| now as i64 - self.origin)
+    }
+
+    /// Leaves this note out when the song comes to it for the first time.
+    pub fn pass_once(&mut self, ahead: Ahead) {
+        let now = self.position().unwrap_or(i64::MAX);
+        let is_free = |place: &&mut Option<Ahead>| place.is_none_or(|it| it.at < now);
+        if let Some(place) = self.ahead.iter_mut().find(is_free) {
+            *place = Some(ahead);
+        }
     }
 
     pub fn origin(&self) -> i64 {
@@ -335,6 +350,7 @@ impl Player {
         self.waiting = None;
         self.section = None;
         self.origin = 0;
+        self.ahead = [None; MOST_AHEAD];
         self.seam.is_cut = true;
         self.synth.apply(Event::AllOff);
     }
@@ -517,6 +533,13 @@ impl Player {
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(own.0, |place| place.section);
         for due in round.due(tick - began, self.song.mix.beat) {
+            let was_played = |ahead: &Ahead| {
+                (ahead.part, ahead.note, ahead.at) == (due.part, due.note, tick - self.origin)
+            };
+            let mut ahead = self.ahead.iter_mut();
+            if due.layer.is_some() && ahead.any(|it| it.take_if(|it| was_played(it)).is_some()) {
+                continue;
+            }
             let length = self.song.swing.heard_length(tick, due.length);
             // A late step is shorter, but that takes nothing off a recording.
             let least = if self.synth.plays_sample(due.part, due.own) {

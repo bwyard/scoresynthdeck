@@ -60,6 +60,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
 | Hold to repeat: every hit is where the song has it, sample by sample, also with swing, on two pads at once and when the length changes. The last one ends, none is lost or doubled, and one Undo takes back what came from one hold | `crates/deck-core/tests/repeat.rs`, `ui/src/repeating.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/rolls.rs` |
+| Pull into time: a note goes to the nearest step and stays as long as it was. None is lost, not at the end of the loop either, and no two equal ones are on top of each other. An early hit is heard once, and then in the next round. One Undo brings a layer back. A voice and the theremin never move | `crates/deck-core/tests/pull.rs`, `ui/src/pulling.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/pulls.rs` |
 | Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
 | The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
 | The 91 sounds of BeepBox FM: overtones as BeepBox itself makes them, pitch, envelopes and loops as its formulas say, in tune, as loud as each other on every octave, no click, and heard at every end of their sliders | `crates/deck-synths/tests/beepbox.rs`, inside `crates/deck-synths/src/beepbox/mod.rs` |
@@ -95,6 +96,7 @@ screen. It listens to what is played:
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether a pad that is held repeats and ends, and whether every hit of a roll is in the file of the song
+- whether what a hand plays while it is pulled into time is right on its steps in that file
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether a note that is changed follows the group of its layer and the volume
 - whether echo and reverb are heard and end, and whether Move moves the pitch

@@ -5,6 +5,7 @@ use crate::hands::{Hands, Moment};
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
+use crate::pull::Ahead;
 use crate::repeats::Repeats;
 use crate::song::{Note, Song};
 use crate::span::Track;
@@ -71,6 +72,8 @@ pub enum Order {
     Repeat(Option<Grid>),
     /// Everything that sounds is quiet at once, and nothing is held any more. The song goes on.
     Panic,
+    /// The song that comes next has a note at a moment that is still to come, and a hand played it already.
+    Ahead(Ahead),
 }
 
 /// Something the deck did.
@@ -666,6 +669,7 @@ impl<H: Helper> Deck<H> {
                     .set(grid, |part, note| toggled.goes_on(part, note));
             }
             Order::Click(on) => click.on = on,
+            Order::Ahead(ahead) => player.pass_once(ahead),
             Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
         }
     }

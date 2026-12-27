@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod pulls;
 mod record;
 pub mod sampler;
 mod stage;
@@ -676,6 +678,13 @@ impl App {
         is_new
     }
 
+    /// What was written ahead of the song is played by nobody twice. The sound thread has to know that first.
+    pub fn with_ahead(&self, recorder: Recorder) -> Recorder {
+        let ahead = recorder.ahead().iter().copied();
+        ahead.for_each(|ahead| self.wires.order(Order::Ahead(ahead)));
+        recorder
+    }
+
     /// Takes the next step with the song, and gives what the window shows of it.
     pub fn step(
         &self,
@@ -750,7 +759,8 @@ impl App {
     }
 
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
-        if self.change(Order::Song, |recorder| recorder.heard(at, event)) {
+        let step = |recorder: Recorder| self.with_ahead(recorder.heard(at, event));
+        if self.change(Order::Song, step) {
             window.tell("song", self.shown_song());
         }
         window.tell("live", event);
@@ -761,7 +771,8 @@ impl App {
 
     /// Follows what a held key or pad plays by itself. For the window it stays down, and only blinks.
     fn heard_again(&self, at: Option<i64>, event: Event, window: &impl Window) {
-        if self.change(Order::Song, |recorder| recorder.heard_again(at, event)) {
+        let step = |recorder: Recorder| self.with_ahead(recorder.heard_again(at, event));
+        if self.change(Order::Song, step) {
             window.tell("song", self.shown_song());
         }
         if let Event::NoteOn { part, note, .. } = event {

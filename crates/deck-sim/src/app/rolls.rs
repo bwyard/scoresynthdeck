@@ -10,7 +10,7 @@ use serde_json::Value;
 const EIGHTH: usize = RATE as usize / 4;
 
 /// Plays for this long, and tells everything that the window hears.
-fn wait(plugs: &Plugs, app: &App, frames: usize) -> Vec<(String, Value)> {
+pub fn wait(plugs: &Plugs, app: &App, frames: usize) -> Vec<(String, Value)> {
     let tenths = 10;
     (0..tenths)
         .flat_map(|_| {
@@ -20,7 +20,7 @@ fn wait(plugs: &Plugs, app: &App, frames: usize) -> Vec<(String, Value)> {
         .collect()
 }
 
-fn notes(app: &App) -> Vec<(i64, i64, f32)> {
+pub fn notes(app: &App) -> Vec<(i64, i64, f32)> {
     app.look(|recorder| {
         let layers = recorder.song().layers.iter();
         let notes = layers.flat_map(|layer| &layer.notes);

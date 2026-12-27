@@ -49,6 +49,7 @@ import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
+import { createPulling } from './pulling.svelte';
 import { createRepeating } from './repeating.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
@@ -86,6 +87,7 @@ export type Side =
   | 'steps'
   | 'layers'
   | 'loops'
+  | 'pull'
   | 'sounds'
   | 'songs'
   | 'apart'
@@ -418,6 +420,7 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
+  const pulling = createPulling({ deck, tape, layering, say });
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck, say);
@@ -442,6 +445,7 @@ export const createSession = (deck: Deck, store: Store) => {
     layers: layering,
     chop: chopping,
     loops: keeping,
+    pull: pulling,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -783,6 +787,8 @@ export const createSession = (deck: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    /** What was played early or late, brought into time. */
+    pulling,
     /** Loops that are kept for other songs. */
     keeping,
     /** Sound files of every layer. */

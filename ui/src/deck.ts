@@ -18,6 +18,7 @@ import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
+import type { Pull } from './types/Pull';
 import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
 import type { SoFar } from './types/SoFar';
@@ -119,6 +120,10 @@ export const deck = {
   /** How often a key or pad that is held plays again by itself. With nothing it does not. */
   repeat: (grid: Grid | null) => {
     send('repeat', { grid });
+  },
+  /** Pulls every note that is recorded from now on into time, or none. */
+  pullRecorded: (pull: Pull | null) => {
+    send('pull_recorded', { pull });
   },
   /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
   keysPlay: (part: number) => {

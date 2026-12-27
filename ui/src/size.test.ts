@@ -50,6 +50,7 @@ it.each([
   'Give it a name',
   'Cut it up',
   'Pads it stops',
+  'Pull into time',
 ])('can be read and touched on the real screen: %s', async (page) => {
   const session = createSession(createFakeDeck({ device: true }), {
     getItem: () => null,
@@ -74,6 +75,7 @@ it.each([
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
     'Pads it stops': ['Settings', 'Pads', page],
+    'Pull into time': ['Build', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],

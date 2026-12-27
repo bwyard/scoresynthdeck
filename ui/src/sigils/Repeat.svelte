@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { LENGTHS, TRIPLET } from '../repeating.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
+  import Lengths from './Lengths.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -12,24 +12,11 @@
 <div role="group" aria-label="Hold to repeat">
   <span>Hold to repeat<small>Keys and pads</small></span>
   <Button size="tight" isOn={!isOn} aria-pressed={!isOn} onclick={repeating.turnOff}>Off</Button>
-  {#each LENGTHS as { length, name } (length)}
-    {const isChosen = $derived(isOn && grid.length === length)}
-    <Button
-      size="tight"
-      isOn={isChosen}
-      aria-pressed={isChosen}
-      onclick={() => {
-        repeating.choose(length);
-      }}>{name}</Button
-    >
-  {/each}
-  <Button
-    size="tight"
-    isOn={isOn && grid.triplet}
-    aria-pressed={isOn && grid.triplet}
-    disabled={!isOn}
-    onclick={repeating.toggleTriplet}>{TRIPLET}</Button
-  >
+  <Lengths
+    grid={isOn ? grid : undefined}
+    onlength={repeating.choose}
+    ontriplet={repeating.toggleTriplet}
+  />
 </div>
 
 <style>

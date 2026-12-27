@@ -98,16 +98,16 @@ describe('easier playing', () => {
   });
 });
 
+type Written = { readonly at: number; readonly velocity: number };
+type SongFile = { readonly layers: readonly { readonly notes: readonly Written[] }[] };
+
+/** The notes of the song that is being made. The app writes it down by itself every two seconds. */
+const written = ({ songs }: Pick<typeof app, 'songs'>) => {
+  const song = readFileSync(join(songs, 'current.json'), 'utf8');
+  return (JSON.parse(song) as SongFile).layers.flatMap((layer) => layer.notes);
+};
+
 describe('hold to repeat', () => {
-  type Written = { readonly at: number; readonly velocity: number };
-  type SongFile = { readonly layers: readonly { readonly notes: readonly Written[] }[] };
-
-  /** The notes of the song that is being made. The app writes it down by itself every two seconds. */
-  const written = () => {
-    const song = readFileSync(join(app.songs, 'current.json'), 'utf8');
-    return (JSON.parse(song) as SongFile).layers.flatMap((layer) => layer.notes);
-  };
-
   /** How loud a pad is that was hit more than a second ago, and is still down. */
   const laterOf = async (pad: string) => {
     await hearNothing(app);
@@ -146,15 +146,15 @@ describe('hold to repeat', () => {
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
-    await expect.poll(written).not.toEqual([]);
-    const notes = written();
+    await expect.poll(() => written(app)).not.toEqual([]);
+    const notes = written(app);
     // The first hit is where the hand was. Six a beat, at speed 100, make about ten in a second.
     const others = notes.slice(1);
     expect(others.length).toBeGreaterThan(5);
     expect(others.map(({ at }) => at % 160)).toEqual(others.map(() => 0));
     expect(new Set(notes.map(({ velocity }) => velocity)).size).toBe(1);
     await app.press('Undo');
-    await expect.poll(written).toEqual([]);
+    await expect.poll(() => written(app)).toEqual([]);
   });
 
   it('can be turned off again', async () => {
@@ -167,6 +167,37 @@ describe('hold to repeat', () => {
     await app.letGo();
     // From here on the keys play the piano again.
     await app.press('Note 60');
+  });
+});
+
+describe('pull into time', () => {
+  it('writes what a hand plays on the nearest step', async () => {
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Pull into time');
+    await app.pressOnScreen('Eighth');
+    await app.pressOnScreen('Fully');
+    await app.pressOnScreen('Main');
+    await app.press('Record');
+    await waitForRecording(app, 'Bar 1 of');
+    await app.press('Note 60', 'window', 100);
+    await pause(130);
+    await app.press('Note 62', 'window', 100);
+    await pause(170);
+    await app.press('Note 64', 'window', 100);
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    await app.press('Stop');
+    await expect.poll(() => written(app).length).toBeGreaterThan(1);
+    const notes = written(app);
+    expect(notes.map(({ at }) => at % 480)).toEqual(notes.map(() => 0));
+    await app.press('Undo');
+    await expect.poll(() => written(app)).toEqual([]);
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Pull into time');
+    await app.pressOnScreen('Off');
+    await app.pressOnScreen('Main');
   });
 });
 

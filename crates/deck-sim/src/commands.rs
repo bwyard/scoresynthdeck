@@ -11,7 +11,7 @@ use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
-use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Span, Track};
+use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Span, Track};
 use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
@@ -45,6 +45,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         stop,
         click,
         repeat,
+        pull_recorded,
         play_once,
         volume,
         record,
@@ -188,6 +189,12 @@ pub fn repeat(app: State<App>, grid: Option<Grid>) {
     app.wires.order(Order::Repeat(grid));
 }
 
+/// Pulls every note that is recorded from now on into time, or none.
+#[tauri::command]
+pub fn pull_recorded(app: State<App>, pull: Option<Pull>) {
+    app.step(Order::Song, |recorder| recorder.pulling(pull));
+}
+
 /// Says which part the piano keys play from now on.
 #[tauri::command]
 pub fn keys_play(app: State<App>, part: u8) {
@@ -247,7 +254,7 @@ pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
         if on {
             recorder.started()
         } else {
-            recorder.finished(now)
+            app.with_ahead(recorder.finished(now))
         }
     }))
 }
@@ -258,7 +265,7 @@ pub fn pause(app: State<App>, on: bool) -> ShownSong {
     let now = app.wires.position();
     app.step(Order::Song, |recorder| {
         if on {
-            recorder.let_go(now).paused()
+            app.with_ahead(recorder.let_go(now)).paused()
         } else {
             recorder.resumed()
         }

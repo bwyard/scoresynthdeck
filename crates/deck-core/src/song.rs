@@ -5,6 +5,7 @@ use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
 };
 use crate::notes::NoteChange;
+use crate::pull::Pull;
 use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::sounds::is_from_before;
@@ -319,6 +320,12 @@ pub enum Change {
     Notes {
         how: SpanChange,
     },
+    /// Lets the notes of a layer of the open part begin on the nearest steps, or nearer to them. What the
+    /// microphone recorded and what the theremin plays stays.
+    Pull {
+        layer: usize,
+        pull: Pull,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -547,6 +554,7 @@ impl Song {
             Change::Tempo { .. } | Change::Loudness { .. } | Change::RemoveLayer { .. } => {}
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
+            Change::Pull { layer, pull } => return self.pulled(layer, pull),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {
