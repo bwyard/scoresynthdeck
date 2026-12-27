@@ -353,6 +353,27 @@ proptest! {
     }
 
     #[test]
+    fn a_recording_opens_as_it_was_or_not_at_all_when_it_has_impossible_numbers(
+        sound in prop::collection::vec(
+            prop_oneof![9 => -1.0_f32..1.0, 1 => prop::num::f32::ANY],
+            1..40,
+        ),
+    ) {
+        let disk = disk();
+        let song = full().with_all_layers(|layer| Layer {
+            take: layer.take.map(|take| Take { sound: sound.clone().into(), id: 2, ..take }),
+            ..layer
+        });
+        files::save(songs(&disk), "song-2", &song).unwrap();
+        let opened = files::open(songs(&disk), "song-2").unwrap();
+        let wanted = if sound.iter().all(|x| x.is_finite()) { sound } else { vec![] };
+        for take in opened.all_layers().filter_map(|layer| layer.take.as_ref()) {
+            prop_assert_eq!(&*take.sound, wanted.as_slice());
+        }
+        play(&opened)?;
+    }
+
+    #[test]
     fn damaged_settings_work_or_are_forgotten(
         bytes in prop_oneof![damaged(settings()), garbled(settings().to_string().into_bytes())],
         messages in prop::collection::vec(message(), 0..20),
@@ -385,7 +406,9 @@ proptest! {
             }
             prop_assert!(listen(240) <= 1.0);
         }
-        devices.iter().for_each(|device| device.unplug(&app.reach()));
+        for device in &devices {
+            device.unplug(&app.reach());
+        }
         listen(RATE as usize * 2);
         let left = listen(RATE as usize / 10);
         prop_assert!(left < 1e-3, "something sounds on: {left}");
