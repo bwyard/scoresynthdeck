@@ -108,8 +108,8 @@ describe('the model', () => {
 describe('the measured drawings', () => {
   const page = measured();
 
-  it('are three sheets that name every socket and its use', () => {
-    expect(page.match(/<svg /g)).toHaveLength(3);
+  it('are four sheets that name every socket and its use', () => {
+    expect(page.match(/<svg /g)).toHaveLength(4);
     const words = PORTS.flatMap(({ name, use }) => [name, use]);
     expect(words.filter((word) => !page.includes(`>${word}<`))).toEqual([]);
     expect(page).not.toMatch(/NaN|undefined/);

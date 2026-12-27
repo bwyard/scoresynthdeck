@@ -277,8 +277,11 @@ def round_hole(hole):
 def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
     """A block in an edge, from outside to `deep` behind it."""
     middle, low, far = port["at"], -port["depth"], port.get("far", 0)
+    end = port.get("end", 0)
     if port["edge"] == "back":
         block = outline(middle - wide / 2, -1, wide, deep + 1, 0.01)
+    elif port["edge"] == "front":
+        block = outline(middle - wide / 2, end - deep, wide, deep + 1, 0.01)
     elif port["edge"] == "right":
         block = outline(far - deep, middle - wide / 2, deep + 1, wide, 0.01)
     else:
@@ -290,6 +293,8 @@ def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
     made = raised(name, ring, ring, -1, deep, look, parent)
     if port["edge"] == "back":
         made.rotation_euler, made.location = (math.pi / 2, 0, 0), (middle, 0, low)
+    elif port["edge"] == "front":
+        made.rotation_euler, made.location = (-math.pi / 2, 0, 0), (middle, -end, low)
     elif port["edge"] == "right":
         made.rotation_euler, made.location = (0, -math.pi / 2, 0), (far, -middle, low)
     else:
@@ -298,7 +303,7 @@ def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
 
 
 # The way into the case from each edge.
-INTO = {"back": (0, -1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
+INTO = {"back": (0, -1, 0), "front": (0, 1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
 
 
 def make_plate(port, into, parent):
@@ -318,7 +323,7 @@ def make_plate(port, into, parent):
 def make_sockets(deck, back, parent):
     """Cuts the holes, and puts something dark behind them, as a socket has."""
     look, wall, cutters = material("case"), deck["wall"], []
-    place = {"depth": deck["portDepth"] + wall, "far": deck["width"]}
+    place = {"depth": deck["portDepth"] + wall, "far": deck["width"], "end": deck["height"]}
     for port in deck["ports"]:
         port, into = {**port, **place}, Vector(INTO[port["edge"]])
         (wide, high), is_round = port["opening"], port.get("isRound", False)

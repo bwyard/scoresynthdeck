@@ -6,13 +6,13 @@ import { type Area, type Box, CASE, type Item } from './measurements';
  * How the planned deck is built: what is inside, the sockets in its edges, its screws and its openings.
  * `x` and `y` begin at the top left of the front, `z` right behind the front.
  */
-type Edge = 'back' | 'left' | 'right';
+type Edge = 'back' | 'front' | 'left' | 'right';
 /** A socket or a switch in an edge. The back edge is the one far from the player. */
 export type Port = {
   readonly name: string;
   readonly use: string;
   readonly edge: Edge;
-  /** Its middle, from the left on the back edge and from the back on the others. */
+  /** Its middle, from the left on the back and the front edge and from the back on the others. */
   readonly at: number;
   readonly opening: readonly [width: number, height: number];
   readonly isRound?: boolean;
@@ -100,7 +100,14 @@ export const PORTS: readonly Port[] = [
     room: [30, 6, 45],
     size: 'guess',
   },
-  { name: 'Headphones', use: 'Headphones', edge: 'left', at: 72, ...SMALL_JACK },
+  { name: 'Headphones 1', use: 'When it is on a table', edge: 'front', at: 26, ...SMALL_JACK },
+  {
+    name: 'Headphones 2',
+    use: 'On a lap, or a second person',
+    edge: 'left',
+    at: 72,
+    ...SMALL_JACK,
+  },
   { name: 'Module left', use: 'Such as the theremin', edge: 'left', ...MODULE },
   { name: 'Module right', use: 'Such as the strum plate', edge: 'right', ...MODULE },
 ];
@@ -124,6 +131,8 @@ export const PORT_DEPTH = 20.5;
 const behind = (edge: Edge, at: number, [wide, deep]: readonly [number, number]) => {
   const first = at - wide / 2;
   if (edge === 'back') return { x: first, y: CASE.wall, width: wide, height: deep };
+  if (edge === 'front')
+    return { x: first, y: deck.height - CASE.wall - deep, width: wide, height: deep };
   const x = edge === 'left' ? CASE.wall : deck.width - CASE.wall - deep;
   return { x, y: first, width: deep, height: wide };
 };
@@ -282,7 +291,8 @@ export const WIRES: readonly (readonly [from: string, to: string, kind: Kind])[]
   ['Line in', 'Audio board', 'sound'],
   ['Out left', 'Audio board', 'sound'],
   ['Out right', 'Audio board', 'sound'],
-  ['Headphones', 'Audio board', 'sound'],
+  ['Headphones 1', 'Audio board', 'sound'],
+  ['Headphones 2', 'Audio board', 'sound'],
   ['Left speaker', 'Audio board', 'sound'],
   ['Right speaker', 'Audio board', 'sound'],
   ['Microphone', 'Audio board', 'sound'],

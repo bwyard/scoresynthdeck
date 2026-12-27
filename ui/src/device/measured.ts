@@ -50,7 +50,7 @@ const down = (places: readonly number[], x: number, length: number) =>
 const shown = (item: Item) => item.window ?? item;
 const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
 /** These lie right below another part, so their names stand lower. */
-const LOWER: readonly string[] = ['Heat sink', 'USB hub'];
+const LOWER: readonly string[] = ['Heat sink', 'USB hub', 'Insulation'];
 const wordsAt = (item: Item) => {
   const [x, y] = middleOf(item);
   return [x, LOWER.includes(item.name) ? y + 11 : y] as const;
@@ -98,7 +98,7 @@ const front = () => {
 
 /** Where somebody sees it who looks at that edge. From behind, the left of the deck is on the right, and from the right its back is. */
 const seenAt = ({ edge: side, at: place }: Pick<Port, 'edge' | 'at'>) => {
-  if (side === 'left') return place;
+  if (side === 'left' || side === 'front') return place;
   return (side === 'back' ? width : height) - place;
 };
 type Plate = NonNullable<Port['plate']>;
@@ -187,7 +187,7 @@ const table = () =>
     ...PORTS.map((port, index) =>
       row(
         [port.name, port.use, port.edge, holeOf(port), port.room.map(say).join(' x ')],
-        (index + 1) * 5,
+        (index + 1) * 8,
       ),
     ),
   ].join('\n');
@@ -209,7 +209,7 @@ ${drawings
   .join('\n')}
 </svg>`;
 
-/** The case with all its measurements, on three sheets. */
+/** The case with all its measurements, on four sheets. */
 export const measured = () => `<!doctype html>
 <meta charset="utf-8" />
 <title>Synth deck, measurements</title>
@@ -235,9 +235,10 @@ export const measured = () => `<!doctype html>
 ${sheet('the front', [[70, 52, 'From above', front()]])}
 ${sheet('the edges', [
   [70, 52, 'The back edge, seen from behind. The front is up', edge('back', width)],
-  [24, 131, 'The left edge. The back of the deck is on the left', edge('left', height)],
-  [232, 131, 'The right edge. The back of the deck is on the right', edge('right', height)],
-  [24, 188, '', table()],
+  [70, 126, 'The front edge, as the player sees it', edge('front', width)],
+  [24, 200, 'The left edge. The back of the deck is on the left', edge('left', height)],
+  [232, 200, 'The right edge. The back of the deck is on the right', edge('right', height)],
 ])}
+${sheet('the sockets', [[24, 52, 'All sockets', table()]])}
 ${sheet('inside', [[56, 52, 'From above, without the front', inside()]])}
 `;

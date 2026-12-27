@@ -84,6 +84,8 @@ const throughEdge = (
 ) => {
   const extruded = `linear_extrude(${(deep + PAST).toFixed(2)}) ${shape}`;
   if (edge === 'back') return `translate(${list(0, deep, 0)}) rotate([90, 0, 0]) ${extruded}`;
+  if (edge === 'front')
+    return `translate(${list(0, deck.height + PAST, 0)}) rotate([90, 0, 0]) ${extruded}`;
   const x = edge === 'left' ? -PAST : deck.width - deep;
   return `translate(${list(x, 0, 0)}) rotate([90, 0, 90]) ${extruded}`;
 };

@@ -51,7 +51,8 @@ The other two are only there to compare, in "See the real deck" in the computer 
 | Where | What |
 |---|---|
 | Back edge | Mic in: XLR. Line in (stereo), Out left, Out right, Pedal 1, Pedal 2: 6.35 mm. MIDI in and out: 3.5 mm. USB, Computer, Power: USB-C |
-| Left side | SD card, headphones, a [module](modules.md) |
+| Front edge | Headphones 1, for on a table |
+| Left side | SD card, Headphones 2 (on a lap, or for a second person), a [module](modules.md) |
 | Right side | A [module](modules.md), on and off |
 
 - All sockets are wired by hand to their boards, so none of them has to sit where a board is
