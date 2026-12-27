@@ -14,7 +14,7 @@ impl Song {
         let (name, bars, layer) = match layer {
             Some(at) => {
                 let layer = self.layers.get(at)?;
-                let sounds: Vec<_> = layer.sounds().into_iter().collect();
+                let sounds: Vec<_> = layer.sounds(&self.samples).into_iter().collect();
                 let bars = u8::try_from(self.round_of(at) / BAR).ok()?;
                 (sounds.join(", "), bars, layer.clone())
             }

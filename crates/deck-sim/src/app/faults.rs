@@ -89,7 +89,7 @@ impl Window for Notebook {
     }
 }
 
-fn told(app: &App) -> Vec<(String, Value)> {
+pub fn told(app: &App) -> Vec<(String, Value)> {
     let window = Notebook::default();
     app.pass_on(&window);
     locked(&window.0).clone()
@@ -304,6 +304,36 @@ fn somebody_hears_where_a_damaged_song_went() {
 }
 
 #[test]
+fn a_silent_recording_is_told_until_the_song_is_changed_or_another_one_is_open() {
+    const SILENT: &str = "A recording in this song is silent: ";
+    let disk = with_a_song();
+    let damage = |file: &mut dyn crate::disk::NewFile| file.write_all(b"no sound");
+    let place = songs(&disk);
+    place.write("microphone-1.wav", "new", damage).unwrap();
+    let is_told = |app: &App| app.trouble().is_some_and(|text| text.starts_with(SILENT));
+
+    let app = App::quiet();
+    app.bring_back(place);
+    assert!(is_told(&app));
+    // It is only written again as it is.
+    app.keep_in(place);
+    app.keep_in(place);
+    assert!(is_told(&app));
+    app.edit(Change::Bars { bars: 4 });
+    app.keep_in(place);
+    assert_eq!(app.trouble(), None);
+
+    app.open_in(place, NAME).unwrap();
+    assert!(is_told(&app));
+    app.keep_in(place);
+    assert!(is_told(&app));
+    app.begin_in(place).unwrap();
+    assert_eq!(app.trouble(), None);
+    // The damaged file is never written over, because somebody may still repair it.
+    assert_eq!(read(&disk, "microphone-1.wav"), b"no sound");
+}
+
+#[test]
 fn an_empty_disk_is_no_trouble() {
     let app = App::quiet();
     app.bring_back(songs(&Pretend::empty()));
@@ -330,7 +360,7 @@ fn a_real_full_disk_is_told_and_the_last_good_song_stays() {
     assert_eq!(kept(), whole(&after()));
 }
 
-const RATE: u32 = 48_000;
+pub const RATE: u32 = 48_000;
 const LATE: Duration = Duration::from_millis(20);
 
 fn on(note: u8) -> Order {
@@ -386,6 +416,145 @@ fn a_new_speaker_does_not_play_what_was_asked_while_there_was_none() {
     let mut speakers = app.speakers((RATE, 2), Alone::default());
     let sound = filled(&mut speakers, &app.wires, 4_800);
     assert!(sound.iter().all(|x| x.to_bits() == 0));
+}
+
+/// The name of a speaker, and what plays on it.
+type Playing = Option<(String, audio::Speakers<Alone>)>;
+
+/// Speakers that can be plugged in and pulled out.
+#[derive(Clone, Default)]
+pub struct Plugs {
+    there: Arc<Mutex<Vec<&'static str>>>,
+    playing: Arc<Mutex<Playing>>,
+}
+
+pub const USUAL: &str = "the usual one";
+
+impl Plugs {
+    pub fn app(&self) -> App {
+        let (sound, wanted) = channel();
+        let app = App {
+            sound,
+            ..App::quiet()
+        };
+        let Self { there, playing } = self.clone();
+        keep_sound(Arc::clone(&app.wires), wanted, move |_, begin| {
+            let name = begin.speaker.unwrap_or_else(|| USUAL.into());
+            if !locked(&there).contains(&name.as_str()) {
+                return Err("it is not plugged in".into());
+            }
+            let deck = deck_core::Deck::new(RATE, begin.song, Alone::default());
+            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), 2);
+            *locked(&playing) = Some((name, speakers));
+            Ok(())
+        });
+        app
+    }
+
+    pub fn are(&self, there: &[&'static str]) {
+        *locked(&self.there) = there.to_vec();
+    }
+
+    /// Pulls out the one that plays.
+    pub fn pull_out(&self, app: &App) {
+        self.are(&[]);
+        *locked(&self.playing) = None;
+        let gone = cpal::ErrorKind::DeviceNotAvailable;
+        app.wires.complain(cpal::Error::new(gone));
+        assert_eq!(told(app), [("lost".to_owned(), json!(LOST))]);
+    }
+
+    fn name(&self) -> Option<String> {
+        locked(&self.playing).as_ref().map(|(name, _)| name.clone())
+    }
+
+    pub fn hear(&self, app: &App, frames: usize) -> Vec<f32> {
+        let mut playing = locked(&self.playing);
+        let (_, speakers) = playing.as_mut().expect("there is no speaker");
+        filled(speakers, &app.wires, frames)
+    }
+
+    /// What a key sounds like from now on, with the sounds and the volume of now.
+    fn key(&self, app: &App) -> Vec<f32> {
+        app.wires.order(on(60));
+        self.hear(app, 4_800)
+    }
+}
+
+fn back() -> (String, Value) {
+    ("lost".to_owned(), json!(null))
+}
+
+#[test]
+fn the_sound_comes_back_with_the_speaker_as_it_was_and_without_old_keys() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    app.set_volume(0.3);
+    let organ = Event::Sound {
+        part: KEYS,
+        sound: 9,
+    };
+    app.wires.order(Order::Play(organ));
+    plugs.hear(&app, 4_800);
+    told(&app);
+    let before = plugs.key(&app);
+    told(&app);
+
+    plugs.pull_out(&app);
+    (40..90).for_each(|note| app.wires.order(on(note)));
+    app.look_for_sound();
+    assert_eq!((plugs.name(), told(&app)), (None, vec![]));
+    assert!(app.problem().is_some());
+
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!((app.problem(), told(&app)), (None, vec![back()]));
+    let silence = plugs.hear(&app, 4_800);
+    assert!(silence.iter().all(|x| x.to_bits() == 0), "old keys sound");
+    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    let [before, now] = [before, plugs.key(&app)].map(|sound| loudest(&sound));
+    assert!(
+        before > 0.01 && (now / before - 1.0).abs() < 0.05,
+        "{before} {now}"
+    );
+
+    // Nothing is begun again while it works.
+    told(&app);
+    app.look_for_sound();
+    assert_eq!(told(&app), []);
+}
+
+#[test]
+fn a_speaker_that_was_missing_at_the_start_is_used_when_it_comes() {
+    let plugs = Plugs::default();
+    let app = plugs.app();
+    app.first_sound();
+    assert!(app.problem().is_some());
+    app.look_for_sound();
+    assert_eq!(told(&app), []);
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!((app.problem(), told(&app)), (None, vec![back()]));
+    assert_eq!(plugs.name().as_deref(), Some(USUAL));
+}
+
+/// Somebody who pulls out headphones does not want everybody to hear it.
+#[test]
+fn the_sound_does_not_jump_from_headphones_to_the_loudspeakers() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL, "headphones"]);
+    let app = plugs.app();
+    app.first_sound();
+    app.use_speaker(Some("headphones".into())).unwrap();
+    plugs.pull_out(&app);
+    plugs.are(&[USUAL]);
+    app.look_for_sound();
+    assert_eq!(plugs.name(), None);
+    plugs.are(&[USUAL, "headphones"]);
+    app.look_for_sound();
+    assert_eq!(plugs.name().as_deref(), Some("headphones"));
 }
 
 #[test]

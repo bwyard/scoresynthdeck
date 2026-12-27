@@ -190,11 +190,14 @@ impl Disk for Pretend {
         }))
     }
 
-    fn read(&self, file: &Path) -> Result<Vec<u8>> {
+    fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>> {
         let mut inside = locked(&self.0);
         inside.step()?;
         let at = *inside.names.get(file).ok_or_else(missing)?;
-        Ok(inside.files[at].clone())
+        let bytes = inside.files[at].iter().copied();
+        Ok(bytes
+            .take(usize::try_from(most).unwrap_or(usize::MAX))
+            .collect())
     }
 
     fn bytes(&self, file: &Path) -> Result<u64> {
@@ -218,6 +221,13 @@ impl Disk for Pretend {
         inside.settled_names = inside.names.clone();
         inside.renamed.clear();
         Ok(())
+    }
+
+    fn bytes(&self, file: &Path) -> Result<u64> {
+        let mut inside = locked(&self.0);
+        inside.step()?;
+        let at = *inside.names.get(file).ok_or_else(missing)?;
+        Ok(inside.files[at].len() as u64)
     }
 
     fn has(&self, file: &Path) -> Result<bool> {

@@ -1,5 +1,9 @@
 //! What every synth has to show before it is among the sounds of the deck.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells what it found when a test fails"
+)]
 #![allow(clippy::indexing_slicing)]
 
 mod ear;

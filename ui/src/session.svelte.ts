@@ -226,16 +226,13 @@ export const createSession = (deck: Deck, store: Store) => {
     toldKeys = keysPart;
     deck.keysPlay(keysPart);
   };
-  const gear = createGear({
-    deck,
-    say,
-    before: () => tape.stop(),
-    after: () => {
-      deck.click(tape.clicking);
-      deck.keysPlay(keysPart);
-      toldKeys = keysPart;
-    },
-  });
+  /** What a new speaker has to know, because it is not in the song. */
+  const tellAgain = () => {
+    deck.click(tape.clicking);
+    deck.keysPlay(keysPart);
+    toldKeys = keysPart;
+  };
+  const gear = createGear({ deck, say, before: () => tape.stop(), after: tellAgain });
   const noteFor = (at: number) => heardNotes[at] ?? parts[at]?.note ?? MIDDLE_C;
   const hear = (at: number, note: number) => {
     heardNotes = { ...heardNotes, [at]: note };
@@ -565,6 +562,12 @@ export const createSession = (deck: Deck, store: Store) => {
       trouble = next;
     },
     lost: (problem) => {
+      if (problem === null) {
+        tellAgain();
+        void gear.look();
+        say('The sound is back');
+        return;
+      }
       void tape.stop().then(() => {
         say(`No sound: ${problem}`);
       });

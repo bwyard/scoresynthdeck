@@ -9,11 +9,74 @@ use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
+use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
-use tauri::State;
+use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
+
+/// Lets the window ask this app for everything below.
+pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
+    builder.manage(app).invoke_handler(tauri::generate_handler![
+        everything,
+        keyboards,
+        midi,
+        learn,
+        forget,
+        reverse,
+        gear,
+        use_speaker,
+        use_microphone,
+        try_microphone,
+        play,
+        keys_play,
+        knobs_turn,
+        edit,
+        hear,
+        copy,
+        paste,
+        draw,
+        undo,
+        run,
+        run_from,
+        run_around,
+        play_only,
+        stop,
+        click,
+        volume,
+        record,
+        pause,
+        microphone,
+        save,
+        layers_apart,
+        save_apart,
+        stop_apart,
+        keep_loop,
+        kept_loops,
+        put_loop,
+        songs,
+        open,
+        begin,
+        sampler_commands::begins,
+        sampler_commands::folder,
+        sampler_commands::try_file,
+        sampler_commands::use_file,
+        sampler_commands::own,
+        sampler_commands::use_sample,
+        sampler_commands::name_sample,
+        sampler_commands::hide_sample,
+        sampler_commands::keep_settings,
+        sampler_commands::outline,
+        sampler_commands::chop,
+        sampler_commands::dress,
+        sampler_commands::hear_as,
+        sampler_commands::kits,
+        sampler_commands::keep_kit,
+        sampler_commands::open_kit,
+        sampler_commands::hide_kit
+    ])
+}
 
 fn in_words(problem: impl ToString) -> String {
     problem.to_string()
@@ -134,7 +197,7 @@ pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
 }
 
 #[tauri::command]
-pub fn undo(app: State<App>, window: tauri::AppHandle) -> Dressed {
+pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
     app.undo(&window)
 }
 
@@ -229,9 +292,9 @@ pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
 
 /// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
 #[tauri::command]
-pub async fn save_apart(
+pub async fn save_apart<R: Runtime>(
     app: State<'_, App>,
-    window: tauri::AppHandle,
+    window: AppHandle<R>,
     whole: bool,
 ) -> Answer<SavedApart> {
     let folder = files::folder().map_err(in_words)?;

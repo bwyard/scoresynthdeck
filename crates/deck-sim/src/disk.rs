@@ -1,7 +1,7 @@
 //! The disk that songs and settings are on. A test can give another one, on which anything can go wrong.
 
 use std::fs::File;
-use std::io::{Result, Seek, Write};
+use std::io::{Error, ErrorKind, Read, Result, Seek, Write};
 use std::path::{Path, PathBuf};
 
 /// A file that is being written.
@@ -13,7 +13,8 @@ pub trait NewFile: Write + Seek {
 pub trait Disk: Send + Sync {
     fn make_folder(&self, folder: &Path) -> Result<()>;
     fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>>;
-    fn read(&self, file: &Path) -> Result<Vec<u8>>;
+    /// At most so many bytes, from the beginning.
+    fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>>;
     /// How long a file is.
     fn bytes(&self, file: &Path) -> Result<u64>;
     /// Gives a file another name, in the place of what had it. There is never a moment without either.
@@ -44,8 +45,10 @@ impl Disk for Computer {
         Ok(Box::new(File::create(file)?))
     }
 
-    fn read(&self, file: &Path) -> Result<Vec<u8>> {
-        std::fs::read(file)
+    fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        File::open(file)?.take(most).read_to_end(&mut bytes)?;
+        Ok(bytes)
     }
 
     fn bytes(&self, file: &Path) -> Result<u64> {
@@ -107,6 +110,10 @@ impl<'a> Place<'a> {
     pub fn on(disk: &'a dyn Disk, folder: &'a Path) -> Self {
         Self { folder, disk }
     }
+
+    pub fn read(self, name: &str) -> Result<Vec<u8>> {
+        self.read_up_to(name, u64::MAX - 1)
+    }
 }
 
 impl Place<'_> {
@@ -114,8 +121,14 @@ impl Place<'_> {
         self.disk.make_folder(self.folder)
     }
 
-    pub fn read(self, name: &str) -> Result<Vec<u8>> {
-        self.disk.read(&self.folder.join(name))
+    /// A whole file, but not one that is larger than this. It would fill the memory.
+    pub fn read_up_to(self, name: &str, most: u64) -> Result<Vec<u8>> {
+        let bytes = self.disk.read(&self.folder.join(name), most + 1)?;
+        if bytes.len() as u64 > most {
+            let problem = format!("the file is larger than {} MB", most >> 20);
+            return Err(Error::new(ErrorKind::FileTooLarge, problem));
+        }
+        Ok(bytes)
     }
 
     pub fn bytes(self, name: &str) -> Result<u64> {
@@ -169,7 +182,7 @@ impl Place<'_> {
 mod tests {
     use super::*;
     use crate::pretend_disk::Pretend;
-    use std::io::{ErrorKind, SeekFrom};
+    use std::io::SeekFrom;
 
     fn on_both(test: impl Fn(&dyn Disk, &Path)) {
         let place = tempfile::tempdir().unwrap();

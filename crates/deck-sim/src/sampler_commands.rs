@@ -11,7 +11,7 @@ use crate::samples;
 use crate::shown::{Dressed, OwnSample, Tried};
 use deck_core::Part;
 use std::path::Path;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 
 type Answer<T> = Result<T, String>;
 
@@ -38,9 +38,9 @@ pub async fn try_file(app: State<'_, App>, path: String) -> Answer<Tried> {
 
 /// Keeps a copy of a file, and gives it to the keys or a pad.
 #[tauri::command]
-pub async fn use_file(
+pub async fn use_file<R: Runtime>(
     app: State<'_, App>,
-    window: AppHandle,
+    window: AppHandle<R>,
     path: String,
     name: String,
     part: u8,
@@ -56,9 +56,9 @@ pub async fn own(app: State<'_, App>) -> Answer<Vec<OwnSample>> {
 
 /// Gives a sample of the list to the keys or a pad.
 #[tauri::command]
-pub async fn use_sample(
+pub async fn use_sample<R: Runtime>(
     app: State<'_, App>,
-    window: AppHandle,
+    window: AppHandle<R>,
     id: u64,
     part: u8,
 ) -> Answer<Dressed> {
@@ -113,9 +113,9 @@ pub async fn chop(
 
 /// Gives the keys and pads other sounds, in one step that undo takes back.
 #[tauri::command]
-pub async fn dress(
+pub async fn dress<R: Runtime>(
     app: State<'_, App>,
-    window: AppHandle,
+    window: AppHandle<R>,
     parts: Vec<(u8, Part)>,
 ) -> Answer<Dressed> {
     app.dress(&parts, &window)
@@ -138,9 +138,9 @@ pub async fn keep_kit(app: State<'_, App>, name: String, replaces: bool) -> Answ
 }
 
 #[tauri::command]
-pub async fn open_kit(
+pub async fn open_kit<R: Runtime>(
     app: State<'_, App>,
-    window: AppHandle,
+    window: AppHandle<R>,
     name: String,
 ) -> Answer<(Dressed, Option<String>)> {
     app.open_kit(app.folder()?.into(), &name, &window)

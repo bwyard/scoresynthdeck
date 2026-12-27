@@ -525,13 +525,13 @@ fn rendered<const CHANNELS: usize>(
         }
         block(&mut player, &mut rack);
     }
-    if !has_effects {
-        return sound;
+    if !is_over(&player, &rack) {
+        return faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS);
     }
-    if is_over(&player, &rack) {
+    if has_effects {
         without_silent_end(sound, loops, CHANNELS)
     } else {
-        faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS)
+        sound
     }
 }
 

@@ -1,6 +1,13 @@
 //! Plays a few notes with every ready-made sound of one synth, to listen to:
 //! `cargo run --release --example listen -- <folder> "Big mono"`.
 
+#![allow(
+    clippy::disallowed_macros,
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "nothing plays here"
+)]
+
 use deck_core::{BLOCK, Event, GROUPS, KEYS, Preset, SOUNDS, Synth, first_parts};
 use std::error::Error;
 use std::path::PathBuf;

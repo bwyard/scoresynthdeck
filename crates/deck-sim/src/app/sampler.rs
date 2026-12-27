@@ -66,7 +66,7 @@ fn with_sample(part: u8, before: Part, id: u64, kept: Option<Part>) -> Part {
 }
 
 /// Why this song can't have any more, if all it plays would take too much memory.
-fn check_room(song: &Song) -> Answer<()> {
+pub fn check_room(song: &Song) -> Answer<()> {
     let frames: usize = song.samples.iter().map(|sample| sample.wave.frames()).sum();
     if frames <= MOST_FRAMES_IN_A_SONG {
         return Ok(());

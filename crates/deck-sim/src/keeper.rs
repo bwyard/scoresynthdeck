@@ -16,11 +16,16 @@ impl Keeper {
 
     /// The song, for the sound thread.
     pub fn lend(&mut self) -> Arc<Song> {
-        let song = Arc::clone(self.recorder.song());
-        self.lent(song)
+        self.lend_this(Arc::clone(self.recorder.song()))
     }
 
-    fn lent(&mut self, song: Arc<Song>) -> Arc<Song> {
+    /// The song with its sounds as they are now, for a sound thread that begins. A song only gets them when it
+    /// is written down.
+    pub fn lend_as_now(&mut self) -> Arc<Song> {
+        self.lend_this(Arc::new(self.recorder.to_save()))
+    }
+
+    fn lend_this(&mut self, song: Arc<Song>) -> Arc<Song> {
         self.lent.retain(|lent| Arc::strong_count(lent) > 1);
         self.lent.push(Arc::clone(&song));
         song
@@ -29,7 +34,7 @@ impl Keeper {
     /// The song with one more sample, that is only tried. The next change of the song takes it away again.
     pub fn lend_with(&mut self, sample: Sample) -> Arc<Song> {
         let song = Song::clone(self.recorder.song());
-        self.lent(Arc::new(song.with_samples(&[sample])))
+        self.lend_this(Arc::new(song.with_samples(&[sample])))
     }
 
     /// Takes the next step, and gives the song when the sound thread needs the new one.

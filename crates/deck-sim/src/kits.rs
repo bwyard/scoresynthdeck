@@ -10,6 +10,8 @@ const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
 pub const FIRST: &str = "First kit";
 const FORMAT: u32 = 1;
+/// A larger file is no kit.
+const MOST: u64 = 1 << 20;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Kit {
@@ -113,7 +115,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
     if !names(place).iter().any(|known| known == name) {
         return Err("that kit is not there any more".into());
     }
-    let text = place.with_folder(FOLDER, |place| place.read(&file_of(name)))?;
+    let text = place.with_folder(FOLDER, |place| place.read_up_to(&file_of(name), MOST))?;
     let kit: Kit = serde_json::from_slice(&text).map_err(|_| "its file is damaged")?;
     if kit.format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());

@@ -25,7 +25,7 @@ const RATE: u32 = 48_000;
 const FRAMES: usize = 480;
 const LATE: Duration = Duration::from_millis(20);
 
-struct Nobody;
+pub struct Nobody;
 
 impl Window for Nobody {
     fn tell(&self, _: &str, _: impl Serialize + Clone) {}

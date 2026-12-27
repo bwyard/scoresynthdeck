@@ -11,6 +11,8 @@ mod app;
 mod audio;
 mod browse;
 mod commands;
+#[cfg(test)]
+mod contract;
 mod disk;
 mod files;
 mod gear;
@@ -25,6 +27,8 @@ mod pen;
 #[cfg(test)]
 mod pretend_disk;
 mod recorder;
+#[cfg(test)]
+mod rubbish;
 mod sampler_commands;
 mod samples;
 mod second_core;
@@ -56,66 +60,7 @@ fn main() -> tauri::Result<()> {
     let deck = App::start();
     deck.remember();
     let closing = deck.clone();
-    tauri::Builder::default()
-        .manage(deck.clone())
-        .invoke_handler(tauri::generate_handler![
-            commands::everything,
-            commands::keyboards,
-            commands::midi,
-            commands::learn,
-            commands::forget,
-            commands::reverse,
-            commands::gear,
-            commands::use_speaker,
-            commands::use_microphone,
-            commands::try_microphone,
-            commands::play,
-            commands::keys_play,
-            commands::knobs_turn,
-            commands::edit,
-            commands::hear,
-            commands::copy,
-            commands::paste,
-            commands::draw,
-            commands::undo,
-            commands::run,
-            commands::run_from,
-            commands::run_around,
-            commands::play_only,
-            commands::stop,
-            commands::click,
-            commands::volume,
-            commands::record,
-            commands::pause,
-            commands::microphone,
-            commands::save,
-            commands::layers_apart,
-            commands::save_apart,
-            commands::stop_apart,
-            commands::keep_loop,
-            commands::kept_loops,
-            commands::put_loop,
-            commands::songs,
-            commands::open,
-            commands::begin,
-            sampler_commands::begins,
-            sampler_commands::folder,
-            sampler_commands::try_file,
-            sampler_commands::use_file,
-            sampler_commands::own,
-            sampler_commands::use_sample,
-            sampler_commands::name_sample,
-            sampler_commands::hide_sample,
-            sampler_commands::keep_settings,
-            sampler_commands::outline,
-            sampler_commands::chop,
-            sampler_commands::dress,
-            sampler_commands::hear_as,
-            sampler_commands::kits,
-            sampler_commands::keep_kit,
-            sampler_commands::open_kit,
-            sampler_commands::hide_kit
-        ])
+    commands::given_to(tauri::Builder::default(), deck.clone())
         .setup(move |app| {
             if is_device()
                 && let Some(window) = app.get_webview_window("main")

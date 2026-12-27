@@ -1,6 +1,7 @@
 //! Loops that are kept apart from their songs, to put them in any other one.
 
 use crate::app::App;
+use crate::app::sampler::check_room;
 use crate::disk::Place;
 use crate::files::{Result, Saved, look_at_loop, names, open_loop, save_loop};
 use crate::recorder::Recorder;
@@ -68,6 +69,8 @@ impl App {
         if self.look(Recorder::is_recording) {
             return Err("finish the recording first".into());
         }
+        let song = self.look(|recorder| Song::clone(recorder.song()));
+        check_room(&song.with_samples(&kept.samples))?;
         Ok(self.step(Order::Song, |recorder| recorder.with_kept(kept)))
     }
 }

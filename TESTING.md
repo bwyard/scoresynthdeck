@@ -6,14 +6,14 @@ How likely and how bad go from 1 to 3. The highest product comes first. "Not cov
 
 | What goes wrong | Likely | Bad | Covered by | Not covered |
 |---|---|---|---|---|
-| A song is lost or damaged, or loses its samples | 2 | 3 | Files: `files.rs`, `app.rs`, `samples.rs` | Full disk, no permission, a file that another program holds, a power cut between two steps, and whether anybody is told |
-| A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; the end of every sound: `playing.rs` | A keyboard that is pulled out while a key is down |
-| The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`, the window tests | A speaker that is pulled out while it plays |
-| A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs` | Damaged settings that lose the volume, old keys that all sound when a speaker comes back |
-| It crackles | 2 | 2 | Clicks and jumps: `playing.rs`, `volume.rs`, `effects.rs`; two cores give the same: `second_core.rs` | Whether the sound thread makes memory or waits, how fast it is, a real sound card |
-| Wrong pitch or time | 2 | 2 | `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Whether a whole song still sounds as before |
-| The app freezes or stops | 1 | 3 | Lints that forbid a panic | Rubbish in a song, in the settings or from a MIDI device, a sound helper that dies |
-| The window shows something else than the deck does | 2 | 2 | The types come from the Rust code; the real app on Linux | Whether the pretend deck of the window tests does what the real one does |
+| A song is lost or damaged, or loses its samples | 2 | 3 | Every step of saving fails once, and the power goes off after every step: `app/faults.rs` with the disk of `pretend_disk.rs`; files, recordings that can not be read, and numbers that a wrong clock gives twice: `files.rs`, `app.rs`; samples that moved, are gone or changed: `samples.rs` | What a real card does when it wears out |
+| A note hangs | 3 | 2 | Notes: `hold.rs`, `hands.rs`; a MIDI device that is pulled out: `midi.rs`; any order of MIDI messages: `rubbish.rs` | A real keyboard, and a panel that is pulled out of a real deck |
+| The sound is gone and nobody says so | 3 | 2 | No sound at the start: `app.rs`; a speaker that goes and comes back, a helper that breaks: `app/faults.rs`, `app-trouble.test.ts` | A real sound card that is pulled out |
+| A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs`, `rubbish.rs`; old keys do not sound on a new speaker, and settings survive a power cut: `app/faults.rs`; damaged settings begin softly: `gear.rs` | A real loudspeaker |
+| It crackles | 2 | 2 | The sound thread asks for no memory and waits for no lock, whatever is played: `sound_thread.rs`, `clippy.toml`; clicks: `playing.rs`, `volume.rs`, `effects.rs`; how long it takes: `speed.rs` | A real sound card, and the time on a Pi |
+| Wrong pitch or time | 2 | 2 | Whole songs sound as before: `known.rs`; `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Songs with noise in them, which is different every time |
+| The app freezes or stops | 1 | 3 | Rubbish in songs, settings, recordings and MIDI: `rubbish.rs`; files that are too large: `files.rs`; a stuck window, a broken helper: `app/faults.rs`; lints that forbid a panic | A slow card: opening a song and beginning a new one wait for it in the window |
+| The window shows something else than the deck does | 2 | 2 | The same cases for the real and the pretend deck: `contract.rs`, `contract.test.ts`; the types come from the Rust code; the real app on Linux | Sound cards and microphones, which only the real app has |
 | The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-settings.test.ts`, `app.rs` | A real microphone: the test of the real app never opens one |
 | An update fails | 1 | 3 | Songs from every older version open: `files.rs` | There is no installer yet, so neither is a test for one |
 
@@ -27,11 +27,11 @@ own screen. Windows is only for developers: the code has to build there, and tha
 |---|---|---|---|---|
 | The power goes off at any moment | 3 | 3 | After a cut between any two steps of saving, the old song or the new one opens, whole. With a pretend disk that forgets what was not made safe | Whether the card keeps its word: pull the plug a hundred times while it saves |
 | The card is full, worn out or can only be read | 2 | 3 | Every step of saving fails once: it is said, the last good song stays, and it is tried again | How a dying card behaves: slow, or wrong without an error |
-| The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. Nothing does that yet |
+| The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. That belongs to its Linux and not to this app, see [hardware](docs/hardware.md). Nothing does it yet |
 | Nobody can get out of a problem | 2 | 3 | Every message about a problem says so on the screen, and everything can be reached with the buttons beside it | A person with only the deck in their hands |
 | The Pico panel is not there at the start, or goes | 2 | 2 | It is looked for again every two seconds, and what was held is let go | The real USB plug, and the order in which things start |
 | The screen is not there at the start | 1 | 3 | Nothing: it is a matter of Linux and the cable | All of it |
-| The speaker or sound card is not there at the start, or goes | 2 | 3 | It is said, and nothing old sounds when it comes back | The real sound card, and how long it takes to start |
+| The speaker or sound card is not there at the start, or goes | 2 | 3 | It is said. It is looked for every two seconds, and then the sound goes on as loud as it was, without old keys | The real sound card, and how long it takes to start |
 | The Pi is slow or hot | 2 | 2 | How much time the sound takes next to a sum that is always the same, and that a slow window stops nothing | Real time on its own processor, also after an hour in a closed case |
 | An update fails | 1 | 3 | Songs of every older version open | Going back to the version before, by itself. Neither updates nor that exist yet |
 
@@ -66,6 +66,11 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
+| The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
+| A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
+| Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
+| The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
+| Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -92,6 +97,18 @@ only runs on Linux, and needs
 `pnpm vitest run --root real-app` is enough.
 
 The Rust tests also write the types in `ui/src/types`. Change those in the Rust code.
+
+Some tests compare with what was before. Look at what changed before you keep it:
+
+- `CONTRACT_ANSWERS=write cargo test --release -p deck-sim contract` keeps how the real deck answers from now on,
+  in `ui/src/test/contract-answers.json`. Then `contract.test.ts` says where the pretend deck has to follow
+- `KNOWN_SOUNDS=write cargo test --release -p deck-core --test known` keeps how the known songs sound from now on.
+  Listen to them first
+- `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
+  release settings it fails and says why
+
+`gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
+more times.
 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:

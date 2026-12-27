@@ -387,6 +387,7 @@ mod tests {
                     velocity: 1.0,
                     lasting: f32::from(u8::from(block < hand.held)),
                     begins: block == 0,
+                    follows: false,
                     restarts: false,
                     seed: 0,
                 };

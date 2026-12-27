@@ -13,6 +13,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 pub const FOLDER: &str = "samples";
 const LIST: &str = "samples.json";
 const NEW_LIST: &str = "samples.new";
+/// Enough for tens of thousands of samples.
+const MOST_LIST: u64 = 16 << 20;
 /// Letters of a name. More do not fit on the screen.
 const LONGEST_NAME: usize = 40;
 const DIGITS: usize = 14;
@@ -89,7 +91,7 @@ fn parts_of(file: &str) -> Option<(&str, u64)> {
 
 /// The list as it was written, or nothing when it has to be made again.
 fn written(place: Place) -> Option<List> {
-    let list: List = serde_json::from_slice(&place.read(LIST).ok()?).ok()?;
+    let list: List = serde_json::from_slice(&place.read_up_to(LIST, MOST_LIST).ok()?).ok()?;
     let is_sound = |kept: &Kept| (kept.part).is_none_or(|part| sample_of(&part) == Some(kept.id));
     let samples = list.samples.into_iter().map(|kept| Kept {
         part: kept.part.filter(|_| is_sound(&kept)),
@@ -155,7 +157,9 @@ pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
         place.make()?;
         let is_there = |known: &String| {
             parts_of(known).is_some_and(|(_, known)| known == id)
-                && place.read(known).is_ok_and(|bytes| bytes == file)
+                && place
+                    .read_up_to(known, wav::MOST_BYTES)
+                    .is_ok_and(|bytes| bytes == file)
         };
         if !place.names().iter().any(is_there) {
             let new = file_name(name, id);
@@ -221,7 +225,9 @@ impl<'a> Search<'a> {
 
     fn read(&self, name: &str) -> Option<Vec<u8>> {
         let is_right_size = self.place.bytes(name).ok()? <= wav::MOST_BYTES;
-        is_right_size.then(|| self.place.read(name).ok()).flatten()
+        is_right_size
+            .then(|| self.place.read_up_to(name, wav::MOST_BYTES).ok())
+            .flatten()
     }
 
     fn renamed(&self, id: u64) -> Option<&String> {

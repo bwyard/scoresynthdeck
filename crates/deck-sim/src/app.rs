@@ -1,7 +1,7 @@
 pub mod sampler;
 
 use crate::apart::{self, SavedApart};
-use crate::audio::{self, Wires};
+use crate::audio::{self, Begin, Wires};
 use crate::disk::Place;
 use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -14,14 +14,17 @@ use crate::samples;
 use crate::shown::{ShownSong, Touched};
 use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
 use serde::Serialize;
+use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{sleep, spawn};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
+/// How often it looks for a speaker while there is no sound.
+const LOOK_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
 /// The song plays while the microphone records. When it is quiet for so long, it won't play any more.
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
@@ -66,9 +69,7 @@ enum Caught {
 
 /// Asks the sound thread to go on with another speaker.
 struct Wanted {
-    speaker: Option<String>,
-    song: Arc<Song>,
-    volume: f32,
+    begin: Begin,
     tell: Sender<Result<(), String>>,
 }
 
@@ -88,6 +89,8 @@ struct Kept {
 struct Trouble {
     opening: Option<String>,
     song: Option<String>,
+    /// Which recordings and samples of the open song can't be heard, or are not as they were.
+    recording: Option<String>,
     settings: Option<String>,
 }
 
@@ -96,14 +99,22 @@ impl Trouble {
         let Self {
             opening,
             song,
+            recording,
             settings,
         } = self;
-        [song, opening, settings]
+        [song, opening, recording, settings]
             .into_iter()
             .flatten()
             .next()
             .cloned()
     }
+}
+
+/// What is missing or different in a song that was opened.
+fn not_heard(place: Place, song: &Song) -> Option<String> {
+    let news = [samples::news(song), files::silent(place, song)];
+    let news: Vec<_> = news.into_iter().flatten().collect();
+    (!news.is_empty()).then(|| news.join(". "))
 }
 
 /// The sound, the keyboards and the song that is being made.
@@ -123,10 +134,14 @@ pub struct App {
     /// The part that the knobs of MIDI devices change.
     knobs_part: Arc<AtomicU8>,
     sound: Sender<Wanted>,
+    /// The speaker that worked last. Whoever asks for another one holds this until it plays.
+    speaker: Arc<Mutex<Option<String>>>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
     /// `IDLE`, or whether the files of the layers are being made.
     apart: Arc<AtomicU8>,
+    /// The sound came back by itself, and the window does not know yet.
+    is_back: Arc<AtomicBool>,
     trouble: Arc<Mutex<Trouble>>,
     /// What the window was told of that last.
     told_trouble: Arc<Mutex<Option<String>>>,
@@ -138,10 +153,16 @@ impl App {
     pub fn start() -> Self {
         let wires = Arc::new(Wires::new());
         let (sound, wanted) = channel();
-        keep_sound(Arc::clone(&wires), wanted);
+        keep_sound(Arc::clone(&wires), wanted, |wires, with| {
+            audio::start(wires, with).map_err(|error| error.to_string())
+        });
         let keyboards = Arc::default();
         let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
-        let chosen = folder.as_deref().map_or_default(gear::read);
+        let (chosen, settings) = folder.as_deref().map_or_default(gear::read_or_soft);
+        let trouble = Trouble {
+            settings,
+            ..Trouble::default()
+        };
         let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
         let app = Self {
             wires,
@@ -155,26 +176,49 @@ impl App {
             jobs,
             knobs_part: Arc::default(),
             sound,
+            speaker: Arc::default(),
             problem: Arc::default(),
             apart: Arc::default(),
-            trouble: Arc::default(),
+            is_back: Arc::default(),
+            trouble: Arc::new(Mutex::new(trouble)),
             told_trouble: Arc::default(),
             folder,
         };
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
         app.first_sound();
+        let looking = app.clone();
+        spawn(move || {
+            loop {
+                sleep(LOOK_EVERY);
+                looking.look_for_sound();
+            }
+        });
         app
     }
 
     /// Without the speaker of the last time, there is still sound from the usual one.
     fn first_sound(&self) {
-        let speaker = locked(&self.chosen).speaker.clone();
-        let has_chosen = speaker.is_some();
-        let mut sound = self.sound_from(speaker);
-        if has_chosen && sound.is_err() {
-            sound = self.sound_from(None);
+        *locked(&self.problem) = self.find_sound(&mut locked(&self.speaker)).err();
+    }
+
+    /// Goes on by itself when a speaker is there again, or for the first time.
+    fn look_for_sound(&self) {
+        let mut speaker = locked(&self.speaker);
+        if self.problem().is_some() && self.find_sound(&mut speaker).is_ok() {
+            *locked(&self.problem) = None;
+            self.is_back.store(true, Ordering::Relaxed);
         }
-        *locked(&self.problem) = sound.err();
+    }
+
+    /// Takes the speaker that somebody chose, or the one that worked last. It never goes to one that nobody
+    /// heard before: not everybody wants to be heard when the headphones are pulled out.
+    fn find_sound(&self, last: &mut Option<String>) -> Result<(), String> {
+        let chosen = locked(&self.chosen).speaker.clone();
+        let sound = self.sound_from(chosen.clone());
+        if sound.is_err() && *last != chosen {
+            return self.sound_from(last.clone());
+        }
+        sound.map(|()| *last = chosen)
     }
 
     fn sound_from(&self, speaker: Option<String>) -> Result<(), String> {
@@ -183,14 +227,15 @@ impl App {
             // No other song can come in between.
             let mut keeper = locked(&self.keeper);
             self.wires.forget_orders();
-            keeper.lend()
+            keeper.lend_as_now()
         };
-        let wanted = Wanted {
+        let volume = self.volume();
+        let begin = Begin {
             speaker,
             song,
-            volume: self.volume(),
-            tell,
+            volume,
         };
+        let wanted = Wanted { begin, tell };
         self.sound.send(wanted).map_err(|error| error.to_string())?;
         told.recv().unwrap_or_else(|error| Err(error.to_string()))
     }
@@ -249,7 +294,7 @@ impl App {
         self.gear_changed.store(true, Ordering::Relaxed);
     }
 
-    fn reach(&self) -> Reach {
+    pub fn reach(&self) -> Reach {
         Reach {
             wires: Arc::clone(&self.wires),
             jobs: Arc::clone(&self.jobs),
@@ -367,11 +412,12 @@ impl App {
 
     /// Goes on with another speaker. The song stops. When it doesn't work, the old one is used again.
     pub fn use_speaker(&self, speaker: Option<String>) -> Result<(), String> {
-        let before = locked(&self.chosen).speaker.clone();
+        let mut last = locked(&self.speaker);
         if let Err(problem) = self.sound_from(speaker.clone()) {
-            *locked(&self.problem) = self.sound_from(before).err();
+            *locked(&self.problem) = self.find_sound(&mut last).err();
             return Err(problem);
         }
+        last.clone_from(&speaker);
         *locked(&self.problem) = None;
         self.remember_gear(|chosen| chosen.speaker = speaker);
         Ok(())
@@ -448,7 +494,7 @@ impl App {
         let mut kept = locked(&self.kept);
         match files::kept(place) {
             Ok((song, name)) => {
-                locked(&self.trouble).opening = samples::news(&song);
+                locked(&self.trouble).recording = not_heard(place, &song);
                 self.step(Order::Open, |recorder| recorder.opened(song));
                 kept.name = name;
             }
@@ -486,9 +532,11 @@ impl App {
         let problem = written.as_ref().err();
         locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
         written?;
-        // A song that was only just opened is written too. What is wrong with it is shown until it is changed.
+        let mut trouble = locked(&self.trouble);
+        trouble.opening = None;
         if kept.song.is_some() {
-            locked(&self.trouble).opening = None;
+            // Somebody changed the song, so they have seen this.
+            trouble.recording = None;
         }
         kept.song = Some(song);
         Ok(())
@@ -657,8 +705,9 @@ impl App {
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
         let song = files::open(place, name).map_err(|error| error.to_string())?;
-        locked(&self.trouble).opening = samples::news(&song);
+        let silent = not_heard(place, &song);
         self.go_on_with(song);
+        locked(&self.trouble).recording = silent;
         *kept = Kept {
             song: None,
             name: Some(name.to_owned()),
@@ -684,6 +733,7 @@ impl App {
     fn go_on_with(&self, song: Song) {
         let mut listening = locked(&self.listening);
         *listening = None;
+        locked(&self.trouble).recording = None;
         self.step(Order::Open, |recorder| recorder.opened(song));
     }
 
@@ -719,9 +769,8 @@ impl App {
         if !*ending && !is_cut_off && !catch.is_done() {
             return None;
         }
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let id = now.map_or(0, |now| now.as_millis() as u64);
-        let caught = catch.take(id).map_or(Caught::Silence, Caught::Sound);
+        let take = catch.take(new_number(SystemTime::now()));
+        let caught = take.map_or(Caught::Silence, Caught::Sound);
         *place = None;
         Some(caught)
     }
@@ -740,8 +789,11 @@ impl App {
         }
     }
 
-    /// Says that there is no sound any more, once.
+    /// Says that there is no sound any more, or that it is back. Each once.
     fn tell_lost(&self, window: &impl Window) {
+        if self.is_back.swap(false, Ordering::Relaxed) {
+            window.tell("lost", None::<&str>);
+        }
         while let Some(complaint) = self.wires.complaints.pop() {
             eprintln!("sound: {complaint}");
         }
@@ -802,6 +854,12 @@ impl App {
     }
 }
 
+/// For a new recording. It is by chance, from the system: a deck without a battery begins with the same time
+/// after every power cut, and a number that is used again would bring back another recording.
+fn new_number(now: SystemTime) -> u64 {
+    RandomState::new().hash_one(now)
+}
+
 /// Moves a song that can't be read out of the way before another one takes its place.
 fn make_way(kept: &mut Kept, place: Place) -> Result<(), Box<dyn std::error::Error>> {
     if kept.is_in_the_way && files::has_kept(place) {
@@ -827,11 +885,20 @@ impl App {
             jobs: Arc::default(),
             knobs_part: Arc::default(),
             sound: channel().0,
+            speaker: Arc::default(),
             problem: Arc::default(),
+            is_back: Arc::default(),
             trouble: Arc::default(),
             apart: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
+        }
+    }
+
+    pub fn quiet_in(folder: &Path) -> Self {
+        Self {
+            folder: Some(folder.into()),
+            ..Self::quiet()
         }
     }
 
@@ -841,7 +908,7 @@ impl App {
         (rate, channels): (u32, u16),
         helper: H,
     ) -> audio::Speakers<H> {
-        let song = locked(&self.keeper).lend();
+        let song = locked(&self.keeper).lend_as_now();
         audio::Speakers::new(deck_core::Deck::new(rate, song, helper), channels)
     }
 
@@ -859,7 +926,9 @@ impl App {
             jobs,
             knobs_part: _,
             sound: _,
+            speaker,
             problem,
+            is_back: _,
             trouble,
             told_trouble,
             apart: _,
@@ -869,7 +938,7 @@ impl App {
             (locked(keeper), locked(keyboards), locked(kept)),
             (locked(listening), locked(trying), locked(chosen)),
             (locked(jobs), locked(problem), locked(trouble)),
-            locked(told_trouble),
+            (locked(told_trouble), locked(speaker)),
         );
         then()
     }
@@ -880,7 +949,7 @@ pub trait Window: Send + 'static {
     fn tell(&self, what: &str, details: impl Serialize + Clone);
 }
 
-impl Window for tauri::AppHandle {
+impl<R: tauri::Runtime> Window for tauri::AppHandle<R> {
     fn tell(&self, what: &str, details: impl Serialize + Clone) {
         // It only fails while the window is closing.
         let _ = tauri::Emitter::emit(self, what, details);
@@ -888,33 +957,29 @@ impl Window for tauri::AppHandle {
 }
 
 /// Keeps the sound on a thread of its own, because not every system lets it move.
-fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
+fn keep_sound<S>(
+    wires: Arc<Wires>,
+    asked: Receiver<Wanted>,
+    start: impl Fn(&Arc<Wires>, Begin) -> Result<S, String> + Send + 'static,
+) {
     spawn(move || {
-        let mut playing = None;
-        for Wanted {
-            speaker,
-            song,
-            volume,
-            tell,
-        } in asked
-        {
+        let mut playing: Option<S> = None;
+        for Wanted { begin, tell } in asked {
             // Two at once would both take what is played.
             drop(playing.take());
             wires.stopped();
-            let started = audio::start(&wires, song, volume, speaker.as_deref());
-            let _ = tell.send(match started {
-                Ok(stream) => {
-                    playing = Some(stream);
-                    Ok(())
-                }
-                Err(error) => Err(error.to_string()),
-            });
+            wires.lost.store(false, Ordering::Relaxed);
+            let _ = tell.send(start(&wires, begin).map(|stream| {
+                playing = Some(stream);
+            }));
         }
     });
 }
 
 #[cfg(test)]
 mod faults;
+#[cfg(test)]
+mod together;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -925,6 +990,7 @@ pub(crate) mod tests {
     use serde_json::{Value, json};
     use std::path::PathBuf;
     use std::time::Instant;
+    use std::time::UNIX_EPOCH;
 
     pub(crate) fn quiet() -> App {
         App::quiet()
@@ -1248,6 +1314,28 @@ pub(crate) mod tests {
         assert!(locked(&app.listening).is_none());
         app.step(Order::Song, Recorder::undone);
         assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    /// A deck without a battery begins with the same time after every power cut.
+    #[test]
+    fn recordings_made_at_the_same_time_of_a_wrong_clock_keep_their_own_sound() {
+        let place = tempfile::tempdir().unwrap();
+        let clock = UNIX_EPOCH + Duration::from_secs(5);
+        let heard = [0.25_f32, 0.5].map(|x| {
+            let take = Take {
+                id: new_number(clock),
+                ticks: 100,
+                sample_rate: 8_000,
+                sound: vec![x; 10].into(),
+            };
+            let app = quiet();
+            app.step(Order::Song, |recorder| recorder.with_take(take));
+            let (name, _) = app.save_in(place.path()).unwrap();
+            let song = files::open(place.path(), &name).unwrap();
+            let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+            takes.flat_map(|take| take.sound.to_vec()).next()
+        });
+        assert_eq!(heard, [Some(0.25), Some(0.5)]);
     }
 
     #[test]
