@@ -1,12 +1,15 @@
 use crate::easy::{NOTES, Notes};
 use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
+use crate::leaving::Leaving;
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
+use crate::ringing::{Ringing, Voices};
 use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
+use crate::tapping::pushed;
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
 use prime_osc::{lfo_sine, osc_step};
@@ -65,6 +68,17 @@ pub enum Order {
     Hold(bool),
     /// Everything that sounds is quiet at once, and nothing is held any more. The song goes on.
     Panic,
+    /// The song that comes after this one, with a number to know it by. It is all there already.
+    Ready(Option<(u64, Arc<Song>)>),
+    /// Whether that begins by itself where this one ends, without a gap.
+    AtEnd(bool),
+    /// It begins at the next bar, or at once when nothing plays. Nothing takes that back.
+    NextSong(bool),
+    /// Whoever sends the orders knows that the song with this number has begun. What they said of a song before
+    /// that was about the old one, and does nothing.
+    Settled(u64),
+    /// Goes a little faster or slower while something is held: from -1 to 1, and 0 is as the song says.
+    Push(f32),
 }
 
 /// Something the deck did.
@@ -88,6 +102,12 @@ pub enum Heard {
     Stopped { at: i64 },
     /// The whole song is over.
     End,
+    /// It has let go of the next song from before this one, and this is the next one now.
+    Ready { number: Option<u64> },
+    /// The next song begins at the next bar, or nothing waits any more.
+    SongWaits { on: bool },
+    /// The song with this number began, and the one before rings out.
+    Changed { number: u64 },
 }
 
 #[derive(Debug)]
@@ -130,6 +150,9 @@ pub struct SongHalf {
     sound: [Frame; PIECE],
     /// The part of it that is the click, which gets no effects.
     clicks: [f32; PIECE],
+    /// The song before, as long as it is heard. It has its effects already.
+    before: Ringing,
+    rung: [Frame; PIECE],
     frames: usize,
     heard: Vec<Heard>,
 }
@@ -141,9 +164,19 @@ impl SongHalf {
             click,
             sound,
             clicks,
+            before,
+            rung,
             frames,
             heard,
         } = self;
+        for block in rung
+            .as_chunks_mut::<BLOCK>()
+            .0
+            .iter_mut()
+            .take(*frames / BLOCK)
+        {
+            *block = before.next();
+        }
         let blocks = sound.chunks_mut(BLOCK).zip(clicks.chunks_mut(BLOCK));
         for (block, clicks) in blocks.take(*frames / BLOCK) {
             let mut mix = [SILENCE; BLOCK];
@@ -346,6 +379,7 @@ pub struct Deck<H> {
     rack: Rack,
     hush: Hush,
     told_waiting: Option<usize>,
+    leaving: Leaving,
     /// How loud all of it is. At 1 it changes nothing.
     volume: f32,
     volume_gain: Gain,
@@ -416,6 +450,8 @@ impl<H: Helper> Deck<H> {
                 },
                 sound: [SILENCE; PIECE],
                 clicks: [0.0; PIECE],
+                before: Ringing::new(sample_rate),
+                rung: [SILENCE; PIECE],
                 frames: 0,
                 heard: Vec::with_capacity(MOST_HEARD),
             })),
@@ -423,6 +459,7 @@ impl<H: Helper> Deck<H> {
             rack: Rack::new(sample_rate),
             hush: Hush::new(sample_rate),
             told_waiting: None,
+            leaving: Leaving::default(),
             volume: 1.0,
             volume_gain: Gain::default(),
             piece: [SILENCE; PIECE],
@@ -452,8 +489,12 @@ impl<H: Helper> Deck<H> {
         for frame in output.chunks_mut(channels) {
             if self.used >= self.frames {
                 while let Some(order) = orders() {
-                    self.take(order, &mut heard);
+                    if let Some(order) = self.leaving.follow(order, &mut heard) {
+                        self.take(order, &mut heard);
+                    }
                 }
+                self.change_song(&mut heard);
+                self.leaving.tell(&mut heard);
                 self.tell_waiting(&mut heard);
                 self.next_piece(wanted, &mut heard);
                 self.tell_waiting(&mut heard);
@@ -623,7 +664,37 @@ impl<H: Helper> Deck<H> {
             }
             Order::Click(on) => click.on = on,
             Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
+            Order::Push(how) => player.set_push(pushed(how)),
+            Order::Ready(_) | Order::AtEnd(_) | Order::NextSong(_) | Order::Settled(_) => {}
         }
+    }
+
+    /// How many frames can be worked out before the next song begins, up to a whole piece.
+    fn frames_left(&self) -> usize {
+        let song = self.song.as_ref();
+        song.and_then(|song| self.leaving.blocks_left(&song.player, PIECE / BLOCK))
+            .map_or(PIECE, |blocks| blocks * BLOCK)
+    }
+
+    /// Goes on with the next song, when this is the moment for it.
+    fn change_song(&mut self, heard: &mut impl FnMut(Heard)) {
+        if self.frames_left() > 0 {
+            return;
+        }
+        self.take(Order::Play(Event::AllOff), heard);
+        let Some((half, song)) = self.song.as_deref_mut().zip(self.leaving.take(heard)) else {
+            return;
+        };
+        self.piano.hands.set(song.easy, &mut |_| {});
+        let now = Voices {
+            player: &mut half.player,
+            live: &mut self.live,
+            theremin: &mut self.theremin,
+            theremin_gain: &mut self.theremin_gain,
+            mix: &mut self.mix,
+            rack: &mut self.rack,
+        };
+        half.before.change(now, song);
     }
 
     /// Says which place waits, when that is another one now.
@@ -642,12 +713,14 @@ impl<H: Helper> Deck<H> {
         self.rack.silence();
         if let Some(song) = &mut self.song {
             song.player.cut();
+            song.before.cut();
         }
     }
 
     /// Works out enough whole blocks for `wanted` frames, or as many as fit in a piece.
     fn next_piece(&mut self, wanted: usize, heard: &mut impl FnMut(Heard)) {
-        self.frames = wanted.next_multiple_of(BLOCK).clamp(BLOCK, PIECE);
+        let most = self.frames_left().max(BLOCK);
+        self.frames = wanted.next_multiple_of(BLOCK).clamp(BLOCK, most);
         self.used = 0;
         if self.hush.turns() {
             self.cut();
@@ -692,18 +765,18 @@ impl<H: Helper> Deck<H> {
         if let Some(song) = &mut self.song {
             let wanted = song.player.effects();
             let played = song.sound.chunks(BLOCK).zip(song.clicks.chunks(BLOCK));
+            let played = played.zip(song.rung.chunks(BLOCK));
             let blocks = self.piece.chunks_mut(BLOCK).zip(played);
-            for (block, (sound, clicks)) in blocks.take(self.frames / BLOCK) {
+            for (block, ((sound, clicks), rung)) in blocks.take(self.frames / BLOCK) {
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
-                for (((out, song), click), gain) in
-                    block.iter_mut().zip(sound).zip(clicks).zip(gains)
-                {
+                let frames = block.iter_mut().zip(sound).zip(clicks).zip(rung);
+                for ((((out, song), click), rung), gain) in frames.zip(gains) {
                     let both = [out[0] + song[0], out[1] + song[1]];
                     let [left, right] = self.rack.after(both, *click, &wanted);
                     let open = self.hush.next();
                     *out = [
-                        finish(left * gain[0]) * open,
-                        finish(right * gain[1]) * open,
+                        finish((left + rung[0]) * gain[0]) * open,
+                        finish((right + rung[1]) * gain[1]) * open,
                     ];
                 }
             }

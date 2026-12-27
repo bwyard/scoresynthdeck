@@ -360,8 +360,18 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     show: (next: Song) => {
       song = next;
     },
+    /** What was begun is this song. */
+    settle: () => {
+      if (running === 'whole' && song.order.length === 0) running = 'part';
+    },
     moveTo: (next: number) => {
       if (playing) step = next;
+    },
+    /** Another song goes on by itself. It may be one part that goes round, but nobody knows that yet. */
+    goOn: () => {
+      hasStopped();
+      running = 'whole';
+      wanted = 'whole';
     },
     reach: (next: number) => {
       if (running !== 'part') place = next;

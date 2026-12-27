@@ -36,6 +36,8 @@ pub struct Chosen {
     pub volume: f32,
     /// What the knobs and pedals of MIDI devices do.
     pub jobs: Vec<Assigned>,
+    /// Whether nothing can be taken away or replaced. That stays so after a restart.
+    pub is_locked: bool,
 }
 
 impl Default for Chosen {
@@ -45,6 +47,7 @@ impl Default for Chosen {
             microphone: None,
             volume: 1.0,
             jobs: Vec::new(),
+            is_locked: false,
         }
     }
 }
@@ -206,6 +209,7 @@ mod tests {
             microphone: None,
             volume: 0.4,
             jobs: Vec::new(),
+            is_locked: true,
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);

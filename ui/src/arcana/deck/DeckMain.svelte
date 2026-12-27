@@ -13,7 +13,10 @@
 <div>
   <Screen {session} />
   <footer>
-    <p role="status">{session.message}</p>
+    <p role="status">
+      {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
+      {session.message}
+    </p>
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
       >{isMoving ? 'Move' : 'Shape'}</Button

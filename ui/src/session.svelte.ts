@@ -53,8 +53,10 @@ import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
 import { createTrying } from './trying.svelte';
+import { createShow } from './show.svelte';
 import { createStage } from './stage.svelte';
 import { createTape } from './tape.svelte';
+import { createTapping } from './tapping.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
 import type { DeckEvent } from './types/DeckEvent';
@@ -99,6 +101,8 @@ export type Side =
   | 'news'
   | 'midi'
   | 'live'
+  | 'show'
+  | 'tapping'
   | 'files'
   | 'record'
   | 'sample'
@@ -154,14 +158,26 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
   const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
-  /** What goes on now is said before what was said last. */
-  const lasting = $derived(trouble ?? tape.waitingText);
-  const shownNews: News = $derived(lasting === undefined ? news : { text: lasting });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
   };
   const stage = createStage({ deck, say, wear });
+  const concert = createShow({
+    deck,
+    tape,
+    say,
+    take: (all) => {
+      take(all);
+    },
+    wear,
+    onend: () => {
+      stage.show({ isLive: false });
+    },
+  });
+  /** What goes on now is said before what was said last. */
+  const lasting = $derived(trouble ?? tape.waitingText ?? concert.waitingText);
+  const shownNews: News = $derived(lasting === undefined ? news : { text: lasting });
   const sampling = createSampling({
     deck,
     song: () => tape.song,
@@ -412,6 +428,7 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
+  const tapping = createTapping({ deck, say });
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck, say);
@@ -515,18 +532,24 @@ export const createSession = (deck: Deck, store: Store) => {
     side = next;
     if (next === 'beat') browsing.goHome();
   };
+  /** What is looked up when a page opens, because it can be different every time. */
+  const LOOKS: Partial<Record<Side, () => Promise<unknown>>> = {
+    songs: () => tape.look(),
+    show: () => concert.look(),
+    loops: () => keeping.look(),
+    gear: () => gear.look(),
+    settings: () => Promise.all([gear.look(), concert.look()]),
+    midi: () => midi.look(),
+    files: () => sampling.openFiles(),
+    kits: () => sampling.lookAtKits(),
+  };
   const show = async (next: Side) => {
     turnTheScreenTo(side === next ? 'pads' : next);
     if (side === 'sounds') {
       browsing.goHome();
       await mine.look();
     }
-    if (side === 'songs') await tape.look();
-    if (side === 'loops') await keeping.look();
-    if (side === 'gear' || side === 'settings') await gear.look();
-    if (side === 'midi') await midi.look();
-    if (side === 'files') await sampling.openFiles();
-    if (side === 'kits') await sampling.lookAtKits();
+    await LOOKS[side]?.();
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -607,6 +630,7 @@ export const createSession = (deck: Deck, store: Store) => {
       pick(1);
     },
     nextPart: arranging.pickNext,
+    nextSong: concert.next,
     panic: stage.panic,
   };
   const pressButton = (button: string) => {
@@ -688,6 +712,12 @@ export const createSession = (deck: Deck, store: Store) => {
       workingAt = place;
     },
     end: tape.end,
+    show: concert.shown,
+    changed: (name) => {
+      void concert.changed(name);
+    },
+    skipped: concert.skipped,
+    tapped: tapping.tapped,
     apart: apart.reach,
     microphone: tape.heard,
     loudness: gear.hear,
@@ -719,6 +749,10 @@ export const createSession = (deck: Deck, store: Store) => {
     tape,
     /** What makes it safe to play for others. */
     stage,
+    /** The songs of a show. */
+    concert,
+    /** The speed, tapped or pushed. */
+    tapping,
     /** Own samples and drum kits. */
     sampling,
     /** Sounds that somebody changed and kept. */

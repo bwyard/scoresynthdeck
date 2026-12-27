@@ -2,6 +2,7 @@
 
 use deck_core::MixDial;
 use serde::{Deserialize, Serialize};
+use std::time::Instant;
 use ts_rs::TS;
 
 /// The pedal that lets notes sound on has this number on every keyboard.
@@ -15,8 +16,9 @@ const NEAR: f32 = 0.01;
 /// How many places of a knob can be on their way to the sound at once.
 const ON_THEIR_WAY: usize = 64;
 
-/// What a job does. The first ones are for something that turns, and the last two for something that is pressed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a job does. The first ones are for something that turns, and those from `Hold` on for something that is
+/// pressed.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Does {
     Volume,
     Level(MixDial),
@@ -24,6 +26,10 @@ pub enum Does {
     Knob(usize),
     Speed,
     Hold,
+    /// One beat of the speed.
+    Tap,
+    /// While it is down, the song goes a little faster, or slower below zero.
+    Push(f32),
     /// What the window calls it.
     Command(&'static str),
 }
@@ -41,7 +47,7 @@ const fn job(id: &'static str, name: &'static str, does: Does) -> Job {
 }
 
 /// Everything there is to give away. A new job is one line here.
-const JOBS: [Job; 18] = [
+const JOBS: [Job; 22] = [
     job("volume", "Volume", Does::Volume),
     job("one", "Group 1", Does::Level(MixDial::One)),
     job("two", "Group 2", Does::Level(MixDial::Two)),
@@ -63,12 +69,19 @@ const JOBS: [Job; 18] = [
         Does::Command("previousSound"),
     ),
     job("nextPart", "Next part", Does::Command("nextPart")),
+    job("nextSong", "Next song", Does::Command("nextSong")),
+    job("tap", "Tap the speed", Does::Tap),
+    job("push", "Faster while held", Does::Push(1.0)),
+    job("pull", "Slower while held", Does::Push(-1.0)),
     job("panic", "Panic", Does::Command("panic")),
 ];
 
 impl Job {
     fn is_press(&self) -> bool {
-        matches!(self.does, Does::Hold | Does::Command(_))
+        matches!(
+            self.does,
+            Does::Hold | Does::Tap | Does::Push(_) | Does::Command(_)
+        )
     }
 }
 
@@ -228,7 +241,7 @@ fn touch(device: &str, message: &[u8]) -> Option<Touch> {
 }
 
 /// Who has which job, and what they were asked to do since the last time.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Jobs {
     workers: Vec<Worker>,
     plugged: Vec<String>,
@@ -236,12 +249,38 @@ pub struct Jobs {
     /// The pedals that let notes sound on now.
     holding: Vec<Handle>,
     was_holding: bool,
+    /// What makes the song faster or slower now, and how. The last one counts.
+    pushing: Vec<(Handle, f32)>,
+    was_pushing: f32,
+    /// The seconds since `begun` at which the speed was tapped.
+    taps: Vec<f64>,
+    begun: Instant,
     pressed: Vec<&'static str>,
     /// What was pressed just now, for what can't wait for the window.
     just_pressed: Option<&'static str>,
     /// What the buttons of the deck do.
     buttons: Vec<(String, String)>,
     is_new: bool,
+}
+
+impl Default for Jobs {
+    fn default() -> Self {
+        Self {
+            workers: Vec::new(),
+            plugged: Vec::new(),
+            learning: None,
+            holding: Vec::new(),
+            was_holding: false,
+            pushing: Vec::new(),
+            was_pushing: 0.0,
+            taps: Vec::new(),
+            begun: Instant::now(),
+            pressed: Vec::new(),
+            just_pressed: None,
+            buttons: Vec::new(),
+            is_new: false,
+        }
+    }
 }
 
 impl Jobs {
@@ -291,12 +330,14 @@ impl Jobs {
         let is_it = |it: &Handle| handle.is_none_or(|handle| handle == it);
         self.workers.retain(|it| !is_it(&it.assigned.handle));
         self.holding.retain(|it| !is_it(it));
+        self.pushing.retain(|(it, _)| !is_it(it));
         self.is_new = true;
     }
 
     /// Changes which way round a pedal works.
     pub fn reverse(&mut self, handle: &Handle) {
         self.holding.retain(|it| it != handle);
+        self.pushing.retain(|(it, _)| it != handle);
         for worker in &mut self.workers {
             if worker.assigned.handle == *handle {
                 worker.assigned.is_reversed = !worker.assigned.is_reversed;
@@ -322,6 +363,7 @@ impl Jobs {
     pub fn unplug(&mut self, device: &str) {
         self.plugged.retain(|it| it != device);
         self.holding.retain(|it| it.device != device);
+        self.pushing.retain(|(it, _)| it.device != device);
         self.is_new = true;
     }
 
@@ -344,6 +386,17 @@ impl Jobs {
         let was_down = std::mem::replace(&mut worker.is_down, is_down);
         match worker.does {
             Does::Hold => self.hold(&touch.handle, is_down),
+            Does::Tap => {
+                if is_down && !was_down {
+                    self.taps.push(self.begun.elapsed().as_secs_f64());
+                }
+            }
+            Does::Push(how) => {
+                self.pushing.retain(|(it, _)| *it != touch.handle);
+                if is_down {
+                    self.pushing.push((touch.handle, how));
+                }
+            }
             Does::Command(command) => {
                 if is_down && !was_down {
                     self.pressed.push(command);
@@ -405,6 +458,18 @@ impl Jobs {
         let is_holding = !self.holding.is_empty();
         let was_holding = std::mem::replace(&mut self.was_holding, is_holding);
         (is_holding != was_holding).then_some(is_holding)
+    }
+
+    /// How the song is pushed from now on, if that changed.
+    pub fn new_push(&mut self) -> Option<f32> {
+        let now = self.pushing.last().map_or(0.0, |(_, how)| *how);
+        let before = std::mem::replace(&mut self.was_pushing, now);
+        (now.to_bits() != before.to_bits()).then_some(now)
+    }
+
+    /// When the speed was tapped since the last time.
+    pub fn taps(&mut self) -> Vec<f64> {
+        std::mem::take(&mut self.taps)
     }
 
     /// What the message before this one pressed.

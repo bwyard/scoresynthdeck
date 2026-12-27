@@ -8,6 +8,8 @@
   import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
+  import ShowSettings from '../../sigils/ShowSettings.svelte';
+  import TappingSettings from '../../sigils/TappingSettings.svelte';
   import type { Command } from '../../commands';
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
@@ -85,6 +87,8 @@
     news: NewsSettings,
     midi: MidiSettings,
     live: LiveSettings,
+    show: ShowSettings,
+    tapping: TappingSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,

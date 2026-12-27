@@ -288,20 +288,34 @@ impl<'a> Search<'a> {
 
 /// Gives a song its sound for every sample, as far as it is there and fits.
 pub fn bring(place: Place, song: Song) -> Song {
+    bring_beside(place, song, &[])
+}
+
+/// The same, but what another song has already is not read again.
+pub fn bring_beside(place: Place, song: Song, known: &[Sample]) -> Song {
     if song.samples.is_empty() {
         return song;
     }
     place.with_folder(FOLDER, |place| {
         let search = Search::new(place);
         let mut room = MOST_FRAMES_IN_A_SONG;
+        let known = |id| {
+            let mut whole = known.iter().filter(|it| !it.is_missing() && !it.is_changed);
+            let sample = whole.find(|it| it.id == id)?;
+            Some((Arc::clone(&sample.wave), false))
+        };
+        let read = |id| {
+            let (wave, is_changed) = search.find(id)?;
+            Some((Arc::new(wave), is_changed))
+        };
         let samples = song.samples.iter().map(|sample| {
-            let found = search
-                .find(sample.id)
+            let found = known(sample.id)
+                .or_else(|| read(sample.id))
                 .filter(|(wave, _)| wave.frames() <= room);
             let (wave, is_changed) = found.unwrap_or_default();
             room -= wave.frames();
             Sample {
-                wave: Arc::new(wave),
+                wave,
                 is_changed,
                 ..sample.clone()
             }

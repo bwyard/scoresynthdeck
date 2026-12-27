@@ -34,6 +34,7 @@ mod sampler_commands;
 mod samples;
 mod second_core;
 mod shown;
+mod shows;
 mod sound_file;
 #[cfg(test)]
 mod sound_thread;

@@ -68,6 +68,9 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |
 | The next part begins exactly at the next bar, also after 1000 presses at random, and can be taken back. Panic is silent within 20 thousandths of a second, without a click, and the beat goes on in time | `crates/deck-core/tests/next.rs` |
 | Playing live: nothing is saved, both ways to end it, a crash, closing the app, the lock and what it stops, buttons and a pedal without the window | inside `crates/deck-sim/src/app/stage.rs`, `ui/src/app-live.test.ts`, `real-app/live.test.ts` |
+| A show: the next song begins exactly where the old one ends, to the sample. The old one sounds the same until then, and the new one as if it was opened by itself. No click, no key that hangs, the echo rings out, and its memory is given back | `crates/deck-core/tests/shows.rs` |
+| A show in the app: a song that is damaged or goes away, changes that are offered at the end, no file that changes, a new speaker, a recording that keeps its song, ending it in the moment of a change, and a list that survives a power cut | inside `crates/deck-sim/src/app/show_tests.rs` and `shows.rs`, `ui/src/app-show.test.ts`, `real-app/live.test.ts` |
+| The speed by hand: taps at random speeds, late ones and wrong ones, and a push that is never saved and ends by itself when the window hangs or the pedal is pulled out | inside `crates/deck-core/src/tapping.rs` and `crates/deck-sim/src/app/show_tests.rs`, `crates/deck-core/tests/shows.rs`, `ui/src/app-show.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |

@@ -1,5 +1,7 @@
 mod record;
 pub mod sampler;
+mod show;
+mod speed;
 mod stage;
 
 use crate::apart::{self, SavedApart};
@@ -15,7 +17,7 @@ use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
-use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
+use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take, Taps};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
@@ -141,6 +143,12 @@ pub struct App {
     jobs: Arc<Mutex<Jobs>>,
     /// Whether nothing can be taken away or replaced now.
     is_locked: Arc<AtomicBool>,
+    show: Arc<Mutex<show::Showing>>,
+    taps: Arc<Mutex<Taps>>,
+    /// Taps on the screen that are not counted yet.
+    tapped: Arc<Mutex<Vec<f64>>>,
+    /// When the window said last that it pushes the speed.
+    pushed: Arc<Mutex<Option<Instant>>>,
     /// The part that the knobs of MIDI devices change.
     knobs_part: Arc<AtomicU8>,
     sound: Sender<Wanted>,
@@ -176,6 +184,7 @@ impl App {
             ..Trouble::default()
         };
         let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
+        let is_locked = Arc::new(AtomicBool::new(chosen.is_locked));
         let app = Self {
             wires,
             keeper: Arc::default(),
@@ -187,7 +196,11 @@ impl App {
             chosen: Arc::new(Mutex::new(chosen)),
             gear_changed: Arc::default(),
             jobs,
-            is_locked: Arc::default(),
+            is_locked,
+            show: Arc::default(),
+            taps: Arc::default(),
+            tapped: Arc::default(),
+            pushed: Arc::default(),
             knobs_part: Arc::default(),
             sound,
             speaker: Arc::default(),
@@ -256,7 +269,9 @@ impl App {
         };
         let wanted = Wanted { begin, tell };
         self.sound.send(wanted).map_err(|error| error.to_string())?;
-        told.recv().unwrap_or_else(|error| Err(error.to_string()))
+        told.recv().unwrap_or_else(|error| Err(error.to_string()))?;
+        self.show_again();
+        Ok(())
     }
 
     pub fn problem(&self) -> Option<String> {
@@ -362,7 +377,7 @@ impl App {
                 Does::ThisSound => part.map(|part| part.volume),
                 Does::Knob(knob) => part.and_then(|part| part.knobs.get(knob).copied()),
                 Does::Speed => Some((song.tempo - TEMPOS.0) / (TEMPOS.1 - TEMPOS.0)),
-                Does::Hold | Does::Command(_) => None,
+                Does::Hold | Does::Tap | Does::Push(_) | Does::Command(_) => None,
             }
         })
         .unwrap_or_default()
@@ -393,7 +408,7 @@ impl App {
                 let tempo = (TEMPOS.0 + value * (TEMPOS.1 - TEMPOS.0)).round();
                 edit(Change::Tempo { tempo });
             }
-            Does::Hold | Does::Command(_) => {}
+            Does::Hold | Does::Tap | Does::Push(_) | Does::Command(_) => {}
         }
     }
 
@@ -520,6 +535,9 @@ impl App {
             }
             self.keep_in(folder);
             if let Err(problem) = self.keep_live_changes(folder.into()) {
+                eprintln!("{problem}");
+            }
+            if let Err(problem) = self.keep_show_changes(folder.into()) {
                 eprintln!("{problem}");
             }
             self.keep_gear_in(folder);
@@ -952,7 +970,11 @@ impl App {
                 Heard::End => {
                     self.wires.want(false);
                     window.tell("end", ());
+                    self.song_ended();
                 }
+                Heard::Ready { number } => self.next_is(number),
+                Heard::SongWaits { on } => self.song_waits(on),
+                Heard::Changed { number } => self.changed_to(number, window),
             }
         }
         self.tell_stopped(window);
@@ -960,6 +982,9 @@ impl App {
             window.tell("control", Touch::now(control));
         }
         self.tell_jobs(window);
+        self.tap_all(window);
+        self.let_go_of_push(Instant::now());
+        self.tell_show(window);
     }
 
     /// Keeps the window up to date from now on.
@@ -1014,6 +1039,10 @@ impl App {
             gear_changed: Arc::default(),
             jobs: Arc::default(),
             is_locked: Arc::default(),
+            show: Arc::default(),
+            taps: Arc::default(),
+            tapped: Arc::default(),
+            pushed: Arc::default(),
             knobs_part: Arc::default(),
             sound: channel().0,
             speaker: Arc::default(),
@@ -1058,6 +1087,10 @@ impl App {
             gear_changed: _,
             jobs,
             is_locked: _,
+            show,
+            taps,
+            tapped,
+            pushed,
             knobs_part: _,
             sound: _,
             speaker,
@@ -1074,7 +1107,13 @@ impl App {
             (locked(listening), locked(trying), locked(chosen)),
             (locked(jobs), locked(problem), locked(trouble)),
             (locked(told_trouble), locked(speaker), locked(sampling)),
-            locked(nurse),
+            (
+                locked(nurse),
+                locked(show),
+                locked(taps),
+                locked(tapped),
+                locked(pushed),
+            ),
         );
         then()
     }

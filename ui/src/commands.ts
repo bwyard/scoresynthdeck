@@ -23,6 +23,7 @@ export const COMMANDS = {
   octaveUp: 'Octave +',
   save: 'Save',
   nextPart: 'Next part',
+  nextSong: 'Next song',
   panic: 'Panic',
 } as const;
 

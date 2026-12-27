@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
 import { createFakeSampler } from './fake-sampler';
+import { createFakeShow } from './fake-show';
 import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
@@ -474,7 +475,7 @@ export const createFakeDeck = (
   const whyLocked = () => (stage.isLocked ? LOCKED : undefined);
   const whyNotLeaving = () => {
     const isChanged = beforeLive !== null && !isSame({ ...beforeLive.song, open: song.open }, song);
-    return whyLocked() ?? (isChanged ? CHANGED : undefined);
+    return whyLocked() ?? concert.whyShow() ?? (isChanged ? CHANGED : undefined);
   };
   const unless = <Answer>(why: string | undefined, act: () => Answer | Promise<Answer>) =>
     why === undefined ? Promise.resolve(act()) : Promise.reject<Answer>(new Error(why));
@@ -523,9 +524,35 @@ export const createFakeDeck = (
     ...start,
     ...(start.parts && { parts: [...partsNow()] }),
   });
+  const concert = createFakeShow({
+    tell,
+    whyLocked,
+    open: (name) => {
+      song = { ...(saved.get(name) ?? song), canUndo: false };
+      before = [];
+      beforeLive = { song, before };
+      stage = { ...stage, isLive: true };
+      return everything();
+    },
+    end: () => {
+      if (beforeLive) ({ song, before } = beforeLive);
+      beforeLive = null;
+      stage = { ...stage, isLive: false };
+      return { parts: [...partsNow()], song };
+    },
+    isChanged: () => beforeLive !== null && !isSame(beforeLive.song, song),
+    setTempo: (tempo) => {
+      song = { ...song, tempo };
+      tell('song', song);
+    },
+  });
 
   return {
     ...sampler,
+    ...concert.calls,
+    /** What the deck does by itself in a show. */
+    showIs: concert.become,
+    nextSongBegins: concert.nextSongBegins,
     tell,
     /** What is on the list of kept sounds. */
     setKept,

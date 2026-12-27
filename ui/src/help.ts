@@ -116,6 +116,29 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
       'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
       'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
+      'The lock stays on when the deck is switched off and on again. Playing live does not. The first page says in small words whether they are on.',
+    ],
+  },
+  {
+    title: 'Play several songs, one after the other',
+    steps: [
+      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take it out are for the song you touched last.',
+      'A song with something wrong says so here, before the show. One that can not be opened is left out when its turn comes, and the screen says which.',
+      'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
+      'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
+      'Next song lets it begin at the next bar. Press it again and it does not come. Touch another song in the list, and that one is next.',
+      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own speed, swing and effects.',
+      'Press End the show when it is over. All songs are as they were saved, and those that you changed can go beside them in Songs.',
+      'A button of the deck or a pedal can do Next song too. You give it that in Buttons, or in MIDI knobs and pedals.',
+    ],
+  },
+  {
+    title: 'Play along with a record',
+    steps: [
+      'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
+      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go, and it has the speed of before.',
+      'The push is never saved, and the tapped speed not while you play live.',
+      'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
     ],
   },
   {

@@ -104,6 +104,47 @@ pub struct Stage {
     pub is_locked: bool,
 }
 
+/// A song in the list of the show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowSong {
+    pub name: String,
+    /// What is wrong with it.
+    pub wrong: Option<String>,
+    /// It can't be played, so the show leaves it out.
+    pub is_out: bool,
+}
+
+/// The songs of a show, and how far it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Show {
+    pub songs: Vec<ShowSong>,
+    /// The next song begins by itself where one ends.
+    pub by_itself: bool,
+    /// Which song of the list plays now. Nothing while there is no show.
+    pub at: Option<usize>,
+    /// The one that comes after it. After the last one there is none.
+    pub next: Option<usize>,
+    /// Whether that is all there already.
+    pub is_ready: bool,
+    /// It begins at the next bar.
+    pub is_waiting: bool,
+    /// Why the list can't be read or kept.
+    pub problem: Option<String>,
+}
+
+/// How far somebody is with tapping the speed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Tapped {
+    pub count: usize,
+    /// Nothing until there are enough taps.
+    pub tempo: Option<f32>,
+}
+
 /// The song and its sounds after both could change in one step.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]

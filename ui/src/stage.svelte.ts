@@ -34,6 +34,11 @@ export const createStage = ({ deck, say, wear }: Around) => {
     get isLocked() {
       return stage.isLocked;
     },
+    /** What is on, in words. Nothing when neither is. */
+    get text() {
+      if (stage.isLive) return stage.isLocked ? 'Live and locked' : 'Live';
+      return stage.isLocked ? 'Locked' : '';
+    },
     get ending() {
       return ending;
     },
