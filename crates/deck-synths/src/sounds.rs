@@ -1,6 +1,6 @@
 use crate::slide::{GLIDE, glide_seconds};
 use crate::voice::fade_seconds;
-use crate::{KNOBS, big};
+use crate::{KNOBS, big, warm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
@@ -34,14 +34,16 @@ pub enum Kind {
     BigMono,
     SyncLead,
     Toy,
+    WarmPoly,
 }
 
-pub const KINDS: [Kind; 5] = [
+pub const KINDS: [Kind; 6] = [
     Kind::Ring,
     Kind::Comb,
     Kind::BigMono,
     Kind::SyncLead,
     Kind::Toy,
+    Kind::WarmPoly,
 ];
 
 /// What happens when the next note comes while the key is still down.
@@ -136,6 +138,20 @@ const TOY: Sound = Sound {
     level: 0.4,
 };
 
+const WARM_POLY: Sound = Sound {
+    name: "Warm poly",
+    about: "A soft, wide synth for chords. Swirl makes one sound like many.",
+    dials: &[
+        picks("Wave", &warm::NAMES),
+        BRIGHTNESS,
+        between("Swirl", "Off", "Wide"),
+        between("Fades out", "Quickly", "Slowly"),
+    ],
+    knobs: [0.09, 0.45, 0.5, 0.55],
+    touch: Touch::Struck,
+    level: 0.27,
+};
+
 impl Kind {
     pub const fn sound(self) -> &'static Sound {
         match self {
@@ -144,6 +160,7 @@ impl Kind {
             Self::BigMono => &BIG_MONO,
             Self::SyncLead => &SYNC_LEAD,
             Self::Toy => &TOY,
+            Self::WarmPoly => &WARM_POLY,
         }
     }
 

@@ -7,6 +7,7 @@ use crate::sounds::{Kind, Touch};
 use crate::source::{Moving, Place, Ramp, pairs, playable};
 use crate::sync::Sync;
 use crate::toy::Toy;
+use crate::warm::{self, Warm};
 use crate::{BLOCK, KNOBS};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_curve_step};
 use prime_signal::low_pass;
@@ -74,6 +75,7 @@ enum Maker {
     Big(Moving<Big, 11>),
     Sync(Moving<Sync, 3>),
     Toy(Moving<Toy, 17>),
+    Warm(Moving<Warm, 14>),
 }
 
 /// The same for every kind of voice.
@@ -85,6 +87,7 @@ macro_rules! each {
             Maker::Big($moving) => Maker::Big($after),
             Maker::Sync($moving) => Maker::Sync($after),
             Maker::Toy($moving) => Maker::Toy($after),
+            Maker::Warm($moving) => Maker::Warm($after),
         }
     };
 }
@@ -97,6 +100,7 @@ impl Maker {
             Kind::BigMono => Self::Big(Moving::new(seed)),
             Kind::SyncLead => Self::Sync(Moving::new(seed)),
             Kind::Toy => Self::Toy(Moving::new(seed)),
+            Kind::WarmPoly => Self::Warm(Moving::new(seed)),
         }
     }
 
@@ -383,6 +387,7 @@ fn envelope(kind: Kind, place: Place) -> Envelope {
             ..USUAL
         },
         Kind::BigMono => big::envelope(place),
+        Kind::WarmPoly => warm::envelope(place),
         Kind::Comb | Kind::SyncLead | Kind::Toy => USUAL,
     }
 }

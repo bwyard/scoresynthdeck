@@ -261,6 +261,7 @@ fn every_sound_keeps_its_number() {
         "Shaker",
         "Tambourine",
         "Big mono",
+        "Warm poly",
     ];
     assert_eq!(SOUNDS.map(|sound| sound.name), names);
 }
@@ -371,6 +372,8 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Size",
         // In the tests of deck-synths, and in own.rs.
         "Waves",
+        "Wave",
+        "Swirl",
         "Punch",
         "Glide",
     ];

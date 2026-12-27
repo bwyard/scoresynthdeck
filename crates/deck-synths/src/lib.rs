@@ -1,4 +1,4 @@
-//! Five synth voices of our own.
+//! Six synth voices of our own.
 //!
 //! ```
 //! use deck_synths::{BLOCK, Kind, Note, Voice};
@@ -19,6 +19,8 @@
 //! and use it again for each note.
 
 mod big;
+mod chip;
+mod chorus;
 mod comb;
 mod ladder;
 mod past;
@@ -29,6 +31,7 @@ mod source;
 mod sync;
 mod toy;
 mod voice;
+mod warm;
 mod waves;
 
 pub use slide::{GLIDE, Slide, glide_seconds};

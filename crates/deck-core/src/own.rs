@@ -21,7 +21,7 @@ const fn own(kind: Kind) -> Sound {
 pub(crate) const LEVEL: f32 = 1.5;
 
 /// A song knows them by their place, so a new one goes at the end.
-pub(crate) const BY_US: [Sound; 1] = [own(Kind::BigMono)];
+pub(crate) const BY_US: [Sound; 2] = [own(Kind::BigMono), own(Kind::WarmPoly)];
 
 pub(crate) fn dial(kind: Kind, knob: usize) -> Option<Dial> {
     let dial = kind.sound().dials.get(knob)?;

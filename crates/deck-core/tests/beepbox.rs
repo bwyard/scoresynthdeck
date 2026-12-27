@@ -97,13 +97,13 @@ fn loudest(sound: &[f32]) -> f32 {
     sound.iter().fold(0.0, |loudest, x| x.abs().max(loudest))
 }
 
-/// Only these have a shape, so a new one cannot be forgotten here.
+/// Only these and the synths of our own have a shape, so a new one cannot be forgotten here.
 #[test]
 fn every_sound_from_there_is_measured() {
     let from_there = GROUPS
         .iter()
         .flat_map(|group| group.presets)
-        .filter(|preset| preset.shape != Shape::PLAIN)
+        .filter(|preset| preset.shape != Shape::PLAIN && preset.sound < 49)
         .map(|preset| preset.name);
     assert!(from_there.eq(SOUNDS.iter().map(|meant| meant.name)));
 }

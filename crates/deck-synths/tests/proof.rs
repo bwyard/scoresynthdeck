@@ -6,11 +6,11 @@ mod ear;
 
 use deck_synths::{KNOBS, Kind, Voice};
 use ear::{
-    RATE, cents_off, false_tones, go_on, heard_level, hz_of, loudest, loudness, note, pick, played,
-    samples, with,
+    RATE, cents_off, false_tones, false_tones_beside, go_on, heard_level, hz_of, loudest, loudness,
+    note, pick, played, samples, with,
 };
 
-const CONNECTED: [Kind; 1] = [Kind::BigMono];
+const CONNECTED: [Kind; 2] = [Kind::BigMono, Kind::WarmPoly];
 
 /// One steady tone, as bright as it gets, for every wave that has only one.
 fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
@@ -19,6 +19,11 @@ fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
             [pick(3, 6), 1.0, 0.0, 0.0],
             [pick(3, 6), 0.6, 1.0, 0.0],
             [pick(3, 6), 0.3, 0.5, 0.0],
+        ],
+        Kind::WarmPoly => vec![
+            [pick(0, 5), 1.0, 0.0, 0.5],
+            [pick(1, 5), 1.0, 0.0, 0.5],
+            [pick(0, 5), 0.4, 0.0, 0.5],
         ],
         _ => vec![],
     }
@@ -61,6 +66,38 @@ fn what_is_no_overtone_is_60_db_softer() {
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A pulse that moves has tones close beside its overtones. They belong to it, and what is further away does not.
+#[test]
+fn waves_that_move_or_have_another_below_are_as_clean() {
+    const MOVES_HZ: f32 = 10.0;
+    let clean = |wave: u8, key: u8, below: f32, beside: f32| {
+        let knobs = [pick(wave, 5), 1.0, 0.0, 0.5];
+        let sound = played(Kind::WarmPoly, hz_of(key), knobs, RATE, 2.5);
+        let level = false_tones_beside(&sound[samples(1.0, RATE)..], hz_of(key) * below, beside);
+        println!("wave {wave} {key}: {level:.0} dB");
+        assert!(level < -60.0, "wave {wave} {key}: {level} dB");
+    };
+    for key in (72..=108).step_by(6) {
+        clean(2, key, 1.0, MOVES_HZ);
+        clean(3, key, 0.5, MOVES_HZ);
+        clean(4, key, 0.5, 0.0);
+    }
+}
+
+#[test]
+fn a_pulse_that_moves_stays_in_tune() {
+    for key in (24..=108).step_by(7) {
+        for wave in [2, 3, 4] {
+            let hz = hz_of(key);
+            let knobs = [pick(wave, 5), 0.6, 0.0, 0.5];
+            let sound = played(Kind::WarmPoly, hz, knobs, RATE, 7.0);
+            // The wave below is in tune when the note is.
+            let off = cents_off(&sound[samples(0.5, RATE)..], hz, RATE);
+            assert!(off.abs() < 2.0, "wave {wave} {key}: {off} cents");
+        }
+    }
 }
 
 #[test]

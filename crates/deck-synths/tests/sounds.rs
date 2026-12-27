@@ -110,13 +110,45 @@ fn the_knobs_of_big_mono_do_what_their_words_say() {
 }
 
 #[test]
+fn the_knobs_of_warm_poly_do_what_their_words_say() {
+    check((Kind::WarmPoly, 1), &[], 3.0, high);
+    // The copies go in and out of step with the sound itself.
+    check((Kind::WarmPoly, 2), &[], 5.0, |x| {
+        let thirds: Vec<_> = later(x)
+            .chunks(4800)
+            .map(|part| tone(part, 660.0, RATE).0)
+            .collect();
+        let most = thirds.iter().copied().fold(0.0, f64::max);
+        let least = thirds.iter().copied().fold(f64::MAX, f64::min);
+        (most / least - 1.0) as f32 + 0.01
+    });
+}
+
+#[test]
+fn a_note_of_warm_poly_fades_as_slowly_as_its_knob_says() {
+    let kind = Kind::WarmPoly;
+    for (fades, least, most) in [(0.0, 0.02, 0.1), (0.5, 0.2, 0.6), (1.0, 2.0, 4.5)] {
+        let knobs = with(kind, &[(3, fades)]);
+        let (_, voice) = go_on(Voice::new(RATE).play(kind, note(220.0)), knobs, 24_000);
+        let (after, _) = go_on(voice.release(), knobs, samples(5.0, RATE));
+        let last = after.iter().rposition(|x| x.abs() > 1e-3).unwrap();
+        let seconds = last as f32 / RATE;
+        assert!((least..most).contains(&seconds), "{fades}: {seconds}");
+    }
+}
+
+#[test]
 fn every_choice_of_waves_sounds_different() {
-    let kind = Kind::BigMono;
-    let all: Vec<_> = (0..6)
-        .map(|at| played(kind, 110.0, with(kind, &[(0, pick(at, 6))]), RATE, 0.5))
-        .collect();
-    for (at, one) in all.iter().enumerate() {
-        assert!(all[at + 1..].iter().all(|other| other != one), "{at}");
+    for kind in [Kind::BigMono, Kind::WarmPoly] {
+        let count = kind.sound().dials[0].choices.len() as u8;
+        let with_wave = |at| with(kind, &[(0, pick(at, count))]);
+        let all: Vec<_> = (0..count)
+            .map(|at| played(kind, 110.0, with_wave(at), RATE, 0.5))
+            .collect();
+        for (at, one) in all.iter().enumerate() {
+            let differs = all[at + 1..].iter().all(|other| other != one);
+            assert!(differs, "{kind:?} {at}");
+        }
     }
 }
 

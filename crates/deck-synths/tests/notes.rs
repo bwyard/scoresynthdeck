@@ -18,6 +18,7 @@ fn soft(kind: Kind) -> [f32; KNOBS] {
         Kind::Comb => [0.5, 0.0, 0.0, 0.0],
         Kind::BigMono => [pick(2, 6), 0.0, 0.0, 0.0],
         Kind::SyncLead | Kind::Toy => [0.0; KNOBS],
+        Kind::WarmPoly => [pick(1, 5), 0.0, 0.0, 0.0],
     }
 }
 
@@ -225,7 +226,8 @@ proptest! {
         let (sound, voice) = all_of(Voice::new(rate), &moves);
         prop_assert!(sound.iter().all(|x| x.is_finite()));
         prop_assert!(loudest(&sound) <= 2.0, "{}", loudest(&sound));
-        let (_, voice) = go_on(voice.release(), [1.0; KNOBS], 40_000);
+        // The last knob can make it fade for seconds.
+        let (_, voice) = go_on(voice.release(), [1.0, 1.0, 1.0, 0.0], 40_000);
         prop_assert!(voice.is_over());
         prop_assert_eq!(loudest(&go_on(voice, [1.0; KNOBS], 100).0), 0.0);
     }

@@ -48,7 +48,7 @@ pub fn with(kind: Kind, moved: &[(usize, f32)]) -> [f32; KNOBS] {
 pub fn plain(kind: Kind) -> [f32; KNOBS] {
     match kind {
         Kind::Ring => [0.55, 0.3, 0.0, 1.0],
-        Kind::Comb => with(kind, &[(2, 0.0)]),
+        Kind::Comb | Kind::WarmPoly => with(kind, &[(2, 0.0)]),
         Kind::BigMono => with(kind, &[(0, pick(3, 6)), (2, 0.0)]),
         Kind::SyncLead => with(kind, &[(1, 0.0)]),
         Kind::Toy => kind.sound().knobs,
@@ -212,6 +212,11 @@ pub fn spectrum(sound: &[f32]) -> Vec<f64> {
 
 /// The loudest tone up to 5 kHz that is no overtone of `hz`, against the loudest one that is, in decibels.
 pub fn false_tones(sound: &[f32], hz: f32) -> f64 {
+    false_tones_beside(sound, hz, 0.0)
+}
+
+/// The same without what is within this many Hz of an overtone.
+pub fn false_tones_beside(sound: &[f32], hz: f32, near: f32) -> f64 {
     let spectrum = spectrum(sound);
     let around = f64::from(RATE) / (2 * spectrum.len()) as f64;
     let beside = |at: usize| {
@@ -226,6 +231,7 @@ pub fn false_tones(sound: &[f32], hz: f32) -> f64 {
             .fold(0.0_f64, |most, (_, x)| most.max(*x))
     };
     let own = most(&|at| at as f64 * around > f64::from(hz) / 2.0 && beside(at) < 5.0);
-    let other = most(&|at| at as f64 * around < 5_000.0 && beside(at) > 8.0);
+    let other =
+        most(&|at| at as f64 * around < 5_000.0 && beside(at) > 8.0 + f64::from(near) / around);
     20.0 * (other / own).max(1e-12).log10()
 }

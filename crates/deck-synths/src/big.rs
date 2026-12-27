@@ -124,7 +124,8 @@ impl Source<11> for Big {
         let quieter = DRIVE / all.sqrt();
         let heard =
             (1.0 + DARK_IS_SOFT * (1.0 - brightness).powi(3)) * (1.0 + HARD_IS_SHORT * punch);
-        let level = level * heard * evenly(place.hz) * (1.0 + GIVEN_BACK * edge) / DRIVE;
+        let level =
+            level * heard * evenly(place.hz, [1.0, 1.0]) * (1.0 + GIVEN_BACK * edge) / DRIVE;
         [
             place.hz,
             (cents / 1200.0).exp2(),
