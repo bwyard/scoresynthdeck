@@ -288,6 +288,7 @@ describe('the speed by hand', () => {
     ['another page opens', () => fireEvent.click(button('All settings'))],
   ])('is let go when %s', async (_, happens) => {
     const { deck } = await openSpeed();
+    expect(button('Hold for slower')).toHaveTextContent('Let go and the speed goes back');
     await fireEvent.pointerDown(button('Hold for slower'));
     expect(deck.pushSpeed).toHaveBeenLastCalledWith(-1);
     await happens();
@@ -305,5 +306,19 @@ it('says on Main that it is live or locked, before anything else', async () => {
   await user.click(button('Playing live'));
   await user.click(button('Play live'));
   await user.click(button('Main'));
-  expect(status()).toHaveTextContent(/^Live and locked\./);
+  expect(status()).toHaveTextContent(/^Live and locked\. Nothing you change is saved$/);
+});
+
+it('says only once on Main that it is locked', async () => {
+  const { user } = await open({ song: EMPTY });
+  await user.click(button('Settings'));
+  await user.click(button('Playing live'));
+  await user.click(button('Lock'));
+  expect(status()).toHaveTextContent(/^Locked\. You can play, and nothing can be lost$/);
+  await user.click(button('Songs'));
+  await user.click(button(/^New song/));
+  await user.click(button('Main'));
+  expect(status()).toHaveTextContent(
+    /^Locked\. No new song: Error: turn the lock off in Settings, Playing live$/,
+  );
 });

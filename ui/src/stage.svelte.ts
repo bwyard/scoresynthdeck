@@ -39,6 +39,13 @@ export const createStage = ({ deck, say, wear }: Around) => {
       if (stage.isLive) return stage.isLocked ? 'Live and locked' : 'Live';
       return stage.isLocked ? 'Locked' : '';
     },
+    /** A message as it stands behind that, without saying it a second time. */
+    after: (message: string) => {
+      const rest = stage.isLive ? message.replace(/^You play live\. /, '') : message;
+      return stage.isLocked
+        ? rest.replace(/^Locked\. /, '').replace('it is locked. Turn', 'turn')
+        : rest;
+    },
     get ending() {
       return ending;
     },

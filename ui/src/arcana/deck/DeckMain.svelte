@@ -15,7 +15,7 @@
   <footer>
     <p role="status" class={{ state: session.stage.text }}>
       {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
-      {session.message}
+      {session.stage.after(session.message)}
     </p>
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}

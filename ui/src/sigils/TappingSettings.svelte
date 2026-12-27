@@ -37,7 +37,7 @@
       <Button
         isOn={tapping.pushing === how}
         aria-pressed={tapping.pushing === how}
-        note="Lets go to the speed of before"
+        note="Let go and the speed goes back"
         onpointerdown={() => {
           tapping.lean(how);
         }}

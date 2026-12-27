@@ -136,7 +136,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Play along with a record',
     steps: [
       'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
-      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go, and it has the speed of before.',
+      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
       'The push is never saved, and the tapped speed not while you play live.',
       'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
     ],
