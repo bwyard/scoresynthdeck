@@ -24,7 +24,7 @@ describe('the deck itself', () => {
     deck.tell('control', { kind: 'turn', knob: 4, by: 1 });
     expect(deck.play).toHaveBeenCalledWith({ kind: 'volume', part: 0, value: 0.53 });
     deck.tell('control', { kind: 'press', button: 'play' });
-    expect(deck.run).toHaveBeenCalledWith(false);
+    expect(deck.run).toHaveBeenCalledWith(false, false);
     deck.tell('control', { kind: 'press', button: 'sounds' });
     expect(await screen.findByRole('button', { name: 'Find a sound' })).toBeVisible();
     deck.tell('control', { kind: 'press', button: 'something new' });
@@ -70,7 +70,7 @@ describe('the picture of the real deck', () => {
     const { deck, user } = await openRealDeck();
     const pressNamed = (name: string) => user.click(button(name));
     await pressNamed('Play');
-    expect(deck.run).toHaveBeenCalledWith(false);
+    expect(deck.run).toHaveBeenCalledWith(false, false);
     await pressNamed('Record');
     expect(deck.record).toHaveBeenCalledWith(true);
     await pressNamed('Click');

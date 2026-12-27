@@ -4,19 +4,27 @@
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
+  import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
+  import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
+  import DeckLayers from './DeckLayers.svelte';
+  import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
+  import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
+  import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
 
   import Button from '../../sparks/Button.svelte';
 
@@ -26,8 +34,10 @@
     height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
+    /** How many knobs are under it. */
+    knobCount?: number;
   };
-  const { session, height, beat = DeckBeat }: Props = $props();
+  const { session, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -35,32 +45,47 @@
     { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
+    { side: 'build', command: 'build', content: DeckBuild },
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
+    steps: DeckSteps,
+    layers: DeckLayers,
+    loops: DeckLoops,
+    apart: DeckApart,
     easy: DeckEasy,
+    groups: DeckGroups,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
     buttons: ButtonSettings,
     news: NewsSettings,
+    midi: MidiSettings,
   };
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
+  /** The notes and the layers of a part are one step further than Build. */
+  const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
+  const top = $derived.by(() => {
+    if (session.side === 'apart') return 'songs';
+    return isInBuild ? 'build' : session.side;
+  });
+
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
   const edges = [0, ...middles.slice(1).map((middle, at) => (middle + (middles[at] ?? 0)) / 2), 1];
   /** What every real knob does now, right above it. One that does nothing leaves its room to the others. */
+  const dials = $derived(dialsOf(session.dials, knobCount));
   const knobs = $derived(
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: session.dials.find(({ knob }) => knob === at),
+      dial: dials[at],
     })),
   );
 </script>
@@ -78,8 +103,8 @@
   <nav>
     {#each VIEWS as { side, command } (side)}
       <Button
-        isOn={session.side === side}
-        aria-current={session.side === side ? 'page' : undefined}
+        isOn={top === side}
+        aria-current={top === side ? 'page' : undefined}
         onclick={() => session.commands[command]()}>{COMMANDS[command]}</Button
       >
     {/each}
@@ -124,7 +149,7 @@
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 0.3rem;
   }
   .knobs {

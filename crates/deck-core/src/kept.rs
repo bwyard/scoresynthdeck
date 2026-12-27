@@ -1,0 +1,72 @@
+//! A loop that is kept apart from its song, to go on with it in another one.
+
+use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
+use crate::song::{BAR, Layer, Note, STEP, Song};
+use crate::when::When;
+use std::mem::take;
+
+const BEAT: &str = "Beat";
+
+impl Song {
+    /// A layer of the open part by itself, with its sounds, and what it is called. Without a layer it is the
+    /// beat. What is empty can't be kept.
+    pub fn kept(&self, layer: Option<usize>) -> Option<(String, Self)> {
+        let (name, bars, layer) = match layer {
+            Some(at) => {
+                let layer = self.layers.get(at)?;
+                let sounds: Vec<_> = layer.sounds().into_iter().collect();
+                let bars = u8::try_from(self.round_of(at) / BAR).ok()?;
+                (sounds.join(", "), bars, layer.clone())
+            }
+            None => (BEAT.into(), 1, self.beat_as_layer()),
+        };
+        let song = Self {
+            tempo: self.tempo,
+            bars,
+            layers: vec![Layer {
+                id: 0,
+                muted: false,
+                when: When::Always,
+                bars: None,
+                output: Self::default().mix.keys,
+                ..layer
+            }],
+            ..Self::default()
+        };
+        (!song.is_empty()).then_some((name, song))
+    }
+
+    /// The beat as notes that have their sounds with them, because another song has other pads.
+    fn beat_as_layer(&self) -> Layer {
+        let rows = (0_u8..).zip(self.parts.iter().zip(&self.steps));
+        let notes = rows.flat_map(|(part, (voice, steps))| {
+            (0..).zip(steps).filter_map(move |(step, note)| {
+                Some(Note {
+                    at: step * STEP,
+                    length: STEP_LENGTH,
+                    part,
+                    note: (*note)?,
+                    velocity: STEP_VELOCITY,
+                    voice: *voice,
+                })
+            })
+        });
+        Layer {
+            notes: notes.collect(),
+            volume: self.beat.volume,
+            ..Layer::default()
+        }
+    }
+
+    /// With a kept loop as one more layer of the open part. It goes where the piano keys go, and round by
+    /// itself when it is not as long as the part.
+    pub fn with_kept(mut self, mut kept: Self) -> Option<Self> {
+        let layer = take(&mut kept.layers).into_iter().next()?;
+        self.layers.push(Layer {
+            output: self.mix.keys,
+            bars: (kept.bars != self.bars).then_some(kept.bars),
+            ..layer
+        });
+        Some(self)
+    }
+}

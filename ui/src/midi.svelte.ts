@@ -1,0 +1,59 @@
+import type { Deck } from './deck';
+import { noteName } from './notes';
+import type { Assigned } from './types/Assigned';
+import type { Handle } from './types/Handle';
+import type { Midi } from './types/Midi';
+
+const NOTHING: Midi = { jobs: [], assigned: [], learning: null };
+
+/** Such as "Launchkey, number 21" or "Launchkey, key C2". Most devices only use the first channel. */
+export const handleName = ({ device, kind, channel, number }: Handle) =>
+  [
+    device,
+    ...(channel === 0 ? [] : [`channel ${String(channel + 1)}`]),
+    kind === 'note' ? `key ${noteName(number)}` : `number ${String(number)}`,
+  ].join(', ');
+
+/** What the knobs, buttons and pedals of MIDI devices do. The deck keeps it, and it is not in the song. */
+export const createMidi = (deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnRound'>) => {
+  let midi = $state.raw(NOTHING);
+  const learning = $derived(midi.jobs.find(({ id }) => id === midi.learning));
+  const doneBy = (job: string): readonly Assigned[] =>
+    midi.assigned.filter((assigned) => assigned.job === job);
+  return {
+    /** Every job, and what does it. */
+    get jobs() {
+      return midi.jobs.map((job) => ({ ...job, doneBy: doneBy(job.id) }));
+    },
+    get count() {
+      return midi.assigned.length;
+    },
+    /** The job that goes to whatever is touched next. */
+    get learning() {
+      return learning;
+    },
+    toggleLearning: (job: string) => {
+      deck.learn(midi.learning === job ? null : job);
+    },
+    forget: (handle: Handle) => {
+      deck.forget(handle);
+    },
+    forgetAll: () => {
+      deck.forget(null);
+    },
+    /** For a pedal that is wired the other way round. */
+    turnRound: (handle: Handle) => {
+      deck.turnRound(handle);
+    },
+    /** Nothing gets a job by accident once the page is left. */
+    close: () => {
+      if (midi.learning) deck.learn(null);
+    },
+    show: (next: Midi) => {
+      midi = next;
+    },
+    look: async () => {
+      midi = await deck.midi();
+    },
+  };
+};

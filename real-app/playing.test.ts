@@ -1,7 +1,16 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, isInTune, SAVED, STATUS } from './checks';
+import {
+  CHOSEN_NOTE,
+  hear,
+  hearNothing,
+  isInTune,
+  PLACES,
+  SAVED,
+  STATUS,
+  writesNotes,
+} from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -83,6 +92,40 @@ describe('easier playing', () => {
     await expect.poll(heardNotes).toEqual([61]);
     await app.letGo();
     await app.pressOnScreen('Main');
+  });
+});
+
+describe('the volume of everything', () => {
+  const loudnessOfNote = async () => {
+    await hearNothing(app);
+    app.ear.forget();
+    await app.press('Note 60', 'window', 300);
+    await hearNothing(app);
+    return app.ear.most();
+  };
+
+  /** The volume glides, so a note right after it would still be heard. */
+  const setVolume = async (value: string) => {
+    await app.set('Volume', value);
+    await pause(200);
+  };
+
+  it('makes it softer, and silent at the end', async () => {
+    const full = await loudnessOfNote();
+    await setVolume('30');
+    const soft = await loudnessOfNote();
+    expect(soft).toBeGreaterThan(0.002);
+    expect(soft).toBeLessThan(full / 2);
+    await setVolume('0');
+    expect(await loudnessOfNote()).toBeLessThan(0.0005);
+  });
+
+  it('stays where it is when another song begins', async () => {
+    await app.press('New');
+    await expect.poll(() => app.text(STATUS)).toContain('A new song');
+    expect(await loudnessOfNote()).toBeLessThan(0.0005);
+    await setVolume('100');
+    await hear(app, () => app.press('Note 60', 'window', 300));
   });
 });
 
@@ -187,5 +230,145 @@ describe('the theremin in a song', () => {
     await hearNothing(app);
     await app.pressOnScreen('Draw');
     await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+  });
+});
+
+describe('a song of two parts', () => {
+  const openLines = async () => {
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Theremin');
+  };
+  const drawAcross = async (height: number) => {
+    await draw(0.05, 0.95, height);
+    await app.letGo();
+    await expect.poll(() => app.texts(LINES)).toHaveLength(1);
+    await hearNothing(app);
+  };
+
+  it('changes a copy, and leaves the first part as it was', async () => {
+    await app.press('New');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(0);
+    await drawAcross(0.5);
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Copy this part and go on');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+    await openLines();
+    await app.pressOnScreen('Clear');
+    await expect.poll(() => app.texts(LINES)).toHaveLength(0);
+    await drawAcross(0.75);
+  });
+
+  it('plays one part after the other, and stops at the end', async () => {
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Whole song');
+    await app.pressOnScreen('Main');
+    app.ear.forget();
+    await app.press('Play');
+    await isInTune(app, 0.5);
+    await isInTune(app, 0.75);
+    await expect.poll(() => app.text('.screen')).toContain('Stopped');
+    await hearNothing(app);
+  });
+
+  it('keeps the parts in a saved song', async () => {
+    await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await app.press('New');
+    await app.pressOnScreen('Build');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(1);
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await app.pressOnScreen('Build');
+    await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+  });
+});
+
+describe('the list of steps', () => {
+  it('adds, changes and plays a note, and Undo takes it back', async () => {
+    await app.press('New');
+    await writesNotes(app);
+  });
+});
+
+describe('groups and the volume, while notes are changed', () => {
+  const GROUP = '.device [aria-label^="Layer 1:"] [aria-pressed=true]';
+  const openNotes = async () => {
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Notes');
+  };
+  const openGroups = async () => {
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Groups');
+    await expect.poll(() => app.texts(GROUP)).toHaveLength(1);
+  };
+  /** Changes the chosen note, and gives how loud it is then. */
+  const loudnessAfter = async (button: string, note: string) => {
+    await hearNothing(app);
+    app.ear.forget();
+    await app.pressOnScreen(button);
+    await expect.poll(() => app.text(CHOSEN_NOTE)).toBe(note);
+    await pause(800);
+    return app.ear.most();
+  };
+
+  it('puts a layer that was made on Notes in the group of the piano', async () => {
+    await app.press('New');
+    await app.press('Note 60');
+    await openNotes();
+    await app.pressOnScreen('New layer');
+    await hearNothing(app);
+    await hear(app, () => app.pressOnScreen('Add C4'));
+    await openGroups();
+    expect(await app.text(GROUP)).toBe('Group 2');
+  });
+
+  it('lets a changed note be as loud as the group of its layer', async () => {
+    await app.pressOnScreen('Layer 1 › Group 1');
+    await expect.poll(() => app.text(GROUP)).toBe('Group 1');
+    await app.set('Group 1', '0');
+    await openNotes();
+    expect(await loudnessAfter('Higher note', 'C#4')).toBeLessThan(0.0005);
+    await openGroups();
+    await app.set('Group 1', '100');
+    await app.set('Group 2', '0');
+    await openNotes();
+    expect(await loudnessAfter('Higher note', 'D4')).toBeGreaterThan(0.02);
+  });
+
+  it('plays the changed layer, until the fade goes to the other group', async () => {
+    await hearNothing(app);
+    await hear(app, () => app.press('Play'));
+    await openGroups();
+    await app.set('Fade', '100');
+    await hearNothing(app);
+    await hear(app, () => app.set('Fade', '0'));
+    await app.press('Stop');
+    await app.set('Fade', '50');
+    await app.set('Group 2', '100');
+  });
+
+  it('makes a changed note softer with the volume of everything, which Undo leaves alone', async () => {
+    await openNotes();
+    const full = await loudnessAfter('Higher note', 'D#4');
+    await app.set('Volume', '30');
+    await app.press('Undo');
+    await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D4');
+    const soft = await loudnessAfter('Higher note', 'D#4');
+    expect(soft).toBeGreaterThan(0.002);
+    expect(soft).toBeLessThan(full / 2);
+    await app.set('Volume', '100');
+  });
+
+  it('keeps the note and its group in a saved song', async () => {
+    await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await app.press('New');
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await openGroups();
+    expect(await app.text(GROUP)).toBe('Group 1');
+    await openNotes();
+    await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D#4');
   });
 });

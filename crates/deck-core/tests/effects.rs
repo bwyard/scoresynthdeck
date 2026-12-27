@@ -269,8 +269,18 @@ fn a_dial_that_jumps_does_not_click() {
 fn the_click_has_no_echo() {
     let mut played = Played::new(RATE, ECHO);
     let mut plain = Played::new(RATE, OFF);
-    let [heard, dry] = [&mut played, &mut plain]
-        .map(|deck| deck.next(3.0, [Order::Click(true), Order::Run { count_in: false }]));
+    let [heard, dry] = [&mut played, &mut plain].map(|deck| {
+        deck.next(
+            3.0,
+            [
+                Order::Click(true),
+                Order::Run {
+                    count_in: false,
+                    whole: false,
+                },
+            ],
+        )
+    });
     let off = heard
         .iter()
         .zip(&dry)

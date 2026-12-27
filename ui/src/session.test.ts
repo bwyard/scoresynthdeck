@@ -230,7 +230,7 @@ describe('the tape', () => {
     const { deck, session } = await begin();
     await session.commands.play();
     await session.commands.record();
-    expect(deck.run.mock.calls).toEqual([[false]]);
+    expect(deck.run.mock.calls).toEqual([[false, false]]);
     expect(session.tape.recording).toBe(true);
   });
 
@@ -277,7 +277,7 @@ describe('the tape', () => {
     opened(null);
     await vi.advanceTimersByTimeAsync(0);
     expect(deck.microphone.mock.calls).toEqual([[true]]);
-    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true, false);
     expect(session.tape.listening).toBe(true);
   });
 });
@@ -306,7 +306,7 @@ describe('the row of the beat', () => {
       ['Row', 0],
       ['Group', 1],
       ['Sound', 2],
-      ['Volume', 4],
+      ['This sound', 4],
     ]);
     // Its name is above the steps already. Here it would push the last knob off the screen.
     expect(session.dials[0]?.text).toBe('2');

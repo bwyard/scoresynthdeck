@@ -69,21 +69,29 @@ impl Wires {
 pub fn start(
     wires: &Arc<Wires>,
     song: Arc<Song>,
+    volume: f32,
     speaker: Option<&str>,
 ) -> Result<Stream, Box<dyn Error>> {
     let device = gear::find(Kind::Speaker, speaker)?;
     let config = device.default_output_config()?;
     let wires = Arc::clone(wires);
+    let begin = Begin { song, volume };
     let stream = match config.sample_format() {
-        SampleFormat::F32 => open::<f32>(&device, config.into(), wires, song),
-        SampleFormat::I16 => open::<i16>(&device, config.into(), wires, song),
-        SampleFormat::I32 => open::<i32>(&device, config.into(), wires, song),
+        SampleFormat::F32 => open::<f32>(&device, config.into(), wires, begin),
+        SampleFormat::I16 => open::<i16>(&device, config.into(), wires, begin),
+        SampleFormat::I32 => open::<i32>(&device, config.into(), wires, begin),
         other => {
             return Err(format!("the sound card wants {other}, which is not supported").into());
         }
     }?;
     stream.play()?;
     Ok(stream)
+}
+
+/// What the sound begins with.
+struct Begin {
+    song: Arc<Song>,
+    volume: f32,
 }
 
 /// Makes the sound for as many speakers as there are.
@@ -97,7 +105,7 @@ impl<H: Helper> Speakers<H> {
     fn new(deck: Deck<H>, channels: u16) -> Self {
         Self {
             deck,
-            sound: vec![0.0; PIECE],
+            sound: vec![0.0; PIECE * usize::from(channels).max(1)],
             channels: usize::from(channels).max(1),
         }
     }
@@ -115,22 +123,22 @@ impl<H: Helper> Speakers<H> {
             wires.moments.force_push(Moment { heard, tick });
         }
         for part in output.chunks_mut(PIECE * channels) {
-            let Some(sound) = self.sound.get_mut(..part.len() / channels) else {
+            let Some(sound) = self.sound.get_mut(..part.len()) else {
                 continue;
             };
             deck.fill(
                 sound,
-                1,
+                channels,
                 || wires.orders.pop(),
                 |what| {
                     wires.heard.force_push(what);
                 },
             );
-            for (frame, x) in part.chunks_mut(channels).zip(sound.iter()) {
-                frame.fill(T::from_sample(*x));
+            for (out, x) in part.iter_mut().zip(sound.iter()) {
+                *out = T::from_sample(*x);
             }
-            for x in sound.iter().step_by(DRAW_EVERY) {
-                wires.drawing.force_push(*x);
+            for frame in sound.chunks(channels).step_by(DRAW_EVERY) {
+                wires.drawing.force_push(drawn(frame));
             }
         }
         wires
@@ -139,13 +147,21 @@ impl<H: Helper> Speakers<H> {
     }
 }
 
+/// What the picture shows of all speakers: the middle of left and right.
+fn drawn(frame: &[f32]) -> f32 {
+    match frame {
+        [left, right, ..] => f32::midpoint(*left, *right),
+        alone => alone.first().copied().unwrap_or_default(),
+    }
+}
+
 fn open<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: StreamConfig,
     wires: Arc<Wires>,
-    song: Arc<Song>,
+    Begin { song, volume }: Begin,
 ) -> Result<Stream, cpal::Error> {
-    let deck = Deck::new(config.sample_rate, song, SecondCore::start());
+    let deck = Deck::new(config.sample_rate, song, SecondCore::start()).at_volume(volume);
     let mut speakers = Speakers::new(deck, config.channels);
     device.build_output_stream(
         config,
@@ -203,6 +219,13 @@ mod tests {
     }
 
     #[test]
+    fn the_picture_shows_what_comes_from_only_one_speaker() {
+        assert_eq!(drawn(&[0.5, 0.0]), 0.25);
+        assert_eq!(drawn(&[0.0, 0.5, 0.0, 0.0]), 0.25);
+        assert_eq!([drawn(&[0.5]), drawn(&[])], [0.5, 0.0]);
+    }
+
+    #[test]
     fn a_sound_card_that_wants_whole_numbers_gets_the_same_sound() {
         let wires = Wires::new();
         press(&wires);
@@ -233,7 +256,10 @@ mod tests {
         assert_eq!(wires.position(), None);
         assert!(wires.moments.is_empty());
 
-        wires.order(Order::Run { count_in: false });
+        wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
         speakers.fill(&mut output, &wires, (now, LATE));
         let position = wires.position().unwrap();
         assert!(position > 0);

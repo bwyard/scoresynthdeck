@@ -1,0 +1,56 @@
+# What this builds on
+
+Synth Deck stands on the work of many others. This page says what came from where, and how it is connected.
+The licences themselves are in the app, under **Licences**.
+
+**How something was used**
+- **Code**: their code runs here, or was rewritten in Rust after theirs
+- **Settings**: numbers were worked out from theirs, no code
+- **Idea**: only how it works for the player. No code was read or copied
+
+## Sounds
+| Here | Builds on | Used as | Which itself builds on |
+|---|---|---|---|
+| 24 synths in `crates/deck-core` | [mi-plaits-dsp-rs](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) | Code | [Plaits](https://github.com/pichenettes/eurorack) by Mutable Instruments (MIT) |
+| Drums, bass, FM and more instruments | [Score](https://github.com/bwyard/score-studio) (Apache-2.0) | Code | Prime, for the maths |
+| Waves and slow movement | Prime | Code | Not written down here yet |
+| Some ready-made sounds, and data of 91 FM sounds | [BeepBox](https://github.com/johnnesky/beepbox) (MIT) | Settings, see [what was taken](beepbox.md) | |
+| `crates/deck-models`: sitar, mandolin, whistle, bottle, saxophone, shakers | [Synthesis ToolKit](https://github.com/thestk/stk) by Perry R. Cook and Gary P. Scavone | Code, rewritten. Each file says what is different | Not looked into |
+
+## Making songs
+| Here | Builds on | Used as |
+|---|---|---|
+| Copy a part and go on with the copy | [EP-133](https://teenage.engineering/guides/ep-133/workflow), where "commit" copies a scene | Idea |
+| The order points at parts, so changing the chorus once changes it everywhere | [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf), [Dirtywave M8](https://cdn.shopify.com/s/files/1/0455/0485/6229/files/m8_operation_manual_v20230630.pdf), [LSDj](https://www.littlesounddj.com/lsd/latest/documentation/LSDj_9_2_6.pdf) | Idea |
+| A copy never changes the first one | "Deep clone" in LSDj and the M8 | Idea |
+| A song keeps itself | Polyend Tracker | Idea |
+| The list of steps: 16 lines, each with its note and how loud it is | [Dirtywave M8](https://cdn.shopify.com/s/files/1/0455/0485/6229/files/m8_operation_manual_v20230630.pdf), "Phrase View" (pages 14 and 15 of the manual of 30 June 2023) | Idea |
+| Notes on lines, in the order they play, from top to bottom | [Pattern editor of Renoise](http://tutorials.renoise.com/pattern-editor/) | Idea |
+| Going to a note lets it be heard, without playing the song | "Preview" in the [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf) (manual 1.6, "Pattern Variation Tools") | Idea |
+| Going on by a number of steps after every key | "Step Jump" in the [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf) (manual 1.6), "Edit Step" in the [pattern editor of Renoise](http://tutorials.renoise.com/pattern-editor/) | Idea |
+| Filling lines with a note, every so many steps | "Fill", with "Each 1-32", in the [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf) (manual 1.6) | Idea |
+| Picking lines to copy, cut and make higher, and closing that after a copy | "Selection mode" of the [Dirtywave M8](https://cdn.shopify.com/s/files/1/0455/0485/6229/files/m8_operation_manual_v20230630.pdf) (manual of 30 June 2023) | Idea |
+
+Left out on purpose: numbers in the place of names, and screens inside screens, which trackers have.
+
+## How they are connected
+```
+Mutable Instruments Plaits -> mi-plaits-dsp-rs --+
+Synthesis ToolKit (Cook, Scavone) -> deck-models +--> the sounds of Synth Deck
+BeepBox (settings only) -------------------------+
+Prime (maths) -> Score (instruments) ------------+
+
+LSDj -> Dirtywave M8 -+
+Polyend Tracker ------+--> parts and their order
+EP-133 ---------------+
+
+Dirtywave M8 ---------+
+Renoise --------------+--> the list of steps
+Polyend Tracker ------+
+```
+That the M8 follows LSDj is general knowledge, and was not looked up.
+
+## Keeping this up to date
+Whoever adds a sound, an effect or a way to make songs adds a line here. Say how it was used, link the source
+that was really read, and write "not looked into" where that is true. Papers and books go here, not in the code.
+Research papers are missing so far: none was read for what is in the app now.

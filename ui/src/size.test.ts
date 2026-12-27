@@ -37,7 +37,9 @@ it.each([
   'Screen and colours',
   'Pads',
   'Buttons',
+  'MIDI knobs and pedals',
   'Help',
+  'Groups',
   'Theremin',
   'Draw',
 ])('can be read and touched on the real screen: %s', async (page) => {
@@ -59,6 +61,7 @@ it.each([
     'Screen and colours': ['Settings', 'Screen and colours'],
     Pads: ['Settings', 'Pads'],
     Buttons: ['Settings', 'Buttons'],
+    'MIDI knobs and pedals': ['Settings', 'MIDI knobs and pedals'],
   };
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {

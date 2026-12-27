@@ -15,7 +15,7 @@
   /** The screen is the one that is planned for the real deck. */
   const { drawn } = PLANNED_DECK;
   /** How high a window has to be to show the whole deck. It never gets larger than that. */
-  const WHOLE = 738;
+  const WHOLE = 750;
   /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
   const NARROWEST = 960;
   let height = $state(WHOLE);
@@ -50,13 +50,14 @@
 </main>
 
 <style>
+  /* Not in rem: the browser of Linux does not make those smaller with the rest, and then a low window is too low. */
   main {
     box-sizing: border-box;
     max-width: 1060px;
-    margin: 0.5rem auto;
-    padding: 1rem 1.2rem;
+    margin: 8px auto;
+    padding: 16px 19px;
     display: grid;
-    gap: 0.75rem;
+    gap: 12px;
     background: var(--case);
     border: 2px solid #47424f;
     border-radius: 22px;
@@ -64,12 +65,12 @@
   section {
     display: grid;
     grid-template-columns: 1.5fr 1fr;
-    gap: 1.2rem;
+    gap: 19px;
   }
   .left {
     display: grid;
     align-content: start;
-    gap: 0.7rem;
+    gap: 11px;
     min-width: 0;
   }
   .glass {

@@ -8,7 +8,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks } = $derived(session);
+  const { gear, looks, midi } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
@@ -20,11 +20,12 @@
     buttons: 'What each of them does',
     easy: session.easy.text || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
   });
 </script>
 
 <div>
-  <Where message={session.message} path={['Settings']} next="What do you want to change?" />
+  <Where news={session.news} path={['Settings']} next="What do you want to change?" />
   <section aria-label="All settings">
     <Scroll columns={2}>
       {#each PAGES as { side, name } (side)}

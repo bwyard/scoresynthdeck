@@ -1,6 +1,7 @@
 <script lang="ts">
   import { BUTTONS as CHOSEN } from '../../buttons.svelte';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
   import type { DeckSize } from '../../device/decks';
   import type { Area } from '../../device/measurements';
   import { isBlack } from '../../notes';
@@ -24,16 +25,26 @@
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
 
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
-  const VOLUME = 'Volume';
-  const volume = $derived(session.dials.find(({ name }) => name === VOLUME));
+  const { master, mixing } = $derived(session);
+  /** They do the same on every page. */
+  const faders = $derived([
+    { dial: master.dial, turnTo: master.turnTo },
+    ...mixing.dials.map((dial) => ({
+      dial,
+      turnTo: (value: number) => {
+        mixing.turnTo(dial.knob, value);
+      },
+    })),
+  ]);
   const sliders = $derived(
     deck.sliders.map((slider) => ({
       slider,
       slot: slider.window ?? slider,
       isUp: slider.height > slider.width,
+      fader: faders.find(({ dial }) => dial.name === slider.name),
     })),
   );
-  const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
+  const dials = $derived(dialsOf(session.dials, deck.knobs.length));
   const keys = $derived(deck.keys.map((key, at) => ({ key, note: session.lowest + at })));
   const buttons = $derived(
     deck.buttons.map((box, at) => {
@@ -44,6 +55,13 @@
   );
   const place = ({ x, y, width, height }: Area) =>
     `left: ${pixels(x)}; top: ${pixels(y)}; width: ${pixels(width)}; height: ${pixels(height)}`;
+  /** A slider that goes up is one that lies down, turned around its middle. */
+  const lying = ({ x, y, width, height }: Area): Area => ({
+    x: x + (width - height) / 2,
+    y: y + (height - width) / 2,
+    width: height,
+    height: width,
+  });
   const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
@@ -59,7 +77,7 @@
     class="picture"
     style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
   >
-    <DeckScreen {session} height={deck.drawn.height} />
+    <DeckScreen {session} height={deck.drawn.height} knobCount={deck.knobs.length} />
   </div>
   {#each buttons as { box, label, press } (box.name)}
     <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
@@ -97,33 +115,31 @@
           text={dials[at] && `${dials[at].name} ${dials[at].text}`}
           places={dials[at]?.choices.length}
           onchange={(value) => {
-            session.turnTo(at, value);
+            session.turnTo(dials[at]?.knob ?? at, value);
           }}
         />
       </div>
     </div>
   {/each}
-  {#each sliders as { slider, slot, isUp } (slider.name)}
+  {#each sliders as { slider, slot, isUp, fader } (slider.name)}
     <span class="name" style={place({ ...slider, y: slider.y - 3.2, height: 3 })}
       >{slider.name}</span
     >
-    <!-- The others wait for what they do to be made. -->
     <input
       type="range"
       class={{ up: isUp }}
       style={place(
         isUp
-          ? { ...slot, x: slider.x, width: slider.width }
+          ? lying({ ...slot, x: slider.x, width: slider.width })
           : { ...slot, y: slider.y, height: slider.height },
       )}
       aria-label={slider.name}
-      disabled={slider.name !== VOLUME || !volume}
-      title={slider.name === VOLUME ? undefined : 'Not made yet'}
+      aria-valuetext={fader?.dial.text}
       min={0}
       max={100}
-      value={slider.name === VOLUME ? (volume?.value ?? 0) * 100 : 50}
+      value={(fader?.dial.value ?? 0) * 100}
       oninput={(event) => {
-        if (volume) session.turnTo(volume.knob, event.currentTarget.valueAsNumber / 100);
+        fader?.turnTo(event.currentTarget.valueAsNumber / 100);
       }}
     />
   {/each}
@@ -192,9 +208,9 @@
     margin: 0;
     accent-color: var(--accent);
   }
+  /* The browser of Linux does not draw a slider with vertical writing upright. */
   .up {
-    writing-mode: vertical-lr;
-    direction: rtl;
+    transform: rotate(-90deg);
   }
   .knob :global(span) {
     display: none;

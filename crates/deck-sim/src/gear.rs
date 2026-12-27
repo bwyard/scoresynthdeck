@@ -1,5 +1,6 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
 use serde::{Deserialize, Serialize};
@@ -17,12 +18,28 @@ pub enum Kind {
     Microphone,
 }
 
-/// What somebody chose, by its id. Without one it is whatever the computer uses itself.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+/// What somebody chose for this computer or deck. It is the same with every song.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Chosen {
+    /// The id of the speaker. Without one it is whatever the computer uses itself.
     pub speaker: Option<String>,
     pub microphone: Option<String>,
+    /// How loud everything is, from 0 to 1.
+    pub volume: f32,
+    /// What the knobs and pedals of MIDI devices do.
+    pub jobs: Vec<Assigned>,
+}
+
+impl Default for Chosen {
+    fn default() -> Self {
+        Self {
+            speaker: None,
+            microphone: None,
+            volume: 1.0,
+            jobs: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -45,10 +62,14 @@ pub struct Gear {
 
 /// What was chosen the last time. Without the file, or with a damaged one, nothing was.
 pub fn read(folder: &Path) -> Chosen {
-    std::fs::read_to_string(folder.join(FILE))
+    let chosen: Chosen = std::fs::read_to_string(folder.join(FILE))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    Chosen {
+        volume: chosen.volume.clamp(0.0, 1.0),
+        ..chosen
+    }
 }
 
 pub fn write(folder: &Path, chosen: &Chosen) -> Result<(), Box<dyn std::error::Error>> {
@@ -147,11 +168,31 @@ mod tests {
         let chosen = Chosen {
             speaker: Some("wasapi:headphones".into()),
             microphone: None,
+            volume: 0.4,
+            jobs: Vec::new(),
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);
         std::fs::write(place.path().join(FILE), "{ half").unwrap();
         assert_eq!(read(place.path()), Chosen::default());
+    }
+
+    #[test]
+    fn settings_from_before_the_volume_have_it_at_full() {
+        let place = tempfile::tempdir().unwrap();
+        for (text, volume) in [
+            (r#"{"speaker":"a","microphone":null}"#, 1.0),
+            (r#"{"speaker":"a","microphone":null,"volume":7.0}"#, 1.0),
+            (r#"{"speaker":"a","microphone":null,"volume":0.0}"#, 0.0),
+        ] {
+            std::fs::write(place.path().join(FILE), text).unwrap();
+            let wanted = Chosen {
+                speaker: Some("a".into()),
+                volume,
+                ..Chosen::default()
+            };
+            assert_eq!(read(place.path()), wanted);
+        }
     }
 
     #[test]

@@ -774,11 +774,12 @@ fn a_ready_made_sound_is_in_tune() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The middle of a few plays, because a plucked string begins with other noise every time.
+/// The middle of a few plays, because a plucked string begins with other noise every time. One play in
+/// twenty of the muted string seems far off, which with five plays was sometimes the middle one.
 fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
-    let mut all = [(); 5].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    let mut all = [(); 9].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
     all.sort_unstable();
-    all[2]
+    all[4]
 }
 
 /// A name that is gone would leave out nothing, and nobody would see it.

@@ -58,6 +58,12 @@ impl Theremin {
         self.hand.1 = 0.0;
     }
 
+    /// Stops at once. It is for when it is not heard any more.
+    pub fn cut(&mut self) {
+        self.let_go();
+        self.volume = 0.0;
+    }
+
     pub fn is_silent(&self) -> bool {
         self.hand.1 <= 0.0 && self.volume < SILENT
     }

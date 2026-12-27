@@ -2,6 +2,7 @@
   import { colourOf, PIANO } from '../../parts';
   import { stepsText } from '../../song';
   import type { Session } from '../../session.svelte';
+  import Volume from './Volume.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -18,8 +19,11 @@
   );
 </script>
 
-<div>
-  <p>Pads: hit one to hear its sound</p>
+<div class="pads">
+  <header>
+    <p>Pads: hit one to hear its sound</p>
+    <Volume {session} />
+  </header>
   {#each pads as { part, name, steps, isLit } (part)}
     <button
       type="button"
@@ -36,16 +40,22 @@
 </div>
 
 <style>
-  div {
+  .pads {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     grid-template-rows: auto repeat(4, 1fr);
     gap: 0.5rem;
   }
-  p {
+  header {
     grid-column: 1 / -1;
-    margin: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
     font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  p {
+    margin: 0;
   }
   button {
     display: grid;

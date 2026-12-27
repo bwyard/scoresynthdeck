@@ -162,7 +162,13 @@ fn note(at: i64, voice: u8) -> Note {
 
 fn play(song: Song, frames: usize) -> (Vec<f32>, Vec<Heard>) {
     let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
-    let run = vec![Order::Click(false), Order::Run { count_in: false }];
+    let run = vec![
+        Order::Click(false),
+        Order::Run {
+            count_in: false,
+            whole: false,
+        },
+    ];
     listen(&mut deck, run, frames)
 }
 
@@ -195,7 +201,13 @@ fn a_recorded_note_lights_its_key_only_while_the_key_has_that_sound() {
     let lights = |orders: Vec<Order>| {
         let song = Arc::new(song(vec![layer.clone()]));
         let mut deck = Deck::new(RATE, song, Alone::default());
-        let run = [Order::Click(false), Order::Run { count_in: false }];
+        let run = [
+            Order::Click(false),
+            Order::Run {
+                count_in: false,
+                whole: false,
+            },
+        ];
         let (played, heard) = listen(&mut deck, orders.into_iter().chain(run).collect(), 9_600);
         assert!(loudest(&played) > 0.02);
         heard.contains(&Heard::Loop {
@@ -233,7 +245,10 @@ fn a_recorded_note_lights_its_key_again_when_its_sound_is_picked_from_the_list()
             knobs: picked.knobs,
             shape: picked.shape,
         }),
-        Order::Run { count_in: false },
+        Order::Run {
+            count_in: false,
+            whole: false,
+        },
     ];
     let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
     let (_, heard) = listen(&mut deck, orders, 9_600);
@@ -302,7 +317,13 @@ fn what_the_microphone_heard_goes_round_in_time_at_every_tempo() {
 fn what_the_microphone_heard_can_be_muted_and_is_not_heard_in_the_count_in() {
     assert!(loudest(&render(&Arc::new(song(vec![knock(true)])), RATE, 1)) < 1e-6);
     let mut deck = Deck::new(RATE, Arc::new(song(vec![knock(false)])), Alone::default());
-    let orders = vec![Order::Click(false), Order::Run { count_in: true }];
+    let orders = vec![
+        Order::Click(false),
+        Order::Run {
+            count_in: true,
+            whole: false,
+        },
+    ];
     let (sound, _) = listen(&mut deck, orders, 3 * RATE as usize + 480);
     // Between two clicks of the count-in.
     let quiet = RATE as usize + 4_800..RATE as usize + 20_000;
@@ -331,7 +352,13 @@ fn a_recording_stops_and_is_muted_without_a_click() {
     };
     for order in [Order::Stop, Order::Song(hum(true))] {
         let mut deck = Deck::new(RATE, hum(false), Alone::default());
-        let orders = vec![Order::Click(false), Order::Run { count_in: false }];
+        let orders = vec![
+            Order::Click(false),
+            Order::Run {
+                count_in: false,
+                whole: false,
+            },
+        ];
         let (before, _) = listen(&mut deck, orders, 4_800);
         let (after, _) = listen(&mut deck, vec![order], 4_800);
         let sound = [before, after].concat();
@@ -374,7 +401,13 @@ fn a_layer_keeps_its_sound_when_the_part_gets_another() {
 #[test]
 fn it_counts_in_with_a_click_even_when_the_click_is_off() {
     let mut deck = Deck::new(RATE, Arc::new(song(vec![])), Alone::default());
-    let orders = vec![Order::Click(false), Order::Run { count_in: true }];
+    let orders = vec![
+        Order::Click(false),
+        Order::Run {
+            count_in: true,
+            whole: false,
+        },
+    ];
     let (counted, heard) = listen(&mut deck, orders, 2 * RATE as usize - 48);
     assert!(loudest(&counted) > 0.02);
     assert_eq!(heard.len(), 16);
@@ -550,7 +583,10 @@ fn steps(rate: u32, tempo: f32, count_in: bool, frames: usize) -> Vec<(i64, usiz
         ..song(vec![])
     };
     let mut deck = Deck::new(rate, Arc::new(song), Alone::default());
-    let mut orders = vec![Order::Run { count_in }];
+    let mut orders = vec![Order::Run {
+        count_in,
+        whole: false,
+    }];
     (0..frames / BLOCK)
         .flat_map(|block| {
             let (_, heard) = listen(&mut deck, std::mem::take(&mut orders), BLOCK);
@@ -597,7 +633,10 @@ fn nothing_of_the_song_is_played_while_it_counts_in() {
                 part: KEYS,
                 sound: 4,
             }),
-            Order::Run { count_in: true },
+            Order::Run {
+                count_in: true,
+                whole: false,
+            },
         ],
         4 * 48_000 - 480,
     );
@@ -764,7 +803,13 @@ mod anything {
             any::<u8>().prop_map(|bars| Change::Bars { bars }),
             (any::<u8>(), any::<u8>(), any::<Option<u8>>())
                 .prop_map(|(part, step, note)| Change::Step { part, step, note }),
-            (0_usize..5, any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (proptest::option::of(0_usize..5), any::<bool>())
+                .prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            (proptest::option::of(0_usize..5), any::<f32>())
+                .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
+            (proptest::option::of(0_usize..5), 0.0..=2.0_f32)
+                .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
+            proptest::option::of(0_usize..5).prop_map(|layer| Change::LevelEverywhere { layer }),
             (effects(), any::<f32>()).prop_map(|(dial, value)| Change::Effect { dial, value }),
             (effects(), 0.0..=1.0_f32).prop_map(|(dial, value)| Change::Effect { dial, value }),
             Just(Change::Clear),

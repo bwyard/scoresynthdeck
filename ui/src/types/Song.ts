@@ -2,5 +2,21 @@
 import type { Easy } from "./Easy";
 import type { Effects } from "./Effects";
 import type { Layer } from "./Layer";
+import type { Level } from "./Level";
+import type { Mix } from "./Mix";
+import type { Place } from "./Place";
+import type { Section } from "./Section";
 
-export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, effects: Effects, easy: Easy, canUndo: boolean, };
+export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, beat: Level, 
+/**
+ * Whether the beat is different only here.
+ */
+beatDifferent: boolean, 
+/**
+ * All parts of the song. The steps and layers are those of the one that is open.
+ */
+sections: Array<Section>, open: number, 
+/**
+ * How the whole song goes. Empty while it is only one loop.
+ */
+order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, };

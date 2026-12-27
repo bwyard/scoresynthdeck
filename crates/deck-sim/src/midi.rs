@@ -1,4 +1,6 @@
+use crate::app::locked;
 use crate::audio::Wires;
+use crate::jobs::Jobs;
 use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
@@ -64,13 +66,62 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
     }
 }
 
+/// What a MIDI device can reach.
+#[derive(Clone)]
+pub struct Reach {
+    pub wires: Arc<Wires>,
+    pub jobs: Arc<Mutex<Jobs>>,
+}
+
+impl Reach {
+    /// Changes the jobs, and holds the notes or lets them go when that made a pedal go up or down.
+    pub fn with_jobs<T>(&self, change: impl FnOnce(&mut Jobs) -> T) -> T {
+        let mut jobs = locked(&self.jobs);
+        let answer = change(&mut jobs);
+        if let Some(on) = jobs.new_hold() {
+            self.wires.order(Order::Hold(on));
+        }
+        answer
+    }
+
+    /// What has a job does that, and everything else plays.
+    fn hear(&self, device: &str, message: &[u8]) {
+        if !self.with_jobs(|jobs| jobs.hear(device, message)) {
+            hear(&self.wires, message, false);
+        }
+    }
+}
+
 struct Keyboard {
     name: String,
+    /// What its jobs are kept under.
+    label: String,
     _open: MidiInputConnection<()>,
 }
 
+/// The name of a device without the numbers that Linux puts after it, because those change every time.
+/// The second one of the same kind gets a number that stays.
+fn label(name: &str, taken: &[&str]) -> String {
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|x| x.is_ascii_digit());
+    let is_address = |text: &str| {
+        text.split_once(':')
+            .is_some_and(|(client, port)| is_number(client) && is_number(port))
+    };
+    let name = match name.rsplit_once(' ') {
+        Some((name, last)) if is_address(last) => name,
+        _ => name,
+    };
+    let mut label = name.to_owned();
+    let mut number = 1;
+    while taken.contains(&label.as_str()) {
+        number += 1;
+        label = format!("{name} {number}");
+    }
+    label
+}
+
 /// Keeps them by their id, because two of the same kind have the same name.
-fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, Keyboard>) {
+fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
     let Ok(input) = MidiInput::new("synth deck") else {
         return;
     };
@@ -79,7 +130,13 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, Keyboard>) {
         .into_iter()
         .filter_map(|port| Some((input.port_name(&port).ok()?, port)))
         .collect();
-    connected.retain(|id, _| ports.iter().any(|(_, port)| port.id() == *id));
+    connected.retain(|id, keyboard| {
+        let is_there = ports.iter().any(|(_, port)| port.id() == *id);
+        if !is_there {
+            reach.with_jobs(|jobs| jobs.unplug(&keyboard.label));
+        }
+        is_there
+    });
     for (name, port) in ports {
         let id = port.id();
         if connected.contains_key(&id) {
@@ -88,23 +145,35 @@ fn connect(wires: &Arc<Wires>, connected: &mut HashMap<String, Keyboard>) {
         let Ok(input) = MidiInput::new("synth deck") else {
             continue;
         };
-        let wires = Arc::clone(wires);
+        let taken: Vec<&str> = connected.values().map(|it| it.label.as_str()).collect();
+        let label = label(&name, &taken);
+        let (within, device) = (reach.clone(), label.clone());
         let is_panel = name.contains(deck_panel::NAME);
         let heard = move |_: u64, message: &[u8], (): &mut ()| {
-            hear(&wires, message, is_panel);
+            if is_panel {
+                hear(&within.wires, message, true);
+            } else {
+                within.hear(&device, message);
+            }
         };
         if let Ok(open) = input.connect(&port, "keys", heard, ()) {
-            connected.insert(id, Keyboard { name, _open: open });
+            reach.with_jobs(|jobs| jobs.plug_in(&label));
+            let keyboard = Keyboard {
+                name,
+                label,
+                _open: open,
+            };
+            connected.insert(id, keyboard);
         }
     }
 }
 
 /// Connects every MIDI keyboard, also ones that are plugged in later. `names` lists them.
-pub fn listen(wires: Arc<Wires>, names: Arc<Mutex<Vec<String>>>) {
+pub fn listen(reach: Reach, names: Arc<Mutex<Vec<String>>>) {
     spawn(move || {
         let mut connected = HashMap::new();
         loop {
-            connect(&wires, &mut connected);
+            connect(&reach, &mut connected);
             if let Ok(mut names) = names.lock() {
                 *names = connected.values().map(|one| one.name.clone()).collect();
             }
@@ -154,6 +223,48 @@ mod tests {
         hear(&wires, &[0x90, 60, 100], true);
         assert!(matches!(wires.orders.pop(), Some(Order::Play(_))));
         assert_eq!(wires.controls.pop(), None);
+    }
+
+    #[test]
+    fn a_device_keeps_its_name_wherever_it_is_plugged_in() {
+        for (name, taken, wanted) in [
+            ("Keys MIDI 1 20:0", &[][..], "Keys MIDI 1"),
+            ("Keys MIDI 1 24:0", &["Keys MIDI 1"], "Keys MIDI 1 2"),
+            ("Keys", &["Keys", "Keys 3"], "Keys 2"),
+            ("Keys 2", &[], "Keys 2"),
+            ("Keys a:b", &[], "Keys a:b"),
+            ("20:0", &[], "20:0"),
+        ] {
+            assert_eq!(label(name, taken), wanted);
+        }
+    }
+
+    #[test]
+    fn what_has_a_job_does_not_play_and_the_rest_does() {
+        let reach = Reach {
+            wires: Arc::new(Wires::new()),
+            jobs: Arc::default(),
+        };
+        reach.with_jobs(|jobs| jobs.learn(Some("play")));
+        reach.hear("Keys", &[0x90, 36, 100]);
+        reach.hear("Keys", &[0x80, 36, 0]);
+        reach.hear("Keys", &[0xB0, 21, 5]);
+        assert!(reach.wires.orders.is_empty());
+        reach.hear("Keys", &[0x90, 37, 100]);
+        assert!(matches!(reach.wires.orders.pop(), Some(Order::Play(_))));
+        for (value, wanted) in [(127, true), (0, false)] {
+            reach.hear("Keys", &[0xB0, 64, value]);
+            let order = reach.wires.orders.pop();
+            assert!(matches!(order, Some(Order::Hold(on)) if on == wanted));
+        }
+        // It is pulled out while somebody stands on the pedal.
+        reach.hear("Keys", &[0xB0, 64, 127]);
+        reach.with_jobs(|jobs| jobs.unplug("Keys"));
+        let orders: Vec<_> = std::iter::from_fn(|| reach.wires.orders.pop()).collect();
+        assert!(matches!(
+            orders[..],
+            [Order::Hold(true), Order::Hold(false)]
+        ));
     }
 
     #[test]

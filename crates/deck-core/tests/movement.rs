@@ -160,7 +160,10 @@ fn eighths(run: bool, pressed_after: usize) -> Vec<f32> {
     let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
     let mut orders = VecDeque::from([Order::Click(false)]);
     if run {
-        orders.push_back(Order::Run { count_in: false });
+        orders.push_back(Order::Run {
+            count_in: false,
+            whole: false,
+        });
     }
     let mut sound = vec![0.0; 3_000 * 24];
     for (at, eighth) in sound.chunks_mut(3_000).enumerate() {

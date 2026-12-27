@@ -1,9 +1,11 @@
 use crate::easy::NOTES;
 use crate::fm::Rings;
+use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, add};
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::score::{Instruments, Played, ScoreNote};
 use crate::shape::{Shape, ShapeDial, Shaper, glide};
+use crate::song::Note;
 use crate::sounds::{Engine, GAME_CHIP, ORGAN, RAIN, SOUNDS, Sound, organ_brightness};
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_signal::{high_pass, low_pass};
@@ -257,6 +259,9 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
     parts
 }
 
+/// A long note is not heard to its end when it is only tried.
+const LONGEST_HEARD_SECONDS: f32 = 2.0;
+
 /// A note that begins.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Press {
@@ -267,6 +272,9 @@ pub(crate) struct Press {
     pub own: Option<Part>,
     /// Blocks until the note lets go by itself.
     pub blocks: Option<u32>,
+    pub route: Route,
+    /// The part of the song that a recorded note is from, and the layer. A step of the beat has none.
+    pub from: Option<(usize, Option<usize>)>,
 }
 
 /// Times that depend on the sample rate.
@@ -305,6 +313,8 @@ struct Slot {
     quiet: u32,
     /// Follows the volume of the part. A new note begins right at it.
     volume: Option<f32>,
+    /// Follows the sliders of its group.
+    gain: Gain,
     /// What is too low to hear.
     rumble: f32,
     shaper: Shaper,
@@ -332,6 +342,7 @@ impl Slot {
             least: 0,
             quiet: 0,
             volume: None,
+            gain: Gain::default(),
             rumble: 0.0,
             shaper: Shaper::new(),
             mover: Mover::default(),
@@ -354,6 +365,9 @@ impl Slot {
         self.shaper.begin(self.sounding);
         self.mover.begin(self.sounding, started as u32);
         self.last = self.last.filter(|_| self.sounding);
+        if !self.sounding {
+            self.gain.restart();
+        }
         self.press = press;
         self.held = true;
         self.sounding = true;
@@ -561,6 +575,8 @@ fn patch(note: f32, part: Part, engine: usize) -> Patch {
 pub struct Synth {
     slots: Vec<Slot>,
     parts: [Part; PARTS],
+    /// Where the notes go that are played by hand.
+    mix: Mix,
     notes: u64,
     rings: Rings,
     instruments: &'static Instruments,
@@ -583,6 +599,7 @@ impl Synth {
         Self {
             slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
+            mix: Mix::default(),
             notes: 0,
             rings: Rings::new(),
             instruments: Instruments::ready(),
@@ -612,8 +629,30 @@ impl Synth {
         self.parts = parts;
     }
 
+    /// The mix for what is played by hand. What sounds already goes there too, but a note of the song that
+    /// is only tried stays where it is.
+    pub(crate) fn set_mix(&mut self, mix: Mix) {
+        self.mix = mix;
+        self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
+    }
+
+    /// Gives every note that sounds another place in the mix, unless it stays where it is.
+    pub(crate) fn send(&mut self, route: impl Fn(&Press) -> Option<Route>) {
+        for slot in &mut self.slots {
+            slot.press.route = route(&slot.press).unwrap_or(slot.press.route);
+        }
+    }
+
     pub fn is_silent(&self) -> bool {
         self.slots.iter().all(|slot| !slot.sounding)
+    }
+
+    /// Ends every note at once. It is for when nothing of them is heard any more.
+    pub(crate) fn cut(&mut self) {
+        for slot in &mut self.slots {
+            slot.held = false;
+            slot.sounding = false;
+        }
     }
 
     pub fn apply(&mut self, event: Event) {
@@ -629,6 +668,7 @@ impl Synth {
                     part,
                     note,
                     velocity: velocity.min(1.0),
+                    route: self.mix.played(part).into(),
                     ..Press::default()
                 });
             }
@@ -649,6 +689,22 @@ impl Synth {
         }
     }
 
+    /// Lets one note be heard with the sound it keeps. It takes the place of the last one that was.
+    pub(crate) fn hear(&mut self, note: &Note, route: Route, ticks_per_block: f64) {
+        let longest = f64::from(LONGEST_HEARD_SECONDS / self.pace.block_seconds);
+        let blocks = (note.length as f64 / ticks_per_block).min(longest);
+        self.release(|slot| slot.press.own.is_some());
+        self.start(Press {
+            part: note.part,
+            note: note.note,
+            velocity: note.velocity,
+            own: Some(note.voice),
+            route,
+            blocks: Some(blocks.max(1.0) as u32),
+            ..Press::default()
+        });
+    }
+
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {
         for slot in self.slots.iter_mut().filter(|slot| matches(slot)) {
             slot.held = false;
@@ -667,17 +723,26 @@ impl Synth {
         }
     }
 
-    /// Adds the next block to `mix`, without a song to keep time with.
+    /// Adds the next block to `mix`, without a song to keep time with, and without a mix of its own.
     pub fn render(&mut self, mix: &mut [f32; BLOCK]) {
-        let clock = Clock {
-            beat: None,
-            beats_per_block: f64::from(self.pace.block_seconds) * STANDING_BEATS,
-        };
-        self.render_at(clock, mix);
+        let mut both = [SILENCE; BLOCK];
+        self.render_at(None, Levels::default(), &mut both);
+        for (out, [x, _]) in mix.iter_mut().zip(both) {
+            *out += x;
+        }
     }
 
-    /// Adds the next block to `mix`, while the song is here.
-    pub(crate) fn render_at(&mut self, clock: Clock, mix: &mut [f32; BLOCK]) {
+    /// Adds the next block to `mix`, while the song is here, if there is one.
+    pub(crate) fn render_at(
+        &mut self,
+        clock: Option<Clock>,
+        levels: Levels,
+        mix: &mut [Frame; BLOCK],
+    ) {
+        let clock = clock.unwrap_or(Clock {
+            beat: None,
+            beats_per_block: f64::from(self.pace.block_seconds) * STANDING_BEATS,
+        });
         let stage = Stage {
             rings: &self.rings,
             instruments: self.instruments,
@@ -695,9 +760,8 @@ impl Synth {
                 continue;
             };
             let played = slot.render(part, sound, stage);
-            mix.iter_mut()
-                .zip(played)
-                .for_each(|(mixed, x)| *mixed += x);
+            let wanted = levels.gains(slot.press.route);
+            add(mix, played, slot.gain.next(wanted, self.pace.block_seconds));
         }
     }
 }
@@ -765,8 +829,8 @@ mod tests {
             part: KEYS,
             note: 60,
             velocity: 0.8,
-            own: None,
             blocks: Some(HELD as u32 + 1),
+            ..Press::default()
         });
         (0..HELD * 2)
             .flat_map(|_| {

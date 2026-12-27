@@ -1,0 +1,186 @@
+import { listKnobs } from './dials';
+import { endingList, endingName, endingText } from './ending';
+import { barsText } from './song';
+import { createTurns } from './turns';
+import type { Tape } from './tape.svelte';
+import type { Arrange } from './types/Arrange';
+import type { Place } from './types/Place';
+import type { SectionName } from './types/SectionName';
+import type { Song } from './types/Song';
+
+const NAMES: Readonly<Record<SectionName, true>> = {
+  Intro: true,
+  Verse: true,
+  Chorus: true,
+  Bridge: true,
+  Solo: true,
+  Break: true,
+  End: true,
+};
+const isName = (name: string): name is SectionName => Object.hasOwn(NAMES, name);
+const ALL_NAMES: readonly SectionName[] = Object.keys(NAMES).filter(isName);
+const NO_NAME = 'No name';
+/** What the open part can be called. */
+export const NAME_CHOICES = [NO_NAME, ...ALL_NAMES].map((name) => ({ name }));
+export const MOST_TIMES = 16;
+const MOST_PARTS = 16;
+const MOST_PLACES = 64;
+const TIMES = Array.from({ length: MOST_TIMES }, (_, at) => String(at + 1));
+
+/** One loop is a song with one place in it. */
+export const orderOf = ({ order }: Song): readonly Place[] =>
+  order.length ? order : [{ id: 0, section: 0, times: 1 }];
+
+export const titleOf = (song: Song, section: number) => song.sections[section]?.title ?? '';
+
+/** The places that play this part, also those where it is different. */
+const familyOf = (song: Song) => {
+  const usual = (section: number) => song.sections[section]?.of ?? section;
+  return orderOf(song).flatMap(({ section }, place) =>
+    usual(section) === usual(song.open) ? [{ place, isHere: section !== usual(section) }] : [],
+  );
+};
+/** Whether the open part is for one place only. */
+const isOnlyHere = (song: Song) => (song.sections[song.open]?.of ?? null) !== null;
+
+/** What a change is for now: the open part, and whether that is everywhere or only here. */
+export const whereText = (song: Song) => {
+  const title = titleOf(song, song.open);
+  return familyOf(song).length > 1 && !isOnlyHere(song) ? `${title}, everywhere` : title;
+};
+
+/** The same on pages that say nothing of parts while the song is only one loop. */
+export const partText = (song: Song) => (song.order.length ? whereText(song) : undefined);
+
+/** Which places a change of the open part is for, in words. */
+export const aboutWhere = (song: Song, at: number) => {
+  if (isOnlyHere(song)) return `Heard in place ${String(at + 1)} and nowhere else`;
+  const family = familyOf(song);
+  const other = family.filter(({ isHere }) => isHere).map(({ place }) => String(place + 1));
+  const text = `Heard in all ${String(family.length)} places`;
+  return other.length ? `${text}. What is different in place ${other.join(', ')} stays` : text;
+};
+
+export const timesText = (times: number) => (times === 1 ? 'once' : `${String(times)} times`);
+
+/** A place of the song in a few words. */
+export const placeWords = (song: Song, { section, times, ending }: Place, at: number) => {
+  const title = titleOf(song, section);
+  const often = timesText(times);
+  /** There is no room for how long an ending is. */
+  const [short, long] = ending ? [endingName(ending), endingText(ending)] : [];
+  const words = (...all: readonly (string | undefined)[]) =>
+    all
+      .filter(Boolean)
+      .map((text) => text?.toLowerCase())
+      .join(', ');
+  return {
+    title,
+    note: words(barsText(song.sections[section]?.bars ?? 0), often, short),
+    name: `${title}, ${words(`place ${String(at + 1)}`, often, long)}`,
+  };
+};
+
+/** The place somebody works at. It is one that plays the open part, also after an undo. */
+export const placeAt = (song: Song, wanted: number) => {
+  const order = orderOf(song);
+  const isOpen = ({ section }: Place) => section === song.open;
+  const place = order[wanted];
+  return place && isOpen(place) ? wanted : Math.max(order.findIndex(isOpen), 0);
+};
+
+/** What `createArranging` keeps: the place that was chosen last. */
+type Around = {
+  readonly tape: Pick<Tape, 'song' | 'arrange'>;
+  readonly chosen: () => number;
+  readonly choose: (place: number) => void;
+};
+
+/** Puts the parts of a song in order, on the screen or with the knobs. */
+export const createArranging = ({ tape, chosen, choose }: Around) => {
+  const order = () => orderOf(tape.song);
+  const inTurn = createTurns();
+  const at = () => placeAt(tape.song, chosen());
+  const now = () => order()[at()] ?? { id: 0, section: 0, times: 1 };
+  /** Does it, and goes on at `next` when it was done. */
+  const change = async (how: Arrange, next = at()) => {
+    if (await tape.arrange(how)) choose(next);
+  };
+
+  const pick = (place: number) => {
+    const { section } = order()[place] ?? now();
+    return change({ kind: 'open', section }, place);
+  };
+  const moveTo = (to: number) => change({ kind: 'move', from: at(), to }, to);
+  const setTimes = (times: number) => change({ kind: 'times', place: at(), times });
+  const bars = () => (tape.song.sections[now().section]?.bars ?? 1) * now().times;
+  const numbers = () => order().map((_, place) => String(place + 1));
+  const knobs = listKnobs(() => [
+    {
+      name: 'Part',
+      choices: order().map(({ section }) => titleOf(tape.song, section)),
+      at: at(),
+      choose: pick,
+    },
+    { name: 'Place', choices: numbers(), at: at(), choose: moveTo },
+    { name: 'Times', choices: TIMES, at: now().times - 1, choose: (times) => setTimes(times + 1) },
+    endingList({
+      bars: bars(),
+      now: now().ending,
+      choose: (ending) => change({ kind: 'ending', place: at(), ending }),
+    }),
+  ]);
+
+  return {
+    get dials() {
+      return knobs.dials;
+    },
+    turnBy: (knob: number, clicks: number) => inTurn(() => knobs.turnBy(knob, clicks)),
+    turnTo: (knob: number, value: number) => inTurn(() => knobs.turnTo(knob, value)),
+    /** Where in the order somebody works now. */
+    get at() {
+      return at();
+    },
+    get times() {
+      return now().times;
+    },
+    /** Which of `NAME_CHOICES` the open part has. */
+    get name() {
+      const name = tape.song.sections[tape.song.open]?.name;
+      return name ? ALL_NAMES.indexOf(name) + 1 : 0;
+    },
+    /** Whether the open part is played more than once, so that one place can be different. */
+    get hasOthers() {
+      return familyOf(tape.song).length > 1;
+    },
+    get isOnlyHere() {
+      return isOnlyHere(tape.song);
+    },
+    /** One place has to stay the usual one. */
+    get canDiffer() {
+      return familyOf(tape.song).filter(({ isHere }) => !isHere).length > 1;
+    },
+    onlyHere: () => inTurn(() => change({ kind: 'here', place: at() })),
+    everywhere: () => inTurn(() => change({ kind: 'everywhere' })),
+    asElsewhere: () => inTurn(() => change({ kind: 'asElsewhere' })),
+    get canCopy() {
+      return (
+        tape.song.sections.filter(({ of }) => of === null).length < MOST_PARTS &&
+        order().length < MOST_PLACES
+      );
+    },
+    get canRepeat() {
+      return order().length < MOST_PLACES;
+    },
+    setName: (choice: number) =>
+      inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
+    pick: (place: number) => inTurn(() => pick(place)),
+    /** After the last one comes the first. */
+    pickNext: () => inTurn(() => pick((at() + 1) % order().length)),
+    moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
+    timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
+    copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
+    again: () => inTurn(() => change({ kind: 'again', section: now().section }, order().length)),
+    remove: () => inTurn(() => change({ kind: 'remove', place: at() }, Math.max(at() - 1, 0))),
+  };
+};

@@ -1,7 +1,7 @@
 # Synth deck
 
 A handheld for playing with sounds and making music. Today it is an app for Windows and Linux. The handheld
-itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/roadmap.md).
+itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/roadmap.md), and what it builds on is in the [references](docs/references.md).
 
 ## Run it
 - `pnpm install`, then `pnpm start`, or `pnpm tauri build --no-bundle` for the app
@@ -18,7 +18,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 ## Where things are
 | Part | What it is |
 |---|---|
-| `crates/deck-core` | The instrument: sounds, beats, layers, songs |
+| `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |

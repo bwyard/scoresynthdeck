@@ -153,7 +153,27 @@ the battery will be less than without it.
 |---|---|
 | Group 1, Group 2 | How loud all sounds in that group are |
 | Fade | From one group to the other |
-| Volume | How loud everything is. It is there instead of knob 5 |
+| Volume | How loud everything is that is heard. It is there instead of knob 5 |
+
+In the app they work on the drawn deck, and as knobs 1 to 3 on the page Groups. Fade is like the one between two
+record players: in the middle both groups are at full, and at an end only one is left.
+
+**Volume** comes after the groups, the fade, the echo and the reverb, and before the limiter. So it is for all of it,
+the click too. At the top it changes nothing. On a computer it is above the pads.
+
+- **It belongs to the deck, not to the song.** A real slider stays where a hand put it. If a song could move the
+  volume, the slider would be wrong, and a song could suddenly be loud. The deck keeps it with the choice of speaker
+- **The sound file does not follow it.** Somebody who plays softly at night still wants a file at full
+- **Undo does not know it**, because it is no change to the song
+- **A knob of a MIDI device can turn it**, once somebody gave it that job in Settings. It starts when it passes the
+  place of now, so nothing gets loud at once
+
+**This sound** is how loud the chosen pad or the piano is, next to the others. That is saved with the song. It is on
+knob 5. A deck with sliders has no knob 5, so there it is on knob 4, on every page where that does nothing else:
+Groups, Beat, Sounds and Build, and Main for a sound that needs only three knobs.
+
+What belongs to a group also has a place: left, both or right. More speakers than two need more outputs than this
+sound card has.
 
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.
 
@@ -185,5 +205,5 @@ heaviest song for an hour, writing down the temperatures.
 - Whether a Pi 4 is fast enough for the sound and the window
 - Recording from a microphone on the real deck. The app can do it, and it needs an audio board with a microphone.
   It starts with a button on the screen, or with a real button that you give that job
-- Recording from a cable, a foot pedal, MIDI out and surround sound
+- Recording from a cable, sockets for foot pedals (a USB one works), MIDI out and surround sound
 - Own USB numbers. The firmware uses test numbers

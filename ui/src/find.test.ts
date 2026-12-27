@@ -234,12 +234,12 @@ describe('the knobs while sounds are shown', () => {
     deck.play.mockClear();
     await turn(0, 1);
     expect(isOpen('Drums')).toHaveAttribute('aria-current', 'true');
-    expect(said()).toEqual(['Group Drums', 'Sound Church organ', 'Volume 50']);
+    expect(said()).toEqual(['Group Drums', 'Sound Church organ', 'This sound 50']);
     expect(deck.play).not.toHaveBeenCalled();
     await turn(1, 1);
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ready', sound: 3 }));
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn' }));
-    expect(said()).toEqual(['Group Drums', 'Sound Big kick', 'Volume 50']);
+    expect(said()).toEqual(['Group Drums', 'Sound Big kick', 'This sound 50']);
   });
 
   it('stop at the ends', async () => {
@@ -327,7 +327,7 @@ it('keeps the group open that somebody looks in while a pad changes', async () =
   };
   deck.tell('parts', parts.with(0, part));
   await waitFor(() => {
-    expect(shown().getByText('Volume').textContent).toContain('60');
+    expect(shown().getByText('This sound').textContent).toContain('60');
   });
   expect(names()).toEqual(['Big kick']);
 });
