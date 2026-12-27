@@ -21,10 +21,12 @@ const fn own(kind: Kind) -> Sound {
 pub(crate) const LEVEL: f32 = 1.5;
 
 /// A song knows them by their place, so a new one goes at the end.
-pub(crate) const BY_US: [Sound; 3] = [
+pub(crate) const BY_US: [Sound; 5] = [
     own(Kind::BigMono),
     own(Kind::WarmPoly),
     own(Kind::PocketChip),
+    own(Kind::LittleMono),
+    own(Kind::RoyalPoly),
 ];
 
 pub(crate) fn dial(kind: Kind, knob: usize) -> Option<Dial> {

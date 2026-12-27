@@ -263,6 +263,8 @@ fn every_sound_keeps_its_number() {
         "Big mono",
         "Warm poly",
         "Pocket chip",
+        "Little mono",
+        "Royal poly",
     ];
     assert_eq!(SOUNDS.map(|sound| sound.name), names);
 }
@@ -378,6 +380,8 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Thick",
         "Sweep",
         "Punch",
+        "Squelch",
+        "Apart",
         "Glide",
     ];
     let mut bad = vec![];

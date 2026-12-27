@@ -22,7 +22,7 @@ pub(crate) struct Sync {
 }
 
 /// Where a wave falls that goes around `times` in one turn. The last fall is when it has to start again.
-fn falls(times: f32) -> impl Iterator<Item = (f32, f32)> {
+pub(crate) fn falls(times: f32) -> impl Iterator<Item = (f32, f32)> {
     let whole = (1_u8..=times as u8).map(move |fall| (f32::from(fall) / times, 1.0));
     whole.chain([(0.0, times.fract())])
 }

@@ -1,6 +1,6 @@
 use crate::slide::{GLIDE, glide_seconds};
 use crate::voice::fade_seconds;
-use crate::{KNOBS, big, pocket, warm};
+use crate::{KNOBS, big, little, pocket, royal, warm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
@@ -36,9 +36,11 @@ pub enum Kind {
     Toy,
     WarmPoly,
     PocketChip,
+    LittleMono,
+    RoyalPoly,
 }
 
-pub const KINDS: [Kind; 7] = [
+pub const KINDS: [Kind; 9] = [
     Kind::Ring,
     Kind::Comb,
     Kind::BigMono,
@@ -46,6 +48,8 @@ pub const KINDS: [Kind; 7] = [
     Kind::Toy,
     Kind::WarmPoly,
     Kind::PocketChip,
+    Kind::LittleMono,
+    Kind::RoyalPoly,
 ];
 
 /// What happens when the next note comes while the key is still down.
@@ -168,6 +172,34 @@ const POCKET_CHIP: Sound = Sound {
     level: 0.25,
 };
 
+const LITTLE_MONO: Sound = Sound {
+    name: "Little mono",
+    about: "A small, quick synth for bouncy basses and cheeky tunes. It plays one note at a time. Squelch makes every note open and close like a mouth.",
+    dials: &[
+        picks("Waves", &little::NAMES),
+        BRIGHTNESS,
+        between("Squelch", "Little", "Lots"),
+        GLIDE,
+    ],
+    knobs: [0.5, 0.35, 0.5, 0.0],
+    touch: Touch::Held,
+    level: 0.75,
+};
+
+const ROYAL_POLY: Sound = Sound {
+    name: "Royal poly",
+    about: "A big, shining synth for chords. Every note has two waves, and Apart takes them away from each other.",
+    dials: &[
+        picks("Waves", &royal::NAMES),
+        BRIGHTNESS,
+        between("Apart", "Together", "Wide"),
+        between("Punch", "Soft", "Hard"),
+    ],
+    knobs: [0.07, 0.5, 0.5, 0.4],
+    touch: Touch::Struck,
+    level: 0.15,
+};
+
 impl Kind {
     pub const fn sound(self) -> &'static Sound {
         match self {
@@ -178,12 +210,14 @@ impl Kind {
             Self::Toy => &TOY,
             Self::WarmPoly => &WARM_POLY,
             Self::PocketChip => &POCKET_CHIP,
+            Self::LittleMono => &LITTLE_MONO,
+            Self::RoyalPoly => &ROYAL_POLY,
         }
     }
 
     /// Whether a new key takes the place of the one before, instead of sounding along with it.
     pub fn is_alone(self) -> bool {
-        self == Self::BigMono
+        matches!(self, Self::BigMono | Self::LittleMono)
     }
 
     /// Seconds until a note is gone after its key is let go.

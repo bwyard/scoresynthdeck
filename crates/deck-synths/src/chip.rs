@@ -115,19 +115,40 @@ mod tests {
         (20.0 * (size.powf(4.0 - steps as f64) / round).log10()) as f32
     }
 
-    /// Up to 3 kHz. Above that the samples take away more than it says on paper.
+    /// Up to where, and by how many decibels it may differ there from paper. The samples are the reason: near the
+    /// end of what they can hold, every filter of this kind takes away too much.
+    const LIMITS: [(f32, f32); 5] = [
+        (3_000.0, 0.5),
+        (4_000.0, 0.9),
+        (6_000.0, 1.9),
+        (8_000.0, 3.3),
+        (10_000.0, 5.4),
+    ];
+    const PITCHES: [f32; 14] = [
+        30.0, 75.0, 150.0, 200.0, 500.0, 1000.0, 1400.0, 2000.0, 3000.0, 3200.0, 4000.0, 6000.0,
+        8000.0, 10_000.0,
+    ];
+    const CUTOFFS: [f32; 9] = [
+        150.0, 435.0, 565.0, 870.0, 1130.0, 1465.0, 3000.0, 6000.0, 16_000.0,
+    ];
+
+    fn limit(hz: f32) -> f32 {
+        let place = LIMITS.iter().find(|(end, _)| hz <= *end);
+        place.map_or(f32::MAX, |(_, most)| *most)
+    }
+
     #[test]
-    fn a_quiet_sound_is_filtered_as_on_paper_after_every_step() {
-        for cutoff in [150.0, 1000.0, 3000.0, 6000.0] {
+    fn a_quiet_sound_is_filtered_as_on_paper_after_every_step_and_above_3_kilohertz_nearly() {
+        for cutoff in CUTOFFS {
             for back in [0.0, 1.0, 2.5, 3.5] {
-                for hz in [30.0, 150.0, 200.0, 500.0, 1000.0, 1400.0, 2000.0, 3000.0] {
+                for hz in PITCHES {
                     for steps in 1..=4 {
                         let paper = on_paper(hz, steps, [cutoff, back]);
                         let off = left(hz, 0.001, steps, [cutoff, back]) - paper;
                         // What is hardly there drowns in the rounding.
                         let is_heard = paper > -70.0;
                         let what = format!("{hz} Hz, {cutoff}, {back}, {steps} steps: {off}");
-                        assert!(!is_heard || off.abs() < 0.5, "{what}");
+                        assert!(!is_heard || off.abs() < limit(hz), "{what}");
                     }
                 }
             }

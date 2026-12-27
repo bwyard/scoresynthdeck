@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 1bfbf0c0f3fc02ecb2bf8123caf252016065a95f8a3b7231482b571ec91fd653 # shrinks to moves = [Move { note: Some((WarmPoly, Note { hz: 8.0, velocity: 0.0, glide: 0.0, seed: 0 })), lets_go: false, knobs: [0.0, 0.0, 0.0, 0.0], samples: 1 }], rate = 44100.0
+cc 3ce4ecd8f62d9bb997bb3bea9e98e7a91ee7704fa668494f9ba3642bbbac0596 # shrinks to moves = [Move { note: Some((RoyalPoly, Note { hz: 8.0, velocity: 0.0, glide: 0.0, seed: 0 })), lets_go: false, knobs: [0.0, 0.0, 0.0, 0.0], samples: 1 }], rate = 192000.0

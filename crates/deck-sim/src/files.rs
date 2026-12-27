@@ -25,6 +25,9 @@ const LOUDEST: f32 = 8_388_607.0;
 const FORMAT: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
+///
+/// Loops with a length of their own and our own synths share this number, so they have to be released together:
+/// a version with only one of them would open a song with the other, and call it damaged.
 const LEVELS: u32 = 4;
 /// A song without anything that came after the groups of sounds.
 const GROUPS: u32 = 3;

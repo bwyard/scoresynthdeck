@@ -5,6 +5,7 @@ use crate::chorus::{ChorusState, chorus_step, chorus_tuning};
 use crate::past::Past;
 use crate::source::{Place, Source, above, choice, evenly};
 use crate::voice::Envelope;
+use crate::waves::centred_pulse;
 use prime_osc::{AdsrParams, lfo_sine, pulse_step, saw_step};
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -150,16 +151,9 @@ impl Source<14> for Warm {
             share,
         ] = settings;
         let (first, phase) = saw_step(self.phase, hz, rate);
-        let second = if pulse == 0.0 {
-            0.0
-        } else {
-            // Its middle stays in place while it gets wider, or the pitch would go up and down with it. And
-            // what is up for longer than it is down is above zero.
-            let phase = (self.phase + width / 2.0).fract();
-            pulse_step(phase, hz, rate, width).0 - (2.0 * width - 1.0)
-        };
+        let second = centred_pulse([pulse, width], self.phase, hz, rate);
         let (octave_below, below) = pulse_step(self.below, hz / 2.0, rate, 0.5);
-        let waves = saw * first + pulse * second + deep * octave_below;
+        let waves = saw * first + second + deep * octave_below;
         let ([.., sound], filter) = chip_step(self.filter, waves, [step, back, ahead]);
         let (output, chorus) = chorus_step(
             self.chorus,

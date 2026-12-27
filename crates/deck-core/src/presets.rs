@@ -23,6 +23,8 @@ pub struct Group {
 const BIG_MONO: u8 = 49;
 const WARM_POLY: u8 = 50;
 const POCKET_CHIP: u8 = 51;
+const LITTLE_MONO: u8 = 52;
+const ROYAL_POLY: u8 = 53;
 
 type Setting = (u8, [f32; KNOBS]);
 
@@ -56,6 +58,16 @@ const fn warm(wave: u8, [brightness, swirl, fades]: [f32; 3]) -> Setting {
 /// One of the waves of Pocket chip, with its other knobs.
 const fn chip(wave: u8, [thick, sweep, length]: [f32; 3]) -> Setting {
     (POCKET_CHIP, [middle(wave, 9), thick, sweep, length])
+}
+
+/// One of the waves of Little mono, with its other knobs.
+const fn little(waves: u8, [brightness, squelch, glide]: [f32; 3]) -> Setting {
+    (LITTLE_MONO, [middle(waves, 7), brightness, squelch, glide])
+}
+
+/// One of the waves of Royal poly, with its other knobs.
+const fn royal(waves: u8, [brightness, apart, punch]: [f32; 3]) -> Setting {
+    (ROYAL_POLY, [middle(waves, 7), brightness, apart, punch])
 }
 
 /// The same sound, which takes a while to begin.
@@ -132,6 +144,8 @@ pub const GROUPS: [Group; 10] = [
             as_it_comes(30),
             preset("Soft keys", warm(1, [0.3, 0.35, 0.35])),
             preset("Glowing keys", warm(0, [0.5, 0.6, 0.4])),
+            preset("Shining keys", royal(0, [0.35, 0.4, 0.65])),
+            preset("Hollow keys", royal(1, [0.3, 0.35, 0.6])),
         ],
     ),
     group(
@@ -167,6 +181,8 @@ pub const GROUPS: [Group; 10] = [
             preset("Koto", fm(1, 13)),
             preset("Sitar", fm(1, 12)),
             preset("Pocket pluck", chip(1, [0.0, 0.5, 0.72])),
+            preset("Bubble pluck", little(1, [0.2, 0.75, 0.0])),
+            preset("Diamond pluck", royal(2, [0.25, 0.45, 1.0])),
             preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
         ],
     ),
@@ -192,6 +208,10 @@ pub const GROUPS: [Group; 10] = [
             preset("Punchy bass", big(4, [0.2, 0.9, 0.0])),
             preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
             preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
+            preset("Bouncy bass", little(3, [0.2, 0.45, 0.0])),
+            preset("Rubber bass", little(1, [0.12, 0.65, 0.15])),
+            preset("Dance bass", little(4, [0.3, 0.35, 0.0])),
+            preset("Chewy bass", little(0, [0.2, 0.9, 0.2])),
             preset("Pocket bass", chip(3, [0.0, 0.5, 1.0])),
             preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
             preset("Warm bass", warm(4, [0.25, 0.0, 0.2])),
@@ -214,6 +234,8 @@ pub const GROUPS: [Group; 10] = [
             ),
             rising(0.3, preset("Silk strings", warm(2, [0.6, 0.8, 0.6]))),
             rising(0.15, preset("Soft brass", warm(0, [0.38, 0.25, 0.35]))),
+            rising(0.1, preset("Royal brass", royal(0, [0.32, 0.45, 0.5]))),
+            rising(0.3, preset("Shimmering strings", royal(6, [0.6, 0.7, 0.0]))),
             preset("Brass", fm(2, 29)),
             preset("Bright brass", fm(2, 30)),
             preset("Trumpet", fm(2, 31)),
@@ -271,6 +293,12 @@ pub const GROUPS: [Group; 10] = [
             preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
             preset("Hollow lead", warm(1, [0.6, 0.3, 0.3])),
             preset("Swirling lead", warm(3, [0.5, 1.0, 0.4])),
+            as_it_comes(LITTLE_MONO),
+            preset("Cheeky lead", little(2, [0.45, 0.3, 0.2])),
+            preset("Tiny solo", little(1, [0.6, 0.15, 0.25])),
+            preset("Breathy lead", little(6, [0.4, 0.5, 0.2])),
+            preset("Tearing lead", royal(5, [0.6, 0.3, 0.6])),
+            preset("Fanfare", royal(3, [0.5, 0.4, 0.5])),
             as_it_comes(POCKET_CHIP),
             preset("Thin beep", chip(0, [0.0, 0.5, 1.0])),
             preset("Wide beep", chip(1, [0.6, 0.5, 1.0])),
@@ -284,6 +312,10 @@ pub const GROUPS: [Group; 10] = [
             rising(0.45, preset("Velvet pad", warm(4, [0.28, 0.5, 0.8]))),
             rising(0.4, preset("Wide pad", warm(3, [0.5, 1.0, 0.75]))),
             rising(0.55, preset("Morning pad", warm(2, [0.42, 0.6, 0.9]))),
+            as_it_comes(ROYAL_POLY),
+            rising(0.5, preset("Sunrise pad", royal(4, [0.4, 0.7, 0.0]))),
+            rising(0.45, preset("Glass pad", royal(6, [0.45, 0.8, 0.0]))),
+            rising(0.5, preset("Palace pad", royal(2, [0.35, 0.6, 0.1]))),
             preset("Warm pad", own(4, [0.1, 0.5, 0.3, 0.9])),
             preset("Swarm pad", own(6, [0.2, 0.3, 0.9, 0.9])),
             from_beepbox(
