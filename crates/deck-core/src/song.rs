@@ -9,6 +9,7 @@ use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::span::SpanChange;
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
+use crate::when::When;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 
@@ -80,6 +81,9 @@ pub struct Layer {
     /// After how many bars it begins again. Nothing when it goes round with its part.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bars: Option<u8>,
+    /// In which bars it is heard while it is on.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub when: When,
 }
 
 impl Default for Layer {
@@ -93,6 +97,7 @@ impl Default for Layer {
             lines: Vec::new(),
             output: Output::default(),
             bars: None,
+            when: When::default(),
         }
     }
 }
@@ -102,12 +107,14 @@ impl Layer {
         Level {
             muted: self.muted,
             volume: self.volume,
+            when: self.when,
         }
     }
 
-    pub(crate) fn set_level(&mut self, Level { muted, volume }: Level) {
-        self.muted = muted;
-        self.volume = volume;
+    pub(crate) fn set_level(&mut self, level: Level) {
+        self.muted = level.muted;
+        self.volume = level.volume;
+        self.when = level.when;
     }
 
     pub(crate) fn route(&self) -> Route {
@@ -153,7 +160,8 @@ impl Layer {
     /// Whether it is only for the theremin, so that another line can go in it.
     fn is_drawing(&self) -> bool {
         let has_only_lines = !self.lines.is_empty() && self.notes.is_empty() && self.take.is_none();
-        !self.muted && self.bars.is_none() && has_only_lines
+        let is_usual = self.bars.is_none() && self.when == When::Always;
+        !self.muted && is_usual && has_only_lines
     }
 
     fn without(self, part: &RangeInclusive<i64>) -> Self {
@@ -237,6 +245,11 @@ pub enum Change {
         layer: Option<usize>,
         muted: bool,
     },
+    /// Turns a layer of the open part on, or its beat when there is no layer, but only in some bars.
+    When {
+        layer: Option<usize>,
+        when: When,
+    },
     /// Makes a layer of the open part softer or louder, or its beat when there is no layer. From 0 to 2.
     Loudness {
         layer: Option<usize>,
@@ -307,6 +320,7 @@ impl Change {
         match self {
             Self::Note { how } => how.is_turn(song),
             Self::Loudness { .. }
+            | Self::When { .. }
             | Self::Round { .. }
             | Self::Arrange {
                 how: Arrange::Ending { .. },
@@ -323,7 +337,8 @@ impl Change {
         match (self, last) {
             (Self::Note { how }, Self::Note { how: before }) => how.goes_on_from(before),
             (Self::Notes { how }, Self::Notes { how: before }) => how.goes_on_from(before),
-            (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. }) => layer == before,
+            (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. })
+            | (Self::When { layer, .. }, Self::When { layer: before, .. }) => layer == before,
             (Self::Round { layer, .. }, Self::Round { layer: before, .. }) => layer == before,
             (
                 Self::Arrange {
@@ -449,6 +464,13 @@ impl Song {
             }
             Change::Mute { layer, muted } => {
                 self.with_level(layer, |level| Level { muted, ..level });
+            }
+            Change::When { layer, when } => {
+                self.with_level(layer, |level| Level {
+                    muted: false,
+                    when,
+                    ..level
+                });
             }
             Change::Loudness { layer, volume } if volume.is_finite() => {
                 let volume = volume.clamp(0.0, LOUDEST);

@@ -302,15 +302,17 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   }
 };
 
-type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' | 'round' }>;
+type LevelChange = Extract<Change, { kind: 'mute' | 'when' | 'loudness' | 'round' }>;
 /** How loud and how long a layer is, or how loud the beat is. */
-const levelled = (song: Song, { kind: _kind, layer, ...level }: LevelChange): Song =>
-  layer === null
+const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => {
+  const level = kind === 'when' ? { ...change, muted: false } : change;
+  return layer === null
     ? { ...song, beat: { ...song.beat, ...level } }
     : {
         ...song,
         layers: song.layers.map((one, at) => (at === layer ? { ...one, ...level } : one)),
       };
+};
 
 type Setting = Exclude<Change, { kind: 'notes' | 'note' | 'arrange' | 'levelEverywhere' }>;
 /** The sliders are not in undo. */
@@ -321,6 +323,7 @@ const withSetting = (song: Song, change: Setting): Song => {
       return { ...song, mix: { ...song.mix, levels } };
     }
     case 'mute':
+    case 'when':
     case 'loudness':
     case 'round':
       return { ...levelled(song, change), canUndo: true };

@@ -2,6 +2,7 @@
 
 use crate::shape::glide;
 use crate::synth::{BLOCK, KEYS};
+use crate::when::When;
 use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
 
@@ -84,6 +85,8 @@ pub struct Level {
     pub muted: bool,
     /// From 0 to 2. At 1 it is as loud as it was made.
     pub volume: f32,
+    /// In which bars it is heard while it is on.
+    pub when: When,
 }
 
 impl Default for Level {
@@ -91,6 +94,7 @@ impl Default for Level {
         Self {
             muted: false,
             volume: as_made(),
+            when: When::default(),
         }
     }
 }

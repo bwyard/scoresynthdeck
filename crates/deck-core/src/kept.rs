@@ -2,6 +2,7 @@
 
 use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
 use crate::song::{BAR, Layer, Note, STEP, Song};
+use crate::when::When;
 use std::mem::take;
 
 const BEAT: &str = "Beat";
@@ -25,6 +26,7 @@ impl Song {
             layers: vec![Layer {
                 id: 0,
                 muted: false,
+                when: When::Always,
                 bars: None,
                 output: Self::default().mix.keys,
                 ..layer

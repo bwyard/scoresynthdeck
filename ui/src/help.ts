@@ -284,6 +284,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Make a fill before the next part',
+    steps: [
+      'A fill is something else in the last bar, such as a run on the drums. It says that a new part comes.',
+      'Record the fill as a layer in the last bar of the part. Then press Layers on [Build], pick it, and turn Heard to Last bar only.',
+      'Turn Heard to Not last bar for what has to make room, such as the beat. It is silent in the last bar then.',
+      'When a part plays more than once, its last bar is that of the last time. So the fill comes only before the next part.',
+      'Is the fill one bar long? Give it a Length of 1 bar. Then you can play it in any bar.',
+      'With This part, every round ends with the fill.',
+    ],
+  },
+  {
     title: 'Use a loop again in another song',
     steps: [
       'Press Layers on [Build] and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
@@ -535,6 +546,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
       'It is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
+      'For a fill, turn knob 4 to Last bar only. Not last bar makes room for it, also for the beat.',
     ],
   },
   {

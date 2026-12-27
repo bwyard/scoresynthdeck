@@ -3,7 +3,7 @@
 use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
-    Place, Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
+    Place, Preset, SOUNDS, STEPS, SectionName, Shape, Song, When, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -150,6 +150,8 @@ struct ShownLayer {
     output: Output,
     /// After how many bars it begins again, if it does not go round with its part.
     bars: Option<u8>,
+    /// In which bars it is heard while it is on.
+    when: When,
     /// Whether it is different only here. That can only be in a part that follows another one.
     different: bool,
 }
@@ -208,6 +210,7 @@ impl From<&Layer> for ShownLayer {
             lines: layer.lines.clone(),
             output: layer.output,
             bars: layer.bars,
+            when: layer.when,
             different: false,
         }
     }
