@@ -21,6 +21,7 @@ screen. It listens to what is played:
 
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
+- whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 
 It saves and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It

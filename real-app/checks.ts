@@ -92,6 +92,13 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
+  const inMix = await lookBehind('Groups', async () =>
+    (await app.text('.device .knobs')).startsWith('Fade'),
+  );
+  const inSpeakers = await lookBehind('Speakers', async () =>
+    (await app.text('.device')).includes('Where it comes from'),
+  );
+  await app.pressOnScreen('Main');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
@@ -131,6 +138,8 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inFind,
     ...inShape,
     ...inMove,
+    ...inMix,
+    ...inSpeakers,
     ...inTheremin,
     ...inDraw,
     ...inEasier,
