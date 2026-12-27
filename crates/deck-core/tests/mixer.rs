@@ -172,7 +172,10 @@ fn what_was_turned_and_turned_back_is_the_same_to_the_last_bit() {
     assert!(!turned.has_first_mixer());
     let again = changed(&turned, &back);
     assert_eq!(again, song);
-    assert!(render_sides(&Arc::new(again), RATE, 1) == render_sides(&Arc::new(song), RATE, 1));
+    assert_eq!(
+        render_sides(&Arc::new(again), RATE, 1),
+        render_sides(&Arc::new(song), RATE, 1)
+    );
 }
 
 #[test]
@@ -611,7 +614,7 @@ fn the_layer_files_together_are_the_song_and_say_what_they_leave_out() {
         &song,
         &[mixer(MixerDial::Room, 1.0), Change::MakeRoom { on: true }],
     );
-    assert!(sum(&more) == together);
+    assert_eq!(sum(&more), together);
 }
 
 #[test]

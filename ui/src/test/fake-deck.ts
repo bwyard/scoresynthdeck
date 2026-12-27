@@ -401,16 +401,23 @@ const withSetting = (song: Song, change: Setting): Song => {
       return { ...song, tempo: within(change.tempo, 40, 240) };
   }
 };
+/** The pads of a new deck that have a kick. */
+const KICKS = [1, 2];
+/** The kick that somebody chose, or else the first that plays in the beat. */
+const withKick = (song: Song): Song => {
+  const played = KICKS.find((pad) => song.steps[pad]?.some((note) => note !== null));
+  return { ...song, kick: song.mixer.kick ?? played ?? 1 };
+};
 /** An older song with the settings of now. */
-const withSettingsOf = (song: Song, { tempo, effects, easy, mix, mixer, kick }: Song): Song => ({
-  ...song,
-  tempo,
-  effects,
-  easy,
-  mix: { ...song.mix, levels: mix.levels },
-  mixer: { ...mixer, off: song.mixer.off },
-  kick,
-});
+const withSettingsOf = (song: Song, { tempo, effects, easy, mix, mixer }: Song): Song =>
+  withKick({
+    ...song,
+    tempo,
+    effects,
+    easy,
+    mix: { ...song.mix, levels: mix.levels },
+    mixer: { ...mixer, off: song.mixer.off },
+  });
 /** What stays as it is leaves nothing to undo. */
 const isSame = (song: Song, next: Song) => JSON.stringify(song) === JSON.stringify(next);
 const isForUndo = (song: Song, next: Song, change: Change) =>
@@ -564,12 +571,13 @@ export const createFakeDeck = (
   const change = (next: Song) => {
     if (isSame(song, next)) return Promise.resolve(song);
     before = [...before, song];
-    song = { ...next, canUndo: true };
+    song = { ...withKick(next), canUndo: true };
     return Promise.resolve(song);
   };
   const {
     calls: sampler,
     parts: partsNow,
+    setPart,
     setKept,
   } = createFakeSampler({
     parts: start.parts ?? PARTS,
@@ -662,6 +670,14 @@ export const createFakeDeck = (
       const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
       tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
       if (event.kind === 'noteOn' && isKey) tell('key', event.note);
+      if (event.kind === 'strip') {
+        const { dial, value } = event;
+        setPart(event.part, (part) => ({
+          ...part,
+          strip: { ...NO_STRIP, ...part.strip, [dial]: within(value, 0, 1) },
+        }));
+        tell('parts', [...partsNow()]);
+      }
     }),
     keysPlay: vi.fn((part: number) => {
       keysPart = part;
@@ -671,7 +687,7 @@ export const createFakeDeck = (
       unless(takesAway(how) ? whyLocked() : undefined, () => {
         const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
         if (isForUndo(song, next, how)) return change(next);
-        song = next;
+        song = withKick(next);
         return song;
       }),
     ),
