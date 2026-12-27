@@ -53,6 +53,8 @@ pub fn plain(kind: Kind) -> [f32; KNOBS] {
         Kind::SyncLead => with(kind, &[(1, 0.0)]),
         Kind::LittleMono => with(kind, &[(0, pick(0, 7)), (2, 0.0)]),
         Kind::RoyalPoly => with(kind, &[(2, 0.0), (3, 0.0)]),
+        // The FM flute: one wave that is heard, and one that bends it less and less.
+        Kind::BeepBoxFm => [pick(2, 91), 0.5, 0.5, 0.5],
         Kind::Toy | Kind::PocketChip => kind.sound().knobs,
     }
 }
@@ -164,6 +166,15 @@ pub fn heard_level(sound: &[f32], rate: f32) -> f64 {
     let filtered = through(through(sound.iter().map(|x| f64::from(*x)), shelf), low);
     let (sum, count) = filtered.fold((0.0, 0.0), |(sum, count), x| (sum + x * x, count + 1.0));
     -0.691 + 10.0 * (sum / count).max(1e-20_f64).log10()
+}
+
+/// The same for the loudest 0.4 seconds.
+pub fn loudest_part(sound: &[f32], rate: f32) -> f64 {
+    let [long, step] = [0.4, 0.05].map(|seconds| samples(seconds, rate));
+    (0..=sound.len() - long)
+        .step_by(step)
+        .map(|at| heard_level(&sound[at..at + long], rate))
+        .fold(f64::MIN, f64::max)
 }
 
 fn through(

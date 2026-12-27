@@ -73,7 +73,12 @@ pub(crate) struct Ramp<const N: usize> {
 impl<const N: usize> Ramp<N> {
     pub fn at(&self, sample: usize) -> [f32; N] {
         let share = (sample + 1) as f32 / BLOCK as f32;
-        pairs(self.from, self.to, |from, to| mix(from, to, share))
+        // In a loop and not with `pairs`, because there are many of them and it is several times as fast.
+        let mut now = self.from;
+        for (now, to) in now.iter_mut().zip(self.to) {
+            *now = mix(*now, to, share);
+        }
+        now
     }
 }
 

@@ -1,8 +1,9 @@
 # What was taken from BeepBox
 
 [BeepBox](https://github.com/johnnesky/beepbox) (MIT) comes with 176 ready-made sounds. They were read from
-`editor/EditorConfig.ts` at commit `355e510099d230d066d95074c16d748d59fe054c`. No code of BeepBox is used here,
-only its settings.
+`editor/EditorConfig.ts` at commit `355e510099d230d066d95074c16d748d59fe054c`. Of most
+kinds only settings were used. The 91 FM sounds are played by **BeepBox FM**, a synth that was adapted from the code
+of BeepBox.
 
 | Kind | Sounds | What makes it |
 |---|---|---|
@@ -46,8 +47,35 @@ Not near, from 3.2 dB up:
 Not measured: the two noise sounds and the drumset.
 
 ## The FM sounds
-They wait for an FM synth with four operators, as data in `crates/deck-core/src/beepbox.rs`. Nothing plays them
-yet and the app does not show them.
+**BeepBox FM** plays them. The settings are in `crates/deck-synths/src/beepbox/data.rs`, and the synth is in `mod.rs`
+beside it. All 91 are ready-made sounds in the groups. Some have another name here, because theirs was taken, or did not
+say what is heard: `names.rs` has the names in the order of BeepBox.
+
+With the last three sliders in the middle, a sound is as in BeepBox:
+- **Brightness**: how far the waves bend each other and themselves, and how far low-pass filters are open. Above the
+  middle A it bends them less far, because that would only add wrong tones
+- **Settles**: everything that moves in a note goes up to 5.7 times as fast or as slowly. Tremolo keeps its beat
+- **Fades out**: from 0.02 seconds, over its own time, to 3 seconds
+
+### What is different here
+BeepBox itself was run for all 91, on two keys, and what it made was taken away from what this synth makes. Of
+the 72 without a chorus, 71 cancel out to -16 dB or less, most to between -40 and -60 dB. The pitch of the synth kick
+falls smoothly here and in steps there, so its wave is in another place.
+
+| What | Sounds | Here |
+|---|---|---|
+| Reverb | 71 | Left out. The deck has its own |
+| Chorus | 19 | Two copies on one side and the other, not three. It is the chorus of Warm poly, as wide |
+| Chords that are strummed, played as an arpeggio, or have an interval of their own | 29 | Every key plays one note |
+| Notes that slide into the next one | 2 | Tiny robot and Squeaky mouse begin again |
+| Filter that follows how hard a key is hit | 1 | Orchestra hit gets louder, not brighter |
+| Tremolo in time with the song | 9 | Always as at 150 beats in a minute, the speed BeepBox begins with |
+| Volume that evens out the sounds and high notes | All | Measured for each sound and octave (`levels.rs`) |
+| Waves above 0.4 of the sample rate | High notes | Fade out. There they come back as wrong tones |
+| Attack of nothing | 42 | 2 milliseconds |
+
+Some sounds have a wave that is 1.5 Hz too high or 1.3 Hz too low on purpose, so that it beats against the others. On low
+notes that is a lot: 39 cents at the second C. They are as out of tune as in BeepBox.
 
 ### What the numbers do
 | Number | What it does |
@@ -63,7 +91,7 @@ yet and the app does not show them.
 | `fade_in` | Seconds, in a straight line |
 | `fade_out` | Ticks after the note, 48 in a beat. Below 0 it fades in the last ticks of the note itself |
 
-Left out: reverb, chorus, how chords are played, and the volume that BeepBox adds to even out its sounds.
+`chorus` is how loud its copies are, from 0 to 1.
 
 ### In Score's six-operator FM
 Checked against `fm6` in Score Studio at `3984fee`. Strengths go over as they are, with `modIndex` 9.42. An
@@ -114,5 +142,5 @@ FM organ (its vibrato aside), contrabass and synth kick. The others need one or 
 | A layout where two that are heard are both bent by the same two | 7 |
 | A loop from one operator to another, in a pair or a chain | 6 |
 
-A synth with four operators, free loops (every operator can bend every other, one sample later) and a list of
-envelopes with a target would play all of them.
+BeepBox FM has what is missing: free loops, where every operator can bend every other one sample later, and a list of
+envelopes with a target.

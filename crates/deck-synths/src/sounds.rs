@@ -1,6 +1,6 @@
 use crate::slide::{GLIDE, glide_seconds};
 use crate::voice::fade_seconds;
-use crate::{KNOBS, big, little, pocket, royal, warm};
+use crate::{KNOBS, beepbox, big, little, pocket, royal, warm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
@@ -38,9 +38,10 @@ pub enum Kind {
     PocketChip,
     LittleMono,
     RoyalPoly,
+    BeepBoxFm,
 }
 
-pub const KINDS: [Kind; 9] = [
+pub const KINDS: [Kind; 10] = [
     Kind::Ring,
     Kind::Comb,
     Kind::BigMono,
@@ -50,6 +51,7 @@ pub const KINDS: [Kind; 9] = [
     Kind::PocketChip,
     Kind::LittleMono,
     Kind::RoyalPoly,
+    Kind::BeepBoxFm,
 ];
 
 /// What happens when the next note comes while the key is still down.
@@ -200,6 +202,21 @@ const ROYAL_POLY: Sound = Sound {
     level: 0.15,
 };
 
+const BEEPBOX_FM: Sound = Sound {
+    name: "BeepBox FM",
+    about: "91 sounds from BeepBox, a program to make songs with in a browser. Four waves bend each other. With the other three knobs in the middle a sound is as it is there.",
+    dials: &[
+        picks("Sound", &beepbox::NAMES),
+        BRIGHTNESS,
+        between("Settles", "Quickly", "Slowly"),
+        between("Fades out", "Quickly", "Slowly"),
+    ],
+    // The electric piano.
+    knobs: [0.0485, 0.5, 0.5, 0.5],
+    touch: Touch::Struck,
+    level: 0.485,
+};
+
 impl Kind {
     pub const fn sound(self) -> &'static Sound {
         match self {
@@ -212,6 +229,7 @@ impl Kind {
             Self::PocketChip => &POCKET_CHIP,
             Self::LittleMono => &LITTLE_MONO,
             Self::RoyalPoly => &ROYAL_POLY,
+            Self::BeepBoxFm => &BEEPBOX_FM,
         }
     }
 

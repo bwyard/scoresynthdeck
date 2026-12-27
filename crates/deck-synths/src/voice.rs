@@ -1,3 +1,4 @@
+use crate::beepbox::{self, BeepBox, SETTINGS};
 use crate::big::{self, Big};
 use crate::comb::Comb;
 use crate::little::{self, Little};
@@ -72,6 +73,10 @@ impl Note {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a box would ask for memory in the middle of the sound"
+)]
 enum Maker {
     Ring(Moving<Ring, 4>),
     Comb(Moving<Comb, 6>),
@@ -82,6 +87,7 @@ enum Maker {
     Pocket(Moving<Pocket, 8>),
     Little(Moving<Little, 11>),
     Royal(Moving<Royal, 13>),
+    BeepBox(Moving<BeepBox, SETTINGS>),
 }
 
 /// The same for every kind of voice.
@@ -97,6 +103,7 @@ macro_rules! each {
             Maker::Pocket($moving) => Maker::Pocket($after),
             Maker::Little($moving) => Maker::Little($after),
             Maker::Royal($moving) => Maker::Royal($after),
+            Maker::BeepBox($moving) => Maker::BeepBox($after),
         }
     };
 }
@@ -113,6 +120,7 @@ impl Maker {
             Kind::PocketChip => Self::Pocket(Moving::new(seed)),
             Kind::LittleMono => Self::Little(Moving::new(seed)),
             Kind::RoyalPoly => Self::Royal(Moving::new(seed)),
+            Kind::BeepBoxFm => Self::BeepBox(Moving::new(seed)),
         }
     }
 
@@ -403,6 +411,7 @@ fn envelope(kind: Kind, place: Place) -> Envelope {
         Kind::PocketChip => pocket::ENVELOPE,
         Kind::LittleMono => little::ENVELOPE,
         Kind::RoyalPoly => royal::envelope(place),
+        Kind::BeepBoxFm => beepbox::envelope(place),
         Kind::Comb | Kind::SyncLead | Kind::Toy => USUAL,
     }
 }

@@ -244,3 +244,21 @@ fn our_sounds_are_the_same_every_time() {
         assert!(played() == played(), "{}", SOUNDS[usize::from(sound)].name);
     }
 }
+
+/// A wrong number would play another of the 91 under this name.
+#[test]
+fn every_sound_of_beepbox_is_ready_made_once_under_its_own_name() {
+    let sound = &SOUNDS[usize::from(number("BeepBox FM"))];
+    let names = sound.dials().next().unwrap().choices();
+    let mut ready: Vec<_> = presets()
+        .filter(|(_, preset)| preset.sound == number("BeepBox FM"))
+        .map(|(_, preset)| {
+            let place = names.iter().rposition(|name| name.from <= preset.knobs[0]);
+            assert_eq!(preset.knobs[1..], [0.5; KNOBS - 1]);
+            (place.unwrap(), preset.name.to_owned())
+        })
+        .collect();
+    ready.sort_unstable();
+    let wanted = names.iter().map(|name| name.name.clone()).enumerate();
+    assert!(wanted.eq(ready), "{names:?}");
+}

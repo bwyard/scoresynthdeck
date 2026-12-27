@@ -1161,7 +1161,9 @@ mod tests {
             }
         };
         assert!(has_format(&in_every_part(new - 1), "\"format\":1")?);
-        assert!(has_format(&in_every_part(new), "\"format\":4")?);
+        for sound in [new, number_of("BeepBox FM")?] {
+            assert!(has_format(&in_every_part(sound), "\"format\":4")?);
+        }
         let mut played = sung();
         let [first, ..] = first_parts();
         let layer = played.layers.first_mut().ok_or("no layer")?;

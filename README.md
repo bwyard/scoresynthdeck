@@ -19,7 +19,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | Part | What it is |
 |---|---|
 | `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
-| `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, and four that the instrument does not play yet |
+| `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, BeepBox FM, and four that the instrument does not play yet |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |
@@ -44,6 +44,7 @@ The linter stops the deck from using anything that is only for the computer.
 Instruments, from [Score](https://github.com/bwyard/score-studio) (Apache-2.0), and from our own
 `crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
-(MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). The app
+(MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). BeepBox FM
+has 91 of its sounds, and how they are made was adapted from its code. The app
 lists the licences under "Licences". After changing a package, run
 `pnpm licences` (needs Bun and `cargo-about`).

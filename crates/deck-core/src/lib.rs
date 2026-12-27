@@ -5,7 +5,6 @@
 
 mod alike;
 mod alone;
-pub mod beepbox;
 mod chop;
 mod deck;
 mod dials;
