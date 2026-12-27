@@ -178,7 +178,7 @@ const LITTLE_MONO: Sound = Sound {
     dials: &[
         picks("Waves", &little::NAMES),
         BRIGHTNESS,
-        between("Squelch", "Smooth", "Squelchy"),
+        between("Squelch", "Little", "Lots"),
         GLIDE,
     ],
     knobs: [0.5, 0.35, 0.5, 0.0],
