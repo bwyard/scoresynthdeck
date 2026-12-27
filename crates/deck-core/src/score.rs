@@ -4,9 +4,10 @@
 //! reach is set up once, before anything plays, and a note only picks one.
 
 use crate::dials::Dial;
+use crate::family::Engine;
 use crate::fm::STRETCH;
 use crate::shape::{glide, left};
-use crate::sounds::{Engine, SOUNDS};
+use crate::sounds::SOUNDS;
 use crate::synth::{BLOCK, KNOBS};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
 use std::sync::LazyLock;
