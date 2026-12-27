@@ -155,6 +155,7 @@ fn format_of(song: &Song) -> u32 {
         || song.has_rounds()
         || song.has_endings()
         || song.has_swing()
+        || song.has_hits_between()
     {
         LEVELS
     } else if !song.has_first_mix() {
@@ -1164,6 +1165,41 @@ mod tests {
         let old = std::fs::read_to_string(place.path().join("song-2.json"))?;
         assert!(!old.contains("swing"));
         assert!(!open(place.path(), "song-2")?.has_swing());
+        Ok(())
+    }
+
+    #[test]
+    fn a_triplet_in_the_beat_is_saved_and_only_then_an_older_app_can_not_open_it() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let file = place.path().join("song-1.json");
+        save(place.path(), "song-1", &beat())?;
+        let old = std::fs::read_to_string(&file)?;
+        assert!(old.contains("\"format\":1") && !old.contains("between"));
+        let song = beat().changed(Change::Hit {
+            part: 1,
+            at: 160,
+            note: Some(35),
+        });
+        save(place.path(), "song-1", &song)?;
+        assert_eq!(open(place.path(), "song-1")?, song);
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"format\":4"));
+        // In a part that is not open too.
+        let copied = song.changed(Change::Arrange { how: Arrange::Copy });
+        save(
+            place.path(),
+            "song-2",
+            &copied.clone().changed(Change::Hit {
+                part: 1,
+                at: 160,
+                note: None,
+            }),
+        )?;
+        let text = std::fs::read_to_string(place.path().join("song-2.json"))?;
+        assert!(text.contains("\"format\":4"));
+        let wrong = std::fs::read_to_string(&file)?.replace("\"at\":160", "\"at\":161");
+        std::fs::write(&file, wrong)?;
+        assert!(open(place.path(), "song-1").is_err());
         Ok(())
     }
 

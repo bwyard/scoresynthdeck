@@ -13,7 +13,9 @@ mod effects;
 mod ending;
 mod family;
 mod fm;
+mod grid;
 mod hands;
+mod hits;
 mod kept;
 mod leaving;
 mod limiter;
@@ -26,6 +28,8 @@ mod own;
 mod plaits;
 mod player;
 mod presets;
+mod pull;
+mod repeats;
 mod ringing;
 mod sample;
 mod sampler;
@@ -54,6 +58,8 @@ pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
 pub use ending::{Ending, EndingKind};
+pub use grid::{Grid, NoteLength};
+pub use hits::Hit;
 pub use line::{Line, Point};
 pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use movement::{Movement, MovementDial};
@@ -62,6 +68,7 @@ pub use player::{Led, render, render_sides};
 pub use presets::{
     Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
 };
+pub use pull::{Ahead, HowFar, Pull, with_once};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };

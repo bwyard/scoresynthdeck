@@ -10,10 +10,11 @@ use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
+use crate::recorder::Recorder;
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds, switches};
 use crate::shows::List;
-use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Span, Track};
 use std::collections::BTreeSet;
 use tauri::{AppHandle, Builder, Runtime, State};
 
@@ -52,6 +53,9 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         play_only,
         stop,
         click,
+        repeat,
+        pull_recorded,
+        play_once,
         volume,
         record,
         pause,
@@ -225,6 +229,24 @@ pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
 }
 
+/// The same, but it never repeats, however long it is held.
+#[tauri::command]
+pub fn play_once(app: State<App>, event: Event) {
+    app.wires.order(Order::PlayOnce(event));
+}
+
+/// Lets every key and pad that is held play again by itself, this often, or not any more.
+#[tauri::command]
+pub fn repeat(app: State<App>, grid: Option<Grid>) {
+    app.wires.order(Order::Repeat(grid));
+}
+
+/// Pulls every note that is recorded from now on into time, or none.
+#[tauri::command]
+pub fn pull_recorded(app: State<App>, pull: Option<Pull>) {
+    app.step(Order::Song, |recorder| recorder.pulling(pull));
+}
+
 /// Says which part the piano keys play from now on.
 #[tauri::command]
 pub fn keys_play(app: State<App>, part: u8) {
@@ -274,19 +296,13 @@ pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
 
 #[tauri::command]
 pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
-    if on {
-        app.check_lock()?;
-        // A part or a song that waits would take the recording into another one.
-        app.stay_here()?;
+    if !on {
+        return Ok(app.finish());
     }
-    let now = app.wires.position();
-    Ok(app.step(Order::Song, |recorder| {
-        if on {
-            recorder.started()
-        } else {
-            recorder.finished(now)
-        }
-    }))
+    app.check_lock()?;
+    // A part or a song that waits would take the recording into another one.
+    app.stay_here()?;
+    Ok(app.step(Order::Song, Recorder::started))
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.
@@ -295,7 +311,7 @@ pub fn pause(app: State<App>, on: bool) -> ShownSong {
     let now = app.wires.position();
     app.step(Order::Song, |recorder| {
         if on {
-            recorder.let_go(now).paused()
+            app.with_ahead(recorder.let_go(now)).paused()
         } else {
             recorder.resumed()
         }

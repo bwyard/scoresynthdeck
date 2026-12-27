@@ -73,6 +73,10 @@ describe('the window on a computer', () => {
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    expect(await app.layoutOf('.device [aria-label^="Step "][aria-label$=" of pad 1"]')).toEqual({
+      rows: 1,
+      columns: 16,
+    });
     // The pads are still sounds, and hitting one changes nothing in the beat.
     await hear(app, () => app.press('Pad 3'));
     expect(await app.texts(STEPS_ON)).toHaveLength(2);

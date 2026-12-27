@@ -1,6 +1,8 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { inRange, noteName } from './notes';
 import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
+import type { Beaten } from './hits';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 import type { Track } from './types/Track';
@@ -13,7 +15,7 @@ export const isSameShown = (one: Shown, other: Shown) =>
     ? other.kind === 'layer' && one.layer === other.layer
     : other.kind === 'beat' && one.part === other.part;
 
-/** A note in the list. The steps of the beat have no loudness and no length of their own. */
+/** A note in the list. Those of the beat have no loudness and no length of their own. */
 export type Listed = {
   readonly note: number;
   /** Which note of the layer it is. */
@@ -41,13 +43,12 @@ export type Spot = Pick<Row, 'step' | 'nth'>;
 
 const NOTES = 128;
 const BEATS = 4;
-const TICKS_IN_BEAT = TICKS_IN_BAR / BEATS;
 /** How many steps the list can have in a beat. With 3, 6 and 12 they are triplets. */
 export const GRIDS: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16];
-/** What the beat has, and how the list begins. */
+/** How the list begins. */
 export const FIRST_GRID = GRIDS.indexOf(STEPS / BEATS);
-export const ticksOf = (grid: number) => TICKS_IN_BEAT / (GRIDS[grid] ?? 1);
-export const gridText = (grid: number) => `${String(GRIDS[grid] ?? 1)} in a beat`;
+export const ticksOf = (grid: number) => BEAT / (GRIDS[grid] ?? 1);
+export const gridText = (grid: number) => lengthName(ticksOf(grid));
 /** One click of a knob, for the loudness. */
 const LOUDER = 5;
 const SHORTEST = 0.5;
@@ -100,11 +101,15 @@ export const layerRows = ({ notes, sounds }: Layer, bars: number, ticks = STEP_T
   );
 };
 
-export const beatRows = (steps: readonly (number | null)[]) =>
-  rowsFrom(STEPS, STEP_TICKS, (step) => {
-    const note = steps[step] ?? null;
-    return note === null ? [] : [{ note }];
-  });
+export const beatRows = (beat: readonly Beaten[], ticks = STEP_TICKS) =>
+  rowsFrom(TICKS_IN_BAR / ticks, ticks, (step) =>
+    beat
+      .filter(({ at }) => Math.floor(at / ticks) === step)
+      .map(({ at, note }): Listed => {
+        const late = lateText(at, ticks);
+        return { note, at, ...(late ? { late } : {}) };
+      }),
+  );
 
 export const lastStepOf = (rows: readonly Row[]) => rows.at(-1)?.step ?? 0;
 
@@ -119,7 +124,7 @@ type When = Pick<Row, 'step' | 'ticks'>;
 export const barOf = ({ step, ticks }: When) => Math.floor((step * ticks) / TICKS_IN_BAR) + 1;
 /** Which step of its bar it is, from 1 on. */
 export const stepInBarOf = ({ step, ticks }: When) => (step % (TICKS_IN_BAR / ticks)) + 1;
-export const isBeat = ({ step, ticks }: When) => (step * ticks) % TICKS_IN_BEAT === 0;
+export const isBeat = ({ step, ticks }: When) => (step * ticks) % BEAT === 0;
 export const spotText = (when: When) =>
   `Bar ${String(barOf(when))}, step ${String(stepInBarOf(when))}`;
 
