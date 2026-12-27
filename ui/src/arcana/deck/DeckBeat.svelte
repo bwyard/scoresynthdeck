@@ -78,6 +78,10 @@
     gap: 0.5rem;
     white-space: nowrap;
   }
+  /* Wide enough for a finger. */
+  header > :global(button) {
+    min-width: 44px;
+  }
   strong {
     padding: 0 0.4rem;
     border-radius: 6px;

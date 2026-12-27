@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DRAWN_WIDTH, KNOBS, PICTURE_BOX } from '../../device/measurements';
+  import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
@@ -36,14 +36,27 @@
 
   type Props = {
     session: Session;
-    /** How high it is drawn. All widths are the same. */
+    /** How wide and how high it is drawn, before it is made larger. */
+    width: number;
     height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
     /** How many knobs are under it. */
     knobCount?: number;
+    /** How many places are free before the first of them. */
+    knobsFrom?: number;
   };
-  const { session, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
+  const {
+    session,
+    width,
+    height,
+    beat = DeckBeat,
+    knobCount = KNOBS.length,
+    knobsFrom = 0,
+  }: Props = $props();
+
+  /** As high as the 8 inch screen. Pages with a sample on them use it for larger buttons. */
+  const ROOMY = 480;
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -99,15 +112,15 @@
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: dials[at],
+      dial: dials[at - knobsFrom],
     })),
   );
 </script>
 
 <section
-  class="device"
+  class={['device', { roomy: height >= ROOMY }]}
   aria-label="Screen"
-  style:width="{DRAWN_WIDTH}px"
+  style:width="{width}px"
   style:height="{height}px"
   {@attach (screen) =>
     session.steerWith((arrow) => {
@@ -137,17 +150,27 @@
   section {
     zoom: var(--zoom);
     box-sizing: border-box;
-    padding: 0.35rem 0 0.25rem;
+    padding: 0.5rem 0 0.4rem;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     /* A long name in the last row never makes the screen wider. */
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.4rem;
+    gap: 0.65rem;
     font-size: 1rem;
     background: var(--ground);
+    --gap: 0.35em;
+    --touch: 44px;
+    --big: 3em;
+    --time: 1.4em;
+  }
+  .roomy {
+    --gap: 0.6em;
+    --touch: 52px;
+    --big: 4.5em;
+    --time: 2em;
   }
   section > :global(:not(.knobs)) {
-    margin: 0 0.5rem;
+    margin: 0 0.75rem;
   }
   section :global(:focus) {
     outline: 3px solid #fff;
@@ -159,17 +182,17 @@
   }
   /* 26 letters do not fit at that size. */
   section :global([aria-label='Letters'] button) {
-    min-height: 40px;
+    min-height: 42px;
   }
   nav {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 0.3rem;
+    gap: 0.4rem;
   }
   .knobs {
     display: flex;
     gap: 0.7rem;
-    padding: 0 0.5rem;
+    padding: 0 0.75rem;
     white-space: nowrap;
     text-align: center;
   }

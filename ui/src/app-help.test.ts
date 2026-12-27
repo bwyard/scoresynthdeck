@@ -29,7 +29,7 @@ describe('help', () => {
     await user.click(button('Theremin'));
     await user.click(button('Draw'));
     expect(missing(notOnMain)).toEqual([]);
-    await user.click(button('See the real deck'));
+    await user.click(button('Back to the deck'));
     const notOnDraw = missing(named(DECK_GUIDES));
     await user.click(button('Main'));
     expect(missing(notOnDraw)).toEqual([]);

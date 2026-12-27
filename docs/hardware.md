@@ -29,7 +29,7 @@ The plan is a deck with the 8 inch screen. There are three designs of it. `modul
 | Design | Size, mm | What is different |
 |---|---|---|
 | `separate` | 287 x 188 x 40 | A socket for a microphone and one for an instrument |
-| `modules` | 296 x 188 x 43 | One combo socket, a stereo line input, XLR outputs and one for an amp. A theremin and a plate to strum hook on |
+| `modules` | 296 x 188 x 51 | Has room for an audio board of our own. One combo socket, a stereo line input, XLR outputs and one for an amp. A theremin and a plate to strum hook on |
 | `everything` | 328 x 188 x 43 | The same, with the theremin and the plate built in, two sockets for pedals and a second power board |
 
 The rubber feet add 5 mm. All sizes are written down once, as code:
@@ -54,7 +54,8 @@ Everything else is made from it, and nothing is drawn by hand:
 | 7 inch, [Raspberry Pi Touch Display 2](https://pip-assets.raspberrypi.com/categories/1083-raspberry-pi-touch-display-2/documents/RP-009106-MM-8-touch-display-2-product-brief.pdf) | 189.3 x 120.2 | 154.6 x 86.9 | 28.2 x 19 |
 | 5 inch, [Waveshare DSI LCD (D)](https://www.waveshare.com/5inch-dsi-lcd-d.htm) | 126.9 x 70.7 | 110.3 x 62.3 | 22 x 14 |
 
-The other two are only there to compare, in "See the real deck" in the computer app.
+The other two are only there to compare, in "Try layouts and sizes" in the computer app. The same place has four
+layouts of the 8 inch one to try. They are in `ui/src/device/layouts.ts` until one is chosen.
 
 The 8 inch one has larger pads (14.5 mm, 13 on the others) and white keys (14 x 17 mm, 12.5 x 15 on the others).
 Its black keys are wider, so that they fill their row.
@@ -136,6 +137,13 @@ The [Zynthian](https://blog.zynthian.org/2021/05/zynadac-v1-0-an-open-hardware-s
 own board with the chips PCM5242 (out) and PCM1863 (in). We want a board of our own from the start. A bought one is only to compare it with. The first of
 the three is not one of those, because it is not sold to us.
 
+Ours is planned as three small boards, so that a mistake in one does not spoil the others: the converters, the microphone, and
+headphones with speakers and MIDI. `modules` has room for all three, and is 8 mm thicker for it. The microphone is the
+softest signal, so its board is next to its socket and about 6 cm from the charging board. `separate` and `everything`
+are drawn with one bought board, and have no room for the three yet.
+
+Until ours is ready, a sound box on USB with four outputs does the same for the program.
+
 ## Songs and samples
 An M.2 SSD, such as one of 1 TB, on the USB 3 of the Pi. The Pi can also start from it. It is changed by opening the
 five screws. The SD card is only to bring songs in and out. How much power the SSD takes is not measured, so the time on
@@ -199,7 +207,7 @@ app does not do that itself. None of this is made or tried yet. With systemd it 
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
 - Which of the three designs. `modules` is the favourite
-- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it probably needs more
+- The real sizes of our own audio boards. The room for them is our guess, with 15 mm for plugs
 - The theremin inside `everything`: which board, how large it really is, and whether the antennas work this close to
   a metal case. A theremin feels everything metal near it. Try that before the case is made
 - Turning off safely

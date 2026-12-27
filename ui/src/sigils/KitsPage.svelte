@@ -117,7 +117,8 @@
   .ask {
     display: grid;
     align-content: start;
-    gap: 0.5em;
+    grid-auto-rows: minmax(var(--touch), auto);
+    gap: var(--gap);
   }
   .ask {
     justify-items: center;

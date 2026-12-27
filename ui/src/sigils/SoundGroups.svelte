@@ -16,7 +16,8 @@
 
   /** What a group says while there is nothing in it. */
   const EMPTY: Readonly<Record<string, string>> = {
-    [SAMPLES]: 'No samples yet. Open a sample takes any WAV file, or something you recorded here.',
+    [SAMPLES]:
+      'No samples yet. Open a sample takes WAV, MP3, FLAC and AIFF files, or something you recorded here.',
     [MINE]: 'Nothing is kept yet. Change a sound with its knobs, then press Keep this sound.',
   };
   const tools = $derived({ [SAMPLES]: SampleTools, [MINE]: MineTools }[browsing.open]);

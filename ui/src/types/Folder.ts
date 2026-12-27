@@ -11,6 +11,6 @@ up: string | null, entries: Array<Listed>,
  */
 more: number, 
 /**
- * How many sound files there are that are no WAV.
+ * How many sound files there are that can't be opened.
  */
 others: number, };

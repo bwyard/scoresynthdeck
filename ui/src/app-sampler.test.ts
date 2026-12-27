@@ -46,8 +46,12 @@ describe('own samples', () => {
     await pick(3);
     await user.click(press('Open a sample'));
     await user.click(await page().findByRole('button', { name: 'Music' }));
-    expect(await page().findByText(/2 other sound files can't be opened/)).toBeVisible();
+    const others = await page().findByText(/2 other sound files can't be opened/);
     await user.click(press(/^Rain drop/));
+    await page().findByRole('button', { name: 'Use it for pad 3' });
+    // In the list, the picture of the file would hide a part of it.
+    expect(others).toBeVisible();
+    expect(others.closest('[data-scrolls]')).toBeNull();
     expect(deck.tryFile).toHaveBeenCalledWith('/music/rain');
     expect(deck.useFile).not.toHaveBeenCalled();
     await user.click(await page().findByRole('button', { name: 'Use it for pad 3' }));
@@ -57,6 +61,15 @@ describe('own samples', () => {
     expect(press('Rain drop')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('calls any kind of file by its name without the ending', async () => {
+    const { deck, user } = await openOwn();
+    await user.click(press('Open a sample'));
+    await user.click(await page().findByRole('button', { name: 'Music' }));
+    await user.click(await page().findByRole('button', { name: /^Bell.mp3/ }));
+    await user.click(await page().findByRole('button', { name: 'Use it for the piano' }));
+    expect(deck.useFile).toHaveBeenCalledWith('/music/bell', 'Bell', 0);
+  });
+
   it('says what is wrong with a file, and calls recordings by their time', async () => {
     const { user } = await openOwn();
     await user.click(press('Open a sample'));
@@ -64,7 +77,7 @@ describe('own samples', () => {
     await user.click(press('Music'));
     await user.click(await page().findByRole('button', { name: /^broken/ }));
     await waitFor(() => {
-      expect(status()).toHaveTextContent('no WAV file');
+      expect(status()).toHaveTextContent('no WAV, MP3, FLAC or AIFF file');
     });
     expect(page().queryByRole('button', { name: /^Use it/ })).not.toBeInTheDocument();
   });

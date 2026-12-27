@@ -1,5 +1,6 @@
-//! The folders and WAV files of this computer or deck, to pick a sample from. It only looks.
+//! The folders and sound files of this computer or deck, to pick a sample from. It only looks.
 
+use crate::sound_file::ENDINGS;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +9,7 @@ use ts_rs::TS;
 /// More of them could not be found by hand, and take long to draw.
 const MOST: usize = 400;
 /// Sound files that can't be opened, so that nobody looks for them in vain.
-const OTHERS: [&str; 8] = ["mp3", "flac", "aif", "aiff", "ogg", "m4a", "wma", "opus"];
+const OTHERS: [&str; 5] = ["ogg", "m4a", "aac", "wma", "opus"];
 
 /// Somewhere to begin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -42,7 +43,7 @@ pub struct Folder {
     entries: Vec<Listed>,
     /// How many more there are than are shown.
     more: usize,
-    /// How many sound files there are that are no WAV.
+    /// How many sound files there are that can't be opened.
     others: usize,
 }
 
@@ -124,7 +125,7 @@ pub fn look(folder: &Path) -> Result<Folder, String> {
             let about = fs::metadata(&path).ok()?;
             others += usize::from(about.is_file() && OTHERS.contains(&ending(&path).as_str()));
             let is_file = about.is_file();
-            let is_shown = about.is_dir() || (is_file && ending(&path) == "wav");
+            let is_shown = about.is_dir() || (is_file && ENDINGS.contains(&ending(&path).as_str()));
             is_shown.then_some(())?;
             Some(Listed {
                 is_file,
@@ -172,7 +173,16 @@ mod tests {
     #[test]
     fn a_folder_shows_what_can_be_opened_and_counts_the_rest() {
         let place = tempfile::tempdir().unwrap();
-        for name in ["b.WAV", "a.wav", "song.mp3", "notes.txt", ".hidden.wav"] {
+        for name in [
+            "b.WAV",
+            "a.wav",
+            "c.Mp3",
+            "d.flac",
+            "e.aif",
+            "song.ogg",
+            "notes.txt",
+            ".hidden.wav",
+        ] {
             fs::write(place.path().join(name), b"12345").unwrap();
         }
         fs::create_dir(place.path().join("Drums")).unwrap();
@@ -186,6 +196,9 @@ mod tests {
             ("Drums", false),
             ("a.wav", true),
             ("b.WAV", true),
+            ("c.Mp3", true),
+            ("d.flac", true),
+            ("e.aif", true),
         ];
         assert_eq!(shown, expected);
         assert_eq!((folder.others, folder.more), (1, 0));

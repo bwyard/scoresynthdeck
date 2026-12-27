@@ -10,12 +10,14 @@
 
   type Props = {
     session: Session;
+    /** The computer shows the deck itself, so it gets the same steps. */
+    isDrawn?: boolean;
     /** Goes back from the page. On the screen of the deck there is nothing to go back to. */ onback?: () => void;
   };
-  const { session, onback }: Props = $props();
+  const { session, isDrawn = false, onback }: Props = $props();
   const isDeck = $derived(!onback);
 
-  const guides = $derived(isDeck ? DECK_GUIDES : GUIDES);
+  const guides = $derived(isDeck || isDrawn ? DECK_GUIDES : GUIDES);
   const HEADINGS = { how: 'Step by step', tip: 'Tips', more: 'Good to know' } as const;
   type Page = { title: string; kind: keyof typeof HEADINGS };
   const pages: readonly Page[] = $derived([

@@ -8,6 +8,7 @@
   type Props = { session: Session };
   const { session }: Props = $props();
 
+  const DRAWN = DRAWN_WIDTH.planned;
   /** The deck shows only its screen, and all of it, whatever its shape is. */
   let width = $state(0);
   let height = $state(0);
@@ -25,9 +26,9 @@
 <!-- One app, two front pages. The deck has real keys, pads, knobs and buttons, so it only shows its screen.
      Until the deck has said which one it is, there is nothing to see. -->
 {#if session.front === 'deck'}
-  <main style:--zoom={width / DRAWN_WIDTH}>
+  <main style:--zoom={width / DRAWN}>
     <h1 class="unseen">Synth Deck</h1>
-    <DeckScreen {session} height={(DRAWN_WIDTH * height) / width} />
+    <DeckScreen {session} width={DRAWN} height={(DRAWN * height) / width} />
   </main>
 {:else if session.front === 'computer'}
   <PcWindow {session} />

@@ -20,6 +20,14 @@ export const strengthOf = (values: readonly number[], note: number) => {
 export const loudestOf = (values: readonly number[]) =>
   values.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
 
+type Quiet = { readonly now: number; readonly longest: number };
+/** How many values in a row were nearly silent, and the most there have been. */
+export const quietAfter = (before: Quiet, values: readonly number[]): Quiet =>
+  values.reduce<Quiet>(({ now, longest }, value) => {
+    const next = Math.abs(value) < FAINT ? now + 1 : 0;
+    return { now: next, longest: Math.max(longest, next) };
+  }, before);
+
 /** The notes that are heard, of those from `low` to `high`. Middle C is 60. */
 export const notesOf = (values: readonly number[], low: number, high: number) => {
   const all = Array.from({ length: high - low + 1 }, (_, at) => ({

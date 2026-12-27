@@ -110,7 +110,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
-      'On a computer you can also make everything larger or smaller.',
+      'On a computer, the page More controls can also be made larger or smaller.',
     ],
   },
 ];
@@ -121,7 +121,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
     title: 'Play a sound of your own',
     steps: [
       'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Open a sample.',
-      'Pick a place on the left, and touch a WAV file to hear it. Your own recordings are there too. Use it keeps it.',
+      'Pick a place on the left, and touch a WAV, MP3, FLAC or AIFF file to hear it. Your own recordings are there too. Use it keeps it.',
       'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
       'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
       'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, Its key says which key plays it as it was recorded.',
@@ -629,7 +629,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'The pads and the beat begin in Group 1, and all the rest in Group 2.',
       'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
-      'Knobs 1 to 3 are Fade, Group 1 and Group 2 on this page. In the middle of Fade you hear both groups.',
+      'The sliders [Fade], [Group 1] and [Group 2] work on every page. In the middle of Fade you hear both groups.',
       'Speakers lets a sound come from the left or the right.',
     ],
   },

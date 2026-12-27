@@ -41,6 +41,20 @@ export const findSpot = (named: string, place: Place, right: number, down: numbe
   return spot ?? { problem: `"${named}" is behind something or outside the window` };
 };
 
+/** Where the cap of a slider beside the screen is, when the slider is at `part` from 0 to 1. */
+export const findCap = (name: string, part: number): Spot => {
+  const slider = [...document.querySelectorAll('input[type=range]')].find(
+    (it) => it.getAttribute('aria-label') === name && !it.closest('.device'),
+  );
+  if (!slider) return { problem: `no slider is called "${name}"` };
+  const { x, y, width, height } = slider.getBoundingClientRect();
+  const cap = parseFloat(getComputedStyle(slider).getPropertyValue('--long'));
+  const along = (length: number, at: number) => cap / 2 + (length - cap) * at;
+  return height > width
+    ? { x: x + width / 2, y: y + along(height, 1 - part) }
+    : { x: x + along(width, part), y: y + height / 2 };
+};
+
 /** Moves a slider, or picks from a list by how its words begin. */
 export const setTo = (name: string, value: string, place: Place) => {
   const controls = [...document.querySelectorAll('input[type=range], select')].filter(

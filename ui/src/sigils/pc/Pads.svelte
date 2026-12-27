@@ -44,14 +44,14 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     grid-template-rows: auto repeat(4, 1fr);
-    gap: 0.5rem;
+    gap: 8px;
   }
   header {
     grid-column: 1 / -1;
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.85rem;
+    gap: 8px;
+    font-size: 13.6px;
     white-space: nowrap;
   }
   p {
@@ -62,7 +62,7 @@
     align-content: space-between;
     border-top: 5px solid var(--colour);
     text-align: left;
-    font-size: 0.78rem;
+    font-size: 12.5px;
     touch-action: none;
   }
   .lit {

@@ -7,7 +7,9 @@ import { createCoach } from './guiding.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { type Slider, slidersOf, volumeSlider } from './dials';
+import { createDesk } from './desk.svelte';
 import { createEasy } from './easy';
+import { createFaders } from './faders';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
@@ -50,6 +52,7 @@ import { createViewing } from './viewing.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
+import { createTrying } from './trying.svelte';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -171,6 +174,8 @@ export const createSession = (deck: Deck, store: Store) => {
 
   const favourites = createFavourites(store);
   const ruler = createRuler(store);
+  const desk = createDesk(store);
+  const trying = createTrying(store);
   const mine = createMine({
     deck,
     selected: () => selected,
@@ -403,6 +408,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
+  const faders = createFaders({ master, mixing, say });
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
@@ -691,6 +697,10 @@ export const createSession = (deck: Deck, store: Store) => {
     tunePad,
     /** How large a millimetre is on this monitor. */
     ruler,
+    /** Which page the computer shows. */
+    desk,
+    /** Which layout and size of the deck are shown. */
+    trying,
     coach,
     commands,
     pressButton,
@@ -725,6 +735,8 @@ export const createSession = (deck: Deck, store: Store) => {
     midi,
     /** The two groups of sounds and their sliders. */
     mixing,
+    /** The sliders beside the screen. */
+    faders,
     get dials() {
       return dials;
     },

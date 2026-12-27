@@ -78,7 +78,7 @@ type Editor = { readonly song: () => Song; readonly edit: (change: Change) => un
 export const createMixing = ({ song, edit }: Editor) => {
   const turnTo = (knob: number, value: number) => {
     const dial = JOBS[knob]?.dial;
-    if (dial) void edit({ kind: 'mix', dial, value: inRange(value) });
+    return dial && edit({ kind: 'mix', dial, value: inRange(value) });
   };
   return {
     get dials() {

@@ -116,12 +116,13 @@
 <style>
   div {
     display: grid;
-    gap: 0.35em;
+    gap: var(--gap);
   }
   section {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.35em;
+    grid-auto-rows: var(--touch);
+    gap: var(--gap);
   }
   .second {
     grid-template-columns: 1.6fr 1.6fr 1.2fr 1.3fr 0.7fr;
@@ -129,10 +130,11 @@
   span {
     display: grid;
     grid-template-columns: 1fr 1.4fr 1fr;
-    align-items: center;
+    align-items: stretch;
     text-align: center;
   }
   b {
+    align-self: center;
     line-height: 1.3;
   }
   small {

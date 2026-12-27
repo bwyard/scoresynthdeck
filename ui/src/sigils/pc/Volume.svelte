@@ -26,11 +26,11 @@
 <style>
   /* The slider gets smaller where there is less room beside it. */
   div {
-    flex: 0 1 12.5rem;
+    flex: 0 1 200px;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 1.8rem;
+    grid-template-columns: auto minmax(0, 1fr) 28.8px;
     align-items: center;
-    gap: 0.5rem;
+    gap: 8px;
   }
   b {
     color: var(--accent);

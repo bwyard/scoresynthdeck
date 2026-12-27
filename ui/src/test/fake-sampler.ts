@@ -41,6 +41,7 @@ const FOLDERS: Readonly<Record<string, Folder>> = {
     up: '/',
     entries: [
       { isFile: true, name: 'Rain drop.wav', path: '/music/rain', bytes: 1_500_000 },
+      { isFile: true, name: 'Bell.mp3', path: '/music/bell', bytes: 240_000 },
       { isFile: true, name: 'broken.wav', path: '/music/broken', bytes: 12 },
     ],
     more: 0,
@@ -131,7 +132,7 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
     }),
     tryFile: vi.fn<Deck['tryFile']>((path) =>
       path === '/music/broken'
-        ? Promise.reject(new Error('this is no WAV file, or it is damaged'))
+        ? Promise.reject(new Error('this is no WAV, MP3, FLAC or AIFF file, or it is damaged'))
         : Promise.resolve({ seconds: SECONDS, outline: [[-0.5, 0.5]] }),
     ),
     useFile: vi.fn<Deck['useFile']>((_, name, part) => {

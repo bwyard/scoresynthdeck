@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { dialsOf } from './dials';
 import { createMaster } from './master.svelte';
-import { button, open, status } from './test/app';
+import { button, open, openDrawn, status } from './test/app';
 
 const slider = (name: string) => screen.getByRole('slider', { name });
 const slide = (name: string, value: number) =>
@@ -71,11 +71,7 @@ describe('the volume of everything', () => {
 });
 
 describe('the drawn deck', () => {
-  const openRealDeck = async () => {
-    const opened = await open({ volume: 0.8 });
-    await opened.user.click(button('See the real deck'));
-    return opened;
-  };
+  const openRealDeck = () => openDrawn({ volume: 0.8 });
 
   it('has a slider for everything, on every page', async () => {
     const { deck, user } = await openRealDeck();
@@ -103,6 +99,7 @@ describe('the drawn deck', () => {
 
   it('keeps five knobs with a smaller screen', async () => {
     const { user } = await openRealDeck();
+    await user.click(button('Try layouts and sizes'));
     await user.click(button('5 inch'));
     await user.click(button('Groups'));
     expect(slider('Knob 4')).not.toHaveAttribute('aria-valuetext');

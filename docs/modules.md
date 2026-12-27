@@ -48,6 +48,7 @@ one line in `crates/deck-sim/src/jobs.rs`. It does not understand bending notes,
 | Sliders | 8 sliders and mute buttons, one for each layer | Small |
 | Ribbon | Slide a finger to bend notes, as on old synths | Small |
 | Full size MIDI | In, through and out with the large round plug, for older synths | Small |
+| Vinyl | Play a record into the deck and sample it. RCA sockets, a ground screw and a phono preamp. Its sound goes to `Line in` with a cable, so the app needs nothing new. See below | Medium |
 | Breath | Blow to make a note swell | Medium |
 | Drum triggers | Sockets for drum pads, or sensors to stick on anything that can be hit | Medium |
 | More pads | 8 x 8 lit pads, to start parts and loops | Medium |
@@ -59,3 +60,13 @@ one line in `crates/deck-sim/src/jobs.rs`. It does not understand bending notes,
 - The deck has two places, so a module for the table is better with a cable. Pedals always are: they lie on the floor
 - A hub makes more than two possible, as long as all of them together stay below the power of the socket
 - More sound inputs or outputs are not a module yet. The app uses one sound device at a time
+
+## Vinyl
+A record player gives a very soft sound with little bass and much treble. A phono preamp makes it loud enough and puts
+that right (the RIAA curve). That is all the module has to do. It takes its power from the socket.
+
+- Hum is the hard part: the preamp must sit away from the converters for power and the screen, and the ground wire of the
+  record player needs its own screw
+- For the usual kind of needle, moving magnet. The other kind, moving coil, is softer still and not planned
+- A record player with a preamp inside does not need the module. It goes into `Line in` as it is
+- Scratching samples with a record is another idea. It needs a special record and a program that reads it

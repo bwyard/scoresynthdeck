@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECKS, type DeckSize, PLANNED, PLANNED_AT, ROOM } from './decks';
+import { DECKS, type DeckSize, PLANNED, PLANNED_AT, roomFor } from './decks';
 import { collisions, stickingOut } from './fit';
 import {
   ARROW_KEYS,
@@ -36,7 +36,7 @@ it('is the deck as it is measured, with the 5 inch screen', () => {
 
 it('knows which one is planned', () => {
   expect(DECKS[PLANNED_AT]?.panel.inches).toBe(PLANNED);
-  expect(DECKS[PLANNED_AT]?.drawn).toEqual({ width: 640, height: 400 });
+  expect(DECKS[PLANNED_AT]?.drawn).toEqual({ width: 800, height: 500 });
 });
 
 it('has sliders only on the planned one, where the one for the volume is there instead of the last knob', () => {
@@ -100,8 +100,9 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
     });
 
     it('fits in the room for all of them', () => {
-      expect(deck.width).toBeLessThanOrEqual(ROOM.width);
-      expect(deck.height).toBeLessThanOrEqual(ROOM.height);
+      const room = roomFor(DECKS);
+      expect(deck.width).toBeLessThanOrEqual(room.width);
+      expect(deck.height).toBeLessThanOrEqual(room.height);
     });
   },
 );

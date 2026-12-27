@@ -125,7 +125,7 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   section {

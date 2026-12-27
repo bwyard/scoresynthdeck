@@ -59,7 +59,7 @@
     min-height: 0;
     /* Drawn over the edge below, where the web view of Linux leaves a piece of the last page. */
     background: var(--ground);
-    box-shadow: 0 0.4rem var(--ground);
+    box-shadow: 0 0.65rem var(--ground);
   }
   span {
     display: grid;

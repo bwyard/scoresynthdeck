@@ -11,11 +11,11 @@
   const colours = COLOURS.map(({ name, value }) => ({ name, colour: value }));
   const grounds = GROUNDS.map(({ name, value }) => ({ name, colour: value.button }));
   const sizes = SIZES.map(({ name }) => ({ name, colour: undefined }));
-  /** The words on the deck's own screen are already as large as fits. */
+  /** The deck is already as large as fits, the real one and the drawn one. */
   const rows = $derived([
     { what: 'colour', name: 'Lights', choices: colours, chosen: looks.colour },
     { what: 'ground', name: 'Background', choices: grounds, chosen: looks.ground },
-    ...(session.device
+    ...(session.device || session.desk.page === 'deck'
       ? []
       : [{ what: 'size', name: 'Size', choices: sizes, chosen: looks.size } as const]),
   ] as const);

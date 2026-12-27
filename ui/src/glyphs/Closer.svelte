@@ -40,7 +40,8 @@
   div {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.3em;
-    width: 6em;
+    grid-auto-rows: var(--touch);
+    gap: var(--gap);
+    width: 7em;
   }
 </style>

@@ -42,6 +42,8 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | What | Where |
 |---|---|
 | The window, with a pretend deck | `ui/src/App.test.ts` |
+| The drawn deck the computer opens with: places and names from the design, sliders, pads, keys and knobs | `ui/src/desk.test.ts`, `ui/src/device/chosen.test.ts` |
+| Trying layouts and sizes: every button and slider works in each layout, all of it fits in the case, Tab follows the layout | `ui/src/trying.test.ts`, `ui/src/device/layouts.test.ts`, `real-app/layouts.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |
@@ -52,7 +54,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | A sound that is kept for every song: the same sample by sample for every synth, its own copy in each song, names, undo, a full disk or a power cut at every step, a file that is damaged, newer or gone | inside `crates/deck-sim/src/sounds.rs`, `ui/src/app-mine.test.ts`, `real-app/sounds.test.ts` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
-| Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
+| Everything fits on the case, and words and buttons on the 8 inch screen are large enough | `ui/src/device/*.test.ts`, `ui/src/size.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
@@ -65,7 +67,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Files, recording, MIDI | inside the files in `crates` |
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
-| WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
+| WAV, MP3, FLAC and AIFF files of every kind, broken ones and rubbish. The tones in `crates/deck-sim/src/tones` were made for these tests with FFmpeg | inside `crates/deck-sim/src/wav.rs` and `sound_file.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
@@ -83,6 +85,7 @@ in `ui/vite.config.ts`. Axe does not look at colours.
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
 screen. It listens to what is played:
 
+- what Fade, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
@@ -97,7 +100,7 @@ It makes a whole song from empty to sound file with only the page **Notes**, and
 has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
 every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
 of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It saves
-and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
+and opens a song, and checks that all text fits on the 8 inch screen. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.

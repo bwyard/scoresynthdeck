@@ -18,7 +18,7 @@
     [
       folder?.more ? `${String(folder.more)} more are not shown.` : '',
       folder?.others
-        ? `${String(folder.others)} other sound files can't be opened. Only WAV can.`
+        ? `${String(folder.others)} other sound ${folder.others === 1 ? 'file' : 'files'} can't be opened. Only WAV, MP3, FLAC and AIFF can.`
         : '',
     ]
       .filter(Boolean)
@@ -70,13 +70,14 @@
               >
             {/if}
           {:else}
-            <p>No WAV files here</p>
+            <p>No sound files to open here</p>
           {/each}
-          {#if left}<p>{left}</p>{/if}
         </Scroll>
       </div>
     {/key}
   </section>
+  <!-- Below the list and not in it, so that it is always whole. -->
+  {#if left}<p class="left">{left}</p>{/if}
   {#if tried}
     <footer>
       <Waveform label="How the file looks" outline={tried.outline} />
@@ -95,9 +96,9 @@
 <style>
   .page {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   section {
@@ -130,11 +131,17 @@
     margin: 0;
     padding: 0.4em 0.6em;
   }
+  .left {
+    padding: 0;
+    font-size: 0.9em;
+    line-height: 1.2;
+    text-align: right;
+  }
   footer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.6em;
-    height: 3.4em;
+    height: var(--big);
   }
 </style>

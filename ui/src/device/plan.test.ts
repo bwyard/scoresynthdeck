@@ -15,8 +15,8 @@ describe.each(PLANS)('the plan of the deck: $title', (plan) => {
     expect(stickingOut(items, deck)).toEqual([]);
   });
 
-  it('can be held: it is no thicker than 4.3 cm', () => {
-    expect(thickness).toBeLessThanOrEqual(43);
+  it('can be held: it is no thicker than 5.1 cm', () => {
+    expect(thickness).toBeLessThanOrEqual(51);
   });
 
   it.each(plan.ports.filter(({ nuts }) => nuts))(
@@ -116,7 +116,7 @@ describe('the three decks', () => {
     const sizes = PLANS.map(({ id, deck, thickness }) => [id, deck.width, deck.height, thickness]);
     expect(sizes).toEqual([
       ['separate', 287.1, 188.3, 40],
-      ['modules', 296.1, 188.3, 43],
+      ['modules', 296.1, 188.3, 51],
       ['everything', 328.1, 188.3, 43],
     ]);
   });

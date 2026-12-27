@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
-import { loudestOf, notesOf } from './hearing';
+import { loudestOf, notesOf, quietAfter } from './hearing';
 import type { Processes } from './processes';
 
 const BYTES = 4;
@@ -89,9 +89,12 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   );
   let now: readonly number[] = [];
   let most = 0;
+  let quiet = { now: 0, longest: 0 };
   let kept = Buffer.alloc(0);
   output.on('data', (sound: Buffer) => {
-    const loudness = loudestOf(valuesOf(sound));
+    const values = valuesOf(sound);
+    const loudness = loudestOf(values);
+    quiet = quietAfter(quiet, values);
     now = [...now, loudness].slice(-NOW);
     most = Math.max(most, loudness);
     kept = Buffer.concat([kept, sound]).subarray(-KEPT);
@@ -106,8 +109,11 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
       notes: (low: number, high: number) => notesIn(kept, low, high),
       /** The loudest since `forget`. */
       most: () => most,
+      /** The longest time without a sound since `forget`, in seconds. */
+      quiet: () => quiet.longest / RATE,
       forget: () => {
         most = 0;
+        quiet = { now: 0, longest: 0 };
         kept = Buffer.alloc(0);
       },
     },

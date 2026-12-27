@@ -20,7 +20,7 @@
   <span>{tip}</span>
   <span>{plugged}</span>
   <Button size="small" onclick={onlicences}>Licences</Button>
-  <Button size="small" onclick={onlook}>See the real deck</Button>
+  <Button size="small" onclick={onlook}>Back to the deck</Button>
 </footer>
 
 <style>
@@ -28,8 +28,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1rem;
-    font-size: 0.75rem;
+    gap: 16px;
+    font-size: 12px;
     color: #cfc8da;
   }
   footer > :global(button) {

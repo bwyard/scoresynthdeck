@@ -113,12 +113,12 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
   }
   section {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 8em;
+    grid-template-columns: minmax(0, 1fr) 9em;
     gap: 0.6em;
     min-height: 0;
   }
@@ -130,7 +130,7 @@
     text-align: center;
   }
   b {
-    font-size: 1.4em;
+    font-size: var(--time);
   }
   small {
     font-size: 0.9em;
@@ -141,6 +141,6 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0.4em;
-    height: 3em;
+    height: var(--big);
   }
 </style>

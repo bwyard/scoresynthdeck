@@ -23,6 +23,8 @@ type Panel = {
   readonly pixels: readonly [width: number, height: number];
   /** What lights up, counted from the corner of the part. */
   readonly lit: Area;
+  /** How wide everything on it is drawn. */
+  readonly drawn: number;
 };
 
 /** What lights up, when only its size is known. Then it is taken to be in the middle. */
@@ -41,6 +43,7 @@ const SMALL: Panel = {
   depth: SCREEN.depth,
   pixels: [1280, 720],
   lit: { ...PICTURE_BOX, x: PICTURE_BOX.x - SCREEN.x, y: PICTURE_BOX.y - SCREEN.y },
+  drawn: DRAWN_WIDTH.small,
 };
 /** The one that is planned. Its plan is in plan.ts. */
 const LARGE: Panel = {
@@ -51,6 +54,7 @@ const LARGE: Panel = {
   depth: 8,
   pixels: [1280, 800],
   lit: inTheMiddle([194, 119], [172.82, 108.24]),
+  drawn: DRAWN_WIDTH.planned,
 };
 /** Where the sizes come from, and which of them are not certain, is in docs/hardware.md. */
 export const PANELS: readonly Panel[] = [
@@ -63,6 +67,7 @@ export const PANELS: readonly Panel[] = [
     depth: 15,
     pixels: [1280, 720],
     lit: inTheMiddle([189.32, 120.24], [154.56, 86.94]),
+    drawn: DRAWN_WIDTH.small,
   },
   LARGE,
 ];
@@ -119,7 +124,7 @@ const deckWith = (panel: Panel) => {
     /** What lights up, on the front. */
     picture,
     /** How large everything on the screen is drawn. It has the shape of the screen, so all of it is used. */
-    drawn: { width: DRAWN_WIDTH, height: (DRAWN_WIDTH * up) / across },
+    drawn: { width: panel.drawn, height: (panel.drawn * up) / across },
     /** The hole in the front. */
     glass,
     /** All of the screen, also what the front covers. */
@@ -142,6 +147,8 @@ export type DeckSize = Controls & { readonly sliders: readonly Item[] };
 const SHORT = { travel: 30, body: 45 } as const;
 const LONG = { travel: 45, body: 60 } as const;
 const SLOT = { width: 3, more: 3 } as const;
+/** What somebody holds of it: along its way, and across. The slot is less wide. */
+export const CAP = { long: 7, wide: 13 } as const;
 type Way = 'up' | 'across';
 const slider = (
   name: string,
@@ -179,6 +186,19 @@ const SLIDERS: readonly Item[] = [
   slider('Group 2', 'up', SHORT, [236, 104]),
   slider('Volume', 'up', SHORT, [254, 104]),
 ];
+/** All the room its cap comes to. */
+export const reachOf = (item: Item): Area => {
+  const slot = item.window ?? item;
+  const isUp = slot.height > slot.width;
+  const long = Math.max(slot.width, slot.height) - SLOT.more + CAP.long;
+  const [width, height] = isUp ? [CAP.wide, long] : [long, CAP.wide];
+  return {
+    x: slot.x + (slot.width - width) / 2,
+    y: slot.y + (slot.height - height) / 2,
+    width,
+    height,
+  };
+};
 /** Pads and white keys that are easier to hit. The 8 inch deck has room for them. */
 const LARGER = {
   pad: 14.5,
@@ -264,9 +284,8 @@ export const PLANNED = LARGE.inches;
 /** Where it is in the list. */
 export const PLANNED_AT = PANELS.indexOf(LARGE);
 
-const largest = (size: (deck: DeckSize) => number) => Math.max(...DECKS.map(size));
-/** Room for every one of them, so that all can be drawn at one scale. */
-export const ROOM = {
-  width: largest(({ width }) => width),
-  height: largest(({ height }) => height),
-} as const;
+/** Room for every one of these, so that all can be drawn at one scale. */
+export const roomFor = (decks: readonly Pick<Area, 'width' | 'height'>[]) => ({
+  width: Math.max(...decks.map(({ width }) => width)),
+  height: Math.max(...decks.map(({ height }) => height)),
+});
