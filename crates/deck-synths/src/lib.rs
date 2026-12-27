@@ -19,6 +19,7 @@
 //! and use it again for each note.
 
 pub mod beepbox;
+mod between;
 mod big;
 mod chip;
 mod chorus;

@@ -51,6 +51,9 @@ Not measured: the two noise sounds and the drumset.
 beside it. All 91 are ready-made sounds in the groups. Some have another name here, because theirs was taken, or did not
 say what is heard: `names.rs` has the names in the order of BeepBox.
 
+Another sound in the middle of a note does not click: the note fades out in 5 milliseconds, is silent for 6 while it
+takes the new sound, and fades in in 5 (`between.rs`).
+
 With the last three sliders in the middle, a sound is as in BeepBox:
 - **Brightness**: how far the waves bend each other and themselves, and how far low-pass filters are open. Above the
   middle A it bends them less far, because that would only add wrong tones

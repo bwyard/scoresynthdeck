@@ -25,8 +25,12 @@ const STRETCH: f32 = 1.02;
 
 /// The one of a list that a knob is at.
 pub(crate) fn choice<T: Copy, const N: usize>(all: &[T; N], knob: f32) -> Option<T> {
-    let place = (knob * STRETCH * N as f32) as usize;
-    all.get(place.min(N - 1)).copied()
+    all.get(place_in(N, knob)).copied()
+}
+
+/// Which one that is.
+pub(crate) fn place_in(count: usize, knob: f32) -> usize {
+    ((knob * STRETCH * count as f32) as usize).min(count.saturating_sub(1))
 }
 
 /// An ear hears less of a low note, and more of the overtones of a high one. This makes all keys as loud as

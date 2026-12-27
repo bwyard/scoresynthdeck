@@ -203,6 +203,87 @@ fn none_begins_or_ends_with_a_click() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// As dark as they get, so that a click stands out.
+fn dark(at: u8) -> [f32; KNOBS] {
+    [pick(at, COUNT), 0.0, 0.5, 0.5]
+}
+
+/// A held note, from `before` to `after` when a fifth of a second is over.
+fn changed(before: u8, after: u8) -> Vec<f32> {
+    let voice = Voice::new(RATE).play(FM, note(110.0));
+    let (first, voice) = go_on(voice, dark(before), 9600);
+    [first, go_on(voice, dark(after), 4800).0].concat()
+}
+
+#[test]
+fn another_sound_in_the_middle_of_a_note_does_not_click() {
+    let own: Vec<f32> = (0..COUNT)
+        .map(|at| sharpest(&changed(at, at)[9000..]))
+        .collect();
+    let mut most = (0.0, 0, 0);
+    let mut bad = vec![];
+    for before in 0..COUNT {
+        for further in [1, 7, 30, 58] {
+            let after = (before + further) % COUNT;
+            let corner = sharpest(&changed(before, after)[9000..]);
+            let usual = own[usize::from(before)].max(own[usize::from(after)]);
+            if corner - usual > most.0 {
+                most = (corner - usual, before, after);
+            }
+            if corner > usual * 1.5 + 0.003 {
+                bad.push(format!("{before} to {after}: {corner}, by itself {usual}"));
+            }
+        }
+    }
+    println!("at most {most:?} sharper than by itself");
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// One held note, with another sound every so many samples, and the voice after it.
+fn run_through(sounds: impl IntoIterator<Item = u8>, samples_each: usize) -> (Vec<f32>, Voice) {
+    let begin = (vec![], Voice::new(RATE).play(FM, note(110.0)));
+    sounds.into_iter().fold(begin, |(before, voice), at| {
+        let (some, voice) = go_on(voice, dark(at), samples_each);
+        ([before, some].concat(), voice)
+    })
+}
+
+/// 2, 5 and 17 milliseconds.
+const QUICKLY: [usize; 3] = [96, 240, 816];
+
+#[test]
+fn a_knob_that_runs_through_all_sounds_does_not_click_and_arrives() {
+    let own = (0..COUNT)
+        .map(|at| sharpest(&changed(at, at)))
+        .fold(0.0, f32::max);
+    for each in QUICKLY {
+        let (sound, voice) = run_through((0..COUNT).chain((0..COUNT).rev()), each);
+        let corner = sharpest(&sound);
+        println!("every {each}: {corner}, by themselves at most {own}");
+        assert!(corner < own + 0.003, "{each}: {corner}, {own}");
+        let (_, voice) = go_on(voice, dark(0), 2400);
+        let (arrived, _) = go_on(voice, dark(0), 9600);
+        let there = played(FM, 110.0, dark(0), RATE, 1.0);
+        let share = height(&arrived) / height(later(&there));
+        assert!((0.8..1.25).contains(&share), "{each}: {share}");
+    }
+}
+
+/// With organs, bowed strings and wind, which do not die away by themselves.
+#[test]
+fn a_knob_that_never_rests_does_not_silence_the_note() {
+    let lasting = || (34..=41).chain(54..=59).chain(62..=70);
+    for each in QUICKLY {
+        let all = (0..4).flat_map(|_| lasting().chain(lasting().rev()));
+        let (sound, _) = run_through(all, each);
+        // 40 milliseconds, which are at least two times fading out, waiting and fading in.
+        let parts = sound.as_chunks::<1920>().0.iter();
+        let quietest = parts.map(|part| loudness(part)).fold(f32::MAX, f32::min);
+        println!("every {each}: at least as loud as {quietest}");
+        assert!(quietest > 0.03, "{each}: {quietest}");
+    }
+}
+
 /// Every sound with every knob at both ends, on keys that nobody has. Many of them fade, as the strings that they
 /// are, but all are heard at first.
 #[test]

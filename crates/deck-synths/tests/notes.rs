@@ -80,13 +80,7 @@ fn a_moving_knob_does_not_click() {
             let (down, _) = go_on(voice, at(0.0), 4000);
             let corner = sharpest(&[up, down].concat());
             println!("{kind:?} {knob}: {corner}, by itself {own:?}");
-            // Another of the 91 sounds is another sound at once, in the middle of a note. It ticks softly.
-            let ticks = if (kind, knob) == (Kind::BeepBoxFm, 0) {
-                0.02
-            } else {
-                0.003
-            };
-            assert!(corner < loudest(&own) * 1.5 + ticks, "{kind:?} {knob}");
+            assert!(corner < loudest(&own) * 1.5 + 0.003, "{kind:?} {knob}");
         }
     }
 }
