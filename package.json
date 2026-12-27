@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite ui",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test": "vitest run --root ui --coverage",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p board/tsconfig.json",
+    "test": "vitest run --root ui --coverage && vitest run --root board",
     "test:app": "tauri build --no-bundle && vitest run --root real-app",
     "test:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets --release -- -D warnings && cargo test --workspace --release",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:rust",

@@ -7,3 +7,4 @@ crates/deck-sim/gen/
 /firmware/panel/simulate/bootrom.ts
 /firmware/panel/simulate/panel.bin
 case/out/
+board/out/

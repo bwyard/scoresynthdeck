@@ -1,0 +1,12 @@
+{
+  "name": "synth-deck-board",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.5.0",
+  "scripts": {
+    "check": "bun check.ts"
+  },
+  "dependencies": {
+    "tscircuit": "0.0.3389"
+  }
+}

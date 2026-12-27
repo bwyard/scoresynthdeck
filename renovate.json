@@ -9,6 +9,11 @@
       "description": "Changed by hand: the sound depends on them",
       "matchPackageNames": ["mi-plaits-dsp", "prime-osc", "prime-signal"],
       "enabled": false
+    },
+    {
+      "description": "Changed by hand: a new version almost every day, and the board has to stay the same",
+      "matchPackageNames": ["tscircuit"],
+      "enabled": false
     }
   ]
 }

@@ -7,3 +7,4 @@ pnpm-lock.yaml
 *.md
 case/out
 *.hbs
+board/out

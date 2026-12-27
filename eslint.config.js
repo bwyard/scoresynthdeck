@@ -70,6 +70,9 @@ export default tseslint.config(
       'ui/dist/**',
       'ui/src/types/**',
       'case/out/**',
+      'board/out/**',
+      // Their types come with tscircuit, which is only installed in that folder. KiCad checks them.
+      'board/**/*.tsx',
       'firmware/**/bootrom.ts',
     ],
   },
@@ -144,7 +147,7 @@ export default tseslint.config(
   },
   {
     // A command, so it prints what it found.
-    files: ['case/*.ts', 'licences/*.ts'],
+    files: ['board/*.ts', 'case/*.ts', 'licences/*.ts'],
     rules: { 'no-console': 'off' },
   },
   {
