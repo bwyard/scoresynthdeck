@@ -416,7 +416,7 @@ impl Window for Stuck {
 
 #[test]
 fn a_window_that_is_stuck_does_not_change_the_sound() {
-    let play = |window: Option<Stuck>| {
+    fn play(window: Option<Stuck>) -> Vec<f32> {
         let app = App::quiet();
         app.step(Order::Open, |it| it.opened(after()));
         app.wires.order(Order::Run {
@@ -435,11 +435,15 @@ fn a_window_that_is_stuck_does_not_change_the_sound() {
                 app.wires.order(Order::Play(let_go));
                 filled(&mut speakers, &app.wires, 480)
             })
-            .collect::<Vec<f32>>()
-    };
+            .collect()
+    }
     let wait = Arc::new(Mutex::new(()));
     let held = locked(&wait);
-    let stuck = play(Some(Stuck(Arc::clone(&wait))));
+    let (tell, told) = channel();
+    let window = Stuck(Arc::clone(&wait));
+    spawn(move || tell.send(play(Some(window))));
+    let stuck = told.recv_timeout(Duration::from_secs(20));
+    let stuck = stuck.expect("the sound waits for the window");
     drop(held);
     assert!(stuck.iter().any(|x| x.abs() > 0.1));
     assert!(stuck == play(None), "the window changed the sound");
