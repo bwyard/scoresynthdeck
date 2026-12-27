@@ -320,6 +320,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'End a part with a silence, a rise or a fade',
+    steps: [
+      'Press [Build] and touch the part. Then turn Ending. It is heard at the end of that place, just before the next part begins.',
+      'Silence is a short stop, and then everything begins again at once. Rise is noise that gets higher and louder.',
+      'Fade out makes everything softer until it is silent. Give it to the last part to end the whole song that way.',
+      'A part that plays more than once ends that way the last time only. An ending is never longer than its part.',
+      'Pick Whole song and press [Play] to hear it. With This part, the part goes round without its ending.',
+      'Echo and reverb die away by themselves, so they still sound in a silence.',
+    ],
+  },
+  {
     title: 'Change a part in only one place',
     steps: [
       'A part that is played more than once is the same in every place. A layer can be silent the second time, or a note can be another one.',
@@ -540,6 +551,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Make one loop. Then press [Build], and Copy this part and go on. Change the copy as you like.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
+      'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard with Whole song, before the next part begins.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
     ],

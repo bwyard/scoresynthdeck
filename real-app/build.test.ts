@@ -153,6 +153,27 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(async () => (await app.texts(PLACES))[2]).toContain('only here');
   });
 
+  it('stops for a bar before the chorus, and fades out at the end', async () => {
+    await openBuild();
+    await app.pressOnScreen('Verse, place 1');
+    await app.set('Ending', 'Silence 1 bar');
+    await expect.poll(async () => (await app.texts(PLACES))[0]).toContain('silence');
+    await app.pressOnScreen('Chorus, place 2');
+    await app.set('Ending', 'Fade out 4 bars');
+    await app.pressOnScreen('Chorus, only here, place 3');
+    await app.set('Ending', 'Rise 2 bars');
+    const { file } = await saveSong(app);
+    expect(barsWith(file, 60).slice(0, 4)).toEqual([0, 1, 2, 4]);
+    // An echo or the end of a note would be louder than this.
+    expect(file.most(PART - BAR + 0.1, PART - 0.1)).toBeLessThan(0.001);
+    const fading = [4, 5, 6, 7].map((bar) => file.strength(bar * BAR + 0.2, 60));
+    expect(fading).toEqual(fading.toSorted((a, b) => b - a));
+    expect(file.most(2 * PART - 0.1, 2 * PART - 0.02)).toBeLessThan(0.01);
+    // The noise comes after everything else, and is over when the song is.
+    expect(file.most(3 * PART - 0.5, 3 * PART)).toBeGreaterThan(0.05);
+    expect(file.most(3 * PART + 0.1, file.seconds)).toBeLessThan(0.05);
+  });
+
   it('gives a loop to another song, with its sound and at another speed', async () => {
     await openBuild();
     await app.pressOnScreen('Verse, place 1');

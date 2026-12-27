@@ -307,7 +307,11 @@ impl Change {
     pub fn is_turn(self, song: &Song) -> bool {
         match self {
             Self::Note { how } => how.is_turn(song),
-            Self::Loudness { .. } | Self::Round { .. } => true,
+            Self::Loudness { .. }
+            | Self::Round { .. }
+            | Self::Arrange {
+                how: Arrange::Ending { .. },
+            } => true,
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }
@@ -322,6 +326,14 @@ impl Change {
             (Self::Notes { how }, Self::Notes { how: before }) => how.goes_on_from(before),
             (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. }) => layer == before,
             (Self::Round { layer, .. }, Self::Round { layer: before, .. }) => layer == before,
+            (
+                Self::Arrange {
+                    how: Arrange::Ending { place, .. },
+                },
+                Self::Arrange {
+                    how: Arrange::Ending { place: before, .. },
+                },
+            ) => place == before,
             _ => false,
         }
     }

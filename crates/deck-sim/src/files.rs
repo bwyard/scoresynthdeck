@@ -115,6 +115,7 @@ fn format_of(song: &Song) -> u32 {
         || !song.has_first_sounds()
         || song.has_only_here()
         || song.has_rounds()
+        || song.has_endings()
     {
         FORMAT
     } else if !song.has_first_mix() {
@@ -348,9 +349,9 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
-        NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers,
-        Strum, first_parts,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
+        Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
+        Source, Speakers, Strum, first_parts,
     };
 
     fn beat() -> Song {
@@ -1035,7 +1036,16 @@ mod tests {
             bars: 4,
             layers,
             ..beat()
-        };
+        }
+        .changed(Change::Arrange {
+            how: Arrange::Ending {
+                place: 0,
+                ending: Some(Ending {
+                    kind: EndingKind::Silence,
+                    beats: 1,
+                }),
+            },
+        });
         let sound = |song: &Song| render(&Arc::new(song.clone()), 48_000, 1);
         let before = sound(&song);
         for layer in 0..3 {
@@ -1075,12 +1085,20 @@ mod tests {
             layer: 0,
             bars: Some(1),
         };
+        let fade = Ending {
+            kind: EndingKind::Fade,
+            beats: 4,
+        };
+        let ending = |ending| Change::Arrange {
+            how: Arrange::Ending { place: 0, ending },
+        };
         assert!(sung().bars > 1);
         for change in [
             loudness(Some(0), 0.4),
             loudness(None, 1.5),
             mute(None),
             round,
+            ending(Some(fade)),
         ] {
             let song = sung()
                 .changed(change)
@@ -1090,10 +1108,12 @@ mod tests {
         let as_before = sung()
             .changed(loudness(Some(0), 0.4))
             .changed(loudness(Some(0), 1.0))
+            .changed(ending(Some(fade)))
+            .changed(ending(None))
             .changed(mute(Some(0)));
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
-        assert!(!text.contains("\"beat\""));
+        assert!(!text.contains("\"beat\"") && !text.contains("ending"));
         Ok(())
     }
 

@@ -2,6 +2,7 @@
 //! screen they are called parts. In the code a `Part` is already what a pad plays.
 
 use crate::easy::NOTES;
+use crate::ending::{Closing, Ending};
 use crate::line::{Line, Point};
 use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
@@ -51,6 +52,9 @@ pub struct Place {
     pub section: usize,
     /// How often it is played here.
     pub times: u8,
+    /// How it ends, if not simply with the next one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ending: Option<Ending>,
 }
 
 /// What a song without an order plays: its only part, once.
@@ -58,6 +62,7 @@ const ONLY: Place = Place {
     id: 0,
     section: 0,
     times: 1,
+    ending: None,
 };
 
 /// Changes the parts of a song, or their order.
@@ -86,6 +91,11 @@ pub enum Arrange {
     Times {
         place: usize,
         times: u8,
+    },
+    /// Says how a place ends.
+    Ending {
+        place: usize,
+        ending: Option<Ending>,
     },
     /// Goes on in a part that is only for this place, so that a change of it is heard nowhere else.
     Here {
@@ -273,6 +283,7 @@ fn with_section(mut order: Vec<Place>, section: usize) -> Vec<Place> {
         id,
         section,
         times: 1,
+        ending: None,
     });
     order
 }
@@ -413,6 +424,12 @@ impl Song {
         self.round(place.section).map_or(0, Round::length) * i64::from(place.times)
     }
 
+    /// Where the ending of this place is, so many ticks after the place began.
+    pub(crate) fn closing(&self, place: usize, passed: f64) -> Option<Closing> {
+        let place = self.place(place)?;
+        place.ending?.at(passed, self.span(place))
+    }
+
     /// The whole song in ticks.
     pub(crate) fn whole_length(&self) -> i64 {
         (0..)
@@ -428,6 +445,11 @@ impl Song {
             && self.has_sound_family()
             && self.order.len() <= MOST_PLACES
             && (sections == 1 || self.is_arranged())
+            && self
+                .order
+                .iter()
+                .filter_map(|it| it.ending)
+                .all(Ending::is_sound)
             && self
                 .order
                 .iter()
@@ -506,7 +528,14 @@ impl Song {
     pub(crate) fn in_order(self, order: Vec<Place>) -> Self {
         let is_one = self.before.is_empty()
             && self.after.is_empty()
-            && matches!(order.as_slice(), [Place { times: 1, .. }]);
+            && matches!(
+                order.as_slice(),
+                [Place {
+                    times: 1,
+                    ending: None,
+                    ..
+                }]
+            );
         Self {
             // Nobody sees the name of the only part, and an older version does not know it.
             name: if is_one { None } else { self.name },
@@ -550,6 +579,12 @@ impl Song {
             Arrange::Times { place, times } => {
                 if let Some(place) = order.get_mut(place) {
                     place.times = times.clamp(1, MOST_TIMES);
+                }
+                self.in_order(order)
+            }
+            Arrange::Ending { place, ending } => {
+                if let Some(place) = order.get_mut(place) {
+                    place.ending = ending.map(Ending::kept);
                 }
                 self.in_order(order)
             }
