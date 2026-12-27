@@ -388,6 +388,7 @@ fn a_speaker_that_is_pulled_out_is_told_once_and_nothing_plays_any_more() {
         (cpal::ErrorKind::StreamInvalidated, true),
         (cpal::ErrorKind::Xrun, false),
         (cpal::ErrorKind::DeviceChanged, false),
+        (cpal::ErrorKind::BackendError, false),
     ] {
         let app = App::quiet();
         app.wires.order(Order::Run {
@@ -398,13 +399,139 @@ fn a_speaker_that_is_pulled_out_is_told_once_and_nothing_plays_any_more() {
         filled(&mut speakers, &app.wires, 480);
         assert!(app.wires.position().is_some());
         while app.wires.heard.pop().is_some() {}
-        app.wires.complain(cpal::Error::new(kind));
+        app.wires.pulse.complain(cpal::Error::new(kind));
         let wanted = is_lost.then(|| ("lost".to_owned(), json!(LOST)));
         assert_eq!(told(&app), Vec::from_iter(wanted), "{kind:?}");
         assert_eq!(told(&app), []);
         assert_eq!(app.wires.position().is_none(), is_lost);
         assert_eq!(app.problem().is_some(), is_lost);
     }
+}
+
+const RUN: Order = Order::Run {
+    count_in: true,
+    whole: false,
+};
+
+/// How many steps of the song the window hears of, and nothing about a sound that is gone.
+fn steps(app: &App) -> usize {
+    let told = told(app);
+    let is_calm = |what: &str| what != "lost" && what != "stopped";
+    assert!(told.iter().all(|(what, _)| is_calm(what)), "{told:?}");
+    told.iter().filter(|(what, _)| what == "step").count()
+}
+
+/// On Linux this came about once in ten times when the app began. The song stopped, and the window said that it
+/// was still counting in.
+#[test]
+fn a_song_goes_on_after_a_complaint_when_the_sound_does() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    app.wires.order(RUN);
+    let complain = || {
+        let unclear = cpal::ErrorKind::BackendError;
+        app.wires.pulse.complain(cpal::Error::new(unclear));
+    };
+    let mut heard = 0;
+    for _ in 0..80 {
+        plugs.hear(&app, 4_800);
+        complain();
+        heard += steps(&app);
+        sleep(Duration::from_millis(10));
+        app.look_for_sound();
+    }
+    assert!(heard > 30, "only {heard} steps");
+
+    let looks = (0..200).find_map(|look| {
+        sleep(Duration::from_millis(10));
+        let told = told(&app);
+        (!told.is_empty()).then_some((look, told))
+    });
+    let (look, told) = looks.unwrap();
+    assert!(look >= 25, "{look}");
+    assert_eq!(told, [("lost".to_owned(), json!(LOST))]);
+}
+
+#[test]
+fn what_is_begun_without_a_speaker_is_said_not_to_play() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    plugs.pull_out(&app);
+    app.conduct(RUN);
+    assert_eq!(told(&app), [("stopped".to_owned(), json!(LOST))]);
+    assert_eq!(told(&app), []);
+}
+
+/// Another speaker begins without the song, whoever asked for it.
+#[test]
+fn a_song_that_the_deck_does_not_play_any_more_is_told_once() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL, "headphones"]);
+    let app = plugs.app();
+    app.first_sound();
+    let look = |app: &App| {
+        plugs.hear(app, 480);
+        steps(app)
+    };
+    app.conduct(RUN);
+    assert!((0..100).map(|_| look(&app)).sum::<usize>() > 0);
+    app.use_speaker(Some("headphones".into())).unwrap();
+    let all: Vec<_> = (0..10)
+        .flat_map(|_| {
+            plugs.hear(&app, 480);
+            told(&app)
+        })
+        .collect();
+    assert_eq!(all, [("stopped".to_owned(), json!(null))]);
+}
+
+#[test]
+fn a_song_that_is_begun_and_ended_by_somebody_is_never_said_to_have_stopped() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    let whole = Order::Run {
+        count_in: false,
+        whole: true,
+    };
+    let from = Order::RunFrom {
+        from: 0,
+        place: None,
+    };
+    for order in [RUN, Order::Stop, from, RUN, whole, Order::Stop, Order::Stop] {
+        app.conduct(order);
+        // Also while the deck did not hear of it yet.
+        (0..5).for_each(|_| assert_eq!(steps(&app), 0));
+        for _ in 0..30 {
+            plugs.hear(&app, 480);
+            steps(&app);
+        }
+    }
+}
+
+/// The deck takes an order while it makes a piece of sound, and says where the song is after that.
+#[test]
+fn the_deck_gets_the_time_to_begin_and_a_song_that_is_over_has_not_stopped() {
+    let app = App::quiet();
+    app.wires.order(RUN);
+    app.wires.orders.pop();
+    for _ in 0..2 {
+        assert_eq!(told(&app), []);
+        app.wires.pulse.beat();
+    }
+    assert_eq!(told(&app), [("stopped".to_owned(), json!(null))]);
+
+    app.wires.order(RUN);
+    app.wires.orders.pop();
+    app.wires.heard.force_push(Heard::End);
+    assert_eq!(told(&app), [("end".to_owned(), json!(null))]);
+    (0..5).for_each(|_| app.wires.pulse.beat());
+    assert_eq!(told(&app), []);
 }
 
 #[test]
@@ -460,7 +587,7 @@ impl Plugs {
         self.are(&[]);
         *locked(&self.playing) = None;
         let gone = cpal::ErrorKind::DeviceNotAvailable;
-        app.wires.complain(cpal::Error::new(gone));
+        app.wires.pulse.complain(cpal::Error::new(gone));
         assert_eq!(told(app), [("lost".to_owned(), json!(LOST))]);
     }
 

@@ -131,6 +131,7 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     midi: hear('midi'),
     trouble: hear('trouble'),
     lost: hear('lost'),
+    stopped: hear('stopped'),
     pen: hear('pen'),
   };
   const end = fake.follow(listeners);

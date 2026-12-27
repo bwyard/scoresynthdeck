@@ -5,6 +5,7 @@
 )]
 
 use crate::gear::{self, Kind};
+use crate::pulse::Pulse;
 use crate::second_core::SecondCore;
 use crate::shown::Touched;
 use cpal::traits::{DeviceTrait, StreamTrait};
@@ -40,10 +41,10 @@ pub struct Wires {
     pub controls: ArrayQueue<Touched>,
     /// Only the latest are kept.
     pub moments: ArrayQueue<Moment>,
-    /// What the sound card complained about. It is only told to somebody outside the sound thread.
-    pub complaints: ArrayQueue<cpal::Error>,
-    /// Nothing is heard any more: the speaker is gone, or the helper that plays the song.
-    pub lost: AtomicBool,
+    /// Whether anything is still heard. It is lost with the speaker, or with the helper that plays the song.
+    pub pulse: Pulse,
+    /// Somebody began to play, and did not end it.
+    is_wanted: AtomicBool,
     position: AtomicI64,
 }
 
@@ -55,8 +56,8 @@ impl Wires {
             drawing: ArrayQueue::new(WAITING),
             controls: ArrayQueue::new(WAITING),
             moments: ArrayQueue::new(MOMENTS),
-            complaints: ArrayQueue::new(MOMENTS),
-            lost: AtomicBool::new(false),
+            pulse: Pulse::new(),
+            is_wanted: AtomicBool::new(false),
             position: AtomicI64::new(STOPPED),
         }
     }
@@ -71,21 +72,50 @@ impl Wires {
         while self.orders.pop().is_some() {}
     }
 
-    pub fn complain(&self, error: cpal::Error) {
-        if gear::is_the_end(error.kind()) {
-            self.lost.store(true, Ordering::Relaxed);
-        }
-        let _ = self.complaints.push(error);
-    }
-
     /// Asks the sound thread for something. It is lost when far too much is waiting.
     pub fn order(&self, order: Order) {
+        match order {
+            Order::Run { .. } | Order::RunFrom { .. } | Order::Around { .. } => self.want(true),
+            Order::Stop | Order::Open(_) => self.want(false),
+            _ => {}
+        }
         let _ = self.orders.push(order);
+    }
+
+    /// Says whether something should play now.
+    pub fn want(&self, is_wanted: bool) {
+        self.is_wanted.store(is_wanted, Ordering::Relaxed);
     }
 
     /// Where the song is, in ticks since it began to play.
     pub fn position(&self) -> Option<i64> {
         Some(self.position.load(Ordering::Relaxed)).filter(|now| *now != STOPPED)
+    }
+}
+
+/// Notices when nothing plays though somebody began it, whatever the reason is.
+#[derive(Debug, Default)]
+pub struct Watch {
+    /// How much sound was made when it was noticed first.
+    since: Option<u64>,
+}
+
+impl Watch {
+    /// Says so once. Without a speaker it is clear at once. With one, the deck first has to do what it was asked.
+    pub fn has_stopped(&mut self, wires: &Wires, is_silent: bool) -> bool {
+        let is_wanted = wires.is_wanted.load(Ordering::Relaxed);
+        let has_heard = is_silent || wires.orders.is_empty();
+        if !(is_wanted && has_heard && wires.position().is_none()) {
+            self.since = None;
+            return false;
+        }
+        let beats = wires.pulse.beats();
+        let has_stopped = is_silent || beats >= *self.since.get_or_insert(beats) + 2;
+        if has_stopped {
+            self.since = None;
+            wires.want(false);
+        }
+        has_stopped
     }
 }
 
@@ -162,11 +192,12 @@ impl<H: Helper> Speakers<H> {
             }
         }
         if !deck.is_whole() {
-            wires.lost.store(true, Ordering::Relaxed);
+            wires.pulse.lose();
         }
         wires
             .position
             .store(deck.position().unwrap_or(STOPPED), Ordering::Relaxed);
+        wires.pulse.beat();
     }
 }
 
@@ -194,7 +225,7 @@ fn open<T: SizedSample + FromSample<f32>>(
             let late = times.playback.duration_since(times.callback);
             speakers.fill(output, &wires, (Instant::now(), late));
         },
-        move |error| complains.complain(error),
+        move |error| complains.pulse.complain(error),
         None,
     )
 }

@@ -72,6 +72,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     wanted = 'part';
   };
 
+  const isRecording = () => layersBefore !== null;
   const finishRecording = async (before: number) => {
     layersBefore = null;
     paused = false;
@@ -86,7 +87,8 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     layersBefore = song.layers.length;
     await deck.record(true);
     await runOpenPart();
-    say('What you play goes round in the loop');
+    // Without any sound it is over already.
+    if (isRecording()) say('What you play goes round in the loop');
   };
 
   /** Whether it is open, and still wanted. */

@@ -75,6 +75,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
 | Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song, which stay there when they are thrown away. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
+| A speaker or microphone that complains and goes on, one that only stands still, and a song that the deck does not play any more | inside `crates/deck-sim/src/pulse.rs` and `app/record.rs`, `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
 | The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
