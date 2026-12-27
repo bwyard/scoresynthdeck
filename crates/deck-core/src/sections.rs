@@ -168,6 +168,16 @@ impl<'a> Round<'a> {
         })
     }
 
+    /// The layers whose moves are heard now, also with a layer that is heard by itself.
+    pub fn sweeping(self, passed: f64) -> impl Iterator<Item = &'a Layer> + Clone {
+        let whole = self.whole();
+        let now = passed.max(0.0) as i64 % whole;
+        let layers = self.layers.iter();
+        layers.filter(move |layer| {
+            !layer.muted && layer.sweep.is_some() && layer.when.window(whole).contains(&now)
+        })
+    }
+
     fn has_beat_of(self, part: u8) -> bool {
         self.only
             .map_or(!self.beat.muted, |only| only == Track::Beat { part })
@@ -182,7 +192,7 @@ impl<'a> Round<'a> {
     }
 
     pub fn is_empty(self) -> bool {
-        self.layers.iter().all(Layer::is_empty) && self.steps.iter().flatten().all(Option::is_none)
+        self.layers.iter().all(Layer::is_silent) && self.steps.iter().flatten().all(Option::is_none)
     }
 
     /// Where the hand is on the theremin, and where that sound goes. The last layer with a line at this
@@ -296,7 +306,9 @@ impl<'a> Round<'a> {
             && steps.all(|note| *note < NOTES)
             && layers.all(|layer| {
                 is_volume(layer.volume)
-                    && layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars))
+                    && (layer.sweep.is_some()
+                        || layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars)))
+                    && layer.has_sound_sweep()
                     && layer.notes.iter().all(Note::is_sound)
                     && layer.take.iter().all(Take::is_sound)
                     && layer.lines.iter().all(Line::is_sound)

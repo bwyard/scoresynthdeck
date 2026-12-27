@@ -24,6 +24,9 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 5;
+/// A song that turns a knob by itself. The numbers between belong to versions that this one knows nothing of, and
+/// it would lose what is new in them.
+const MOVES: u32 = 9;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
 ///
@@ -147,7 +150,9 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_no_samples() {
+    if song.has_sweeps() {
+        MOVES
+    } else if !song.has_no_samples() {
         FORMAT
     } else if !song.has_first_levels()
         || !song.has_first_sounds()
@@ -267,11 +272,15 @@ pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
 
 pub const TOO_NEW: &str = "it was made with a newer version of Synth Deck";
 
-/// What is in a file and in its head, unless its format is newer than this app knows.
-pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> Result<(Head, T)> {
+/// What is in a file and in its head, unless it has a format that this app does not know.
+pub fn read_page<T: DeserializeOwned>(
+    place: Place,
+    name: &str,
+    is_known: impl Fn(u32) -> bool,
+) -> Result<(Head, T)> {
     let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
     let head: Head = serde_json::from_str(&text)?;
-    if head.format > newest {
+    if !is_known(head.format) {
         return Err(TOO_NEW.into());
     }
     Ok((head, serde_json::from_str(&text)?))
@@ -279,7 +288,8 @@ pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> 
 
 /// A song without what the microphone heard and without its samples, which are in other files.
 fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
-    let (head, song): (Head, Song) = read_page(place, name, FORMAT)?;
+    let (head, song): (Head, Song) =
+        read_page(place, name, |format| format <= FORMAT || format == MOVES)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
@@ -483,9 +493,9 @@ pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
-        Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
-        Source, Speakers, Strum, When, first_parts,
+        Arpeggio, Arrange, Change, Chord, Easy, EffectDial, Effects, Ending, EndingKind, Levels,
+        Mix, MixDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape,
+        ShapeDial, SoundGroup, Source, Speakers, Strum, SweepDial, When, first_parts,
     };
 
     fn beat() -> Song {
@@ -1355,6 +1365,54 @@ mod tests {
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
         assert!(!text.contains("\"beat\"") && !text.contains("ending"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_with_a_move_says_so_and_opens_as_it_was() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let dial = SweepDial::Shape {
+            dial: ShapeDial::Cutoff,
+        };
+        let echo = SweepDial::Effect {
+            dial: EffectDial::Echo,
+        };
+        let slow = |dial| Change::Sweep {
+            layer: None,
+            dial,
+            from: 0.2,
+            to: 0.9,
+            bars: 2,
+        };
+        let song = beat().changed(slow(dial)).changed(slow(echo));
+        save(place.path(), "song-1", &song)?;
+        let file = place.path().join("song-1.json");
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"format\":9") && text.contains("\"sweep\""));
+        assert_eq!(open(place.path(), "song-1")?, song);
+        // Without its moves it is a song as before.
+        let layers = (0..2).map(|_| Change::RemoveLayer { layer: 0 });
+        let song = layers.fold(song, Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"format\":1") && !text.contains("sweep"));
+        Ok(())
+    }
+
+    /// Their numbers are lower than that of a song with moves, but this version would lose what they have.
+    #[test]
+    fn a_song_from_a_version_beside_this_one_is_refused_and_left_whole() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let file = place.path().join("song-1.json");
+        save(place.path(), "song-1", &beat())?;
+        let text = std::fs::read_to_string(&file)?;
+        for format in [6, 7, 8, 10] {
+            let other = text.replace("\"format\":1", &format!("\"format\":{format}"));
+            std::fs::write(&file, &other)?;
+            let problem = open(place.path(), "song-1").err().map(|e| e.to_string());
+            assert_eq!(problem.as_deref(), Some(TOO_NEW), "{format}");
+            assert_eq!(std::fs::read_to_string(&file)?, other);
+        }
         Ok(())
     }
 

@@ -106,10 +106,16 @@ export const createListing = (around: Around) => {
         tape.song.steps[part]?.some((note) => note !== null),
     );
     return [
-      ...tape.song.layers.map((one, index) => ({
-        shown: { kind: 'layer', layer: index } as const,
-        name: `${String(index + 1)} ${layerName(one)}${one.muted ? ' (off)' : ''}`,
-      })),
+      ...tape.song.layers.flatMap((one, index) =>
+        one.sweep
+          ? []
+          : [
+              {
+                shown: { kind: 'layer', layer: index } as const,
+                name: `${String(index + 1)} ${layerName(one)}${one.muted ? ' (off)' : ''}`,
+              },
+            ],
+      ),
       ...beats.map((part) => ({
         shown: { kind: 'beat', part } as const,
         name: `Beat of ${partName(part)}, ${name(part)}`,

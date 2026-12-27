@@ -237,6 +237,17 @@ export const textThatDoesNotFit = async (app: App) => {
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
+  const inSlowMove = await lookBehind('Slow move', async () =>
+    (await app.text('.device .knobs')).includes('What moves'),
+  );
+  const inMoved = await lookBehind('Make it', async () =>
+    (await app.text('.device')).includes('Filter move: Beat'),
+  );
+  await app.press('Undo');
+  await until(
+    async () => !(await app.text('.device')).includes('Filter move: Beat'),
+    () => 'Undo does not take the slow move away',
+  );
   const inLoops = await lookBehind('Kept loops', async () =>
     (await app.text('.device')).includes('Nothing is kept yet'),
   );
@@ -277,6 +288,8 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inNotes,
     ...inNewLayer,
     ...inLayers,
+    ...inSlowMove,
+    ...inMoved,
     ...inLoops,
     ...inOnlyHere,
     ...inHere,

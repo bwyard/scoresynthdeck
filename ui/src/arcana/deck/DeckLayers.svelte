@@ -1,5 +1,6 @@
 <script lang="ts">
   import { whereText } from '../../arranging';
+  import Slope from '../../glyphs/Slope.svelte';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
@@ -12,6 +13,7 @@
   const { session }: Props = $props();
   const { layering, tape } = $derived(session);
   const row = $derived(layering.row);
+  const sweep = $derived(tape.song.layers[row?.layer ?? -1]?.sweep);
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -28,7 +30,7 @@
   <section>
     <Scroll>
       {#each layering.rows as one, at (at)}
-        {const { name, muted, volume } = $derived(one)}
+        {const { name, muted, volume, isMove } = $derived(one)}
         {const about = $derived(aboutRow(one))}
         <div class="row" role="group" aria-label={name}>
           <Button
@@ -40,7 +42,7 @@
             }}
             ><span class={{ muted }}>{name}</span>
             {#if about}<small>{about}</small>{/if}
-            <b>{volumeText(volume)}</b></Button
+            {#if !isMove}<b>{volumeText(volume)}</b>{/if}</Button
           >
           <Button
             aria-label="{name} is {muted ? 'off' : 'on'}"
@@ -52,15 +54,19 @@
     </Scroll>
     <div class="change">
       {#if row}
-        <Turner
-          name="How loud"
-          text={volumeText(row.volume)}
-          less="Softer"
-          more="Louder"
-          onturn={layering.louder}
-        />
-        {#if isArranged}
-          <Button onclick={layering.everywhere}>As loud in all parts</Button>
+        {#if sweep}
+          <Slope {...sweep} />
+        {:else}
+          <Turner
+            name="How loud"
+            text={volumeText(row.volume)}
+            less="Softer"
+            more="Louder"
+            onturn={layering.louder}
+          />
+          {#if isArranged}
+            <Button onclick={layering.everywhere}>As loud in all parts</Button>
+          {/if}
         {/if}
         {#if layering.canBeShorter}
           <Turner
@@ -71,9 +77,14 @@
             onturn={layering.longerBy}
           />
         {/if}
-        {#if row.layer !== null}
-          <Button onclick={layering.remove}>Take this layer out</Button>
-        {/if}
+        <div class="pair">
+          {#if !row.isMove}
+            <Button onclick={() => session.show('sweep')}>Slow move</Button>
+          {/if}
+          {#if row.layer !== null}
+            <Button onclick={layering.remove}>Take this layer out</Button>
+          {/if}
+        </div>
       {/if}
     </div>
   </section>
@@ -110,6 +121,12 @@
   .change {
     display: grid;
     align-content: start;
+    gap: 0.4em;
+  }
+  .pair {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     gap: 0.4em;
   }
 </style>

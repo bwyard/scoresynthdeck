@@ -24,12 +24,15 @@ type Job = {
   readonly ends: [string, string];
 };
 /** What the first four knobs do on the effects, in their order. */
-const JOBS: readonly Job[] = [
+export const EFFECT_DIALS: readonly Job[] = [
   { dial: 'echo', name: 'Echo', ends: ['Off', 'A lot'] },
   { dial: 'echoTime', name: 'Echo time', ends: ['Short', 'Long'] },
   { dial: 'reverb', name: 'Reverb', ends: ['Off', 'A lot'] },
   { dial: 'room', name: 'Room size', ends: ['Small', 'Hall'] },
 ];
+
+export const effectName = (dial: EffectDial) =>
+  EFFECT_DIALS.find((job) => job.dial === dial)?.name ?? '';
 
 const timeSlider = (name: string, knob: number, value: number): Slider => {
   const at = Math.min(Math.floor(value * ECHO_TIMES.length), ECHO_TIMES.length - 1);
@@ -37,7 +40,7 @@ const timeSlider = (name: string, knob: number, value: number): Slider => {
 };
 
 export const effectSliders = (effects: Effects): readonly Slider[] =>
-  JOBS.map(({ dial, name, ends }, knob) =>
+  EFFECT_DIALS.map(({ dial, name, ends }, knob) =>
     dial === 'echoTime'
       ? timeSlider(name, knob, effects[dial])
       : sliderOf({ name, ends, choices: [] }, knob, effects[dial]),
@@ -45,11 +48,11 @@ export const effectSliders = (effects: Effects): readonly Slider[] =>
 
 /** Sets what a knob does on the effects. Nothing for a knob that does something else. */
 export const effectTo = (knob: number, value: number): Change | undefined => {
-  const dial = JOBS[knob]?.dial;
+  const dial = EFFECT_DIALS[knob]?.dial;
   return dial && { kind: 'effect', dial, value: inRange(value) };
 };
 
 export const effectBy = (effects: Effects, knob: number, clicks: number) => {
-  const dial = JOBS[knob]?.dial;
+  const dial = EFFECT_DIALS[knob]?.dial;
   return dial && effectTo(knob, effects[dial] + clicks * TURN);
 };

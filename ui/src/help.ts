@@ -355,6 +355,7 @@ export const GUIDES: readonly Guide[] = [
       'Play the piano or the pads. When the loop is over it starts again, and you hear what you played.',
       'A wrong note? [Undo] takes away the last one. Press it again for the one before.',
       'Want another sound first? Press Pause on the screen. Try anything, nothing is recorded. Then press Go on.',
+      'A knob you turn while the song plays is recorded too. See Turn a knob slowly before a drop.',
       'Keep playing to add more, or press the same button again to finish.',
       'All of it is now one layer on the screen. Record again to add another.',
       'If you do not like it, press [Undo].',
@@ -401,6 +402,20 @@ export const GUIDES: readonly Guide[] = [
       'When a part plays more than once, its last bar is that of the last time. So the fill comes only before the next part.',
       'Is the fill one bar long? Give it a Length of 1 bar. Then you can play it in any bar.',
       'With This part, every round ends with the fill.',
+    ],
+  },
+  {
+    title: 'Turn a knob slowly before a drop',
+    steps: [
+      'A filter that opens slowly tells everybody that something big comes. The song can turn a knob like that by itself.',
+      'Press [Build] and touch the part before the drop. Press Layers, pick the layer that should change, or the beat, and press Slow move.',
+      'What moves says which knob. Choose From, To, and Over how many bars. Then press Make it, and [Play].',
+      'It gets there right at the end of the part. For 16 bars in a part of 8, first press More often on [Build], so that the part plays two times.',
+      'You can turn it by hand too. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Effects all work, also from a MIDI knob.',
+      'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
+      'Every knob gets a layer of its own, such as Filter move. Turn it off or take it out under Layers. Turn the same knob again to change it.',
+      'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
+      'A filter changes most on a bright sound. A list to pick from and the slider This sound can not be recorded.',
     ],
   },
   {
@@ -700,6 +715,17 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Pick The change to hear only the end of a part and the begin of the next one, round and round.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
+    ],
+  },
+  {
+    title: 'Turn a knob slowly before a drop',
+    steps: [
+      'Press [Build], then Layers. Pick a layer or the beat with knob 1, and press Slow move.',
+      'Knob 1 says what moves, knobs 2 and 3 from where to where, and knob 4 over how many bars. Then press Make it.',
+      'It gets there right at the end of the part. For 16 bars in a part of 8, let the part play two times on [Build] first.',
+      'By hand: press [Record], and turn a knob of a sound that plays already, or one of Shape or Effects.',
+      'It is a layer of its own. Turn it off or take it out under Layers. Turn the same knob again to change it.',
+      'Take hold of a knob while a move plays, and your hand wins until the move begins again.',
     ],
   },
   {

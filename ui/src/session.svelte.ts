@@ -57,6 +57,7 @@ import { createTrying } from './trying.svelte';
 import { createShow } from './show.svelte';
 import { createStage } from './stage.svelte';
 import { createTape } from './tape.svelte';
+import { createSweeping } from './sweeping.svelte';
 import { createTapping } from './tapping.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -85,6 +86,7 @@ export type Side =
   | 'beat'
   | 'steps'
   | 'layers'
+  | 'sweep'
   | 'loops'
   | 'sounds'
   | 'songs'
@@ -428,6 +430,14 @@ export const createSession = (deck: Deck, store: Store) => {
     say,
   });
   const layering = createLayering({ tape, say });
+  const sweeping = createSweeping({
+    tape,
+    layering,
+    say,
+    leave: () => {
+      turnTheScreenTo('layers');
+    },
+  });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
   const apart = createApart({ deck, say, look: tape.look });
@@ -453,6 +463,7 @@ export const createSession = (deck: Deck, store: Store) => {
     build: arranging,
     steps: listing,
     layers: layering,
+    sweep: sweeping,
     chop: chopping,
     loops: keeping,
   } as const;
@@ -815,6 +826,7 @@ export const createSession = (deck: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    sweeping,
     /** Loops that are kept for other songs. */
     keeping,
     /** Sound files of every layer. */

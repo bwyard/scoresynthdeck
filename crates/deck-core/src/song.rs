@@ -9,6 +9,7 @@ use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::sounds::is_from_before;
 use crate::span::SpanChange;
+use crate::sweep::{Sweep, SweepDial};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
@@ -87,6 +88,10 @@ pub struct Layer {
     /// In which bars it is heard while it is on.
     #[serde(default, skip_serializing_if = "is_first")]
     pub when: When,
+    /// A knob that the song turns by itself. Such a layer has nothing else, and always bars of its own, which can
+    /// be more than its part has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sweep: Option<Sweep>,
 }
 
 impl Default for Layer {
@@ -101,6 +106,7 @@ impl Default for Layer {
             output: Output::default(),
             bars: None,
             when: When::default(),
+            sweep: None,
         }
     }
 }
@@ -157,6 +163,11 @@ impl Layer {
     }
 
     pub(crate) fn is_empty(&self) -> bool {
+        self.is_silent() && self.sweep.is_none()
+    }
+
+    /// Whether nothing of it is heard by itself. A move is not.
+    pub(crate) fn is_silent(&self) -> bool {
         self.notes.is_empty() && self.take.is_none() && self.lines.is_empty()
     }
 
@@ -272,6 +283,15 @@ pub enum Change {
     Round {
         layer: usize,
         bars: Option<u8>,
+    },
+    /// Lets the song turn a knob of a layer of the open part from here to there, or of its beat when there is no
+    /// layer. It gets there at the end of the part, and takes this many bars.
+    Sweep {
+        layer: Option<usize>,
+        dial: SweepDial,
+        from: f32,
+        to: f32,
+        bars: u8,
     },
     /// Turns the layers of all other parts that sound the same off or on too, and makes them as loud. Without
     /// a layer it is for the beats.
@@ -457,12 +477,17 @@ impl Song {
     }
 
     /// How long a layer of the open part is before it begins again, in ticks. A layer that is not there has
-    /// the length of the part.
+    /// the length of the part. In a move there is no time for a note.
     pub(crate) fn round_of(&self, layer: usize) -> i64 {
         let part = self.length();
-        self.layers
-            .get(layer)
-            .map_or(part, |layer| layer.round(part))
+        self.layers.get(layer).map_or(part, |layer| {
+            layer.sweep.as_ref().map_or(layer.round(part), |_| 0)
+        })
+    }
+
+    fn is_sweep(&self, layer: usize) -> bool {
+        let layer = self.layers.get(layer);
+        layer.is_some_and(|layer| layer.sweep.is_some())
     }
 
     fn output_of(&mut self, source: Source) -> Option<&mut Output> {
@@ -505,6 +530,19 @@ impl Song {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
             }
+            Change::Round { layer, bars } if self.is_sweep(layer) => {
+                let longest = self.longest_sweep();
+                if let Some(layer) = self.layers.get_mut(layer) {
+                    layer.bars = Some(bars.unwrap_or(longest).clamp(1, longest));
+                }
+            }
+            Change::Sweep {
+                layer,
+                dial,
+                from,
+                to,
+                bars,
+            } => return self.swept((layer, dial), (from, to), bars),
             Change::Round { layer, bars } => {
                 let bars = bars
                     .map(|bars| bars.max(1))

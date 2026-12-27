@@ -51,8 +51,17 @@ fn has_steps(section: &Section) -> bool {
     section.steps.iter().flatten().any(Option::is_some)
 }
 
+/// Moves turn the knobs of every layer, so each of these songs has all of them.
+fn only_sweeps(layers: Vec<Layer>) -> Vec<Layer> {
+    let layers = layers.into_iter();
+    layers.filter(|layer| layer.sweep.is_some()).collect()
+}
+
 /// Lines of the theremin are never heard together, so what covers a line here stays there, without sound.
 fn covering(layer: Layer) -> Option<Layer> {
+    if layer.sweep.is_some() {
+        return Some(layer);
+    }
     (!layer.lines.is_empty()).then(|| Layer {
         volume: 0.0,
         notes: Vec::new(),
@@ -84,7 +93,7 @@ fn only_layer(section: Section, wanted: &Kind, samples: &[Sample]) -> Section {
 
 fn without_sound(section: Section) -> Section {
     Section {
-        layers: Vec::new(),
+        layers: only_sweeps(section.layers),
         beat: Level {
             muted: true,
             ..section.beat
@@ -145,7 +154,7 @@ impl Song {
             name: BEAT.into(),
             is_off: !with_beat.iter().any(|section| is_heard(section.beat)),
             song: bare.clone().with_all_sections(|section| Section {
-                layers: Vec::new(),
+                layers: only_sweeps(section.layers),
                 ..section
             }),
         });

@@ -20,7 +20,8 @@ fn level_followed(before: Level, now: Level, here: Level) -> Level {
 
 /// Everything in a layer but its level and where it goes.
 fn has_music_of(layer: &Layer, other: &Layer) -> bool {
-    (&layer.notes, &layer.take, &layer.lines) == (&other.notes, &other.take, &other.lines)
+    (&layer.notes, &layer.take, &layer.lines, &layer.sweep)
+        == (&other.notes, &other.take, &other.lines, &other.sweep)
 }
 
 fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
@@ -32,6 +33,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),
         bars: followed(&before.bars, now.bars, here.bars),
+        sweep: followed(&before.sweep, now.sweep.clone(), here.sweep),
         ..Layer::default()
     };
     layer.set_level(level);

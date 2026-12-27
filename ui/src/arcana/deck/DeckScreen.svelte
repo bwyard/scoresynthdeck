@@ -16,6 +16,7 @@
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckLayers from './DeckLayers.svelte';
+  import DeckSlowMove from './DeckSlowMove.svelte';
   import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
@@ -76,6 +77,7 @@
     theremin: DeckTheremin,
     steps: DeckSteps,
     layers: DeckLayers,
+    sweep: DeckSlowMove,
     loops: DeckLoops,
     apart: DeckApart,
     easy: DeckEasy,
@@ -101,7 +103,7 @@
   );
 
   /** The notes and the layers of a part are one step further than Build. */
-  const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
+  const isInBuild = $derived(['steps', 'layers', 'sweep', 'loops'].includes(session.side));
   const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';

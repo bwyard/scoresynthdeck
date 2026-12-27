@@ -21,7 +21,7 @@ describe('recording', () => {
     deck.addLayer();
     await user.click(button(/^Record/));
     await user.click(button(/^Finish/));
-    expect(status()).toHaveTextContent('No notes, so nothing was added');
+    expect(status()).toHaveTextContent('Nothing was played or turned, so nothing was added');
   });
 
   it('can wait while something is tried, and goes on', async () => {

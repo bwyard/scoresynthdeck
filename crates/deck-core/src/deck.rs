@@ -1,5 +1,5 @@
 use crate::easy::{NOTES, Notes};
-use crate::effects::Rack;
+use crate::effects::{Rack, Wanted};
 use crate::hands::{Hands, Moment};
 use crate::leaving::Leaving;
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
@@ -166,6 +166,8 @@ pub struct SongHalf {
     sound: [Frame; PIECE],
     /// The part of it that is the click, which gets no effects.
     clicks: [f32; PIECE],
+    /// How the effects are in every block of it.
+    effects: [Wanted; PIECE / BLOCK],
     /// The song before, as long as it is heard. It has its effects already.
     before: Ringing,
     rung: [Frame; PIECE],
@@ -180,6 +182,7 @@ impl SongHalf {
             click,
             sound,
             clicks,
+            effects,
             before,
             rung,
             frames,
@@ -194,8 +197,10 @@ impl SongHalf {
             *block = before.next();
         }
         let blocks = sound.chunks_mut(BLOCK).zip(clicks.chunks_mut(BLOCK));
-        for (block, clicks) in blocks.take(*frames / BLOCK) {
+        let blocks = blocks.zip(effects).take(*frames / BLOCK);
+        for ((block, clicks), effects) in blocks {
             let mut mix = [SILENCE; BLOCK];
+            *effects = player.effects();
             let counting_in = player.position().is_some_and(|now| now < 0);
             let beat = player.render(&mut mix, &mut |what| {
                 if heard.len() < MOST_HEARD {
@@ -458,6 +463,7 @@ impl<H: Helper> Deck<H> {
             theremin_gain: Gain::default(),
             mix,
             song: Some(Box::new(SongHalf {
+                effects: [Wanted::of(song.effects, song.tempo); PIECE / BLOCK],
                 player: Player::new(sample_rate, song),
                 click: Click {
                     on: true,
@@ -813,16 +819,15 @@ impl<H: Helper> Deck<H> {
         }
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
-            let wanted = song.player.effects();
             let played = song.sound.chunks(BLOCK).zip(song.clicks.chunks(BLOCK));
-            let played = played.zip(song.rung.chunks(BLOCK));
+            let played = played.zip(song.rung.chunks(BLOCK)).zip(&song.effects);
             let blocks = self.piece.chunks_mut(BLOCK).zip(played);
-            for (block, ((sound, clicks), rung)) in blocks.take(self.frames / BLOCK) {
+            for (block, (((sound, clicks), rung), wanted)) in blocks.take(self.frames / BLOCK) {
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
                 let frames = block.iter_mut().zip(sound).zip(clicks).zip(rung);
                 for ((((out, song), click), rung), gain) in frames.zip(gains) {
                     let both = [out[0] + song[0], out[1] + song[1]];
-                    let [left, right] = self.rack.after(both, *click, &wanted);
+                    let [left, right] = self.rack.after(both, *click, wanted);
                     let open = self.hush.next();
                     *out = [
                         finish((left + rung[0]) * gain[0]) * open,

@@ -102,8 +102,8 @@ impl Ringing {
         player.set_song(song);
         player.set_push(push);
         player.follow(led);
-        rack.begin(&player.effects());
         player.run(false, is_whole);
+        rack.begin(&player.effects());
     }
 
     /// Ends all of it at once, and lets go of its song. It clicks while it is still heard.
@@ -143,6 +143,7 @@ impl Ringing {
     fn ring(&mut self, mix: &mut [Frame; BLOCK]) {
         let seconds = BLOCK as f32 / self.sample_rate as f32;
         let levels = self.mix.levels;
+        let wanted = self.player.effects();
         self.player.render(mix, &mut |_| {});
         self.live.render_at(Some(self.player.clock()), levels, mix);
         let gains = self
@@ -150,7 +151,6 @@ impl Ringing {
             .next(levels.gains(self.mix.theremin.into()), seconds);
         let hand = std::iter::repeat_with(|| self.theremin.next());
         add(mix, hand, gains);
-        let wanted = self.player.effects();
         let fade = (LAST_FADE_SECONDS * self.sample_rate) as f32;
         for frame in mix {
             let gain = (self.left as f32 / fade).min(1.0);

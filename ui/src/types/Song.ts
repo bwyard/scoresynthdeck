@@ -24,4 +24,8 @@ sections: Array<Section>, open: number,
 /**
  * How the whole song goes. Empty while it is only one loop.
  */
-order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, samples: Array<Sample>, };
+order: Array<Place>, 
+/**
+ * How many bars a slow move of the open part can have.
+ */
+longestMove: number, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, samples: Array<Sample>, };

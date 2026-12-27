@@ -73,7 +73,7 @@ fn song_of(page: &Page) -> Option<Song> {
 }
 
 fn read(place: Place, id: u64) -> Result<(Page, Song)> {
-    let page: Page = read_page(place, &file_of(id), FORMAT)?.1;
+    let page: Page = read_page(place, &file_of(id), |format| format <= FORMAT)?.1;
     if sound_at(page.part.sound).is_none() {
         return Err(files::TOO_NEW.into());
     }

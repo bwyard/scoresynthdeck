@@ -45,6 +45,7 @@ const FURTHER = [
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
+  { page: 'Slow move', way: ['Build', 'Layers', 'Slow move'], there: 'What moves' },
   { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
   {

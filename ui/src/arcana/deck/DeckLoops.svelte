@@ -38,7 +38,9 @@
       {/each}
     </Scroll>
     <div class="change">
-      {#if !keeping.isAsking}
+      {#if layering.row?.isMove}
+        <p>A slow move stays in its song. Pick another layer to keep.</p>
+      {:else if !keeping.isAsking}
         <Button disabled={keeping.isBusy} onclick={keeping.keep}
           >Keep {layering.row?.name ?? 'Beat'}</Button
         >

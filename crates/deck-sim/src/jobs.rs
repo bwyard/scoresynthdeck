@@ -1,6 +1,6 @@
 //! What the knobs, sliders, buttons and pedals of a MIDI device do. Nothing here is on the sound thread.
 
-use deck_core::MixDial;
+use deck_core::{EffectDial, MixDial, ShapeDial};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use ts_rs::TS;
@@ -24,6 +24,10 @@ pub enum Does {
     Level(MixDial),
     ThisSound,
     Knob(usize),
+    /// How this sound starts and fades, and its filter.
+    Shape(ShapeDial),
+    /// One of the effects over everything.
+    Effect(EffectDial),
     Speed,
     Hold,
     /// One beat of the speed.
@@ -47,7 +51,7 @@ const fn job(id: &'static str, name: &'static str, does: Does) -> Job {
 }
 
 /// Everything there is to give away. A new job is one line here.
-const JOBS: [Job; 22] = [
+const JOBS: [Job; 30] = [
     job("volume", "Volume", Does::Volume),
     job("one", "Group 1", Does::Level(MixDial::One)),
     job("two", "Group 2", Does::Level(MixDial::Two)),
@@ -57,6 +61,14 @@ const JOBS: [Job; 22] = [
     job("knob2", "Sound knob 2", Does::Knob(1)),
     job("knob3", "Sound knob 3", Does::Knob(2)),
     job("knob4", "Sound knob 4", Does::Knob(3)),
+    job("start", "Sound start", Does::Shape(ShapeDial::Attack)),
+    job("soundFade", "Sound fade", Does::Shape(ShapeDial::Release)),
+    job("filter", "Sound filter", Does::Shape(ShapeDial::Cutoff)),
+    job("edge", "Sound edge", Does::Shape(ShapeDial::Resonance)),
+    job("echo", "Echo", Does::Effect(EffectDial::Echo)),
+    job("echoTime", "Echo time", Does::Effect(EffectDial::EchoTime)),
+    job("reverb", "Reverb", Does::Effect(EffectDial::Reverb)),
+    job("room", "Room size", Does::Effect(EffectDial::Room)),
     job("speed", "Speed", Does::Speed),
     job("hold", "Hold notes", Does::Hold),
     job("play", "Play", Does::Command("play")),

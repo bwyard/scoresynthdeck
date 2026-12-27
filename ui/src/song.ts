@@ -26,6 +26,7 @@ export const EMPTY: Song = {
   sections: [{ name: null, title: 'Part 1', of: null, bars: 2 }],
   open: 0,
   order: [],
+  longestMove: 2,
   effects: NO_EFFECTS,
   easy: NO_HELP,
   mix: NO_MIX,

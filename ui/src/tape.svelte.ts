@@ -3,6 +3,7 @@ import { orderOf, titleOf } from './arranging';
 import { EMPTY, placeText, savedAt } from './song';
 import type { Arrange } from './types/Arrange';
 import type { Change } from './types/Change';
+import type { Layer } from './types/Layer';
 import type { Led } from './types/Led';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
@@ -22,6 +23,14 @@ type Around = {
 };
 
 /** The song: playing, recording and changing it. */
+/** A knob that was turned again changes the layer it had. */
+const addedText = (before: readonly Layer[], after: readonly Layer[]) => {
+  if (after.length === before.length + 1) return 'Undo takes the last layer away';
+  return JSON.stringify(after) === JSON.stringify(before)
+    ? 'Nothing was played or turned, so nothing was added'
+    : 'Undo takes away what you recorded';
+};
+
 export const createTape = (deck: Deck, { say, chosen }: Around) => {
   let song = $state.raw<Song>(EMPTY);
   /** What was begun with Play or a recording. */
@@ -39,8 +48,8 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
   let waiting = $state<number | null>(null);
   /** The part that plays now. */
   const sectionNow = $derived(place === null ? song.open : (orderOf(song)[place]?.section ?? 0));
-  /** How many layers there were when the recording began. */
-  let layersBefore = $state<number | null>(null);
+  /** The layers there were when the recording began. */
+  let layersBefore = $state.raw<readonly Layer[] | null>(null);
   let paused = $state(false);
   let microphone = $state<Microphone>('closed');
   let saved = $state.raw<readonly string[]>([]);
@@ -83,18 +92,14 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
   };
 
   const isRecording = () => layersBefore !== null;
-  const finishRecording = async (before: number) => {
+  const finishRecording = async (before: readonly Layer[]) => {
     layersBefore = null;
     paused = false;
     song = await deck.record(false);
-    say(
-      song.layers.length > before
-        ? 'Undo takes the last layer away'
-        : 'No notes, so nothing was added',
-    );
+    say(addedText(before, song.layers));
   };
   const startRecording = async () => {
-    layersBefore = song.layers.length;
+    layersBefore = song.layers;
     try {
       await deck.record(true);
     } catch (problem) {
@@ -104,7 +109,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     }
     await runOpenPart();
     // Without any sound it is over already.
-    if (isRecording()) say('What you play goes round in the loop');
+    if (isRecording()) say('What you play or turn goes round in the loop');
   };
 
   /** Whether it is open, and still wanted. */
