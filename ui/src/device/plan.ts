@@ -189,10 +189,10 @@ export const HOOK = { width: 14, z: 5.5, height: 2 } as const;
 
 /** Rows of slots that let warm air out: in the back edge behind the Pi, and below it. */
 type Slots = Area & { readonly count: number; readonly step: number };
-export const EDGE_SLOTS: Slots = { x: 228, y: 0, width: 3, height: 16, count: 9, step: 6 };
-export const BOTTOM_SLOTS: Slots = { x: 230, y: 20, width: 3, height: 55, count: 9, step: 6 };
-export const slotsOf = ({ count, step, ...slot }: Slots): readonly Area[] =>
-  Array.from({ length: count }, (_, at) => ({ ...slot, x: slot.x + at * step }));
+const EDGE_SLOTS: Slots = { x: 228, y: 0, width: 3, height: 16, count: 9, step: 6 };
+const BOTTOM_SLOTS: Slots = { x: 230, y: 20, width: 3, height: 55, count: 9, step: 6 };
+const slotsOf = ({ count, step, ...slot }: Slots, right: number): readonly Area[] =>
+  Array.from({ length: count }, (_, at) => ({ ...slot, x: slot.x + right + at * step }));
 
 /** Small round holes in the front, above a speaker or a microphone. */
 export type Hole = { readonly x: number; readonly y: number; readonly across: number };
@@ -230,13 +230,15 @@ export type Design = {
   readonly parts: readonly Item[];
   readonly wires: readonly Wire[];
   readonly modules: readonly Module[];
+  /** How much further to the right the Pi is, with the slots for its air. */
+  readonly piRight?: number;
   /** Hooks of the back edge, besides the ones every deck has. */
   readonly hooks?: readonly number[];
 };
 
 /** Everything that follows from a design. */
 export const planOf = (design: Design) => {
-  const { deck, ports, hooks = [] } = design;
+  const { deck, ports, hooks = [], piRight = 0 } = design;
   const parts = [...design.parts, ...speakersOf(deck), MICROPHONE];
   const nuts = ports.flatMap((port) => nutsOf(deck, port));
   const posts = postsOf(deck, design.inside);
@@ -254,6 +256,8 @@ export const planOf = (design: Design) => {
     feet: feetOf(deck),
     hooks: [...HOOKS, ...hooks],
     soundHoles: soundHolesOf(deck),
+    edgeSlots: slotsOf(EDGE_SLOTS, piRight),
+    bottomSlots: slotsOf(BOTTOM_SLOTS, piRight),
     thickness: thickness(items),
   };
 };

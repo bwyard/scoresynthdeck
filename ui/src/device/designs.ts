@@ -17,8 +17,8 @@ import {
 
 /**
  * The decks we can choose from. All have the same screen, keys, pads and knobs.
- * `separate` has a socket for each thing, `combo` has two that take a microphone or an instrument, and
- * `everything` also has the theremin and the strum plate built in.
+ * `separate` is the smallest, with a socket for each thing. `modules` has one combo socket and XLR outputs, and the
+ * theremin and the strum plate hook on. `everything` has those two built in, and more outputs.
  */
 
 /** For a microphone or a big plug, in one hole. Its maker says it goes in from behind. */
@@ -30,41 +30,8 @@ const COMBO = {
   size: 'guess',
 } as const;
 
-const OUTPUT = 'An amp, a sound system, a DJ mixer';
-type Places = Readonly<
-  Record<'left' | 'right' | 'pedals' | 'midi' | 'usb', number> & {
-    pedal: number;
-    midiStep: number;
-    usbStep: number;
-  }
->;
-/** The sockets of the back edge that every deck has. Only their places are different. */
-const backOf = ({
-  left,
-  right,
-  pedals,
-  pedal,
-  midi,
-  midiStep,
-  usb,
-  usbStep,
-}: Places): readonly Port[] => [
-  { name: 'Out left', use: OUTPUT, edge: 'back', at: left, ...BIG_JACK },
-  { name: 'Out right', use: OUTPUT, edge: 'back', at: right, ...BIG_JACK },
-  {
-    name: 'Pedal 1',
-    use: 'A foot pedal: record, hold, next',
-    edge: 'back',
-    at: pedals,
-    ...BIG_JACK,
-  },
-  {
-    name: 'Pedal 2',
-    use: 'Another one, or one that fades',
-    edge: 'back',
-    at: pedals + pedal,
-    ...BIG_JACK,
-  },
+type Digital = Readonly<Record<'midi' | 'midiStep' | 'usb' | 'usbStep', number>>;
+const digitalOf = ({ midi, midiStep, usb, usbStep }: Digital): readonly Port[] => [
   { name: 'MIDI in', use: 'Follow another instrument', edge: 'back', at: midi, ...SMALL_JACK },
   {
     name: 'MIDI out',
@@ -92,30 +59,31 @@ const backOf = ({
 const SEPARATE: readonly Port[] = [
   { name: 'Mic in', use: 'A microphone to sing or to sample', edge: 'back', at: 18, ...XLR },
   { name: 'Line in', use: 'An instrument or a phone, stereo', edge: 'back', at: 40, ...BIG_JACK },
-  ...backOf({
-    left: 57,
-    right: 74,
-    pedals: 91,
-    pedal: 17,
-    midi: 124,
-    midiStep: 15,
-    usb: 158,
-    usbStep: 25,
-  }),
+  { name: 'Out left', use: 'An amp, a sound system', edge: 'back', at: 57, ...BIG_JACK },
+  { name: 'Out right', use: 'An amp, a sound system', edge: 'back', at: 74, ...BIG_JACK },
+  { name: 'Pedal 1', use: 'A foot pedal: record, hold, next', edge: 'back', at: 91, ...BIG_JACK },
+  { name: 'Pedal 2', use: 'Another one, or one that fades', edge: 'back', at: 108, ...BIG_JACK },
+  ...digitalOf({ midi: 124, midiStep: 15, usb: 158, usbStep: 25 }),
 ];
-const COMBOS: readonly Port[] = [
-  { name: 'In 1', use: 'A microphone or an instrument', edge: 'back', at: 18, ...COMBO },
-  { name: 'In 2', use: 'The same. Both together: stereo', edge: 'back', at: 45.5, ...COMBO },
-  ...backOf({
-    left: 67.5,
-    right: 84,
-    pedals: 100.5,
-    pedal: 16.5,
-    midi: 131.5,
-    midiStep: 12.5,
-    usb: 162.5,
-    usbStep: 24.5,
-  }),
+/** One input for a microphone is enough: a second one is only needed to record two at once. */
+const IN_AND_XLR: readonly Port[] = [
+  { name: 'In', use: 'A microphone or an instrument', edge: 'back', at: 18, ...COMBO },
+  { name: 'Line in', use: 'A synth or a phone, stereo', edge: 'back', at: 40, ...BIG_JACK },
+  { name: 'XLR left', use: 'A sound system, a mixer', edge: 'back', at: 61.5, ...XLR },
+  { name: 'XLR right', use: 'A sound system, a mixer', edge: 'back', at: 88, ...XLR },
+];
+const WITH_MODULES: readonly Port[] = [
+  ...IN_AND_XLR,
+  { name: 'Amp', use: 'An amp, left and right in one', edge: 'back', at: 109.5, ...BIG_JACK },
+  { name: 'Pedals', use: 'One, or two with a splitter', edge: 'back', at: 126, ...BIG_JACK },
+  ...digitalOf({ midi: 140.5, midiStep: 12.5, usb: 171.5, usbStep: 24.5 }),
+];
+const BUILT_IN_BACK: readonly Port[] = [
+  ...IN_AND_XLR,
+  { name: 'Amp left', use: 'An amp, or a mixer', edge: 'back', at: 109.5, ...BIG_JACK },
+  { name: 'Amp right', use: 'An amp, or a mixer', edge: 'back', at: 126, ...BIG_JACK },
+  { name: 'Pedals', use: 'One, or two with a splitter', edge: 'back', at: 142.5, ...BIG_JACK },
+  ...digitalOf({ midi: 157, midiStep: 12.5, usb: 188, usbStep: 24.5 }),
 ];
 const SIDES: readonly Port[] = [
   {
@@ -164,13 +132,18 @@ export const MODULES: readonly Module[] = [
   { name: 'Strum plate', edge: 'right', y: 34, width: 60, height: 120 },
 ];
 
-const partsOf = (inside: number): readonly Item[] => [
-  part('Raspberry Pi 4', PI),
+const partsOf = (inside: number, piRight = 0): readonly Item[] => [
+  part('Raspberry Pi 4', { ...PI, x: PI.x + piRight }),
   // A block of metal between the chip and the bottom. The case is aluminium, so all of it takes the heat.
-  part('Heat sink', { ...PI, z: PI.z + PI.depth, depth: inside - PI.z - PI.depth }),
+  part('Heat sink', {
+    ...PI,
+    x: PI.x + piRight,
+    z: PI.z + PI.depth,
+    depth: inside - PI.z - PI.depth,
+  }),
   part('Audio board', { x: 40, y: 117, z: 16, width: 65, height: 56.5, depth: 17 }),
   part('Room for the USB plug of the Pico', {
-    x: 213,
+    x: 213 + piRight,
     y: PI.y + PI.height,
     z: PI.z,
     width: 44,
@@ -182,7 +155,7 @@ const partsOf = (inside: number): readonly Item[] => [
   // Keeps the warmth of the bottom away from the battery.
   part('Insulation', { x: 55, y: 42, z: inside - 2, width: 100, height: 72, depth: 2 }),
   // Only if the case alone is not enough.
-  part('Room for a fan', { x: 200.5, y: 34, z: 13, width: 25, height: 25, depth: 10 }),
+  part('Room for a fan', { x: 200.5 + piRight, y: 34, z: 13, width: 25, height: 25, depth: 10 }),
   part('Board for charging', { x: 160, y: 42, z: 15, width: 40, height: 60, depth: 12 }),
   part('Pico', { x: 113, y: 154, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
   // An M.2 one with its USB board, on the bottom, so that it can be changed when the case is open.
@@ -192,15 +165,11 @@ const partsOf = (inside: number): readonly Item[] => [
 ];
 
 const WIRES: readonly Wire[] = [
-  ['Out left', 'Audio board', 'sound'],
-  ['Out right', 'Audio board', 'sound'],
   ['Headphones 1', 'Audio board', 'sound'],
   ['Headphones 2', 'Audio board', 'sound'],
   ['Left speaker', 'Audio board', 'sound'],
   ['Right speaker', 'Audio board', 'sound'],
   ['Microphone', 'Audio board', 'sound'],
-  ['Pedal 1', 'Pico', 'data'],
-  ['Pedal 2', 'Pico', 'data'],
   ['MIDI in', 'Audio board', 'data'],
   ['MIDI out', 'Audio board', 'data'],
   ['SD card', 'USB hub', 'data'],
@@ -218,12 +187,14 @@ const WIRES: readonly Wire[] = [
   ['Board for charging', 'USB hub', 'power'],
   ['On and off', 'Board for charging', 'power'],
 ];
-const inputs = (names: readonly string[]) =>
+const analog = (names: readonly string[]) =>
   names.map((name): Wire => [name, 'Audio board', 'sound']);
+const pedals = (names: readonly string[]) => names.map((name): Wire => [name, 'Pico', 'data']);
 const LEFT_WIRE: Wire = ['Module left', 'USB hub', 'data'];
 
-/** Wider on the right, for a plate to strum on the front. The theremin is below it. */
-const WIDER = 36;
+/** Wider on the right, for a plate to strum on the front. Its back edge has more sockets, so the Pi moves too. */
+const WIDER = 41;
+const PI_RIGHT = 24.5;
 const STRUM: Item = {
   ...part('Strum plate', {
     x: PLANNED_DECK.width + 3,
@@ -235,12 +206,16 @@ const STRUM: Item = {
   }),
   opening: 'front',
 };
-const wide: DeckSize = {
+/** More room on the right. */
+const widerBy = (more: number, front: readonly Item[] = []): DeckSize => ({
   ...PLANNED_DECK,
-  width: PLANNED_DECK.width + WIDER,
-  front: [...PLANNED_DECK.front, STRUM],
-};
-/** An antenna is screwed in from outside, so that it can come off to carry the deck. */
+  width: PLANNED_DECK.width + more,
+  front: [...PLANNED_DECK.front, ...front],
+});
+/**
+ * An antenna is screwed in from outside, so that it can come off to carry the deck. Its socket has plastic around
+ * it: an antenna that touches the metal case does not work.
+ */
 const ANTENNA = { opening: [9, 9], isRound: true, room: [14, 14, 18], size: 'guess' } as const;
 const ANTENNAS: readonly Port[] = [
   { name: 'Note antenna', use: 'The theremin: high or low', edge: 'right', at: 16, ...ANTENNA },
@@ -254,9 +229,9 @@ const ANTENNAS: readonly Port[] = [
 ];
 const COMBO_INSIDE = 38;
 const BUILT_IN: readonly Item[] = [
-  part('Theremin board', { x: 285, y: 26, z: 14, width: 35, height: 62, depth: 18 }),
+  part('Theremin board', { x: 209, y: 128, z: 14, width: 62, height: 35, depth: 18 }),
   // Gives the lights, the speakers and the USB hub their own 5 V, straight from the battery.
-  part('Second power board', { x: 262, y: 134, z: 14, width: 25, height: 36, depth: 14 }),
+  part('Second power board', { x: 273, y: 134, z: 14, width: 25, height: 36, depth: 14 }),
 ];
 const BUILT_IN_WIRES: readonly Wire[] = [
   ['Note antenna', 'Theremin board', 'sound'],
@@ -274,27 +249,48 @@ const separate: Design = {
   inside: 35,
   ports: [...SEPARATE, ...SIDES, MODULE_LEFT, MODULE_RIGHT],
   parts: partsOf(35),
-  wires: [...inputs(['Mic in', 'Line in']), ...WIRES, LEFT_WIRE],
+  wires: [
+    ...analog(['Mic in', 'Line in', 'Out left', 'Out right']),
+    ...pedals(['Pedal 1', 'Pedal 2']),
+    ...WIRES,
+    LEFT_WIRE,
+  ],
   modules: MODULES,
 };
-const combo: Design = {
+/** Its back edge is a little too full for the size of the smallest one. */
+const SLIGHTLY_WIDER = 9;
+const PI_BESIDE = 7.5;
+const modules: Design = {
   ...separate,
-  id: 'combo',
-  title: 'Two sockets for a microphone or an instrument',
+  id: 'modules',
+  title: 'Theremin and strum plate hook on',
+  deck: widerBy(SLIGHTLY_WIDER),
   inside: COMBO_INSIDE,
-  ports: [...COMBOS, ...SIDES, MODULE_LEFT, MODULE_RIGHT],
-  parts: partsOf(COMBO_INSIDE),
-  wires: [...inputs(['In 1', 'In 2']), ...WIRES, LEFT_WIRE],
+  piRight: PI_BESIDE,
+  ports: [...WITH_MODULES, ...SIDES, MODULE_LEFT, MODULE_RIGHT],
+  parts: partsOf(COMBO_INSIDE, PI_BESIDE),
+  wires: [
+    ...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp']),
+    ...pedals(['Pedals']),
+    ...WIRES,
+    LEFT_WIRE,
+  ],
 };
 const everything: Design = {
-  ...combo,
+  ...modules,
   id: 'everything',
   title: 'Theremin and strum plate built in',
-  deck: wide,
-  ports: [...COMBOS, ...SIDES, ...ANTENNAS, MODULE_RIGHT],
-  parts: [...partsOf(COMBO_INSIDE), ...BUILT_IN],
-  wires: [...inputs(['In 1', 'In 2']), ...WIRES, ...BUILT_IN_WIRES],
+  deck: widerBy(WIDER, [STRUM]),
+  ports: [...BUILT_IN_BACK, ...SIDES, ...ANTENNAS, MODULE_RIGHT],
+  parts: [...partsOf(COMBO_INSIDE, PI_RIGHT), ...BUILT_IN],
+  piRight: PI_RIGHT,
+  wires: [
+    ...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp left', 'Amp right']),
+    ...pedals(['Pedals']),
+    ...WIRES,
+    ...BUILT_IN_WIRES,
+  ],
   modules: [],
   hooks: [296],
 };
-export const PLANS = [separate, combo, everything].map(planOf);
+export const PLANS = [separate, modules, everything].map(planOf);

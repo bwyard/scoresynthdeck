@@ -1,5 +1,5 @@
 import { type Area, CASE, type Item } from './measurements';
-import { depthOf, EDGE_SLOTS, FOOT, type Plan, type Port, PORT_DEPTH, slotsOf } from './plan';
+import { depthOf, FOOT, type Plan, type Port, PORT_DEPTH } from './plan';
 
 /** Tabloid, on its side. It can be printed smaller: the numbers are what counts. */
 const SHEET = { width: 431.8, height: 279.4 } as const;
@@ -109,14 +109,14 @@ const socket = (plan: Plan, port: Port) => {
     text(x, plan.thickness + 5, port.name, 'name'),
   ].join('');
 };
-const air = ({ deck, thickness }: Plan) => {
-  const slots = slotsOf(EDGE_SLOTS).map((slot) => ({
+const air = ({ deck, thickness, edgeSlots }: Plan) => {
+  const slots = edgeSlots.map((slot) => ({
     ...slot,
     x: deck.width - slot.x - slot.width,
     y: CASE.wall + PORT_DEPTH - slot.height / 2,
   }));
   const xs = slots.map(({ x }) => x);
-  const middle = (Math.min(...xs) + Math.max(...xs) + EDGE_SLOTS.width) / 2;
+  const middle = (Math.min(...xs) + Math.max(...slots.map((slot) => slot.x + slot.width))) / 2;
   return [...slots.map((slot) => box(slot)), text(middle, thickness + 5, 'Air', 'name')].join('');
 };
 const edge = (plan: Plan, side: Port['edge'], length: number) => {

@@ -27,7 +27,7 @@ const forPictures = (plan: device.Plan) => ({
   soundHoles: plan.soundHoles,
   nuts: plan.nuts,
   modules: plan.modules,
-  edgeSlots: device.slotsOf(device.EDGE_SLOTS),
+  edgeSlots: plan.edgeSlots,
 });
 const filesOf = (plan: device.Plan) => ({
   [`${nameOf(plan)}.scad`]: caseModel(plan),

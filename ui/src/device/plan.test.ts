@@ -4,7 +4,7 @@ import { measured } from './measured';
 import { PLANS } from './designs';
 import { type Area, CASE } from './measurements';
 import { caseModel } from './model';
-import { BOTTOM_SLOTS, EDGE_SLOTS, FOOT, depthOf, slotsOf } from './plan';
+import { FOOT, depthOf } from './plan';
 
 describe.each(PLANS)('the plan of the deck: $title', (plan) => {
   const { deck, items, thickness } = plan;
@@ -62,7 +62,7 @@ describe.each(PLANS)('the plan of the deck: $title', (plan) => {
           footY + reach > y &&
           footY - reach < y + height,
       );
-    expect([...slotsOf(BOTTOM_SLOTS), ...plan.posts].filter(isBelow)).toEqual([]);
+    expect([...plan.bottomSlots, ...plan.posts].filter(isBelow)).toEqual([]);
   });
 
   it('has no sound hole under a part that shows', () => {
@@ -108,7 +108,6 @@ describe.each(PLANS)('the measured drawings: $title', (plan) => {
 
   it('say how large the case is', () => {
     expect(page).toContain(`The case is ${[deck.width, deck.height, thickness].join(' x ')},`);
-    expect(slotsOf(EDGE_SLOTS)).toHaveLength(EDGE_SLOTS.count);
   });
 });
 
@@ -117,9 +116,18 @@ describe('the three decks', () => {
     const sizes = PLANS.map(({ id, deck, thickness }) => [id, deck.width, deck.height, thickness]);
     expect(sizes).toEqual([
       ['separate', 287.1, 188.3, 40],
-      ['combo', 287.1, 188.3, 43],
-      ['everything', 323.1, 188.3, 43],
+      ['modules', 296.1, 188.3, 43],
+      ['everything', 328.1, 188.3, 43],
     ]);
+  });
+
+  it('let air in and out where the Pi is', () => {
+    PLANS.forEach(({ parts, edgeSlots, bottomSlots }) => {
+      const pi = parts.find(({ name }) => name === 'Raspberry Pi 4');
+      const isBesideIt = ({ x, width }: Area) =>
+        x < (pi?.x ?? 0) || x + width > (pi?.x ?? 0) + (pi?.width ?? 0);
+      expect([...edgeSlots, ...bottomSlots].filter(isBesideIt)).toEqual([]);
+    });
   });
 
   it('have their module sockets at the same place, so that one module fits all', () => {

@@ -24,13 +24,13 @@ Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record,
 Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. Knob 5 is the volume.
 
 ## Sizes
-The plan is a deck with the 8 inch screen. There are three designs of it, and none is chosen yet:
+The plan is a deck with the 8 inch screen. There are three designs of it. `modules` is the favourite now:
 
 | Design | Size, mm | What is different |
 |---|---|---|
 | `separate` | 287 x 188 x 40 | A socket for a microphone and one for an instrument |
-| `combo` | 287 x 188 x 43 | Two sockets that each take a microphone or an instrument |
-| `everything` | 323 x 188 x 43 | As `combo`, with a theremin and a plate to strum built in, and a second power board |
+| `modules` | 296 x 188 x 43 | One combo socket, a stereo line input, XLR outputs and one for an amp. A theremin and a plate to strum hook on |
+| `everything` | 328 x 188 x 43 | The same, with the theremin and the plate built in, two outputs for amps and a second power board |
 
 The rubber feet add 5 mm. All sizes are written down once, as code:
 
@@ -69,10 +69,15 @@ These are the ones of `separate`.
 | Left side | SD card, Headphones 2 (on a lap, or for a second person), a [module](modules.md) |
 | Right side | A [module](modules.md), on and off |
 
-- `combo` and `everything` have In 1 and In 2 instead of Mic in and Line in. Each is a
-  [combo socket](https://www.neutrik.com/en/product/ncj6fi-s), 3 mm higher inside than an XLR. Together they are one
-  stereo input
-- `everything` has two sockets for antennas that screw off, and only the module socket on the right
+- `modules` and `everything` have one [combo socket](https://www.neutrik.com/en/product/ncj6fi-s) for a microphone or an
+  instrument, 2.5 mm lower than the others because it is higher than an XLR. A second microphone is only needed to record
+  two at once. Line in is stereo
+- They have left and right on XLR for a sound system, and 6.35 mm for an amp: one socket with left and right together in
+  `modules`, two in `everything`. All are balanced. Some mixers send 48 V back into the cable, so the XLR ones need
+  protection against that
+- They have one socket for pedals. It is a stereo one, so two pedals go in with a splitter
+- `everything` has two sockets for antennas that screw off, and only the module socket on the right. The antenna sockets need
+  plastic around them, so that they do not touch the metal case. The kind of thread is not chosen
 - All sockets are wired by hand to their boards, so none of them has to sit where a board is
 - The outputs are 6.35 mm, balanced: an amp takes that plug as it is. A sound system (XLR) or a DJ mixer (RCA) needs
   only another cable. A DJ controller goes to `USB`, as any MIDI device
@@ -160,7 +165,8 @@ heaviest song for an hour, writing down the temperatures.
 
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
-- Which of the three designs
+- Which of the three designs. `modules` is the favourite
+- Room for an audio board of our own. There is a place of 65 x 56.5 mm, and it probably needs more
 - The theremin inside `everything`: which board, how large it really is, and whether the antennas work this close to
   a metal case. A theremin feels everything metal near it. Try that before the case is made
 - Turning off safely

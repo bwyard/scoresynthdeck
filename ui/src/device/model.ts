@@ -1,15 +1,5 @@
 import { type Area, CASE, type Item } from './measurements';
-import {
-  BOTTOM_SLOTS,
-  EDGE_SLOTS,
-  depthOf,
-  HOOK,
-  type Nut,
-  type Plan,
-  type Port,
-  PORT_DEPTH,
-  slotsOf,
-} from './plan';
+import { depthOf, HOOK, type Nut, type Plan, type Port, PORT_DEPTH } from './plan';
 
 /** Between a part and the edge of its hole. */
 const GAP = 0.3;
@@ -115,8 +105,8 @@ const screwHole = ({ thickness }: Plan, item: Item) => {
   const through = pin([x, y], thickness - CASE.wall - PAST, SCREW.through, CASE.wall + 2 * PAST);
   return `${through} ${pin([x, y], thickness - SCREW.headDepth, SCREW.head, SCREW.headDepth + PAST)}`;
 };
-const airHolesOf = ({ thickness }: Plan) => [
-  ...slotsOf(EDGE_SLOTS).map(({ x, width, height }) =>
+const airHolesOf = ({ thickness, edgeSlots, bottomSlots }: Plan) => [
+  ...edgeSlots.map(({ x, width, height }) =>
     block(
       { x, y: -PAST, width, height: CASE.wall + 2 * PAST },
       0,
@@ -124,9 +114,7 @@ const airHolesOf = ({ thickness }: Plan) => [
       height,
     ),
   ),
-  ...slotsOf(BOTTOM_SLOTS).map((slot) =>
-    block(slot, 0, thickness - CASE.wall - PAST, CASE.wall + 2 * PAST),
-  ),
+  ...bottomSlots.map((slot) => block(slot, 0, thickness - CASE.wall - PAST, CASE.wall + 2 * PAST)),
 ];
 
 /** Goes a little into the wall, so that both are one piece. */

@@ -1,8 +1,8 @@
 """Pictures of the deck, made in Blender from the sizes that `pnpm case` writes.
 
-    blender -b --factory-startup -P case/picture.py -- case/out/deck-8-combo.json screen.png case/out
+    blender -b --factory-startup -P case/picture.py -- case/out/deck-8-modules.json screen.png case/out
 
-It makes seven pictures: front, above (also in silver), behind, with modules, open and inside.
+It makes six pictures: front, above, behind, with modules, open and inside.
 Every run looks the same: the seed is fixed. It also saves a .blend file to look around in.
 Blender can only be told what to do in Python. No size of the deck is written here.
 """
@@ -20,7 +20,7 @@ from mathutils import Vector
 PICTURE = (2400, 1600)
 SAMPLES = 160
 COLOURS = {
-    "case": "#3a3642",
+    "case": "#c3c6cc",
     "white key": "#f3efe6",
     "black key": "#1a181e",
     "pad": "#ff9d5c",
@@ -42,13 +42,13 @@ COLOURS = {
     "Insulation": "#e6d9b8",
     "Room for a fan": "#8a8f98",
     "foot": "#151417",
-    "case words": "#ffffff",
+    "case words": "#1a181e",
     "SSD": "#c2564b",
     "Theremin board": "#a0527f",
     "Second power board": "#7a5fb0",
     "USB hub": "#c9a24a",
     "Audio board": "#3d6fb5",
-    "module": "#4a4558",
+    "module": "#b4b7be",
     "Socket": "#e8e4da",
     "Module socket": "#ff9d5c",
     "post": "#7d7689",
@@ -60,9 +60,8 @@ COLOURS = {
     "Room for the USB plug of the Pico": "#8a8f98",
     "Pico": "#3b8f8a",
 }
-# The case is aluminium. This is what the picture in the other colour changes.
+# The case is bare aluminium.
 METAL = {"case", "module", "metal", "Heat sink"}
-SILVER = {"case": "#c3c6cc", "module": "#b4b7be", "case words": "#1a181e"}
 # How far things stand out of the front.
 OUT = {"key": 1.6, "pad": 1.8, "button": 1.2, "knob": 11.0, "slider": 7.0}
 # The cap of a slider, along its way and across it.
@@ -346,7 +345,7 @@ def make_sockets(deck, back, parent):
         sits.location += into * (wall - 0.6)
         if port.get("plate"):
             make_plate(port, into, parent)
-        if port["name"].startswith("In "):
+        if port.get("lower"):
             make_combo(port, into, parent)
         for side in (-1, 1) if port.get("screws") else ():
             beside = {**port, "at": port["at"] + side * port["screws"] / 2}
@@ -636,15 +635,6 @@ def take(camera, file):
     bpy.ops.render.render(write_still=True)
 
 
-def paint(colours):
-    """A design without modules has no colour for them."""
-    for name, shade in colours.items():
-        if name not in bpy.data.materials:
-            continue
-        shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
-        shader.inputs["Base Color"].default_value = colour(shade)
-
-
 def main():
     sizes, picture, out = (Path(name).resolve() for name in sys.argv[sys.argv.index("--") + 1 :])
     deck = json.loads(sizes.read_text(encoding="utf-8"))
@@ -678,10 +668,6 @@ def main():
             for part in front_half.children:
                 part.hide_render = True
         take(camera, out / f"{sizes.stem}-{name}.png")
-        if name == "above":
-            paint(SILVER)
-            take(camera, out / f"{sizes.stem}-silver.png")
-            paint({part: COLOURS[part] for part in SILVER})
 
 
 main()

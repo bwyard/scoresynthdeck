@@ -9,7 +9,7 @@ import { PLANS } from '../ui/src/device/designs';
 /**
  * Makes the solid files and the pictures from what `pnpm case` wrote, and checks that nothing changed by chance.
  *
- *   OPENSCAD=... BLENDER=... bun case/make.ts <picture of the screen.png> [folder] [separate, combo or everything]
+ *   OPENSCAD=... BLENDER=... bun case/make.ts <picture of the screen.png> [folder] [separate, modules or everything]
  *
  * It prints the SHA-256 of the solids: two runs give the same numbers. The pictures look the same too, but a
  * graphics card rounds a little differently each time, so their files are not equal.
