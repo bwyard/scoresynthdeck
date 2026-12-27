@@ -21,6 +21,7 @@ import { inRange, noteName } from './notes';
 import { partName } from './parts';
 import { layerName, stepInBar, STEP_TICKS, STEPS } from './song';
 import type { Tape } from './tape.svelte';
+import { createTurns } from './turns';
 import type { NoteChange } from './types/NoteChange';
 
 /** What the list has to know about the rest. All but `say` tell how it is now. */
@@ -91,20 +92,18 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
 
   const isRecording = () => tape.recording || tape.listening;
   /** One after the other, so that quick turns all count and a note is never added twice. */
-  let last: Promise<unknown> = Promise.resolve();
-  const inTurn = (act: (row: Row) => unknown) => {
+  const inTurn = createTurns();
+  const onLine = (act: (row: Row) => unknown) => {
     // A knob can be at another line before it is the turn of this change.
     const [from, of] = [spot, shown];
-    const next = () => {
+    return inTurn(() => {
       isHeld = true;
       const mine = rows[rowAt(rows, from)];
       if (closed || !mine || !isSameShown(of, shown)) return undefined;
       if (!isRecording()) return act(mine);
       say('It is recording. Finish that first, then change notes');
       return undefined;
-    };
-    last = last.then(next, next);
-    return last;
+    });
   };
   const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
 
@@ -133,7 +132,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
   };
   /** Changes the note of this line, unless it already is like that. */
   const turn = (what: Turned, next: (played: Listed) => number | undefined) =>
-    inTurn((mine) => {
+    onLine((mine) => {
       const { played } = mine;
       const value = played && next(played);
       if (played && value !== undefined && value !== played[what]) return set(what, mine, value);
@@ -215,7 +214,7 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
     },
     goTo,
     /** Adds a note to an empty line, or takes the one of this line away. */
-    toggle: () => inTurn((mine) => (mine.played ? takeAway(mine, mine.played) : add(mine))),
+    toggle: () => onLine((mine) => (mine.played ? takeAway(mine, mine.played) : add(mine))),
     nudge: (what: Turned, clicks: number) =>
       turn(what, (played) => turnedBy(played, what, clicks, steps)),
     get dials() {
