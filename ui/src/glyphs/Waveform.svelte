@@ -30,7 +30,17 @@
     return [...top, ...bottom].join(' ');
   });
   const percent = (part: number) => `${String(Math.min(Math.max(part, 0), 1) * 100)}%`;
-  const seen = $derived(marks.filter(({ at }) => at >= 0 && at <= 1));
+  /** A name needs this much room before the next line. Without it only the chosen one has a name. */
+  const ROOM = 0.045;
+  const seen = $derived(
+    marks
+      .map((mark, at) => ({ ...mark, gap: (marks[at + 1]?.at ?? 1) - mark.at }))
+      .filter(({ at }) => at >= 0 && at <= 1)
+      .map((mark) => ({
+        ...mark,
+        isNamed: [mark.isChosen, mark.gap >= ROOM, marks.length < 3].some(Boolean),
+      })),
+  );
 
   let finger: number | undefined;
   const down = (event: Pointer) => {
@@ -66,9 +76,9 @@
     <span class="dark" style:left="0" style:width={percent(range[0])}></span>
     <span class="dark" style:left={percent(range[1])} style:right="0"></span>
   {/if}
-  {#each seen as { at, name, isChosen } (name)}
+  {#each seen as { at, name, isChosen, isNamed } (name)}
     <span class={['mark', { chosen: isChosen, last: at > 0.9 }]} style:left={percent(at)}
-      ><b>{name}</b></span
+      >{#if isNamed}<b>{name}</b>{/if}</span
     >
   {/each}
 </button>
@@ -126,6 +136,7 @@
     left: auto;
   }
   .chosen {
+    z-index: 1;
     border-color: var(--accent);
   }
   .chosen b {

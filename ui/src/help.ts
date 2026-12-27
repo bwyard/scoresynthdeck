@@ -89,7 +89,8 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Change what a pad plays',
     steps: [
       'Press [Settings], then Pads, and pick a pad.',
-      'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note.',
+      'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note. Steps that are already in the beat keep theirs.',
+      'Pads it stops is for pads that end when this one is hit, such as an open hi-hat at the closed one.',
       'Every pad keeps its own sound, note and knobs, also when you go to another pad.',
     ],
   },

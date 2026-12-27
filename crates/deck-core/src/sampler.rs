@@ -18,7 +18,7 @@ pub(crate) const SAMPLER: Sound = Sound {
     fades: false,
 };
 
-/// Loud recordings are about as loud as the other sounds.
+/// A drum that was recorded as loud as a file can be is about as loud as the kick of a new song.
 pub(crate) const LEVEL: f32 = 0.7;
 
 const DIALS: [Dial; 3] = [

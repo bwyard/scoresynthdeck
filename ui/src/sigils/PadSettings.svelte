@@ -60,7 +60,6 @@
           }}>+</Button
         >
       </div>
-      <p>Steps that are already in the beat keep their note.</p>
     </div>
   </section>
 </div>

@@ -189,12 +189,13 @@ fn a_long_recording_does_not_go_on_after_everything_has_to_end() {
 #[test]
 fn no_way_to_begin_go_round_or_end_clicks() {
     // This is how much the loudest and highest of these tones bends by itself, at this volume.
-    let plain = {
+    let (plain, loud) = {
         let mut hands = Hands::new(song(
             vec![sample(1, tone(200.0, 2.0))],
             [(PAD, plays(1, Play::Once, ALL))],
         ));
-        corner(&hands.after([hit(PAD)], 1.0)[4_800..])
+        let sound = hands.after([hit(PAD)], 1.0);
+        (corner(&sound[4_800..]), loudest(&sound))
     };
     // A cut in the middle of the tone, at its loudest, or anywhere.
     for (start, to, back) in [
@@ -227,12 +228,24 @@ fn no_way_to_begin_go_round_or_end_clicks() {
                 // The most is where the other pad stops it within 5 ms. A step of -48 dB would be as much.
                 let bends = corner(&all);
                 assert!(
-                    bends < 0.004,
+                    bends < loud * 0.036,
                     "{play:?} {start} {to}: {bends} beside {plain}"
                 );
             }
         }
     }
+}
+
+#[test]
+fn a_loud_recording_is_about_as_loud_as_the_kick() {
+    let mut kick = Hands::new(Song::default());
+    let kick = loudest(&kick.after([hit(1)], 0.5));
+    let whole = tone(200.0, 0.5).iter().map(|x| x * 2.0).collect();
+    let part = plays(1, Play::Once, ALL);
+    let mut own = Hands::new(song(vec![sample(1, whole)], [(PAD, part)]));
+    let own = loudest(&own.after([hit(PAD)], 0.5));
+    let decibels = 20.0 * (own / kick).log10();
+    assert!(decibels.abs() < 2.0, "{decibels}");
 }
 
 #[test]
