@@ -54,7 +54,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
 | A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
-| The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` writes the answers, `ui/src/contract.test.ts` compares |
+| The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
 | Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
@@ -80,11 +80,15 @@ The Rust tests also write the types in `ui/src/types`. Change those in the Rust 
 
 Some tests compare with what was before. Look at what changed before you keep it:
 
-- `contract.rs` writes `ui/src/test/contract-answers.json` anew and fails once. Then `contract.test.ts` says where
-  the pretend deck has to follow
+- `CONTRACT_ANSWERS=write cargo test --release -p deck-sim contract` keeps how the real deck answers from now on,
+  in `ui/src/test/contract-answers.json`. Then `contract.test.ts` says where the pretend deck has to follow
 - `KNOWN_SOUNDS=write cargo test --release -p deck-core --test known` keeps how the known songs sound from now on.
   Listen to them first
-- `speed.rs` compares with a sum, and only for a normal release build
+- `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
+  release settings it fails and says why
+
+`gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
+more times.
 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:
