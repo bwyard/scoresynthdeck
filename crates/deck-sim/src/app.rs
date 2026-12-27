@@ -10,12 +10,13 @@ use crate::recorder::Recorder;
 use crate::shown::{ShownSong, Touched};
 use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
 use serde::Serialize;
+use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{sleep, spawn};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 const KEEP_EVERY: Duration = Duration::from_secs(2);
 const LISTEN_EVERY: Duration = Duration::from_millis(5);
@@ -665,9 +666,8 @@ impl App {
         if !*ending && !is_cut_off && !catch.is_done() {
             return None;
         }
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let id = now.map_or(0, |now| now.as_millis() as u64);
-        let caught = catch.take(id).map_or(Caught::Silence, Caught::Sound);
+        let take = catch.take(new_number(SystemTime::now()));
+        let caught = take.map_or(Caught::Silence, Caught::Sound);
         *place = None;
         Some(caught)
     }
@@ -746,6 +746,12 @@ impl App {
             }
         });
     }
+}
+
+/// For a new recording. It is by chance, from the system: a deck without a battery begins with the same time
+/// after every power cut, and a number that is used again would bring back another recording.
+fn new_number(now: SystemTime) -> u64 {
+    RandomState::new().hash_one(now)
 }
 
 /// Moves a song that can't be read out of the way before another one takes its place.
@@ -875,6 +881,7 @@ mod tests {
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::time::Instant;
+    use std::time::UNIX_EPOCH;
 
     fn quiet() -> App {
         App::quiet()
@@ -1149,6 +1156,28 @@ mod tests {
         assert!(locked(&app.listening).is_none());
         app.step(Order::Song, Recorder::undone);
         assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    /// A deck without a battery begins with the same time after every power cut.
+    #[test]
+    fn recordings_made_at_the_same_time_of_a_wrong_clock_keep_their_own_sound() {
+        let place = tempfile::tempdir().unwrap();
+        let clock = UNIX_EPOCH + Duration::from_secs(5);
+        let heard = [0.25_f32, 0.5].map(|x| {
+            let take = Take {
+                id: new_number(clock),
+                ticks: 100,
+                sample_rate: 8_000,
+                sound: vec![x; 10].into(),
+            };
+            let app = quiet();
+            app.step(Order::Song, |recorder| recorder.with_take(take));
+            let (name, _) = app.save_in(place.path()).unwrap();
+            let song = files::open(place.path(), &name).unwrap();
+            let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+            takes.flat_map(|take| take.sound.to_vec()).next()
+        });
+        assert_eq!(heard, [Some(0.25), Some(0.5)]);
     }
 
     #[test]
