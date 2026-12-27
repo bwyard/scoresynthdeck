@@ -10,7 +10,13 @@ use ear::{
     note, pick, played, samples, with,
 };
 
-const CONNECTED: [Kind; 3] = [Kind::BigMono, Kind::WarmPoly, Kind::PocketChip];
+const CONNECTED: [Kind; 5] = [
+    Kind::BigMono,
+    Kind::WarmPoly,
+    Kind::PocketChip,
+    Kind::LittleMono,
+    Kind::RoyalPoly,
+];
 
 /// One steady tone, as bright as it gets, for every wave that has only one.
 fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
@@ -26,6 +32,18 @@ fn single(kind: Kind) -> Vec<[f32; KNOBS]> {
             [pick(0, 5), 0.4, 0.0, 0.5],
         ],
         Kind::PocketChip => (0..7).map(|wave| [pick(wave, 9), 0.0, 0.5, 1.0]).collect(),
+        Kind::LittleMono => vec![
+            [pick(0, 7), 1.0, 0.0, 0.0],
+            [pick(1, 7), 1.0, 0.0, 0.0],
+            [pick(0, 7), 0.6, 1.0, 0.0],
+            [pick(1, 7), 0.3, 0.5, 0.0],
+        ],
+        // Together both waves are one. All but the one that moves.
+        Kind::RoyalPoly => [0, 1, 2, 5, 6]
+            .into_iter()
+            .map(|wave| [pick(wave, 7), 1.0, 0.0, 0.0])
+            .chain([[pick(0, 7), 0.4, 0.0, 1.0], [pick(5, 7), 0.6, 0.0, 1.0]])
+            .collect(),
         _ => vec![],
     }
 }
@@ -73,30 +91,46 @@ fn what_is_no_overtone_is_60_db_softer() {
 #[test]
 fn waves_that_move_or_have_another_below_are_as_clean() {
     const MOVES_HZ: f32 = 10.0;
-    let clean = |wave: u8, key: u8, below: f32, beside: f32| {
-        let knobs = [pick(wave, 5), 1.0, 0.0, 0.5];
-        let sound = played(Kind::WarmPoly, hz_of(key), knobs, RATE, 2.5);
+    let mut bad = vec![];
+    let mut clean = |kind: Kind, (wave, rest): (u8, [f32; 3]), key: u8, below: f32, beside: f32| {
+        let count = kind.sound().dials[0].choices.len() as u8;
+        let [brightness, third, fourth] = rest;
+        let knobs = [pick(wave, count), brightness, third, fourth];
+        let sound = played(kind, hz_of(key), knobs, RATE, 2.5);
         let level = false_tones_beside(&sound[samples(1.0, RATE)..], hz_of(key) * below, beside);
-        println!("wave {wave} {key}: {level:.0} dB");
-        assert!(level < -60.0, "wave {wave} {key}: {level} dB");
+        println!("{kind:?} wave {wave} {key}: {level:.0} dB");
+        if level > -60.0 {
+            bad.push(format!("{kind:?} wave {wave} {key}: {level:.0} dB"));
+        }
     };
     for key in (72..=108).step_by(6) {
-        clean(2, key, 1.0, MOVES_HZ);
-        clean(3, key, 0.5, MOVES_HZ);
-        clean(4, key, 0.5, 0.0);
+        let open = [1.0, 0.0, 0.5];
+        clean(Kind::WarmPoly, (2, open), key, 1.0, MOVES_HZ);
+        clean(Kind::WarmPoly, (3, open), key, 0.5, MOVES_HZ);
+        clean(Kind::WarmPoly, (4, open), key, 0.5, 0.0);
+        let open = [1.0, 0.0, 0.0];
+        clean(Kind::LittleMono, (2, open), key, 1.0, 2.0 * MOVES_HZ);
+        clean(Kind::LittleMono, (3, open), key, 0.5, 0.0);
+        clean(Kind::LittleMono, (4, open), key, 0.25, 0.0);
+        clean(Kind::LittleMono, (5, open), key, 0.5, 2.0 * MOVES_HZ);
+        clean(Kind::RoyalPoly, (3, open), key, 0.5, 0.0);
+        clean(Kind::RoyalPoly, (4, open), key, 1.0, MOVES_HZ);
     }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 #[test]
 fn a_pulse_that_moves_stays_in_tune() {
     for key in (24..=108).step_by(7) {
-        for wave in [2, 3, 4] {
+        let warm = [2, 3, 4].map(|wave| (Kind::WarmPoly, [pick(wave, 5), 0.6, 0.0, 0.5]));
+        let little = [2, 3, 4, 5, 6].map(|wave| (Kind::LittleMono, [pick(wave, 7), 0.6, 0.0, 0.0]));
+        let royal = (Kind::RoyalPoly, [pick(4, 7), 0.6, 0.0, 0.0]);
+        for (kind, knobs) in warm.into_iter().chain(little).chain([royal]) {
             let hz = hz_of(key);
-            let knobs = [pick(wave, 5), 0.6, 0.0, 0.5];
-            let sound = played(Kind::WarmPoly, hz, knobs, RATE, 7.0);
+            let sound = played(kind, hz, knobs, RATE, 7.0);
             // The wave below is in tune when the note is.
             let off = cents_off(&sound[samples(0.5, RATE)..], hz, RATE);
-            assert!(off.abs() < 2.0, "wave {wave} {key}: {off} cents");
+            assert!(off.abs() < 2.0, "{kind:?} {knobs:?} {key}: {off} cents");
         }
     }
 }

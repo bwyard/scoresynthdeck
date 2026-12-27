@@ -14,6 +14,15 @@ pub(crate) fn blend_step(phase: f32, hz: f32, rate: f32, shape: [f32; 3]) -> (f3
     (sound, onward(phase, hz, rate))
 }
 
+/// A pulse this loud, that is up for `width` of its turn. Its middle stays in place while it gets wider, or the
+/// pitch would go up and down with it. And what is up for longer than it is down is above zero.
+pub(crate) fn centred_pulse([share, width]: [f32; 2], phase: f32, hz: f32, rate: f32) -> f32 {
+    heard(share, || {
+        let phase = (phase + width / 2.0).fract();
+        pulse_step(phase, hz, rate, width).0 - (2.0 * width - 1.0)
+    })
+}
+
 /// What is not heard is not worked out.
 fn heard(share: f32, sound: impl FnOnce() -> f32) -> f32 {
     if share == 0.0 { 0.0 } else { share * sound() }

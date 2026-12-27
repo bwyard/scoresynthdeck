@@ -17,12 +17,27 @@ The licences themselves are in the app, under **Licences**.
 | The filter of Big mono in `crates/deck-synths` | [Analyzing the Moog VCF with Considerations for Digital Implementation](https://ccrma.stanford.edu/~stilti/papers/moogvcf.pdf) by Tim Stilson and Julius Smith, and the tanh in [Analysis of the Moog Transistor Ladder and Derivative Filters](https://www.timstinchcombe.co.uk/synth/Moog_ladder_tf.pdf) by T. E. Stinchcombe | The formulas, no code | Not looked into |
 | The filter of Warm poly | The same formula, which holds for any four equal steps in a loop, and [how a chip with four of them works](https://electricdruid.net/roland-filter-designs-with-the-ir3109-or-as3109/) by Tom Wiltshire | The formula and how it works, no code | Not looked into |
 | The chorus of Warm poly | [Measured times and speeds of a chorus from 1982](https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md), collected by Andy Harman (MIT) | Numbers, no code | Forum posts and measurements named there |
+| Little mono | [What an SH-101 is made of, against other small synths](https://www.soundonsound.com/techniques/roland-sh101-arp-axxe-brass-synthesis) by Sound on Sound, and [its waves below the note](https://en.wikipedia.org/wiki/Roland_SH-101). The filter is that of Big mono, where the real one has [a chip](https://electricdruid.net/roland-filter-designs-with-the-ir3109-or-as3109/) | How it works, no code | Not looked into |
+| Royal poly | [What a Jupiter-8 is made of](https://en.wikipedia.org/wiki/Roland_Jupiter-8), and [its filter for what is low](https://electricdruid.net/highpass-filters-in-synths/) by Tom Wiltshire. The filter is that of Warm poly. [The real one](https://electricdruid.net/roland-filter-designs-with-the-ir3109-or-as3109/) can be heard after two of its four steps, and ours always is | How it works, no code | Not looked into |
 | Pocket chip | [Pan Docs](https://gbdev.io/pandocs/Audio.html), about the sound of an old game console (CC0). Its waves are drawn by us | How it works, no code | Not looked into |
 | How loud our own synths are to an ear, in their tests | ITU-R BS.1770, with the numbers from [loudness.py](https://github.com/BrechtDeMan/loudness.py) by Brecht De Man (MIT) | Numbers, only in tests | |
 | Some ready-made sounds, and data of 91 FM sounds | [BeepBox](https://github.com/johnnesky/beepbox) (MIT) | Settings, see [what was taken](beepbox.md) | |
 | `crates/deck-models`: sitar, mandolin, whistle, bottle, saxophone, shakers | [Synthesis ToolKit](https://github.com/thestk/stk) by Perry R. Cook and Gary P. Scavone | Code, rewritten. Each file says what is different | Not looked into |
 
-The filters of Big mono and Warm poly follow their formula for quiet sounds within 0.5 dB up to 3 kHz. Above that
+**What makes them different from each other**
+- **Little mono**: the real one has a single wave where Big mono has three, with a square one or two octaves below it. And
+  it has only one envelope, so the filter opens and closes together with the loudness. Ours does the same: one wave, one
+  below, one envelope, and **Squelch** brings the filter near to whistling while it moves. That makes it small, quick and
+  bouncy. What is not the same: the real one has another kind of filter, a chip with four steps, and ours is the ladder of
+  Big mono for now. It has no slow wobble of its own, because **Move** does that for every sound
+- **Royal poly**: the real one has two waves for every note, where Warm poly has one and a chorus. They can be apart, or
+  an octave from each other, or one of them starts again with the other, which tears it. Its filter can take away 12
+  decibels an octave in place of 24, and another one takes away what is low. Ours has all of that: **Apart**, the waves
+  **Octave**, **Fifth**, **Tearing** and **Thin**, and only the first two steps of the filter, so that more of the top is
+  left. That makes it shine where Warm poly is soft. What is not the same: the 24 decibels cannot be chosen, and one wave
+  cannot bend the other (cross modulation), because that makes false tones
+
+The filters of Big mono, Little mono, Warm poly and Royal poly follow their formula for quiet sounds within 0.5 dB up to 3 kHz. Above that
 they differ more, because of how samples work, and mostly take away too much: up to 0.9 dB at 4 kHz, 1.9 dB at 6 kHz,
 3.3 dB at 8 kHz and 5.4 dB at 10 kHz. It is most where the filter already takes away much, and less at its cutoff.
 Above 10 kHz it was not measured. The tests in `ladder.rs` and `chip.rs` hold these numbers.

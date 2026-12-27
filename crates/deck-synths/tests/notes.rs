@@ -20,6 +20,7 @@ fn soft(kind: Kind) -> [f32; KNOBS] {
         Kind::SyncLead | Kind::Toy => [0.0; KNOBS],
         Kind::WarmPoly => [pick(1, 5), 0.0, 0.0, 0.0],
         Kind::PocketChip => [pick(3, 9), 0.0, 0.5, 1.0],
+        Kind::LittleMono | Kind::RoyalPoly => [pick(1, 7), 0.0, 0.0, 0.0],
     }
 }
 

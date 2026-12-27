@@ -22,6 +22,9 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose, and with new synths, which it does not
 /// have. The first versions wrote no number.
+///
+/// Loops with a length of their own and our own synths share the number 4, so they have to be released together:
+/// a version with only one of them would open a song with the other, and call it damaged.
 const FORMAT: u32 = 4;
 /// A song without anything that came after the groups of sounds.
 const GROUPS: u32 = 3;

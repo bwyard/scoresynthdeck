@@ -19,7 +19,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | Part | What it is |
 |---|---|
 | `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
-| `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, and four that the instrument does not play yet |
+| `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, and four that the instrument does not play yet |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |

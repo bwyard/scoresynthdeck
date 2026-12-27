@@ -26,13 +26,14 @@ fn every_key_plays_its_own_pitch() {
 
 #[test]
 fn waves_beside_each_other_stay_in_tune() {
-    let kind = Kind::BigMono;
-    for waves in 0..6 {
-        for key in [36, 60, 84] {
-            let knobs = with(kind, &[(0, pick(waves, 6))]);
-            let sound = played(kind, hz_of(key), knobs, RATE, 30.0);
-            let off = cents_off(&sound, hz_of(key), RATE);
-            assert!(off.abs() < 2.0, "{waves} {key}: {off} cents");
+    for (kind, count) in [(Kind::BigMono, 6), (Kind::RoyalPoly, 7)] {
+        for waves in 0..count {
+            for key in [36, 60, 84] {
+                let knobs = with(kind, &[(0, pick(waves, count))]);
+                let sound = played(kind, hz_of(key), knobs, RATE, 30.0);
+                let off = cents_off(&sound, hz_of(key), RATE);
+                assert!(off.abs() < 2.0, "{kind:?} {waves} {key}: {off} cents");
+            }
         }
     }
 }
@@ -125,6 +126,79 @@ fn the_knobs_of_warm_poly_do_what_their_words_say() {
 }
 
 #[test]
+fn the_knobs_of_little_mono_do_what_their_words_say() {
+    let kind = Kind::LittleMono;
+    let single = (0, pick(0, 7));
+    check((kind, 1), &[single], 3.0, high);
+    // A squelchy note opens and closes, and has a whistle in it that is higher than the note.
+    check((kind, 2), &[single], 1.5, |x| {
+        height(&x[1000..4000]) / high(x)
+    });
+    let edge = |x: &[f32]| {
+        let all = (2..12).map(|times| overtone(x, f64::from(times)) * times as f32);
+        all.fold(0.0, f32::max)
+    };
+    check((kind, 2), &[single, (1, 0.35)], 1.5, edge);
+}
+
+/// The first, the second and the third have nothing below the note.
+#[test]
+fn the_deep_waves_of_little_mono_are_one_and_two_octaves_below() {
+    let kind = Kind::LittleMono;
+    let below = |wave: u8, share: f64| {
+        let sound = played(
+            kind,
+            220.0,
+            with(kind, &[(0, pick(wave, 7)), (2, 0.0)]),
+            RATE,
+            2.0,
+        );
+        tone(later(&sound), 220.0 * share, RATE).0 / tone(later(&sound), 220.0, RATE).0
+    };
+    assert!([0, 1, 2].iter().all(|wave| below(*wave, 0.5) < 0.01));
+    assert!(below(3, 0.5) > 0.4 && below(3, 0.25) < 0.01);
+    assert!(below(4, 0.25) > 0.4);
+}
+
+#[test]
+fn the_knobs_of_royal_poly_do_what_their_words_say() {
+    let kind = Kind::RoyalPoly;
+    check((kind, 1), &[], 3.0, high);
+    // Waves that are apart go in and out of step.
+    check((kind, 2), &[], 5.0, |x| {
+        let thirds: Vec<_> = later(x)
+            .chunks(4800)
+            .map(|part| tone(part, 660.0, RATE).0)
+            .collect();
+        let most = thirds.iter().copied().fold(0.0, f64::max);
+        let least = thirds.iter().copied().fold(f64::MAX, f64::min);
+        (most / least - 1.0) as f32 + 0.01
+    });
+    let together = [(2, 0.0)];
+    check((kind, 3), &together, 1.5, |x| {
+        height(&x[1000..4000]) / high(x)
+    });
+    check((kind, 3), &together, 1.2, |x| {
+        loudness(&x[1000..4000]) / loudness(later(x))
+    });
+}
+
+/// How much there is far above the note, against Warm poly with the same wave: more, because two steps of the
+/// filter are left out.
+#[test]
+fn royal_poly_leaves_more_of_the_top_than_warm_poly() {
+    let top = |kind: Kind, knobs| {
+        let sound = played(kind, 110.0, knobs, RATE, 2.0);
+        let of = |times: f64| tone(later(&sound), 110.0 * times, RATE).0;
+        of(30.0) / of(1.0)
+    };
+    let royal = top(Kind::RoyalPoly, [pick(0, 7), 0.35, 0.0, 0.0]);
+    let warm = top(Kind::WarmPoly, [pick(0, 5), 0.35, 0.0, 0.5]);
+    println!("{royal} {warm}");
+    assert!(royal > 4.0 * warm, "{royal} {warm}");
+}
+
+#[test]
 fn a_note_of_warm_poly_fades_as_slowly_as_its_knob_says() {
     let kind = Kind::WarmPoly;
     for (fades, least, most) in [(0.0, 0.02, 0.1), (0.5, 0.2, 0.6), (1.0, 2.0, 4.5)] {
@@ -182,7 +256,10 @@ fn the_metal_of_pocket_chip_has_the_pitch_of_its_key() {
 
 #[test]
 fn every_choice_of_waves_sounds_different() {
-    for kind in [Kind::BigMono, Kind::WarmPoly, Kind::PocketChip] {
+    for kind in KINDS {
+        if kind.sound().dials[0].choices.is_empty() {
+            continue;
+        }
         let count = kind.sound().dials[0].choices.len() as u8;
         let with_wave = |at| with(kind, &[(0, pick(at, count))]);
         let all: Vec<_> = (0..count)
@@ -218,6 +295,9 @@ fn high_notes_have_no_false_notes_in_them() {
         (Kind::Comb, [0.7, 1.0, 0.0, 0.0]),
         (Kind::BigMono, [pick(3, 6), 1.0, 0.0, 0.0]),
         (Kind::BigMono, [pick(3, 6), 0.6, 1.0, 0.0]),
+        (Kind::LittleMono, [pick(0, 7), 0.6, 1.0, 0.0]),
+        // Without punch, or its wave would be torn further and further while it is measured.
+        (Kind::RoyalPoly, [pick(5, 7), 1.0, 0.0, 0.0]),
         (Kind::SyncLead, [0.7, 0.0, 1.0, 0.0]),
         (Kind::Toy, [0.0, 1.0, 1.0, 0.0]),
         (Kind::Toy, [1.0, 0.0, 0.0, 0.0]),

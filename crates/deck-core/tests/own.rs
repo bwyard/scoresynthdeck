@@ -75,27 +75,38 @@ fn our_ready_made_sounds_are_as_loud_as_those_that_were_there() {
     let mut levels: Vec<f64> = others.iter().map(|(_, one)| level(one, 60)).collect();
     levels.sort_by(f64::total_cmp);
     let middle = levels[levels.len() / 2];
-    let heard = ours.iter().map(|(_, one)| (one.name, level(one, 60)));
+    let heard = ours
+        .iter()
+        .map(|(_, one)| (one.name, level(one, 60)))
+        .inspect(|(name, level)| println!("{name}: {:.1} dB", level - middle));
     let bad: Vec<_> = heard
         .filter(|(_, level)| (level - middle).abs() > NEAR)
         .collect();
     assert!(!ours.is_empty() && bad.is_empty(), "{middle}: {bad:?}");
 }
 
-/// Big mono with one clean wave and this much glide.
-fn mono(glide: f32) -> Synth {
+/// They play one note at a time.
+const ALONE: [&str; 2] = ["Big mono", "Little mono"];
+
+/// One of those with one clean wave and this much glide.
+fn mono(name: &str, glide: f32) -> Synth {
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(Event::Ready {
         part: KEYS,
-        sound: number("Big mono"),
-        knobs: knobs(glide),
+        sound: number(name),
+        knobs: knobs(name, glide),
         shape: deck_core::Shape::PLAIN,
     });
     synth
 }
 
-fn knobs(glide: f32) -> [f32; KNOBS] {
-    [ear::pick(3, 6), 0.0, 0.0, glide]
+fn knobs(name: &str, glide: f32) -> [f32; KNOBS] {
+    let clean = if name == "Big mono" {
+        ear::pick(3, 6)
+    } else {
+        ear::pick(0, 7)
+    };
+    [clean, 0.0, 0.0, glide]
 }
 
 fn is_near(sound: &[f32], key: u8) -> bool {
@@ -104,7 +115,11 @@ fn is_near(sound: &[f32], key: u8) -> bool {
 
 #[test]
 fn only_the_last_key_sounds_and_the_one_below_comes_back() {
-    let mut synth = mono(0.0);
+    ALONE.into_iter().for_each(goes_back_to_the_key_below);
+}
+
+fn goes_back_to_the_key_below(name: &str) {
+    let mut synth = mono(name, 0.0);
     for key in [48, 60, 55] {
         synth.apply(on(key));
         let sound = listen(&mut synth, 0.3);
@@ -123,8 +138,12 @@ fn only_the_last_key_sounds_and_the_one_below_comes_back() {
 
 #[test]
 fn with_glide_a_note_slides_there_and_without_it_starts_again() {
+    ALONE.into_iter().for_each(slides_there);
+}
+
+fn slides_there(name: &str) {
     let after = |glide: f32| {
-        let mut synth = mono(glide);
+        let mut synth = mono(name, glide);
         synth.apply(on(48));
         let before = listen(&mut synth, 0.5);
         synth.apply(on(60));
@@ -148,7 +167,7 @@ fn with_glide_a_note_slides_there_and_without_it_starts_again() {
 fn layer(note: impl Fn(Note) -> Vec<Note>) -> Layer {
     let voice = Part {
         sound: number("Big mono"),
-        knobs: knobs(0.4),
+        knobs: knobs("Big mono", 0.4),
         ..first_parts()[usize::from(KEYS)]
     };
     let first = Note {

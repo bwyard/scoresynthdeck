@@ -1,8 +1,10 @@
 use crate::big::{self, Big};
 use crate::comb::Comb;
+use crate::little::{self, Little};
 use crate::past::Past;
 use crate::pocket::{self, Pocket};
 use crate::ring::{self, Ring};
+use crate::royal::{self, Royal};
 use crate::slide::Slide;
 use crate::sounds::{Kind, Touch};
 use crate::source::{Moving, Place, Ramp, pairs, playable};
@@ -78,6 +80,8 @@ enum Maker {
     Toy(Moving<Toy, 17>),
     Warm(Moving<Warm, 14>),
     Pocket(Moving<Pocket, 8>),
+    Little(Moving<Little, 11>),
+    Royal(Moving<Royal, 13>),
 }
 
 /// The same for every kind of voice.
@@ -91,6 +95,8 @@ macro_rules! each {
             Maker::Toy($moving) => Maker::Toy($after),
             Maker::Warm($moving) => Maker::Warm($after),
             Maker::Pocket($moving) => Maker::Pocket($after),
+            Maker::Little($moving) => Maker::Little($after),
+            Maker::Royal($moving) => Maker::Royal($after),
         }
     };
 }
@@ -105,6 +111,8 @@ impl Maker {
             Kind::Toy => Self::Toy(Moving::new(seed)),
             Kind::WarmPoly => Self::Warm(Moving::new(seed)),
             Kind::PocketChip => Self::Pocket(Moving::new(seed)),
+            Kind::LittleMono => Self::Little(Moving::new(seed)),
+            Kind::RoyalPoly => Self::Royal(Moving::new(seed)),
         }
     }
 
@@ -393,6 +401,8 @@ fn envelope(kind: Kind, place: Place) -> Envelope {
         Kind::BigMono => big::envelope(place),
         Kind::WarmPoly => warm::envelope(place),
         Kind::PocketChip => pocket::ENVELOPE,
+        Kind::LittleMono => little::ENVELOPE,
+        Kind::RoyalPoly => royal::envelope(place),
         Kind::Comb | Kind::SyncLead | Kind::Toy => USUAL,
     }
 }

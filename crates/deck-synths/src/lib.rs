@@ -1,4 +1,4 @@
-//! Seven synth voices of our own.
+//! Nine synth voices of our own.
 //!
 //! ```
 //! use deck_synths::{BLOCK, Kind, Note, Voice};
@@ -23,10 +23,12 @@ mod chip;
 mod chorus;
 mod comb;
 mod ladder;
+mod little;
 mod lowbit;
 mod past;
 mod pocket;
 mod ring;
+mod royal;
 mod slide;
 mod sounds;
 mod source;
