@@ -139,6 +139,8 @@ export const deck = {
   run: (countIn: boolean, whole: boolean) => invoke<null>('run', { countIn, whole }),
   /** The same from a moment in it, in ticks. The whole song begins in that place of its order. */
   runFrom: (from: number, place: number | null) => invoke<null>('run_from', { from, place }),
+  /** The end of a place in the whole song and the begin of the next one, round and round. */
+  runAround: (place: number) => invoke<null>('run_around', { place }),
   /** Lets only this be heard of the open part, or everything again. */
   playOnly: (track: Track | null) => {
     send('play_only', { track });

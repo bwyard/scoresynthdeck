@@ -48,6 +48,10 @@ pub enum Order {
         from: i64,
         place: Option<usize>,
     },
+    /// Plays the end of this place of the whole song and the begin of the next one, round and round.
+    Around {
+        place: usize,
+    },
     /// While the open part goes round, only this is heard. Nothing means everything again.
     Only(Option<Track>),
     Stop,
@@ -308,6 +312,7 @@ fn conduct(player: &mut Player, order: &Order) {
     match *order {
         Order::Run { count_in, whole } => player.run(count_in, whole),
         Order::RunFrom { from, place } => player.run_from(from, place),
+        Order::Around { place } => player.run_around(place),
         Order::Only(only) => player.play_only(only),
         _ => player.stop(),
     }
@@ -483,7 +488,11 @@ impl<H: Helper> Deck<H> {
                 player.set_parts(&song);
                 player.set_song(song);
             }
-            Order::Run { .. } | Order::RunFrom { .. } | Order::Only(_) | Order::Stop => {
+            Order::Run { .. }
+            | Order::RunFrom { .. }
+            | Order::Around { .. }
+            | Order::Only(_)
+            | Order::Stop => {
                 conduct(player, &order);
             }
             Order::Click(on) => click.on = on,

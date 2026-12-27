@@ -59,6 +59,46 @@ describe('the parts of a song', () => {
     expect(await screen.findByText('Stopped')).toBeVisible();
   });
 
+  it('plays the end of the chosen part and the begin of the next one', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button(/^Part 1, place 1/));
+    await user.click(button('The change'));
+    expect(deck.runAround).not.toHaveBeenCalled();
+    await user.click(button(/^Play/));
+    expect(deck.runAround).toHaveBeenLastCalledWith(0);
+    deck.tell('place', 1);
+    deck.tell('step', 17);
+    expect(button('The change')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button(/^Part 2, place 2/));
+    await expect.poll(() => deck.runAround.mock.lastCall).toEqual([1]);
+    await user.click(button(/^Part 2, place 2/));
+    expect(deck.runAround).toHaveBeenCalledTimes(2);
+    await user.click(button('Whole song'));
+    expect(deck.run).toHaveBeenLastCalledWith(false, true);
+  });
+
+  it('goes on with the one loop that is left while a change was heard', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button(/^Part 1, place 1/));
+    await user.click(button('The change'));
+    await user.click(button(/^Play/));
+    await user.click(button('Take it out'));
+    await expect.poll(() => deck.run.mock.lastCall).toEqual([false, false]);
+    expect(button(/^Stop/)).toBeVisible();
+  });
+
+  it('records into the open part when a change was heard', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button('The change'));
+    await user.click(button(/^Play/));
+    await user.click(button(/^Record/));
+    expect(deck.run).toHaveBeenLastCalledWith(true, false);
+    expect(button('This part')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('The change'));
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Finish the recording first');
+    expect(deck.runAround).toHaveBeenCalledTimes(1);
+  });
+
   it('does not show the step of a part that is not open', async () => {
     const { deck, user } = await withTwoParts();
     await user.click(button('Whole song'));

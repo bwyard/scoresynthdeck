@@ -184,6 +184,12 @@ pub fn run_from(app: State<App>, from: i64, place: Option<usize>) {
     app.wires.order(Order::RunFrom { from, place });
 }
 
+/// Plays the end of a place in the whole song and the begin of the next one, round and round.
+#[tauri::command]
+pub fn run_around(app: State<App>, place: usize) {
+    app.wires.order(Order::Around { place });
+}
+
 /// Lets only one layer or beat of the open part be heard, or everything again.
 #[tauri::command]
 pub fn play_only(app: State<App>, track: Option<Track>) {

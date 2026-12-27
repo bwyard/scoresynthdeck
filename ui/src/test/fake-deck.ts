@@ -512,6 +512,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     tryMicrophone: vi.fn<Deck['tryMicrophone']>(() => Promise.resolve(null)),
     run: vi.fn(() => Promise.resolve(null)),
     runFrom: vi.fn<Deck['runFrom']>(() => Promise.resolve(null)),
+    runAround: vi.fn<Deck['runAround']>(() => Promise.resolve(null)),
     playOnly: vi.fn<Deck['playOnly']>(),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),

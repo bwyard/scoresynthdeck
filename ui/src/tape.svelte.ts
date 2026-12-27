@@ -10,17 +10,28 @@ import type { Track } from './types/Track';
 /** The microphone can take a second to open. `unwanted` is when it was stopped before that. */
 type Microphone = 'closed' | 'opening' | 'unwanted' | 'open';
 
-/** The song: playing, recording and changing it. `say` puts a message on the screen. */
-export const createTape = (deck: Deck, say: (message: string) => void) => {
+/** What Play is for: the open part, the whole song, or the end of a part with the begin of the next one. */
+export type Playing = 'part' | 'whole' | 'change';
+
+type Around = {
+  /** Puts a message on the screen. */
+  readonly say: (message: string) => void;
+  /** The place in the order that is chosen. */
+  readonly chosen: () => number;
+};
+
+/** The song: playing, recording and changing it. */
+export const createTape = (deck: Deck, { say, chosen }: Around) => {
   let song = $state.raw<Song>(EMPTY);
-  /** What was begun with Play or a recording: only the open part goes round, or the whole song plays. */
-  let running = $state<'part' | 'whole' | null>(null);
+  /** What was begun with Play or a recording. */
+  let running = $state<Playing | null>(null);
   const playing = $derived(running !== null);
   let clicking = $state(true);
   let step = $state<number | null>(null);
-  /** Whether Play is for the whole song, once it has more than one loop. */
-  let wantsWhole = $state(false);
-  const isWhole = $derived(wantsWhole && song.order.length > 0);
+  let wanted = $state<Playing>('part');
+  /** One loop has no other parts. */
+  const plays = $derived<Playing>(song.order.length > 0 ? wanted : 'part');
+  const isWhole = $derived(plays === 'whole');
   /** Where the whole song is in its order. */
   let place = $state<number | null>(null);
   /** The part that plays now. */
@@ -40,23 +51,25 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
   };
 
   /** Plays from the beginning. What is recorded always goes into the part that is open. */
-  const run = async (countIn: boolean, whole: boolean) => {
-    wantsWhole = whole;
+  const run = async (countIn: boolean, what: Playing) => {
+    wanted = what;
     place = null;
     step = null;
-    running = whole ? 'whole' : 'part';
-    await deck.run(countIn, whole);
+    running = what;
+    if (what === 'change') await deck.runAround(chosen());
+    else await deck.run(countIn, what === 'whole');
   };
   /** Plays from a moment of the open part, in ticks. The whole song goes on from there in this place. */
   const runFrom = async (from: number, at: number) => {
     place = null;
     step = null;
     running = isWhole ? 'whole' : 'part';
+    wanted = running;
     await deck.runFrom(from, isWhole ? at : null);
   };
   const runOpenPart = async () => {
-    if (running !== 'part') await run(true, false);
-    wantsWhole = false;
+    if (running !== 'part') await run(true, 'part');
+    wanted = 'part';
   };
 
   const finishRecording = async (before: number) => {
@@ -144,7 +157,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     await deck.stop();
     hasStopped();
   };
-  const start = () => run(false, isWhole);
+  const start = () => run(false, plays);
 
   return {
     get song() {
@@ -179,6 +192,9 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     get isWhole() {
       return isWhole;
     },
+    get plays() {
+      return plays;
+    },
     /** Where the whole song is in its order. */
     get place() {
       return place;
@@ -194,16 +210,22 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
         return false;
       }
       await edit({ kind: 'arrange', how });
+      // One loop that is left has no change to hear.
+      if (running === 'change' && plays === 'part') await start();
       return true;
     },
     /** Chooses what Play is for. When it plays already, it begins again with that. */
-    playWhole: async (whole: boolean) => {
+    play: async (what: Playing) => {
       if (layersBefore !== null || isListening()) {
         say('Finish the recording first');
         return;
       }
-      wantsWhole = whole;
-      if (playing && (running === 'whole') !== whole) await start();
+      wanted = what;
+      if (playing && running !== what) await start();
+    },
+    /** Another place was chosen, so its change is the one to hear. */
+    follow: async () => {
+      if (running === 'change') await start();
     },
     runFrom,
     playOnly: deck.playOnly,
@@ -251,7 +273,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
     /** Begins another song. The old one is kept in the list. */
     begin: async () => {
       await stop();
-      wantsWhole = false;
+      wanted = 'part';
       const message = await deck.begin().then(
         (old) => {
           if (microphone === 'open') microphone = 'closed';
@@ -293,7 +315,7 @@ export const createTape = (deck: Deck, say: (message: string) => void) => {
       if (playing) step = next;
     },
     reach: (next: number) => {
-      if (running === 'whole') place = next;
+      if (running !== 'part') place = next;
     },
     /** The whole song is over. It can come late, when only a part goes round already. */
     end: () => {
