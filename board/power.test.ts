@@ -21,6 +21,13 @@ test('4.75 V at the plug is let in, and 5.25 V is not cut off', () => {
   expect(power.CUT.startsBelow).toBeLessThan(power.atSwitch);
   expect(power.CUT.stopsBelow[1]).toBeLessThan(power.atSwitch - 0.2);
   expect(power.CUT.stopsAbove[0]).toBeGreaterThan(power.PLUG.most);
+  // The power counts as good before everything is on, and goes on counting while it is.
+  expect(power.CUT.thereFrom).toBeLessThan(power.BOARD.volt);
+  expect(power.CUT.goneBelow[1]).toBeLessThan(power.BOARD.volt - 0.2);
+});
+
+test('the switching supply never gets more than it is recommended for', () => {
+  expect(power.CUT.stopsAbove[1]).toBeLessThan(power.SWITCHER_VOLT);
 });
 
 test('a surge diode passes nothing while its supply is as high as it can be', () => {

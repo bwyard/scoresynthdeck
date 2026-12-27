@@ -24,6 +24,14 @@ test('the filter of the outputs leaves the sound alone', () => {
   expect(limits.filterLoss(400_000)).toBeGreaterThan(20);
 });
 
+test('the converters drive what their data sheet asks for, and it costs less than 1 dB of quiet', () => {
+  expect(limits.FILTER.series).toBeGreaterThanOrEqual(limits.DAC_LOAD_OHM);
+  expect(limits.addedHiss(limits.FILTER.feedback)).toBeLessThan(1);
+});
+test('the small capacitors at the inputs and for the headphones leave the sound alone', () => {
+  expect(Math.max(...Object.values(limits.inputLoss), limits.headphoneLoss)).toBeLessThan(0.25);
+});
+
 test('Line in takes +24 dBu, and a quiet source is still far above the noise', () => {
   expect(dBu(limits.lineMaxVrms(LINE_IN.loud))).toBeGreaterThan(24);
   expect(dBu(limits.lineMaxVrms(LINE_IN.normal))).toBeGreaterThan(14);

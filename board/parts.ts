@@ -30,7 +30,7 @@ export type Part = Readonly<{
   pads: readonly Pad[];
   /** What the part needs for itself. No other part may be in there. From KiCad's library. */
   room: Box;
-  /** The same footprint in KiCad's own library, to compare with. */
+  /** The same footprint in KiCad's own library, to compare with. `Own/` when KiCad has none. */
   kicad: string;
   kinds?: Kinds;
   /** The metal plate below a chip gets its solder in windows, and holes to the ground below. From the maker's drawing. */
@@ -40,6 +40,10 @@ export type Part = Readonly<{
     /** More copper of the plate, outside the large rectangle. */
     fins?: readonly Pad[];
   }>;
+  /** More copper with solder for a contact that is not a plain rectangle. */
+  legs?: readonly Pad[];
+  /** Large contacts that get their solder in windows, from the maker's drawing. */
+  bars?: Readonly<{ pins: readonly string[]; windows: readonly Box[] }>;
   /** Contact 1 has to be seen on the board. For parts with two ends: does it matter which way round? */
   isPolar?: boolean;
   /** Above the board, at most, in mm. Plugs with the other half in. */
@@ -104,6 +108,11 @@ const SOT23_5: readonly Pad[] = [
   ['5', 1.3, 0.95, 1.1, 0.6],
 ];
 
+/**
+ * Do not "correct" the contacts for I2C. They are those of the table on pages 4 and 5 (SDA 17, SCL 18, ADR2 22, ADR1 32), of
+ * the example on page 60 and of the evaluation board (SLAU592A page 7). Table 38 on page 57 has the numbers of another
+ * package (11, 12, 16, 24), and is wrong for this one.
+ */
 export const PCM5242: Part = {
   number: 'PCM5242RHBR',
   sheet: 'https://www.ti.com/lit/ds/symlink/pcm5242.pdf',
@@ -174,21 +183,53 @@ export const TPS7A2033: Part = {
   kinds: { input: ['EN'], power_in: ['IN', 'GND'], power_out: ['OUT'] },
   height: 1.45,
 };
-/** Lets the 5 V in slowly, and cuts them off when there is too little, too much, or too much current. */
-export const TPS25921A: Part = {
-  number: 'TPS25921ADR',
-  sheet: 'https://www.ti.com/lit/ds/symlink/tps25921a.pdf',
-  pins: ['GND', 'SS', 'ENUV', 'IN', 'OUT', 'FLT', 'ILIM', 'OVP'],
-  pads: twoRows({ count: 8, pitch: 1.27, x: 2.7, width: 1.55, height: 0.6 }),
-  room: around(3.7, 2.7),
-  kicad: 'Package_SO/SOIC-8_3.9x4.9mm_P1.27mm',
+/**
+ * Lets the 5 V in slowly, and cuts them off when there is too little, too much, or too much current. SLVSFC9C pages 5
+ * and 6 (contacts), 72 to 74 (package RPW0010A, copper and solder). KiCad has no footprint for it.
+ */
+export const TPS259474: Part = {
+  number: 'TPS259474ARPWR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/tps25947.pdf',
+  pins: ['ENUV', 'OVLO', 'PG', 'PGTH', 'IN', 'OUT', 'DVDT', 'GND', 'ILM', 'ITIMER'],
+  pads: [
+    ['1', -0.9, 0.7, 0.6, 0.3],
+    ['2', -0.9, 0.225, 0.6, 0.25],
+    ['3', -0.9, -0.225, 0.6, 0.25],
+    ['4', -0.9, -0.7, 0.6, 0.3],
+    ['5', -0.25, 0, 0.3, 2.4],
+    ['6', 0.25, 0, 0.3, 2.4],
+    ['7', 0.9, -0.7, 0.6, 0.3],
+    ['8', 0.9, -0.225, 0.6, 0.25],
+    ['9', 0.9, 0.225, 0.6, 0.25],
+    ['10', 0.9, 0.7, 0.6, 0.3],
+  ],
+  legs: [
+    ['1', -0.725, 0.875, 0.25, 0.65],
+    ['4', -0.725, -0.875, 0.25, 0.65],
+    ['7', 0.725, -0.875, 0.25, 0.65],
+    ['10', 0.725, 0.875, 0.25, 0.65],
+  ],
+  bars: {
+    pins: ['5', '6'],
+    windows: windows(
+      [
+        [-0.25, 0.63],
+        [-0.25, -0.63],
+        [0.25, 0.63],
+        [0.25, -0.63],
+      ],
+      [0.14, 0.53],
+    ),
+  },
+  room: around(1.6, 1.6),
+  kicad: 'Own/Texas_RPW0010A_VQFN-HR-10_2x2mm',
   kinds: {
-    input: ['ENUV', 'OVP'],
-    open_collector: ['FLT'],
+    input: ['ENUV', 'OVLO', 'PGTH'],
+    open_collector: ['PG'],
     power_in: ['IN', 'GND'],
     power_out: ['OUT'],
   },
-  height: 1.75,
+  height: 1,
 };
 /** Six on each side, the first one top left, against the clock. */
 const sixASide = (): readonly Pad[] =>
@@ -303,6 +344,31 @@ export const SN74LVC08A: Part = {
   },
   height: 1.2,
 };
+/**
+ * Two buffers whose inputs may be as slow as they like. The gates and the flip-flop may not: 8 ns for each volt (SCAS283W
+ * page 6) and 10 (SCES560H page 5). Contacts: SCES381O page 3.
+ */
+export const SN74LVC2G17: Part = {
+  number: 'SN74LVC2G17DBVR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/sn74lvc2g17.pdf',
+  pins: ['1A', 'GND', '2A', '2Y', 'VCC', '1Y'],
+  pads: twoRows({ count: 6, pitch: 0.95, x: 1.3, width: 1.1, height: 0.6 }),
+  room: around(2.05, 1.7),
+  kicad: 'Package_TO_SOT_SMD/SOT-23-6',
+  kinds: { input: ['1A', '2A'], output: ['1Y', '2Y'], power_in: ['VCC', 'GND'] },
+  height: 1.45,
+};
+/** Gives the clock of the oscillator to four chips. The oscillator alone may only drive 15 pF. SNAS791D page 3. */
+export const LMK1C1104: Part = {
+  number: 'LMK1C1104PWR',
+  sheet: 'https://www.ti.com/lit/ds/symlink/lmk1c1104.pdf',
+  pins: ['CLKIN', '1G', 'Y0', 'GND', 'Y2', 'VDD', 'Y3', 'Y1'],
+  pads: twoRows({ count: 8, pitch: 0.65, x: 2.9, width: 1.5, height: 0.45 }),
+  room: around(3.85, 1.75),
+  kicad: 'Package_SO/TSSOP-8_4.4x3mm_P0.65mm',
+  kinds: { input: ['CLKIN', '1G'], output: ['Y0', 'Y1', 'Y2', 'Y3'], power_in: ['VDD', 'GND'] },
+  height: 1.2,
+};
 /** Remembers that the program has asked for sound since the last time the power was not good. */
 export const SN74LVC1G175: Part = {
   number: 'SN74LVC1G175DBVR',
@@ -376,12 +442,14 @@ export const CHIPS = [
   PCM1865,
   OPA1679,
   TPS7A2033,
-  TPS25921A,
+  TPS259474,
   TPS65130,
   TPS7A39,
   SN74CBTLV3245A,
   SN74LVC08A,
   SN74LVC1G175,
+  SN74LVC2G17,
+  LMK1C1104,
   TLV803E,
   G6K,
   BAT54S,

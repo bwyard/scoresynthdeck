@@ -1,6 +1,7 @@
 import { LINE_OHM } from './converters';
-import { C, type Item, J, move, type Place, R } from './item';
-import { SN74CBTLV3245A, SN74LVC08A, SN74LVC1G175, TLV803E } from './parts';
+import { C, F, type Item, J, move, type Place, R } from './item';
+import { TO_HEADPHONES } from './limits';
+import { SN74CBTLV3245A, SN74LVC08A, SN74LVC1G175, SN74LVC2G17, TLV803E } from './parts';
 import { TEST_POINT } from './small-parts';
 
 /** The plugs, what the Pi says and hears, and the four small chips that keep everything silent until it is meant. */
@@ -12,8 +13,6 @@ import { TEST_POINT } from './small-parts';
 const PULL_DOWN_PI = 4_700;
 const PULL_DOWN = 10_000;
 const PULL_UP = 10_000;
-/** Between a converter and a wire that leaves the board. */
-const TO_BOARD_C = 100;
 /** The driver of the Pi looks at this one. See "The driver" in the doc. */
 const STRAP = 1_000;
 /** The Pi may be without power while this board has it. */
@@ -50,14 +49,33 @@ export const FROM_PI: readonly Item[] = [
       R('R1302', PULL_DOWN, ['BCK', 'GND'], [5.6, -2.35]),
     ],
   ),
-  R('R1303', PULL_DOWN, ['MCLK', 'GND'], [-18.7, 15.5, 90]),
 ];
 
+/** Two slow lines become fast ones. SN74LVC2G17 has no limit for how slow, and lets go when the board has no power. */
+const buffers = (
+  name: 'U18' | 'U19',
+  nets: readonly [string, string, string, string],
+  y: number,
+) => {
+  const [a, outA, b, outB] = nets;
+  return [
+    {
+      name,
+      part: SN74LVC2G17,
+      nets: { '1A': a, '1Y': outA, '2A': b, '2Y': outB, VCC: 'V3D', GND: 'GND' },
+      at: [-52.8, y] as const,
+    },
+    C(`C${name.slice(1)}01`, '100nF', ['V3D', 'GND'], [-56.2, y, 90]),
+  ];
+};
 /**
- * POWER_OK is low while U10 has cut off the 5 V, and until 0.2 seconds after the 3.3 V are there. That also clears ARMED.
- * ARMED comes back when the Pi raises PI_MUTE_N again, and without it nothing can be heard.
+ * POWER_SEEN is low while U10 has cut off the 5 V, and until 0.2 seconds after the 3.3 V are there. POWER_OK is the same
+ * with a fast edge. It also clears ARMED. ARMED comes back when the Pi raises PI_MUTE_N again, and without it nothing can be
+ * heard. The lines of the Pi are slow when it lets go of them, so they go through the buffers too.
  */
 export const SILENCE: readonly Item[] = [
+  ...buffers('U18', ['PI_MUTE_N', 'ASK_MUTE_N', 'PI_MAIN_ON', 'ASK_MAIN_ON'], 26.4),
+  ...buffers('U19', ['PI_AMP_ON', 'ASK_AMP_ON', 'POWER_SEEN', 'POWER_OK'], 21.6),
   ...move(
     [-43, 20],
     [
@@ -65,9 +83,9 @@ export const SILENCE: readonly Item[] = [
         name: 'U14',
         part: SN74LVC08A,
         nets: {
-          ...{ '1A': 'PI_MUTE_N', '1B': 'ARMED', '1Y': 'MUTE_N' },
-          ...{ '2A': 'PI_MAIN_ON', '2B': 'ARMED', '2Y': 'MAIN_ON' },
-          ...{ '3A': 'PI_AMP_ON', '3B': 'ARMED', '3Y': 'AMP_ON' },
+          ...{ '1A': 'ASK_MUTE_N', '1B': 'ARMED', '1Y': 'MUTE_N' },
+          ...{ '2A': 'ASK_MAIN_ON', '2B': 'ARMED', '2Y': 'MAIN_ON' },
+          ...{ '3A': 'ASK_AMP_ON', '3B': 'ARMED', '3Y': 'AMP_ON' },
           ...{ '4A': 'POWER_OK', '4B': 'POWER_OK', '4Y': 'SUPPLY_ON' },
           ...{ VCC: 'V3D', GND: 'GND' },
         },
@@ -82,7 +100,7 @@ export const SILENCE: readonly Item[] = [
     name: 'U15',
     part: SN74LVC1G175,
     nets: {
-      ...{ CLK: 'PI_MUTE_N', D: 'V3D', Q: 'ARMED', CLR_N: 'POWER_OK', VCC: 'V3D', GND: 'GND' },
+      ...{ CLK: 'ASK_MUTE_N', D: 'V3D', Q: 'ARMED', CLR_N: 'POWER_OK', VCC: 'V3D', GND: 'GND' },
     },
     at: [-35.5, 17],
   },
@@ -90,11 +108,11 @@ export const SILENCE: readonly Item[] = [
   {
     name: 'U16',
     part: TLV803E,
-    nets: { RESET_N: 'POWER_OK', VDD: 'V3D', GND: 'GND' },
+    nets: { RESET_N: 'POWER_SEEN', VDD: 'V3D', GND: 'GND' },
     at: [-35.5, 22.5],
   },
   C('C1601', '100nF', ['V3D', 'GND'], [-31.6, 22.5]),
-  R('R1601', PULL_UP, ['POWER_OK', 'V3D'], [-31.6, 19.75]),
+  R('R1601', PULL_UP, ['POWER_SEEN', 'V3D'], [-31.6, 19.75]),
   R('R111', PULL_DOWN_PI, ['PI_MUTE_N', 'GND'], [-44.2, ROW, 90]),
   R('R112', PULL_DOWN_PI, ['PI_MAIN_ON', 'GND'], [-42.2, ROW, 90]),
   R('R113', PULL_DOWN_PI, ['PI_AMP_ON', 'GND'], [-40.2, ROW, 90]),
@@ -102,15 +120,13 @@ export const SILENCE: readonly Item[] = [
   R('R115', READ_BACK, ['ARMED', 'PI_ARMED'], [-36.2, ROW, 90]),
 ];
 
-const toBoardC = (nr: number, name: string, x: number) =>
-  R(`R20${String(nr)}`, TO_BOARD_C, [name, `C_${name}`], [x, ROW, 90]);
+/**
+ * Main for the headphones comes from behind the output amplifiers: filtered, and a fault in that cable cannot reach the
+ * converter. It is there also while the relays are open.
+ */
 export const TO_BOARDS: readonly Item[] = [
-  toBoardC(1, 'HEAD_L_P', -31),
-  toBoardC(2, 'HEAD_L_N', -29),
-  toBoardC(3, 'HEAD_R_P', -25),
-  toBoardC(4, 'HEAD_R_N', -23),
-  toBoardC(5, 'MAIN_L_P', -19),
-  toBoardC(6, 'MAIN_R_P', -17),
+  F('R205', TO_HEADPHONES.series, ['XLR_L_HOT_AMP', 'C_MAIN_L'], [-19, ROW, 90]),
+  F('R206', TO_HEADPHONES.series, ['XLR_R_HOT_AMP', 'C_MAIN_R'], [-17, ROW, 90]),
 ];
 
 /** What is printed next to each plug. */
@@ -144,7 +160,7 @@ export const PLUGS: readonly Item[] = [
   // prettier-ignore
   J('J8', [
     'C_HEAD_L_P', 'C_HEAD_L_N', 'GND', 'C_HEAD_R_P', 'C_HEAD_R_N', 'GND',
-    'C_MAIN_L_P', 'C_MAIN_R_P', 'GND', 'BUILT_IN',
+    'C_MAIN_L', 'C_MAIN_R', 'GND', 'BUILT_IN',
   ], [-30.4, TOP]),
   J('J9', ['LINE_L', 'GND', 'LINE_R', 'GND', 'GND'], [9.7, TOP]),
 ].map((item) => ({ ...item, says: USES[item.name as keyof typeof USES] }));
@@ -173,7 +189,7 @@ const SUPPLIES: readonly Probe[] = [
 const LINES: readonly Probe[] = [
   ['BCK', 'BCK'],
   ['LRCK', 'LRCK'],
-  ['MCLK', 'MCLK'],
+  ['CLOCK_SOURCE', 'CLK'],
   ['GND', 'GND'],
   ['DATA_MAIN', 'MAIN'],
   ['DATA_HEAD', 'HEAD'],
@@ -189,8 +205,8 @@ const LINES: readonly Probe[] = [
   ['ARMED', 'ARMED'],
 ];
 const OTHERS: readonly Probe[] = [
-  ['SPARE_1', 'SP 1'],
-  ['SPARE_2', 'SP 2'],
+  ['CLOCK_ON', 'CLK ON'],
+  ['SPARE', 'SPARE'],
   ['SUPPLY_ON', 'SUP ON'],
 ];
 /** Each supply, each clock and each line with data can be reached with a probe, and the ground in three places. */

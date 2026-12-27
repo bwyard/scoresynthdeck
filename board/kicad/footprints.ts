@@ -38,9 +38,9 @@ const markOf = (part: Part): readonly Node[] => {
 
 type Net = (pin: string) => readonly Node[];
 /** `turn` is that of the whole part. KiCad wants it at each pad. */
-type Placing = Readonly<{ turn: number; net: Net; key: string }>;
+type Placing = Readonly<{ turn: number; net: Net; key: string; bars?: readonly string[] }>;
 const padNode = ([pin, x, y, width, height, drill]: Pad, i: number, placing: Placing): Node => {
-  const { turn, net, key } = placing;
+  const { turn, net, key, bars = [] } = placing;
   const isFirst = i === 0;
   const place: readonly Node[] = [
     ['at', x, -y, ...(turn === 0 ? [] : [turn])],
@@ -53,7 +53,7 @@ const padNode = ([pin, x, y, width, height, drill]: Pad, i: number, placing: Pla
     ];
   return [
     ...['pad', text(pin), 'smd', 'roundrect', ...place],
-    ['layers', text('F.Cu'), text('F.Mask'), text('F.Paste')],
+    ['layers', text('F.Cu'), text('F.Mask'), ...(bars.includes(pin) ? [] : [text('F.Paste')])],
     ...[['roundrect_rratio', 0.15], ...net(pin), idOf(`${key} pad ${String(i)}`)],
   ];
 };
@@ -104,6 +104,21 @@ const plateNodes = (part: Part, placing: Placing): readonly Node[] => {
   ];
 };
 
+/** What does not fit in one rectangle for each contact: the corners of a contact, and solder in windows. */
+const moreNodes = ({ legs = [], bars, pads }: Part, placing: Placing): readonly Node[] => {
+  const { turn, key } = placing;
+  return [
+    ...legs.map((pad, i) => padNode(pad, pads.length + i, placing)),
+    ...(bars?.windows ?? []).map(
+      ([l, b, r, t], i): Node => [
+        ...['pad', text(''), 'smd', 'rect'],
+        ['at', (l + r) / 2, -(b + t) / 2, ...(turn === 0 ? [] : [turn])],
+        ...[['size', r - l, t - b], ['layers', text('F.Paste')], idOf(`${key} bar ${String(i)}`)],
+      ],
+    ),
+  ];
+};
+
 const shrunk = ([l, b, r, t]: Box): Box => [l + 0.25, b + 0.25, r - 0.25, t - 0.25];
 /** Everything but the names. The library and the board use the same. */
 export const bodyOf = (part: Part, placing: Placing): readonly Node[] => {
@@ -113,7 +128,8 @@ export const bodyOf = (part: Part, placing: Placing): readonly Node[] => {
     ...markOf(part),
     box(part.room, 'F.CrtYd', 0.05),
     ...(part.height === 0 ? [] : [box(shrunk(part.room), 'F.Fab', 0.1)]),
-    ...pads.map((pad, i) => padNode(pad, i, placing)),
+    ...pads.map((pad, i) => padNode(pad, i, { ...placing, bars: part.bars?.pins ?? [] })),
+    ...moreNodes(part, placing),
     ...plateNodes(part, placing),
   ];
 };

@@ -1,4 +1,4 @@
-import { ADC, DACS, SPARE_CLOCK } from './converters';
+import { ADC, DACS, HEADPHONE_FILTERS, OWN_CLOCK } from './converters';
 import type { Item, Place } from './item';
 import { AMP_AMPLIFIERS, AMP_SOCKET, MAIN_AMPLIFIERS, MAIN_SOCKETS } from './outputs';
 import { FROM_PI, PLUGS, SILENCE, TESTS, TO_BOARDS } from './plugs';
@@ -30,7 +30,8 @@ export const BLOCKS = {
   '3.3 V, three times': THREE_VOLT,
   'Converters out': DACS,
   'Converter in': ADC,
-  'Spare clock': SPARE_CLOCK,
+  'Own clock': OWN_CLOCK,
+  'Headphone filters': HEADPHONE_FILTERS,
   'To other boards': TO_BOARDS,
   'Main amplifiers': MAIN_AMPLIFIERS,
   'XLR protection': MAIN_SOCKETS,

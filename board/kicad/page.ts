@@ -53,9 +53,9 @@ const endsOf = (placed: Placed): readonly End[] => {
 
 /** 2490ohm is written 2.49k. */
 export const shortValue = ({ value, part }: Item) => {
-  const ohm = /^([\d.]+)ohm$/.exec(value ?? '')?.[1];
+  const [, ohm, more = ''] = /^([\d.]+)ohm(.*)$/.exec(value ?? '') ?? [];
   if (ohm === undefined) return value ?? part.number;
-  return Number(ohm) < 1000 ? `${ohm} ohm` : `${String(Number(ohm) / 1000)}k`;
+  return Number(ohm) < 1000 ? `${ohm} ohm${more}` : `${String(Number(ohm) / 1000)}k${more}`;
 };
 
 /** Words on the page. `spot` is their left, middle or right end. */

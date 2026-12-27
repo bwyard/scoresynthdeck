@@ -25,6 +25,15 @@ export const resistor = (ohm: number): Part => ({
   kicad: 'Resistor_SMD/R_0603_1608Metric',
   height: 0.55,
 });
+/**
+ * 0.1 %, 25 ppm for each degree, 0.1 W, made of a thin film of metal: for the way of the sound, and where the value has to
+ * be exact. RT series V.17 pages 2 and 5.
+ */
+export const fineResistor = (ohm: number): Part => ({
+  ...resistor(ohm),
+  number: `RT0603BRD07${codeOf(ohm)}L`,
+  sheet: 'https://www.yageogroup.com/content/datasheet/asset/file/PYU-RT_1-TO-0-01_ROHS_L',
+});
 /** 1 %, 0.25 W. */
 export const largeResistor = (ohm: number): Part => ({
   number: `RC1206FR-07${codeOf(ohm)}L`,
@@ -78,6 +87,7 @@ const x7r = (number: string, size: keyof typeof SHAPES, volt: number): Capacitor
 /** C0G keeps its value under voltage, so those are in the way of the sound. X7R does not, so those are chosen large. */
 export const CAPACITORS = {
   '10pF': c0g('C0603C100J5GACTU'),
+  '150pF': c0g('C0603C151J5GACTU'),
   '330pF': c0g('C0603C331J5GACTU'),
   '470pF': c0g('C0603C471J5GACTU'),
   '1000pF': c0g('C0603C102J5GACTU'),
@@ -178,6 +188,7 @@ export const TEST_POINT: Part = {
 export const PARTS: readonly Part[] = [
   ...CHIPS,
   resistor(10_000),
+  fineResistor(10_000),
   largeResistor(200),
   ...Object.values(CAPACITORS),
   DIODE,

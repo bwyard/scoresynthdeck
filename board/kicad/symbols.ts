@@ -156,7 +156,7 @@ const simpleKind = ({ number }: Part) => {
   if (number.startsWith('SRN')) return 'L';
   if (number.startsWith('MH')) return 'FERRITE';
   if (number.startsWith('T520')) return 'C_POLAR';
-  return number.startsWith('RC') ? 'R' : 'C';
+  return /^R[CT]/.test(number) ? 'R' : 'C';
 };
 const simple = (part: Part): Drawing => {
   const name = simpleKind(part);
@@ -185,9 +185,9 @@ const SIDES: Readonly<Record<string, Sides>> = {
     ),
   },
   TPS7A2033PDBVR: { left: words('IN EN'), right: words('OUT GND NC') },
-  TPS25921ADR: {
-    left: words('IN - - - - ENUV - - - - OVP'),
-    right: words('OUT - FLT - SS - ILIM - GND'),
+  TPS259474ARPWR: {
+    left: words('IN - - - - ENUV - - - - OVLO'),
+    right: words('OUT - - PGTH - - PG - DVDT - ITIMER - ILM - GND'),
   },
   TPS65130RGER: {
     left: words('INN_5 INN_6 - VIN - ENP ENN - PSP PSN - CP - CN - VREF - BSW NC12 NC20'),
@@ -205,6 +205,7 @@ const SIDES: Readonly<Record<string, Sides>> = {
   },
   SN74LVC1G175DBVR: { left: words('D CLK CLR_N'), right: words('Q VCC GND') },
   TLV803EA29DBZR: { left: words('VDD GND'), right: words('RESET_N') },
+  LMK1C1104PWR: { left: words('CLKIN 1G'), right: words('Y0 - Y2 - Y3 - Y1 - VDD GND') },
   'ASE-24.576MHZ-LC-T': { left: words('ENABLE VDD'), right: words('OUT GND') },
 };
 const boxed = (part: Part, name: string, { left, right }: Sides): Drawing => {
@@ -338,6 +339,37 @@ const gate = (part: Part, nr: string): Unit => ({
 const gates = (part: Part): Drawing => ({
   ...{ name: 'SN74LVC08A', showsNames: false, prefix: 'U' },
   units: [...['1', '2', '3', '4'].map((nr) => gate(part, nr)), supply(part, 'VCC', 'GND')],
+});
+const buffer = (part: Part, nr: string): Unit => ({
+  pins: [pinOf(part, `${nr}A`, [-4, 0, 'L']), pinOf(part, `${nr}Y`, [4, 0, 'R'])],
+  shapes: [
+    line([
+      [-2, 2],
+      [2, 0],
+      [-2, -2],
+      [-2, 2],
+    ]),
+    line([
+      [-4, 0],
+      [-2, 0],
+    ]),
+    line([
+      [2, 0],
+      [4, 0],
+    ]),
+    // The sign for an input that may be slow.
+    line([
+      [-1.7, -0.5],
+      [-0.7, -0.5],
+      [-0.7, 0.5],
+      [-0.3, 0.5],
+    ]),
+  ],
+  box: [-2, -2, 2, 2],
+});
+const buffers = (part: Part): Drawing => ({
+  ...{ name: 'SN74LVC2G17', showsNames: false, prefix: 'U' },
+  units: [buffer(part, '1'), buffer(part, '2'), supply(part, 'VCC', 'GND')],
 });
 /** At rest the arm touches the lower contact. */
 const contact = (part: Part, half: string): Unit => ({
@@ -522,6 +554,7 @@ const socket = (item: Item): Drawing => {
 const SPECIAL: Readonly<Record<string, (part: Part) => Drawing>> = {
   OPA1679IPWR: quad,
   SN74LVC08APWR: gates,
+  SN74LVC2G17DBVR: buffers,
   'G6K-2F-Y DC4.5': relay,
   MMBT3904: transistor,
   BAT54SLT1G: diodePair,

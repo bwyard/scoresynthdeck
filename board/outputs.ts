@@ -1,4 +1,4 @@
-import { C, type Item, move, type Place, R, twoEnded } from './item';
+import { C, F, type Item, move, type Place, R, twoEnded } from './item';
 import { FILTER, OUT } from './limits';
 import { BAT54S, G6K, MMBT3904, OPA1679 } from './parts';
 import { DIODE, largeResistor } from './small-parts';
@@ -27,12 +27,12 @@ const leg = ({ nr, from, to, amp }: Leg): readonly Item[] => {
   ];
   const n = (i: number) => String(nr + i);
   return [
-    R(`R${n(1)}`, FILTER.series, [from, middle], at(1, 0)),
+    F(`R${n(1)}`, FILTER.series, [from, middle], at(1, 0)),
     C(`C${n(1)}`, FILTER.middle, ['GND', middle], at(1, 1)),
-    R(`R${n(2)}`, FILTER.series, [middle, minus], at(0, 0)),
-    R(`R${n(3)}`, FILTER.feedback, [out, minus], at(0, 1)),
+    F(`R${n(2)}`, FILTER.series, [middle, minus], at(0, 0)),
+    F(`R${n(3)}`, FILTER.feedback, [out, minus], at(0, 1)),
     C(`C${n(2)}`, FILTER.across, [out, minus], at(0, 2)),
-    R(`R${n(4)}`, OUT.inner, [`${to}_SAFE`, out], at(1, 2)),
+    F(`R${n(4)}`, OUT.inner, [`${to}_SAFE`, out], at(1, 2)),
   ];
 };
 /** Without its own signal an amplifier follows the ground, so that it stays still. */
@@ -81,7 +81,10 @@ export const AMP_AMPLIFIERS: readonly Item[] = move(
   ]),
 );
 
-/** Diodes to the supplies, a relay that joins the socket to ground at rest, and 200 ohm. */
+/**
+ * Diodes to the supplies, a relay that joins the socket to ground at rest, and 200 ohm. Those are thick film on purpose: they
+ * take the blow of a cable with 48 V better, and there is almost no sound across them.
+ */
 const socket = (n: 1 | 2 | 3, names: readonly [string, string], y: number): readonly Item[] => {
   const [a, b] = names;
   const coil = n === 3 ? 'AMP_COIL' : 'MAIN_COIL';

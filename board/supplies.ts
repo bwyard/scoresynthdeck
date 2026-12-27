@@ -1,5 +1,5 @@
-import { C, type Item, move, type Place, R, twoEnded } from './item';
-import { TPS25921A, TPS65130, TPS7A2033, TPS7A39 } from './parts';
+import { C, F, type Item, move, type Place, R, twoEnded } from './item';
+import { TPS259474, TPS65130, TPS7A2033, TPS7A39 } from './parts';
 import { LIMIT, RAIL, RAW } from './power';
 import {
   FERRITE,
@@ -21,20 +21,24 @@ export const GUARD: readonly Item[] = [
     [
       {
         name: 'U10',
-        part: TPS25921A,
+        part: TPS259474,
         nets: {
-          ...{ IN: 'V5_PLUG', OUT: 'V5_GATED', GND: 'GND', FLT: 'POWER_OK' },
-          ...{ ENUV: 'GUARD_LOW', OVP: 'GUARD_HIGH', ILIM: 'GUARD_LIMIT', SS: 'GUARD_SLOW' },
+          ...{ IN: 'V5_PLUG', OUT: 'V5_GATED', GND: 'GND', PG: 'POWER_SEEN', PGTH: 'GUARD_THERE' },
+          ...{ ENUV: 'GUARD_LOW', OVLO: 'GUARD_HIGH', ILM: 'GUARD_LIMIT' },
+          ...{ DVDT: 'GUARD_SLOW', ITIMER: 'GUARD_WAIT' },
         },
         at: [0, 0],
       },
-      C('C1001', '1uF', ['V5_PLUG', 'GND'], [-5.45, -1.9]),
-      C('C1002', '10nF', ['GUARD_SLOW', 'GND'], [-5.45, 0.6]),
-      R('R1001', LIMIT.upper, ['V5_PLUG', 'GUARD_LOW'], [-7.4, 3.9]),
-      R('R1002', LIMIT.middle, ['GUARD_LOW', 'GUARD_HIGH'], [-4.1, 3.9]),
-      R('R1003', LIMIT.lower, ['GUARD_HIGH', 'GND'], [-0.8, 3.9]),
-      R('R1004', LIMIT.current, ['GUARD_LIMIT', 'GND'], [2.5, 3.9]),
-      twoEnded('FB1', FERRITE, ['V5_GATED', 'V5'], [5.85, -2]),
+      C('C1001', '1uF', ['V5_PLUG', 'GND'], [-3.6, -1.6]),
+      C('C1002', '10nF', ['GUARD_SLOW', 'GND'], [3.6, -0.9]),
+      C('C1005', '10nF', ['GUARD_WAIT', 'GND'], [3.6, 2.6]),
+      F('R1001', LIMIT.upper, ['V5_PLUG', 'GUARD_LOW'], [-7.4, 4.4]),
+      F('R1002', LIMIT.middle, ['GUARD_LOW', 'GUARD_HIGH'], [-4.1, 4.4]),
+      F('R1003', LIMIT.lower, ['GUARD_HIGH', 'GND'], [-0.8, 4.4]),
+      R('R1004', LIMIT.current, ['GUARD_LIMIT', 'GND'], [3.6, 0.85]),
+      F('R1005', LIMIT.there[0], ['V5', 'GUARD_THERE'], [-6.9, 0.4]),
+      F('R1006', LIMIT.there[1], ['GUARD_THERE', 'GND'], [-3.6, 0.4]),
+      twoEnded('FB1', FERRITE, ['V5_GATED', 'V5'], [5.85, -2.9]),
       twoEnded('C1003', LARGE_CAPACITOR, ['V5', 'GND'], [10.55, -1.5]),
       C('C1004', '10uF 25V', ['V5', 'GND'], [10.25, -4.7]),
     ],
@@ -111,6 +115,9 @@ export const CLEAN: readonly Item[] = [
       C('C1207', '10nF', ['VMINUS_FB', 'VMINUS'], [10.45, -0.9]),
     ],
   ),
+  // When something holds up an output longer than the input, the current goes around U12. SBVS263B page 35.
+  twoEnded('D53', SCHOTTKY, ['RAW_PLUS', 'VPLUS'], [9.6, -23.2]),
+  twoEnded('D54', SCHOTTKY, ['VMINUS', 'RAW_MINUS'], [17.4, -23.2]),
   twoEnded('D51', SURGE_DIODE_6V5, ['VPLUS', 'GND'], [28, -27]),
   twoEnded('D52', SURGE_DIODE_6V5, ['GND', 'VMINUS'], [28, -31.5]),
 ];

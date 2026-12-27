@@ -89,6 +89,7 @@ const PAD = /\(pad "(\w+)" \w+ \w+\s*\(at (\S+) ([^\s)]+)/g;
 /** KiCad gives the contacts of a relay other names than its maker, so there only the places are compared. */
 const unlikeKicad = async ({ number, pads, room, kicad }: Part) => {
   const [folder = '', name = ''] = kicad.split('/');
+  if (folder === 'Own') return [];
   const library = `${KICAD.replace(/[\\/]bin[\\/][^\\/]*$/, '')}/share/kicad/footprints`;
   const text = await readFile(`${library}/${folder}.pretty/${name}.kicad_mod`, 'utf8');
   const theirs = [...text.matchAll(PAD)];

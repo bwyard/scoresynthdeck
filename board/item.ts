@@ -1,5 +1,5 @@
 import type { Box, Part } from './parts';
-import { CAPACITORS, type Farad, plug, resistor } from './small-parts';
+import { CAPACITORS, type Farad, fineResistor, plug, resistor } from './small-parts';
 
 /** Middle of the part in mm from the middle of the board, y upwards, and degrees against the clock. */
 export type Place = readonly [x: number, y: number, turn?: number];
@@ -26,6 +26,11 @@ export const twoEnded = (name: string, part: Part, [a, b]: Ends, at: Place): Ite
 export const R = (name: string, ohm: number, ends: Ends, at: Place): Item => ({
   ...twoEnded(name, resistor(ohm), ends, at),
   value: `${String(ohm)}ohm`,
+});
+/** A fine one. */
+export const F = (name: string, ohm: number, ends: Ends, at: Place): Item => ({
+  ...twoEnded(name, fineResistor(ohm), ends, at),
+  value: `${String(ohm)}ohm 0.1%`,
 });
 export const C = (name: string, farad: Farad, ends: Ends, at: Place): Item => ({
   ...twoEnded(name, CAPACITORS[farad], ends, at),

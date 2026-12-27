@@ -17,17 +17,21 @@ export const ADC_CLAMP_AMP = 0.005;
 
 /** First the 50 ohm TI asks for against long cables, then the clamp diodes, then the rest up to the socket. */
 export const OUT = { inner: 49.9, outer: 200 } as const;
+/** The least that one contact of the converter may have to drive. SLASE12A page 9. Page 7 allows 2000, so this is the safe one. */
+export const DAC_LOAD_OHM = 5_000;
 /**
  * Two resistors in front of each output amplifier with a capacitor in the middle, and a resistor and capacitor across
  * it. That takes away what the converter makes above the sound. The two in front add up to `feedback`, or nearly, so
- * the level stays.
+ * the level stays. High up the capacitor is a short circuit, so the first one alone has to be enough for the converter.
  */
 export const FILTER = {
-  series: 2_490,
-  middle: '1000pF',
-  feedback: 4_990,
-  across: '330pF',
+  series: 5_100,
+  middle: '470pF',
+  feedback: 10_000,
+  across: '150pF',
 } as const;
+/** From a converter to the headphone board, as in SLASE12A page 44: 470 ohm, and a bit less than its 1.2 nF. */
+export const TO_HEADPHONES = { series: 470, across: '1000pF' } as const;
 /**
  * How far below its supply the OPA1679 stops, per ampere it sinks. Read by eye from figure 6-23 at 25 °C: about 1.8 V
  * at 20 mA. That figure is for 18 V supplies, so the real board has to confirm it.
@@ -64,6 +68,20 @@ const lossOfPole = (hertz: number, ohm: number, picofarad: string) =>
 export const filterLoss = (hertz: number) =>
   lossOfPole(hertz, FILTER.series / 2, FILTER.middle) +
   lossOfPole(hertz, FILTER.feedback, FILTER.across);
+const BOLTZMANN = 1.38e-23;
+const KELVIN = 333;
+const HERTZ = 20_000;
+/** The amplifier's own noise in V for a band of 1 Hz. SBOS855E page 8. It counts twice in a circuit that turns the signal over. */
+const AMPLIFIER_NOISE = 4.5e-9;
+/** Volt of hiss that one output amplifier adds with resistors of this size, up to 20 000 Hz. */
+export const amplifierHiss = (ohm: number) =>
+  Math.hypot(Math.sqrt(4 * BOLTZMANN * KELVIN * 2 * ohm), 2 * AMPLIFIER_NOISE) * Math.sqrt(HERTZ);
+/** What the converter has itself at one contact: 114 dB below 4.2 V over both, typical. SLASE12A pages 8 and 9. */
+export const DAC_HISS = (2 * DAC_LEG_VRMS) / 10 ** (114 / 20) / Math.SQRT2;
+/** dB that the amplifier adds to the hiss of the converter. */
+export const addedHiss = (ohm: number) => dB(Math.hypot(DAC_HISS, amplifierHiss(ohm)) / DAC_HISS);
+/** How much quieter 20 000 Hz are at the headphone board, in dB. */
+export const headphoneLoss = lossOfPole(20_000, TO_HEADPHONES.series, TO_HEADPHONES.across);
 /** A mixer sends 48 V through 6810 ohm into each contact, also when it is switched on by mistake. */
 export const phantomAmp = 48 / (6_810 + legOhm);
 /** For a moment, when a charged cable is plugged in. */
@@ -78,6 +96,9 @@ export const PHANTOM = {
   cableJoule: (10e-9 * 48 ** 2) / 2,
 } as const;
 
+/** A small capacitor at each contact of the converter keeps radio out of it. SLAS831D page 74, as large as our resistors allow. */
+export const INPUT_FILTER = { board: '1000pF', loud: '1000pF', normal: '330pF' } as const;
+export const FROM_BOARD_OHM = 1_000;
 const tapGain = ({ series, shunt }: Tap) => {
   const lower = parallel(shunt, ADC_PIN_OHM);
   return lower / (lower + series);
@@ -86,6 +107,13 @@ export const lineMaxVrms = (tap: Tap) => ADC_PIN_VRMS / tapGain(tap);
 /** How far the hiss is below a source of this level. */
 export const lineAboveNoise = (tap: Tap, vrms: number) =>
   ADC_NOISE_DB + dB((vrms * tapGain(tap)) / ADC_PIN_VRMS);
+const tapOhm = ({ series, shunt }: Tap) => parallel(series, parallel(shunt, ADC_PIN_OHM));
+/** How much quieter 20 000 Hz are at each kind of input, in dB. */
+export const inputLoss = {
+  board: lossOfPole(HERTZ, parallel(FROM_BOARD_OHM, ADC_PIN_OHM), INPUT_FILTER.board),
+  loud: lossOfPole(HERTZ, tapOhm(LINE_IN.loud), INPUT_FILTER.loud),
+  normal: lossOfPole(HERTZ, tapOhm(LINE_IN.normal), INPUT_FILTER.normal),
+} as const;
 export const lineInOhm =
   1 /
   Object.values(LINE_IN).reduce(

@@ -54,9 +54,9 @@ test('all four converters get the same clocks and the same I2C', () => {
 
 test('everything is silent until the program says otherwise', () => {
   expect(namesOf(PCM5242).map((name) => netOf(name, 'XSMT'))).toEqual(Array(3).fill('MUTE_N'));
-  expect(['MUTE_N', 'MAIN_ON', 'AMP_ON', 'SUPPLY_ON'].map((net) => between(net, 'GND'))).toEqual(
-    Array(4).fill(['10000ohm']),
-  );
+  expect(
+    ['MUTE_N', 'MAIN_ON', 'AMP_ON', 'SUPPLY_ON', 'CLOCK_ON'].map((net) => between(net, 'GND')),
+  ).toEqual(Array(5).fill(['10000ohm']));
   const fromPi = ['PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON'];
   expect(fromPi.map((net) => between(net, 'GND'))).toEqual(Array(3).fill(['4700ohm']));
   const relays = namesOf(G6K);
@@ -83,19 +83,22 @@ const structure = (from: string, to: string) => {
     if (own(net)) return String(net).replace(to, 'TO');
     return String(net);
   };
-  return ITEMS.flatMap(({ name, part, nets, value }) => {
-    const mine = Object.values(nets).filter(own).map(neutral);
-    if (mine.length === 0) return [];
-    // Of a part with two ends the other end counts too. Of a chip only the contacts of this output.
-    const all =
-      part.pins.length < 4 && !name.startsWith('J') ? Object.values(nets).map(neutral) : mine;
-    return [
-      `${/^[A-Z]+/.exec(name)?.[0] ?? ''} ${value ?? part.number} ${all.toSorted().join(' ')}`,
-    ];
-  })
-    .filter((line) => !line.startsWith('R 100ohm'))
-    .map((line) => line.replace(/B\dB-PH/, 'BnB-PH'))
-    .toSorted();
+  return (
+    ITEMS.flatMap(({ name, part, nets, value }) => {
+      const mine = Object.values(nets).filter(own).map(neutral);
+      if (mine.length === 0) return [];
+      // Of a part with two ends the other end counts too. Of a chip only the contacts of this output.
+      const all =
+        part.pins.length < 4 && !name.startsWith('J') ? Object.values(nets).map(neutral) : mine;
+      return [
+        `${/^[A-Z]+/.exec(name)?.[0] ?? ''} ${value ?? part.number} ${all.toSorted().join(' ')}`,
+      ];
+    })
+      // Only left goes to the headphones from here, and only from the plus.
+      .filter((line) => !line.startsWith('R 470ohm'))
+      .map((line) => line.replace(/B\dB-PH/, 'BnB-PH'))
+      .toSorted()
+  );
 };
 test('all six outputs are built in the same way, left like right, hot like cold, tip like ring', () => {
   const [first, ...others] = LEGS.map(([from, to]) => structure(from, to));
@@ -104,10 +107,10 @@ test('all six outputs are built in the same way, left like right, hot like cold,
 });
 test.each(LEGS)('%s reaches %s, and 48 V from there meets 200 ohm and two diodes', (...row) => {
   const [from, to, socket, contact] = row;
-  expect(between(from, `${to}_MID`)).toEqual(['2490ohm']);
-  expect(between(`${to}_MID`, `${to}_SUM`)).toEqual(['2490ohm']);
-  expect(between(`${to}_SUM`, `${to}_AMP`)).toEqual(['4990ohm', '330pF']);
-  expect(between(`${to}_AMP`, `${to}_SAFE`)).toEqual(['49.9ohm']);
+  expect(between(from, `${to}_MID`)).toEqual(['5100ohm 0.1%']);
+  expect(between(`${to}_MID`, `${to}_SUM`)).toEqual(['5100ohm 0.1%']);
+  expect(between(`${to}_SUM`, `${to}_AMP`)).toEqual(['10000ohm 0.1%', '150pF']);
+  expect(between(`${to}_AMP`, `${to}_SAFE`)).toEqual(['49.9ohm 0.1%']);
   expect(between(`${to}_RELAY`, to)).toEqual(['200ohm']);
   const clamps = ITEMS.filter(({ nets }) => nets.MIDDLE === `${to}_SAFE`).map(({ nets }) => nets);
   expect(clamps).toEqual([{ ANODE: 'VMINUS', CATHODE: 'VPLUS', MIDDLE: `${to}_SAFE` }]);
@@ -134,15 +137,93 @@ test('the contacts of the PCM5242 are those of its table 1 and of the evaluation
 });
 
 type Lines = Readonly<Record<string, boolean>>;
-/** What U14 and U15 make of the lines, read from the nets and not from the drawing. */
-const gates = (lines: Lines): Lines =>
-  Object.fromEntries(
+/** What U14, U18 and U19 make of the lines, read from the nets and not from the drawing. */
+const gates = (from: Lines): Lines => {
+  const buffered = ['U18', 'U19'].flatMap((name) =>
+    [1, 2].map(
+      (n) =>
+        [
+          netOf(name, `${String(n)}Y`) ?? '',
+          from[netOf(name, `${String(n)}A`) ?? ''] === true,
+        ] as const,
+    ),
+  );
+  const lines: Lines = { ...from, ...Object.fromEntries(buffered) };
+  return Object.fromEntries(
     [1, 2, 3, 4].map((n) => {
       const net = (pin: string) => netOf('U14', `${String(n)}${pin}`) ?? '';
       return [net('Y'), lines[net('A')] === true && lines[net('B')] === true];
     }),
   );
+};
 const ALL = [false, true];
+/** 10 ns for each volt at the flip-flop, 8 at the gates. SCES560H page 5, SCAS283W page 6. */
+test('the gates and the flip-flop only hear lines with fast edges', () => {
+  const drivers = new Map(
+    ITEMS.flatMap(({ name, part, nets }) =>
+      (part.kinds?.output ?? []).map((pin) => [nets[pin] ?? '', name] as const),
+    ),
+  );
+  const inputs = ['U14', 'U15'].flatMap((name) =>
+    (the(name).part.kinds?.input ?? []).map((pin) => netOf(name, pin) ?? ''),
+  );
+  const slow = inputs.filter((net) => net !== 'V3D' && !drivers.has(net));
+  expect(slow).toEqual([]);
+});
+/** What a resistor of 10 000 ohm makes of it with 30 pF, and why the buffers are there: 220 ns for each volt. */
+test('POWER_SEEN and the lines of the Pi are too slow for a gate, so they go through a buffer', () => {
+  const riseNs = 2.2 * 10_000 * 30e-12 * 1e9;
+  expect(riseNs / (0.8 * 3.3)).toBeGreaterThan(10);
+  const slow = ['PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'POWER_SEEN'];
+  const heard = slow.map((net) =>
+    ITEMS.filter(
+      ({ name, part, nets }) =>
+        name.startsWith('U') && (part.kinds?.input ?? []).some((pin) => nets[pin] === net),
+    ).map(({ part }) => part.number),
+  );
+  expect(heard).toEqual(slow.map(() => ['SN74LVC2G17DBVR']));
+});
+
+/** SLASE12A page 9: 5000 ohm or more. High up the capacitor behind the first resistor is a short circuit. */
+test('no contact of a converter has to drive less than 5000 ohm in the range of the sound', () => {
+  const outs = ['MAIN_L_P', 'MAIN_L_N', 'MAIN_R_P', 'MAIN_R_N', 'AMP_L_N', 'AMP_R_N'];
+  const loads = outs.map((net) =>
+    ITEMS.filter(({ nets, part }) => part.pins.length === 2 && Object.values(nets).includes(net)),
+  );
+  expect(loads.map((items) => items.map(({ value }) => value))).toEqual(
+    outs.map(() => ['5100ohm 0.1%']),
+  );
+});
+test('the headphone lines have the filter of the data sheet, and nothing else hangs on the converter', () => {
+  const lines = ['HEAD_L_P', 'HEAD_L_N', 'HEAD_R_P', 'HEAD_R_N'];
+  expect(lines.map((net) => between(net, `C_${net}`))).toEqual(lines.map(() => ['470ohm 0.1%']));
+  expect(lines.map((net) => between(`C_${net}`, 'GND'))).toEqual(lines.map(() => ['1000pF']));
+});
+test('every input that is used has its small capacitor, and it is one that keeps its value', () => {
+  const used = Object.values(the('U4').nets).filter((net) =>
+    /^ADC_(MIC|INS|BUI|LOUD|NORMAL)/.test(net ?? ''),
+  );
+  expect(used).toHaveLength(8);
+  const small = used.map((net) => between(net ?? '', 'GND'));
+  expect(
+    small.every(
+      ([farad = '1uF'], i) => small[i]?.length === 1 && CAPACITORS[farad as Farad].kind === 'C0G',
+    ),
+  ).toBe(true);
+});
+test('all resistors in the way of the sound are thin film', () => {
+  const sound = /^(MAIN|AMP|HEAD)_[LR]_[PN]$|_(MID|SUM|AMP|SAFE)$|^(LOUD|NORMAL)_|_IN$/;
+  // One keeps an empty input at 0 V, and one is in a line with data.
+  const others = ['R105', 'R411'];
+  const thick = ITEMS.filter(
+    ({ name, part, nets }) =>
+      part.number.startsWith('RC0603') &&
+      !others.includes(name) &&
+      Object.values(nets).some((net) => sound.test(net ?? '')),
+  );
+  expect(thick.map(({ name }) => name)).toEqual([]);
+});
+
 test('no line of the Pi makes a sound while ARMED is off, whatever the others say', () => {
   const states = ALL.flatMap((a) => ALL.flatMap((b) => ALL.map((c) => [a, b, c] as const)));
   const heard = states
@@ -153,17 +234,18 @@ test('no line of the Pi makes a sound while ARMED is off, whatever the others sa
 });
 test('ARMED goes when the power does, and only comes back when the Pi asks for sound again', () => {
   expect(the('U15').nets).toMatchObject({
-    ...{ CLK: 'PI_MUTE_N', D: 'V3D', Q: 'ARMED', CLR_N: 'POWER_OK' },
+    ...{ CLK: 'ASK_MUTE_N', D: 'V3D', Q: 'ARMED', CLR_N: 'POWER_OK' },
   });
-  expect([netOf('U10', 'FLT'), netOf('U16', 'RESET_N')]).toEqual(['POWER_OK', 'POWER_OK']);
-  expect(between('POWER_OK', 'V3D')).toEqual(['10000ohm']);
-  expect(gates({ POWER_OK: false }).SUPPLY_ON).toBe(false);
+  expect([netOf('U10', 'PG'), netOf('U16', 'RESET_N')]).toEqual(['POWER_SEEN', 'POWER_SEEN']);
+  expect(between('POWER_SEEN', 'V3D')).toEqual(['10000ohm']);
+  expect(gates({ POWER_SEEN: false }).SUPPLY_ON).toBe(false);
+  expect(gates({ POWER_SEEN: true }).SUPPLY_ON).toBe(true);
   expect([netOf('U11', 'ENP'), netOf('U11', 'ENN')]).toEqual(['SUPPLY_ON', 'SUPPLY_ON']);
 });
 test('a Pi without power cannot be fed by the board, nor the board by the Pi', () => {
   const direct = new Set(Object.values(the('J1').nets).concat(Object.values(the('J2').nets)));
-  // These three chips let go without power, and the resistors keep the current small.
-  const gated = new Set(['U13', 'U14', 'U15', 'J1', 'J2']);
+  // These chips let go without power, and the resistors keep the current small.
+  const gated = new Set(['U13', 'U18', 'U19', 'J1', 'J2']);
   const wrong = ITEMS.filter(
     ({ name, nets }) =>
       !gated.has(name) &&
@@ -176,7 +258,12 @@ test('a Pi without power cannot be fed by the board, nor the board by the Pi', (
 /** The highest that each net can be, in volt. What is not named here comes from 3.3 V. */
 const HIGHEST: Readonly<Record<string, number>> = {
   ...{ V5_PLUG: CUT.stopsAbove[1], V5: CUT.stopsAbove[1], V5_SWITCHER: CUT.stopsAbove[1] },
-  ...{ V5_QUIET: CUT.stopsAbove[1], GUARD_SLOW: 5.5, BOOST_COMP: CUT.stopsAbove[1] },
+  ...{
+    V5_QUIET: CUT.stopsAbove[1],
+    GUARD_SLOW: 5.5,
+    GUARD_WAIT: 2.72,
+    BOOST_COMP: CUT.stopsAbove[1],
+  },
   ...{ INVERT_COMP: CUT.stopsAbove[1], RAW_PLUS: raw.plus[1], RAW_MINUS: raw.minus[1] },
   ...{ VPLUS: rail.plus[1], VMINUS: rail.minus[1], CLEAN_SLOW: 1.21, LOUD_L: 6, LOUD_R: 6 },
   ...{ NORMAL_L: 6, NORMAL_R: 6, LINE_L: 17.4, LINE_R: 17.4 },
@@ -196,9 +283,9 @@ test('every ceramic capacitor takes a third more than the most it can get', () =
 });
 test('capacitors that shape the sound keep their value under voltage', () => {
   const shaping = CERAMIC.filter(({ nets }) =>
-    Object.values(nets).some((net) => /_(MID|SUM|AMP)$|^LINE_/.test(net ?? '')),
+    Object.values(nets).some((net) => /_(MID|SUM|AMP)$|^LINE_|^C_HEAD_/.test(net ?? '')),
   );
-  expect(shaping).toHaveLength(14);
+  expect(shaping).toHaveLength(18);
   expect(new Set(shaping.map(({ value }) => CAPACITORS[value as Farad].kind))).toEqual(
     new Set(['C0G']),
   );
@@ -209,6 +296,9 @@ test('a surge to a supply has somewhere to go, and each coil has its diode', () 
     ITEMS.filter(({ nets }) => nets.ANODE === from && nets.CATHODE === to && !('MIDDLE' in nets));
   expect(diodes('GND', 'VPLUS')).toHaveLength(1);
   expect(diodes('VMINUS', 'GND')).toHaveLength(1);
+  // Around U12, when an output is held up longer than the input.
+  expect(diodes('VPLUS', 'RAW_PLUS')).toHaveLength(1);
+  expect(diodes('RAW_MINUS', 'VMINUS')).toHaveLength(1);
   expect(diodes('GND', 'V5_PLUG')).toHaveLength(1);
   expect(diodes('MAIN_COIL', 'V5')).toHaveLength(2);
   expect(diodes('AMP_COIL', 'V5')).toHaveLength(1);
@@ -332,7 +422,8 @@ test('each supply, clock and line with data can be reached with a probe', () => 
       )
       .map(([, net]) => net),
   );
-  const own = /^(DAC_|V5_GATED)/;
+  // The clocks of our own can be reached at their source, in front of the four equal ways.
+  const own = /^(DAC_|V5_GATED|MCLK_)/;
   expect(
     [...new Set(wanted)].filter((net) => !reached.includes(net) && !own.test(net ?? '')),
   ).toEqual([]);

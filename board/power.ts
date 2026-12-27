@@ -1,12 +1,12 @@
-import { DAC_LEG_PEAK, lostVolt, OUT } from './limits';
+import { DAC_LEG_PEAK, lostVolt, OUT, TO_HEADPHONES } from './limits';
 
 /**
  * Can every supply do its work on the worst day? 5 V as low as allowed, everything as loud as it goes, every socket
  * joined to ground, hot, and each part at the bad end of what its data sheet promises. Typical values are only used
  * where a data sheet gives nothing else, and those are marked.
  *
- * Sources, all pages opened: PCM5242 SLASE12A page 10; PCM1865 SLAS831D page 14; OPA1679 SBOS855E page 8; TPS25921A
- * SLVSCE1C page 5; TPS65130 SLVS493E pages 4, 5, 17, 18; TPS7A39 SBVS263B section 5.5; TPS7A20 SBVS338H page 7;
+ * Sources, all pages opened: PCM5242 SLASE12A page 10; PCM1865 SLAS831D page 14; OPA1679 SBOS855E page 8; TPS25947
+ * SLVSFC9C pages 8 to 11; TPS65130 SLVS493E pages 4, 5, 17, 18; TPS7A39 SBVS263B section 5.5; TPS7A20 SBVS338H page 7;
  * Omron G6K pages 3 and 4; JST PH page 21; Bourns MH and SRN4018 page 1; ASE of Abracon page 1.
  */
 export const PLUG = { least: 4.75, most: 5.25 } as const;
@@ -21,29 +21,42 @@ const above = (upper: number, lower: number) => 1 + upper / lower;
 const WIRE = 2 * 0.3 * 0.084 + 4 * 0.02;
 const FERRITE = 0.02;
 /** Hot, up to 125 °C inside. */
-const SWITCH = 0.135;
+const SWITCH = 0.045;
 
 /** In ampere. */
 const MILLI = 1e-3;
 const OUTPUTS = 6;
 /** Its data sheet has only typical values, so 30 % more. A guess. */
 const ADC = { analog: 31 * 1.3, digital: 10 * 1.3 };
-/** The oscillator is not placed, but the board must be able to feed it. The logic chips and pull-ups take a few mA. */
+/** ASE page 1. */
 const OSCILLATOR = 13;
+/** Its buffer: 40 mA at 100 MHz (SNAS791D page 6), so 10 at 24.6 MHz, and 5 for the wires. */
+const CLOCK_BUFFER = 15;
+/** Logic chips and pull-ups. */
 const LOGIC = 5;
 export const LOAD = {
-  /** Eight amplifiers, and each output into nothing but its own resistors, at the top of the wave. */
-  amplifiers: MILLI * 8 * 2.8 + (OUTPUTS * DAC_LEG_PEAK) / (OUT.inner + OUT.outer),
+  /**
+   * Eight amplifiers, at the top of the wave, with every output into nothing but its own resistors, and a short circuit in
+   * the cable to the headphone board.
+   */
+  amplifiers:
+    MILLI * 8 * 2.8 +
+    (OUTPUTS * DAC_LEG_PEAK) / (OUT.inner + OUT.outer) +
+    (2 * DAC_LEG_PEAK) / TO_HEADPHONES.series,
   quiet: MILLI * 8 * 2.8,
   /** AVDD and CPVDD are one number in the data sheet. So each of the two regulators has to be able to give all of it. */
   analog: MILLI * (3 * 32 + ADC.analog),
-  digital: MILLI * (3 * 15 + ADC.digital + OSCILLATOR + LOGIC),
+  digital: MILLI * (3 * 15 + ADC.digital + OSCILLATOR + CLOCK_BUFFER + LOGIC),
   /** Coils of 194 ohm, 10 % less when they are cold. */
   relays: (3 * PLUG.most) / (194 * 0.9),
 } as const;
 
 /** Resistors of the supplies, in ohm. */
-export const LIMIT = { upper: 69_800, middle: 7_150, lower: 24_900, current: 95_300 } as const;
+export const LIMIT = {
+  ...{ upper: 33_000, middle: 1_780, lower: 10_000, current: 3_320 },
+  /** From V5, for "the power is there". */
+  there: [27_000, 10_000],
+} as const;
 export const RAW = { plus: [681_000, 130_000], minus: [750_000, 121_000] } as const;
 export const RAIL = { plus: [40_200, 10_000], minus: [49_900, 10_000] } as const;
 
@@ -77,18 +90,34 @@ const settle = (volt: number, rounds: number): readonly [volt: number, amp: numb
 const [board, amp] = settle(PLUG.least, 20);
 export const BOARD = { volt: board, amp, watt: PLUG.least * amp } as const;
 /** What the deck has to give. The board cuts itself off above this. */
-export const DECK = { volt: PLUG.least, amp: 1.062 } as const;
+export const DECK = { volt: PLUG.least, amp: 1.15 } as const;
 
-/** Volts at the plug where the 5 V are let in, or cut off. */
+/** Volts where the 5 V are let in, or cut off. The four resistors for this are 0.1 %. */
+const FINE = { low: 0.999, high: 1.001 } as const;
 const total = LIMIT.upper + LIMIT.middle + LIMIT.lower;
-const [under, over] = [total / (LIMIT.middle + LIMIT.lower), total / LIMIT.lower];
-const spread = (ratio: number, bad: number) => 1 + (ratio - 1) * bad;
+const RATIO = {
+  under: total / (LIMIT.middle + LIMIT.lower),
+  over: total / LIMIT.lower,
+  there: above(...LIMIT.there),
+} as const;
+/** What the contacts take or give themselves, 0.1 µA, through the upper resistors. */
+const LEAK = 0.1e-6 * (LIMIT.upper + LIMIT.middle);
+const least = (ratio: number, volt: number) =>
+  volt * (1 + (ratio - 1) * (FINE.low / FINE.high)) - LEAK;
+const most = (ratio: number, volt: number) =>
+  volt * (1 + (ratio - 1) * (FINE.high / FINE.low)) + LEAK;
+/** SLVSFC9C page 9: rising 1.183 to 1.223 V, falling 1.076 to 1.116 V, the same for all three. */
 export const CUT = {
   /** It has let the 5 V in when they are this high, at the latest. */
-  startsBelow: 1.42 * spread(under, HIGH / LOW),
-  stopsBelow: [1.3 * spread(under, LOW / HIGH), 1.37 * spread(under, HIGH / LOW)],
-  stopsAbove: [1.35 * spread(over, LOW / HIGH), 1.43 * spread(over, HIGH / LOW)],
+  startsBelow: most(RATIO.under, 1.223),
+  stopsBelow: [least(RATIO.under, 1.076), most(RATIO.under, 1.116)],
+  stopsAbove: [least(RATIO.over, 1.183), most(RATIO.over, 1.223)],
+  /** At V5: from here on the power counts as good, and below the second one it does not any more. */
+  thereFrom: most(RATIO.there, 1.223),
+  goneBelow: [least(RATIO.there, 1.076), most(RATIO.there, 1.116)],
 } as const;
+/** TPS65130: recommended up to 5.5 V, and never above 6. SLVS493E page 4. */
+export const SWITCHER_VOLT = 5.5;
 /** At the chip, behind the wire, with everything on. */
 export const atSwitch = PLUG.least - amp * WIRE;
 
@@ -115,7 +144,7 @@ const threeVolt = (load: number): Margin => ({
 });
 /** One line for each supply. */
 export const MARGINS: Readonly<Record<string, Margin>> = {
-  '5 V': { asked: amp, given: 0.93, volt: atSwitch, needed: CUT.stopsBelow[1] },
+  '5 V': { asked: amp, given: 0.85, volt: atSwitch, needed: CUT.stopsBelow[1] },
   '+7.5 V': { asked: coil.plus, given: 0.7, volt: raw.plus[0], needed: PLUG.most + 0.5 },
   '-7.5 V': { asked: coil.minus, given: 0.7, volt: board, needed: 2.7 },
   '+6 V': {
@@ -140,7 +169,7 @@ const mean = LOAD.quiet + (LOAD.amplifiers - LOAD.quiet) / Math.PI;
 const heat = {
   TPS7A39: (raw.plus[1] - rail.plus[0] + (raw.minus[1] - rail.minus[0])) * mean,
   TPS65130: 2 * raw.plus[1] * mean * (1 / EFFICIENCY - 1),
-  TPS25921A: amp * amp * SWITCH,
+  TPS259474: amp * amp * SWITCH,
   'TPS7A20, analog': (PLUG.most - 3.3) * LOAD.analog,
   'TPS7A20, digital': (PLUG.most - 3.3) * LOAD.digital,
   OPA1679: (rail.plus[1] + rail.minus[1]) * mean * (2 / 3),
@@ -149,7 +178,7 @@ const heat = {
 const RISE: Readonly<Record<keyof typeof heat, number>> = {
   TPS7A39: 44.4,
   TPS65130: 34.1,
-  TPS25921A: 120.8,
+  TPS259474: 74.5,
   'TPS7A20, analog': 187.1,
   'TPS7A20, digital': 187.1,
   OPA1679: 127,
@@ -166,7 +195,7 @@ export const headroom = (load: number) =>
 /** What is left of a capacitor: from the maker's page for this voltage, 10 % less when new, and 15 % when hot or cold. */
 const left = (micro: number, kept: number) => micro * kept * 0.9 * 0.85;
 export const FARAD = {
-  /** Two of 22 and one of 10, at 7.9 V. TI wants 12 for 10 mV of ripple, SLVS493E page 21. */
+  /** Two of 22 and one of 10, at 7.9 V. TI wants 12 for 10 mV of ripple, SLVS493E page 14. */
   raw: 2 * left(22, 0.6) + left(10, 0.52),
   /** One of 10 at 6.2 V. The regulator needs 2.2, SBVS263B section 5.3. */
   rail: left(10, 0.63),
@@ -176,11 +205,12 @@ export const FARAD = {
   five: 100 * 0.8 + 3 * left(10, 0.71),
 } as const;
 
-/** 10 nF. SLVSCE1C, equation for the time in which the output comes up. */
-const SLOW_START = 10e-9;
-const riseSeconds = 20.6e4 * PLUG.most * (SLOW_START + 70e-12);
+/** SLVSFC9C page 30, equation 4: 2000 / 10 000 pF is 0.2 V in each ms. The current behind it can be 3.82 instead of 2.21 µA. */
+const SLOPE = { typical: 200, fastest: (200 * 3.82) / 2.21 / 0.9 } as const;
+/** Seconds until 5 V are there. */
+export const RISES_IN = PLUG.most / SLOPE.typical;
 /** The capacitors at their largest, filled in that time. The deck sees this and not a short circuit. */
-export const INRUSH = ((120 + 4 * 11) * 1e-6 * PLUG.most) / riseSeconds;
+export const INRUSH = (120 + 4 * 11) * 1e-6 * SLOPE.fastest;
 
 /** The switching supply in the sound: ripple, times what is left of it behind the regulator and the amplifier. */
 const SWITCHING = 1.38e6;

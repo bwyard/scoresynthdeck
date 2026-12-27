@@ -1,13 +1,11 @@
-import { C, type Item, move, type Place, R } from './item';
-import { LINE_IN } from './limits';
-import { OSCILLATOR, PCM1865, PCM5242 } from './parts';
+import { C, F, type Item, move, type Place, R } from './item';
+import { FROM_BOARD_OHM, INPUT_FILTER, LINE_IN, TO_HEADPHONES } from './limits';
+import { LMK1C1104, OSCILLATOR, PCM1865, PCM5242 } from './parts';
 
 /** Keeps the edges of the clocks from ringing. The usual value, to be looked at on the first board. */
 export const LINE_OHM = 33;
 /** Between the converter and the Pi. When the Pi has no power this keeps the current into its contacts below 15 mA. */
 const TO_PI = 220;
-/** In front of the inputs of the other boards. Small next to the 10 000 of the converter, it only limits a fault. */
-const FROM_BOARD = 1_000;
 /** Keeps an input at 0 V while its plug is empty. */
 const EMPTY = 100_000;
 
@@ -21,7 +19,7 @@ type Dac = Readonly<{
   out: readonly (string | null)[];
   at: Place;
 }>;
-/** The capacitors are those of TI's figure 80. */
+/** The capacitors are those of SLASE12A figure 80 (page 60), and of table 45 (page 62) for LDOO. */
 const dac = ({ nr, data, adr1, adr2, out, at }: Dac): readonly Item[] => {
   const n = String(nr);
   const [OUTLP = null, OUTLN = null, OUTRN = null, OUTRP = null] = out;
@@ -31,7 +29,7 @@ const dac = ({ nr, data, adr1, adr2, out, at }: Dac): readonly Item[] => {
       part: PCM5242,
       nets: {
         ...{ OUTLP, OUTLN, OUTRN, OUTRP, ADR1: adr1, ADR2: adr2 },
-        ...{ BCK: 'BCK', LRCK: 'LRCK', DIN: data, SCK: 'MCLK' },
+        ...{ BCK: 'BCK', LRCK: 'LRCK', DIN: data, SCK: `MCLK_${n}` },
         ...{ SDA: 'SDA', SCL: 'SCL', XSMT: 'MUTE_N' },
         ...{ AVDD: 'V3A', CPVDD: 'V3P', DVDD: 'V3D', AGND: 'GND', CPGND: 'GND', DGND: 'GND' },
         ...{ LDOO: `DAC_${n}_LDO`, CAPP: `DAC_${n}_FLY_P`, CAPM: `DAC_${n}_FLY_N` },
@@ -42,7 +40,7 @@ const dac = ({ nr, data, adr1, adr2, out, at }: Dac): readonly Item[] => {
       },
       at: [0, 0],
     },
-    C(`C${n}01`, '1uF', ['GND', `DAC_${n}_LDO`], [-4.9, 2.9]),
+    C(`C${n}01`, '100nF', ['GND', `DAC_${n}_LDO`], [-4.9, 2.9]),
     C(`C${n}02`, '100nF', ['GND', 'V3D'], [-4.9, 1.15]),
     C(`C${n}03`, '10uF', ['GND', 'V3D'], [-8.4, 2]),
     C(`C${n}04`, '100nF', ['GND', 'V3P'], [-4.9, -0.6]),
@@ -55,7 +53,7 @@ const dac = ({ nr, data, adr1, adr2, out, at }: Dac): readonly Item[] => {
 };
 export const DACS: readonly Item[] = [
   ...dac({
-    ...{ nr: 1, data: 'DATA_MAIN', adr1: 'V3D', adr2: 'GND', at: [3, 4, 90] },
+    ...{ nr: 1, data: 'DATA_MAIN', adr1: 'V3D', adr2: 'GND', at: [3.25, 4, 90] },
     out: ['MAIN_L_P', 'MAIN_L_N', 'MAIN_R_N', 'MAIN_R_P'],
   }),
   ...dac({
@@ -68,28 +66,32 @@ export const DACS: readonly Item[] = [
   }),
 ];
 
-const ROWS = [6.1, 9.6, 12.85] as const;
+/** Heights of the small capacitors, the large ones, the resistors, and what is at the plugs. */
+const ROWS = [5.95, 9.38, 12.81, 16.02] as const;
 const columnAt = (i: number) => -7.6 + i * 2.25;
+type InputFilter = (typeof INPUT_FILTER)[keyof typeof INPUT_FILTER];
+/** At the contact of the converter: a small capacitor against radio, and a large one that keeps its own voltage apart. */
+const atPin = (n: number, [pin, node]: readonly [string, string], small: InputFilter) => [
+  C(`C4${String(n + 10)}`, small, ['GND', pin], [columnAt(n - 10), ROWS[0], 90]),
+  C(`C4${String(n)}`, '10uF', [pin, node], [columnAt(n - 10), ROWS[1], 90]),
+];
 /** One of the two contacts that Line in uses for each side. */
-const lineTap = (n: string, ends: readonly [string, string, string], i: number) => {
-  const [line, node, pin] = ends;
+const lineTap = (n: number, [line, node, pin]: readonly [string, string, string]) => {
+  const kind = node.startsWith('LOUD') ? 'loud' : 'normal';
   return [
-    R(`R4${n}`, LINE_IN.loud.series, [node, line], [columnAt(i), ROWS[1], 90]),
-    C(`C4${n}`, '10uF', [pin, node], [columnAt(i), ROWS[0], 90]),
+    F(`R4${String(n)}`, LINE_IN[kind].series, [node, line], [columnAt(n - 10), ROWS[2], 90]),
+    ...atPin(n, [pin, node], INPUT_FILTER[kind]),
   ];
 };
 /** An input that comes from another board. */
-const boardIn = (n: string, ends: readonly [string, string], i: number) => {
-  const [name, pin] = ends;
-  return [
-    R(`R4${n}`, EMPTY, [name, 'GND'], [columnAt(i), ROWS[2], 90]),
-    R(`R4${String(Number(n) + 10)}`, FROM_BOARD, [`${name}_IN`, name], [columnAt(i), ROWS[1], 90]),
-    C(`C4${n}`, '10uF', [pin, `${name}_IN`], [columnAt(i), ROWS[0], 90]),
-  ];
-};
+const boardIn = (n: number, [name, pin]: readonly [string, string]) => [
+  R(`R4${String(n)}`, EMPTY, [name, 'GND'], [-8.6 + (n - 10) * 3.22, 15.3]),
+  F(`R4${String(n + 10)}`, FROM_BOARD_OHM, [`${name}_IN`, name], [columnAt(n - 10), ROWS[2], 90]),
+  ...atPin(n, [pin, `${name}_IN`], INPUT_FILTER.board),
+];
 /** The PCM1865. Its address is 0x4a. The program picks the contacts. */
 export const ADC: readonly Item[] = move(
-  [1, 14],
+  [1, 12.9],
   [
     {
       name: 'U4',
@@ -99,8 +101,8 @@ export const ADC: readonly Item[] = move(
         ...{ VINR1_VIN2P: 'ADC_INSTRUMENT', VINR2_VIN2M: 'ADC_BUILT_IN' },
         ...{ VINL3_VIN4P: 'ADC_LOUD_L', VINR3_VIN3P: 'ADC_LOUD_R' },
         ...{ VINL4_VIN4M: 'ADC_NORMAL_L', VINR4_VIN3M: 'ADC_NORMAL_R' },
-        ...{ BCK: 'BCK', LRCK: 'LRCK', SCKI: 'MCLK', DOUT: 'ADC_DATA_1', GPIO0: 'ADC_DATA_2' },
-        ...{ GPIO1: 'SPARE_1', GPIO2: 'SPARE_2', GPIO3: null },
+        ...{ BCK: 'BCK', LRCK: 'LRCK', SCKI: 'MCLK_4', DOUT: 'ADC_DATA_1', GPIO0: 'ADC_DATA_2' },
+        ...{ GPIO1: 'CLOCK_ON', GPIO2: 'SPARE', GPIO3: null },
         ...{ SDA: 'SDA', SCL: 'SCL', AD: 'GND', MD0: 'GND' },
         ...{ AVDD: 'V3A', DVDD: 'V3D', IOVDD: 'V3D', AGND: 'GND', DGND: 'GND' },
         ...{ VREF: 'ADC_REF', LDO: 'ADC_LDO', MICBIAS: null, XI: 'GND', XO: null },
@@ -117,29 +119,60 @@ export const ADC: readonly Item[] = move(
     C('C408', '10uF', ['GND', 'V3D'], [-9.05, -3.1]),
     R('R401', TO_PI, ['ADC_DATA_1', 'DATA_IN_1'], [5.6, -2.6]),
     R('R402', TO_PI, ['ADC_DATA_2', 'DATA_IN_2'], [5.6, -0.6]),
-    ...boardIn('10', ['MIC_N', 'ADC_MIC_N'], 0),
-    ...boardIn('11', ['BUILT_IN', 'ADC_BUILT_IN'], 1),
-    ...boardIn('12', ['MIC_P', 'ADC_MIC_P'], 2),
-    ...boardIn('13', ['INSTRUMENT', 'ADC_INSTRUMENT'], 3),
-    ...lineTap('14', ['LINE_L', 'NORMAL_L', 'ADC_NORMAL_L'], 4),
-    ...lineTap('15', ['LINE_R', 'NORMAL_R', 'ADC_NORMAL_R'], 5),
-    ...lineTap('16', ['LINE_L', 'LOUD_L', 'ADC_LOUD_L'], 6),
-    ...lineTap('17', ['LINE_R', 'LOUD_R', 'ADC_LOUD_R'], 7),
-    R('R418', LINE_IN.loud.shunt, ['LOUD_L', 'GND'], [10.3, ROWS[1], 90]),
-    R('R419', LINE_IN.loud.shunt, ['LOUD_R', 'GND'], [12.2, ROWS[1], 90]),
-    C('C418', '470pF', ['GND', 'LINE_L'], [columnAt(6), ROWS[2], 90]),
-    C('C419', '470pF', ['GND', 'LINE_R'], [columnAt(7), ROWS[2], 90]),
+    ...boardIn(10, ['MIC_N', 'ADC_MIC_N']),
+    ...boardIn(11, ['BUILT_IN', 'ADC_BUILT_IN']),
+    ...boardIn(12, ['MIC_P', 'ADC_MIC_P']),
+    ...boardIn(13, ['INSTRUMENT', 'ADC_INSTRUMENT']),
+    ...lineTap(14, ['LINE_L', 'NORMAL_L', 'ADC_NORMAL_L']),
+    ...lineTap(15, ['LINE_R', 'NORMAL_R', 'ADC_NORMAL_R']),
+    ...lineTap(16, ['LINE_L', 'LOUD_L', 'ADC_LOUD_L']),
+    ...lineTap(17, ['LINE_R', 'LOUD_R', 'ADC_LOUD_R']),
+    F('R418', LINE_IN.loud.shunt, ['LOUD_L', 'GND'], [10.3, ROWS[2], 90]),
+    F('R419', LINE_IN.loud.shunt, ['LOUD_R', 'GND'], [12.2, ROWS[2], 90]),
+    C('C418', '470pF', ['GND', 'LINE_L'], [columnAt(6), ROWS[3], 90]),
+    C('C419', '470pF', ['GND', 'LINE_R'], [columnAt(7), ROWS[3], 90]),
   ],
 );
 
-/** An oscillator, in case the clock of the Pi is not good enough. The factory leaves all of it empty. */
-export const SPARE_CLOCK: readonly Item[] = [
+/** The filters of SLASE12A page 44, right at the converter, so that nothing above the sound leaves on the long way to J8. */
+export const HEADPHONE_FILTERS: readonly Item[] = (
+  ['HEAD_L_P', 'HEAD_L_N', 'HEAD_R_N', 'HEAD_R_P'] as const
+).flatMap((name, i) => {
+  const y = 6.55 - i * 1.75;
+  return [
+    F(`R21${String(i + 1)}`, TO_HEADPHONES.series, [name, `C_${name}`], [-5.4, y]),
+    C(`C21${String(i + 1)}`, TO_HEADPHONES.across, [`C_${name}`, 'GND'], [-2.15, y]),
+  ];
+});
+
+const clockTo = (nr: number, from: string, at: Place) =>
+  R(`R170${String(nr)}`, LINE_OHM, [from, `MCLK_${String(nr)}`], at);
+/**
+ * A clock of our own, off until the program raises CLOCK_ON through the PCM1865. Then that chip makes BCK and LRCK from it
+ * for all, and the Pi follows. Until then the Pi makes them. See "The clock" in docs/audio-board-why.md.
+ */
+export const OWN_CLOCK: readonly Item[] = [
   {
     name: 'X1',
     part: OSCILLATOR,
-    nets: { ENABLE: 'V3D', VDD: 'V3D', GND: 'GND', OUT: 'MCLK_SPARE' },
-    at: [-15, 15.5] as const,
+    nets: { ENABLE: 'CLOCK_ON', VDD: 'V3D', GND: 'GND', OUT: 'CLOCK_SOURCE' },
+    at: [-16.6, 18.6, 180],
   },
-  C('C110', '100nF', ['V3D', 'GND'], [-15, 18.3]),
-  R('R110', LINE_OHM, ['MCLK_SPARE', 'MCLK'], [-15, 12.7]),
-].map((item): Item => ({ ...item, isLeftOut: true }));
+  // The maker advises 0.01 µF, page 1.
+  C('C110', '10nF', ['V3D', 'GND'], [-12.8, 18.6, 90]),
+  {
+    name: 'U17',
+    part: LMK1C1104,
+    nets: {
+      ...{ CLKIN: 'CLOCK_SOURCE', '1G': 'CLOCK_ON', VDD: 'V3D', GND: 'GND' },
+      ...{ Y0: 'CLOCK_1', Y2: 'CLOCK_2', Y3: 'CLOCK_3', Y1: 'CLOCK_4' },
+    },
+    at: [-15.6, 14.6],
+  },
+  C('C1701', '100nF', ['V3D', 'GND'], [-13.4, 11.7]),
+  clockTo(1, 'CLOCK_1', [-16.7, 11.7]),
+  clockTo(2, 'CLOCK_2', [-18.9, 9.9]),
+  clockTo(3, 'CLOCK_3', [-15.65, 9.9]),
+  clockTo(4, 'CLOCK_4', [-12.4, 9.9]),
+  R('R1705', 10_000, ['CLOCK_ON', 'GND'], [-20, 18.6, 90]),
+];
