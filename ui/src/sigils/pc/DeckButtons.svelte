@@ -1,0 +1,75 @@
+<script lang="ts">
+  import { BUTTONS as CHOSEN } from '../../buttons.svelte';
+  import { COMMANDS } from '../../commands';
+  import type { Item } from '../../device/measurements';
+  import type { Placer } from '../../placing';
+  import type { Session } from '../../session.svelte';
+  import { ARROWS } from '../../steer';
+
+  type Props = {
+    session: Session;
+    buttons: readonly Item[];
+    arrows: readonly Item[];
+    place: Placer;
+  };
+  const { session, buttons, arrows, place }: Props = $props();
+
+  const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
+  /** The word on a button is printed, so it stays when somebody gives the button another job. */
+  const pressed = $derived(
+    buttons.map((box, at) => {
+      const own = PANEL_BUTTONS[at] ?? 'play';
+      const command = session.buttons.jobOf(own) ?? own;
+      const isOwn = command === own;
+      return {
+        box,
+        label: isOwn ? box.name : `${box.name}, does ${COMMANDS[command]} now`,
+        press: session.commands[command],
+      };
+    }),
+  );
+</script>
+
+{#each pressed as { box, label, press } (box.name)}
+  <button
+    type="button"
+    style={place(box)}
+    aria-label={label}
+    title={label === box.name ? undefined : label}
+    onclick={() => press()}>{box.name}</button
+  >
+{/each}
+{#each arrows as arrow, at (arrow.name)}
+  <button
+    type="button"
+    class="arrow"
+    style={place(arrow)}
+    onmousedown={(event) => {
+      // The place on the screen stays chosen.
+      event.preventDefault();
+    }}
+    onclick={() => {
+      session.pressButton(ARROWS[at] ?? 'ok');
+    }}>{arrow.name}</button
+  >
+{/each}
+
+<style>
+  button {
+    padding: 0;
+    font-size: max(var(--words), 8px);
+    line-height: 1;
+    color: var(--paint-buttonWords);
+    background: var(--paint-button);
+    border: 1px solid #1a181e;
+    border-bottom-width: 2px;
+    border-radius: 12%;
+    touch-action: manipulation;
+  }
+  button:active {
+    filter: brightness(1.3);
+  }
+  .arrow {
+    font-size: max(calc(var(--words) * 1.5), 9px);
+  }
+</style>

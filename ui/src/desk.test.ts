@@ -1,0 +1,217 @@
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { createDesk } from './desk.svelte';
+import { CHOSEN_DECK } from './device/chosen';
+import { nameOf } from './help';
+import { NO_MIX } from './mixing';
+import { placer, scaleFor } from './placing';
+import { EMPTY } from './song';
+import { button, createStore, open, openDrawn, status } from './test/app';
+
+const slider = (name: string) => screen.getByRole('slider', { name });
+const slide = (name: string, value: number) =>
+  fireEvent.input(slider(name), { target: { value: String(value) } });
+
+describe('the page the computer opens with', () => {
+  it('is the deck itself, with everything the design has, at its place', async () => {
+    await openDrawn();
+    const { buttons, arrows, pads, knobs, sliders, keys } = CHOSEN_DECK;
+    const scaleOf = (element: HTMLElement, width: number) =>
+      parseFloat(element.style.width) / width;
+    const [first] = pads;
+    const place = placer(scaleOf(button(/^Pad 1,/), first?.width ?? 1));
+    const styleOf = (style: string) => {
+      const made = document.createElement('i');
+      made.setAttribute('style', style);
+      return [made.style.left, made.style.top, made.style.width, made.style.height].map((size) =>
+        parseFloat(size).toFixed(2),
+      );
+    };
+    const drawn = [...document.querySelectorAll<HTMLElement>('.case button')].filter(
+      (it) => !it.closest('.device'),
+    );
+    const pressed = [...buttons, ...arrows, ...pads, ...keys];
+    expect(drawn.map((it) => nameOf(it).replace(/,.*/, ''))).toEqual(
+      pressed.map(({ name }) => name),
+    );
+    expect(drawn.map((it) => styleOf(it.getAttribute('style') ?? ''))).toEqual(
+      pressed.map((item) => styleOf(place(item))),
+    );
+    expect(
+      [...knobs, ...sliders].filter(({ name }) => !screen.queryByRole('slider', { name })),
+    ).toEqual([]);
+    expect(document.querySelectorAll('.case circle')).toHaveLength(CHOSEN_DECK.soundHoles.length);
+  });
+
+  it('is the one somebody used last', async () => {
+    const store = createStore({ page: 'deck' });
+    const { user } = await open({}, store);
+    await user.click(button('More controls'));
+    expect(screen.getByRole('spinbutton', { name: 'Speed, exact' })).toBeVisible();
+    expect(createDesk(store).page).toBe('controls');
+    await user.click(button('Back to the deck'));
+    expect(slider('Fade')).toBeVisible();
+    expect(createDesk(store).page).toBe('deck');
+  });
+
+  it.each([null, '', 'something else'])('is the deck when nothing useful was kept: %s', (kept) => {
+    expect(createDesk({ getItem: () => kept, setItem: () => undefined }).page).toBe('deck');
+  });
+
+  it('says what a computer has more in a bar outside the case', async () => {
+    const { user } = await openDrawn();
+    await user.click(button('Licences'));
+    await user.click(button('Back'));
+    await user.keyboard('[F1]');
+    expect(screen.getByText(/The arrows move over the screen/)).toBeVisible();
+    await user.click(button('Keys on your keyboard'));
+    await user.keyboard('{Escape}');
+    expect(slider('Fade')).toBeVisible();
+    expect(button('Help').closest('.case')).toBeNull();
+  });
+
+  it('fills the window, and stays large enough for a finger', () => {
+    expect(scaleFor({ width: 300, height: 200 }, { width: 900, height: 400 })).toBe(2);
+    expect(scaleFor({ width: 300, height: 200 }, { width: 370, height: 800 }, 2.05)).toBe(2.05);
+  });
+});
+
+describe('the sliders', () => {
+  it.each([
+    { name: 'Fade', to: 100, says: 'Fade: Only group 2' },
+    { name: 'Group 1', to: 20, says: 'Group 1: 20' },
+    { name: 'Group 2', to: 0, says: 'Group 2: 0' },
+    { name: 'Volume', to: 35, says: 'Volume: 35' },
+  ])('$name says on the screen where it is', async ({ name, to, says }) => {
+    const { user } = await openDrawn();
+    await slide(name, to);
+    await waitFor(() => {
+      expect(status()).toHaveTextContent(says);
+    });
+    await user.click(button('Theremin'));
+    await slide(name, 50);
+    await waitFor(() => {
+      expect(status()).toHaveTextContent(name === 'Fade' ? 'Fade: Both' : `${name}: 50`);
+    });
+  });
+
+  it('go along when the screen or a MIDI device moves them', async () => {
+    const { deck, user } = await openDrawn();
+    deck.tell('volume', 0.4);
+    await waitFor(() => {
+      expect(slider('Volume')).toHaveValue('40');
+    });
+    const levels = { fade: 0.9, one: 0.2, two: 0.7 };
+    deck.start({ ...EMPTY, mix: { ...NO_MIX, levels } });
+    await waitFor(() => {
+      expect(slider('Fade')).toHaveValue('90');
+    });
+    expect(
+      [slider('Group 1'), slider('Group 2')].map((it) => it.getAttribute('aria-valuetext')),
+    ).toEqual(['20', '70']);
+    await user.click(button('Groups'));
+    deck.tell('control', { kind: 'turn', knob: 1, by: 10 });
+    await waitFor(() => {
+      expect(slider('Group 1')).toHaveValue('50');
+    });
+  });
+
+  it('keep the arrows of the keyboard for themselves', async () => {
+    const { deck } = await openDrawn();
+    ['ArrowLeft', 'ArrowUp', 'Home', 'PageUp'].forEach((key) => {
+      expect(fireEvent.keyDown(slider('Fade'), { key, code: key })).toBeTruthy();
+    });
+    expect(deck.play).not.toHaveBeenCalled();
+    await userEvent.setup().keyboard('{ArrowRight}');
+    expect(deck.play).toHaveBeenCalled();
+  });
+
+  it('say which way they go', async () => {
+    await openDrawn();
+    expect(slider('Fade')).toHaveAttribute('aria-orientation', 'horizontal');
+    expect(slider('Group 1')).toHaveAttribute('aria-orientation', 'vertical');
+  });
+});
+
+describe('the pads and keys', () => {
+  it('sound as long as Enter is held on them', async () => {
+    const { deck, user } = await openDrawn();
+    button(/^Pad 12,/).focus();
+    await user.keyboard('{Enter>3}');
+    expect(deck.play.mock.calls).toMatchObject([[{ kind: 'noteOn', part: 12 }]]);
+    expect(button(/^Pad 12,/)).toHaveClass('lit', 'chosen');
+    await user.keyboard('{/Enter}');
+    expect(deck.play).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'noteOff', part: 12 }),
+    );
+    expect(button(/^Pad 12,/)).not.toHaveClass('lit');
+  });
+
+  it('are one stop each for Tab, and the arrows go on from there', async () => {
+    const { deck, user } = await openDrawn();
+    slider('Knob 1').focus();
+    await user.tab({ shift: true });
+    expect(button(/^Pad 1,/)).toHaveFocus();
+    await user.keyboard(
+      '{ArrowDown}{ArrowRight}{ArrowLeft}{ArrowRight}{ArrowUp}{ArrowUp}{ArrowDown}',
+    );
+    expect(button(/^Pad 5,/)).toHaveFocus();
+    slider('Volume').focus();
+    button('Key 1, C3').focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(button('Key 3, D3')).toHaveFocus();
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(button('Key 3, D3')).toHaveFocus();
+    expect(deck.play).not.toHaveBeenCalled();
+  });
+
+  it('say what they play', async () => {
+    const { user } = await openDrawn();
+    expect(button(/^Pad 1,/)).toHaveAttribute('title', 'Kick A1');
+    expect(button('Key 1, C3')).toBeVisible();
+    await user.click(button('Octave +'));
+    expect(button('Key 1, C4')).toBeVisible();
+  });
+
+  it('slide from key to key, with the mouse or a finger', async () => {
+    const { deck, user } = await openDrawn();
+    await user.pointer([
+      { keys: '[TouchA>]', target: button('Key 1, C3') },
+      { pointerName: 'TouchA', target: button('Key 3, D3') },
+      { keys: '[/TouchA]' },
+    ]);
+    expect(deck.play.mock.calls.map(([event]) => event)).toMatchObject([
+      { kind: 'noteOn', note: 48 },
+      { kind: 'noteOff', note: 48 },
+      { kind: 'noteOn', note: 50 },
+      { kind: 'noteOff', note: 50 },
+    ]);
+  });
+});
+
+it('keeps the words on its buttons, and says so when one does something else', async () => {
+  const kept = JSON.stringify({ click: 'faster' });
+  const { deck, user } = await open({}, createStore({ page: 'deck', buttons: kept }));
+  const click = button('Click, does Faster now');
+  expect(click).toHaveTextContent(/^Click$/);
+  await user.click(click);
+  expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 105 });
+});
+
+it('turns its knobs with the mouse, the wheel and the keyboard', async () => {
+  const { deck, user } = await openDrawn();
+  const knob = slider('Knob 2');
+  Object.assign(knob, { setPointerCapture: () => undefined });
+  await fireEvent.pointerDown(knob, { pointerId: 1, clientY: 100 });
+  await fireEvent.pointerMove(knob, { pointerId: 1, clientY: 84 });
+  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.6 });
+  await fireEvent.pointerUp(knob, { pointerId: 1 });
+  await fireEvent.wheel(knob, { deltaY: 1 });
+  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.47 });
+  knob.focus();
+  await user.keyboard('{ArrowUp}');
+  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.55 });
+  expect(knob).toHaveAttribute('aria-valuetext', 'Brightness 50');
+});

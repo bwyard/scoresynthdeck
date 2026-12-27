@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { DECKS, PLANNED_AT, ROOM } from '../../device/decks';
+  import { COMPARED } from '../../device/chosen';
+  import { PLANNED_AT, roomFor } from '../../device/decks';
+  import { scaleFor } from '../../placing';
   import type { Session } from '../../session.svelte';
   import BankCard from '../../sigils/pc/BankCard.svelte';
   import DeckSizes from '../../sigils/pc/DeckSizes.svelte';
@@ -21,7 +23,7 @@
 
   /** Small enough for the largest deck, so that all of them are drawn at one scale. */
   const fitting = $derived(
-    Math.max(0, Math.min((width - AROUND) / ROOM.width, (height - bar - AROUND) / ROOM.height)),
+    scaleFor(roomFor(COMPARED), { width: width - AROUND, height: height - bar - AROUND }),
   );
   const scale = $derived((isTrueSize ? ruler.scale : undefined) ?? fitting);
 
@@ -40,7 +42,7 @@
   <h1 class="unseen">The real deck</h1>
   <div bind:clientHeight={bar}>
     <DeckSizes
-      decks={DECKS}
+      decks={COMPARED}
       {at}
       {isTrueSize}
       onpick={(next) => {
@@ -61,7 +63,7 @@
   {:else}
     <!-- A deck of its true size can be larger than the window. -->
     <div class="table" style:max-height="{height - bar}px">
-      {#each DECKS.slice(at, at + 1) as deck (deck.panel.inches)}
+      {#each COMPARED.slice(at, at + 1) as deck (deck.panel.inches)}
         <DeckCase {session} {deck} {scale} />
       {/each}
     </div>

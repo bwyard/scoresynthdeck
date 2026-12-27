@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECKS, type DeckSize, PLANNED, PLANNED_AT, ROOM } from './decks';
+import { DECKS, type DeckSize, PLANNED, PLANNED_AT, roomFor } from './decks';
 import { collisions, stickingOut } from './fit';
 import {
   ARROW_KEYS,
@@ -100,8 +100,9 @@ describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
     });
 
     it('fits in the room for all of them', () => {
-      expect(deck.width).toBeLessThanOrEqual(ROOM.width);
-      expect(deck.height).toBeLessThanOrEqual(ROOM.height);
+      const room = roomFor(DECKS);
+      expect(deck.width).toBeLessThanOrEqual(room.width);
+      expect(deck.height).toBeLessThanOrEqual(room.height);
     });
   },
 );

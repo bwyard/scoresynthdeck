@@ -109,7 +109,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
-      'On a computer you can also make everything larger or smaller.',
+      'On a computer, the page More controls can also be made larger or smaller.',
     ],
   },
 ];
@@ -563,7 +563,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'The pads and the beat begin in Group 1, and all the rest in Group 2.',
       'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
-      'Knobs 1 to 3 are Fade, Group 1 and Group 2 on this page. In the middle of Fade you hear both groups.',
+      'The sliders [Fade], [Group 1] and [Group 2] work on every page. In the middle of Fade you hear both groups.',
       'Speakers lets a sound come from the left or the right.',
     ],
   },

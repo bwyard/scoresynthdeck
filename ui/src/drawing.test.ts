@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { loudnessOf, penIn, piecesOf, pointAt, pulled, rubbed } from './drawing';
 import { createSession } from './session.svelte';
+import { createStore } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { Song } from './types/Song';
 
@@ -11,7 +12,7 @@ const LOOP = 2 * 3840;
 
 const open = async () => {
   const deck = createFakeDeck();
-  const session = createSession(deck, { getItem: () => null, setItem: () => undefined });
+  const session = createSession(deck, createStore());
   render(App, { session });
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Theremin' }));

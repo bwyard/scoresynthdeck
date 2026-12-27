@@ -37,7 +37,7 @@ const FURTHER = [
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
-const PC_PAGES = ['See the real deck', 'Licences'] as const;
+const PC_PAGES = ['Compare sizes', 'Licences'] as const;
 
 const open = async (device: boolean) => {
   const deck = createFakeDeck({ device });
@@ -94,9 +94,16 @@ describe('the window has no accessibility mistakes', () => {
     expect(await mistakes()).toEqual([]);
   });
 
+  it('on the page with more controls', async () => {
+    const { user } = await open(false);
+    await user.click(screen.getByRole('button', { name: 'More controls' }));
+    expect(screen.getByRole('button', { name: 'Back to the deck' })).toBeVisible();
+    expect(await mistakes()).toEqual([]);
+  });
+
   it('while a bank card is held to the screen', async () => {
     const { user } = await open(false);
-    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name: 'Compare sizes' }));
     await user.click(screen.getByRole('button', { name: 'True size' }));
     expect(screen.getByRole('button', { name: 'It fits' })).toBeVisible();
     expect(await mistakes()).toEqual([]);
@@ -104,7 +111,7 @@ describe('the window has no accessibility mistakes', () => {
 
   it.each(['7 inch', '8 inch'])('with the real deck of %s', async (name) => {
     const { user } = await open(false);
-    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name: 'Compare sizes' }));
     await user.click(screen.getByRole('button', { name }));
     expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
     expect(await mistakes()).toEqual([]);

@@ -54,7 +54,7 @@ Everything else is made from it, and nothing is drawn by hand:
 | 7 inch, [Raspberry Pi Touch Display 2](https://pip-assets.raspberrypi.com/categories/1083-raspberry-pi-touch-display-2/documents/RP-009106-MM-8-touch-display-2-product-brief.pdf) | 189.3 x 120.2 | 154.6 x 86.9 | 28.2 x 19 |
 | 5 inch, [Waveshare DSI LCD (D)](https://www.waveshare.com/5inch-dsi-lcd-d.htm) | 126.9 x 70.7 | 110.3 x 62.3 | 22 x 14 |
 
-The other two are only there to compare, in "See the real deck" in the computer app.
+The other two are only there to compare, in "Compare sizes" in the computer app.
 
 The 8 inch one has larger pads (14.5 mm, 13 on the others) and white keys (14 x 17 mm, 12.5 x 15 on the others).
 Its black keys are wider, so that they fill their row.

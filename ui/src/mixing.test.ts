@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { createMixing, NO_MIX } from './mixing';
 import { EMPTY } from './song';
-import { button, open } from './test/app';
+import { button, openDrawn } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Change } from './types/Change';
 
@@ -10,14 +10,8 @@ const slide = (name: string, value: number) =>
   fireEvent.input(screen.getByRole('slider', { name }), { target: { value: String(value) } });
 
 describe('the sliders of the drawn deck', () => {
-  const openRealDeck = async () => {
-    const opened = await open();
-    await opened.user.click(button('See the real deck'));
-    return opened;
-  };
-
   it('begin where nothing sounds different', async () => {
-    await openRealDeck();
+    await openDrawn();
     expect(screen.getByRole('slider', { name: 'Fade' })).toHaveValue('50');
     expect(screen.getByRole('slider', { name: 'Group 1' })).toHaveValue('100');
     expect(screen.getByRole('slider', { name: 'Group 2' })).toHaveValue('100');
@@ -28,7 +22,7 @@ describe('the sliders of the drawn deck', () => {
     { name: 'Group 1', dial: 'one' },
     { name: 'Group 2', dial: 'two' },
   ])('$name does what it says, and stays there', async ({ name, dial }) => {
-    const { deck } = await openRealDeck();
+    const { deck } = await openDrawn();
     await slide(name, 20);
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'mix', dial, value: 0.2 });
     await waitFor(() => {

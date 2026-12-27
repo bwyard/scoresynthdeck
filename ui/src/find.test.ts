@@ -10,18 +10,10 @@ import { allEntries, further, type Place } from './ready';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
+import { createStore } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
-const createStore = (kept: Readonly<Record<string, string>> = {}): Store => {
-  let all = kept;
-  return {
-    getItem: (key) => all[key] ?? null,
-    setItem: (key, value) => {
-      all = { ...all, [key]: value };
-    },
-  };
-};
 const favourites = (...kept: readonly (readonly [string, string])[]) =>
   createStore({ favourites: JSON.stringify(kept.map(([list, name]) => ({ list, name }))) });
 
@@ -302,7 +294,7 @@ describe('the knobs while sounds are shown', () => {
 
   it('are the knobs in the picture of the real deck too', async () => {
     const { user } = await setUp({});
-    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the deck' }));
     const knob = (at: number) => screen.getByRole('slider', { name: `Knob ${String(at)}` });
     expect(knob(1)).toHaveAttribute('aria-valuetext', 'Group Make your own');
     knob(1).focus();

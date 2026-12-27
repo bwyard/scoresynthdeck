@@ -20,7 +20,7 @@
   <span>{tip}</span>
   <span>{plugged}</span>
   <Button size="small" onclick={onlicences}>Licences</Button>
-  <Button size="small" onclick={onlook}>See the real deck</Button>
+  <Button size="small" onclick={onlook}>Back to the deck</Button>
 </footer>
 
 <style>

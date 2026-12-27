@@ -7,7 +7,9 @@ import { createCoach } from './guiding.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { type Slider, slidersOf, volumeSlider } from './dials';
+import { createDesk } from './desk.svelte';
 import { createEasy } from './easy';
+import { createFaders } from './faders';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
@@ -118,6 +120,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const sound = $derived(part && sounds[part.sound]);
   const favourites = createFavourites(store);
   const ruler = createRuler(store);
+  const desk = createDesk(store);
   const shelf: Shelf = $derived({
     groups,
     sounds,
@@ -292,6 +295,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
+  const faders = createFaders({ master, mixing, say });
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
@@ -528,6 +532,8 @@ export const createSession = (deck: Deck, store: Store) => {
     tunePad,
     /** How large a millimetre is on this monitor. */
     ruler,
+    /** Which page the computer shows. */
+    desk,
     coach,
     commands,
     pressButton,
@@ -562,6 +568,8 @@ export const createSession = (deck: Deck, store: Store) => {
     midi,
     /** The two groups of sounds and their sliders. */
     mixing,
+    /** The sliders beside the screen. */
+    faders,
     get dials() {
       return dials;
     },
