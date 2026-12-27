@@ -60,10 +60,6 @@ fn sound(song: &Song) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, 1)
 }
 
-fn loudness(sound: &[f32]) -> f32 {
-    sound.iter().map(|x| x * x).sum::<f32>().sqrt()
-}
-
 fn put(into: Song, from: &Song, layer: Option<usize>) -> Song {
     into.with_kept(from.kept(layer).unwrap().1).unwrap()
 }
@@ -185,6 +181,64 @@ fn a_loop_from_one_place_has_no_ties_to_its_old_song() {
     assert_eq!((kept.layers[0].id, kept.of, kept.order.len()), (0, None, 0));
 }
 
+type Step = (usize, usize, u8);
+
+/// Noise is different every time, so only the other sounds can be compared sample by sample.
+fn is_steady(step: Step, sounds: &[u8]) -> bool {
+    let one = beat(&[step], sounds);
+    sound(&one) == sound(&one)
+}
+
+/// A beat in its own song, and as a kept loop in another one.
+fn both(steps: &[Step], sounds: &[u8], volume: f32) -> [Song; 2] {
+    let mut old = beat(steps, sounds);
+    old.beat.volume = volume;
+    let mut empty = song(1, 160.0, vec![]);
+    // The groups do not count here: both are at full.
+    empty.parts.clone_from(&old.parts);
+    let new = put(empty, &old, None);
+    [old, new]
+}
+
+/// Whether every step is a note with the sound of its own pad, and nothing else is in it.
+fn has_every_step(old: &Song, new: &Song) -> bool {
+    let layer = &new.layers[0];
+    let is_step = |note: &Note| {
+        let [part, step] = [usize::from(note.part), (note.at / STEP) as usize];
+        old.steps[part][step] == Some(note.note)
+            && note.voice == old.parts[part]
+            && note.velocity.to_bits() == 0.8_f32.to_bits()
+    };
+    layer.notes.len() == old.steps.iter().flatten().flatten().count()
+        && layer.notes.iter().all(is_step)
+        && layer.volume.to_bits() == old.beat.volume.to_bits()
+}
+
+/// How loud this was could not be compared: a plucked string is six times as loud in one play as in another
+/// one of the same song. In 200 plays of each step, both songs were equally loud on average.
+#[test]
+fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
+    let steps = [
+        (14, 4, 45),
+        (2, 9, 45),
+        (2, 12, 52),
+        (12, 1, 76),
+        (10, 0, 76),
+        (13, 11, 43),
+        (4, 3, 46),
+    ];
+    let sounds = [2, 18, 8, 5, 1, 7, 21, 20, 1, 19, 21, 8, 11, 16, 19, 13];
+    let [old, new] = both(&steps, &sounds, 1.566_871_4);
+    assert!(has_every_step(&old, &new));
+    let steady: Vec<Step> = steps
+        .into_iter()
+        .filter(|step| is_steady(*step, &sounds))
+        .collect();
+    assert_eq!(steady.len(), 4);
+    let [old, new] = both(&steady, &sounds, 1.566_871_4);
+    assert!(sound(&old) == sound(&new));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
@@ -195,20 +249,21 @@ proptest! {
         sounds in proptest::collection::vec(0_u8..24, 16),
         volume in 0.2_f32..2.0,
     ) {
-        let mut old = beat(&steps, &sounds);
-        old.beat.volume = volume;
-        let mut empty = song(1, 160.0, vec![]);
-        // The groups do not count here: both are at full.
-        empty.parts.clone_from(&old.parts);
-        let new = put(empty, &old, None);
-        let (new, one, two) = (sound(&new), sound(&old), sound(&old));
-        if one == two {
-            prop_assert!(new == one);
-        } else {
-            // Noise is different every time, but always about as loud.
-            let louder = loudness(&new) / loudness(&one);
-            prop_assert!((0.8..1.25).contains(&louder), "{louder}");
-        }
+        let steady: Vec<_> = steps.into_iter().filter(|step| is_steady(*step, &sounds)).collect();
+        prop_assume!(!steady.is_empty());
+        let [old, new] = both(&steady, &sounds, volume);
+        prop_assert!(sound(&new) == sound(&old));
+    }
+
+    /// Every step is a note with the sound of its own pad, also when that is noise.
+    #[test]
+    fn a_kept_beat_has_every_step_with_its_own_sound(
+        steps in proptest::collection::vec((0..PARTS, 0..STEPS, 30_u8..80), 1..12),
+        sounds in proptest::collection::vec(0_u8..24, 16),
+        volume in 0.2_f32..2.0,
+    ) {
+        let [old, new] = both(&steps, &sounds, volume);
+        prop_assert!(has_every_step(&old, &new));
     }
 
     /// What goes in never changes what is there, and is always a song that can be saved.
