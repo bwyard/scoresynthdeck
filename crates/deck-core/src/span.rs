@@ -109,7 +109,7 @@ impl Song {
             notes: notes
                 .filter(|note| span.has(note.at))
                 .map(|note| Note {
-                    at: note.at - span.from,
+                    at: note.at.saturating_sub(span.from),
                     ..note
                 })
                 .collect(),
@@ -250,7 +250,8 @@ impl Song {
                 };
                 let end = span.to.min(self.length());
                 let length = length.clamp(1, self.length());
-                let moments = std::iter::successors(Some(span.from.max(0)), |at| Some(at + every));
+                let moments =
+                    std::iter::successors(Some(span.from.max(0)), |at| at.checked_add(every));
                 moments.take_while(|at| *at < end).fold(self, |song, at| {
                     song.with_one(
                         span.track,

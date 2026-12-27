@@ -370,6 +370,25 @@ fn changes() -> impl Strategy<Value = SpanChange> {
     ]
 }
 
+/// Numbers as large as a window can send.
+#[test]
+fn a_fill_or_a_copy_with_impossible_moments_adds_nothing_wrong() {
+    let fill = |from, every| SpanChange::Fill {
+        span: span(OTHER, from, i64::MAX),
+        every,
+        length: 80,
+        part: 3,
+        note: 50,
+    };
+    for every in [i64::MAX, i64::MAX - 1, i64::MAX / 2] {
+        let filled = after(song(), fill(STEP, every));
+        let at: Vec<_> = filled.layers[1].notes.iter().map(|note| note.at).collect();
+        assert_eq!(at, [STEP], "every {every}");
+    }
+    let all = song().copied(span(FIRST, i64::MIN, i64::MAX));
+    assert_eq!(song().pasted(&all, OTHER, i64::MIN).layers[1].notes, []);
+}
+
 proptest! {
     #[test]
     fn after_any_changes_the_song_can_still_be_played(
