@@ -58,6 +58,9 @@
           more="Louder"
           onturn={layering.louder}
         />
+        {#if isArranged}
+          <Button onclick={layering.everywhere}>As loud in all parts</Button>
+        {/if}
         {#if layering.canBeShorter}
           <Turner
             name="Length"
@@ -66,9 +69,6 @@
             more="Longer"
             onturn={layering.longerBy}
           />
-        {/if}
-        {#if isArranged}
-          <Button onclick={layering.everywhere}>Do this in all parts</Button>
         {/if}
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>

@@ -169,7 +169,7 @@ export const createLayering = ({ tape, say }: Around) => {
     /** Does the same with this layer in all other parts. */
     everywhere: async () => {
       await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
-      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is like this in all parts`);
+      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is as loud in all parts`);
     },
     remove: () => {
       if (isBusy()) return undefined;

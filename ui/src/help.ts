@@ -269,7 +269,7 @@ export const GUIDES: readonly Guide[] = [
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
-      'That is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
     ],
   },
@@ -503,7 +503,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then Layers. The beat is the first one in the list.',
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
-      'It is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'It is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
     ],
   },

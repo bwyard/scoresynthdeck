@@ -33,7 +33,9 @@ screen. It listens to what is played:
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 
-It makes a whole song from empty to sound file with only the page **Notes**, and listens to that file too. It saves
+It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
+has a layer that goes round every bar and is silent in one place only. It listens to both files, and to those of
+every layer. It saves
 and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
