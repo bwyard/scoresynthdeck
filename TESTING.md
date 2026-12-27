@@ -26,6 +26,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | What goes wrong | Likely | Bad | A test on the PC can show | Only the real deck can show |
 |---|---|---|---|---|
 | The power goes off at any moment | 3 | 3 | After a cut between any two steps of saving, the old song or the new one opens, whole. With a pretend disk that forgets what was not made safe | Whether the card keeps its word: pull the plug a hundred times while it saves |
+| Somebody records and the power goes off right after | 3 | 2 | A recording is written down as soon as it ends, and not only every two seconds, without anybody waiting for the disk: inside `crates/deck-sim/src/app.rs` | |
 | The card is full, worn out or can only be read | 2 | 3 | Every step of saving fails once: it is said, the last good song stays, and it is tried again | How a dying card behaves: slow, or wrong without an error |
 | The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. That belongs to its Linux and not to this app, see [hardware](docs/hardware.md). Nothing does it yet |
 | Nobody can get out of a problem | 2 | 3 | Every message about a problem says so on the screen, and everything can be reached with the buttons beside it | A person with only the deck in their hands |

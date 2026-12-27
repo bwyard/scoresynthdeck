@@ -90,6 +90,14 @@ export const layoutOf = (selector: string) => {
   return { rows: differ(places.map(({ y }) => y)), columns: differ(places.map(({ x }) => x)) };
 };
 
+/** How many notes the app itself has in the open part, whatever is written down. */
+export const countNotes = async () => {
+  type Shown = { song: { layers: readonly { notes: readonly unknown[] }[] } };
+  type Inside = { __TAURI_INTERNALS__: { invoke: (command: string) => Promise<Shown> } };
+  const { song } = await (window as unknown as Inside).__TAURI_INTERNALS__.invoke('everything');
+  return song.layers.flatMap(({ notes }) => notes).length;
+};
+
 /** All text on the deck's screen that is cut off, or that falls off its button or the screen. */
 export const textThatDoesNotFit = () => {
   const screen = document.querySelector('.device');
