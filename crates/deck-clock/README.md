@@ -1,7 +1,7 @@
 # deck-clock
 
 The maths of a MIDI clock: play together with another device, as the one that leads or the one that follows.
-Nothing in the app uses it yet.
+The app uses it for **Shared beat**, on the page MIDI knobs and pedals in Settings.
 
 It only calculates. It opens no MIDI port, starts no thread and never asks what time it is: you pass the time in.
 The same input always gives the same result, and nothing takes memory while it runs.
@@ -52,7 +52,17 @@ assert_eq!(follow.look(4.1).state, State::Lost);
 - If each tick comes up to 2 ms early or late, the time between ticks is at most 0.123 ms wrong. At 120 beats
   per minute that is at most 0.8 beats per minute, and usually far less. This is after two beats
 - The first speed comes after half a beat, and is less exact until there were two beats
+- `beats_at` says where the song will be at a time, from a line through the ticks of the last two beats. So a
+  shaky clock moves it less than its last tick would
+- `begun` counts how often the other device began to play, so nobody has to remember the last state
+- A tick that is lost on the way is counted as soon as the next one comes in the old time. Until then the speed
+  stays as it was. It finds up to 3 in a row
 - After 0.5 seconds without a tick the clock is lost (`LOST_AFTER`). The next tick makes it run again
+
+## Stamps
+Many drivers say when a message came, and that is more exact than the moment a program hears of it. `Stamps` puts
+those times on your own clock: the message that waited least is taken as one that did not wait. A stamp that can not
+be right is left out, and then it is the moment you heard it.
 
 ## The rules
 - Speed is in beats per minute, and a beat is a quarter note of 24 ticks
@@ -75,7 +85,8 @@ What the messages mean, from a
 ## Limits
 - MIDI clock does not say how many beats a bar has. Both sides have to be set to the same number
 - A song position reaches 4095.75 beats. `Lead` cannot begin further than that, but can play on past it
-- If ticks were lost on the way, `Follow` cannot know how many. It is behind until the next start or song position
+- If more than 3 ticks in a row were lost, or so many that the clock was lost too, `Follow` cannot know how many.
+  It is behind until the next start or song position. The app then takes the tick nearest to its own beat
 - After a stop without a song position, `Follow` goes on with the tick after the last one it heard. Some devices
   go back to the sixteenth note before it. `Lead` always sends the position
 - `Lead` gives a start the same time as its first tick. Some devices want about a millisecond between them. For

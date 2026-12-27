@@ -13,13 +13,19 @@
 //! 11. A tick inside another message breaks one of them: `a_tick_can_come_inside_a_position`
 //! 12. A message changes on its way: `every_message_survives_its_bytes`
 //! 13. Rubbish from a cable stops the app: `no_bytes_and_no_times_break_it`
-//! 14. A speed of 0 or less, or a number that is none, gives ticks without end: `useless_numbers_give_nothing`
+//! 14. A lost tick leaves it a tick behind for ever: `a_lost_tick_is_counted_and_the_speed_stays`
+//! 15. A slower speed is taken for lost ticks: `half_the_speed_is_not_a_lost_tick`
+//! 16. A late tick is taken for a lost one: `a_late_tick_is_not_a_lost_one`
+//! 17. The place shakes with the ticks: `the_place_hardly_shakes_and_goes_on_after_the_last_tick`
+//! 18. The times of a driver make it worse: `the_times_of_a_driver_take_the_waiting_away`,
+//!     `times_of_a_driver_that_make_no_sense_are_not_used`
+//! 19. A speed of 0 or less, or a number that is none, gives ticks without end: `useless_numbers_give_nothing`
 
 #![allow(clippy::float_cmp, clippy::indexing_slicing)]
 
 use deck_clock::{
-    Follow, LAST_POSITION, LOST_AFTER, Lead, Message, Place, Reader, State, TICKS_PER_BEAT, Timed,
-    read, to_bytes,
+    Follow, LAST_POSITION, LOST_AFTER, Lead, Message, Place, Reader, Stamps, State, TICKS_PER_BEAT,
+    Timed, read, to_bytes,
 };
 use proptest::prelude::*;
 use std::num::NonZeroU32;
@@ -342,4 +348,142 @@ fn a_tick_can_come_inside_a_position() {
     assert_eq!(split.look(0.1).beats, 2.0);
     let broken = follow().hear(0.0, &[0xF2, 0x08, 0x90, 0x3C, 0x7F]);
     assert_eq!(broken.look(0.1).beats, 0.0);
+}
+
+/// Ticks at 120 beats per minute from a start on, without the ones in `lost`.
+fn with_lost(bpm: f64, count: u32, lost: &[u32]) -> Follow {
+    let sent = (0_u32..).zip(even(0.0, bpm, count));
+    let heard = sent.filter(|(tick, _)| !lost.contains(tick));
+    ticks(&follow().hear(0.0, &[0xFA]), heard.map(|(_, at)| at))
+}
+
+proptest! {
+    #[test]
+    fn a_lost_tick_is_counted_and_the_speed_stays(
+        bpm in 40.0..300.0,
+        first in 20_u32..80,
+        lost in prop::sample::select(vec![&[0][..], &[0, 1], &[0, 2], &[0, 1, 4], &[0, 30]]),
+        shakes in prop::collection::vec(-0.0005..0.0005, 200),
+    ) {
+        let lost: Vec<_> = lost.iter().map(|at| first + at).collect();
+        let step = tick_seconds(bpm);
+        let sent = (0_u32..).zip(even(0.0, bpm, 200).zip(&shakes).map(|(at, by)| at + by));
+        let last = lost[lost.len() - 1];
+        let mut follow = follow().hear(-0.001, &[0xFA]);
+        for (tick, at) in sent.filter(|(tick, _)| !lost.contains(tick)) {
+            follow = follow.hear(at, &[0xF8]);
+            let place = follow.look(at);
+            if tick > 13 {
+                let off = (tick_seconds(place.bpm.unwrap()) - step).abs();
+                prop_assert!(off < step * 0.02, "tick {tick}: {off}");
+            }
+            // Two ticks later it is clear.
+            if tick > last + 1 {
+                prop_assert_eq!(place.beats, f64::from(tick) / 24.0);
+            }
+        }
+        prop_assert_eq!(follow.begun(), 1);
+    }
+
+    #[test]
+    fn the_place_hardly_shakes_and_goes_on_after_the_last_tick(
+        bpm in 40.0..300.0,
+        shakes in prop::collection::vec(-0.002..0.002, 150),
+        later in 0.0..0.4,
+    ) {
+        let shaken = even(0.0, bpm, 150).zip(&shakes).map(|(at, by)| at + by);
+        let follow = ticks(&follow().hear(-0.01, &[0xFA]), shaken);
+        let now = 149.0 * tick_seconds(bpm) + later;
+        let off = (follow.beats_at(now).unwrap() - now * bpm / 60.0) * 60.0 / bpm;
+        // A single tick can be 2 ms off, and the line through all of them far less.
+        prop_assert!(off.abs() < 0.0012 + later * 0.006, "{off}");
+    }
+
+    #[test]
+    fn the_times_of_a_driver_take_the_waiting_away(
+        waits in prop::collection::vec(prop_oneof![4 => 0.0..0.0004, 1 => 0.0..0.03], 60..300),
+        begun in 0.0_f64..1e5,
+        drift in -1e-4_f64..1e-4,
+        digits in prop::sample::select(vec![1e3_f64, 1e6]),
+    ) {
+        let mut stamps = Stamps::default();
+        let mut last = f64::MIN;
+        let mut worst: f64 = 0.0;
+        for (tick, wait) in (0_u32..).zip(&waits) {
+            let sent: f64 = f64::from(tick) / 48.0;
+            let stamp: f64 = ((begun + sent * (1.0 + drift)) * digits).floor() / digits;
+            let now = (sent + wait).max(last);
+            let (next, at) = stamps.heard(now, stamp);
+            stamps = next;
+            prop_assert!(at <= now && at >= last);
+            last = at;
+            if tick > 40 {
+                worst = worst.max((at - sent).abs());
+            }
+        }
+        // The driver counts whole milliseconds on Windows.
+        prop_assert!(worst < 1.0 / digits + 0.0008, "{worst}");
+    }
+
+    #[test]
+    fn times_of_a_driver_that_make_no_sense_are_not_used(
+        stamps in prop::collection::vec(prop_oneof![Just(0.0), 0.0..1e10], 1..100),
+    ) {
+        let mut it = Stamps::default();
+        for (tick, stamp) in (0_u32..).zip(stamps) {
+            let now = f64::from(tick) / 48.0;
+            let (next, at) = it.heard(now, stamp);
+            it = next;
+            prop_assert!(at <= now && now - at <= 0.11, "{at} at {now}");
+        }
+    }
+}
+
+#[test]
+fn half_the_speed_is_not_a_lost_tick() {
+    for new in [60.0, 40.0, 30.0] {
+        let before = with_lost(120.0, 100, &[]);
+        let change = 99.0 * tick_seconds(120.0);
+        let after = ticks(&before, even(change, new, 100).skip(1));
+        assert_eq!(after.look(change).beats, 198.0 / 24.0);
+        assert!(is_near(after.look(change).bpm.unwrap(), new));
+    }
+}
+
+#[test]
+fn a_late_tick_is_not_a_lost_one() {
+    let step = tick_seconds(120.0);
+    for late in [0.5, 0.8, 1.0, 1.9, 2.0, 5.0] {
+        let sent = even(0.0, 120.0, 200).enumerate().map(|(tick, at)| {
+            // All that come meanwhile wait behind it.
+            let end = 100.0 * step + late * step;
+            if tick >= 100 { at.max(end) } else { at }
+        });
+        let follow = ticks(&follow().hear(0.0, &[0xFA]), sent);
+        assert_eq!(follow.look(199.0 * step).beats, 199.0 / 24.0, "{late}");
+    }
+}
+
+#[test]
+fn a_start_and_a_position_begin_anew_and_nothing_else_does() {
+    let played = with_lost(120.0, 100, &[50]);
+    assert_eq!(played.begun(), 1);
+    assert!(played.beats_at(2.0).is_some());
+    let stopped = played.hear(2.1, &[0xFC]);
+    assert_eq!(stopped.beats_at(2.1), None);
+    let ready = stopped.hear(2.2, &[0xF2, 8, 0, 0xFB]);
+    assert_eq!((ready.begun(), ready.beats_at(2.2)), (1, None));
+    let again = ready.hear(2.3, &[0xF8]);
+    assert_eq!((again.begun(), again.look(2.3).beats), (2, 2.0));
+    // Without ticks while it stands still, the gap counts for nothing.
+    let rested = ticks(&again, even(2.32, 120.0, 30)).hear(3.0, &[0xFC]);
+    let on = ticks(&rested.hear(3.1, &[0xFB]), even(3.1, 120.0, 5));
+    assert_eq!(on.look(3.1).beats, 83.0 / 24.0);
+    // Some devices jump while they play.
+    let jumped = again.hear(2.31, &[0xF2, 16, 0]).hear(2.32, &[0xF8]);
+    assert_eq!((jumped.begun(), jumped.look(2.32).beats), (3, 4.0));
+    let started = jumped.hear(2.33, &[0xFA]).hear(2.34, &[0xF8]);
+    assert_eq!((started.begun(), started.look(2.34).beats), (4, 0.0));
+    // A lost clock that comes back goes on.
+    assert_eq!(started.hear(9.0, &[0xF8]).begun(), 4);
 }
