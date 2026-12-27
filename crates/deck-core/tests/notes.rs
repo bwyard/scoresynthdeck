@@ -147,9 +147,9 @@ fn a_layer_that_stays_empty_changes_nothing_that_is_heard() {
     let arrange = |song: &Song| song.clone().changed(Change::Arrange { how: Arrange::Copy });
     let heard = |song: Song| render(&Arc::new(song), 8_000, 1);
     let with = beat.clone().changed(Change::NewLayer);
-    assert!(heard(with.clone()) == heard(beat.clone()));
+    assert_eq!(heard(with.clone()), heard(beat.clone()));
     assert!(arrange(&with).is_sound());
-    assert!(heard(arrange(&with)) == heard(arrange(&beat)));
+    assert_eq!(heard(arrange(&with)), heard(arrange(&beat)));
     let nothing = heard(Song::default().changed(Change::NewLayer));
     assert!(nothing.iter().all(|x| x.abs() < 1e-3));
 }
