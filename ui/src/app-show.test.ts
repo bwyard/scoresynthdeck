@@ -282,6 +282,25 @@ describe('the speed by hand', () => {
     expect(deck.pushSpeed).not.toHaveBeenCalled();
   });
 
+  it('stays pushed while another finger taps', async () => {
+    const { deck } = await openSpeed();
+    await fireEvent.pointerDown(button('Hold for faster'), { pointerId: 1 });
+    await fireEvent.pointerDown(button('Tap the speed'), { pointerId: 2 });
+    await fireEvent.pointerUp(window, { pointerId: 2 });
+    expect(deck.tap).toHaveBeenCalledTimes(1);
+    expect(deck.pushSpeed.mock.calls).toEqual([[1]]);
+    await fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(deck.pushSpeed).toHaveBeenLastCalledWith(0);
+  });
+
+  it('is let go when the key comes up', async () => {
+    const { deck } = await openSpeed();
+    await fireEvent.keyDown(button('Hold for faster'), { key: 'Enter' });
+    expect(deck.pushSpeed).toHaveBeenLastCalledWith(1);
+    await fireEvent.keyUp(window, { key: 'Enter' });
+    expect(deck.pushSpeed).toHaveBeenLastCalledWith(0);
+  });
+
   it.each([
     ['another window comes', () => fireEvent.blur(window)],
     ['the finger is lost', () => fireEvent.pointerCancel(window)],

@@ -7,8 +7,18 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tapping, tape } = $derived(session);
+  /** The finger that pushes, or a key. Another finger can tap meanwhile. */
+  let by: number | 'key' | null = null;
+  const lean = (how: number, who: number | 'key') => {
+    by = who;
+    tapping.lean(how);
+  };
   const letGo = () => {
+    by = null;
     tapping.lean(0);
+  };
+  const lifted = (who: number | 'key') => {
+    if (who === by) letGo();
   };
   const PUSHES = [
     { how: -1, name: 'Hold for slower' },
@@ -17,7 +27,18 @@
   onDestroy(letGo);
 </script>
 
-<svelte:window onpointerup={letGo} onpointercancel={letGo} onblur={letGo} onkeyup={letGo} />
+<svelte:window
+  onpointerup={(event) => {
+    lifted(event.pointerId);
+  }}
+  onpointercancel={(event) => {
+    lifted(event.pointerId);
+  }}
+  onblur={letGo}
+  onkeyup={() => {
+    lifted('key');
+  }}
+/>
 
 <div class="page">
   <SettingsHead {session} page="tapping" next="To play with a record or another player" />
@@ -38,11 +59,11 @@
         isOn={tapping.pushing === how}
         aria-pressed={tapping.pushing === how}
         note="Let go and the speed goes back"
-        onpointerdown={() => {
-          tapping.lean(how);
+        onpointerdown={(event) => {
+          lean(how, event.pointerId);
         }}
         onkeydown={(event) => {
-          if (event.key === 'Enter' && !event.repeat) tapping.lean(how);
+          if (event.key === 'Enter' && !event.repeat) lean(how, 'key');
         }}>{name}</Button
       >
     {/each}
