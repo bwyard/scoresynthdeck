@@ -78,7 +78,7 @@ describe('easier playing', () => {
   });
 
   it('plays a chord one note after another, and stops when the key is let go', async () => {
-    await app.setOnScreen('Arpeggio speed', '1 a beat');
+    await app.setOnScreen('Arpeggio speed', 'Quarter');
     await app.setOnScreen('Arpeggio', 'Up');
     await holdNote(60);
     await expect.poll(heardNotes).toEqual([60]);

@@ -17,7 +17,7 @@ describe('echo and reverb', () => {
     const { deck, effects, user } = await open(false);
     await user.click(effects);
     expect(screen.getByRole('slider', { name: 'Reverb' })).toHaveValue('0');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Echo time' }), '1 beat');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Echo time' }), 'Quarter');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'effect', dial: 'echoTime', value: 0.75 });
   });
 

@@ -47,7 +47,7 @@ const TIPS: readonly Guide[] = [
       'Pick lines begins at your line. Go to the last line you want. Then copy or cut them, make all of them higher, lower, louder or softer, or fill them with the last key you played, every so many steps.',
       'Lowest and Loudest say what the lowest and the loudest of these notes is. The others go along, so a chord stays the same chord.',
       'Paste puts the notes in from your line on, and then goes on behind them. That can be in another layer, another part or another song. What is there already stays. A beat only takes notes where a step can be and none is yet, and plays all of them equally loud.',
-      'The last line of More says how many steps a beat has. With 3, 6 or 12 they are triplets. It only changes what you see: every note stays where it is. New notes are as long as one step.',
+      'The last line of More says how long a step is, from Quarter to 64th. Three Triplet steps take the time of two. It only changes what you see: every note stays where it is. New notes are as long as one step.',
     ],
   },
   {
@@ -253,7 +253,7 @@ export const GUIDES: readonly Guide[] = [
       'Press [Shape] on the screen twice, until it says Move. This is for the chosen pad or the piano.',
       'Moves: pick what goes up and down. Pitch wobbles, Filter goes wah, Loudness pulses. The rest are sliders of the sound itself.',
       'How much: a little is a gentle wobble. All the way, the pitch goes five notes up and down.',
-      'How fast: the names from 2 bars to 1/4 beat keep time with the song. The others start with every note.',
+      'How fast: the names from 2 bars to 16th keep time with the song. The others start with every note.',
       'How: Smooth and Zigzag go up and down, Jump switches, and Drift wanders, different for every note.',
       'All the way to Off takes it away. So does picking another sound.',
     ],
@@ -262,7 +262,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Add echo and reverb',
     steps: [
       'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
-      'Echo: the sound comes back a few times. Echo time says how soon, in beats, so it stays in time.',
+      'Echo: the sound comes back a few times. Echo time says how soon, from 16th to Half, so it stays in time.',
       'Reverb: it sounds like playing in a room. Room size goes from a small room to a hall.',
       'All the way to Off takes them away. Press [Effects] again to get the other sliders back.',
       'They are saved with the song, and are in the sound file too. The click gets none.',
@@ -597,7 +597,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Main], then [Shape] on the screen twice, until it says Move.',
       'The first knob picks what moves, such as the pitch or the loudness. The second says how much.',
-      'The third says how fast. From 2 bars to 1/4 beat it keeps time with the song.',
+      'The third says how fast. From 2 bars to 16th it keeps time with the song.',
       'The fourth picks how: smooth, zigzag, jump, or a drift that is different for every note.',
       'Turn How much down to stop it.',
     ],

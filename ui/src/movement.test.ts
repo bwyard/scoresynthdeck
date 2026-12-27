@@ -35,7 +35,7 @@ describe('a sound that moves by itself', () => {
   it('works with the slider and the lists of the computer', async () => {
     const { deck, user } = await open(false);
     expect(screen.getByRole('slider', { name: 'How much' })).toHaveValue('0');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'How fast' }), '1 beat');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'How fast' }), 'Quarter');
     expect(deck.play).toHaveBeenLastCalledWith({
       kind: 'movement',
       part: 0,

@@ -3,6 +3,7 @@
   import { afterText, beatOf, isStepNow, notesIn } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
   import Where from '../../glyphs/Where.svelte';
+  import { BEAT } from '../../lengths';
   import { noteName } from '../../notes';
   import { colourOf, partName, PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
@@ -15,7 +16,6 @@
   type Props = { session: Session };
   const { session }: Props = $props();
 
-  const BEAT = 960;
   const { beating, tape } = $derived(session);
   const stepsOf = (part: number) =>
     beating.stepsOf(part).map((one) => ({

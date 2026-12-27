@@ -490,15 +490,15 @@ describe('finer and coarser steps', () => {
     const { deck, user, status, session } = await openMore();
     const { song } = session.tape;
     await user.click(line(/^Bar 1, step 3, E4/));
-    await user.click(line('Fewer steps'));
+    await user.click(line('Longer steps'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 2, E4, loudness 50, length 1.3, very late');
     expect(status()).toHaveTextContent('Every note stays where it is');
     expect(
       within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('button'),
     ).toHaveLength(24);
-    await user.click(line('Fewer steps'));
-    await user.click(line('Fewer steps'));
-    await user.click(line('Fewer steps'));
+    await user.click(line('Longer steps'));
+    await user.click(line('Longer steps'));
+    await user.click(line('Longer steps'));
     expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, E4, .*very late$/);
     expect(screen.getAllByRole('button', { name: /^Bar \d, step/ })).toHaveLength(9);
     expect(deck.edit).not.toHaveBeenCalled();
@@ -530,19 +530,19 @@ describe('finer and coarser steps', () => {
     const { turn, session, names } = await openMore();
     expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
     turn(2, 99);
-    expect(session.listing.gridText).toBe('16 in a beat');
+    expect(session.listing.gridText).toBe('64th');
     expect(session.listing.rows).toHaveLength(128);
     session.turnTo(2, 0);
     session.turnTo(1, 1);
-    expect(session.listing.gridText).toBe('1 in a beat');
+    expect(session.listing.gridText).toBe('Quarter');
     expect(session.listing.writing.by).toBe(16);
   });
 
   it('is the same in the beat, which has one bar', async () => {
     const { user, session, names } = await openMore([]);
     session.listing.show({ kind: 'beat', part: 3 });
-    await user.click(await screen.findByRole('button', { name: 'More steps' }));
-    expect(session.listing.gridText).toBe('6 in a beat');
+    await user.click(await screen.findByRole('button', { name: 'Shorter steps' }));
+    expect(session.listing.gridText).toBe('16th Triplet');
     expect(session.listing.rows).toHaveLength(24);
     expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
   });

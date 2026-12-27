@@ -1,4 +1,5 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { inRange, noteName } from './notes';
 import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
 import type { Beaten } from './hits';
@@ -42,13 +43,12 @@ export type Spot = Pick<Row, 'step' | 'nth'>;
 
 const NOTES = 128;
 const BEATS = 4;
-const TICKS_IN_BEAT = TICKS_IN_BAR / BEATS;
 /** How many steps the list can have in a beat. With 3, 6 and 12 they are triplets. */
 export const GRIDS: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16];
 /** How the list begins. */
 export const FIRST_GRID = GRIDS.indexOf(STEPS / BEATS);
-export const ticksOf = (grid: number) => TICKS_IN_BEAT / (GRIDS[grid] ?? 1);
-export const gridText = (grid: number) => `${String(GRIDS[grid] ?? 1)} in a beat`;
+export const ticksOf = (grid: number) => BEAT / (GRIDS[grid] ?? 1);
+export const gridText = (grid: number) => lengthName(ticksOf(grid));
 /** One click of a knob, for the loudness. */
 const LOUDER = 5;
 const SHORTEST = 0.5;
@@ -124,7 +124,7 @@ type When = Pick<Row, 'step' | 'ticks'>;
 export const barOf = ({ step, ticks }: When) => Math.floor((step * ticks) / TICKS_IN_BAR) + 1;
 /** Which step of its bar it is, from 1 on. */
 export const stepInBarOf = ({ step, ticks }: When) => (step % (TICKS_IN_BAR / ticks)) + 1;
-export const isBeat = ({ step, ticks }: When) => (step * ticks) % TICKS_IN_BEAT === 0;
+export const isBeat = ({ step, ticks }: When) => (step * ticks) % BEAT === 0;
 export const spotText = (when: When) =>
   `Bar ${String(barOf(when))}, step ${String(stepInBarOf(when))}`;
 

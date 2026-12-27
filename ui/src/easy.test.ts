@@ -53,7 +53,7 @@ describe('easier playing', () => {
     await press('Easier playing');
     await user.selectOptions(page.getByRole('combobox', { name: 'Chord' }), 'Rich');
     await user.selectOptions(page.getByRole('combobox', { name: 'Strum' }), 'Slow');
-    await user.selectOptions(page.getByRole('combobox', { name: 'Arpeggio speed' }), '4 a beat');
+    await user.selectOptions(page.getByRole('combobox', { name: 'Arpeggio speed' }), '16th');
     edited({ chord: 'rich', strum: 'slow', pace: 'four' });
     await press('Main');
     expect(page.getByText('Keys: rich chords, strummed')).toBeVisible();

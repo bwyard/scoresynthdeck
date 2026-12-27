@@ -1,5 +1,6 @@
 <script lang="ts">
   import { afterText, beatOf, isStepNow, notesIn } from '../hits';
+  import { BEAT } from '../lengths';
   import { noteName } from '../notes';
   import { colourOf, PIANO } from '../parts';
   import type { Session } from '../session.svelte';
@@ -10,7 +11,6 @@
 
   /** More dots than this do not fit on a step. */
   const MOST_DOTS = 5;
-  const BEAT = 960;
   const { beating, tape } = $derived(session);
   const beats = $derived(
     session.beatParts
