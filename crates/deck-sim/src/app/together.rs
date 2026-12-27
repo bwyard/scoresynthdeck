@@ -458,7 +458,8 @@ fn the_largest_samples_are_opened_cut_played_and_opened_again_in_time() {
         part: 1,
         step: 0,
         note: Some(60),
-    });
+    })
+    .unwrap();
     let (name, _) = app.save_in(folder.path()).unwrap();
     let later = App::quiet();
     timed("open the song", 40.0, &mut || {

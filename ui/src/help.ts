@@ -107,6 +107,18 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Play for others',
+    steps: [
+      'Press [Settings], then Playing live.',
+      'Press Play live before you begin. From then on you hear everything you change, and nothing of it is saved. If the power goes, the song is there as it was before.',
+      'Press Stop playing live when it is over. Keep the changes saves them, and Back to the saved song leaves them out. When you close the app instead, the saved song stays, and what you changed is beside it in Songs.',
+      'Press Lock, and nothing can be lost by accident: New song, opening a song, recording and throwing away do nothing, and the screen says why. Playing always works. Unlock asks once more, at another place.',
+      'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
+      'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
+      'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
+    ],
+  },
+  {
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',

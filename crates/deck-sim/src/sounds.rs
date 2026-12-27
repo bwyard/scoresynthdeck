@@ -386,11 +386,13 @@ mod tests {
 
         let other = App::quiet();
         other.use_sound_in(place, kept.id, 5, &Nobody).unwrap();
-        other.edit(Change::Step {
-            part: 5,
-            step: 0,
-            note: Some(60),
-        });
+        other
+            .edit(Change::Step {
+                part: 5,
+                step: 0,
+                note: Some(60),
+            })
+            .unwrap();
         let (name, song) = other.save_in(folder.path()).unwrap();
         rename(place, kept.id, "Another").unwrap();
         other.step(Order::Song, |recorder| {

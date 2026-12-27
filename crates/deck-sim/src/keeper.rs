@@ -1,11 +1,13 @@
 use crate::recorder::Recorder;
-use deck_core::{Sample, Song};
+use deck_core::{Arrange, Change, Sample, Song};
 use std::sync::Arc;
 
 /// Holds the recorder, and every song the sound thread may still have, so that it never frees one.
 #[derive(Default)]
 pub struct Keeper {
     recorder: Recorder,
+    /// The song from before somebody began to play live. While it is here, it is the one that is saved.
+    before_live: Option<Recorder>,
     lent: Vec<Arc<Song>>,
     /// Whether the sound thread has something else now, that is only tried.
     is_trying: bool,
@@ -16,6 +18,36 @@ pub struct Keeper {
 impl Keeper {
     pub fn recorder(&self) -> &Recorder {
         &self.recorder
+    }
+
+    /// The song that is saved.
+    pub fn to_keep(&self) -> Song {
+        let live = self.before_live.as_ref();
+        live.unwrap_or(&self.recorder).to_save()
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.before_live.is_some()
+    }
+
+    /// Whether anything is different since somebody began to play live. Which part is open does not count.
+    pub fn has_live_changes(&self) -> bool {
+        self.before_live.as_ref().is_some_and(|before| {
+            let now = self.recorder.to_save();
+            let how = Arrange::Open {
+                section: now.open(),
+            };
+            before.to_save().changed(Change::Arrange { how }) != now
+        })
+    }
+
+    pub fn begin_live(&mut self) {
+        self.before_live = Some(self.recorder.clone());
+    }
+
+    /// Gives the song from before.
+    pub fn end_live(&mut self) -> Option<Recorder> {
+        self.before_live.take()
     }
 
     /// The song, for the sound thread.
@@ -73,7 +105,6 @@ impl Keeper {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::Change;
 
     #[test]
     fn only_a_changed_song_goes_to_the_sound_thread() {

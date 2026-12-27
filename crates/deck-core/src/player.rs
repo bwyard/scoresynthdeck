@@ -80,6 +80,12 @@ pub(crate) struct Player {
     spot: Option<Spot>,
     /// The place whose end goes round, together with the begin of the next one.
     around: Option<usize>,
+    /// The place that begins at the next bar.
+    waiting: Option<usize>,
+    /// The part that goes round since that, until the song has it open too.
+    section: Option<usize>,
+    /// The tick at which it began to go round.
+    origin: i64,
     /// The tick at which it began to play.
     first: i64,
     /// The only thing that is heard of the open part, while that goes round.
@@ -111,6 +117,9 @@ impl Player {
             now: None,
             spot: None,
             around: None,
+            waiting: None,
+            section: None,
+            origin: 0,
             first: 0,
             only: None,
             end: i64::MAX,
@@ -124,8 +133,56 @@ impl Player {
         }
     }
 
+    /// Where it is, in ticks since the open part first began to go round.
     pub fn position(&self) -> Option<i64> {
-        self.now.map(|now| now as i64)
+        self.now.map(|now| now as i64 - self.origin)
+    }
+
+    pub fn origin(&self) -> i64 {
+        self.origin
+    }
+
+    pub fn waiting(&self) -> Option<usize> {
+        self.waiting
+    }
+
+    /// Lets this place begin at the next bar, or takes that back. While nothing plays it is there at once, and
+    /// then this gives it.
+    pub fn go_on_at(&mut self, place: Option<usize>) -> Option<usize> {
+        let place = place.filter(|place| self.song.place(*place).is_some());
+        if place.is_none() {
+            self.section = None;
+        }
+        self.waiting = place.filter(|_| self.now.is_some());
+        place.filter(|_| self.now.is_none())
+    }
+
+    /// Goes on with the place that waited, when a bar begins.
+    fn arrive(&mut self, tick: i64, heard: &mut impl FnMut(Heard)) {
+        if tick < 0 || tick % BAR != 0 {
+            return;
+        }
+        let Some(place) = self.waiting.take() else {
+            return;
+        };
+        self.seam.is_cut = true;
+        if self.around.is_some() {
+            self.around = Some(place);
+            self.synth.apply(Event::AllOff);
+            self.go_to(self.before_end(place, tick), heard);
+        } else if self.spot.is_some() {
+            self.go_to(Spot { place, began: tick }, heard);
+        } else {
+            self.section = self.song.place(place).map(|place| place.section);
+            self.origin = tick;
+        }
+        heard(Heard::Arrived { place });
+    }
+
+    /// Ends all that sounds. What comes next in the song still plays.
+    pub fn cut(&mut self) {
+        self.synth.cut();
+        self.theremin.cut();
     }
 
     pub fn effects(&self) -> Wanted {
@@ -153,6 +210,13 @@ impl Player {
         self.seam.is_cut = true;
         let song = &self.song;
         self.synth.follow(song);
+        if self.section == Some(song.open()) || song.open() != old.open() {
+            self.section = None;
+        }
+        self.waiting = self.waiting.and_then(|place| {
+            let (place, is_same) = song.place_from(&old, place);
+            is_same.then_some(place)
+        });
         let last = song.order.len().saturating_sub(1);
         self.around = self
             .around
@@ -257,6 +321,9 @@ impl Player {
             self.stopped_at = self.closing(now);
         }
         self.now = None;
+        self.waiting = None;
+        self.section = None;
+        self.origin = 0;
         self.seam.is_cut = true;
         self.synth.apply(Event::AllOff);
     }
@@ -336,7 +403,12 @@ impl Player {
 
     /// What goes round now, and the tick at which it began.
     fn round(&self) -> Option<(Round<'_>, i64)> {
-        round_at(&self.song, self.spot, self.only)
+        round_at(&self.song, self.spot, self.only, self.own())
+    }
+
+    /// What goes round without a spot: which part, and since when.
+    fn own(&self) -> (usize, i64) {
+        (self.section.unwrap_or(self.song.open()), self.origin)
     }
 
     /// Goes on to the next place of the whole song when this one is over. After the last one it stops.
@@ -401,6 +473,7 @@ impl Player {
         let ticks = now.ceil() as i64..self.end.min(next.ceil() as i64);
         self.now = Some(next);
         for tick in ticks.clone() {
+            self.arrive(tick, heard);
             self.walk(tick, heard);
             self.now?;
             self.begin(tick, ticks_per_block, heard);
@@ -410,7 +483,8 @@ impl Player {
 
     /// Starts every note that begins at this tick. Nothing does while it counts in.
     fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
-        let Some((round, began)) = round_at(&self.song, self.spot, self.only) else {
+        let own = self.own();
+        let Some((round, began)) = round_at(&self.song, self.spot, self.only, own) else {
             return;
         };
         let in_loop = if tick < 0 {
@@ -428,7 +502,7 @@ impl Player {
             return;
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
-        let section = section.map_or(self.song.open(), |place| place.section);
+        let section = section.map_or(own.0, |place| place.section);
         for due in round.due(tick - began, self.song.mix.beat) {
             self.synth.start(Press {
                 part: due.part,
@@ -453,14 +527,18 @@ impl Player {
     }
 }
 
-fn round_at(song: &Song, spot: Option<Spot>, only: Option<Track>) -> Option<(Round<'_>, i64)> {
-    match spot {
-        Some(Spot { place, began }) => {
-            let Place { section, times, .. } = song.place(place)?;
-            Some((song.round(section)?.times(times), began))
-        }
-        None => Some((song.open_round().only(only), 0)),
+fn round_at(
+    song: &Song,
+    spot: Option<Spot>,
+    only: Option<Track>,
+    (section, origin): (usize, i64),
+) -> Option<(Round<'_>, i64)> {
+    if let Some(Spot { place, began }) = spot {
+        let Place { section, times, .. } = song.place(place)?;
+        return Some((song.round(section)?.times(times), began));
     }
+    let round = song.round(section).unwrap_or_else(|| song.open_round());
+    Some((round.only(only), origin))
 }
 
 fn beat_at(tick: i64) -> Option<Beat> {

@@ -1,5 +1,6 @@
 mod record;
 pub mod sampler;
+mod stage;
 
 use crate::apart::{self, SavedApart};
 use crate::audio::{self, Begin, Wires};
@@ -12,7 +13,7 @@ use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::recorder::Recorder;
 use crate::samples;
-use crate::shown::{ShownSong, Touched};
+use crate::shown::{ShownSong, Touch, Touched};
 use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
@@ -137,6 +138,8 @@ pub struct App {
     /// Whether the volume or the jobs still have to be written down.
     gear_changed: Arc<AtomicBool>,
     jobs: Arc<Mutex<Jobs>>,
+    /// Whether nothing can be taken away or replaced now.
+    is_locked: Arc<AtomicBool>,
     /// The part that the knobs of MIDI devices change.
     knobs_part: Arc<AtomicU8>,
     sound: Sender<Wanted>,
@@ -181,6 +184,7 @@ impl App {
             chosen: Arc::new(Mutex::new(chosen)),
             gear_changed: Arc::default(),
             jobs,
+            is_locked: Arc::default(),
             knobs_part: Arc::default(),
             sound,
             speaker: Arc::default(),
@@ -192,6 +196,9 @@ impl App {
             folder,
         };
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
+        if let Some(path) = std::env::var_os("SYNTH_DECK_PANEL") {
+            midi::listen_to(path.into(), app.reach());
+        }
         app.first_sound();
         let looking = app.clone();
         spawn(move || {
@@ -322,6 +329,11 @@ impl App {
         self.reach().with_jobs(|jobs| jobs.forget(handle));
     }
 
+    /// Says what the buttons of the deck do. Some of that also works while the window hangs.
+    pub fn buttons_do(&self, jobs: Vec<(String, String)>) {
+        self.reach().with_jobs(|all| all.set_buttons(jobs));
+    }
+
     pub fn reverse(&self, handle: &Handle) {
         self.reach().with_jobs(|jobs| jobs.reverse(handle));
     }
@@ -397,7 +409,7 @@ impl App {
             (jobs.presses(), news)
         };
         for command in presses {
-            window.tell("control", Touched::Do { command });
+            window.tell("control", Touch::now(Touched::Do { command }));
         }
         if let Some((assigned, shown)) = news {
             locked(&self.chosen).jobs = assigned;
@@ -502,6 +514,9 @@ impl App {
                 eprintln!("{problem}");
             }
             self.keep_in(folder);
+            if let Err(problem) = self.keep_live_changes(folder.into()) {
+                eprintln!("{problem}");
+            }
             self.keep_gear_in(folder);
         }
     }
@@ -537,7 +552,7 @@ impl App {
 
     /// Writes the song down when it changed, and lets everybody know when that did not work.
     fn write(&self, kept: &mut Kept, place: Place) -> Result<(), String> {
-        let song = self.look(Recorder::to_save);
+        let song = locked(&self.keeper).to_keep();
         if kept.song.as_ref() == Some(&song) {
             // It is again as it was written.
             locked(&self.trouble).song = None;
@@ -563,7 +578,7 @@ impl App {
     /// Gives its name, or nothing when there is no song yet.
     fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
         if kept.name.is_none() {
-            if self.look(|recorder| recorder.song().is_empty()) {
+            if locked(&self.keeper).to_keep().is_empty() {
                 return Ok(None);
             }
             let name = files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
@@ -576,6 +591,7 @@ impl App {
 
     /// Saves the song, and gives its name and the song for its sound file.
     pub fn save_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(String, Song), String> {
+        self.check_not_live()?;
         let mut kept = locked(&self.kept);
         let song = self.look(Recorder::to_save);
         if song.is_empty() {
@@ -599,6 +615,7 @@ impl App {
         whole: bool,
         window: &impl Window,
     ) -> Result<SavedApart, String> {
+        self.check_not_live()?;
         if !self.go_apart(IDLE, MAKING) {
             return Err("the last ones are not ready yet".into());
         }
@@ -705,13 +722,14 @@ impl App {
     }
 
     /// Changes the song. One note that was added or changed is heard once.
-    pub fn edit(&self, change: Change) -> ShownSong {
+    pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
+        self.check_change(change)?;
         self.end_trying();
         let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
         if is_new && let Change::Note { how } = change {
             self.hear(how);
         }
-        self.shown_song()
+        Ok(self.shown_song())
     }
 
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
@@ -738,6 +756,7 @@ impl App {
 
     /// Records the next round of the loop.
     pub fn open_microphone(&self) -> Result<(), String> {
+        self.check_lock()?;
         if self.problem().is_some() {
             return Err("the deck has no sound to sing along with".into());
         }
@@ -767,6 +786,7 @@ impl App {
     /// Goes on with a saved song. The one that was being made is saved first, and stays when that fails.
     pub fn open_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<(), String> {
         let place = place.into();
+        self.check_leaving()?;
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
         let song = files::open(place, name).map_err(|error| error.to_string())?;
@@ -784,6 +804,7 @@ impl App {
     /// Begins another song with the same sounds and speed. The old one is saved first, and stays when
     /// that fails. Gives the name of the old one, if there was anything in it.
     pub fn begin_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<Option<String>, String> {
+        self.check_leaving()?;
         let mut kept = locked(&self.kept);
         let old = self.put_away(&mut kept, place.into())?;
         self.go_on_with(self.look(Recorder::to_save).changed(Change::Clear));
@@ -800,6 +821,11 @@ impl App {
         *listening = None;
         locked(&self.trouble).recording = None;
         self.step(Order::Open, |recorder| recorder.opened(song));
+        let mut keeper = locked(&self.keeper);
+        if keeper.is_live() {
+            // The show goes on with this one.
+            keeper.begin_live();
+        }
     }
 
     /// Ends the round early, with what was heard until now.
@@ -890,11 +916,18 @@ impl App {
                 Heard::Loop { part, note } => window.tell("loop", (part, note)),
                 Heard::Step { step } => window.tell("step", step),
                 Heard::Place { place } => window.tell("place", place),
+                Heard::Waiting { place } => window.tell("waiting", place),
+                Heard::Arrived { place } => self.arrived(place, window),
+                Heard::Stopped { at } => {
+                    if self.change(Order::Song, |recorder| recorder.let_go(Some(at))) {
+                        window.tell("song", self.shown_song());
+                    }
+                }
                 Heard::End => window.tell("end", ()),
             }
         }
         while let Some(control) = self.wires.controls.pop() {
-            window.tell("control", control);
+            window.tell("control", Touch::now(control));
         }
         self.tell_jobs(window);
     }
@@ -950,6 +983,7 @@ impl App {
             chosen: Arc::default(),
             gear_changed: Arc::default(),
             jobs: Arc::default(),
+            is_locked: Arc::default(),
             knobs_part: Arc::default(),
             sound: channel().0,
             speaker: Arc::default(),
@@ -992,6 +1026,7 @@ impl App {
             chosen,
             gear_changed: _,
             jobs,
+            is_locked: _,
             knobs_part: _,
             sound: _,
             speaker,
@@ -1080,7 +1115,15 @@ pub(crate) mod tests {
         }
         let window = Notebook::default();
         app.pass_on(&window);
-        locked(&window.0).clone()
+        // The time is another one at every start.
+        let mut told = locked(&window.0).clone();
+        for (what, how) in &mut told {
+            if what == "control" {
+                let at = how.as_object_mut().unwrap().remove("at");
+                assert!(at.is_some_and(|at| at.as_u64() > Some(1_700_000_000_000)));
+            }
+        }
+        told
     }
 
     fn names(told: &[(String, Value)]) -> Vec<&str> {
@@ -1110,7 +1153,7 @@ pub(crate) mod tests {
             app.save_apart_in(place.path(), true, &Notebook::default())
                 .is_err()
         );
-        app.edit(step);
+        app.edit(step).unwrap();
         let ask = |then| Impatient(app.clone(), place.path().to_owned(), then);
         let again = ask(|app, place| {
             let other = app.save_apart_in(place, true, &Notebook::default());
@@ -1149,7 +1192,7 @@ pub(crate) mod tests {
         let edit = |note| {
             let (part, step) = (1, 0);
             let how = NoteChange::Step { part, step, note };
-            app.edit(Change::Note { how });
+            app.edit(Change::Note { how }).unwrap();
             std::iter::from_fn(|| app.wires.orders.pop())
                 .filter_map(|order| match order {
                     Order::Hear(note, _) => Some(note.note),
@@ -1167,17 +1210,16 @@ pub(crate) mod tests {
     #[test]
     fn a_note_that_was_played_by_hand_is_added_without_a_second_sound() {
         let app = quiet();
-        app.edit(Change::NewLayer);
-        let shown = app.edit(Change::Note {
-            how: NoteChange::Write {
-                layer: 0,
-                at: 0,
-                length: 240,
-                part: 0,
-                note: 60,
-                loudness: 0.4,
-            },
-        });
+        app.edit(Change::NewLayer).unwrap();
+        let how = NoteChange::Write {
+            layer: 0,
+            at: 0,
+            length: 240,
+            part: 0,
+            note: 60,
+            loudness: 0.4,
+        };
+        let shown = app.edit(Change::Note { how }).unwrap();
         assert_ne!(shown, quiet().shown_song());
         let mut orders = std::iter::from_fn(|| app.wires.orders.pop());
         assert!(orders.all(|order| matches!(order, Order::Song(_))));
@@ -1188,7 +1230,7 @@ pub(crate) mod tests {
         let app = quiet();
         let (part, step) = (1, 15);
         let how = |note| NoteChange::Step { part, step, note };
-        let shown = app.edit(Change::Note { how: how(33) });
+        let shown = app.edit(Change::Note { how: how(33) }).unwrap();
         std::iter::from_fn(|| app.wires.orders.pop()).for_each(drop);
         app.hear(how(90));
         assert!(matches!(app.wires.orders.pop(), Some(Order::Hear(note, _)) if note.note == 33));

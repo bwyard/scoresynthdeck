@@ -194,10 +194,10 @@ export const createListing = (around: Around) => {
     say('Play a key, then press Add');
   };
   const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
-    await (shown.kind === 'beat'
+    const isDone = await (shown.kind === 'beat'
       ? tape.edit({ kind: 'step', part: shown.part, step, note: null })
       : change({ kind: 'remove', layer: shown.layer, index }));
-    say('Taken away. Undo brings it back');
+    if (isDone) say('Taken away. Undo brings it back');
   };
   const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
     if (shown.kind === 'beat') return { kind: 'step', part: shown.part, step, note: value };

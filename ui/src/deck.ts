@@ -33,12 +33,17 @@ export type News = {
   key: number;
   parts: readonly Part[];
   song: Song;
-  control: Control;
+  /** With when it was touched, because the window can hang and hear of it much later. */
+  control: Control & { readonly at?: number };
   /** A part and the note that the loop plays on it. */
   loop: readonly [part: number, note: number];
   step: number;
   /** The whole song came to this place in its order. */
   place: number;
+  /** This place of the song begins at the next bar. Nothing when none waits. */
+  waiting: number | null;
+  /** The place that waited has begun. Its part is the open one now. */
+  arrived: number;
   /** The whole song is over. */
   end: null;
   /** Which sound file of the layers is made now, and of how many. */
@@ -72,6 +77,8 @@ const NAMES = [
   'loop',
   'step',
   'place',
+  'waiting',
+  'arrived',
   'end',
   'apart',
   'drawing',
@@ -115,9 +122,7 @@ export const deck = {
     send('learn', { job });
   },
   /** Takes the job of one of them away, or of all. */
-  forget: (handle: Handle | null) => {
-    send('forget', { handle });
-  },
+  forget: (handle: Handle | null) => invoke<null>('forget', { handle }),
   /** Changes which way round a pedal works. */
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
@@ -164,6 +169,24 @@ export const deck = {
     send('play_only', { track });
   },
   stop: () => invoke<null>('stop'),
+  /** Lets a place of the song begin at the next bar, or nothing. */
+  next: (place: number | null) => invoke<null>('next', { place }),
+  /** Ends all that sounds. The song goes on. */
+  panic: () => {
+    send('panic');
+  },
+  /** What the buttons of the deck do, so that some of them also work while the window hangs. */
+  buttonsDo: (jobs: readonly (readonly [button: string, command: string])[]) => {
+    send('buttons_do', { jobs });
+  },
+  /** Fails with the reason when another song can't come now. */
+  checkLeaving: () => invoke<null>('check_leaving'),
+  /** From now on nothing that is changed is saved. */
+  playLive: () => invoke<null>('play_live'),
+  /** Saves again from now on: what was changed meanwhile, or the song as it was before. */
+  endLive: (keeps: boolean) => invoke<Dressed>('end_live', { keeps }),
+  /** While it is locked, nothing can be taken away or replaced. */
+  lock: (on: boolean) => invoke<null>('lock', { on }),
   save: () => invoke<string>('save'),
   /** Every layer of the song or of the open part, and whether it would get a sound file. */
   layersApart: (whole: boolean) => invoke<readonly LayerApart[]>('layers_apart', { whole }),

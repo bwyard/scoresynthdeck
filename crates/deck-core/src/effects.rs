@@ -197,6 +197,13 @@ impl Rack {
         [sound[0] + added[0], sound[1] + added[1]]
     }
 
+    /// Forgets all sound that is still in them. That clicks while they are heard.
+    pub fn silence(&mut self) {
+        self.echo.silence();
+        self.reverb.silence();
+        self.limiters.iter_mut().for_each(Limiter::silence);
+    }
+
     /// Whether they have nothing more to say.
     pub fn is_silent(&self, wanted: &Wanted) -> bool {
         let gap = wanted.echoes.time + REVERB_GAP;

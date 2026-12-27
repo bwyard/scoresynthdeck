@@ -100,7 +100,7 @@ impl App {
     }
 
     /// Takes a step that can change the sounds, and lets the sound thread and the window know which.
-    fn sounds_step(
+    pub(super) fn sounds_step(
         &self,
         window: &impl Window,
         step: impl FnOnce(Recorder) -> Recorder,
@@ -393,11 +393,13 @@ mod tests {
             (song.samples[0].wave.frames(), song.samples[0].name.as_str()),
             (4_000, "Kick")
         );
-        later.edit(Change::Step {
-            part: 3,
-            step: 0,
-            note: Some(60),
-        });
+        later
+            .edit(Change::Step {
+                part: 3,
+                step: 0,
+                note: Some(60),
+            })
+            .unwrap();
         let (name, _) = later.save_in(folder.path()).unwrap();
         // It is gone now, but the song is not, and can be saved again.
         std::fs::remove_dir_all(folder.path().join(samples::FOLDER)).unwrap();
@@ -407,7 +409,7 @@ mod tests {
         last.open_in(folder.path(), &name).unwrap();
         last.keep_in(folder.path());
         assert!(last.trouble().unwrap().contains("Missing: Kick"));
-        last.edit(Change::Bars { bars: 4 });
+        last.edit(Change::Bars { bars: 4 }).unwrap();
         last.keep_in(folder.path());
         let song = files::kept(folder.path()).unwrap().0;
         assert_eq!((song.bars, song.samples.len()), (4, 1));

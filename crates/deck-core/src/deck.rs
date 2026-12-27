@@ -53,6 +53,8 @@ pub enum Order {
     Around {
         place: usize,
     },
+    /// This place of the song begins at the next bar. Nothing takes that back.
+    Next(Option<usize>),
     /// While the open part goes round, only this is heard. Nothing means everything again.
     Only(Option<Track>),
     Stop,
@@ -61,6 +63,8 @@ pub enum Order {
     Volume(f32),
     /// While it is on, a key that is let go sounds on, as with the pedal of a piano.
     Hold(bool),
+    /// Everything that sounds is quiet at once, and nothing is held any more. The song goes on.
+    Panic,
 }
 
 /// Something the deck did.
@@ -76,6 +80,12 @@ pub enum Heard {
     Step { step: i64 },
     /// The whole song came to this place in its order.
     Place { place: usize },
+    /// This place begins at the next bar, or nothing waits any more.
+    Waiting { place: Option<usize> },
+    /// The place that waited has begun, so its part has to be the open one now.
+    Arrived { place: usize },
+    /// It played until this moment, and then somebody stopped it.
+    Stopped { at: i64 },
     /// The whole song is over.
     End,
 }
@@ -219,6 +229,44 @@ impl Keys {
     }
 }
 
+/// How long it takes until everything is quiet, and to open again for what comes then.
+const HUSH_SECONDS: f32 = 0.008;
+
+/// Closes for a moment, so that all that sounds can end without a click.
+#[derive(Debug)]
+struct Hush {
+    level: f32,
+    is_closing: bool,
+    step: f32,
+}
+
+impl Hush {
+    fn new(sample_rate: u32) -> Self {
+        Self {
+            level: 1.0,
+            is_closing: false,
+            step: 1.0 / (HUSH_SECONDS * sample_rate as f32),
+        }
+    }
+
+    fn next(&mut self) -> f32 {
+        let step = if self.is_closing {
+            -self.step
+        } else {
+            self.step
+        };
+        self.level = (self.level + step).clamp(0.0, 1.0);
+        self.level
+    }
+
+    /// Whether nothing is heard now. From then on it opens again.
+    fn turns(&mut self) -> bool {
+        let is_quiet = self.is_closing && self.level <= 0.0;
+        self.is_closing &= !is_quiet;
+        is_quiet
+    }
+}
+
 /// Everything that the piano keys do.
 #[derive(Debug)]
 struct Piano {
@@ -296,6 +344,8 @@ pub struct Deck<H> {
     song: Option<Box<SongHalf>>,
     helper: H,
     rack: Rack,
+    hush: Hush,
+    told_waiting: Option<usize>,
     /// How loud all of it is. At 1 it changes nothing.
     volume: f32,
     volume_gain: Gain,
@@ -310,13 +360,24 @@ pub(crate) fn finish(x: f32) -> f32 {
 }
 
 /// Begins and ends the song.
-fn conduct(player: &mut Player, order: &Order) {
+fn conduct(player: &mut Player, order: &Order, heard: &mut impl FnMut(Heard)) {
+    let at = player.position();
     match *order {
+        Order::Next(place) => {
+            if let Some(place) = player.go_on_at(place) {
+                heard(Heard::Arrived { place });
+            }
+        }
         Order::Run { count_in, whole } => player.run(count_in, whole),
         Order::RunFrom { from, place } => player.run_from(from, place),
         Order::Around { place } => player.run_around(place),
         Order::Only(only) => player.play_only(only),
-        _ => player.stop(),
+        _ => {
+            player.stop();
+            if let Some(at) = at {
+                heard(Heard::Stopped { at });
+            }
+        }
     }
 }
 
@@ -360,6 +421,8 @@ impl<H: Helper> Deck<H> {
             })),
             helper,
             rack: Rack::new(sample_rate),
+            hush: Hush::new(sample_rate),
+            told_waiting: None,
             volume: 1.0,
             volume_gain: Gain::default(),
             piece: [SILENCE; PIECE],
@@ -391,7 +454,9 @@ impl<H: Helper> Deck<H> {
                 while let Some(order) = orders() {
                     self.take(order, &mut heard);
                 }
+                self.tell_waiting(&mut heard);
                 self.next_piece(wanted, &mut heard);
+                self.tell_waiting(&mut heard);
             }
             let sides = self.piece.get(self.used).copied().unwrap_or_default();
             match frame {
@@ -424,7 +489,7 @@ impl<H: Helper> Deck<H> {
     fn take(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
         let is_end = matches!(
             order,
-            Order::Stop | Order::Open(_) | Order::Play(Event::AllOff)
+            Order::Stop | Order::Open(_) | Order::Play(Event::AllOff) | Order::Panic
         );
         let changes = matches!(&order, Order::KeysPlay(_))
             || matches!(&order, Order::Play(event) if event.is_setting());
@@ -547,12 +612,36 @@ impl<H: Helper> Deck<H> {
             Order::Run { .. }
             | Order::RunFrom { .. }
             | Order::Around { .. }
+            | Order::Next(_)
             | Order::Only(_)
-            | Order::Stop => {
-                conduct(player, &order);
+            | Order::Stop => conduct(player, &order, heard),
+            Order::Panic => {
+                self.piano.let_all_go(&mut tell);
+                self.theremin.let_go();
+                tell(Event::AllOff);
+                self.hush.is_closing = true;
             }
             Order::Click(on) => click.on = on,
             Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
+        }
+    }
+
+    /// Says which place waits, when that is another one now.
+    fn tell_waiting(&mut self, heard: &mut impl FnMut(Heard)) {
+        let place = self.song.as_ref().and_then(|song| song.player.waiting());
+        if place != self.told_waiting {
+            self.told_waiting = place;
+            heard(Heard::Waiting { place });
+        }
+    }
+
+    /// Ends everything that sounds, now that nothing is heard.
+    fn cut(&mut self) {
+        self.live.cut();
+        self.theremin.cut();
+        self.rack.silence();
+        if let Some(song) = &mut self.song {
+            song.player.cut();
         }
     }
 
@@ -560,6 +649,10 @@ impl<H: Helper> Deck<H> {
     fn next_piece(&mut self, wanted: usize, heard: &mut impl FnMut(Heard)) {
         self.frames = wanted.next_multiple_of(BLOCK).clamp(BLOCK, PIECE);
         self.used = 0;
+        if self.hush.turns() {
+            self.cut();
+        }
+        let origin = self.song.as_ref().map_or(0, |song| song.player.origin());
         let (now, ticks) = self
             .song
             .as_ref()
@@ -581,7 +674,7 @@ impl<H: Helper> Deck<H> {
             self.piano.hands.pass(moment, &mut |event| {
                 live.apply(event);
                 heard(Heard::Live {
-                    at: moment.now.map(|now| now as i64),
+                    at: moment.now.map(|now| now as i64 - origin),
                     event,
                 });
             });
@@ -606,7 +699,11 @@ impl<H: Helper> Deck<H> {
                 {
                     let both = [out[0] + song[0], out[1] + song[1]];
                     let [left, right] = self.rack.after(both, *click, &wanted);
-                    *out = [finish(left * gain[0]), finish(right * gain[1])];
+                    let open = self.hush.next();
+                    *out = [
+                        finish(left * gain[0]) * open,
+                        finish(right * gain[1]) * open,
+                    ];
                 }
             }
             song.heard.drain(..).for_each(heard);

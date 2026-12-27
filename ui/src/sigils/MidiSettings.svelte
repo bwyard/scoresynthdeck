@@ -47,7 +47,7 @@
                   size="tight"
                   aria-label={`Remove: ${by}`}
                   onclick={() => {
-                    midi.forget(handle);
+                    void midi.forget(handle);
                   }}>Remove</Button
                 >
               </div>

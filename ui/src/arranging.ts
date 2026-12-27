@@ -91,7 +91,10 @@ export const placeAt = (song: Song, wanted: number) => {
 
 /** What `createArranging` keeps: the place that was chosen last. */
 type Around = {
-  readonly tape: Pick<Tape, 'song' | 'arrange'>;
+  readonly tape: Pick<
+    Tape,
+    'song' | 'arrange' | 'playing' | 'plays' | 'place' | 'waiting' | 'next'
+  >;
   readonly chosen: () => number;
   readonly choose: (place: number) => void;
 };
@@ -110,6 +113,14 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
   const pick = (place: number) => {
     const { section } = order()[place] ?? now();
     return change({ kind: 'open', section }, place);
+  };
+  /** After the last one comes the first. While the song plays, it begins at the next bar. */
+  const pickNext = () => {
+    const count = order().length;
+    if (!tape.playing || count < 2) return pick((at() + 1) % count);
+    if (tape.waiting !== null) return tape.next(null);
+    const from = tape.plays === 'whole' ? (tape.place ?? at()) : at();
+    return tape.next((from + 1) % count);
   };
   const moveTo = (to: number) => change({ kind: 'move', from: at(), to }, to);
   const setTimes = (times: number) => change({ kind: 'times', place: at(), times });
@@ -175,8 +186,7 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     setName: (choice: number) =>
       inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
     pick: (place: number) => inTurn(() => pick(place)),
-    /** After the last one comes the first. */
-    pickNext: () => inTurn(() => pick((at() + 1) % order().length)),
+    pickNext: () => inTurn(pickNext),
     moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
     timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
     copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
