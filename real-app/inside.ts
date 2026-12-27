@@ -181,6 +181,8 @@ export const textThatDoesNotFit = () => {
   const isCut = (part: Element) =>
     part.clientWidth > 0 &&
     (part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1);
+  /** The room for a finger around a small button sticks out of it too, and nothing is cut off there. */
+  const hides = (part: Element) => getComputedStyle(part).overflow !== 'visible';
   const isOutside = (text: Node, box: Element) => {
     const range = document.createRange();
     range.selectNodeContents(text);
@@ -193,7 +195,7 @@ export const textThatDoesNotFit = () => {
   const mistakeOf = (part: Element, text: Node) => {
     const button = part.closest('button');
     if (button && isOutside(text, button)) return 'does not fit on its button';
-    if (isCut(button ?? part)) return 'is cut off';
+    if (button ? hides(button) && isCut(button) : isCut(part)) return 'is cut off';
     return !scrolls(part) && isOutside(text, screen) ? 'falls off the screen' : '';
   };
 
