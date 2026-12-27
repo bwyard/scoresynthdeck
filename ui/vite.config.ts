@@ -2,22 +2,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
-const PIXELS_IN_REM = 16;
-/** The browser of Linux does not zoom a `rem` with the rest. A pixel it does, so every `rem` is made into those. */
-const remToPixels = {
-  postcssPlugin: 'rem-to-pixels',
-  Declaration: (declaration: { value: string }) => {
-    const value = declaration.value.replace(
-      /([0-9.]+)rem(?![a-z])/g,
-      (_, size: string) => `${String(Number(size) * PIXELS_IN_REM)}px`,
-    );
-    if (value !== declaration.value) declaration.value = value;
-  },
-};
-
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
-  css: { postcss: { plugins: [remToPixels] } },
   clearScreen: false,
   // The packages are one folder up. Without this, the tests can't find them on Linux.
   server: { port: 5199, strictPort: true, fs: { allow: ['..'] } },
