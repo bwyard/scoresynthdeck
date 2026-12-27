@@ -40,6 +40,7 @@ import { type Arrow, isArrow } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
+import type { News } from './news';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -86,8 +87,6 @@ export type Side =
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
 const AFTER_SHAPE: Partial<Record<Turning, Turning>> = { shape: 'move', move: 'sound' };
-/** What was said last. Every time it is a new one, also with the same words. */
-export type News = { readonly text: string };
 const BEGIN = 'Play something!';
 const SHAPING_SAYS: Partial<Record<Turning, string>> = {
   shape: 'Press again: let it move',

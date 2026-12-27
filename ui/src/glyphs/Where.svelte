@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
-  import type { News } from '../session.svelte';
+  import type { News } from '../news';
 
   type Props = {
     news: News;
