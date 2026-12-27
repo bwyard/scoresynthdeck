@@ -167,6 +167,10 @@
 {"answer":null,"told":[]},
 {"answer":null,"told":[]},
 {"answer":null,"told":[]},
+{"answer":null,"told":[["live",{"kind":"noteOn","note":35,"part":3,"velocity":0.8}]]},
+{"answer":null,"told":[["live",{"kind":"noteOff","note":35,"part":3}]]},
+{"answer":null,"told":[]},
+{"answer":null,"told":[]},
 {"answer":null,"told":[]},
 {"answer":null,"told":[]},
 {"answer":null,"told":[]}

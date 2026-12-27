@@ -741,6 +741,16 @@ impl App {
         }
     }
 
+    /// Follows what a held key or pad plays by itself. For the window it stays down, and only blinks.
+    fn heard_again(&self, at: Option<i64>, event: Event, window: &impl Window) {
+        if self.change(Order::Song, |recorder| recorder.heard_again(at, event)) {
+            window.tell("song", self.shown_song());
+        }
+        if let Event::NoteOn { part, note, .. } = event {
+            window.tell("loop", (part, note));
+        }
+    }
+
     /// Records the next round of the loop.
     pub fn open_microphone(&self) -> Result<(), String> {
         if self.problem().is_some() {
@@ -912,6 +922,7 @@ impl App {
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
+                Heard::Again { at, event } => self.heard_again(at, event, window),
                 Heard::Key { note } => window.tell("key", note),
                 Heard::Loop { part, note } => window.tell("loop", (part, note)),
                 Heard::Step { step } => window.tell("step", step),
@@ -1079,6 +1090,8 @@ fn keep_sound<S>(
 
 #[cfg(test)]
 mod faults;
+#[cfg(test)]
+mod rolls;
 #[cfg(test)]
 mod together;
 

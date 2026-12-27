@@ -11,7 +11,7 @@ use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
-use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Span, Track};
 use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
@@ -44,6 +44,8 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         play_only,
         stop,
         click,
+        repeat,
+        play_once,
         volume,
         record,
         pause,
@@ -161,6 +163,18 @@ pub async fn try_microphone(app: State<'_, App>, on: bool) -> Answer<()> {
 #[tauri::command]
 pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
+}
+
+/// The same, but it never repeats, however long it is held.
+#[tauri::command]
+pub fn play_once(app: State<App>, event: Event) {
+    app.wires.order(Order::PlayOnce(event));
+}
+
+/// Lets every key and pad that is held play again by itself, this often, or not any more.
+#[tauri::command]
+pub fn repeat(app: State<App>, grid: Option<Grid>) {
+    app.wires.order(Order::Repeat(grid));
 }
 
 /// Says which part the piano keys play from now on.

@@ -36,7 +36,7 @@ fn touched(order: &Order, note_of: impl Fn(u8) -> Option<u8>) -> Option<(u8, u8,
 }
 
 impl Toggled {
-    fn goes_on(&self, part: u8, note: u8) -> bool {
+    pub fn goes_on(&self, part: u8, note: u8) -> bool {
         if part == KEYS {
             self.keys.has(note)
         } else {

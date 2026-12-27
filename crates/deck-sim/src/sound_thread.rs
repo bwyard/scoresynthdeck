@@ -6,9 +6,9 @@ use crate::audio::Speakers;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, KEYS, KNOBS,
-    Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point, SAMPLE,
-    SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
+    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid, KEYS,
+    KNOBS, Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point,
+    SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
     first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
@@ -417,6 +417,11 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         playing.app.edit(Change::Easy { easy });
         for hold in [true, false] {
             playing.order([Order::Hold(hold)]);
+            playing.order([Order::Repeat(hold.then(Grid::default))]);
+            playing.order([Order::Hit {
+                part: 2,
+                velocity: 0.7,
+            }]);
             playing.play((40..80).map(|note| on(KEYS, note)));
             playing.play([Event::Theremin {
                 pitch: 65.5,

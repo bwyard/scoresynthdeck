@@ -476,6 +476,12 @@ export const createFakeDeck = (
       song = next;
     },
   });
+  const play = (event: DeckEvent) => {
+    const isKey = 'part' in event && event.part === PIANO;
+    const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
+    tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
+    if (event.kind === 'noteOn' && isKey) tell('key', event.note);
+  };
   const save = () => {
     saved = new Map([...saved, [SAVED, song]]);
     return SAVED;
@@ -538,15 +544,14 @@ export const createFakeDeck = (
     knobsTurn: vi.fn<Deck['knobsTurn']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
-    play: vi.fn((event: DeckEvent) => {
-      const isKey = 'part' in event && event.part === PIANO;
-      const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
-      tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
-      if (event.kind === 'noteOn' && isKey) tell('key', event.note);
-    }),
+    play: vi.fn(play),
     keysPlay: vi.fn((part: number) => {
       keysPart = part;
     }),
+    playOnce: vi.fn<Deck['playOnce']>((event) => {
+      play(event);
+    }),
+    repeat: vi.fn<Deck['repeat']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) => {
       const next = isSetting(how) ? withSetting(song, how) : changed(song, how);

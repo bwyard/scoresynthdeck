@@ -8,6 +8,7 @@ import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Folder } from './types/Folder';
 import type { Gear } from './types/Gear';
+import type { Grid } from './types/Grid';
 import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { KeptSound } from './types/KeptSound';
@@ -103,6 +104,14 @@ export const deck = {
   keyboards: () => invoke<readonly string[]>('keyboards'),
   play: (event: DeckEvent) => {
     send('play', { event });
+  },
+  /** The same for a note that never repeats, however long it is held. */
+  playOnce: (event: DeckEvent) => {
+    send('play_once', { event });
+  },
+  /** How often a key or pad that is held plays again by itself. With nothing it does not. */
+  repeat: (grid: Grid | null) => {
+    send('repeat', { grid });
   },
   /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
   keysPlay: (part: number) => {

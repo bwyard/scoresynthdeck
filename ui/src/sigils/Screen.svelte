@@ -11,6 +11,10 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tape } = $derived(session);
+  const ways = $derived([
+    ...(session.easy.text ? [`Keys: ${session.easy.text}`] : []),
+    ...(session.repeating.isOn ? [`Hold to repeat: ${session.repeating.text}`] : []),
+  ]);
 
   const path = $derived(soundPath(session));
 
@@ -18,7 +22,7 @@
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
 </script>
 
-<div class={{ screen: true, helped: session.easy.text }}>
+<div class={{ screen: true, helped: ways.length }}>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
     <span class={{ hot: recording }}>{recording}{tape.where}</span>
@@ -36,8 +40,10 @@
       >
     {/if}
   </div>
-  {#if session.easy.text}
-    <p>Keys: {session.easy.text}</p>
+  {#if ways.length}
+    <div>
+      {#each ways as way (way)}<p>{way}</p>{/each}
+    </div>
   {/if}
   <Wave wave={session.wave} />
   <div class="layers">

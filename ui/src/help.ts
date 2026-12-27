@@ -293,7 +293,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Easier playing on the screen. It is only for the piano keys.',
+      'Press [Settings], then Easier playing on the screen. All but Hold to repeat is only for the piano keys.',
       'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
       'Home is the note where a tune feels finished.',
       'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
@@ -443,6 +443,19 @@ export const GUIDES: readonly Guide[] = [
       'The click, what the microphone heard and what the theremin plays do not move.',
       'You can record while it swings. A note comes back when you played it.',
       '[Undo] takes it back. A new song begins without it.',
+    ],
+  },
+  {
+    title: 'Hold a pad for a roll',
+    steps: [
+      'Press [Settings], then Easier playing. Hold to repeat is above the last line. Pick Quarter, Eighth, 16th or 32nd. Triplet puts three where there were two.',
+      'Now hold a pad or a key. It plays again and again until you let go, as hard as you hit it. A roll on a hi-hat is often 16th or 32nd.',
+      'The first hit comes when you press, so it never feels late. While the song plays, all others are on its beat, and they swing with it.',
+      'You can pick another length while you hold. The next hit has it. Several pads and keys can repeat at once.',
+      '[Record] writes every hit as a note of its own. One [Undo] takes back all that came from one hold.',
+      'With an Arpeggio, the piano keys go on with that, and only the pads repeat. The theremin and the microphone do not repeat.',
+      'To turn it on and off with one button, give a button the job Hold to repeat, in [Settings], Buttons, or MIDI knobs and pedals.',
+      'It is off when you start the app, and it is not in the song.',
     ],
   },
   {

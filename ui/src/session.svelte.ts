@@ -49,6 +49,7 @@ import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
+import { createRepeating } from './repeating.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
@@ -66,6 +67,8 @@ import type { Sound } from './types/Sound';
 const MIDDLE_C = 60;
 const POINTS = 512;
 const PREVIEW = 500;
+/** Who plays a sound that is only tried. */
+const PREVIEW_HAND = 'preview';
 /** The deck tells of a sound that is tried within this time. */
 const TRIED = 150;
 const LOOK_EVERY = 2000;
@@ -251,10 +254,12 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
-  const fingers = createFingers((event) => {
+  const repeating = createRepeating({ deck, say });
+  const fingers = createFingers((event, by) => {
     // A note never goes to the part the keys played before.
     tellKeys();
-    deck.play(event);
+    const isTrying = by === PREVIEW_HAND && repeating.isOn;
+    (isTrying ? deck.playOnce : deck.play)(event);
   });
   const buttons = createButtons(store);
   const looks = createLooks(store);
@@ -274,6 +279,7 @@ export const createSession = (deck: Deck, store: Store) => {
   /** What a new speaker has to know, because it is not in the song. */
   const tellAgain = () => {
     deck.click(tape.clicking);
+    repeating.tell();
     deck.keysPlay(keysPart);
     toldKeys = keysPart;
   };
@@ -305,10 +311,10 @@ export const createSession = (deck: Deck, store: Store) => {
   let tried: { readonly part: number; readonly at: number } | undefined;
   const preview = () => {
     tried = { part: selected, at: performance.now() };
-    fingers.press('preview', selected, noteFor(selected));
+    fingers.press(PREVIEW_HAND, selected, noteFor(selected));
     clearTimeout(previewEnd);
     previewEnd = setTimeout(() => {
-      fingers.letGo('preview');
+      fingers.letGo(PREVIEW_HAND);
     }, PREVIEW);
   };
   const tryOut = () => {
@@ -337,7 +343,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** Changes the sound, and plays it once unless that would end up in the recording. */
   const choose = (next: Place) => {
-    fingers.letGo('preview');
+    fingers.letGo(PREVIEW_HAND);
     mine.forget();
     if (next.list === 'sample') {
       void chooseSample(next.at);
@@ -482,7 +488,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** Picks a part and lets it be heard, unless that would end up in the recording. */
   const hearPart = (at: number) => {
-    fingers.letGo('preview');
+    fingers.letGo(PREVIEW_HAND);
     selected = at;
     tryOut();
   };
@@ -579,6 +585,7 @@ export const createSession = (deck: Deck, store: Store) => {
     help: () => show('help'),
     theremin: () => show('theremin'),
     easy: () => show('easy'),
+    repeat: repeating.toggle,
     save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
@@ -729,6 +736,8 @@ export const createSession = (deck: Deck, store: Store) => {
     arranging,
     /** What makes the piano keys easier to play. */
     easy,
+    /** Whether what is held plays again by itself. */
+    repeating,
     /** The list of steps, where every note can be changed. */
     listing,
     /** How loud every layer of the open part is, and the beat. */

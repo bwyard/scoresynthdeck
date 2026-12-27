@@ -41,7 +41,7 @@ const fn job(id: &'static str, name: &'static str, does: Does) -> Job {
 }
 
 /// Everything there is to give away. A new job is one line here.
-const JOBS: [Job; 17] = [
+const JOBS: [Job; 18] = [
     job("volume", "Volume", Does::Volume),
     job("one", "Group 1", Does::Level(MixDial::One)),
     job("two", "Group 2", Does::Level(MixDial::Two)),
@@ -56,6 +56,7 @@ const JOBS: [Job; 17] = [
     job("play", "Play", Does::Command("play")),
     job("record", "Record", Does::Command("record")),
     job("undo", "Undo", Does::Command("undo")),
+    job("repeat", "Hold to repeat", Does::Command("repeat")),
     job("nextSound", "Next sound", Does::Command("nextSound")),
     job(
         "previousSound",

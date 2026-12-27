@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
@@ -93,6 +95,78 @@ describe('easier playing', () => {
     await expect.poll(heardNotes).toEqual([61]);
     await app.letGo();
     await app.pressOnScreen('Main');
+  });
+});
+
+describe('hold to repeat', () => {
+  type Written = { readonly at: number; readonly velocity: number };
+  type SongFile = { readonly layers: readonly { readonly notes: readonly Written[] }[] };
+
+  /** The notes of the song that is being made. The app writes it down by itself every two seconds. */
+  const written = () => {
+    const song = readFileSync(join(app.songs, 'current.json'), 'utf8');
+    return (JSON.parse(song) as SongFile).layers.flatMap((layer) => layer.notes);
+  };
+
+  /** How loud a pad is that was hit more than a second ago, and is still down. */
+  const laterOf = async (pad: string) => {
+    await hearNothing(app);
+    await hear(app, () => app.hold(pad));
+    await pause(1300);
+    app.ear.forget();
+    await pause(1000);
+    return app.ear.most();
+  };
+
+  it('plays a pad once when it is off', async () => {
+    expect(await laterOf('Pad 1')).toBeLessThan(0.01);
+    await app.letGo();
+  });
+
+  it('plays it again and again while it is held, and ends when it is let go', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Easier playing');
+    await app.pressOnScreen('Quarter');
+    await expect.poll(() => app.text('.device')).toContain('Now: hold to repeat Quarter');
+    expect(await laterOf('Pad 1')).toBeGreaterThan(0.02);
+    await app.letGo();
+    await hearNothing(app);
+    await pause(1000);
+    expect(app.ear.now()).toBeLessThan(0.0005);
+  });
+
+  it('writes every hit into the song, on the beat and equally hard, and one Undo takes them all', async () => {
+    await app.pressOnScreen('16th');
+    await app.pressOnScreen('Triplet');
+    await app.pressOnScreen('Main');
+    await expect.poll(() => app.text('.screen')).toContain('Hold to repeat: 16th Triplet');
+    await app.press('Record');
+    await waitForRecording(app, 'Bar 1 of');
+    await app.press('Note 60', 'window', 1000);
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    await app.press('Stop');
+    await expect.poll(written).not.toEqual([]);
+    const notes = written();
+    // The first hit is where the hand was. Six a beat, at speed 100, make about ten in a second.
+    const others = notes.slice(1);
+    expect(others.length).toBeGreaterThan(5);
+    expect(others.map(({ at }) => at % 160)).toEqual(others.map(() => 0));
+    expect(new Set(notes.map(({ velocity }) => velocity)).size).toBe(1);
+    await app.press('Undo');
+    await expect.poll(written).toEqual([]);
+  });
+
+  it('can be turned off again', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Easier playing');
+    await app.pressOnScreen('Turn all off');
+    await expect.poll(() => app.text('.device')).toContain('Every key plays its own note');
+    await app.pressOnScreen('Main');
+    expect(await laterOf('Pad 1')).toBeLessThan(0.01);
+    await app.letGo();
+    // From here on the keys play the piano again.
+    await app.press('Note 60');
   });
 });
 
