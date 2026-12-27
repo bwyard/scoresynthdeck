@@ -10,6 +10,8 @@ export type Item = Readonly<{
   nets: Readonly<Record<string, string | null>>;
   at: Place;
   value?: string;
+  /** Next to it on the board, for whoever holds the wires. */
+  says?: string;
   /** There is a place for it, but the factory leaves it empty. */
   isLeftOut?: boolean;
 }>;

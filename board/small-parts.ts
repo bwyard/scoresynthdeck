@@ -1,6 +1,6 @@
 import { around, CHIPS, type Pad, type Part } from './parts';
 
-/** Resistors, capacitors, diodes, the fuse, plugs and test points. The same rules as in `parts.ts`. */
+/** Resistors, capacitors, diodes, coils, plugs and test points. The same rules as in `parts.ts`. */
 const twoPads = (x: number, width: number, height: number): readonly Pad[] => [
   ['1', -x, 0, width, height],
   ['2', x, 0, width, height],
@@ -23,6 +23,7 @@ export const resistor = (ohm: number): Part => ({
   pads: twoPads(0.825, 0.8, 0.95),
   room: around(1.48, 0.73),
   kicad: 'Resistor_SMD/R_0603_1608Metric',
+  height: 0.55,
 });
 /** 1 %, 0.25 W. */
 export const largeResistor = (ohm: number): Part => ({
@@ -32,38 +33,77 @@ export const largeResistor = (ohm: number): Part => ({
   pads: twoPads(1.4625, 1.125, 1.75),
   room: around(2.28, 1.13),
   kicad: 'Resistor_SMD/R_1206_3216Metric',
+  height: 0.65,
 });
 
-const X7R = 'https://content.kemet.com/datasheets/KEM_C1002_X7R_SMD.pdf';
 const C0G = 'https://content.kemet.com/datasheets/KEM_C1003_C0G_SMD.pdf';
-const c0603 = (number: string, sheet: string): Part => ({
-  number,
-  sheet,
-  pins: ENDS,
-  pads: twoPads(0.775, 0.9, 0.95),
-  room: around(1.48, 0.73),
-  kicad: 'Capacitor_SMD/C_0603_1608Metric',
+/** The page of the maker shows how much each one loses under voltage. `limits.ts` counts with that. */
+const samsung = (number: string) => `https://product.samsungsem.com/mlcc/${number.slice(0, -1)}.do`;
+type Shape = Pick<Part, 'pads' | 'room' | 'kicad' | 'height'>;
+const SHAPES = {
+  '0603': {
+    pads: twoPads(0.775, 0.9, 0.95),
+    room: around(1.48, 0.73),
+    kicad: 'Capacitor_SMD/C_0603_1608Metric',
+    height: 0.95,
+  },
+  '0805': {
+    pads: twoPads(0.95, 1, 1.45),
+    room: around(1.7, 0.98),
+    kicad: 'Capacitor_SMD/C_0805_2012Metric',
+    height: 1.45,
+  },
+  '1206': {
+    pads: twoPads(1.475, 1.15, 1.8),
+    room: around(2.3, 1.15),
+    kicad: 'Capacitor_SMD/C_1206_3216Metric',
+    height: 1.8,
+  },
+  '1210': {
+    pads: twoPads(1.475, 1.15, 2.7),
+    room: around(2.3, 1.6),
+    kicad: 'Capacitor_SMD/C_1210_3225Metric',
+    height: 2.8,
+  },
+} as const satisfies Record<string, Shape>;
+type Capacitor = Part & Readonly<{ kind: 'C0G' | 'X7R'; size: keyof typeof SHAPES; volt: number }>;
+const c0g = (number: string): Capacitor => ({
+  ...{ number, sheet: C0G, pins: ENDS, ...SHAPES['0603'] },
+  ...{ kind: 'C0G', size: '0603', volt: 50 },
 });
-const c0805 = (number: string, sheet: string): Part => ({
-  number,
-  sheet,
-  pins: ENDS,
-  pads: twoPads(0.95, 1, 1.45),
-  room: around(1.7, 0.98),
-  kicad: 'Capacitor_SMD/C_0805_2012Metric',
+const x7r = (number: string, size: keyof typeof SHAPES, volt: number): Capacitor => ({
+  ...{ number, sheet: samsung(number), pins: ENDS, ...SHAPES[size] },
+  ...{ kind: 'X7R', size, volt },
 });
-/** The small ones are of the kind that does not change with the voltage, because sound goes through them. */
+/** C0G keeps its value under voltage, so those are in the way of the sound. X7R does not, so those are chosen large. */
 export const CAPACITORS = {
-  '330pF': c0603('C0603C331J5GACTU', C0G),
-  '470pF': c0603('C0603C471J5GACTU', C0G),
-  '1000pF': c0603('C0603C102J5GACTU', C0G),
-  '100nF': c0603('C0603C104K3RACTU', X7R),
-  '1uF': c0603('C0603C105K4RACTU', X7R),
-  '2.2uF': c0603('C0603C225K8RACTU', X7R),
-  '4.7uF': c0805('C0805C475K4RACTU', X7R),
-  '10uF': c0805('C0805C106K8RACTU', X7R),
+  '10pF': c0g('C0603C100J5GACTU'),
+  '330pF': c0g('C0603C331J5GACTU'),
+  '470pF': c0g('C0603C471J5GACTU'),
+  '1000pF': c0g('C0603C102J5GACTU'),
+  '4.7nF': x7r('CL10B472KB8NNNC', '0603', 50),
+  '10nF': x7r('CL10B103KB8NNNC', '0603', 50),
+  '100nF': x7r('CL10B104KB8NNNC', '0603', 50),
+  '220nF': x7r('CL10B224KA8NNNC', '0603', 25),
+  '1uF': x7r('CL10B105KA8NNNC', '0603', 25),
+  '2.2uF': x7r('CL10B225KP8NNNC', '0603', 10),
+  '4.7uF': x7r('CL21B475KAFNNNE', '0805', 25),
+  '10uF': x7r('CL21B106KOQNNNE', '0805', 16),
+  '10uF 25V': x7r('CL31B106KAHNNNE', '1206', 25),
+  '22uF 25V': x7r('CL32B226KAJNNNE', '1210', 25),
 } as const;
 export type Farad = keyof typeof CAPACITORS;
+/** Holds the 5 V steady, and takes the ringing out of the ferrites. Its first contact is plus. */
+export const LARGE_CAPACITOR: Part = {
+  number: 'T520B107M006ATE035',
+  sheet: 'https://content.kemet.com/datasheets/KEM_T2076_T52X-530.pdf',
+  pins: ['PLUS', 'MINUS'],
+  pads: twoPads(1.54, 1.34, 2.39),
+  room: around(2.46, 1.65),
+  kicad: 'Capacitor_Tantalum_SMD/CP_EIA-3528-21_Kemet-B',
+  isPolar: true,
+  height: 2.1,
+};
 
 export const DIODE: Part = {
   number: '1N4148W-7-F',
@@ -72,33 +112,57 @@ export const DIODE: Part = {
   pads: twoPads(1.575, 0.9, 0.95),
   room: around(2.35, 1.15),
   kicad: 'Diode_SMD/D_SOD-123',
+  isPolar: true,
+  height: 1.35,
 };
-export const SURGE_DIODE: Part = {
-  number: 'SMAJ5.0A-E3/61',
-  sheet: 'https://www.vishay.com/docs/88390/smaj50a.pdf',
+/** Vishay asks for pads of 1.52 x 1.68 mm at least, and at most 1.88 mm between them. */
+const SMA: Pick<Part, 'pins' | 'pads' | 'room' | 'kicad' | 'isPolar' | 'height'> = {
   pins: ['CATHODE', 'ANODE'],
   pads: twoPads(2, 2.5, 1.8),
   room: around(3.5, 1.75),
   kicad: 'Diode_SMD/D_SMA',
-  open: 'The pads are those of the KiCad library. They are larger than in the data sheet, and cover those',
+  isPolar: true,
+  height: 2.29,
 };
-export const FUSE: Part = {
-  number: 'MF-NSMF075/8X-2',
-  sheet: 'https://www.bourns.com/docs/product-datasheets/mf-nsmf.pdf',
+const SURGE_SHEET = 'https://www.vishay.com/docs/88390/smaj50a.pdf';
+/** On 5 V. Passes nothing up to 6 V, and holds a surge at 10.3 V. */
+export const SURGE_DIODE_6V: Part = { ...SMA, number: 'SMAJ6.0A-E3/61', sheet: SURGE_SHEET };
+/** On the two supplies of the amplifiers. Passes nothing up to 6.5 V, and holds a surge at 11.2 V. */
+export const SURGE_DIODE_6V5: Part = { ...SMA, number: 'SMAJ6.5A-E3/61', sheet: SURGE_SHEET };
+export const SCHOTTKY: Part = {
+  ...SMA,
+  number: 'SS14-E3/61T',
+  sheet: 'https://www.vishay.com/docs/88746/ss12.pdf',
+};
+export const INDUCTOR: Part = {
+  number: 'SRN4018-4R7M',
+  sheet: 'https://www.bourns.com/docs/product-datasheets/srn4018.pdf',
   pins: ENDS,
-  pads: twoPads(1.5, 1, 1.6),
-  room: around(2.28, 1.13),
-  kicad: 'Fuse/Fuse_1206_3216Metric',
+  pads: twoPads(1.525, 1.5, 3.6),
+  room: around(2.53, 2.25),
+  kicad: 'Inductor_SMD/L_Bourns-SRN4018',
+  height: 1.8,
+};
+/** Keeps the edges of the switching supply out of the wires. 60 ohm at 100 MHz, 0.02 ohm for the supply itself. */
+export const FERRITE: Part = {
+  number: 'MH2029-600Y',
+  sheet: 'https://www.bourns.com/docs/product-datasheets/mh.pdf',
+  pins: ENDS,
+  pads: twoPads(1.0625, 0.875, 1.2),
+  room: around(1.75, 0.85),
+  kicad: 'Inductor_SMD/L_0805_2012Metric',
+  height: 1.1,
 };
 /** Place 0,0 is contact 1. */
 export const plug = (pins: readonly string[]): Part => ({
   number: `B${String(pins.length)}B-PH-K-S`,
-  sheet: 'https://www.jst-mfg.com/product/pdf/eng/ePH.pdf',
+  // The page of the maker refuses programs. This is its sheet, at a shop that has the plugs.
+  sheet: 'https://cdn.sparkfun.com/assets/0/e/f/7/2/ePH.pdf',
   pins,
   pads: pins.map((_, i) => [String(i + 1), i * 2, 0, 1.2, 1.75, 0.75] as const),
   room: [-2.45, -3.3, pins.length * 2 + 0.45, 2.2],
   kicad: `Connector_JST/JST_PH_B${String(pins.length)}B-PH-K_1x${String(pins.length).padStart(2, '0')}_P2.00mm_Vertical`,
-  open: 'The drawing of the maker could not be opened. The pads are those of the KiCad library',
+  height: 8,
 });
 export const TEST_POINT: Part = {
   number: 'Bare copper',
@@ -107,6 +171,7 @@ export const TEST_POINT: Part = {
   pads: [['1', 0, 0, 1.5, 1.5]],
   room: around(1.25, 1.25),
   kicad: 'TestPoint/TestPoint_Pad_1.5x1.5mm',
+  height: 0,
 };
 
 /** One of each kind. */
@@ -116,8 +181,12 @@ export const PARTS: readonly Part[] = [
   largeResistor(200),
   ...Object.values(CAPACITORS),
   DIODE,
-  SURGE_DIODE,
-  FUSE,
+  LARGE_CAPACITOR,
+  SURGE_DIODE_6V,
+  SURGE_DIODE_6V5,
+  SCHOTTKY,
+  INDUCTOR,
+  FERRITE,
   plug(['A', 'B', 'C']),
   plug(Array.from({ length: 12 }, (_, i) => `P${String(i + 1)}`)),
   TEST_POINT,

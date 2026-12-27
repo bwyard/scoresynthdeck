@@ -1,0 +1,207 @@
+import { LINE_OHM } from './converters';
+import { C, type Item, J, move, type Place, R } from './item';
+import { SN74CBTLV3245A, SN74LVC08A, SN74LVC1G175, TLV803E } from './parts';
+import { TEST_POINT } from './small-parts';
+
+/** The plugs, what the Pi says and hears, and the four small chips that keep everything silent until it is meant. */
+
+/**
+ * On the lines that come from the Pi. Some of its contacts pull up with about 50 000 ohm when it starts, so this has to
+ * be far below that.
+ */
+const PULL_DOWN_PI = 4_700;
+const PULL_DOWN = 10_000;
+const PULL_UP = 10_000;
+/** Between a converter and a wire that leaves the board. */
+const TO_BOARD_C = 100;
+/** The driver of the Pi looks at this one. See "The driver" in the doc. */
+const STRAP = 1_000;
+/** The Pi may be without power while this board has it. */
+const READ_BACK = 1_000;
+
+const TOP = 34.8;
+const ROW = 28.2;
+const inlet = (nr: number, name: string, y: number) =>
+  R(`R10${String(nr)}`, LINE_OHM, [`PI_${name}`, `LINE_${name}`], [-51, y]);
+/** Eight switches that let go when the board has no power. Both ways, so that a converter could make the clock. */
+export const FROM_PI: readonly Item[] = [
+  inlet(1, 'BCK', -4),
+  inlet(2, 'LRCK', 0),
+  inlet(3, 'DATA_MAIN', 4),
+  inlet(4, 'DATA_HEAD', 6),
+  inlet(5, 'DATA_AMP', 10),
+  ...move(
+    [-43, 6],
+    [
+      {
+        name: 'U13',
+        part: SN74CBTLV3245A,
+        nets: {
+          ...{ NC1: null, OE_N: 'GND', VCC: 'V3D', GND: 'GND', A8: 'GND', B8: 'GND' },
+          ...{ A1: 'PI_SCL', A2: 'PI_SDA', A3: 'LINE_DATA_AMP', A4: 'LINE_DATA_HEAD' },
+          ...{ A5: 'LINE_DATA_MAIN', A6: 'LINE_LRCK', A7: 'LINE_BCK' },
+          ...{ B1: 'SCL', B2: 'SDA', B3: 'DATA_AMP', B4: 'DATA_HEAD' },
+          ...{ B5: 'DATA_MAIN', B6: 'LRCK', B7: 'BCK' },
+        },
+        at: [0, 0],
+      },
+      C('C1301', '100nF', ['V3D', 'GND'], [5.6, 2.9]),
+      R('R1301', PULL_DOWN, ['LRCK', 'GND'], [5.6, -0.6]),
+      R('R1302', PULL_DOWN, ['BCK', 'GND'], [5.6, -2.35]),
+    ],
+  ),
+  R('R1303', PULL_DOWN, ['MCLK', 'GND'], [-18.7, 15.5, 90]),
+];
+
+/**
+ * POWER_OK is low while U10 has cut off the 5 V, and until 0.2 seconds after the 3.3 V are there. That also clears ARMED.
+ * ARMED comes back when the Pi raises PI_MUTE_N again, and without it nothing can be heard.
+ */
+export const SILENCE: readonly Item[] = [
+  ...move(
+    [-43, 20],
+    [
+      {
+        name: 'U14',
+        part: SN74LVC08A,
+        nets: {
+          ...{ '1A': 'PI_MUTE_N', '1B': 'ARMED', '1Y': 'MUTE_N' },
+          ...{ '2A': 'PI_MAIN_ON', '2B': 'ARMED', '2Y': 'MAIN_ON' },
+          ...{ '3A': 'PI_AMP_ON', '3B': 'ARMED', '3Y': 'AMP_ON' },
+          ...{ '4A': 'POWER_OK', '4B': 'POWER_OK', '4Y': 'SUPPLY_ON' },
+          ...{ VCC: 'V3D', GND: 'GND' },
+        },
+        at: [0, 0],
+      },
+      C('C1401', '100nF', ['GND', 'V3D'], [1.9, 3.75]),
+      R('R1401', PULL_DOWN, ['MUTE_N', 'GND'], [-5.65, -1.2]),
+      R('R1402', PULL_DOWN, ['SUPPLY_ON', 'GND'], [-5.65, 1.2]),
+    ],
+  ),
+  {
+    name: 'U15',
+    part: SN74LVC1G175,
+    nets: {
+      ...{ CLK: 'PI_MUTE_N', D: 'V3D', Q: 'ARMED', CLR_N: 'POWER_OK', VCC: 'V3D', GND: 'GND' },
+    },
+    at: [-35.5, 17],
+  },
+  C('C1501', '100nF', ['V3D', 'GND'], [-31.6, 17]),
+  {
+    name: 'U16',
+    part: TLV803E,
+    nets: { RESET_N: 'POWER_OK', VDD: 'V3D', GND: 'GND' },
+    at: [-35.5, 22.5],
+  },
+  C('C1601', '100nF', ['V3D', 'GND'], [-31.6, 22.5]),
+  R('R1601', PULL_UP, ['POWER_OK', 'V3D'], [-31.6, 19.75]),
+  R('R111', PULL_DOWN_PI, ['PI_MUTE_N', 'GND'], [-44.2, ROW, 90]),
+  R('R112', PULL_DOWN_PI, ['PI_MAIN_ON', 'GND'], [-42.2, ROW, 90]),
+  R('R113', PULL_DOWN_PI, ['PI_AMP_ON', 'GND'], [-40.2, ROW, 90]),
+  R('R114', STRAP, ['INPUTS_THERE', 'GND'], [-38.2, ROW, 90]),
+  R('R115', READ_BACK, ['ARMED', 'PI_ARMED'], [-36.2, ROW, 90]),
+];
+
+const toBoardC = (nr: number, name: string, x: number) =>
+  R(`R20${String(nr)}`, TO_BOARD_C, [name, `C_${name}`], [x, ROW, 90]);
+export const TO_BOARDS: readonly Item[] = [
+  toBoardC(1, 'HEAD_L_P', -31),
+  toBoardC(2, 'HEAD_L_N', -29),
+  toBoardC(3, 'HEAD_R_P', -25),
+  toBoardC(4, 'HEAD_R_N', -23),
+  toBoardC(5, 'MAIN_L_P', -19),
+  toBoardC(6, 'MAIN_R_P', -17),
+];
+
+/** What is printed next to each plug. */
+export const USES = {
+  J1: 'Pi, sound',
+  J2: 'Pi, control',
+  J3: '5 V in',
+  J4: 'Microphone board',
+  J5: 'XLR left',
+  J6: 'XLR right',
+  J7: 'Amp',
+  J8: 'Headphone board',
+  J9: 'Line in',
+} as const;
+/** Each has another number of contacts, except the two XLR, which carry left and right. */
+export const PLUGS: readonly Item[] = [
+  // prettier-ignore
+  J('J1', [
+    'GND', 'PI_BCK', 'GND', 'PI_LRCK', 'GND', 'PI_DATA_MAIN',
+    'PI_DATA_HEAD', 'GND', 'PI_DATA_AMP', 'DATA_IN_1', 'DATA_IN_2', 'GND',
+  ], [-56.8, -6, 90]),
+  // prettier-ignore
+  J('J2', [
+    'GND', 'PI_SDA', 'PI_SCL', 'PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'INPUTS_THERE', 'PI_ARMED',
+  ], [-50.2, TOP]),
+  J('J3', ['V5_PLUG', 'GND'], [-56.8, -25, 90]),
+  J('J4', ['MIC_P', 'GND', 'MIC_N', 'GND', 'INSTRUMENT', 'GND'], [-6.4, TOP]),
+  J('J5', ['XLR_L_HOT', 'GND', 'XLR_L_COLD'], [55.7, 16.5, 90]),
+  J('J6', ['XLR_R_HOT', 'GND', 'XLR_R_COLD'], [55.7, 2, 90]),
+  J('J7', ['AMP_TIP', 'GND', 'AMP_RING', 'GND'], [55.7, -13.5, 90]),
+  // prettier-ignore
+  J('J8', [
+    'C_HEAD_L_P', 'C_HEAD_L_N', 'GND', 'C_HEAD_R_P', 'C_HEAD_R_N', 'GND',
+    'C_MAIN_L_P', 'C_MAIN_R_P', 'GND', 'BUILT_IN',
+  ], [-30.4, TOP]),
+  J('J9', ['LINE_L', 'GND', 'LINE_R', 'GND', 'GND'], [9.7, TOP]),
+].map((item) => ({ ...item, says: USES[item.name as keyof typeof USES] }));
+
+type Probe = readonly [net: string, says: string];
+/** In two columns, with the words on the right. */
+const inColumns = (probes: readonly Probe[], [left, top]: Place, [wide, high]: Place) =>
+  probes.map(([net, says], i): readonly [string, string, Place] => [
+    ...([net, says] as const),
+    [left + (i % 2) * wide, top - Math.floor(i / 2) * high],
+  ]);
+const SUPPLIES: readonly Probe[] = [
+  ['V5_PLUG', '5 V in'],
+  ['V5', '5 V'],
+  ['V5_SWITCHER', '5 V sw'],
+  ['GND', 'GND'],
+  ['RAW_PLUS', '+7.5 V'],
+  ['RAW_MINUS', '-7.5 V'],
+  ['VPLUS', '+6 V'],
+  ['VMINUS', '-6 V'],
+  ['V3A', '3.3 A'],
+  ['V3P', '3.3 P'],
+  ['V3D', '3.3 D'],
+  ['GND', 'GND'],
+];
+const LINES: readonly Probe[] = [
+  ['BCK', 'BCK'],
+  ['LRCK', 'LRCK'],
+  ['MCLK', 'MCLK'],
+  ['GND', 'GND'],
+  ['DATA_MAIN', 'MAIN'],
+  ['DATA_HEAD', 'HEAD'],
+  ['DATA_AMP', 'AMP'],
+  ['DATA_IN_1', 'IN 1'],
+  ['DATA_IN_2', 'IN 2'],
+  ['SDA', 'SDA'],
+  ['SCL', 'SCL'],
+  ['MUTE_N', 'MUTE'],
+  ['MAIN_ON', 'XLR ON'],
+  ['AMP_ON', 'AMP ON'],
+  ['POWER_OK', 'PWR OK'],
+  ['ARMED', 'ARMED'],
+];
+const OTHERS: readonly Probe[] = [
+  ['SPARE_1', 'SP 1'],
+  ['SPARE_2', 'SP 2'],
+  ['SUPPLY_ON', 'SUP ON'],
+];
+/** Each supply, each clock and each line with data can be reached with a probe, and the ground in three places. */
+export const TESTS: readonly Item[] = [
+  ...inColumns(SUPPLIES, [35.4, -20], [9.2, 2.9]),
+  ...inColumns(LINES, [-33.4, 12.5], [8.4, 2.75]),
+  ...inColumns(OTHERS, [-26.6, 24.6], [6.6, 3]),
+].map(([net, says, at], i) => ({
+  name: `TP${String(i + 1)}`,
+  part: TEST_POINT,
+  nets: { TEST: net },
+  at,
+  says,
+}));

@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest';
+import * as power from './power';
+
+const { MARGINS, spareAmp, spareVolt } = power;
+
+test.each(Object.entries(MARGINS))(
+  '%s has 20 %% more current and 0.2 V more than it needs',
+  (_, m) => {
+    expect(spareAmp(m)).toBeGreaterThan(0.2);
+    expect(spareVolt(m)).toBeGreaterThan(0.2);
+  },
+);
+
+test('a relay closes on the worst day, at 70 °C', () => {
+  expect(spareVolt(MARGINS.Relays ?? { asked: 1, given: 0, volt: 0, needed: 1 })).toBeGreaterThan(
+    0.5,
+  );
+});
+
+test('4.75 V at the plug is let in, and 5.25 V is not cut off', () => {
+  expect(power.CUT.startsBelow).toBeLessThan(power.atSwitch);
+  expect(power.CUT.stopsBelow[1]).toBeLessThan(power.atSwitch - 0.2);
+  expect(power.CUT.stopsAbove[0]).toBeGreaterThan(power.PLUG.most);
+});
+
+test('a surge diode passes nothing while its supply is as high as it can be', () => {
+  // SMAJ6.0A and SMAJ6.5A, Vishay 88390 page 2.
+  expect(power.CUT.stopsAbove[1]).toBeLessThan(6);
+  expect(Math.max(power.rail.plus[1], power.rail.minus[1])).toBeLessThan(6.5);
+  // The amplifiers take 36 V between their two supplies.
+  expect(power.rail.plus[1] + power.rail.minus[1]).toBeLessThan(36);
+});
+
+test('no chip is hotter inside than 125 °C, with 10 to spare', () => {
+  expect(Object.entries(power.INSIDE).filter(([, celsius]) => celsius > 115)).toEqual([]);
+});
+
+test('what is left of each capacitor under voltage is still enough', () => {
+  const { FARAD } = power;
+  expect(FARAD.raw).toBeGreaterThan(12 * 1.2);
+  expect(FARAD.rail).toBeGreaterThan(2.2 * 1.2);
+  expect(FARAD.threeVolt).toBeGreaterThan(0.47 * 1.2);
+});
+
+test('the 5 V come up slowly, so that the deck does not see a short circuit', () => {
+  expect(power.INRUSH).toBeLessThan(0.2);
+});
+
+test('nothing of the switching supply is left at the sockets that anybody could measure', () => {
+  // The loudest is 4.2 V, and nr 20 of the document wants the noise 100 dB below that.
+  const all = Math.hypot(...power.noise.map(({ volt }) => volt));
+  expect(all).toBeLessThan((4.2 / 10 ** (100 / 20)) * 1);
+  expect(power.noise.every(({ hertz }) => hertz > 1e6)).toBe(true);
+});

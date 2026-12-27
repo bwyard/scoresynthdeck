@@ -1,6 +1,7 @@
 /**
  * The numbers behind docs/audio-board.md, so that a changed value shows at once which requirement it breaks.
- * Sources: PCM5242 (TI SLASE12A), PCM1865 (TI SLAS831D), OPA1679 (TI SBOS855E), LM27762 (TI SNVSAF7C).
+ * Sources, all pages opened: PCM5242 SLASE12A; PCM1865 SLAS831D; OPA1679 SBOS855E; BAT54S of onsemi. The supplies are in
+ * `power.ts`.
  */
 
 /** What one contact of the converter gives at its loudest. PCM5242, "Single Ended Output voltage". */
@@ -27,16 +28,6 @@ export const FILTER = {
   feedback: 4_990,
   across: '330pF',
 } as const;
-/** Worst after soldering. Bourns MF-NSMF075/8X, "R1max". */
-const FUSE_OHM = 0.35;
-/** What the board takes from 5 V, an estimate. */
-export const BOARD_AMP = 0.33;
-/** The fuse still lets this through at 60 °C. */
-export const FUSE_HOLD_AMP = 0.52;
-/** What the LM27762 loses below zero with about 40 mA. Read by eye from figures 5-3 and 5-4, 25 °C. */
-const PUMP_LOSS_VOLT = 0.215;
-/** Upper and lower resistor of the LM27762. The lower ones have to be 50 000 ohm or more. */
-export const RAIL = { plus: 274_000, minus: 267_000, lower: 100_000 } as const;
 /**
  * How far below its supply the OPA1679 stops, per ampere it sinks. Read by eye from figure 6-23 at 25 °C: about 1.8 V
  * at 20 mA. That figure is for 18 V supplies, so the real board has to confirm it.
@@ -50,30 +41,23 @@ export const LINE_IN = {
   loud: { series: 10_000, shunt: 2_400 },
   normal: { series: 10_000, shunt: Infinity },
 } as const;
+const peak = (vrms: number) => vrms * Math.SQRT2;
 type Tap = Readonly<Record<'series' | 'shunt', number>>;
 
-const peak = (vrms: number) => vrms * Math.SQRT2;
 const dB = (ratio: number) => 20 * Math.log10(ratio);
 /** 0 dBu is 0.775 V. */
 export const dBu = (vrms: number) => dB(vrms / Math.sqrt(0.6));
 const parallel = (a: number, b: number) => 1 / (1 / a + 1 / b);
 
-export const rails = {
-  plus: 1.2 * (1 + RAIL.plus / RAIL.lower),
-  minus: 1.22 * (1 + RAIL.minus / RAIL.lower),
-};
 const legOhm = OUT.inner + OUT.outer;
 /** At the end of the cable. `legs` is 1 when the cable joins the other one to ground. */
 export const outputVrms = (legs: 1 | 2, loadOhm: number) =>
   (legs * DAC_LEG_VRMS * loadOhm) / (loadOhm + legs * legOhm);
 /** What a grounded contact asks of its amplifier, at the loudest. */
 export const groundedPeakAmp = peak(DAC_LEG_VRMS) / legOhm;
-/** The supply below zero, with this much at the 5 V plug. When 5 V gets low, it gets lower too. */
-export const minusRailAt = (plugVolt: number) =>
-  Math.min(rails.minus, plugVolt - BOARD_AMP * FUSE_OHM - PUMP_LOSS_VOLT);
-/** Volts left before that amplifier clips. Below zero it does. */
-export const headroom = (amp: number, plugVolt = 5) =>
-  Math.min(rails.plus, minusRailAt(plugVolt)) - amp * SINK_OHM - peak(DAC_LEG_VRMS);
+/** How far below its supply an amplifier stops while it gives this much. */
+export const lostVolt = (amp: number) => amp * SINK_OHM;
+export const DAC_LEG_PEAK = peak(DAC_LEG_VRMS);
 const lossOfPole = (hertz: number, ohm: number, picofarad: string) =>
   dB(Math.hypot(1, 2 * Math.PI * hertz * ohm * Number.parseFloat(picofarad) * 1e-12));
 /** How much quieter the output is at this pitch, in dB. */
@@ -84,6 +68,15 @@ export const filterLoss = (hertz: number) =>
 export const phantomAmp = 48 / (6_810 + legOhm);
 /** For a moment, when a charged cable is plugged in. */
 export const surgeAmp = 48 / OUT.outer;
+/** 48 V that come back into an output, part by part. Watt for as long as it lasts, ampere for the moment. */
+export const PHANTOM = {
+  outerWatt: phantomAmp ** 2 * OUT.outer,
+  innerWatt: phantomAmp ** 2 * OUT.inner,
+  /** BAT54S page 1: 0.6 A for less than 10 ms. */
+  diodeAmp: surgeAmp,
+  /** A cable of 100 m has about 10 nF, and gives this to the resistor once. */
+  cableJoule: (10e-9 * 48 ** 2) / 2,
+} as const;
 
 const tapGain = ({ series, shunt }: Tap) => {
   const lower = parallel(shunt, ADC_PIN_OHM);
@@ -99,5 +92,14 @@ export const lineInOhm =
     (sum, { series, shunt }) => sum + 1 / (series + parallel(shunt, ADC_PIN_OHM)),
     0,
   );
+/** +24 dBu into Line in, part by part. */
+const LOUDEST = Math.sqrt(0.6) * 10 ** (24 / 20);
+export const LOUD_INPUT = {
+  /** At the contact of the converter that listens. */
+  pinVrms: LOUDEST * tapGain(LINE_IN.loud),
+  /** At the contact that does not, held by the protection inside the converter at 0.3 V above 3.3 V and as far below. */
+  seriesWatt: LOUDEST ** 2 / LINE_IN.normal.series,
+  shuntWatt: (LOUDEST * tapGain(LINE_IN.loud)) ** 2 / LINE_IN.loud.shunt,
+} as const;
 /** Worst case: `normal` is fed the loudest signal that `loud` takes. */
 export const clampAmp = peak(lineMaxVrms(LINE_IN.loud)) / LINE_IN.normal.series;

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import * as limits from './limits';
+import { headroom } from './power';
 
 const { LINE_IN, dBu } = limits;
 
@@ -10,18 +11,12 @@ test('XLR gives +14 dBu or more to a mixer', () => {
 test('a cable to RCA that grounds one contact gives about 2 V and clips nothing', () => {
   expect(limits.outputVrms(1, 10_000)).toBeCloseTo(2.05, 2);
   expect(limits.groundedPeakAmp).toBeLessThan(limits.SINK_LIMIT_AMP);
-  expect(limits.headroom(limits.groundedPeakAmp)).toBeGreaterThan(0.3);
+  expect(headroom(limits.groundedPeakAmp)).toBeGreaterThan(1);
 });
 
 test('48 V from a mixer leaves room for the sound, and stays below what the clamp diodes take', () => {
-  expect(limits.headroom(limits.phantomAmp)).toBeGreaterThan(0.3);
+  expect(headroom(limits.phantomAmp)).toBeGreaterThan(1);
   expect(limits.surgeAmp).toBeLessThan(0.6);
-});
-
-test('5 V may drop to 4.75 V, and the fuse holds in a warm case', () => {
-  expect(limits.headroom(limits.groundedPeakAmp, 4.75)).toBeGreaterThan(0.3);
-  expect(limits.minusRailAt(4.85)).toBe(limits.rails.minus);
-  expect(limits.BOARD_AMP).toBeLessThan(limits.FUSE_HOLD_AMP);
 });
 
 test('the filter of the outputs leaves the sound alone', () => {
@@ -35,4 +30,16 @@ test('Line in takes +24 dBu, and a quiet source is still far above the noise', (
   expect(limits.lineAboveNoise(LINE_IN.normal, 0.316)).toBeGreaterThan(80);
   expect(limits.lineInOhm).toBeGreaterThan(7_000);
   expect(limits.clampAmp).toBeLessThan(limits.ADC_CLAMP_AMP);
+});
+
+test('each part takes 48 V from a mixer and +24 dBu into Line in, with half of its limit to spare', () => {
+  const { PHANTOM, LOUD_INPUT } = limits;
+  // RC1206: 0.25 W. RC0603: 0.1 W. BAT54S: 0.6 A for a moment and 0.2 A for ever, page 1.
+  expect(PHANTOM.outerWatt).toBeLessThan(0.25 / 2);
+  expect(PHANTOM.innerWatt).toBeLessThan(0.1 / 2);
+  expect(PHANTOM.diodeAmp).toBeLessThan(0.6 / 2);
+  expect(limits.phantomAmp).toBeLessThan(0.2 / 2);
+  expect(LOUD_INPUT.seriesWatt).toBeLessThan(0.1 / 2);
+  expect(LOUD_INPUT.shuntWatt).toBeLessThan(0.1 / 2);
+  expect(LOUD_INPUT.pinVrms).toBeLessThan(limits.ADC_PIN_VRMS);
 });
