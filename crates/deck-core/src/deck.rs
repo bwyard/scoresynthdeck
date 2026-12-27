@@ -1,5 +1,4 @@
 use crate::easy::{NOTES, Notes};
-use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
@@ -8,6 +7,7 @@ use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
+use crate::table::{Lanes, Table};
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
 use prime_osc::{lfo_sine, osc_step};
@@ -17,7 +17,8 @@ const VOLUME: f32 = 0.5;
 const CLICK_VOLUME: f32 = 0.35;
 const CLICK_SECONDS: f32 = 0.012;
 /// Frames worked out at a time, 5 ms at 48 kHz. What is played by hand starts at the next piece.
-const PIECE: usize = BLOCK * 20;
+const PIECE: usize = BLOCK * BLOCKS;
+const BLOCKS: usize = 20;
 /// More than a piece can bring, so that the list never has to grow while sound is worked out.
 const MOST_HEARD: usize = 256;
 /// More than anybody asks for at once.
@@ -143,9 +144,9 @@ impl Click {
 pub struct SongHalf {
     player: Player,
     click: Click,
-    sound: [Frame; PIECE],
+    sound: [Lanes; BLOCKS],
     /// The part of it that is the click, which gets no effects.
-    clicks: [f32; PIECE],
+    clicks: [[f32; BLOCK]; BLOCKS],
     frames: usize,
     heard: Vec<Heard>,
 }
@@ -160,11 +161,10 @@ impl SongHalf {
             frames,
             heard,
         } = self;
-        let blocks = sound.chunks_mut(BLOCK).zip(clicks.chunks_mut(BLOCK));
+        let blocks = sound.iter_mut().zip(clicks);
         for (block, clicks) in blocks.take(*frames / BLOCK) {
-            let mut mix = [SILENCE; BLOCK];
             let counting_in = player.position().is_some_and(|now| now < 0);
-            let beat = player.render(&mut mix, &mut |what| {
+            let (lanes, beat) = player.render(&mut |what| {
                 if heard.len() < MOST_HEARD {
                     heard.push(what);
                 }
@@ -174,9 +174,10 @@ impl SongHalf {
             {
                 click.start(beat);
             }
-            for ((out, clicked), x) in block.iter_mut().zip(clicks).zip(mix) {
+            *block = lanes;
+            for (out, clicked) in block.main.iter_mut().zip(clicks) {
                 *clicked = click.next();
-                *out = x.map(|x| x + *clicked);
+                *out = out.map(|x| x + *clicked);
             }
         }
     }
@@ -359,12 +360,14 @@ pub struct Deck<H> {
     /// Away only while the helper has it.
     song: Option<Box<SongHalf>>,
     helper: H,
-    rack: Rack,
+    table: Table,
     hush: Hush,
     told_waiting: Option<usize>,
     /// How loud all of it is. At 1 it changes nothing.
     volume: f32,
     volume_gain: Gain,
+    /// What the hands play.
+    played: [Lanes; BLOCKS],
     piece: [Frame; PIECE],
     frames: usize,
     used: usize,
@@ -410,6 +413,7 @@ impl<H: Helper> Deck<H> {
         let mut live = Synth::new(sample_rate, song.first());
         live.set_mix(mix);
         live.follow(&song);
+        live.set_mixer(song.mixer);
         Self {
             live,
             toggled: Toggled::default(),
@@ -432,17 +436,18 @@ impl<H: Helper> Deck<H> {
                     loudness: 0.0,
                     sample_rate: sample_rate as f32,
                 },
-                sound: [SILENCE; PIECE],
-                clicks: [0.0; PIECE],
+                sound: [Lanes::default(); BLOCKS],
+                clicks: [[0.0; BLOCK]; BLOCKS],
                 frames: 0,
                 heard: Vec::with_capacity(MOST_HEARD),
             })),
             helper,
-            rack: Rack::new(sample_rate),
+            table: Table::new(sample_rate),
             hush: Hush::new(sample_rate),
             told_waiting: None,
             volume: 1.0,
             volume_gain: Gain::default(),
+            played: [Lanes::default(); BLOCKS],
             piece: [SILENCE; PIECE],
             frames: 0,
             used: 0,
@@ -645,6 +650,7 @@ impl<H: Helper> Deck<H> {
                 self.mix = song.mix;
                 self.live.set_mix(song.mix);
                 self.live.follow(&song);
+                self.live.set_mixer(song.mixer);
                 if let Some(place) = player.set_song(song) {
                     heard(Heard::Place { place });
                 }
@@ -659,6 +665,7 @@ impl<H: Helper> Deck<H> {
                 self.live.set_mix(song.mix);
                 self.live.set_parts(song.first());
                 self.live.follow(&song);
+                self.live.set_mixer(song.mixer);
                 player.set_parts(&song);
                 player.set_song(song);
             }
@@ -692,7 +699,7 @@ impl<H: Helper> Deck<H> {
     fn cut(&mut self) {
         self.live.cut();
         self.theremin.cut();
-        self.rack.silence();
+        self.table.silence();
         if let Some(song) = &mut self.song {
             song.player.cut();
         }
@@ -713,7 +720,7 @@ impl<H: Helper> Deck<H> {
             self.helper.start(song);
         }
         let levels = self.mix.levels;
-        let blocks = self.piece.chunks_mut(BLOCK).take(self.frames / BLOCK);
+        let blocks = self.played.iter_mut().take(self.frames / BLOCK);
         for (passed, block) in blocks.enumerate() {
             // What walks by itself keeps to the steps, also when they swing.
             let (written, passing) =
@@ -729,27 +736,24 @@ impl<H: Helper> Deck<H> {
                 live.apply(event);
                 heard(Heard::Live { at, event });
             });
-            let mut mix = [SILENCE; BLOCK];
-            self.live.render_at(clock, levels, &mut mix);
+            let mut lanes = Lanes::default();
+            self.live.render_at(clock, levels, &mut lanes);
             clock = clock.map(Clock::next);
             let wanted = levels.gains(self.mix.theremin.into());
             let gains = self.theremin_gain.next(wanted, self.block_seconds);
             let hand = std::iter::repeat_with(|| self.theremin.next());
-            add(&mut mix, hand, gains);
-            block.copy_from_slice(&mix);
+            add(&mut lanes.main, hand, gains);
+            *block = lanes;
         }
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
-            let wanted = song.player.effects();
-            let played = song.sound.chunks(BLOCK).zip(song.clicks.chunks(BLOCK));
-            let blocks = self.piece.chunks_mut(BLOCK).zip(played);
-            for (block, (sound, clicks)) in blocks.take(self.frames / BLOCK) {
+            let asked = song.player.asked();
+            let sounds = self.played.iter().zip(&song.sound).zip(&song.clicks);
+            let blocks = self.piece.chunks_mut(BLOCK).zip(sounds);
+            for (block, ((played, sound), clicks)) in blocks.take(self.frames / BLOCK) {
+                let both = self.table.next(&played.and(sound), clicks, &asked);
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
-                for (((out, song), click), gain) in
-                    block.iter_mut().zip(sound).zip(clicks).zip(gains)
-                {
-                    let both = [out[0] + song[0], out[1] + song[1]];
-                    let [left, right] = self.rack.after(both, *click, &wanted);
+                for ((out, [left, right]), gain) in block.iter_mut().zip(both).zip(gains) {
                     let open = self.hush.next();
                     *out = [
                         finish(left * gain[0]) * open,

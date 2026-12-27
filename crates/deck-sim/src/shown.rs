@@ -2,9 +2,9 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
-    Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound, When, named_in,
-    sound_at,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Mixer, Note, Output,
+    PARTS, Part, Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound,
+    Strip, When, named_in, sound_at,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -182,6 +182,9 @@ pub struct ShownSong {
     effects: Effects,
     easy: Easy,
     mix: Mix,
+    mixer: Mixer,
+    /// The pad that is the kick, or would be the first guess.
+    kick: u8,
     can_undo: bool,
     samples: Vec<ShownSample>,
 }
@@ -218,7 +221,7 @@ struct ShownLayer {
     muted: bool,
     /// From 0 to 2. At 1 it is as loud as it was made.
     volume: f32,
-
+    strip: Strip,
     /// The names of the sounds in it.
     sounds: BTreeSet<String>,
     notes: Vec<ShownNote>,
@@ -308,6 +311,7 @@ impl ShownLayer {
         Self {
             muted: layer.muted,
             volume: layer.volume,
+            strip: layer.strip,
             sounds: layer.sounds(samples),
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))
@@ -346,6 +350,8 @@ impl From<&Recorder> for ShownSong {
             effects: song.effects,
             easy: song.easy,
             mix: song.mix,
+            mixer: song.mixer,
+            kick: song.kick_among(recorder.parts()),
             can_undo: recorder.can_undo(),
             samples: song.samples.iter().map(ShownSample::from).collect(),
         }

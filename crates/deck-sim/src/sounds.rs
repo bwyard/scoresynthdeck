@@ -12,13 +12,15 @@ use crate::loops::in_plain_words;
 use crate::recorder::Recorder;
 use crate::samples::{self, LONGEST_NAME, clean};
 use crate::shown::Dressed;
-use deck_core::{KEYS, Part, Sample, Song, first_parts, sample_of, sound_at};
+use deck_core::{KEYS, Part, Sample, Song, Strip, first_parts, sample_of, sound_at};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
+/// A sound that the mixer does nothing to, which the versions before the mixer can use too.
+const FIRST_STRIP: u32 = 1;
 /// The window knows no whole numbers above this.
 const MOST_ID: u64 = (1 << 53) - 1;
 
@@ -195,7 +197,11 @@ impl App {
         let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
         place.make()?;
         let page = Page {
-            format: FORMAT,
+            format: if kept.strip == Strip::default() {
+                FIRST_STRIP
+            } else {
+                FORMAT
+            },
             title: title_for(place, name, None)?,
             is_from_pad: part != KEYS,
             part: Part { stops: 0, ..kept },
@@ -475,6 +481,26 @@ mod tests {
         assert_eq!(titles(place).len(), 5);
     }
 
+    #[test]
+    fn a_sound_keeps_its_strip_and_only_then_needs_this_version() {
+        let folder = tempfile::tempdir().unwrap();
+        let place: Place = folder.path().into();
+        for (echo, format) in [(0.0, 1), (0.4, 2)] {
+            let strip = Strip {
+                echo,
+                ..Strip::default()
+            };
+            let to = Part { strip, ..turned(3) };
+            let app = playing(3, to);
+            let kept = app.keep_sound_in(place, 3, "It").unwrap();
+            let text = fs::read_to_string(file(folder.path(), kept.id)).unwrap();
+            assert!(text.contains(&format!("\"format\": {format}")), "{text}");
+            assert_eq!(text.contains("strip"), format == 2);
+            let part = app.look(Recorder::to_save).parts[3];
+            assert_eq!(kept.part, Some(part));
+        }
+    }
+
     fn file(folder: &Path, id: u64) -> std::path::PathBuf {
         folder.join(format!("sound-{id}.json"))
     }
@@ -494,7 +520,7 @@ mod tests {
         let wrong = [
             ("{ half".to_owned(), "", DAMAGED),
             (
-                changed("\"format\": 1", "\"format\": 2"),
+                changed("\"format\": 1", "\"format\": 3"),
                 "Good",
                 files::TOO_NEW,
             ),

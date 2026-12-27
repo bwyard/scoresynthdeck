@@ -4,10 +4,10 @@
 use crate::easy::NOTES;
 use crate::ending::{Closing, Ending};
 use crate::line::{Line, Point};
-use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
+use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
-use crate::synth::PARTS;
+use crate::synth::{BLOCK, PARTS};
 use crate::take::{Cut, Take, Window};
 use crate::when::When;
 use serde::{Deserialize, Serialize};
@@ -201,8 +201,8 @@ impl<'a> Round<'a> {
     /// Where the beat goes, and how loud it is.
     pub fn beat_route(self, output: Output) -> Route {
         Route {
-            output,
             volume: self.beat.volume,
+            ..output.into()
         }
     }
 
@@ -254,15 +254,14 @@ impl<'a> Round<'a> {
         steps.chain(played)
     }
 
-    /// Adds what the microphone recorded, from this moment on. `gain` says how loud on both sides.
-    pub fn add_takes(
+    /// What the microphone recorded, from this moment on. `each` gets it layer by layer.
+    pub fn each_take(
         self,
         (now, ticks_per_frame): (f64, f64),
-        gain: impl Fn(Route, usize) -> Frame,
-        mix: &mut [Frame],
+        mut each: impl FnMut(usize, Route, [f32; BLOCK]),
     ) {
         let length = self.length() as f64;
-        for (_, layer) in self.heard() {
+        for (at, layer) in self.heard() {
             let Some(take) = &layer.take else {
                 continue;
             };
@@ -274,16 +273,16 @@ impl<'a> Round<'a> {
                 ticks_per_frame,
             });
             let window = Window::of(self.when(layer.when), self.whole(), ticks_per_frame);
-            for (frame, out) in mix.iter_mut().enumerate() {
+            let sound = std::array::from_fn(|frame| {
                 let passed = now + frame as f64 * ticks_per_frame;
-                if passed >= 0.0 {
-                    let tick = passed % length;
-                    let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
-                    let x = take.at(tick % round) * open;
-                    let [left, right] = gain(layer.route(), frame);
-                    *out = [out[0] + x * left, out[1] + x * right];
+                if passed < 0.0 {
+                    return 0.0;
                 }
-            }
+                let tick = passed % length;
+                let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
+                take.at(tick % round) * open
+            });
+            each(at, layer.route(), sound);
         }
     }
 
@@ -296,6 +295,7 @@ impl<'a> Round<'a> {
             && steps.all(|note| *note < NOTES)
             && layers.all(|layer| {
                 is_volume(layer.volume)
+                    && layer.strip.is_sound()
                     && layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars))
                     && layer.notes.iter().all(Note::is_sound)
                     && layer.take.iter().all(Take::is_sound)

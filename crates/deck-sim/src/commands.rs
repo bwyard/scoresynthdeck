@@ -12,7 +12,7 @@ use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
-use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use deck_core::{Change, Event, NoteChange, Order, Point, Solo, Span, Track};
 use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
@@ -38,6 +38,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         keys_play,
         knobs_turn,
         edit,
+        solo,
         hear,
         copy,
         paste,
@@ -220,6 +221,12 @@ pub fn knobs_turn(app: State<App>, part: u8) {
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> Answer<ShownSong> {
     app.edit(change)
+}
+
+/// Lets only this be heard of the song, or everything again.
+#[tauri::command]
+pub fn solo(app: State<App>, solo: Option<Solo>) {
+    app.solo(solo);
 }
 
 /// Lets a note of the song be heard once. It is the one that this change is about.

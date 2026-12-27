@@ -1,5 +1,6 @@
 //! A loop that is kept apart from its song, to go on with it in another one.
 
+use crate::mixer::has;
 use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
 use crate::song::{BAR, Layer, Note, STEP, Song};
 use crate::when::When;
@@ -41,7 +42,8 @@ impl Song {
     /// The beat as notes that have their sounds with them, because another song has other pads.
     fn beat_as_layer(&self) -> Layer {
         let rows = (0_u8..).zip(self.parts.iter().zip(&self.steps));
-        let notes = rows.flat_map(|(part, (voice, steps))| {
+        let heard = rows.filter(|(part, _)| !has(self.mixer.off, *part));
+        let notes = heard.flat_map(|(part, (voice, steps))| {
             (0..).zip(steps).filter_map(move |(step, note)| {
                 Some(Note {
                     at: step * STEP,
@@ -83,6 +85,7 @@ impl Song {
             effects: self.effects,
             easy: self.easy,
             mix: self.mix,
+            mixer: self.mixer,
             ..Self::default()
         };
         empty.with_kept(kept)

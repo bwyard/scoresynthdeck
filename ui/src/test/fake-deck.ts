@@ -7,6 +7,7 @@ import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { layerName } from '../layers';
+import { isPartOff, NO_STRIP } from '../strip';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
@@ -291,6 +292,7 @@ export const NEW_LAYER: Layer = {
   notes: [],
   lines: [],
   output: NO_MIX.keys,
+  strip: NO_STRIP,
   bars: null,
   different: false,
 };
@@ -300,7 +302,17 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
     ? {
         ...song,
         layers: song.layers.map((layer, at) =>
-          at === source.layer ? { ...layer, output } : layer,
+          at === source.layer
+            ? {
+                ...layer,
+                output,
+                // One of the two says where it is.
+                strip:
+                  layer.output.speakers === output.speakers
+                    ? layer.strip
+                    : { ...layer.strip, place: NO_STRIP.place },
+              }
+            : layer,
         ),
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
@@ -336,10 +348,39 @@ const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => 
       };
 };
 
-type Setting = Extract<Change, { kind: 'mix' | 'effect' | 'easy' | 'tempo' }>;
+type StripChange = Extract<Change, { kind: 'strip' | 'stripEverywhere' | 'off' }>;
+const isStripChange = (change: Change): change is StripChange =>
+  ['strip', 'stripEverywhere', 'off'].includes(change.kind);
+/** The mixer, for one layer or one pad. */
+const stripped = (song: Song, change: StripChange): Song => {
+  switch (change.kind) {
+    case 'stripEverywhere':
+      return song;
+    case 'off': {
+      const bit = 2 ** change.part;
+      const rest = song.mixer.off - (isPartOff(song.mixer, change.part) ? bit : 0);
+      return { ...song, mixer: { ...song.mixer, off: rest + (change.off ? bit : 0) } };
+    }
+    case 'strip': {
+      const layers = song.layers.map((layer, at) => {
+        if (at !== change.layer) return layer;
+        const strip = { ...layer.strip, [change.dial]: within(change.value, 0, 1) };
+        const isPlaced = change.dial === 'place';
+        const output = isPlaced ? { ...layer.output, speakers: 'both' as const } : layer.output;
+        return { ...layer, strip, output };
+      });
+      return { ...song, layers };
+    }
+  }
+};
+
+type Setting = Extract<
+  Change,
+  { kind: 'mix' | 'effect' | 'easy' | 'tempo' | 'mixer' | 'makeRoom' | 'kick' }
+>;
 /** These are not in undo. */
 const isSetting = (change: Change): change is Setting =>
-  ['mix', 'effect', 'easy', 'tempo'].includes(change.kind);
+  ['mix', 'effect', 'easy', 'tempo', 'mixer', 'makeRoom', 'kick'].includes(change.kind);
 const withSetting = (song: Song, change: Setting): Song => {
   switch (change.kind) {
     case 'mix': {
@@ -348,6 +389,12 @@ const withSetting = (song: Song, change: Setting): Song => {
     }
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: within(change.value, 0, 1) } };
+    case 'mixer':
+      return { ...song, mixer: { ...song.mixer, [change.dial]: within(change.value, 0, 1) } };
+    case 'makeRoom':
+      return { ...song, mixer: { ...song.mixer, isMakingRoom: change.on, kick: song.kick } };
+    case 'kick':
+      return { ...song, kick: change.part, mixer: { ...song.mixer, kick: change.part } };
     case 'easy':
       return { ...song, easy: change.easy };
     case 'tempo':
@@ -355,12 +402,14 @@ const withSetting = (song: Song, change: Setting): Song => {
   }
 };
 /** An older song with the settings of now. */
-const withSettingsOf = (song: Song, { tempo, effects, easy, mix }: Song): Song => ({
+const withSettingsOf = (song: Song, { tempo, effects, easy, mix, mixer, kick }: Song): Song => ({
   ...song,
   tempo,
   effects,
   easy,
   mix: { ...song.mix, levels: mix.levels },
+  mixer: { ...mixer, off: song.mixer.off },
+  kick,
 });
 /** What stays as it is leaves nothing to undo. */
 const isSame = (song: Song, next: Song) => JSON.stringify(song) === JSON.stringify(next);
@@ -371,7 +420,7 @@ const isForUndo = (song: Song, next: Song, change: Change) =>
 
 const written = (
   song: Song,
-  change: Exclude<Change, Setting | LayerChange | LevelChange | { kind: 'swing' }>,
+  change: Exclude<Change, Setting | LayerChange | LevelChange | StripChange | { kind: 'swing' }>,
 ): Song => {
   switch (change.kind) {
     case 'step':
@@ -401,6 +450,7 @@ const written = (
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
+  if (isStripChange(change)) return stripped(song, change);
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
 };
 
@@ -625,6 +675,7 @@ export const createFakeDeck = (
         return song;
       }),
     ),
+    solo: vi.fn<Deck['solo']>(),
     hear: vi.fn<Deck['hear']>(),
     copy: vi.fn((span: Span) => {
       const copied = notesOf(song, span.track).filter((note) => isIn(span, note));

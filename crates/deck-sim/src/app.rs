@@ -17,7 +17,7 @@ use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
-use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
+use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Solo, Song, Take};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
@@ -743,6 +743,15 @@ impl App {
         locked(&self.listening).is_some()
     }
 
+    /// Lets only this be heard of the song, or everything again. It changes nothing that is saved.
+    pub fn solo(&self, solo: Option<Solo>) {
+        self.end_trying();
+        let mut keeper = locked(&self.keeper);
+        if let Some(song) = keeper.solo(solo) {
+            self.wires.order(Order::Song(song));
+        }
+    }
+
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
@@ -842,6 +851,7 @@ impl App {
         let mut listening = locked(&self.listening);
         *listening = None;
         locked(&self.trouble).recording = None;
+        self.solo(None);
         self.step(Order::Open, |recorder| recorder.opened(song));
         let mut keeper = locked(&self.keeper);
         if keeper.is_live() {

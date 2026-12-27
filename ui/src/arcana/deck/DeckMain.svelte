@@ -13,7 +13,12 @@
 <div>
   <Screen {session} />
   <footer>
-    <p role="status">{session.message}</p>
+    <div class="news">
+      <p role="status">{session.message}</p>
+      {#if isEffects}
+        <Button onclick={() => session.show('mixer')}>Mixer</Button>
+      {/if}
+    </div>
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
       >{isMoving ? 'Move' : 'Shape'}</Button
@@ -32,11 +37,17 @@
 </div>
 
 <style>
-  div {
+  div:not(.news) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 0.4rem;
     min-height: 0;
+  }
+  .news {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
   }
   footer {
     display: grid;

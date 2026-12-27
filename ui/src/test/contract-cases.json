@@ -52,6 +52,38 @@
       ]
     },
     {
+      "name": "the mixer turns a layer, a pad and the whole song, and undo leaves the whole song",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "reverb", "value": 0.8 } }],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "echo", "value": 7 } }],
+        ["edit", { "change": { "kind": "strip", "layer": 4, "dial": "echo", "value": 0.5 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "output",
+              "source": { "kind": "layer", "layer": 0 },
+              "output": { "group": "two", "speakers": "left" }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "place", "value": 0.9 } }],
+        ["edit", { "change": { "kind": "off", "part": 3, "off": true } }],
+        ["edit", { "change": { "kind": "off", "part": 3, "off": true } }],
+        ["edit", { "change": { "kind": "mixer", "dial": "room", "value": -1 } }],
+        ["edit", { "change": { "kind": "makeRoom", "on": true } }],
+        ["edit", { "change": { "kind": "kick", "part": 5 } }],
+        ["play", { "event": { "kind": "strip", "part": 1, "dial": "reverb", "value": 0.5 } }],
+        ["solo", { "solo": { "kind": "part", "part": 1 } }],
+        ["solo", { "solo": null }],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "speed, effects and sliders stay in range and are not in undo",
       "does": [
         ["edit", { "change": { "kind": "tempo", "tempo": 120 } }],
@@ -532,6 +564,8 @@
   ],
   "understood": [
     ["gear", {}],
+    ["solo", { "solo": { "kind": "layer", "layer": 0 } }],
+    ["solo", { "solo": null }],
     ["use_speaker", { "id": "no such speaker" }],
     ["use_microphone", { "id": null }],
     ["try_microphone", { "on": false }],

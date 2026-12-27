@@ -32,6 +32,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),
         bars: followed(&before.bars, now.bars, here.bars),
+        strip: followed(&before.strip, now.strip, here.strip),
         ..Layer::default()
     };
     layer.set_level(level);

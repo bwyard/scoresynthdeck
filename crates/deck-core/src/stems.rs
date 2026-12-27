@@ -3,6 +3,7 @@
 
 use crate::alike::{Kind, kinds};
 use crate::mix::Level;
+use crate::mixer::Mixer;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Layer, Song};
@@ -108,11 +109,20 @@ impl Song {
     }
 
     /// Every layer by itself, in the order they are first heard, and then the beat. What is empty has none.
+    ///
+    /// Making room for the kick is in none of them. It hears everything, so it can't be taken apart.
     pub fn stems(&self) -> Vec<Stem> {
         let sections = self.sections_as_played();
         let samples = &self.samples;
         // The noise before a part is in no layer, so it has a file of its own.
-        let bare = self.clone().without_rises();
+        let apart = Self {
+            mixer: Mixer {
+                is_making_room: false,
+                ..self.mixer
+            },
+            ..self.clone()
+        };
+        let bare = apart.clone().without_rises();
         let mut seen = BTreeSet::new();
         let layers = sections
             .iter()
@@ -152,7 +162,7 @@ impl Song {
         let rise = self.has_rise().then(|| Stem {
             name: RISE.into(),
             is_off: false,
-            song: self.clone().with_all_sections(without_sound),
+            song: apart.with_all_sections(without_sound),
         });
         of_layers.chain(beat).chain(rise).collect()
     }
