@@ -8,7 +8,6 @@ use crate::recorder::Recorder;
 use crate::shown::ShownSong;
 use deck_core::{Order, Song};
 use serde::Serialize;
-use std::path::Path;
 use ts_rs::TS;
 
 #[derive(Debug, PartialEq, Serialize, TS)]
@@ -81,6 +80,7 @@ mod tests {
     use crate::app::tests::quiet;
     use deck_core::{Arrange, BAR, Change, Event, Take};
     use std::fs;
+    use std::path::Path;
 
     fn step(note: Option<u8>) -> Change {
         Change::Step {

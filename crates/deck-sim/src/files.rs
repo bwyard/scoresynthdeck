@@ -825,7 +825,7 @@ mod tests {
         let problem = save(place.path(), "song-2", &song).err();
         let problem = problem.map(|e| e.to_string());
         assert_eq!(problem.as_deref(), Some("the song is larger than 32 MB"));
-        assert_eq!(names(place.path()), ["song-1"]);
+        assert_eq!(names(place.path(), Saved::Song), ["song-1"]);
         Ok(())
     }
 
@@ -1210,7 +1210,7 @@ mod tests {
         // The same for one of them that is kept and put in another song.
         let (title, kept) = song.kept(Some(2)).ok_or("nothing is kept")?;
         let name = save_loop(place.path(), title, &kept)?;
-        let text = std::fs::read_to_string(notes_file(place.path(), &name))?;
+        let text = std::fs::read_to_string(place.path().join(notes_file(&name)))?;
         assert!(text.contains("\"format\":4"));
         let with = |kept| sound(&beat().with_kept(kept).unwrap_or_default());
         assert_eq!(with(open_loop(place.path(), &name)?), with(kept));

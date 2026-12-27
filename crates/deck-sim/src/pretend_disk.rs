@@ -223,13 +223,6 @@ impl Disk for Pretend {
         Ok(())
     }
 
-    fn bytes(&self, file: &Path) -> Result<u64> {
-        let mut inside = locked(&self.0);
-        inside.step()?;
-        let at = *inside.names.get(file).ok_or_else(missing)?;
-        Ok(inside.files[at].len() as u64)
-    }
-
     fn has(&self, file: &Path) -> Result<bool> {
         let mut inside = locked(&self.0);
         inside.step()?;

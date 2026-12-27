@@ -1071,7 +1071,7 @@ mod tests {
             step(1, 0, Some(33)),
             step(1, 1, None),
             Change::Mute {
-                layer: 5,
+                layer: Some(5),
                 muted: true,
             },
             Change::Bars { bars: 2 },
