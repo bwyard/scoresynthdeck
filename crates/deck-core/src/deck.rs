@@ -203,15 +203,73 @@ impl Keys {
     }
 }
 
+/// Everything that the piano keys do.
+#[derive(Debug)]
+struct Piano {
+    keys: Keys,
+    hands: Hands,
+    is_holding: bool,
+    /// The keys that were let go while it holds.
+    let_go: Notes,
+}
+
+impl Piano {
+    fn press(&mut self, note: u8, velocity: f32, tell: &mut impl FnMut(Event)) {
+        if self.let_go.has(note) {
+            self.let_go = self.let_go.without(Notes::of(note));
+            self.end(note, tell);
+        }
+        if let Some(part) = self.keys.lift(note) {
+            tell(Event::NoteOff { part, note });
+        }
+        match self.keys.press(note) {
+            Some(part) => tell(Event::NoteOn {
+                part,
+                note,
+                velocity,
+            }),
+            None => self.hands.press(note, velocity, tell),
+        }
+    }
+
+    fn lift(&mut self, note: u8, tell: &mut impl FnMut(Event)) {
+        if self.is_holding {
+            self.let_go = self.let_go.with(Notes::of(note));
+        } else {
+            self.end(note, tell);
+        }
+    }
+
+    /// Ends what a key plays, whatever that is.
+    fn end(&mut self, note: u8, tell: &mut impl FnMut(Event)) {
+        match self.keys.lift(note) {
+            Some(part) => tell(Event::NoteOff { part, note }),
+            None => self.hands.lift(note, tell),
+        }
+    }
+
+    fn hold(&mut self, on: bool, tell: &mut impl FnMut(Event)) {
+        self.is_holding = on;
+        if !on {
+            let let_go = std::mem::replace(&mut self.let_go, Notes::NONE);
+            for note in let_go.each() {
+                self.end(note, tell);
+            }
+        }
+    }
+
+    fn let_all_go(&mut self, tell: &mut impl FnMut(Event)) {
+        self.let_go = Notes::NONE;
+        self.hands.let_all_go(tell);
+        self.keys.let_all_go();
+    }
+}
+
 /// The whole instrument. The song has voices of its own, so somebody can play along to it.
 #[derive(Debug)]
 pub struct Deck<H> {
     live: Synth,
-    hands: Hands,
-    keys: Keys,
-    is_holding: bool,
-    /// The keys that were let go while it holds.
-    let_go: Notes,
+    piano: Piano,
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
@@ -234,14 +292,6 @@ pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
 }
 
-/// Lets go of a key, whatever it was playing.
-fn lift(note: u8, keys: &mut Keys, hands: &mut Hands, tell: &mut impl FnMut(Event)) {
-    match keys.lift(note) {
-        Some(part) => tell(Event::NoteOff { part, note }),
-        None => hands.lift(note, tell),
-    }
-}
-
 /// A volume from outside, or nothing when it is no number.
 fn level(volume: f32) -> Option<f32> {
     volume.is_finite().then(|| volume.clamp(0.0, 1.0))
@@ -254,10 +304,12 @@ impl<H: Helper> Deck<H> {
         live.set_mix(mix);
         Self {
             live,
-            hands: Hands::new(song.easy),
-            keys: Keys::default(),
-            is_holding: false,
-            let_go: Notes::NONE,
+            piano: Piano {
+                keys: Keys::default(),
+                hands: Hands::new(song.easy),
+                is_holding: false,
+                let_go: Notes::NONE,
+            },
             block_seconds: BLOCK as f32 / sample_rate as f32,
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
@@ -357,27 +409,13 @@ impl<H: Helper> Deck<H> {
                     });
                 }
             }
-            Order::KeysPlay(part) => self.keys.play(part),
+            Order::KeysPlay(part) => self.piano.keys.play(part),
             Order::Play(Event::NoteOn {
                 part: KEYS,
                 note,
                 velocity,
             }) if velocity > 0.0 => {
-                if self.let_go.has(note) {
-                    self.let_go = self.let_go.without(Notes::of(note));
-                    lift(note, &mut self.keys, &mut self.hands, &mut tell);
-                }
-                if let Some(part) = self.keys.lift(note) {
-                    tell(Event::NoteOff { part, note });
-                }
-                match self.keys.press(note) {
-                    Some(part) => tell(Event::NoteOn {
-                        part,
-                        note,
-                        velocity,
-                    }),
-                    None => self.hands.press(note, velocity, &mut tell),
-                }
+                self.piano.press(note, velocity, &mut tell);
                 heard(Heard::Key { note });
             }
             Order::Play(
@@ -385,31 +423,15 @@ impl<H: Helper> Deck<H> {
                     part: KEYS, note, ..
                 }
                 | Event::NoteOff { part: KEYS, note },
-            ) => {
-                if self.is_holding {
-                    self.let_go = self.let_go.with(Notes::of(note));
-                } else {
-                    lift(note, &mut self.keys, &mut self.hands, &mut tell);
-                }
-            }
-            Order::Hold(on) => {
-                self.is_holding = on;
-                if !on {
-                    let let_go = std::mem::replace(&mut self.let_go, Notes::NONE);
-                    for note in let_go.each() {
-                        lift(note, &mut self.keys, &mut self.hands, &mut tell);
-                    }
-                }
-            }
+            ) => self.piano.lift(note, &mut tell),
+            Order::Hold(on) => self.piano.hold(on, &mut tell),
             Order::Play(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
                         self.theremin.follow(pitch, volume);
                     }
                     Event::AllOff => {
-                        self.let_go = Notes::NONE;
-                        self.hands.let_all_go(&mut tell);
-                        self.keys.let_all_go();
+                        self.piano.let_all_go(&mut tell);
                         self.theremin.let_go();
                     }
                     _ => {}
@@ -420,7 +442,7 @@ impl<H: Helper> Deck<H> {
                 }
             }
             Order::Song(song) => {
-                self.hands.set(song.easy, &mut tell);
+                self.piano.hands.set(song.easy, &mut tell);
                 self.mix = song.mix;
                 self.live.set_mix(song.mix);
                 if let Some(place) = player.set_song(song) {
@@ -428,10 +450,8 @@ impl<H: Helper> Deck<H> {
                 }
             }
             Order::Open(song) => {
-                self.let_go = Notes::NONE;
-                self.hands.let_all_go(&mut tell);
-                self.keys.let_all_go();
-                self.hands.set(song.easy, &mut tell);
+                self.piano.let_all_go(&mut tell);
+                self.piano.hands.set(song.easy, &mut tell);
                 player.stop();
                 self.live.apply(Event::AllOff);
                 self.theremin.let_go();
@@ -470,7 +490,7 @@ impl<H: Helper> Deck<H> {
                 seconds: self.block_seconds,
             };
             let live = &mut self.live;
-            self.hands.pass(moment, &mut |event| {
+            self.piano.hands.pass(moment, &mut |event| {
                 live.apply(event);
                 heard(Heard::Live {
                     at: moment.now.map(|now| now as i64),
