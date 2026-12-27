@@ -15,7 +15,7 @@
   /** The screen is the one that is planned for the real deck. */
   const { drawn } = PLANNED_DECK;
   /** How high a window has to be to show the whole deck. It never gets larger than that. */
-  const WHOLE = 750;
+  const WHOLE = 765;
   /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
   const NARROWEST = 960;
   let height = $state(WHOLE);
@@ -36,7 +36,7 @@
         style:--zoom={width / drawn.width}
         bind:clientWidth={width}
       >
-        <DeckScreen {session} height={drawn.height} beat={BeatOfAll} />
+        <DeckScreen {session} {...drawn} beat={BeatOfAll} />
       </div>
       <Controls {session} />
     </div>

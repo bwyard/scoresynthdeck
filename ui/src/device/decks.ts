@@ -23,6 +23,8 @@ type Panel = {
   readonly pixels: readonly [width: number, height: number];
   /** What lights up, counted from the corner of the part. */
   readonly lit: Area;
+  /** How wide everything on it is drawn. */
+  readonly drawn: number;
 };
 
 /** What lights up, when only its size is known. Then it is taken to be in the middle. */
@@ -41,6 +43,7 @@ const SMALL: Panel = {
   depth: SCREEN.depth,
   pixels: [1280, 720],
   lit: { ...PICTURE_BOX, x: PICTURE_BOX.x - SCREEN.x, y: PICTURE_BOX.y - SCREEN.y },
+  drawn: DRAWN_WIDTH.small,
 };
 /** The one that is planned. Its plan is in plan.ts. */
 const LARGE: Panel = {
@@ -51,6 +54,7 @@ const LARGE: Panel = {
   depth: 8,
   pixels: [1280, 800],
   lit: inTheMiddle([194, 119], [172.82, 108.24]),
+  drawn: DRAWN_WIDTH.planned,
 };
 /** Where the sizes come from, and which of them are not certain, is in docs/hardware.md. */
 export const PANELS: readonly Panel[] = [
@@ -63,6 +67,7 @@ export const PANELS: readonly Panel[] = [
     depth: 15,
     pixels: [1280, 720],
     lit: inTheMiddle([189.32, 120.24], [154.56, 86.94]),
+    drawn: DRAWN_WIDTH.small,
   },
   LARGE,
 ];
@@ -119,7 +124,7 @@ const deckWith = (panel: Panel) => {
     /** What lights up, on the front. */
     picture,
     /** How large everything on the screen is drawn. It has the shape of the screen, so all of it is used. */
-    drawn: { width: DRAWN_WIDTH, height: (DRAWN_WIDTH * up) / across },
+    drawn: { width: panel.drawn, height: (panel.drawn * up) / across },
     /** The hole in the front. */
     glass,
     /** All of the screen, also what the front covers. */

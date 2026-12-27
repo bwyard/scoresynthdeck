@@ -42,9 +42,10 @@ const many = (count: number, make: (at: number) => Item): readonly Item[] =>
 
 /**
  * How wide everything on the screen is drawn, before it is made larger. A smaller number makes all words and
- * buttons larger. This is the only place that says so. How high it is, is up to the shape of the screen.
+ * buttons larger. `planned` is for the 8 inch screen, the other for the small ones that are only there to compare.
+ * This is the only place that says so. How high it is, is up to the shape of the screen.
  */
-export const DRAWN_WIDTH = 640;
+export const DRAWN_WIDTH = { planned: 800, small: 640 } as const;
 /** The part of the screen that lights up. */
 export const PICTURE_BOX: Area = { x: EDGE + 8.29, y: EDGE + 4.21, width: 110.32, height: 62.28 };
 /** How far the hole in the front stays away from the picture on each side. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DRAWN_WIDTH, KNOBS, PICTURE_BOX } from '../../device/measurements';
+  import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
@@ -30,14 +30,15 @@
 
   type Props = {
     session: Session;
-    /** How high it is drawn. All widths are the same. */
+    /** How wide and how high it is drawn, before it is made larger. */
+    width: number;
     height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
     /** How many knobs are under it. */
     knobCount?: number;
   };
-  const { session, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
+  const { session, width, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -93,7 +94,7 @@
 <section
   class="device"
   aria-label="Screen"
-  style:width="{DRAWN_WIDTH}px"
+  style:width="{width}px"
   style:height="{height}px"
   {@attach (screen) =>
     session.steerWith((arrow) => {
@@ -123,17 +124,17 @@
   section {
     zoom: var(--zoom);
     box-sizing: border-box;
-    padding: 0.35rem 0 0.25rem;
+    padding: 0.5rem 0 0.4rem;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     /* A long name in the last row never makes the screen wider. */
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.4rem;
+    gap: 0.65rem;
     font-size: 1rem;
     background: var(--ground);
   }
   section > :global(:not(.knobs)) {
-    margin: 0 0.5rem;
+    margin: 0 0.75rem;
   }
   section :global(:focus) {
     outline: 3px solid #fff;
@@ -145,17 +146,17 @@
   }
   /* 26 letters do not fit at that size. */
   section :global([aria-label='Letters'] button) {
-    min-height: 40px;
+    min-height: 42px;
   }
   nav {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 0.3rem;
+    gap: 0.4rem;
   }
   .knobs {
     display: flex;
     gap: 0.7rem;
-    padding: 0 0.5rem;
+    padding: 0 0.75rem;
     white-space: nowrap;
     text-align: center;
   }

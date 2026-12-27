@@ -35,7 +35,7 @@
     class="picture"
     style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
   >
-    <DeckScreen {session} height={deck.drawn.height} knobCount={deck.knobs.length} />
+    <DeckScreen {session} {...deck.drawn} knobCount={deck.knobs.length} />
   </div>
   <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
     {#each deck.soundHoles as { x, y, across }, at (at)}
