@@ -163,7 +163,7 @@ export const PLUGS: readonly Item[] = [
   ], [-56.8, -15, 90]),
   // prettier-ignore
   J('J2', [
-    'GND', 'PI_SDA', 'PI_SCL', 'PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'INPUTS_THERE', 'PI_ARMED', 'PI_PULSE',
+    'PI_SDA', 'GND', 'PI_SCL', 'PI_MUTE_N', 'PI_MAIN_ON', 'PI_AMP_ON', 'INPUTS_THERE', 'PI_ARMED', 'PI_PULSE',
   ], [-50.2, TOP]),
   J('J3', ['V5_PLUG', 'GND'], [-56.8, -34, 90]),
   J('J4', ['MIC_P', 'GND', 'MIC_N', 'GND', 'INSTRUMENT', 'GND'], [-4.8, TOP]),

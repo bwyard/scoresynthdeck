@@ -156,6 +156,57 @@ turns the pins of the Pi into inputs. 33 ohm in each line make a mistake harmles
 | GPIO5 | Joined to ground on the converter board, see above |
 | **Free** | GPIO1. With our own setting file also 24 and 26 |
 
+### The cable to the Pi
+Two plugs on our side, J1 for sound and J2 for control, and one on the Pi.
+
+<!-- cable, from the code -->
+| Our contact | Net | GPIO | Contact of the Pi | Twisted with our contact | Longest |
+|---|---|---|---|---|---|
+| J1, 1 | GND | - | 14 | 2 (PI_BCK) | 15 cm |
+| J1, 2 | PI_BCK | 18 | 12 | 1 (GND) | 15 cm |
+| J1, 3 | GND | - | 34 | 4 (PI_LRCK) | 15 cm |
+| J1, 4 | PI_LRCK | 19 | 35 | 3 (GND) | 15 cm |
+| J1, 5 | GND | - | 30 | 6 (PI_DATA_MAIN) | 15 cm |
+| J1, 6 | PI_DATA_MAIN | 21 | 40 | 5 (GND) | 15 cm |
+| J1, 7 | PI_DATA_HEAD | 23 | 16 | 8 (GND), 9 (PI_DATA_AMP) | 15 cm |
+| J1, 8 | GND | - | 20 | 7 (PI_DATA_HEAD), 9 (PI_DATA_AMP) | 15 cm |
+| J1, 9 | PI_DATA_AMP | 25 | 22 | 8 (GND), 7 (PI_DATA_HEAD) | 15 cm |
+| J1, 10 | DATA_IN_1 | 20 | 38 | 12 (GND), 11 (DATA_IN_2) | 15 cm |
+| J1, 11 | DATA_IN_2 | 22 | 15 | 12 (GND), 10 (DATA_IN_1) | 15 cm |
+| J1, 12 | GND | - | 25 | 10 (DATA_IN_1), 11 (DATA_IN_2) | 15 cm |
+| J1, 13 | PI_DATA_MODULES | 27 | 13 | 14 (GND) | 15 cm |
+| J1, 14 | GND | - | 9 | 13 (PI_DATA_MODULES) | 15 cm |
+| J2, 1 | PI_SDA | 2 | 3 | 2 (GND), 3 (PI_SCL) | 30 cm |
+| J2, 2 | GND | - | 6 | 1 (PI_SDA), 3 (PI_SCL) | 30 cm |
+| J2, 3 | PI_SCL | 3 | 5 | 2 (GND), 1 (PI_SDA) | 30 cm |
+| J2, 4 | PI_MUTE_N | 6 | 31 | - | 30 cm |
+| J2, 5 | PI_MAIN_ON | 16 | 36 | - | 30 cm |
+| J2, 6 | PI_AMP_ON | 17 | 11 | - | 30 cm |
+| J2, 7 | INPUTS_THERE | 5 | 29 | - | 30 cm |
+| J2, 8 | PI_ARMED | 4 | 7 | - | 30 cm |
+| J2, 9 | PI_PULSE | 0 | 27 | - | 30 cm |
+<!-- end -->
+
+Where each GPIO is comes from [Raspberry Pi's own tool](https://github.com/raspberrypi/utils/blob/master/pinctrl/gpiolib.c).
+The lengths are our judgement, not measured. Contact 1 of the Pi is the square one, next to the corner without USB sockets.
+
+**What can be plugged in wrongly:**
+
+| Mistake | Can it happen | What happens then |
+|---|---|---|
+| J1 or J2 turned round | No. The rim of the plug has slots on one side only | - |
+| J1's plug on J2 | No. It is 29.8 mm long and the place is 19.9 mm (JST PH, page 22) | - |
+| J2's plug on J1 | Only by force or carelessness: it is loose in there, and 5 contacts stay empty | No sound. Neither plug has a supply. Outputs of the Pi can be joined to ground, and whether it survives that for long is not known |
+| The plug on the Pi, turned round | **Yes. The Pi has bare pins that stop nothing** | Nothing of ours meets its 5 V, a test looks at that. The data line for main meets 3.3 V through 33 ohm, harmless. Some of its outputs meet ground, as above |
+| The plug on the Pi, moved by one row | **Yes** | **This breaks things.** The 5 V of the Pi can meet our ground, or go into U13, which takes 4.6 V at most (TI SN74CBTLV3245A, section 4.1) |
+
+So on the side of the Pi:
+
+- **One plug of 2 x 20 for both cables**, never single wires or small plugs. Moved by one row, it leaves pins bare, and that can be seen
+- Mark contact 1 on the plug. Leave contacts 2, 4 and 39 of it empty. 39 is ground, but turned round it would be 5 V
+- A strip in the case holds the plug in its place. Not drawn yet
+- Before the first start, without power: measure from contact 2 of the Pi to ground of our board. It may not be a short
+
 "A module is here" and the three switches in front of the inputs use no pins of the Pi. They hang on spare contacts of two converters.
 The addresses on I2C: 0x4a in, 0x4c, 0x4d, 0x4e and 0x4f out.
 
@@ -458,7 +509,7 @@ plugged in there.
 
 | Cable | What goes over it | Contacts |
 |---|---|---|
-| Pi to A, sound | 2 clocks, 4 lines out, 2 lines in, ground between them. 15 cm at most | 14 |
+| Pi to A, sound | 2 clocks, 4 lines out, 2 lines in, ground between them. 15 cm at most, see [the cable to the Pi](#the-cable-to-the-pi) | 14 |
 | Pi to A, control | I2C (2), mute, 2 relays, GPIO5, `ARMED`, time pulse, ground | 9 |
 | Charging board to A | 5 V, ground | 2 |
 | B to A | Microphone (2), instrument, ground between them | 6 |

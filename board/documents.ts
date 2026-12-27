@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { cableTable } from './cable';
 import { ITEMS } from './converter';
 import { picture } from './picture';
 import { BOARD, CURRENT_LIMIT, INSIDE, MARGINS, spareAmp, spareVolt, USUAL } from './power';
@@ -56,7 +57,7 @@ const heatTable = () => [
 
 const TABLES: Readonly<Record<string, () => readonly string[]>> = {
   ...{ parts: partTable, margins: marginTable, deck: deckTable, heat: heatTable },
-  ...{ pairs: pairTable, sets: setTable },
+  ...{ pairs: pairTable, sets: setTable, cable: cableTable },
 };
 const filled = (text: string) =>
   text.replaceAll(
