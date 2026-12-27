@@ -210,6 +210,8 @@ const asElsewhere = (song: Song, order: readonly Place[]): Song => {
 };
 
 type ForWhere = Extract<Arrange, { kind: 'here' | 'everywhere' | 'asElsewhere' }>;
+type ForPlace = Extract<Arrange, { kind: 'times' | 'ending' }>;
+const isForPlace = (how: Arrange): how is ForPlace => ['times', 'ending'].includes(how.kind);
 const isWhere = (how: Arrange): how is ForWhere =>
   ['here', 'everywhere', 'asElsewhere'].includes(how.kind);
 const forWhere = (song: Song, order: readonly Place[], how: ForWhere): Song => {
@@ -223,10 +225,18 @@ const forWhere = (song: Song, order: readonly Place[], how: ForWhere): Song => {
   }
 };
 
+const withPlace = (song: Song, order: readonly Place[], how: ForPlace): Song => {
+  const now = how.kind === 'times' ? { times: how.times } : { ending: how.ending };
+  const places = order.map((place, at) => (at === how.place ? { ...place, ...now } : place));
+  const isLoop = places.length === 1 && places[0]?.times === 1 && !places[0].ending;
+  return { ...song, order: isLoop ? [] : places };
+};
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
   if (isWhere(how)) return forWhere(song, order, how);
+  if (isForPlace(how)) return withPlace(song, order, how);
   const id = Math.max(...order.map((place) => place.id)) + 1;
   switch (how.kind) {
     case 'open':
@@ -252,13 +262,6 @@ const arranged = (song: Song, how: Arrange): Song => {
       const place = order.slice(how.from, how.from + 1);
       return { ...song, order: order.toSpliced(how.from, 1).toSpliced(how.to, 0, ...place) };
     }
-    case 'times':
-      return {
-        ...song,
-        order: order.map((place, at) =>
-          at === how.place ? { ...place, times: how.times } : place,
-        ),
-      };
     case 'remove':
       return without(song, order, how.place);
   }

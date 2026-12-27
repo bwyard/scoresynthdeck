@@ -1,16 +1,8 @@
 <script lang="ts">
-  import {
-    MOST_TIMES,
-    NAME_CHOICES,
-    orderOf,
-    timesText,
-    titleOf,
-    whereText,
-  } from '../../arranging';
+  import { MOST_TIMES, NAME_CHOICES, orderOf, placeWords, whereText } from '../../arranging';
   import OnlyHere from '../../sigils/OnlyHere.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
-  import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import ChoiceBox from '../../sparks/ChoiceBox.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
@@ -21,16 +13,10 @@
   const order = $derived(orderOf(tape.song));
   const isArranged = $derived(tape.song.order.length > 0);
   const places = $derived(
-    order.map(({ section, times }, at) => {
-      const title = titleOf(tape.song, section);
-      const bars = barsText(tape.song.sections[section]?.bars ?? 0);
-      return {
-        title,
-        note: `${bars}, ${timesText(times)}`,
-        name: `${title}, place ${String(at + 1)}, ${timesText(times)}`,
-        isChosen: at === arranging.at,
-      };
-    }),
+    order.map((place, at) => ({
+      ...placeWords(tape.song, place, at),
+      isChosen: at === arranging.at,
+    })),
   );
   const plays = $derived([
     { name: 'This part', whole: false, isOn: !tape.isWhole },

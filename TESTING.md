@@ -18,6 +18,7 @@
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
+| How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 

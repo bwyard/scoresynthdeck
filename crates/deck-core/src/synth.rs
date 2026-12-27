@@ -647,6 +647,14 @@ impl Synth {
         self.slots.iter().all(|slot| !slot.sounding)
     }
 
+    /// Ends every note at once. It is for when nothing of them is heard any more.
+    pub(crate) fn cut(&mut self) {
+        for slot in &mut self.slots {
+            slot.held = false;
+            slot.sounding = false;
+        }
+    }
+
     pub fn apply(&mut self, event: Event) {
         self.parts = changed(self.parts, event);
         match event {

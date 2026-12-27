@@ -602,7 +602,8 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, MixDial, NoteChange, ShapeDial, SoundGroup, Source, SpanChange, Speakers,
+        BAR, EffectDial, Ending, EndingKind, MixDial, NoteChange, ShapeDial, SoundGroup, Source,
+        SpanChange, Speakers,
     };
     use proptest::prelude::*;
 
@@ -866,6 +867,33 @@ mod tests {
         );
         let recording = one.edited(Change::Bars { bars: 8 });
         assert_eq!(recording.clone().edited(round(1)).song(), recording.song());
+    }
+
+    #[test]
+    fn how_a_place_ends_is_one_change_in_one_turn_and_waits_for_a_recording() {
+        let arrange = |how| Change::Arrange { how };
+        let ends = |place, beats| {
+            let kind = EndingKind::Fade;
+            let ending = Some(Ending { kind, beats });
+            arrange(Arrange::Ending { place, ending })
+        };
+        let beats = |recorder: &Recorder| -> Vec<_> {
+            let order = recorder.song().order.iter();
+            order.map(|it| it.ending.map(|it| it.beats)).collect()
+        };
+        let two = two_notes().edited(arrange(Arrange::Copy));
+        let turned = [ends(0, 4), ends(0, 8), ends(1, 4)]
+            .into_iter()
+            .fold(two.clone(), Recorder::edited);
+        assert_eq!(beats(&turned), [Some(8), Some(4)]);
+        let once = turned.undone();
+        assert_eq!(beats(&once), [Some(8), None]);
+        assert_eq!(once.undone().song(), two.song());
+        let recording = two.started();
+        assert_eq!(
+            recording.clone().edited(ends(0, 4)).song(),
+            recording.song()
+        );
     }
 
     #[test]

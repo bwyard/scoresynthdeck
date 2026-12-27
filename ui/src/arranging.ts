@@ -1,4 +1,6 @@
 import { listKnobs } from './dials';
+import { endingList, endingName, endingText } from './ending';
+import { barsText } from './song';
 import { createTurns } from './turns';
 import type { Tape } from './tape.svelte';
 import type { Arrange } from './types/Arrange';
@@ -59,8 +61,25 @@ export const aboutWhere = (song: Song, at: number) => {
   return other.length ? `${text}. What is different in place ${other.join(', ')} stays` : text;
 };
 
-/** A place of the song in a few words, such as "Verse" and "2 times". */
 export const timesText = (times: number) => (times === 1 ? 'once' : `${String(times)} times`);
+
+/** A place of the song in a few words. */
+export const placeWords = (song: Song, { section, times, ending }: Place, at: number) => {
+  const title = titleOf(song, section);
+  const often = timesText(times);
+  /** There is no room for how long an ending is. */
+  const [short, long] = ending ? [endingName(ending), endingText(ending)] : [];
+  const words = (...all: readonly (string | undefined)[]) =>
+    all
+      .filter(Boolean)
+      .map((text) => text?.toLowerCase())
+      .join(', ');
+  return {
+    title,
+    note: words(barsText(song.sections[section]?.bars ?? 0), often, short),
+    name: `${title}, ${words(`place ${String(at + 1)}`, often, long)}`,
+  };
+};
 
 /** The place somebody works at. It is one that plays the open part, also after an undo. */
 export const placeAt = (song: Song, wanted: number) => {
@@ -94,6 +113,7 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
   };
   const moveTo = (to: number) => change({ kind: 'move', from: at(), to }, to);
   const setTimes = (times: number) => change({ kind: 'times', place: at(), times });
+  const bars = () => (tape.song.sections[now().section]?.bars ?? 1) * now().times;
   const numbers = () => order().map((_, place) => String(place + 1));
   const knobs = listKnobs(() => [
     {
@@ -104,6 +124,11 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     },
     { name: 'Place', choices: numbers(), at: at(), choose: moveTo },
     { name: 'Times', choices: TIMES, at: now().times - 1, choose: (times) => setTimes(times + 1) },
+    endingList({
+      bars: bars(),
+      now: now().ending,
+      choose: (ending) => change({ kind: 'ending', place: at(), ending }),
+    }),
   ]);
 
   return {

@@ -1,5 +1,6 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
+use crate::ending::{Closing, Door, EndingKind, Riser};
 use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::sections::Round;
@@ -82,6 +83,12 @@ pub(crate) struct Player {
     block_seconds: f32,
     blocks_per_minute: f64,
     seam: Seam,
+    /// Closes for a silence or a fade at the end of a place.
+    door: Door,
+    /// How it was when it stopped. What went away does not come back then.
+    stopped_at: Option<Closing>,
+    riser: Riser,
+    riser_gain: Gain,
 }
 
 impl Player {
@@ -101,6 +108,10 @@ impl Player {
             block_seconds: BLOCK as f32 / sample_rate as f32,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
             seam: Seam::default(),
+            door: Door::new(sample_rate),
+            stopped_at: None,
+            riser: Riser::new(sample_rate),
+            riser_gain: Gain::default(),
         }
     }
 
@@ -159,6 +170,7 @@ impl Player {
     /// Begins, with the whole song or with only the part that is open.
     pub fn run(&mut self, count_in: bool, is_whole: bool) {
         self.stop();
+        self.begin_anew();
         self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
         self.first = 0;
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
@@ -168,6 +180,7 @@ impl Player {
     /// not heard.
     pub fn run_from(&mut self, from: i64, place: Option<usize>) {
         self.stop();
+        self.begin_anew();
         let before = |place| (0..place).map_while(|at| self.song.place(at));
         self.spot = place
             .filter(|place| self.song.place(*place).is_some())
@@ -188,7 +201,26 @@ impl Player {
         self.seam.is_cut = true;
     }
 
+    /// After a silence or a fade, nothing of what went away comes back.
+    fn begin_anew(&mut self) {
+        self.stopped_at = None;
+        if self.door.open() {
+            self.synth.cut();
+            self.theremin.cut();
+            self.seam.last = SILENCE;
+        }
+    }
+
+    /// Where the ending of this place is, at a moment of the whole song.
+    fn closing(&self, now: f64) -> Option<Closing> {
+        let Spot { place, began } = self.spot?;
+        self.song.closing(place, now - began as f64)
+    }
+
     pub fn stop(&mut self) {
+        if let Some(now) = self.now {
+            self.stopped_at = self.closing(now);
+        }
         self.now = None;
         self.seam.is_cut = true;
         self.synth.apply(Event::AllOff);
@@ -204,7 +236,8 @@ impl Player {
         let now = self.now;
         let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        self.synth.render_at(Some(clock), levels, mix);
+        let mut song = [SILENCE; BLOCK];
+        self.synth.render_at(Some(clock), levels, &mut song);
         let mut takes = [SILENCE; BLOCK];
         let gain = self.takes.next(levels, self.block_seconds);
         if let Some(now) = now {
@@ -224,10 +257,29 @@ impl Player {
             std::iter::repeat_with(|| self.theremin.next()),
             line,
         );
-        for (out, x) in mix.iter_mut().zip(lines) {
-            *out = [out[0] + x[0], out[1] + x[1]];
+        let closing = self.now.and_then(|now| self.closing(now));
+        let door = self.door.next(closing.or(self.stopped_at));
+        for (((out, x), line), open) in mix.iter_mut().zip(song).zip(lines).zip(door) {
+            *out = [
+                out[0] + (x[0] + line[0]) * open,
+                out[1] + (x[1] + line[1]) * open,
+            ];
         }
+        self.add_rise(closing, mix);
         beat
+    }
+
+    fn add_rise(&mut self, closing: Option<Closing>, mix: &mut [Frame; BLOCK]) {
+        let rise = closing.filter(|it| it.kind == EndingKind::Rise);
+        if rise.is_none() && self.riser.is_silent() {
+            self.riser_gain.restart();
+        }
+        let mix_now = self.song.mix;
+        let gain = self.riser_gain.next(
+            mix_now.levels.gains(mix_now.beat.into()),
+            self.block_seconds,
+        );
+        add(mix, self.riser.next(rise.map(|it| it.passed)), gain);
     }
 
     fn follow_the_lines(&mut self, now: Option<f64>) {
@@ -271,6 +323,7 @@ impl Player {
         let place = spot.place + 1;
         self.seam.is_cut = true;
         if self.song.place(place).is_some() {
+            self.begin_anew();
             self.spot = Some(Spot { place, began: tick });
             heard(Heard::Place { place });
         } else {
@@ -281,7 +334,8 @@ impl Player {
     }
 
     fn is_silent(&self) -> bool {
-        self.synth.is_silent() && self.theremin.is_silent()
+        let is_quiet = self.synth.is_silent() && self.theremin.is_silent();
+        self.riser.is_silent() && (is_quiet || self.now.is_none() && self.door.is_closed())
     }
 
     fn ticks_per_block(&self) -> f64 {
@@ -317,7 +371,8 @@ impl Player {
                 step: in_loop / STEP,
             });
         }
-        if tick < 0 {
+        let closing = self.closing(tick as f64);
+        if tick < 0 || closing.is_some_and(|it| it.kind == EndingKind::Silence) {
             return;
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));

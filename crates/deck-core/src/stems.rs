@@ -8,6 +8,7 @@ use crate::song::{Layer, Song};
 use std::collections::BTreeSet;
 
 const BEAT: &str = "Beat";
+const RISE: &str = "Rise";
 /// More names of sounds than this would make the name of a file too long.
 const MOST_SOUNDS: usize = 3;
 
@@ -76,6 +77,17 @@ fn only_layer(section: Section, wanted: &Kind) -> Section {
     }
 }
 
+fn without_sound(section: Section) -> Section {
+    Section {
+        layers: Vec::new(),
+        beat: Level {
+            muted: true,
+            ..section.beat
+        },
+        ..section
+    }
+}
+
 impl Song {
     /// Only the part that is open, as one loop.
     #[must_use]
@@ -93,6 +105,8 @@ impl Song {
     /// Every layer by itself, in the order they are first heard, and then the beat. What is empty has none.
     pub fn stems(&self) -> Vec<Stem> {
         let sections = self.sections_as_played();
+        // The noise before a part is in no layer, so it has a file of its own.
+        let bare = self.clone().without_rises();
         let mut seen = BTreeSet::new();
         let layers = sections
             .iter()
@@ -112,7 +126,7 @@ impl Song {
             Stem {
                 name: format!("{number} {}", named(wanted)),
                 is_off: !levels.any(is_heard),
-                song: self
+                song: bare
                     .clone()
                     .with_all_sections(|section| only_layer(section, wanted)),
             }
@@ -124,11 +138,16 @@ impl Song {
         let beat = (!with_beat.is_empty()).then(|| Stem {
             name: BEAT.into(),
             is_off: !with_beat.iter().any(|section| is_heard(section.beat)),
-            song: self.clone().with_all_sections(|section| Section {
+            song: bare.clone().with_all_sections(|section| Section {
                 layers: Vec::new(),
                 ..section
             }),
         });
-        of_layers.chain(beat).collect()
+        let rise = self.has_rise().then(|| Stem {
+            name: RISE.into(),
+            is_off: false,
+            song: self.clone().with_all_sections(without_sound),
+        });
+        of_layers.chain(beat).chain(rise).collect()
     }
 }
