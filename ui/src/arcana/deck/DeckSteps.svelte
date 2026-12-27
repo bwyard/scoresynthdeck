@@ -114,7 +114,12 @@
               listing.goTo(listing.at + 1);
             }}>▼</Button
           >
-          <Button onclick={listing.toggle}>{played ? 'Take away' : `Add ${listing.adds}`}</Button>
+          {#if !played || listing.hasChords}
+            <Button onclick={listing.add}>Add {listing.adds}</Button>
+          {/if}
+          {#if played}
+            <Button onclick={listing.toggle}>Take away</Button>
+          {/if}
         </div>
       </div>
     </section>
@@ -125,6 +130,7 @@
   .page {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35em;
     min-height: 0;
   }
@@ -133,7 +139,7 @@
   }
   section {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     gap: 0.8em;
     min-height: 0;
   }
@@ -150,8 +156,11 @@
   }
   .line {
     display: grid;
-    grid-template-columns: 3.4em 3.4em minmax(0, 1fr);
-    gap: 0.4em;
+    grid-template-columns: 2.8em 2.8em;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    gap: 0.3em;
+    white-space: nowrap;
   }
   p {
     align-self: center;

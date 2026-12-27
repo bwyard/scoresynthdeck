@@ -29,7 +29,7 @@ const TIPS: readonly Guide[] = [
     isReading: true,
     steps: [
       'Press [Build], then Notes. There is a line for every step, from top to bottom. A note says its name, how loud it is and how many steps it lasts.',
-      'Play a key or a pad first. An empty line gets that note, with the sound it has now.',
+      'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
       'A bit late means that a note comes after its step. It stays there, also when you change it.',
       'Your voice and the theremin have no notes, so they are not changed here.',
     ],

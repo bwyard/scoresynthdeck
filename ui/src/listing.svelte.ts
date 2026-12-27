@@ -109,11 +109,19 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
 
   const add = async ({ step }: Row) => {
     const note = noteFor(adding);
+    if (rows.some((one) => one.step === step && one.played?.note === note)) {
+      say(`${noteName(note)} is here already. Play another key first`);
+      return;
+    }
+    const before = spot;
     await change(
       shown.kind === 'beat'
         ? { kind: 'step', part: shown.part, step, note }
         : { kind: 'add', layer: shown.layer, at: step * STEP_TICKS, part: adding, note },
     );
+    // Goes on with the new note, unless somebody went to another line meanwhile.
+    const added = rows.findLast((one) => one.step === step && one.played?.note === note);
+    if (added && spot === before) spot = { step, nth: added.nth };
     say(`Added ${noteName(note)}. Undo takes it away`);
   };
   const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
@@ -195,9 +203,13 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
     get bar() {
       return barOf(row.step);
     },
-    /** What OK adds to an empty line. */
+    /** The note that is added. */
     get adds() {
       return noteName(noteFor(adding));
+    },
+    /** Whether there can be more than one note on a step, for a chord. */
+    get hasChords() {
+      return shown.kind === 'layer';
     },
     /** The step that plays now. */
     get now() {
@@ -213,6 +225,8 @@ export const createListing = ({ tape, selected, parts, name, noteFor, say }: Aro
       isHeld = true;
     },
     goTo,
+    /** Adds a note to this step, also when it has one. */
+    add: () => onLine(add),
     /** Adds a note to an empty line, or takes the one of this line away. */
     toggle: () => onLine((mine) => (mine.played ? takeAway(mine, mine.played) : add(mine))),
     nudge: (what: Turned, clicks: number) =>

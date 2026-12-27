@@ -121,6 +121,65 @@ describe('the list of steps', () => {
     expect(chosen()).toHaveAccessibleName(/step 2/);
   });
 
+  it('puts more notes on one step, for a chord', async () => {
+    const { deck, user } = await openSteps();
+    const play = (note: number) => {
+      deck.tell('live', { kind: 'noteOn', part: 3, note, velocity: 1 });
+    };
+    play(64);
+    await user.click(await screen.findByRole('button', { name: 'Add E4' }));
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'note',
+      how: { kind: 'add', layer: 0, at: 0, part: 3, note: 64 },
+    });
+    expect(chosen()).toHaveAccessibleName(/step 1, E4/);
+    play(67);
+    await user.click(await screen.findByRole('button', { name: 'Add G4' }));
+    expect(chosen()).toHaveAccessibleName(/step 1, G4/);
+    expect(screen.getAllByRole('button', { name: /^Bar 1, step 1, / })).toHaveLength(3);
+    await user.click(line('Add G4'));
+    expect(deck.edit).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'G4 is here already. Play another key first',
+    );
+    await user.click(line('Take away'));
+    expect(chosen()).toHaveAccessibleName(/step 1, E4/);
+  });
+
+  it('goes to the first and the last step, and no further', async () => {
+    const { turn, user } = await openSteps();
+    await user.click(line('Line before'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
+    turn(0, 99);
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName('Bar 2, step 16, empty');
+    });
+    await user.click(line('Next line'));
+    expect(chosen()).toHaveAccessibleName('Bar 2, step 16, empty');
+    await user.click(line('Add C4'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 2, step 16, C4/);
+  });
+
+  it('shows what Undo brings back', async () => {
+    const { deck, user, session } = await openSteps();
+    const { song } = session.tape;
+    await user.click(line('Take away'));
+    expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
+    deck.undo.mockResolvedValueOnce(song);
+    await session.commands.undo();
+    await waitFor(() => {
+      expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
+    });
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('Undone');
+  });
+
+  it('adds the first note to an empty layer', async () => {
+    const { user } = await openSteps([{ ...TUNE, sounds: [], notes: [] }]);
+    expect(screen.getByRole('combobox', { name: 'What to show' })).toHaveDisplayValue('1 Empty');
+    await user.click(line('Add C4'));
+    expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
+  });
+
   it('adds and takes away with OK, and twice quickly is on and off', async () => {
     const { deck, press } = await openSteps();
     line('Bar 1, step 2, empty').focus();
@@ -185,6 +244,7 @@ describe('the list of steps', () => {
     expect(names()).toEqual(['Line', 'Note', 'Volume']);
     turn(1, 2);
     expect(await screen.findByRole('button', { name: 'Bar 1, step 1, C#2' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
     await user.click(line('Take away'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 0, note: null });
   });
