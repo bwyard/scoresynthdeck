@@ -18,7 +18,7 @@
 //! 16. A late tick is taken for a lost one: `a_late_tick_is_not_a_lost_one`
 //! 17. The place shakes with the ticks: `the_place_hardly_shakes_and_goes_on_after_the_last_tick`
 //! 18. The times of a driver make it worse: `the_times_of_a_driver_take_the_waiting_away`,
-//!     `times_of_a_driver_that_make_no_sense_are_not_used`
+//!     `times_of_a_driver_that_make_no_sense_are_not_used`, `one_wrong_stamp_moves_no_other_time`
 //! 19. A speed of 0 or less, or a number that is none, gives ticks without end: `useless_numbers_give_nothing`
 
 #![allow(clippy::float_cmp, clippy::indexing_slicing)]
@@ -486,4 +486,25 @@ fn a_start_and_a_position_begin_anew_and_nothing_else_does() {
     assert_eq!((started.begun(), started.look(2.34).beats), (4, 0.0));
     // A lost clock that comes back goes on.
     assert_eq!(started.hear(9.0, &[0xF8]).begun(), 4);
+}
+
+/// Linux does this about once in a hundred times.
+#[test]
+fn one_wrong_stamp_moves_no_other_time() {
+    for wrong in [-0.004, 0.004] {
+        let mut it = Stamps::default();
+        for tick in 0_u32..1_000 {
+            let sent = f64::from(tick) / 48.0;
+            // Every one waits a little, and never longer than a millisecond.
+            let now = sent + f64::from(tick * 7_919 % 100) * 1e-5;
+            let is_wrong = tick % 97 == 50;
+            let stamp = 5.0 + sent + if is_wrong { wrong } else { 0.0 };
+            let (next, at) = it.heard(now, stamp);
+            it = next;
+            assert!(
+                is_wrong || (at - sent).abs() < 0.0011,
+                "{tick}: {at} and not {sent}"
+            );
+        }
+    }
 }

@@ -8,7 +8,8 @@ const AT_ONCE: f64 = 0.005;
 /// Finds out when messages came, from the times that a MIDI driver gives them.
 ///
 /// Those count from any moment, and by another clock. A message can wait before a program gets it, and that is
-/// where shaky times come from. The one that waited least says how far the two clocks are apart.
+/// where shaky times come from. The ones that waited least say how far the two clocks are apart. That takes two in a row, because
+/// Linux now and then gives a time that is 4 ms wrong.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stamps {
     last: Option<Last>,
@@ -33,8 +34,11 @@ impl Stamps {
         let apart = self
             .last
             .filter(|last| stamp > last.stamp || stamp >= last.stamp && now - last.now < AT_ONCE)
-            .map(|last| new.min(last.apart + (now - last.now).max(0.0) * DRIFT))
-            .filter(|apart| (0.0..=LONGEST_WAIT).contains(&(new - apart)))
+            .map(|last| {
+                let both = new.max(last.now - last.stamp);
+                both.min(last.apart + (now - last.now).max(0.0) * DRIFT)
+            })
+            .filter(|apart| (new - apart).abs() <= LONGEST_WAIT)
             .unwrap_or(new);
         let earliest = self.last.map_or(now, |last| last.at.min(now));
         let at = (stamp + apart).clamp(earliest, now);

@@ -131,5 +131,6 @@ pub mod pretend {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
+#[cfg(target_os = "linux")]
 mod virtual_cables;
