@@ -3,7 +3,7 @@ use deck_core::{Layer, Song, Take, render, render_sides};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::io::BufWriter;
+use std::io::{BufWriter, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -26,6 +26,11 @@ const FORMAT: u32 = 3;
 const FIRST_MIX: u32 = 2;
 /// The same with only one loop, which the versions before the parts can open too.
 const ONE_LOOP: u32 = 1;
+
+/// A larger file would fill the memory of a deck. No song that somebody made is near it: 80 000 notes fit in.
+const MOST_NOTES: u64 = 32 << 20;
+/// The longest round of the loop is 48 seconds, which is 74 MB from the best microphone.
+const MOST_SOUND: u64 = 128 << 20;
 
 /// The song is saved by hand and by itself, maybe at the same moment.
 static WRITING_TAKES: Mutex<()> = Mutex::new(());
@@ -112,6 +117,9 @@ fn write_notes(place: Place, name: &str, song: &Song, saved_as: Option<&str>) ->
         saved_as: saved_as.map(str::to_owned),
     };
     let text = serde_json::to_string(&Page { head, song })?;
+    if text.len() as u64 > MOST_NOTES {
+        return Err(format!("the song is larger than {} MB", MOST_NOTES >> 20).into());
+    }
     place.write(&notes_file(name), &format!("{name}.new"), |file| {
         Ok(file.write_all(text.as_bytes())?)
     })
@@ -151,31 +159,54 @@ fn write_takes(place: Place, song: &Song) -> Result<()> {
     Ok(())
 }
 
-fn take_sound(file: &[u8]) -> Result<Vec<f32>> {
-    let samples = hound::WavReader::new(file)?.into_samples();
-    let sound = samples.collect::<std::result::Result<Vec<f32>, _>>()?;
-    sound
-        .iter()
-        .all(|x| x.is_finite())
-        .then_some(sound)
-        .ok_or_else(|| "the recording is damaged".into())
+fn sound_in(file: &[u8]) -> std::result::Result<Vec<f32>, hound::Error> {
+    hound::WavReader::new(file)?.into_samples().collect()
+}
+
+/// What a take sounds like, or why it is silent.
+fn take_sound(place: Place, take: &Take) -> std::result::Result<Vec<f32>, String> {
+    let file = place.read_up_to(&take_file(take), MOST_SOUND);
+    let file = file.map_err(|error| match error.kind() {
+        ErrorKind::NotFound => "its file is gone".into(),
+        _ => error.to_string(),
+    })?;
+    sound_in(&file)
+        .ok()
+        .filter(|sound| !sound.is_empty() && sound.iter().all(|x| x.is_finite()))
+        .ok_or_else(|| "its file is damaged".into())
 }
 
 /// The sound of every take, by its number. A copied part has the same ones, which are read once. Without
 /// its file a take is silent, so that the rest of the song still opens.
 fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
     let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let files: BTreeMap<_, _> = takes.map(|take| (take.id, take_file(take))).collect();
-    let sound = |file: String| take_sound(&place.read(&file)?);
-    let read = |file| sound(file).unwrap_or_default().into();
-    files
+    let takes: BTreeMap<_, _> = takes.map(|take| (take.id, take)).collect();
+    let read = |take| take_sound(place, take).unwrap_or_default().into();
+    takes
         .into_iter()
-        .map(|(id, file)| (id, read(file)))
+        .map(|(id, take)| (id, read(take)))
         .collect()
 }
 
+/// How many recordings of an open song are silent, and why.
+pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
+    let place = place.into();
+    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+    let empty = takes.filter(|take| take.sound.is_empty());
+    let empty: BTreeMap<_, _> = empty.map(|take| (take.id, take)).collect();
+    let problems = empty
+        .into_values()
+        .filter_map(|take| take_sound(place, take).err());
+    let problems: Vec<_> = problems.collect();
+    let why = problems.first()?;
+    Some(match problems.len() {
+        1 => format!("A recording in this song is silent: {why}"),
+        count => format!("{count} recordings in this song are silent: {why}"),
+    })
+}
+
 fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
-    let text = String::from_utf8(place.read(&notes_file(name))?)?;
+    let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
     let Head { format, saved_as } = serde_json::from_str(&text)?;
     if format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());
@@ -570,6 +601,80 @@ mod tests {
         std::fs::write(place.path().join("microphone-5.wav"), "no sound")?;
         let song = open(place.path(), "song-1")?;
         assert_eq!((song.layers.len(), heard(&song)), (1, vec![]));
+        Ok(())
+    }
+
+    #[test]
+    fn a_recording_that_can_not_be_read_is_told_with_the_reason() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let file = place.path().join("microphone-5.wav");
+        save(place.path(), "song-1", &sung())?;
+        let told = || -> Result<Option<String>> {
+            let place = place.path();
+            Ok(silent(place, &open(place, "song-1")?))
+        };
+        assert_eq!(told()?, None);
+        std::fs::write(&file, "no sound")?;
+        let begins = "A recording in this song is silent: ";
+        assert_eq!(told()?, Some(format!("{begins}its file is damaged")));
+        std::fs::remove_file(&file)?;
+        assert_eq!(told()?, Some(format!("{begins}its file is gone")));
+        // It has no bytes in it, but it says that it is this long.
+        std::fs::File::create(&file)?.set_len(MOST_SOUND + 1)?;
+        let why = "the file is larger than 128 MB";
+        assert_eq!(told()?, Some(format!("{begins}{why}")));
+        Ok(())
+    }
+
+    #[test]
+    fn many_silent_recordings_are_counted_and_a_copied_one_only_once() {
+        let layer = |id| Layer {
+            take: Some(Take {
+                id,
+                ticks: 100,
+                sample_rate: 8_000,
+                sound: Arc::from([]),
+            }),
+            ..Layer::default()
+        };
+        let song = Song {
+            layers: vec![layer(1), layer(2), layer(1)],
+            ..Song::default()
+        };
+        let told = silent(Path::new("there is no such folder"), &song);
+        let wanted = "2 recordings in this song are silent: its file is gone";
+        assert_eq!(told.as_deref(), Some(wanted));
+    }
+
+    #[test]
+    fn a_song_that_is_too_large_is_not_opened_and_not_written_and_says_why() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let text = serde_json::to_string(&beat())?;
+        let spaces = " ".repeat(MOST_NOTES as usize);
+        std::fs::write(place.path().join("song-1.json"), text + &spaces)?;
+        let problem = open(place.path(), "song-1").err().map(|e| e.to_string());
+        assert_eq!(problem.as_deref(), Some("the file is larger than 32 MB"));
+
+        let part = Song::default().parts[0];
+        let note = |at| Note {
+            at,
+            length: 1,
+            part: 0,
+            note: 60,
+            velocity: 0.5,
+            voice: part,
+        };
+        let song = Song {
+            layers: vec![Layer {
+                notes: (0..250_000).map(note).collect(),
+                ..Layer::default()
+            }],
+            ..Song::default()
+        };
+        let problem = save(place.path(), "song-2", &song).err();
+        let problem = problem.map(|e| e.to_string());
+        assert_eq!(problem.as_deref(), Some("the song is larger than 32 MB"));
+        assert_eq!(names(place.path()), ["song-1"]);
         Ok(())
     }
 

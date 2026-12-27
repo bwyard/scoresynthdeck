@@ -80,6 +80,8 @@ struct Kept {
 struct Trouble {
     opening: Option<String>,
     song: Option<String>,
+    /// Which recordings of the open song can't be heard.
+    recording: Option<String>,
     settings: Option<String>,
 }
 
@@ -88,9 +90,10 @@ impl Trouble {
         let Self {
             opening,
             song,
+            recording,
             settings,
         } = self;
-        [song, opening, settings]
+        [song, opening, recording, settings]
             .into_iter()
             .flatten()
             .next()
@@ -131,7 +134,11 @@ impl App {
         keep_sound(Arc::clone(&wires), wanted);
         let keyboards = Arc::default();
         let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
-        let chosen = folder.as_deref().map_or_default(gear::read);
+        let (chosen, settings) = folder.as_deref().map_or_default(gear::read_or_soft);
+        let trouble = Trouble {
+            settings,
+            ..Trouble::default()
+        };
         let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
         let app = Self {
             wires,
@@ -146,7 +153,7 @@ impl App {
             knobs_part: Arc::default(),
             sound,
             problem: Arc::default(),
-            trouble: Arc::default(),
+            trouble: Arc::new(Mutex::new(trouble)),
             told_trouble: Arc::default(),
             folder,
         };
@@ -437,6 +444,7 @@ impl App {
         let mut kept = locked(&self.kept);
         match files::kept(place) {
             Ok((song, name)) => {
+                locked(&self.trouble).recording = files::silent(place, &song);
                 self.step(Order::Open, |recorder| recorder.opened(song));
                 kept.name = name;
             }
@@ -474,7 +482,12 @@ impl App {
         let problem = written.as_ref().err();
         locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
         written?;
-        locked(&self.trouble).opening = None;
+        let mut trouble = locked(&self.trouble);
+        trouble.opening = None;
+        if kept.song.is_some() {
+            // Somebody changed the song, so they have seen this.
+            trouble.recording = None;
+        }
         kept.song = Some(song);
         Ok(())
     }
@@ -605,7 +618,9 @@ impl App {
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
         let song = files::open(place, name).map_err(|error| error.to_string())?;
+        let silent = files::silent(place, &song);
         self.go_on_with(song);
+        locked(&self.trouble).recording = silent;
         *kept = Kept {
             song: None,
             name: Some(name.to_owned()),
@@ -631,6 +646,7 @@ impl App {
     fn go_on_with(&self, song: Song) {
         let mut listening = locked(&self.listening);
         *listening = None;
+        locked(&self.trouble).recording = None;
         self.step(Order::Open, |recorder| recorder.opened(song));
     }
 

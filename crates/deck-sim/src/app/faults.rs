@@ -304,6 +304,36 @@ fn somebody_hears_where_a_damaged_song_went() {
 }
 
 #[test]
+fn a_silent_recording_is_told_until_the_song_is_changed_or_another_one_is_open() {
+    const SILENT: &str = "A recording in this song is silent: ";
+    let disk = with_a_song();
+    let damage = |file: &mut dyn crate::disk::NewFile| file.write_all(b"no sound");
+    let place = songs(&disk);
+    place.write("microphone-1.wav", "new", damage).unwrap();
+    let is_told = |app: &App| app.trouble().is_some_and(|text| text.starts_with(SILENT));
+
+    let app = App::quiet();
+    app.bring_back(place);
+    assert!(is_told(&app));
+    // It is only written again as it is.
+    app.keep_in(place);
+    app.keep_in(place);
+    assert!(is_told(&app));
+    app.edit(Change::Bars { bars: 4 });
+    app.keep_in(place);
+    assert_eq!(app.trouble(), None);
+
+    app.open_in(place, NAME).unwrap();
+    assert!(is_told(&app));
+    app.keep_in(place);
+    assert!(is_told(&app));
+    app.begin_in(place).unwrap();
+    assert_eq!(app.trouble(), None);
+    // The damaged file is never written over, because somebody may still repair it.
+    assert_eq!(read(&disk, "microphone-1.wav"), b"no sound");
+}
+
+#[test]
 fn an_empty_disk_is_no_trouble() {
     let app = App::quiet();
     app.bring_back(songs(&Pretend::empty()));

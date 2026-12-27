@@ -6,7 +6,7 @@ use std::sync::Arc;
 /// A recording from the microphone, which begins where the loop begins.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Take {
-    /// When it was made. Its sound is kept in a file of its own with this in the name.
+    /// No other recording has it. Its sound is kept in a file of its own with this in the name.
     pub id: u64,
     /// How much of the loop it fills. It follows the tempo as a tape does: faster is also higher.
     pub ticks: i64,
