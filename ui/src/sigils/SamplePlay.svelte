@@ -29,7 +29,7 @@
   };
   const tunes = $derived([
     {
-      name: isPad ? 'Pitch' : 'As recorded',
+      name: isPad ? 'Pitch' : 'Its key',
       now: isPad ? signed(pitch) : noteName(cut.root),
       by: tune,
     },

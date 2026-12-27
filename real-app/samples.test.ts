@@ -71,7 +71,7 @@ describe('a sample', () => {
     await openOwn();
     await openFile('Glass.wav');
     await app.pressOnScreen('Use it for the piano');
-    await expect.poll(() => app.text('.device')).toContain('As recorded');
+    await expect.poll(() => app.text('.device')).toContain('Its key');
     await hearNote('Note 60', 60);
     await hearNote('Note 67', 67);
   });

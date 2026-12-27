@@ -124,7 +124,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
       'Pick a place on the left, and touch a WAV file to hear it. Your own recordings are there too. Use it keeps it.',
       'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
       'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
-      'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, As recorded says which key plays it as it was.',
+      'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, Its key says which key plays it as it was recorded.',
       'More has its name, and Always begin like this, for the next time you pick it.',
       'The deck keeps a copy, so the first file may move or go. A song says so when it misses a sample. Open the same file again, and it is back.',
     ],
