@@ -1,8 +1,10 @@
 <script lang="ts">
   import {
     barOf,
+    chanceText,
     isBeat,
     lengthText,
+    type Listed,
     loudnessText,
     type Row,
     rowText,
@@ -25,6 +27,9 @@
   const { row, isChosen, isPicked, isNow, isFollowed, onchoose, onok }: Props = $props();
   const { nth, played } = $derived(row);
   const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
+
+  const rest = ({ chance, late, sound }: Listed) =>
+    [chance === undefined ? undefined : chanceText(chance), late, sound].filter(Boolean).join(', ');
 
   /** When a knob goes to another line, the arrows go on from there. */
   const bring = (line: HTMLElement) => {
@@ -54,7 +59,7 @@
     <b>{noteName(played.note)}</b>
     <span class="number">{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span>
     <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
-    <small>{[played.late, played.sound].filter(Boolean).join(', ')}</small>
+    <small>{rest(played)}</small>
   {/if}
 </button>
 

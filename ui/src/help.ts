@@ -32,7 +32,8 @@ const TIPS: readonly Guide[] = [
       'New layer gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
       'Earlier and Later move a note by one step. A bit late means that a note comes after its step, and very late that it is nearly at the next one. Put on step puts it right on the nearest.',
-      'More, under the arrows, has everything else. Close brings the note back.',
+      'Extras says how often a note plays, and can give it another sound. Close brings the note back.',
+      'More, under the arrows, has everything else.',
       'Your voice and the theremin have no notes, so they are not changed here.',
     ],
   },
@@ -456,6 +457,27 @@ export const GUIDES: readonly Guide[] = [
       'The click, what the microphone heard and what the theremin plays do not move.',
       'You can record while it swings. A note comes back when you played it.',
       '[Undo] takes it back. A new song begins without it.',
+    ],
+  },
+  {
+    title: 'Let a note play only sometimes',
+    steps: [
+      'Press [Build], then Notes, and go to a note. Then press Extras.',
+      'Chance says how often the note plays. With 50% it plays in about half of the rounds, and with 100% always. The list says it behind the note, and in [Beat] the step has a dashed edge.',
+      'It is not a different song each time. When the song begins again, the same rounds have the note, and its sound file has them too.',
+      'Notes of one chord play together when they have the same chance and the same sound.',
+      'In a beat, try it on a few soft extra hits. Leave the first step at 100%, so the beat keeps its hold.',
+      'It works for a note of a layer and for a step of a beat. [Undo] takes it back.',
+    ],
+  },
+  {
+    title: 'Give one note another sound',
+    steps: [
+      'Press [Build], then Notes, and go to a note of a layer. Then press Extras.',
+      'Pick a pad or the piano at Sound. This note now has the sound that it has, and the rest of the layer stays as it is.',
+      'Is the sound you want on no pad? Put it on one first, in [Sounds].',
+      'When you change the pad later, the note keeps the sound it got. Then its name is first in the list.',
+      'The steps of a beat have the sound of their pad. [Undo] takes it back.',
     ],
   },
   {

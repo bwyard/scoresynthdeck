@@ -6,8 +6,8 @@
 )]
 
 use deck_core::{
-    BLOCK, Event, GROUPS, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, changed,
-    first_parts, name_of, render,
+    BLOCK, Event, Extra, GROUPS, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth,
+    changed, first_parts, name_of, render,
 };
 use std::sync::Arc;
 
@@ -579,6 +579,7 @@ fn a_layer_keeps_the_shape_it_was_recorded_with() {
             note: 60,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         };
         let song = Song {
             bars: 1,

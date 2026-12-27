@@ -21,6 +21,7 @@ export const EMPTY: Song = {
   bars: 2,
   steps: [],
   between: [],
+  special: [],
   layers: [],
   beat: AS_MADE,
   beatDifferent: false,

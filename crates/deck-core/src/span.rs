@@ -1,6 +1,7 @@
 //! Changing all notes between two moments at once: copy, take away, higher, louder and fill.
 
 use crate::easy::NOTES;
+use crate::extra::Extra;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Note, STEP, Song};
 use serde::{Deserialize, Serialize};
@@ -160,6 +161,7 @@ impl Song {
             Track::Beat { part } => {
                 if has_place && self.is_free_at(part, note.at) {
                     self.with_hit(part, note.at, Some(note.note))
+                        .with_special(part, note.at, note.extra)
                 } else {
                     self
                 }
@@ -262,6 +264,7 @@ impl Song {
                             note,
                             velocity: STEP_VELOCITY,
                             voice,
+                            extra: Extra::default(),
                         },
                     )
                 })

@@ -3,8 +3,8 @@
 use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS,
-    Part, Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound, When,
-    named_in, sound_at,
+    Part, Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound, Special,
+    When, named_in, sound_at,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -172,6 +172,8 @@ pub struct ShownSong {
     steps: Vec<[Option<u8>; STEPS]>,
     /// The notes of the beat that are not on one of these steps.
     between: Vec<Hit>,
+    /// Which steps of the beat have more than their note.
+    special: Vec<Special>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -200,6 +202,10 @@ struct ShownNote {
     loudness: f32,
     /// The name of its sound.
     sound: String,
+    /// The pad it is from, or 0 for the piano.
+    part: u8,
+    /// How often it plays, in percent.
+    chance: u8,
 }
 
 impl ShownNote {
@@ -210,6 +216,8 @@ impl ShownNote {
             note: note.note,
             loudness: note.velocity,
             sound: named_in(samples, &note.voice),
+            part: note.part,
+            chance: note.extra.chance,
         }
     }
 }
@@ -332,6 +340,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             between: song.between.clone(),
+            special: song.special.clone(),
             layers: song
                 .layers
                 .iter()

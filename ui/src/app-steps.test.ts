@@ -8,8 +8,8 @@ import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
 const NOTES: Note[] = [
-  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
-  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
+  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
+  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ', part: 0, chance: 100 },
 ];
 const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
 const VOICE: Layer = { ...NEW_LAYER, sounds: ['Microphone'] };
@@ -188,7 +188,15 @@ describe('the list of steps', () => {
   });
 
   it('jumps to the same step of the next bar and back, and stays in the loop', async () => {
-    const later: Note = { at: 4320, length: 240, note: 67, loudness: 0.8, sound: 'Organ' };
+    const later: Note = {
+      at: 4320,
+      length: 240,
+      note: 67,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    };
     const { deck, user } = await openSteps([{ ...TUNE, notes: [...NOTES, later] }]);
     await user.click(line(/^Bar 1, step 3/));
     deck.hear.mockClear();
@@ -255,7 +263,15 @@ describe('the list of steps', () => {
   });
 
   it('puts a note that is early for the first step on it, over the end of the loop', async () => {
-    const early: Note = { at: 7600, length: 240, note: 60, loudness: 0.8, sound: 'Organ' };
+    const early: Note = {
+      at: 7600,
+      length: 240,
+      note: 60,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    };
     const { user } = await openSteps([{ ...TUNE, notes: [early] }]);
     await user.click(line(/^Bar 2, step 16, C4/));
     await user.click(line('Put on step 1'));

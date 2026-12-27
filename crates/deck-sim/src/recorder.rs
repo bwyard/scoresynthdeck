@@ -1,6 +1,6 @@
 use deck_core::{
-    Ahead, Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output,
-    PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
+    Ahead, Arrange, Change, Clip, Event, Extra, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note,
+    Output, PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
     with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -352,8 +352,13 @@ impl Recorder {
     }
 
     fn has_notes_of(&self, next: &Song) -> bool {
-        (&next.layers, &next.steps, &next.between)
-            == (&self.song.layers, &self.song.steps, &self.song.between)
+        (&next.layers, &next.steps, &next.between, &next.special)
+            == (
+                &self.song.layers,
+                &self.song.steps,
+                &self.song.between,
+                &self.song.special,
+            )
     }
 
     /// Goes on with other notes, but not while it records. All of one turn of a knob is one change.
@@ -783,6 +788,7 @@ impl Recorder {
             note,
             velocity: velocity.clamp(0.0, 1.0),
             voice,
+            extra: Extra::default(),
         };
         let held = Held {
             note: begun,
@@ -845,7 +851,7 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, NoteChange, ShapeDial,
+        BAR, BEAT, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, NoteChange, ShapeDial,
         SoundGroup, Source, SpanChange, Speakers, When,
     };
     use proptest::prelude::*;
@@ -1248,6 +1254,72 @@ mod tests {
         let none = one.undone();
         assert_eq!(pitches(&none), [60, 62]);
         assert!(none.undone().song().is_empty());
+    }
+
+    #[test]
+    fn how_often_a_note_plays_and_its_sound_are_undone_at_once() {
+        let note = |how| Change::Note { how };
+        let (layer, index) = (0, 0);
+        let sound = |part| note(NoteChange::Sound { layer, index, part });
+        let chance = |chance| {
+            note(NoteChange::Chance {
+                layer,
+                index,
+                chance,
+            })
+        };
+        let of = |recorder: &Recorder| {
+            let note = recorder.song().layers[0].notes[0];
+            (note.part, note.extra.chance)
+        };
+        let before = two_notes();
+        let (part, always) = of(&before);
+        let turned = (1..5).map(sound).chain([90, 75, 50].map(chance));
+        let both = turned.fold(before, Recorder::edited);
+        assert_eq!(of(&both), (4, 50));
+        let one = both.undone();
+        assert_eq!(of(&one), (4, always));
+        let none = one.undone();
+        assert_eq!(of(&none), (part, always));
+        assert!(none.undone().song().is_empty());
+    }
+
+    #[test]
+    fn how_often_a_step_of_the_beat_plays_is_undone_at_once() {
+        let step = |step| Change::Step {
+            part: 1,
+            step,
+            note: Some(33),
+        };
+        let chance = |at, chance| Change::Note {
+            how: NoteChange::HitChance {
+                part: 1,
+                at,
+                chance,
+            },
+        };
+        let of = |recorder: &Recorder| -> Vec<(i64, u8)> {
+            let special = recorder.song().special.iter();
+            special.map(|it| (it.at, it.extra.chance)).collect()
+        };
+        let beat = [step(0), step(4)]
+            .into_iter()
+            .fold(two_notes(), Recorder::edited);
+        let turned = [90, 75, 50].map(|percent| chance(0, percent));
+        let first = turned.into_iter().fold(beat, Recorder::edited);
+        let both = first.edited(chance(BEAT, 25));
+        assert_eq!(of(&both), [(0, 50), (BEAT, 25)]);
+        let one = both.undone();
+        assert_eq!(of(&one), [(0, 50)]);
+        assert_eq!(of(&one.undone()), []);
+        // Taking the note away takes this with it, and undo brings both back.
+        let without = one.edited(Change::Step {
+            part: 1,
+            step: 0,
+            note: None,
+        });
+        assert_eq!(of(&without), []);
+        assert_eq!(of(&without.undone()), [(0, 50)]);
     }
 
     #[test]

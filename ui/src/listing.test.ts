@@ -24,6 +24,8 @@ const note = (at: number, more: Partial<Note> = {}): Note => ({
   note: 60,
   loudness: 0.8,
   sound: 'Organ',
+  part: 0,
+  chance: 100,
   ...more,
 });
 const layer = (notes: Note[], more: Partial<Layer> = {}): Layer => ({

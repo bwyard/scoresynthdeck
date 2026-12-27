@@ -1,6 +1,7 @@
 //! Changing one note at a time, of a layer or of the beat.
 
 use crate::easy::NOTES;
+use crate::extra::Extra;
 use crate::mix::Route;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Change, Layer, Note, STEP, Song};
@@ -86,6 +87,26 @@ pub enum NoteChange {
         #[cfg_attr(feature = "types", ts(type = "number"))]
         to: i64,
     },
+    /// How often a note plays, in percent.
+    Chance {
+        layer: usize,
+        index: usize,
+        chance: u8,
+    },
+    /// The same for a note of the beat.
+    HitChance {
+        part: u8,
+        /// In ticks.
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        at: i64,
+        chance: u8,
+    },
+    /// Plays a note with the sound that a pad or the piano has now.
+    Sound {
+        layer: usize,
+        index: usize,
+        part: u8,
+    },
     /// Puts a note on a step of the beat, also when there is one already.
     Step {
         part: u8,
@@ -104,7 +125,12 @@ impl NoteChange {
             | Self::Move { .. }
             | Self::MoveStep { .. }
             | Self::MoveHit { .. } => false,
-            Self::Pitch { .. } | Self::Loudness { .. } | Self::Length { .. } => true,
+            Self::Pitch { .. }
+            | Self::Loudness { .. }
+            | Self::Length { .. }
+            | Self::Chance { .. }
+            | Self::HitChance { .. }
+            | Self::Sound { .. } => true,
             Self::Step { part, step, .. } => song.step(part, step).is_some(),
             Self::Hit { part, at, .. } => song.beat_at(part, at).is_some(),
         }
@@ -136,6 +162,22 @@ impl NoteChange {
                     index: at,
                     ..
                 },
+            )
+            | (
+                Self::Chance { layer, index, .. },
+                Self::Chance {
+                    layer: in_layer,
+                    index: at,
+                    ..
+                },
+            )
+            | (
+                Self::Sound { layer, index, .. },
+                Self::Sound {
+                    layer: in_layer,
+                    index: at,
+                    ..
+                },
             ) => (layer, index) == (in_layer, at),
             (
                 Self::Step { part, step, .. },
@@ -146,6 +188,14 @@ impl NoteChange {
             (
                 Self::Hit { part, at, .. },
                 Self::Hit {
+                    part: of,
+                    at: before,
+                    ..
+                },
+            )
+            | (
+                Self::HitChance { part, at, .. },
+                Self::HitChance {
                     part: of,
                     at: before,
                     ..
@@ -186,6 +236,7 @@ impl Song {
                 note,
                 velocity: velocity.clamp(0.0, 1.0),
                 voice,
+                extra: Extra::default(),
             });
         }
         self
@@ -266,10 +317,11 @@ impl Song {
                 return self.with_note(NoteChange::MoveHit { part, from, to });
             }
             NoteChange::MoveHit { part, from, to } if self.is_free_at(part, to) => {
-                if let Some(Note { note, .. }) = self.beat_at(part, from) {
+                if let Some(Note { note, extra, .. }) = self.beat_at(part, from) {
                     return self
                         .with_hit(part, from, None)
-                        .with_hit(part, to, Some(note));
+                        .with_hit(part, to, Some(note))
+                        .with_special(part, to, extra);
                 }
             }
             NoteChange::Hit { part, at, note } if note < NOTES => {
@@ -279,7 +331,7 @@ impl Song {
                 let note = Some(note);
                 return self.changed(Change::Step { part, step, note });
             }
-            _ => {}
+            _ => return self.with_extra(change),
         }
         self
     }
@@ -287,11 +339,15 @@ impl Song {
     /// The note that was just added or changed, to let it be heard.
     pub fn changed_note(&self, change: NoteChange) -> Option<Note> {
         match change {
-            NoteChange::Remove { .. } | NoteChange::Write { .. } => None,
+            NoteChange::Remove { .. }
+            | NoteChange::Write { .. }
+            | NoteChange::Chance { .. }
+            | NoteChange::HitChance { .. } => None,
             NoteChange::Add { layer, .. } => self.layers.get(layer)?.notes.last().copied(),
             NoteChange::Pitch { layer, index, .. }
             | NoteChange::Loudness { layer, index, .. }
             | NoteChange::Length { layer, index, .. }
+            | NoteChange::Sound { layer, index, .. }
             | NoteChange::Move { layer, index, .. } => {
                 self.layers.get(layer)?.notes.get(index).copied()
             }
@@ -310,6 +366,7 @@ impl Song {
             NoteChange::Step { .. }
             | NoteChange::MoveStep { .. }
             | NoteChange::Hit { .. }
+            | NoteChange::HitChance { .. }
             | NoteChange::MoveHit { .. } => self.open_round().beat_route(self.mix.beat),
             NoteChange::Add { layer, .. }
             | NoteChange::Write { layer, .. }
@@ -317,6 +374,8 @@ impl Song {
             | NoteChange::Pitch { layer, .. }
             | NoteChange::Loudness { layer, .. }
             | NoteChange::Length { layer, .. }
+            | NoteChange::Chance { layer, .. }
+            | NoteChange::Sound { layer, .. }
             | NoteChange::Move { layer, .. } => self
                 .layers
                 .get(layer)

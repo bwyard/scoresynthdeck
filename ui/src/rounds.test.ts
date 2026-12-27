@@ -13,8 +13,16 @@ const ORGAN: Layer = {
   ...NEW_LAYER,
   sounds: ['Organ'],
   notes: [
-    { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
-    { at: 2 * TICKS_IN_BAR, length: 240, note: 64, loudness: 0.8, sound: 'Organ' },
+    { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
+    {
+      at: 2 * TICKS_IN_BAR,
+      length: 240,
+      note: 64,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    },
   ],
 };
 

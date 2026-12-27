@@ -5,6 +5,7 @@ import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { beatOf } from '../hits';
+import { ALWAYS } from '../listing';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { layerName } from '../layers';
@@ -49,7 +50,8 @@ const CHANGED =
   'you changed the song while you played live. Turn that off first in Settings, Playing live';
 /** What takes something away that somebody made. */
 const takesAway = (change: Change) => {
-  if (change.kind === 'note') return change.how.kind === 'remove';
+  if (change.kind === 'note')
+    return ['remove', 'chance', 'hitChance', 'sound'].includes(change.how.kind);
   if (change.kind === 'notes') return change.how.kind === 'takeAway';
   if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
   return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull'].includes(change.kind);
@@ -80,9 +82,28 @@ const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null))
 const within = (value: number, least: number, most: number) =>
   Math.min(most, Math.max(least, value));
 
+/** How often a step of the beat plays, when that is not always. Without a note there is nothing to keep. */
+const withChance = (
+  song: Song,
+  { part, at }: { part: number; at: number },
+  chance: number,
+): Song => {
+  const others = song.special.filter((one) => one.part !== part || one.at !== at);
+  const isThere = beatOf(song, part).some((one) => one.at === at);
+  const extra = { chance: within(chance, 1, ALWAYS) };
+  const all = isThere && extra.chance !== ALWAYS ? [...others, { part, at, extra }] : others;
+  return {
+    ...song,
+    special: all.toSorted((one, other) => one.at - other.at || one.part - other.part),
+  };
+};
+
 /** A step that is not there stays that way. */
 const withStep = (song: Song, part: number, step: number, note: number | null): Song => ({
   ...song,
+  special: song.special.filter(
+    (one) => note !== null || one.part !== part || one.at !== step * STEP_TICKS,
+  ),
   steps: song.steps.map((steps, at) =>
     at === part && step < STEPS ? steps.with(step, note) : steps,
   ),
@@ -98,11 +119,13 @@ const withHit = (song: Song, part: number, at: number, note: number | null): Son
   const all = note === null ? others : [...others, { part, at, note }];
   return {
     ...song,
+    special: song.special.filter((one) => note !== null || one.part !== part || one.at !== at),
     between: all.toSorted((one, other) => one.at - other.at || one.part - other.part),
   };
 };
-const noteAt = (song: Song, part: number, at: number) =>
-  beatOf(song, part).find((one) => one.at === at)?.note ?? null;
+const beatenAt = (song: Song, part: number, at: number) =>
+  beatOf(song, part).find((one) => one.at === at);
+const noteAt = (song: Song, part: number, at: number) => beatenAt(song, part, at)?.note ?? null;
 /** With a note at another moment, unless that has one already. */
 const withMoved = (song: Song, part: number, [from, to]: readonly [number, number]) => {
   const note = noteAt(song, part, from);
@@ -110,17 +133,36 @@ const withMoved = (song: Song, part: number, [from, to]: readonly [number, numbe
   const there = withHit(song, part, to, note);
   // Where no step can be, it is not there now either.
   const isThere = noteAt(there, part, to) !== null;
-  return isFree && isThere ? withHit(there, part, from, null) : song;
+  const { chance = ALWAYS } = beatenAt(song, part, from) ?? {};
+  return isFree && isThere
+    ? withChance(withHit(there, part, from, null), { part, at: to }, chance)
+    : song;
 };
 
 type BeatChange = Extract<Change, { kind: 'step' | 'hit' }>;
-/** The same for one note. */
-const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
+type InBeat = Extract<
+  NoteChange | BeatChange,
+  { kind: 'step' | 'moveStep' | 'hit' | 'moveHit' | 'hitChance' }
+>;
+const isInBeat = (how: NoteChange | BeatChange): how is InBeat =>
+  ['step', 'moveStep', 'hit', 'moveHit', 'hitChance'].includes(how.kind);
+const withBeaten = (song: Song, how: InBeat): Song => {
   if (how.kind === 'step') return withStep(song, how.part, how.step, how.note);
   if (how.kind === 'moveStep')
     return withMoved(song, how.part, [how.from * STEP_TICKS, how.to * STEP_TICKS]);
   if (how.kind === 'hit') return withHit(song, how.part, how.at, how.note);
-  if (how.kind === 'moveHit') return withMoved(song, how.part, [how.from, how.to]);
+  if (how.kind === 'hitChance') return withChance(song, how, how.chance);
+  return withMoved(song, how.part, [how.from, how.to]);
+};
+/** What is turned about a note of a layer. */
+const turnedIn = (how: Exclude<NoteChange, InBeat | { kind: 'remove' | 'add' | 'write' }>) => {
+  const { kind, layer: _layer, index: _index, ...rest } = how;
+  if (kind === 'sound') return { ...rest, sound: SOUNDS[PARTS[how.part]?.sound ?? -1]?.name ?? '' };
+  return kind === 'chance' ? { chance: within(how.chance, 1, ALWAYS) } : rest;
+};
+/** The same for one note. */
+const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
+  if (isInBeat(how)) return withBeaten(song, how);
   const layers = song.layers.map((layer, at) => {
     if (at !== how.layer) return layer;
     if (how.kind === 'remove')
@@ -128,14 +170,19 @@ const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
     if (how.kind === 'add' || how.kind === 'write') {
       const { at, length, note } = how;
       const loudness = how.kind === 'write' ? how.loudness : 0.8;
-      const added = { at, length, note, loudness, sound: 'Organ' };
+      const added = { at, length, note, loudness, sound: 'Organ', part: how.part, chance: ALWAYS };
       const sounds = [...new Set([...layer.sounds, added.sound])];
       return { ...layer, sounds, notes: [...layer.notes, added] };
     }
-    const { kind: _kind, layer: _layer, index: changed, ...rest } = how;
+    if (how.kind === 'sound' && how.part >= PARTS.length) return layer;
+    const notes = layer.notes.map((note, index) =>
+      index === how.index ? { ...note, ...turnedIn(how) } : note,
+    );
+    const isOther = how.kind === 'sound';
     return {
       ...layer,
-      notes: layer.notes.map((note, index) => (index === changed ? { ...note, ...rest } : note)),
+      notes,
+      sounds: isOther ? [...new Set(notes.map(({ sound }) => sound))] : layer.sounds,
     };
   });
   return { ...song, layers };
@@ -145,12 +192,14 @@ const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
 const notesOf = (song: Song, track: Track): readonly Note[] =>
   track.kind === 'layer'
     ? (song.layers[track.layer]?.notes ?? [])
-    : beatOf(song, track.part).map(({ at, note }) => ({
+    : beatOf(song, track.part).map(({ at, note, chance = ALWAYS }) => ({
         at,
         length: 216,
         note,
         loudness: 0.8,
         sound: 'Kick',
+        part: track.part,
+        chance,
       }));
 /** The song with other notes in it. Of the notes for one moment of a beat, the first one counts. */
 const withNotes = (song: Song, track: Track, notes: readonly Note[]): Song =>
@@ -164,7 +213,8 @@ const withNotes = (song: Song, track: Track, notes: readonly Note[]): Song =>
         ),
       }
     : notes.toReversed().reduce(
-        (before, { at, note }) => withHit(before, track.part, at, note),
+        (before, { at, note, chance }) =>
+          withChance(withHit(before, track.part, at, note), { part: track.part, at }, chance),
         beatOf(song, track.part).reduce(
           (before, { at }) => withHit(before, track.part, at, null),
           song,
@@ -187,7 +237,7 @@ const withSpan = (song: Song, how: SpanChange): Song => {
     return how.kind === 'louder' ? [{ ...note, loudness: note.loudness + how.by }] : [];
   };
   if (how.kind === 'fill') {
-    const { every, length, note } = how;
+    const { every, length, note, part } = how;
     const count = Math.ceil((to - from) / every);
     return withMore(
       song,
@@ -198,6 +248,8 @@ const withSpan = (song: Song, how: SpanChange): Song => {
         note,
         loudness: 0.8,
         sound: 'Organ',
+        part,
+        chance: ALWAYS,
       })),
     );
   }
@@ -426,7 +478,7 @@ const written = (
     case 'levelEverywhere':
       return song;
     case 'clear':
-      return { ...song, swing: 0, steps: emptySteps(), between: [], layers: [] };
+      return { ...song, swing: 0, steps: emptySteps(), between: [], special: [], layers: [] };
     case 'output':
       return sent(song, change);
     case 'bars': {
@@ -786,7 +838,14 @@ export const createFakeDeck = (
         const hasMusic =
           song.layers.length > 0 || song.steps.some((_, part) => beatOf(song, part).length > 0);
         const old = hasMusic ? save() : null;
-        song = { ...song, steps: emptySteps(), between: [], layers: [], canUndo: false };
+        song = {
+          ...song,
+          steps: emptySteps(),
+          between: [],
+          special: [],
+          layers: [],
+          canUndo: false,
+        };
         before = [];
         if (beforeLive) beforeLive = { song, before };
         return old;

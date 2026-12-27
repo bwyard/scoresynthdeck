@@ -58,5 +58,6 @@
   {/if}
   {#if played}
     <Button onclick={listing.toggle}>Take away</Button>
+    <Button onclick={listing.showExtras}>Extras</Button>
   {/if}
 </ButtonRow>

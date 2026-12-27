@@ -12,8 +12,8 @@ use crate::midi::Device;
 use crate::pretend_disk::Pretend;
 use crate::sounds;
 use deck_core::{
-    Alone, Arrange, BAR, BEAT, Change, Deck, Event, KEYS, Layer, Note, Order, Point, STEP, Song,
-    Span, SpanChange, Take, Track,
+    Alone, Arrange, BAR, BEAT, Change, Deck, Event, Extra, KEYS, Layer, Note, Order, Point, STEP,
+    Song, Span, SpanChange, Take, Track,
 };
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -44,6 +44,7 @@ fn full() -> Song {
         note: 60,
         velocity: 0.5,
         voice: song.parts[0],
+        extra: Extra::default(),
     };
     let take = Take {
         id: 1,

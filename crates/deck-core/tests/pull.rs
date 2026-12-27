@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Ahead, Alone, BAR, BEAT, BLOCK, Change, Deck, Grid, Heard, HowFar, Layer, Line, Note,
+    Ahead, Alone, BAR, BEAT, BLOCK, Change, Deck, Extra, Grid, Heard, HowFar, Layer, Line, Note,
     NoteLength, Order, Part, Point, Pull, STEP, Song, Swing, Take, first_parts, render,
 };
 use proptest::prelude::*;
@@ -37,6 +37,7 @@ fn note(at: i64, length: i64, note: u8) -> Note {
         note,
         velocity: 0.7,
         voice: first_parts()[usize::from(PAD)],
+        extra: Extra::default(),
     }
 }
 

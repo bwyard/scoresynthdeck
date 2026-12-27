@@ -11,7 +11,9 @@
     reason = "a test may write. Only the sound thread may not"
 )]
 
-use deck_core::{Alone, Change, Deck, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts};
+use deck_core::{
+    Alone, Change, Deck, Event, Extra, KEYS, Layer, Note, Order, STEP, Song, first_parts,
+};
 use std::collections::VecDeque;
 use std::hint::black_box;
 use std::sync::Arc;
@@ -93,6 +95,7 @@ fn with_notes(count: i64) -> Arc<Song> {
         note: 60,
         velocity: 0.5,
         voice,
+        extra: Extra::default(),
     };
     let layer = Layer {
         notes: (0..count).map(note).collect(),

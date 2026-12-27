@@ -688,6 +688,166 @@
       ]
     },
     {
+      "name": "a note plays only sometimes, or with another sound",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 160, "chance": 25 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 480, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 0 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 200 }
+            }
+          }
+        ],
+        ["undo", {}],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "step", "part": 1, "step": 0, "note": 40 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 160, "to": 320 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveStep", "part": 1, "from": 0, "to": 4 }
+            }
+          }
+        ],
+        ["copy", { "span": { "track": { "kind": "beat", "part": 1 }, "from": 0, "to": 480 } }],
+        ["paste", { "track": { "kind": "beat", "part": 1 }, "at": 1920 }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 4, "note": null } }],
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 0, "length": 240, "part": 0, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 0, "chance": 33 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 3 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 17 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 7, "chance": 33 }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}],
+        ["lock", { "on": true }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 0, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 3 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 320, "chance": 75 }
+            }
+          }
+        ],
+        ["lock", { "on": false }]
+      ]
+    },
+    {
       "name": "a lock stops what takes something away, and nothing that is played",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],

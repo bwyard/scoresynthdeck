@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arrange, BAR, Change, Deck, KEYS, Layer, Level, MixDial, Note, NoteChange, Order, Point,
-    Song, Take, Track, first_parts, render,
+    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Level, MixDial, Note, NoteChange, Order,
+    Point, Song, Take, Track, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -64,6 +64,7 @@ fn organ(at: i64, note: u8) -> Layer {
             note,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         }],
         ..Layer::default()
     }

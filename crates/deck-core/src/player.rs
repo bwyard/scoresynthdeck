@@ -4,7 +4,7 @@ use crate::ending::{Closing, Door, EndingKind, Riser};
 use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::pull::Ahead;
-use crate::sections::{Place, Round};
+use crate::sections::Round;
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::span::Track;
 use crate::swing::Swing;
@@ -578,8 +578,8 @@ fn round_at(
     (section, origin): (usize, i64),
 ) -> Option<(Round<'_>, i64)> {
     if let Some(Spot { place, began }) = spot {
-        let Place { section, times, .. } = song.place(place)?;
-        return Some((song.round(section)?.times(times), began));
+        let place = song.place(place)?;
+        return Some((song.round(place.section)?.in_place(place), began));
     }
     let round = song.round(section).unwrap_or_else(|| song.open_round());
     Some((round.only(only), origin))

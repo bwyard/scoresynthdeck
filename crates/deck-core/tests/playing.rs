@@ -1,5 +1,5 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Heard, KEYS, KNOBS, Layer,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Extra, GROUPS, Heard, KEYS, KNOBS, Layer,
     MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed,
     first_parts, name_of, render,
 };
@@ -157,6 +157,7 @@ fn note(at: i64, voice: u8) -> Note {
                 sound: voice,
             },
         )[0],
+        extra: Extra::default(),
     }
 }
 

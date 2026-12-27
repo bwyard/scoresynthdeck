@@ -1,8 +1,8 @@
 //! The parts of a song and their order.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Heard, Layer, Note, Order, Part,
-    Place, STEP, SectionName, Song, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
+    Part, Place, STEP, SectionName, Song, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -324,6 +324,7 @@ fn a_long_note_ends_with_the_song_and_when_it_begins_again() {
             note: 60,
             velocity: 1.0,
             voice: organ,
+            extra: Extra::default(),
         }],
         ..Layer::default()
     }];
