@@ -8,6 +8,7 @@
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
+  import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
@@ -52,6 +53,7 @@
     theremin: DeckTheremin,
     steps: DeckSteps,
     layers: DeckLayers,
+    apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
     gear: GearSettings,
@@ -67,7 +69,10 @@
 
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(session.side === 'steps' || session.side === 'layers');
-  const top = $derived(isInBuild ? 'build' : session.side);
+  const top = $derived.by(() => {
+    if (session.side === 'apart') return 'songs';
+    return isInBuild ? 'build' : session.side;
+  });
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);

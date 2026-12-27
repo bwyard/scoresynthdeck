@@ -325,6 +325,18 @@ export const GUIDES: readonly Guide[] = [
       'If you close the app without saving, the song is still there next time.',
     ],
   },
+  {
+    title: 'Save every layer apart',
+    steps: [
+      'This is for going on in another music program, or for sending somebody only your voice.',
+      'Press [Songs], then Save its layers apart. You see which layers get a sound file. The beat gets one too.',
+      'A layer that is off gets none. Turn it on first if you want it.',
+      'Press Make. A long song can take some minutes, and you can go on playing. Stop keeps nothing.',
+      'They are in a folder of their own in Music, Synth Deck. All of them begin together and are equally long.',
+      'Pick the open part if you do not need the whole song. It is in its files four times, as with Save.',
+      'Played together they sound almost like your song. Only very loud moments can be a little different.',
+    ],
+  },
   ...SETTINGS_GUIDES,
   ...TIPS,
   {
@@ -456,6 +468,13 @@ export const DECK_GUIDES: readonly Guide[] = [
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Save every layer apart',
+    steps: [
+      'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
+      'All of them begin together and are equally long, so another music program can go on with them.',
     ],
   },
   {

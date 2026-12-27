@@ -30,6 +30,7 @@ const FURTHER = [
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
+  { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },

@@ -32,7 +32,7 @@ const ONE_LOOP: u32 = 1;
 /// The song is saved by hand and by itself, maybe at the same moment.
 static WRITING_TAKES: Mutex<()> = Mutex::new(());
 
-type Result<T> = std::result::Result<T, Box<dyn Error>>;
+pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 /// `SYNTH_DECK_FOLDER`, or a folder in Music.
 pub fn folder() -> Result<PathBuf> {
@@ -212,23 +212,36 @@ pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
     write_notes(folder, name, song, None)
 }
 
-/// Makes the sound file of a saved song. The one from before stays until the new one is whole. It has two
-/// channels when something comes from only one side.
-pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
+/// Whether its sound file would not get too long.
+pub fn check_length(song: &Song) -> Result<()> {
     if song.minutes(TIMES) > MOST_MINUTES {
         return Err(format!("longer than {MOST_MINUTES} minutes. The song itself is kept").into());
     }
-    let new = folder.join(format!("{name}.wav.new"));
-    let (channels, sound) = if song.has_sides() {
-        (2, render_sides(&Arc::new(song), WAV.sample_rate, TIMES))
-    } else {
-        (1, render(&Arc::new(song), WAV.sample_rate, TIMES))
-    };
-    let mut wav = hound::WavWriter::create(&new, hound::WavSpec { channels, ..WAV })?;
+    Ok(())
+}
+
+/// What a sound file of this song has in it. With sides it has two numbers for every moment.
+pub fn sound_of(song: Song, has_sides: bool) -> Vec<f32> {
+    let make = if has_sides { render_sides } else { render };
+    make(&Arc::new(song), WAV.sample_rate, TIMES)
+}
+
+pub fn write_sound(file: &Path, has_sides: bool, sound: &[f32]) -> Result<()> {
+    let channels = if has_sides { 2 } else { 1 };
+    let mut wav = hound::WavWriter::create(file, hound::WavSpec { channels, ..WAV })?;
     sound
-        .into_iter()
+        .iter()
         .try_for_each(|x| wav.write_sample((x * LOUDEST) as i32))?;
-    wav.finalize()?;
+    Ok(wav.finalize()?)
+}
+
+/// Makes the sound file of a saved song. The one from before stays until the new one is whole. It has two
+/// channels when something comes from only one side.
+pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
+    check_length(&song)?;
+    let new = folder.join(format!("{name}.wav.new"));
+    let has_sides = song.has_sides();
+    write_sound(&new, has_sides, &sound_of(song, has_sides))?;
     Ok(std::fs::rename(new, folder.join(format!("{name}.wav")))?)
 }
 

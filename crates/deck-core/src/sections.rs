@@ -329,6 +329,20 @@ impl Song {
         rest.put_together(sections.into_iter().map(change).collect(), open)
     }
 
+    /// Its parts, each where it is played for the first time.
+    pub(crate) fn sections_as_played(&self) -> Vec<Section> {
+        let mut seen = Vec::new();
+        for place in self.order_now() {
+            if !seen.contains(&place.section) {
+                seen.push(place.section);
+            }
+        }
+        let (_, sections) = self.clone().taken_apart();
+        seen.into_iter()
+            .filter_map(|at| sections.get(at).cloned())
+            .collect()
+    }
+
     /// Whether it is more than one loop that goes round.
     pub fn is_arranged(&self) -> bool {
         !self.order.is_empty()

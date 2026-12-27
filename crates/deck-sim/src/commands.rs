@@ -3,6 +3,7 @@
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
 use crate::files;
 use crate::gear::Gear;
@@ -210,6 +211,29 @@ pub async fn save(app: State<'_, App>) -> Answer<String> {
     let (name, song) = app.save_in(&folder)?;
     files::save_sound(&folder, &name, song).map_err(in_words)?;
     Ok(name)
+}
+
+/// Every layer that would get a sound file, and those that are off.
+#[tauri::command]
+pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
+    apart::layers_of(&app.song_apart(whole))
+}
+
+/// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
+#[tauri::command]
+pub async fn save_apart(
+    app: State<'_, App>,
+    window: tauri::AppHandle,
+    whole: bool,
+) -> Answer<SavedApart> {
+    let folder = files::folder().map_err(in_words)?;
+    app.save_apart_in(&folder, whole, &window)
+}
+
+/// Makes no more files after this one, and keeps none of them.
+#[tauri::command]
+pub fn stop_apart(app: State<App>) {
+    app.stop_apart();
 }
 
 #[tauri::command]

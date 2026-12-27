@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apart;
 mod app;
 mod audio;
 mod commands;
@@ -70,6 +71,9 @@ fn main() -> tauri::Result<()> {
             commands::pause,
             commands::microphone,
             commands::save,
+            commands::layers_apart,
+            commands::save_apart,
+            commands::stop_apart,
             commands::songs,
             commands::open,
             commands::begin

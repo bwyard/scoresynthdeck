@@ -5,6 +5,7 @@ import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
+import { layerName } from '../layers';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
@@ -458,6 +459,19 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     playOnly: vi.fn<Deck['playOnly']>(),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),
+    layersApart: vi.fn<Deck['layersApart']>(() =>
+      Promise.resolve([
+        ...song.layers.map((layer, at) => ({
+          name: `${String(at + 1)} ${layerName(layer)}`,
+          isOff: layer.muted,
+        })),
+        { name: 'Beat', isOff: song.beat.muted },
+      ]),
+    ),
+    saveApart: vi.fn<Deck['saveApart']>(() =>
+      Promise.resolve({ folder: 'song-1766000000 layers', files: 2, leftOut: [] }),
+    ),
+    stopApart: vi.fn<Deck['stopApart']>(),
     songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),
     open: vi.fn<Deck['open']>(() => Promise.resolve(everything())),
     begin: vi.fn<Deck['begin']>(() => {

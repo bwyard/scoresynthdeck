@@ -1,3 +1,4 @@
+use crate::apart::{self, SavedApart};
 use crate::audio::{self, Wires};
 use crate::files;
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -26,6 +27,11 @@ const DRAW_EVERY: u32 = 6;
 const TURN_EVERY: u32 = 3;
 /// The slowest and the fastest that a knob makes the song, as in the window.
 const TEMPOS: (f32, f32) = (60.0, 180.0);
+
+/// What goes on with the sound files of the layers. The last one still has to end before new ones begin.
+const IDLE: u8 = 0;
+const MAKING: u8 = 1;
+const UNWANTED: u8 = 2;
 
 pub fn is_device() -> bool {
     std::env::var_os("SYNTH_DECK_DEVICE").is_some()
@@ -87,6 +93,8 @@ pub struct App {
     sound: Sender<Wanted>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
+    /// `IDLE`, or whether the files of the layers are being made.
+    apart: Arc<AtomicU8>,
 }
 
 impl App {
@@ -110,6 +118,7 @@ impl App {
             knobs_part: Arc::default(),
             sound,
             problem: Arc::default(),
+            apart: Arc::default(),
         };
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
         app.first_sound();
@@ -434,6 +443,43 @@ impl App {
             .ok_or_else(|| "there is nothing in the song yet".into())
     }
 
+    /// The song whose layers are saved apart: all of it, or only the part that is open.
+    pub fn song_apart(&self, whole: bool) -> Song {
+        let song = self.look(Recorder::to_save);
+        if whole { song } else { song.only_open() }
+    }
+
+    /// Saves the song, and then a sound file for each of its layers.
+    pub fn save_apart_in(
+        &self,
+        folder: &Path,
+        whole: bool,
+        window: &impl Window,
+    ) -> Result<SavedApart, String> {
+        if !self.go_apart(IDLE, MAKING) {
+            return Err("the last ones are not ready yet".into());
+        }
+        let song = self.song_apart(whole);
+        let saved = self.save_in(folder).and_then(|(name, _)| {
+            apart::save(folder, &name, &song, |at, of| {
+                window.tell("apart", (at, of));
+                self.apart.load(Ordering::Relaxed) == MAKING
+            })
+            .map_err(|error| error.to_string())
+        });
+        self.apart.store(IDLE, Ordering::Relaxed);
+        saved
+    }
+
+    pub fn stop_apart(&self) {
+        self.go_apart(MAKING, UNWANTED);
+    }
+
+    fn go_apart(&self, from: u8, to: u8) -> bool {
+        let order = Ordering::Relaxed;
+        self.apart.compare_exchange(from, to, order, order).is_ok()
+    }
+
     pub fn keyboards(&self) -> Vec<String> {
         locked(&self.keyboards).clone()
     }
@@ -711,6 +757,7 @@ mod tests {
             knobs_part: Arc::default(),
             sound: channel().0,
             problem: Arc::default(),
+            apart: Arc::default(),
         }
     }
 
@@ -735,6 +782,52 @@ mod tests {
 
     fn names(told: &[(String, Value)]) -> Vec<&str> {
         told.iter().map(|(what, _)| what.as_str()).collect()
+    }
+
+    /// Says something else to the app while the files are made.
+    #[derive(Clone)]
+    struct Impatient(App, PathBuf, fn(&App, &Path));
+
+    impl Window for Impatient {
+        fn tell(&self, _: &str, _: impl Serialize + Clone) {
+            (self.2)(&self.0, &self.1);
+        }
+    }
+
+    #[test]
+    fn the_files_of_the_layers_can_be_stopped_and_are_never_made_twice_at_once() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        let step = Change::Step {
+            part: 1,
+            step: 0,
+            note: Some(33),
+        };
+        assert!(
+            app.save_apart_in(place.path(), true, &Notebook::default())
+                .is_err()
+        );
+        app.edit(step);
+        let ask = |then| Impatient(app.clone(), place.path().to_owned(), then);
+        let again = ask(|app, place| {
+            let other = app.save_apart_in(place, true, &Notebook::default());
+            assert_eq!(other.unwrap_err(), "the last ones are not ready yet");
+        });
+        assert!(app.save_apart_in(place.path(), true, &again).is_ok());
+        let stopped = ask(|app, place| {
+            app.stop_apart();
+            // Also when it is asked for again right away.
+            assert!(
+                app.save_apart_in(place, true, &Notebook::default())
+                    .is_err()
+            );
+        });
+        assert!(app.save_apart_in(place.path(), true, &stopped).is_err());
+        // To stop what is over does nothing to the next one.
+        app.stop_apart();
+        let window = Notebook::default();
+        assert!(app.save_apart_in(place.path(), false, &window).is_ok());
+        assert_eq!(*locked(&window.0), [("apart".to_owned(), json!([1, 1]))]);
     }
 
     #[test]

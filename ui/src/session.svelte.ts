@@ -1,3 +1,4 @@
+import { createApart } from './apart.svelte';
 import { createArranging } from './arranging';
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
@@ -66,6 +67,7 @@ export type Side =
   | 'layers'
   | 'sounds'
   | 'songs'
+  | 'apart'
   | 'build'
   | 'settings'
   | 'help'
@@ -280,6 +282,7 @@ export const createSession = (deck: Deck, store: Store) => {
     say,
   });
   const layering = createLayering({ tape, say });
+  const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
@@ -487,6 +490,7 @@ export const createSession = (deck: Deck, store: Store) => {
     step: tape.moveTo,
     place: tape.reach,
     end: tape.end,
+    apart: apart.reach,
     microphone: tape.heard,
     loudness: gear.hear,
     volume: master.show,
@@ -540,6 +544,8 @@ export const createSession = (deck: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    /** Sound files of every layer. */
+    apart,
     /** The volume of everything. */
     master,
     /** What the knobs and pedals of MIDI devices do. */
