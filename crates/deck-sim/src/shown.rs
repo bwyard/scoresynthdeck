@@ -91,6 +91,8 @@ pub struct Everything {
 #[serde(rename_all = "camelCase")]
 pub struct ShownSong {
     tempo: f32,
+    /// How late every second step is heard, from 0 to 1.
+    swing: f32,
     bars: u8,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
@@ -221,6 +223,7 @@ impl From<&Recorder> for ShownSong {
         let song = recorder.song();
         Self {
             tempo: song.tempo,
+            swing: song.swing.amount(),
             bars: song.bars,
             steps: song.steps.clone(),
             layers: song

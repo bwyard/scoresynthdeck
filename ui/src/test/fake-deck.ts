@@ -327,6 +327,8 @@ const withSetting = (song: Song, change: Setting): Song => {
     case 'loudness':
     case 'round':
       return { ...levelled(song, change), canUndo: true };
+    case 'swing':
+      return { ...song, swing: change.amount, canUndo: true };
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
@@ -354,7 +356,7 @@ const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song =
     case 'levelEverywhere':
       return next;
     case 'clear':
-      return { ...next, steps: emptySteps(), layers: [] };
+      return { ...next, swing: 0, steps: emptySteps(), layers: [] };
     case 'output':
       return sent(next, change);
     default:

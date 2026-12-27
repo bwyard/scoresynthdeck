@@ -6,6 +6,7 @@ use crate::movement::Clock;
 use crate::sections::{Place, Round};
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::span::Track;
+use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, Press, Synth};
 use crate::theremin::Theremin;
 use std::sync::Arc;
@@ -76,6 +77,9 @@ pub(crate) struct Player {
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
+    /// The next tick that something can begin at, as it is written in the song. With swing that is not when it
+    /// is heard. It only goes on, so that no note is lost or comes twice when the swing changes meanwhile.
+    due: i64,
     /// Nothing while the open part goes round.
     spot: Option<Spot>,
     /// The place whose end goes round, together with the begin of the next one.
@@ -107,6 +111,7 @@ impl Player {
             takes: GroupGains::default(),
             song,
             now: None,
+            due: 0,
             spot: None,
             around: None,
             first: 0,
@@ -130,14 +135,14 @@ impl Player {
         Wanted::of(self.song.effects, self.song.tempo)
     }
 
-    /// Where the song is now, and how much of it goes by in a block.
-    pub fn ticks(&self) -> (Option<f64>, f64) {
-        (self.now, self.ticks_per_block())
+    /// Where the song is now, how much of it goes by in a block, and how it swings.
+    pub fn ticks(&self) -> (Option<f64>, f64, Swing) {
+        (self.now, self.ticks_per_block(), self.song.swing)
     }
 
     /// The same in beats, for what moves by itself.
     pub fn clock(&self) -> Clock {
-        let (now, ticks) = self.ticks();
+        let (now, ticks, _) = self.ticks();
         Clock {
             beat: now.map(|now| now / BEAT as f64),
             beats_per_block: ticks / BEAT as f64,
@@ -186,7 +191,7 @@ impl Player {
         self.around = None;
         self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
         self.first = 0;
-        self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
+        self.begin_at(if count_in { -BAR } else { 0 });
     }
 
     /// Begins somewhere in the open part, or in a place of the whole song. Notes that began before it are
@@ -206,7 +211,13 @@ impl Player {
             .round()
             .map_or((1, 0), |(round, began)| (round.length(), began));
         self.first = began + from.clamp(0, length - 1);
-        self.now = Some(self.first as f64);
+        self.begin_at(self.first);
+    }
+
+    /// This is where it is written, and not where it is heard.
+    fn begin_at(&mut self, tick: i64) {
+        self.due = tick;
+        self.now = Some(self.song.swing.heard(tick as f64));
     }
 
     /// Begins a little before the end of this place, and comes back there after the begin of the next one.
@@ -217,7 +228,7 @@ impl Player {
         self.around = Some(place);
         self.spot = Some(self.before_end(place, 0));
         self.first = 0;
-        self.now = Some(0.0);
+        self.begin_at(0);
     }
 
     /// At this tick it is a little before the end of the place.
@@ -395,7 +406,9 @@ impl Player {
     fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
         let ticks_per_block = self.ticks_per_block();
         let next = now + ticks_per_block;
-        let ticks = now.ceil() as i64..self.end.min(next.ceil() as i64);
+        let until = self.song.swing.written(next).ceil() as i64;
+        let ticks = self.due..self.end.min(until);
+        self.due = self.due.max(until);
         self.now = Some(next);
         for tick in ticks.clone() {
             self.walk(tick, heard);
@@ -427,12 +440,13 @@ impl Player {
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(self.song.open(), |place| place.section);
         for due in round.due(tick - began, self.song.mix.beat) {
+            let length = self.song.swing.heard_length(tick, due.length);
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
                 velocity: due.velocity,
                 own: due.own,
-                blocks: Some((due.length as f64 / ticks_per_block).max(1.0) as u32),
+                blocks: Some((length / ticks_per_block).max(1.0) as u32),
                 route: due.route,
                 from: Some((section, due.layer)),
             });
@@ -576,7 +590,7 @@ mod tests {
         let clock = player.clock();
         let now = clock.beat.expect("it runs");
         assert!((now - beat).abs() < 1e-6, "{now} and not {beat}");
-        let (ticks, ticks_per_block) = player.ticks();
+        let (ticks, ticks_per_block, _) = player.ticks();
         assert!((ticks.expect("it runs") - beat * 960.0).abs() < 1e-3);
         assert!((ticks_per_block - clock.beats_per_block * 960.0).abs() < 1e-9);
     }

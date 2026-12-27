@@ -7,6 +7,7 @@
   import type { Session } from '../../session.svelte';
   import SongSettings from '../../sigils/SongSettings.svelte';
   import Steps from '../../sigils/Steps.svelte';
+  import Swing from '../../sigils/Swing.svelte';
   import Where from '../../glyphs/Where.svelte';
 
   type Props = {
@@ -45,6 +46,7 @@
         ? 'Touch a step to add it'
         : `Touch a step to add ${noteName(session.stepNote)}`}
     </p>
+    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
   </header>
   <Steps {session} />
   <p class="others">
@@ -61,7 +63,7 @@
   </p>
   <footer>
     <SongSettings tape={session.tape} />
-    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
+    <Swing tape={session.tape} />
   </footer>
 </div>
 
@@ -89,6 +91,9 @@
     font-size: 1rem;
     line-height: 1.25;
   }
+  header p {
+    flex: 1;
+  }
   .others {
     padding: 2px 0;
     overflow: hidden;
@@ -106,6 +111,6 @@
   }
   footer {
     display: flex;
-    gap: 2rem;
+    gap: 1.5rem;
   }
 </style>
