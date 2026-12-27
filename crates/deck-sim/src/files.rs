@@ -90,7 +90,7 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_levels() || song.has_only_here() {
+    if !song.has_first_levels() || song.has_only_here() || song.has_rounds() {
         FORMAT
     } else if !song.has_first_mix() {
         GROUPS
@@ -894,7 +894,17 @@ mod tests {
         };
         let loudness = |layer, volume| Change::Loudness { layer, volume };
         let mute = |layer| Change::Mute { layer, muted: true };
-        for change in [loudness(Some(0), 0.4), loudness(None, 1.5), mute(None)] {
+        let round = Change::Round {
+            layer: 0,
+            bars: Some(1),
+        };
+        assert!(sung().bars > 1);
+        for change in [
+            loudness(Some(0), 0.4),
+            loudness(None, 1.5),
+            mute(None),
+            round,
+        ] {
             let song = sung()
                 .changed(change)
                 .changed(Change::Arrange { how: Arrange::Copy });

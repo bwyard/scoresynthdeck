@@ -269,6 +269,7 @@ export const NEW_LAYER: Layer = {
   notes: [],
   lines: [],
   output: NO_MIX.keys,
+  bars: null,
   different: false,
 };
 
@@ -297,8 +298,8 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   }
 };
 
-type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' }>;
-/** How loud a layer is, or the beat. */
+type LevelChange = Extract<Change, { kind: 'mute' | 'loudness' | 'round' }>;
+/** How loud and how long a layer is, or how loud the beat is. */
 const levelled = (song: Song, { kind: _kind, layer, ...level }: LevelChange): Song =>
   layer === null
     ? { ...song, beat: { ...song.beat, ...level } }
@@ -317,6 +318,7 @@ const withSetting = (song: Song, change: Setting): Song => {
     }
     case 'mute':
     case 'loudness':
+    case 'round':
       return { ...levelled(song, change), canUndo: true };
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };

@@ -2,8 +2,9 @@
   import { whereText } from '../../arranging';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
-  import { volumeText } from '../../layering.svelte';
+  import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
+  import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
@@ -25,7 +26,9 @@
   </Where>
   <section>
     <Scroll>
-      {#each layering.rows as { name, muted, volume, different }, at (at)}
+      {#each layering.rows as one, at (at)}
+        {const { name, muted, volume } = $derived(one)}
+        {const about = $derived(aboutRow(one))}
         <div class="row" role="group" aria-label={name}>
           <Button
             isLeft
@@ -35,7 +38,7 @@
               layering.choose(at);
             }}
             ><span class={{ muted }}>{name}</span>
-            {#if different}<small>different here</small>{/if}
+            {#if about}<small>{about}</small>{/if}
             <b>{volumeText(volume)}</b></Button
           >
           <Button
@@ -55,6 +58,15 @@
           more="Louder"
           onturn={layering.louder}
         />
+        {#if layering.canBeShorter}
+          <Turner
+            name="Length"
+            text={barsText(row.bars)}
+            less="Shorter"
+            more="Longer"
+            onturn={layering.longerBy}
+          />
+        {/if}
         {#if isArranged}
           <Button onclick={layering.everywhere}>Do this in all parts</Button>
         {/if}

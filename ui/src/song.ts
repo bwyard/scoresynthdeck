@@ -1,6 +1,7 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
 import { NO_MIX } from './mixing';
+import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
@@ -32,6 +33,10 @@ export const EMPTY: Song = {
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
 
+/** After how many bars a layer begins again. It is never longer than its part. */
+export const roundOf = (layer: Pick<Layer, 'bars'> | undefined, { bars }: Pick<Song, 'bars'>) =>
+  Math.min(layer?.bars ?? bars, bars);
+
 export const barsText = (bars: number) => `${String(bars)} ${bars === 1 ? 'bar' : 'bars'}`;
 
 /** Where the song is, in words. Steps below zero are the count-in. */
@@ -43,8 +48,11 @@ export const placeText = (step: number | null, bars: number) => {
   return `Bar ${String(bar)} of ${String(bars)}  Beat ${String(beat)}`;
 };
 
+/** The step that plays now of something that begins again after some bars. */
+export const stepInRound = (step: number | null, bars: number) =>
+  step === null || step < 0 ? null : step % (bars * STEPS);
 /** The step of the bar that plays now. */
-export const stepInBar = (step: number | null) => (step === null || step < 0 ? null : step % STEPS);
+export const stepInBar = (step: number | null) => stepInRound(step, 1);
 
 /** When a song was saved, from its name. */
 export const savedAt = (name: string) =>

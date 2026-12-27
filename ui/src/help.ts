@@ -274,6 +274,16 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Let a short layer go round under a long one',
+    steps: [
+      'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
+      'Press Layers on [Main] or on [Build] and pick the short layer. Length says after how many bars it begins again.',
+      'A layer always begins again together with its part. Three bars in a part of four bars play once, and then their first bar.',
+      'What is after the end of its length is silent and not gone. Make it longer to hear it again. That is so for your voice too.',
+      'The beat always goes round every bar.',
+    ],
+  },
+  {
     title: 'Fade between two groups',
     steps: [
       'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
@@ -494,6 +504,7 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Build], then Layers. The beat is the first one in the list.',
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
       'It is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
     ],
   },
   {

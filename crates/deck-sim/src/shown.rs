@@ -148,6 +148,8 @@ struct ShownLayer {
     /// What the theremin plays in it.
     lines: Vec<Line>,
     output: Output,
+    /// After how many bars it begins again, if it does not go round with its part.
+    bars: Option<u8>,
     /// Whether it is different only here. That can only be in a part that follows another one.
     different: bool,
 }
@@ -205,6 +207,7 @@ impl From<&Layer> for ShownLayer {
             notes: layer.notes.iter().map(ShownNote::from).collect(),
             lines: layer.lines.clone(),
             output: layer.output,
+            bars: layer.bars,
             different: false,
         }
     }

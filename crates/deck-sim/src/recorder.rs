@@ -153,7 +153,10 @@ impl Recorder {
         // What is recorded belongs to the part that is open, so that one stays open.
         let waits = matches!(
             change,
-            Change::Arrange { .. } | Change::NewLayer | Change::RemoveLayer { .. }
+            Change::Arrange { .. }
+                | Change::NewLayer
+                | Change::RemoveLayer { .. }
+                | Change::Round { .. }
         );
         if waits && self.recording.is_some() {
             return self;
@@ -169,7 +172,9 @@ impl Recorder {
         let song = self.next(Song::clone(&self.song).changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
-            Change::NewLayer | Change::RemoveLayer { .. } => song.layers == self.song.layers,
+            Change::NewLayer | Change::RemoveLayer { .. } | Change::Round { .. } => {
+                song.layers == self.song.layers
+            }
             _ => false,
         };
         if is_same {
@@ -820,6 +825,29 @@ mod tests {
         assert_eq!((first.song().open(), pitches(&first)), (0, vec![60, 62]));
         let second = first.edited(arrange(Arrange::Open { section: 1 }));
         assert_eq!(pitches(&second), [70, 62]);
+    }
+
+    #[test]
+    fn how_long_a_layer_is_is_one_change_in_one_turn_and_waits_for_a_recording() {
+        let one = recording(&[(0, on(60)), (10, off(60))]);
+        let round = |bars| Change::Round {
+            layer: 0,
+            bars: Some(bars),
+        };
+        let long = one.clone().finished(None).edited(Change::Bars { bars: 8 });
+        let turned = [3, 2, 1]
+            .map(round)
+            .into_iter()
+            .fold(long.clone(), Recorder::edited);
+        assert_eq!(turned.song().layers[0].bars, Some(1));
+        assert_eq!(turned.clone().undone().song(), long.song());
+        // Longer than the part is as the part, so nothing was changed.
+        assert_eq!(
+            long.clone().edited(round(8)).before.len(),
+            long.before.len()
+        );
+        let recording = one.edited(Change::Bars { bars: 8 });
+        assert_eq!(recording.clone().edited(round(1)).song(), recording.song());
     }
 
     #[test]
@@ -1495,6 +1523,8 @@ mod tests {
                 .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
             layer.prop_map(|layer| Change::LevelEverywhere { layer }),
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
+            (0_usize..4, proptest::option::of(any::<u8>()))
+                .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         ]
     }
 

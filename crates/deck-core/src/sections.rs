@@ -7,7 +7,7 @@ use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
 use crate::synth::PARTS;
-use crate::take::Take;
+use crate::take::{Cut, Take};
 use serde::{Deserialize, Serialize};
 
 /// Not counted are those that are only different in one place.
@@ -152,6 +152,7 @@ impl<'a> Round<'a> {
     /// moment counts.
     pub fn hand_at(self, tick: f64) -> Option<(Point, Route)> {
         self.heard().rev().find_map(|(_, layer)| {
+            let tick = tick % layer.round(self.length()) as f64;
             let hand = layer.lines.iter().rev().find_map(|line| line.at(tick))?;
             Some((hand, layer.route()))
         })
@@ -187,24 +188,20 @@ impl<'a> Round<'a> {
                 layer: None,
             })
         });
-        let played = self
-            .heard()
-            .flat_map(|(at, layer)| {
-                layer
-                    .notes
-                    .iter()
-                    .map(move |note| (at, layer.route(), note))
-            })
-            .filter(move |(_, _, note)| note.at == tick)
-            .map(|(at, route, note)| Due {
+        let part = self.length();
+        let played = self.heard().flat_map(move |(at, layer)| {
+            let now = layer.moment(tick, part);
+            let notes = layer.notes.iter().filter(move |note| note.at == now);
+            notes.map(move |note| Due {
                 part: note.part,
                 note: note.note,
                 velocity: note.velocity,
                 own: Some(note.voice),
-                length: note.length,
-                route,
+                length: layer.heard_length(note.length, part),
+                route: layer.route(),
                 layer: Some(at),
-            });
+            })
+        });
         steps.chain(played)
     }
 
@@ -220,10 +217,18 @@ impl<'a> Round<'a> {
             let Some(take) = &layer.take else {
                 continue;
             };
+            let round = layer.round(self.length()) as f64;
+            let is_cut = layer.bars.is_some() || take.ticks as f64 > length;
+            let cut = is_cut.then_some(Cut {
+                round,
+                part: length,
+                ticks_per_frame,
+            });
             for (frame, out) in mix.iter_mut().enumerate() {
                 let tick = now + frame as f64 * ticks_per_frame;
                 if tick >= 0.0 {
-                    let x = take.at(tick % length);
+                    let tick = tick % length;
+                    let x = take.at(tick % round) * cut.map_or(1.0, |cut| cut.level(tick));
                     let [left, right] = gain(layer.route(), frame);
                     *out = [out[0] + x * left, out[1] + x * right];
                 }
@@ -240,6 +245,7 @@ impl<'a> Round<'a> {
             && steps.all(|note| *note < NOTES)
             && layers.all(|layer| {
                 is_volume(layer.volume)
+                    && layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars))
                     && layer.notes.iter().all(Note::is_sound)
                     && layer.take.iter().all(Take::is_sound)
                     && layer.lines.iter().all(Line::is_sound)

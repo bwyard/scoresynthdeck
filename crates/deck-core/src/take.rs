@@ -46,6 +46,28 @@ impl Take {
     }
 }
 
+/// How many samples it takes to go silent where a recording is cut off, and to come back. About 5 ms.
+const CUT_FRAMES: f64 = 240.0;
+
+/// Where a recording is cut off because its layer or its part begins again before it is over.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Cut {
+    /// Ticks, like the part that it is in.
+    pub round: f64,
+    pub part: f64,
+    pub ticks_per_frame: f64,
+}
+
+impl Cut {
+    /// How much of it is heard at this moment of the part, so that there is no click where it is cut.
+    pub(crate) fn level(self, tick: f64) -> f32 {
+        let since = tick % self.round;
+        let left = (self.round - since).min(self.part - tick);
+        let frames = since.min(left) / self.ticks_per_frame;
+        (frames / CUT_FRAMES).clamp(0.0, 1.0) as f32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

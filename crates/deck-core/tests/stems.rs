@@ -164,6 +164,9 @@ fn notes_of(song: &Song) -> Vec<(usize, i64, u8, f32)> {
     all
 }
 
+/// Its sound and note, when it begins, whether it is off, how loud it is, whether it is sung and its bars.
+type Made = (u8, u8, i64, bool, f32, bool, Option<u8>);
+
 fn songs() -> impl Strategy<Value = Song> {
     let one = (
         0_u8..6,
@@ -172,12 +175,13 @@ fn songs() -> impl Strategy<Value = Song> {
         any::<bool>(),
         0.0_f32..2.0,
         any::<bool>(),
+        proptest::option::of(1_u8..4),
     );
     let layers = proptest::collection::vec(one, 0..5);
-    let made = |all: Vec<(u8, u8, i64, bool, f32, bool)>| {
+    let made = |all: Vec<Made>| {
         let layers = all
             .into_iter()
-            .map(|(sound, note, at, muted, volume, sings)| {
+            .map(|(sound, note, at, muted, volume, sings, bars)| {
                 let take = Take {
                     id: 1,
                     ticks: BAR,
@@ -188,6 +192,7 @@ fn songs() -> impl Strategy<Value = Song> {
                     muted,
                     volume,
                     take: sings.then_some(take),
+                    bars,
                     ..layer(sound, note, at)
                 }
             });

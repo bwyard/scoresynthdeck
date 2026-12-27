@@ -32,7 +32,7 @@ import { layerName } from './layers';
 import { inRange, noteName } from './notes';
 import { partName } from './parts';
 import { createPicking } from './picking.svelte';
-import { stepInBar, TICKS_IN_BAR } from './song';
+import { roundOf, stepInRound, TICKS_IN_BAR } from './song';
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { NoteChange } from './types/NoteChange';
@@ -91,7 +91,8 @@ export const createListing = (around: Around) => {
   const grid = $derived(shown.kind === 'beat' ? FIRST_GRID : wantedGrid);
   const ticks = $derived(ticksOf(grid));
   const inBar = $derived(TICKS_IN_BAR / ticks);
-  const bars = $derived(tape.song.bars);
+  /** A layer can be shorter than its part. */
+  const bars = $derived(roundOf(layer, tape.song));
   const beat = $derived(shown.kind === 'beat' ? (tape.song.steps[shown.part] ?? []) : []);
   const rows = $derived.by(() => (layer ? layerRows(layer, bars, ticks) : beatRows(beat)));
   const at = $derived(rowAt(rows, spot));
@@ -422,7 +423,7 @@ export const createListing = (around: Around) => {
       return shown.kind === 'layer';
     },
     /** Whether this line plays now. */
-    isNow: (one: Row) => isPlaying(one, shown.kind === 'beat' ? stepInBar(tape.step) : tape.step),
+    isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, shown.kind === 'beat' ? 1 : bars)),
     get isFollowing() {
       return tape.playing && !isHeld;
     },

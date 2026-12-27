@@ -77,6 +77,9 @@ pub struct Layer {
     /// Songs from before there were groups have the usual one.
     #[serde(default, skip_serializing_if = "is_first")]
     pub output: Output,
+    /// After how many bars it begins again. Nothing when it goes round with its part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bars: Option<u8>,
 }
 
 impl Default for Layer {
@@ -89,6 +92,7 @@ impl Default for Layer {
             take: None,
             lines: Vec::new(),
             output: Output::default(),
+            bars: None,
         }
     }
 }
@@ -113,13 +117,43 @@ impl Layer {
         }
     }
 
+    /// How long it is before it begins again, in ticks. It is never longer than its part.
+    pub(crate) fn round(&self, part: i64) -> i64 {
+        let own = self.bars.map(|bars| i64::from(bars.max(1)) * BAR);
+        own.map_or(part, |own| own.min(part))
+    }
+
+    /// Where it is itself when its part is at this moment. It begins again with every round of the part.
+    pub(crate) fn moment(&self, tick: i64, part: i64) -> i64 {
+        tick % self.round(part)
+    }
+
+    /// With bars of its own a note ends where the next round has it again.
+    pub(crate) fn heard_length(&self, length: i64, part: i64) -> i64 {
+        self.bars.map_or(length, |_| length.min(self.round(part)))
+    }
+
+    /// Without its lines between two moments of the part, in every round.
+    fn erased(self, (from, to): (i64, i64), part: i64) -> Self {
+        let round = self.round(part);
+        if self.bars.is_none() {
+            return self.without(&(from..=to));
+        }
+        let begins = (0..).map(|nth| nth * round).take_while(|at| *at < part);
+        begins
+            .map(|begin| ((from - begin).max(0), (to - begin).min(round)))
+            .filter(|(from, to)| from < to)
+            .fold(self, |layer, (from, to)| layer.without(&(from..=to)))
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.notes.is_empty() && self.take.is_none() && self.lines.is_empty()
     }
 
     /// Whether it is only for the theremin, so that another line can go in it.
     fn is_drawing(&self) -> bool {
-        !self.muted && !self.lines.is_empty() && self.notes.is_empty() && self.take.is_none()
+        let has_only_lines = !self.lines.is_empty() && self.notes.is_empty() && self.take.is_none();
+        !self.muted && self.bars.is_none() && has_only_lines
     }
 
     fn without(self, part: &RangeInclusive<i64>) -> Self {
@@ -208,6 +242,11 @@ pub enum Change {
         layer: Option<usize>,
         volume: f32,
     },
+    /// Lets a layer of the open part go round after this many bars, or with its part.
+    Round {
+        layer: usize,
+        bars: Option<u8>,
+    },
     /// Turns the layers of all other parts that sound the same off or on too, and makes them as loud. Without
     /// a layer it is for the beats.
     LevelEverywhere {
@@ -267,7 +306,7 @@ impl Change {
     pub fn is_turn(self, song: &Song) -> bool {
         match self {
             Self::Note { how } => how.is_turn(song),
-            Self::Loudness { .. } => true,
+            Self::Loudness { .. } | Self::Round { .. } => true,
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }
@@ -281,6 +320,7 @@ impl Change {
             (Self::Note { how }, Self::Note { how: before }) => how.goes_on_from(before),
             (Self::Notes { how }, Self::Notes { how: before }) => how.goes_on_from(before),
             (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. }) => layer == before,
+            (Self::Round { layer, .. }, Self::Round { layer: before, .. }) => layer == before,
             _ => false,
         }
     }
@@ -311,6 +351,11 @@ impl Song {
     /// Whether every layer and every beat is as loud as it was made, and no beat is off.
     pub fn has_first_levels(&self) -> bool {
         self.rounds().all(Round::has_first_levels)
+    }
+
+    /// Whether any layer goes round by itself.
+    pub fn has_rounds(&self) -> bool {
+        self.all_layers().any(|layer| layer.bars.is_some())
     }
 
     /// Of the open part, in ticks.
@@ -356,6 +401,15 @@ impl Song {
         }
     }
 
+    /// How long a layer of the open part is before it begins again, in ticks. A layer that is not there has
+    /// the length of the part.
+    pub(crate) fn round_of(&self, layer: usize) -> i64 {
+        let part = self.length();
+        self.layers
+            .get(layer)
+            .map_or(part, |layer| layer.round(part))
+    }
+
     fn output_of(&mut self, source: Source) -> Option<&mut Output> {
         match source {
             Source::Beat => Some(&mut self.mix.beat),
@@ -388,6 +442,14 @@ impl Song {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
             }
+            Change::Round { layer, bars } => {
+                let bars = bars
+                    .map(|bars| bars.max(1))
+                    .filter(|bars| *bars < self.bars);
+                if let Some(layer) = self.layers.get_mut(layer) {
+                    layer.bars = bars;
+                }
+            }
             Change::LevelEverywhere { layer } => return self.with_level_everywhere(layer),
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
@@ -397,7 +459,9 @@ impl Song {
                 }
             }
             Change::Erase { from, to } => {
-                return self.with_lines(|layer| layer.without(&(from.min(to)..=from.max(to))));
+                let part = self.length();
+                let span = (from.min(to), from.max(to));
+                return self.with_lines(|layer| layer.erased(span, part));
             }
             Change::ClearLines => {
                 return self.with_lines(|layer| Layer {

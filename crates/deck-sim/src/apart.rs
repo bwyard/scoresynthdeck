@@ -389,18 +389,19 @@ mod tests {
 
         #[test]
         fn whatever_the_song_is_all_files_are_equally_long(
-            layers in proptest::collection::vec((0_u8..24, 40_u8..80, 0_i64..BAR, any::<bool>()), 1..4),
+            layers in proptest::collection::vec((0_u8..24, 40_u8..80, 0_i64..BAR, any::<bool>(), 1_u8..3), 1..4),
             echo in 0.0_f32..0.6,
             left in any::<bool>(),
         ) {
             let place = tempfile::tempdir().unwrap();
-            let layers = layers.into_iter().map(|(sound, note, at, muted)| {
+            let layers = layers.into_iter().map(|(sound, note, at, muted, bars)| {
                 let mut one = layer(sound, note);
                 one.notes[0].at = at;
                 one.muted = muted;
+                one.bars = Some(bars);
                 one
             });
-            let mut song = Song { layers: layers.collect(), tempo: 240.0, ..beat() };
+            let mut song = Song { layers: layers.collect(), tempo: 240.0, bars: 2, ..beat() };
             song = song.changed(Change::Effect { dial: deck_core::EffectDial::Echo, value: echo });
             if left {
                 song.mix.beat.speakers = Speakers::Left;

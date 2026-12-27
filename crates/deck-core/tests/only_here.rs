@@ -230,6 +230,28 @@ fn a_change_everywhere_goes_along_except_for_what_is_different_here() {
 }
 
 #[test]
+fn how_long_a_layer_is_goes_along_unless_it_is_different_here() {
+    let long = edit(
+        &arrange(&different(), Arrange::Everywhere),
+        Change::Bars { bars: 4 },
+    );
+    let here = arrange(&long, Arrange::Here { place: 2 });
+    let round = |layer, bars| Change::Round {
+        layer,
+        bars: Some(bars),
+    };
+    let here = edit(&here, round(ORGAN, 2));
+    let there = arrange(&here, Arrange::Everywhere);
+    let there = edit(&edit(&there, round(ORGAN, 1)), round(BASS, 3));
+    let bars = |section| {
+        let part = part(&there, section);
+        [BASS, ORGAN].map(|layer| part.layers[layer].bars)
+    };
+    assert_eq!(bars(0), [Some(3), Some(1)]);
+    assert_eq!(bars(2), [Some(3), Some(2)]);
+}
+
+#[test]
 fn layers_that_come_and_go_everywhere_come_and_go_here_too() {
     let at_first = arrange(&different(), Arrange::Open { section: 0 });
     let more = edit(&at_first, Change::NewLayer);
@@ -435,6 +457,8 @@ fn change() -> impl Strategy<Value = Change> {
         1 => (proptest::option::of(layer.clone()), 0.0_f32..2.0)
             .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
         1 => layer.clone().prop_map(|layer| Change::RemoveLayer { layer }),
+        1 => (layer.clone(), proptest::option::of(1_u8..4))
+            .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         1 => layer.clone().prop_map(move |layer| Change::Output { source: Source::Layer { layer }, output }),
         1 => Just(Change::NewLayer),
         2 => (layer.clone(), at.clone(), 20_u8..90).prop_map(|(layer, at, note)| {

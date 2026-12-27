@@ -17,6 +17,10 @@ sounds: Array<string>, notes: Array<Note>,
  */
 lines: Array<Line>, output: Output, 
 /**
+ * After how many bars it begins again, if it does not go round with its part.
+ */
+bars: number | null, 
+/**
  * Whether it is different only here. That can only be in a part that follows another one.
  */
 different: boolean, };
