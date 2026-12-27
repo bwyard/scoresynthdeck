@@ -3,9 +3,10 @@ use crate::effects::Rack;
 use crate::hands::{Hands, Moment};
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
-use crate::player::{Beat, Player};
+use crate::player::{Beat, Led, Player};
 use crate::song::{Note, Song};
 use crate::span::Track;
+use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
@@ -19,6 +20,8 @@ const CLICK_SECONDS: f32 = 0.012;
 const PIECE: usize = BLOCK * 20;
 /// More than a piece can bring, so that the list never has to grow while sound is worked out.
 const MOST_HEARD: usize = 256;
+/// More than anybody asks for at once.
+const MOST_PASSED: usize = 32;
 
 /// What the player asks of the deck. Whoever sends a song keeps a copy until the deck has let go of
 /// it, so that none is ever freed while sound is worked out.
@@ -88,6 +91,19 @@ pub enum Heard {
     Stopped { at: i64 },
     /// The whole song is over.
     End,
+}
+
+/// A piece of sound, and where the song was in it. It says when every beat is heard, to the sample.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Passed {
+    /// The frame at which it begins, in what `fill` wrote.
+    pub at: usize,
+    pub frames: usize,
+    /// In ticks since it began to play. Below zero while it counts in.
+    pub from: Option<f64>,
+    /// The next piece goes on from here, unless something else was asked for. Nothing when the song ended in it.
+    pub until: Option<f64>,
+    pub ticks_per_frame: f64,
 }
 
 #[derive(Debug)]
@@ -352,6 +368,8 @@ pub struct Deck<H> {
     piece: [Frame; PIECE],
     frames: usize,
     used: usize,
+    passed: [Passed; MOST_PASSED],
+    passed_count: usize,
 }
 
 /// Keeps loud chords from crackling.
@@ -428,6 +446,8 @@ impl<H: Helper> Deck<H> {
             piece: [SILENCE; PIECE],
             frames: 0,
             used: 0,
+            passed: [Passed::default(); MOST_PASSED],
+            passed_count: 0,
         }
     }
 
@@ -449,13 +469,22 @@ impl<H: Helper> Deck<H> {
     ) {
         let channels = channels.max(1);
         let mut wanted = output.len() / channels;
-        for frame in output.chunks_mut(channels) {
+        self.passed_count = 0;
+        for (at, frame) in output.chunks_mut(channels).enumerate() {
             if self.used >= self.frames {
                 while let Some(order) = orders() {
                     self.take(order, &mut heard);
                 }
                 self.tell_waiting(&mut heard);
+                let (from, ticks, _) = self.ticks();
                 self.next_piece(wanted, &mut heard);
+                self.has_passed(Passed {
+                    at,
+                    frames: self.frames,
+                    from,
+                    until: self.ticks().0,
+                    ticks_per_frame: ticks / BLOCK as f64,
+                });
                 self.tell_waiting(&mut heard);
             }
             let sides = self.piece.get(self.used).copied().unwrap_or_default();
@@ -469,6 +498,30 @@ impl<H: Helper> Deck<H> {
             self.used += 1;
             wanted = wanted.saturating_sub(1);
         }
+    }
+
+    /// The pieces that began in what `fill` wrote last.
+    pub fn passed(&self) -> &[Passed] {
+        self.passed.get(..self.passed_count).unwrap_or_default()
+    }
+
+    fn has_passed(&mut self, passed: Passed) {
+        if let Some(place) = self.passed.get_mut(self.passed_count) {
+            *place = passed;
+            self.passed_count += 1;
+        }
+    }
+
+    /// Lets the song go at the speed of another device, or at its own again.
+    pub fn follow(&mut self, led: Option<Led>) {
+        if let Some(song) = &mut self.song {
+            song.player.follow(led);
+        }
+    }
+
+    fn ticks(&self) -> (Option<f64>, f64, Swing) {
+        let song = self.song.as_ref();
+        song.map_or_default(|song| song.player.ticks())
     }
 
     /// Whether the helper gave the song back. Without it there is only silence.
@@ -653,10 +706,7 @@ impl<H: Helper> Deck<H> {
             self.cut();
         }
         let origin = self.song.as_ref().map_or(0, |song| song.player.origin());
-        let (now, ticks, swing) = self
-            .song
-            .as_ref()
-            .map_or_default(|song| song.player.ticks());
+        let (now, ticks, swing) = self.ticks();
         let mut clock = self.song.as_ref().map(|song| song.player.clock());
         if let Some(mut song) = self.song.take() {
             song.frames = self.frames;

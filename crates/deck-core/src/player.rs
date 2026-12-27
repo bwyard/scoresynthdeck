@@ -56,6 +56,15 @@ impl Seam {
     }
 }
 
+/// The speed of another device, in beats per minute. It is heard instead of the one of the song, which stays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Led {
+    /// How fast it goes now, so that both stay together.
+    pub speed: f64,
+    /// The speed without that. An echo keeps to this one.
+    pub tempo: f32,
+}
+
 /// Where it is in the whole song.
 #[derive(Clone, Copy, Debug)]
 struct Spot {
@@ -105,6 +114,7 @@ pub(crate) struct Player {
     stopped_at: Option<Closing>,
     riser: Riser,
     riser_gain: Gain,
+    led: Option<Led>,
 }
 
 impl Player {
@@ -135,7 +145,13 @@ impl Player {
             stopped_at: None,
             riser: Riser::new(sample_rate),
             riser_gain: Gain::default(),
+            led: None,
         }
+    }
+
+    /// Goes at the speed of another device from now on, or at its own. It goes on from where it is.
+    pub fn follow(&mut self, led: Option<Led>) {
+        self.led = led.filter(|led| led.speed.is_finite() && led.speed > 0.0);
     }
 
     /// Where it is, in ticks since the open part first began to go round.
@@ -191,7 +207,8 @@ impl Player {
     }
 
     pub fn effects(&self) -> Wanted {
-        Wanted::of(self.song.effects, self.song.tempo)
+        let tempo = self.led.map_or(self.song.tempo, |led| led.tempo);
+        Wanted::of(self.song.effects, tempo)
     }
 
     /// Where the song is now, how much of it goes by in a block, and how it swings.
@@ -267,16 +284,15 @@ impl Player {
         self.stop();
         self.begin_anew();
         self.around = None;
-        let before = |place| (0..place).map_while(|at| self.song.place(at));
         self.spot = place
             .filter(|place| self.song.place(*place).is_some())
             .map(|place| Spot {
                 place,
-                began: before(place).map(|place| self.song.span(place)).sum(),
+                began: self.song.began(place),
             });
         let (length, began) = self
             .round()
-            .map_or((1, 0), |(round, began)| (round.length(), began));
+            .map_or((1, 0), |(round, began)| (round.whole(), began));
         self.first = began + from.clamp(0, length - 1);
         self.begin_at(self.first);
     }
@@ -474,7 +490,8 @@ impl Player {
     }
 
     fn ticks_per_block(&self) -> f64 {
-        f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute
+        let speed = self.led.map_or(f64::from(self.song.tempo), |led| led.speed);
+        speed * BEAT as f64 / self.blocks_per_minute
     }
 
     /// Moves on by one block, and starts what begins in it.
