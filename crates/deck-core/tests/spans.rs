@@ -386,7 +386,9 @@ fn a_fill_or_a_copy_with_impossible_moments_adds_nothing_wrong() {
         assert_eq!(at, [STEP], "every {every}");
     }
     let all = song().copied(span(FIRST, i64::MIN, i64::MAX));
-    assert_eq!(song().pasted(&all, OTHER, i64::MIN).layers[1].notes, []);
+    for at in [i64::MIN, i64::MAX] {
+        assert_eq!(song().pasted(&all, OTHER, at).layers[1].notes, []);
+    }
 }
 
 proptest! {
