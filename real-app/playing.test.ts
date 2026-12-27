@@ -362,7 +362,7 @@ describe('groups and the volume, while notes are changed', () => {
 
   it('keeps the note and its group in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-d+.wav$/);
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     await app.press('New');
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
