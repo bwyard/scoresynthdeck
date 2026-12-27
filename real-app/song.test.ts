@@ -1,8 +1,6 @@
-import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, STATUS } from './checks';
-import { openSoundFile } from './sound-file';
+import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, saveSong } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -39,12 +37,6 @@ const openNotes = async () => {
 /** What it shows changes a moment after a button is pressed. */
 const shows = async (notes: readonly string[]) => {
   await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toEqual(notes);
-};
-const saveSong = async () => {
-  await app.press('Save');
-  await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
-  const name = /song-\d+\.wav$/.exec(await app.text(STATUS))?.[0] ?? '';
-  return openSoundFile(join(app.songs, name));
 };
 
 describe('a whole song with only the page Notes', () => {
@@ -133,7 +125,7 @@ describe('a whole song with only the page Notes', () => {
   });
 
   it('becomes a sound file with both parts', async () => {
-    const file = await saveSong();
+    const { file } = await saveSong(app);
     expect(file.channels).toBe(1);
     expect(file.seconds).toBeGreaterThan(2 * PART);
     const heard = [0, 4, 8].flatMap((step) =>

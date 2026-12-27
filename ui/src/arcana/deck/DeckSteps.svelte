@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { titleOf } from '../../arranging';
+  import { whereText } from '../../arranging';
   import StepRow from '../../glyphs/StepRow.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
@@ -40,8 +40,8 @@
 
 <div class="page">
   <Where
-    message={session.message}
-    path={['Build', titleOf(tape.song, tape.song.open), 'Notes']}
+    news={session.news}
+    path={['Build', whereText(tape.song), 'Notes']}
     next={listing.closed ? '' : listing.about}
   >
     <div class="layer">

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { MOST_TIMES, NAME_CHOICES, orderOf, timesText, titleOf } from '../../arranging';
+  import { MOST_TIMES, NAME_CHOICES, orderOf, placeWords, whereText } from '../../arranging';
+  import OnlyHere from '../../sigils/OnlyHere.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
-  import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import ChoiceBox from '../../sparks/ChoiceBox.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
@@ -13,34 +13,32 @@
   const order = $derived(orderOf(tape.song));
   const isArranged = $derived(tape.song.order.length > 0);
   const places = $derived(
-    order.map(({ section, times }, at) => {
-      const title = titleOf(tape.song, section);
-      const bars = barsText(tape.song.sections[section]?.bars ?? 0);
-      return {
-        title,
-        note: `${bars}, ${timesText(times)}`,
-        name: `${title}, place ${String(at + 1)}, ${timesText(times)}`,
-        isChosen: at === arranging.at,
-      };
-    }),
+    order.map((place, at) => ({
+      ...placeWords(tape.song, place, at),
+      isChosen: at === arranging.at,
+    })),
   );
-  const plays = $derived([
-    { name: 'This part', whole: false, isOn: !tape.isWhole },
-    { name: 'Whole song', whole: true, isOn: tape.isWhole },
-  ]);
+  const plays = [
+    { name: 'This part', what: 'part' },
+    { name: 'The change', what: 'change' },
+    { name: 'Whole song', what: 'whole' },
+  ] as const;
 </script>
 
 <div>
   <Where
-    message={session.message}
-    path={['Build', titleOf(tape.song, tape.song.open)]}
+    news={session.news}
+    path={['Build', whereText(tape.song)]}
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >
     {#if isArranged}
-      <span>Play</span>
-      {#each plays as { name, whole, isOn } (name)}
-        <Button {isOn} aria-pressed={isOn} onclick={() => tape.playWhole(whole)}>{name}</Button>
-      {/each}
+      <section>
+        <span>Play</span>
+        {#each plays as { name, what } (what)}
+          {const isOn = $derived(tape.plays === what)}
+          <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
+        {/each}
+      </section>
     {/if}
   </Where>
   <Scroll columns={4}>
@@ -55,6 +53,7 @@
       >
     {/each}
   </Scroll>
+  {#if arranging.hasOthers}<OnlyHere {session} />{/if}
   {#if isArranged}
     <section>
       <ChoiceBox
@@ -104,11 +103,12 @@
     grid-auto-columns: auto;
     gap: 0.3em;
   }
-  /* Five buttons in a row leave no room for the wide letters of some computers. */
+  /* This many buttons in a row leave no room for the wide letters of some computers. */
   section > :global(button) {
     padding-inline: 0.2em;
   }
   span {
+    align-self: center;
     opacity: 0.7;
   }
   p {

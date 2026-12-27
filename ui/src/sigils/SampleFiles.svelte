@@ -27,7 +27,7 @@
 </script>
 
 <div class="page">
-  <Where message={session.message} path={[who, 'Open a sample']} next="Touch a file to hear it">
+  <Where news={session.news} path={[who, 'Open a sample']} next="Touch a file to hear it">
     <Button onclick={session.commands.sounds}>All sounds</Button>
   </Where>
   <section>

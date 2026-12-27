@@ -1,4 +1,6 @@
+import { join } from 'node:path';
 import type { App } from './app';
+import { openSoundFile } from './sound-file';
 import { until } from './until';
 
 const AUDIBLE = 0.02;
@@ -15,6 +17,18 @@ export const STATUS = '.device [role=status]';
 /** On the screen, where every step has a button too. */
 export const STEPS = '.device [aria-label^="Step "]';
 export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
+
+/** Saves the song, and opens the sound file that is made. */
+export const saveSong = async (app: App) => {
+  const find = async () => /(song-\d+)\.wav$/.exec(await app.text(STATUS))?.[1];
+  await app.press('Save');
+  await until(
+    async () => (await find()) !== undefined,
+    () => 'the song is not saved',
+  );
+  const name = (await find()) ?? '';
+  return { name, file: openSoundFile(join(app.songs, `${name}.wav`)) };
+};
 
 /** Does something, and waits until there is a sound. */
 export const hear = async ({ ear }: App, act: () => unknown = () => undefined) => {
@@ -206,7 +220,26 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device')).includes('then press Add'),
   );
   await app.pressOnScreen('All parts');
+  const inLayers = await lookBehind('Layers', async () =>
+    (await app.text('.device .knobs')).includes('How loud'),
+  );
+  const inLoops = await lookBehind('Kept loops', async () =>
+    (await app.text('.device')).includes('Nothing is kept yet'),
+  );
+  await app.pressOnScreen('Layers');
+  await app.pressOnScreen('All parts');
+  const inOnlyHere = await lookBehind('Play it again later', async () =>
+    (await app.text('.device')).includes('Only here'),
+  );
+  const inHere = await lookBehind('Only here', async () =>
+    (await app.text('.device')).includes('and nowhere else'),
+  );
   await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Songs');
+  const inApart = await lookBehind('Save its layers apart', async () =>
+    (await app.text('.device')).includes('A sound file of every layer'),
+  );
   await app.pressOnScreen('Main');
   return [
     ...onPages,
@@ -229,5 +262,10 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inParts,
     ...inNotes,
     ...inNewLayer,
+    ...inLayers,
+    ...inLoops,
+    ...inOnlyHere,
+    ...inHere,
+    ...inApart,
   ];
 };

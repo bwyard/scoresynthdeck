@@ -5,6 +5,11 @@
 
   import Button from '../../sparks/Button.svelte';
 
+  const TITLES = {
+    part: 'Plays the song round and round',
+    whole: 'Plays the whole song once',
+    change: 'Plays the end of this part and the begin of the next one, round and round',
+  };
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tape } = $derived(session);
@@ -12,7 +17,7 @@
 
 <section>
   <Button
-    title={tape.isWhole ? 'Plays the whole song once' : 'Plays the song round and round'}
+    title={TITLES[tape.plays]}
     note={tape.playing ? 'playing now' : 'the song'}
     isOn={tape.playing}
     onclick={tape.togglePlay}

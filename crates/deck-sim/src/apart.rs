@@ -141,7 +141,7 @@ fn write_all(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::names;
+    use crate::files::{Saved, names};
     use deck_core::{
         Arrange, BAR, Change, Event, GROUPS, Layer, Note, SOUNDS, SoundGroup, Source, Speakers,
         Take, first_parts, name_of,
@@ -365,7 +365,7 @@ mod tests {
         save(place.path(), "song-7", &song, |_, _| true)?;
         assert_eq!(there(place.path()), ["song-7 layers", "song-7 layers 2"]);
         assert_eq!(there(&place.path().join("song-7 layers 2")).len(), 2);
-        assert_eq!(names(place.path()), [] as [String; 0]);
+        assert_eq!(names(place.path(), Saved::Song), [] as [String; 0]);
         // A file is where the folder has to be.
         let file = place.path().join("file");
         fs::write(&file, "")?;
@@ -389,18 +389,19 @@ mod tests {
 
         #[test]
         fn whatever_the_song_is_all_files_are_equally_long(
-            layers in proptest::collection::vec((0_u8..24, 40_u8..80, 0_i64..BAR, any::<bool>()), 1..4),
+            layers in proptest::collection::vec((0_u8..24, 40_u8..80, 0_i64..BAR, any::<bool>(), 1_u8..3), 1..4),
             echo in 0.0_f32..0.6,
             left in any::<bool>(),
         ) {
             let place = tempfile::tempdir().unwrap();
-            let layers = layers.into_iter().map(|(sound, note, at, muted)| {
+            let layers = layers.into_iter().map(|(sound, note, at, muted, bars)| {
                 let mut one = layer(sound, note);
                 one.notes[0].at = at;
                 one.muted = muted;
+                one.bars = Some(bars);
                 one
             });
-            let mut song = Song { layers: layers.collect(), tempo: 240.0, ..beat() };
+            let mut song = Song { layers: layers.collect(), tempo: 240.0, bars: 2, ..beat() };
             song = song.changed(Change::Effect { dial: deck_core::EffectDial::Echo, value: echo });
             if left {
                 song.mix.beat.speakers = Speakers::Left;

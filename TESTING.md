@@ -46,12 +46,18 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |
 | How loud each layer and the beat are, and taking a layer out | `ui/src/layering.test.ts`, `crates/deck-core/tests/levels.rs` |
+| A part that is different in one place: what is changed here stays here, the rest goes along, and the way back | `ui/src/only-here.test.ts`, `crates/deck-core/tests/only_here.rs`, inside `crates/deck-sim/src/recorder.rs` |
+| Layers of different length: a round sounds as if it were written out, nothing is lost and a voice does not click | `ui/src/rounds.test.ts`, `crates/deck-core/tests/rounds.rs` |
+| A loop that is kept for other songs: its own sounds, its length, the speed, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
+| How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
+| Fills: layers and beats in only the last bar, or in all others | `crates/deck-core/tests/fills.rs` |
+| Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
@@ -74,7 +80,9 @@ screen. It listens to what is played:
 - whether a note in the list of steps is heard when it is added, changed or gone to
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
 
-It makes a whole song from empty to sound file with only the page **Notes**, and listens to that file too. It saves
+It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
+has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
+every layer, and puts a loop of it in a song with another speed. It saves
 and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,

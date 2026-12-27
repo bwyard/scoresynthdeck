@@ -1,11 +1,13 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
 import { inRange } from './notes';
+import { barsText, roundOf } from './song';
 import { TURN } from './parts';
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { Change } from './types/Change';
 import type { Song } from './types/Song';
+import type { When } from './types/When';
 
 /** The beat, or a layer by its number in the list. */
 type Row = {
@@ -13,6 +15,13 @@ type Row = {
   readonly name: string;
   readonly muted: boolean;
   readonly volume: number;
+  /** After how many bars it begins again, and whether that is with its part. The beat has one bar. */
+  readonly bars: number;
+  readonly isWhole: boolean;
+  /** In which bars it is heard while it is on. */
+  readonly when: When;
+  /** Whether it is so only here. */
+  readonly different: boolean;
 };
 
 /** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
@@ -20,22 +29,47 @@ const AS_MADE = 1;
 const LOUDEST = 2;
 const LAYER_KNOB = 0;
 const VOLUME_KNOB = 1;
+const LENGTH_KNOB = 2;
 const HEARD_KNOB = 3;
-const HEARD = ['Off', 'On'];
+const OFF = 'Off';
+/** What it says beside the name, and what the knob calls it. */
+const HEARD: Readonly<Record<When, { readonly name: string; readonly about: string }>> = {
+  always: { name: 'On', about: '' },
+  lastBar: { name: 'Last bar only', about: 'last bar only' },
+  notLastBar: { name: 'Not last bar', about: 'not in the last bar' },
+};
+const WHENS: readonly When[] = ['always', 'lastBar', 'notLastBar'];
+const HEARD_CHOICES = [OFF, ...WHENS.map((when) => HEARD[when].name)];
+const heardAt = ({ muted, when }: Row) => (muted ? 0 : WHENS.indexOf(when) + 1);
 /** How far one press of − or + goes. */
 const PRESS = 0.1;
 
 export const volumeText = (volume: number) => String(Math.round(volume * 100));
 
-export const rowsOf = ({ beat, layers }: Song): readonly Row[] => [
-  { layer: null, name: 'Beat', muted: beat.muted, volume: beat.volume },
+export const rowsOf = ({ beat, beatDifferent, layers, bars }: Song): readonly Row[] => [
+  { ...beat, layer: null, name: 'Beat', bars: 1, isWhole: true, different: beatDifferent },
   ...layers.map((one, layer) => ({
     layer,
     name: `${String(layer + 1)} ${layerName(one)}`,
     muted: one.muted,
     volume: one.volume,
+    when: one.when,
+    bars: roundOf(one, { bars }),
+    isWhole: roundOf(one, { bars }) === bars,
+    different: one.different,
   })),
 ];
+
+/** What is special about it, for beside its name. */
+export const aboutRow = ({ isWhole, bars, when, different }: Row) =>
+  [
+    // What is only in one bar is not in every bar.
+    isWhole || when === 'lastBar' ? '' : `every ${bars === 1 ? 'bar' : barsText(bars)}`,
+    HEARD[when].about,
+    different ? 'different here' : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 /** A knob that comes past where it was made stops there. */
 export const volumeAfter = (volume: number, by: number) => {
@@ -71,10 +105,34 @@ export const createLayering = ({ tape, say }: Around) => {
       const value = next(volume);
       return value === volume ? undefined : { kind: 'loudness', layer, volume: value };
     });
-  const setHeard = (isHeard: boolean) =>
-    change(({ layer, muted }) =>
-      muted === isHeard ? { kind: 'mute', layer, muted: !isHeard } : undefined,
-    );
+  /** Off, or on in some bars or in all. */
+  const setHeard = (next: (choice: number) => number) =>
+    change((row) => {
+      const choice = inRange(next(heardAt(row)), 0, WHENS.length);
+      if (choice === heardAt(row)) return undefined;
+      const when = WHENS[choice - 1];
+      return when
+        ? { kind: 'when', layer: row.layer, when }
+        : { kind: 'mute', layer: row.layer, muted: true };
+    });
+
+  const most = $derived(tape.song.bars);
+  /** The beat is one bar, and a part of one bar leaves nothing to choose. */
+  const canBeShorter = $derived(row !== undefined && row.layer !== null && most > 1);
+  const setBars = (next: (bars: number) => number) =>
+    change(({ layer, bars }) => {
+      const value = inRange(next(bars), 1, most);
+      if (layer === null || value === bars) return undefined;
+      return { kind: 'round', layer, bars: value === most ? null : value };
+    });
+  const isBusy = () => {
+    const isIt = tape.recording || tape.listening;
+    if (isIt) say('Finish the recording first');
+    return isIt;
+  };
+  const longer = (next: (bars: number) => number) => {
+    if (canBeShorter && !isBusy()) void setBars(next);
+  };
 
   const dials = $derived.by((): readonly Slider[] => {
     if (!row) return [];
@@ -97,7 +155,16 @@ export const createLayering = ({ tape, say }: Around) => {
         text: volumeText(row.volume),
         most: LOUDEST * 100,
       },
-      listSlider({ name: 'Heard', knob: HEARD_KNOB }, HEARD, Number(!row.muted)),
+      ...(canBeShorter
+        ? [
+            listSlider(
+              { name: 'Length', knob: LENGTH_KNOB },
+              Array.from({ length: most }, (_, at) => barsText(at + 1)),
+              row.bars - 1,
+            ),
+          ]
+        : []),
+      listSlider({ name: 'Heard', knob: HEARD_KNOB }, HEARD_CHOICES, heardAt(row)),
     ];
   });
 
@@ -116,17 +183,20 @@ export const createLayering = ({ tape, say }: Around) => {
       choose(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
     },
+    get canBeShorter() {
+      return canBeShorter;
+    },
+    longerBy: (by: number) => {
+      longer((bars) => bars + by);
+    },
     louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
     /** Does the same with this layer in all other parts. */
     everywhere: async () => {
       await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
-      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is like this in all parts`);
+      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is as loud in all parts`);
     },
     remove: () => {
-      if (tape.recording || tape.listening) {
-        say('Finish the recording first');
-        return undefined;
-      }
+      if (isBusy()) return undefined;
       return change(({ layer }): Change | undefined => {
         if (layer === null) return undefined;
         say('Taken out. Undo brings it back');
@@ -140,7 +210,8 @@ export const createLayering = ({ tape, say }: Around) => {
       if (knob === LAYER_KNOB) choose(at + clicks);
       if (knob === VOLUME_KNOB)
         void setVolume((volume) => volumeAfter(volume, clicks * TURN * LOUDEST));
-      if (knob === HEARD_KNOB) void setHeard(clicks > 0);
+      if (knob === LENGTH_KNOB) longer((bars) => bars + clicks);
+      if (knob === HEARD_KNOB) void setHeard((choice) => choice + clicks);
     },
     turnTo: (knob: number, value: number) => {
       const slider = dials.find((one) => one.knob === knob);
@@ -149,7 +220,10 @@ export const createLayering = ({ tape, say }: Around) => {
       if (knob === LAYER_KNOB) choose(choice);
       if (knob === VOLUME_KNOB)
         void setVolume((volume) => volumeAfter(volume, value * LOUDEST - volume));
-      if (knob === HEARD_KNOB) void setHeard(choice > 0);
+      if (knob === LENGTH_KNOB) longer(() => choice + 1);
+      if (knob === HEARD_KNOB) void setHeard(() => choice);
     },
   };
 };
+
+export type Layering = ReturnType<typeof createLayering>;

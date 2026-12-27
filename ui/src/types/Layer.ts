@@ -2,6 +2,7 @@
 import type { Line } from "./Line";
 import type { Note } from "./Note";
 import type { Output } from "./Output";
+import type { When } from "./When";
 
 export type Layer = { muted: boolean, 
 /**
@@ -15,4 +16,16 @@ sounds: Array<string>, notes: Array<Note>,
 /**
  * What the theremin plays in it.
  */
-lines: Array<Line>, output: Output, };
+lines: Array<Line>, output: Output, 
+/**
+ * After how many bars it begins again, if it does not go round with its part.
+ */
+bars: number | null, 
+/**
+ * In which bars it is heard while it is on.
+ */
+when: When, 
+/**
+ * Whether it is different only here. That can only be in a part that follows another one.
+ */
+different: boolean, };

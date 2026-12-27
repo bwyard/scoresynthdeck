@@ -5,9 +5,10 @@
 
 use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
-use crate::files;
+use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
+use crate::loops::{self, KeptLoop};
 use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
 use tauri::State;
@@ -184,6 +185,12 @@ pub fn run_from(app: State<App>, from: i64, place: Option<usize>) {
     app.wires.order(Order::RunFrom { from, place });
 }
 
+/// Plays the end of a place in the whole song and the begin of the next one, round and round.
+#[tauri::command]
+pub fn run_around(app: State<App>, place: usize) {
+    app.wires.order(Order::Around { place });
+}
+
 /// Lets only one layer or beat of the open part be heard, or everything again.
 #[tauri::command]
 pub fn play_only(app: State<App>, track: Option<Track>) {
@@ -237,9 +244,29 @@ pub fn stop_apart(app: State<App>) {
     app.stop_apart();
 }
 
+/// Keeps a layer of the open part for other songs, or its beat when there is no layer.
+#[tauri::command]
+pub async fn keep_loop(app: State<'_, App>, layer: Option<usize>) -> Answer<KeptLoop> {
+    let folder = files::folder().map_err(in_words)?;
+    app.keep_loop_in(&folder, layer).map_err(in_words)
+}
+
+#[tauri::command]
+pub fn kept_loops() -> Vec<KeptLoop> {
+    files::folder().map_or_default(|folder| loops::list(&folder))
+}
+
+/// Puts a kept loop in the open part, as one more layer.
+#[tauri::command]
+pub async fn put_loop(app: State<'_, App>, name: String) -> Answer<ShownSong> {
+    let folder = files::folder().map_err(in_words)?;
+    app.put_loop_in(&folder, &name).map_err(in_words)
+}
+
 #[tauri::command]
 pub fn songs(app: State<App>) -> Vec<String> {
-    app.folder().map_or_default(files::names)
+    app.folder()
+        .map_or_default(|folder| files::names(folder, Saved::Song))
 }
 
 #[tauri::command]

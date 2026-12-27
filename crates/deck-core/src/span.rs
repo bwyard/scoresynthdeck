@@ -107,6 +107,14 @@ impl Song {
         }
     }
 
+    /// How long a layer is before it begins again. In a beat only the first bar has steps.
+    fn round_of_track(&self, track: Track) -> i64 {
+        match track {
+            Track::Layer { layer } => self.round_of(layer),
+            Track::Beat { .. } => self.length(),
+        }
+    }
+
     pub fn copied(&self, span: Span) -> Clip {
         let notes = self.notes_of(span.track).into_iter();
         Clip {
@@ -136,7 +144,7 @@ impl Song {
     }
 
     fn with_one(mut self, track: Track, note: Note) -> Self {
-        let has_place = (0..self.length()).contains(&note.at);
+        let has_place = (0..self.round_of_track(track)).contains(&note.at);
         match track {
             Track::Layer { layer } => {
                 let is_same = |other: &Note| {
@@ -252,8 +260,9 @@ impl Song {
                 let Some(voice) = voice.filter(|_| note < NOTES && every >= CLOSEST) else {
                     return self;
                 };
-                let end = span.to.min(self.length());
-                let length = length.clamp(1, self.length());
+                let round = self.round_of_track(span.track);
+                let end = span.to.min(round);
+                let length = length.clamp(1, round);
                 let moments = std::iter::successors(Some(span.from.max(0)), |at| Some(at + every));
                 moments.take_while(|at| *at < end).fold(self, |song, at| {
                     song.with_one(

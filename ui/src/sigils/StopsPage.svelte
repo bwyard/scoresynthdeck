@@ -15,7 +15,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={[capital(who), session.nameFor(session.selected), 'Pads it stops']}
     next="Such as an open hi-hat, which ends at a closed one"
   >

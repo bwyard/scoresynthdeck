@@ -129,6 +129,25 @@ describe('the page Layers', () => {
     });
   });
 
+  it('is heard only in the last bar, or in all others, for a fill', async () => {
+    const { deck, session, user, turn, row } = await openLayers();
+    turn(3, 2);
+    await within(row('Beat')).findByText('not in the last bar');
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'when', layer: null, when: 'notLastBar' });
+    turn(0, 1);
+    turn(3, 1);
+    await within(row('1 Organ')).findByText('last bar only');
+    expect(session.dials.find(({ name }) => name === 'Heard')?.text).toBe('Last bar only');
+    await user.click(within(row('1 Organ')).getByRole('button', { name: '1 Organ is on' }));
+    await user.click(await within(row('1 Organ')).findByRole('button', { name: '1 Organ is off' }));
+    expect(within(row('1 Organ')).getByText('last bar only')).toBeVisible();
+    turn(3, -9);
+    await within(row('1 Organ')).findByRole('button', { name: '1 Organ is off' });
+    turn(3, 1);
+    await within(row('1 Organ')).findByRole('button', { name: '1 Organ is on' });
+    expect(within(row('1 Organ')).queryByText('last bar only')).toBeNull();
+  });
+
   it('takes a layer out, but never the beat and never during a recording', async () => {
     const { deck, session, user, pick } = await openLayers();
     expect(screen.queryByRole('button', { name: 'Take this layer out' })).toBeNull();
@@ -147,13 +166,13 @@ describe('the page Layers', () => {
 
   it('says it is for all parts only when there are more', async () => {
     const { deck, user, pick } = await openLayers();
-    expect(screen.queryByRole('button', { name: 'Do this in all parts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'As loud in all parts' })).toBeNull();
     await user.click(button('All parts'));
     await user.click(button('Copy this part and go on'));
     await user.click(button('Layers'));
     await pick('1 Organ');
-    await user.click(button('Do this in all parts'));
+    await user.click(button('As loud in all parts'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'levelEverywhere', layer: 0 });
-    expect(await screen.findByText('This layer is like this in all parts')).toBeVisible();
+    expect(await screen.findByText('This layer is as loud in all parts')).toBeVisible();
   });
 });

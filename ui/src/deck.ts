@@ -9,6 +9,7 @@ import type { Everything } from './types/Everything';
 import type { Folder } from './types/Folder';
 import type { Gear } from './types/Gear';
 import type { Handle } from './types/Handle';
+import type { KeptLoop } from './types/KeptLoop';
 import type { LayerApart } from './types/LayerApart';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
@@ -150,6 +151,8 @@ export const deck = {
   run: (countIn: boolean, whole: boolean) => invoke<null>('run', { countIn, whole }),
   /** The same from a moment in it, in ticks. The whole song begins in that place of its order. */
   runFrom: (from: number, place: number | null) => invoke<null>('run_from', { from, place }),
+  /** The end of a place in the whole song and the begin of the next one, round and round. */
+  runAround: (place: number) => invoke<null>('run_around', { place }),
   /** Lets only this be heard of the open part, or everything again. */
   playOnly: (track: Track | null) => {
     send('play_only', { track });
@@ -163,6 +166,12 @@ export const deck = {
   stopApart: () => {
     send('stop_apart');
   },
+  /** Keeps a layer of the open part for other songs, or the beat without a number. */
+  keepLoop: (layer: number | null) => invoke<KeptLoop>('keep_loop', { layer }),
+  /** All kept loops, newest first. */
+  keptLoops: () => invoke<readonly KeptLoop[]>('kept_loops'),
+  /** Puts one of them in the open part, as one more layer. */
+  putLoop: (name: string) => invoke<Song>('put_loop', { name }),
   songs: () => invoke<readonly string[]>('songs'),
   open: (name: string) => invoke<Everything>('open', { name }),
   /** Begins another song, and gives the name of the old one if there was anything in it. */

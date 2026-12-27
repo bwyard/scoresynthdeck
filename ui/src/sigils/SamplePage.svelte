@@ -58,7 +58,7 @@
 </script>
 
 <div class="page">
-  <Where message={session.message} {path} next={isNaming ? NAME_IT : 'Drag Start and End'}>
+  <Where news={session.news} {path} next={isNaming ? NAME_IT : 'Drag Start and End'}>
     {#if cut && !isNaming}
       <Button
         disabled={sample?.isMissing}

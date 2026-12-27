@@ -280,7 +280,7 @@ describe('playing from the list', () => {
   it('plays only the part when only one layer of it is heard', async () => {
     const { user, session } = await openMore();
     await session.tape.arrange({ kind: 'copy' });
-    await session.tape.playWhole(true);
+    await session.tape.play('whole');
     await user.click(line('Only this layer'));
     expect(session.tape.isWhole).toBe(false);
     expect(line('Only this layer')).toHaveAttribute('aria-pressed', 'true');

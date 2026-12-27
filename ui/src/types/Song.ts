@@ -10,6 +10,10 @@ import type { Section } from "./Section";
 
 export type Song = { tempo: number, bars: number, steps: (number | null)[][], layers: Array<Layer>, beat: Level, 
 /**
+ * Whether the beat is different only here.
+ */
+beatDifferent: boolean, 
+/**
  * All parts of the song. The steps and layers are those of the one that is open.
  */
 sections: Array<Section>, open: number, 

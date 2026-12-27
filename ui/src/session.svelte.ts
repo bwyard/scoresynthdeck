@@ -1,5 +1,5 @@
 import { createApart } from './apart.svelte';
-import { createArranging } from './arranging';
+import { createArranging, placeAt } from './arranging';
 import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
@@ -26,6 +26,7 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
@@ -44,6 +45,7 @@ import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
 import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
+import type { News } from './news';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -70,6 +72,7 @@ export type Side =
   | 'beat'
   | 'steps'
   | 'layers'
+  | 'loops'
   | 'sounds'
   | 'songs'
   | 'apart'
@@ -116,9 +119,10 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The last note that was heard of a part. That is what goes on a step of the beat. */
   let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
-  let message = $state(BEGIN);
+  let news = $state.raw<News>({ text: BEGIN });
   /** What somebody has to know until it is over, whatever else happens. */
   let trouble = $state<string | null>(null);
+  const shownNews: News = $derived(trouble === null ? news : { text: trouble });
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
@@ -131,9 +135,11 @@ export const createSession = (deck: Deck, store: Store) => {
   );
 
   const say = (next: string) => {
-    message = next;
+    news = { text: next };
   };
-  const tape = createTape(deck, say);
+  /** The place in the order that was chosen last. */
+  let workingAt = $state(0);
+  const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
   const sampling = createSampling({
     deck,
     song: () => tape.song,
@@ -329,17 +335,18 @@ export const createSession = (deck: Deck, store: Store) => {
     say,
   });
   const layering = createLayering({ tape, say });
+  const keeping = createKeeping({ deck, tape, layering, say });
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
-  /** The place in the order that was chosen last. */
-  let workingAt = $state(0);
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
     choose: (next) => {
+      const isOther = next !== workingAt;
       workingAt = next;
+      if (isOther) void tape.follow();
     },
   });
   const choosers = {
@@ -351,6 +358,7 @@ export const createSession = (deck: Deck, store: Store) => {
     steps: listing,
     layers: layering,
     chop: chopping,
+    loops: keeping,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -430,6 +438,7 @@ export const createSession = (deck: Deck, store: Store) => {
     turnTheScreenTo(side === next ? 'pads' : next);
     if (side === 'sounds') browsing.goHome();
     if (side === 'songs') await tape.look();
+    if (side === 'loops') await keeping.look();
     if (side === 'gear' || side === 'settings') await gear.look();
     if (side === 'midi') await midi.look();
     if (side === 'files') await sampling.openFiles();
@@ -615,6 +624,8 @@ export const createSession = (deck: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    /** Loops that are kept for other songs. */
+    keeping,
     /** Sound files of every layer. */
     apart,
     /** The volume of everything. */
@@ -701,8 +712,11 @@ export const createSession = (deck: Deck, store: Store) => {
     get side() {
       return side;
     },
+    get news() {
+      return shownNews;
+    },
     get message() {
-      return trouble ?? message;
+      return shownNews.text;
     },
     get keyboards() {
       return keyboards;

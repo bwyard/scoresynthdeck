@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { loudestOf, notesOf } from './hearing';
+import { loudestOf, notesOf, strengthOf } from './hearing';
 
 /** A chunk of a sound file has a name, then how long it is. */
 const HEAD = 8;
@@ -38,6 +38,8 @@ export const openSoundFile = (path: string) => {
     channels,
     seconds: count / rate,
     most: (from: number, to: number) => loudestOf(valuesOf(from, to)),
+    /** How much of one note is heard in a quarter of a second. */
+    strength: (from: number, note: number) => strengthOf(valuesOf(from, from + 0.25), note),
     /** The notes from C3 to C6 that are heard in a quarter of a second. */
     notes: (from: number) => notesOf(valuesOf(from, from + 0.25), 48, 84),
   };

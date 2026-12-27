@@ -1,8 +1,8 @@
 //! The parts of a song and their order.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Heard, Layer, Note, Order, Part, Place, STEP,
-    SectionName, Song, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Heard, Layer, Note, Order, Part,
+    Place, STEP, SectionName, Song, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -188,6 +188,7 @@ fn a_song_with_a_place_that_leads_nowhere_is_refused() {
             id: 0,
             section,
             times,
+            ending: None,
         }],
         ..song.clone()
     };
@@ -366,7 +367,14 @@ fn any_change() -> impl Strategy<Value = Arrange> {
         at.clone().prop_map(|section| Arrange::Again { section }),
         at.clone().prop_map(|place| Arrange::Remove { place }),
         (at.clone(), at.clone()).prop_map(|(from, to)| Arrange::Move { from, to }),
-        (at, any::<u8>()).prop_map(|(place, times)| Arrange::Times { place, times }),
+        (at.clone(), any::<u8>()).prop_map(|(place, times)| Arrange::Times { place, times }),
+        (at, any::<Option<u8>>()).prop_map(|(place, beats)| Arrange::Ending {
+            place,
+            ending: beats.map(|beats| Ending {
+                kind: EndingKind::Fade,
+                beats
+            }),
+        }),
         Just(Arrange::Name {
             name: Some(SectionName::Verse)
         }),

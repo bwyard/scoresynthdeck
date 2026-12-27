@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { partText } from '../arranging';
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
   import { soundPath } from '../paths';
@@ -28,6 +29,7 @@
   </div>
   <div class="beside">
     <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
+    {#if partText(tape.song)}<b>{partText(tape.song)}</b>{/if}
     {#if tape.recording}
       <Button size="tight" isOn={tape.paused} onclick={tape.togglePause}
         >{tape.paused ? 'Go on' : 'Pause'}</Button
@@ -83,7 +85,7 @@
   .beside > span {
     opacity: 0.75;
   }
-  .beside > :global(button) {
+  .beside > :nth-child(3) {
     margin-left: auto;
   }
   .layers {

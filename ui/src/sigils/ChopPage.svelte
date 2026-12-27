@@ -62,7 +62,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={['Cut up', sample?.name]}
     next="Touch a piece to hear it. Drag a line to move it"
   >

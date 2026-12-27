@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { titleOf } from '../../arranging';
+  import { whereText } from '../../arranging';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
-  import { volumeText } from '../../layering.svelte';
+  import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
+  import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
@@ -16,16 +17,19 @@
 
 <div class="page">
   <Where
-    message={session.message}
-    path={['Build', titleOf(tape.song, tape.song.open), 'Layers']}
+    news={session.news}
+    path={['Build', whereText(tape.song), 'Layers']}
     next="100 is as loud as it was made"
   >
+    <Button onclick={() => session.show('loops')}>Kept loops</Button>
     <Button onclick={() => session.show('steps')}>Notes</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
     <Scroll>
-      {#each layering.rows as { name, muted, volume }, at (at)}
+      {#each layering.rows as one, at (at)}
+        {const { name, muted, volume } = $derived(one)}
+        {const about = $derived(aboutRow(one))}
         <div class="row" role="group" aria-label={name}>
           <Button
             isLeft
@@ -33,7 +37,10 @@
             aria-pressed={at === layering.at}
             onclick={() => {
               layering.choose(at);
-            }}><span class={{ muted }}>{name}</span> <b>{volumeText(volume)}</b></Button
+            }}
+            ><span class={{ muted }}>{name}</span>
+            {#if about}<small>{about}</small>{/if}
+            <b>{volumeText(volume)}</b></Button
           >
           <Button
             aria-label="{name} is {muted ? 'off' : 'on'}"
@@ -53,7 +60,16 @@
           onturn={layering.louder}
         />
         {#if isArranged}
-          <Button onclick={layering.everywhere}>Do this in all parts</Button>
+          <Button onclick={layering.everywhere}>As loud in all parts</Button>
+        {/if}
+        {#if layering.canBeShorter}
+          <Turner
+            name="Length"
+            text={barsText(row.bars)}
+            less="Shorter"
+            more="Longer"
+            onturn={layering.longerBy}
+          />
         {/if}
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>

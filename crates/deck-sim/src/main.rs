@@ -17,6 +17,7 @@ mod gear;
 mod jobs;
 mod keeper;
 mod kits;
+mod loops;
 mod mic;
 mod midi;
 #[cfg(target_os = "linux")]
@@ -79,6 +80,7 @@ fn main() -> tauri::Result<()> {
             commands::undo,
             commands::run,
             commands::run_from,
+            commands::run_around,
             commands::play_only,
             commands::stop,
             commands::click,
@@ -90,6 +92,9 @@ fn main() -> tauri::Result<()> {
             commands::layers_apart,
             commands::save_apart,
             commands::stop_apart,
+            commands::keep_loop,
+            commands::kept_loops,
+            commands::put_loop,
             commands::songs,
             commands::open,
             commands::begin,

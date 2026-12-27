@@ -35,7 +35,7 @@
 
 <div class="page">
   <Where
-    message={session.message}
+    news={session.news}
     path={['Pads', 'Drum kits']}
     next={isNaming ? NAME_IT : 'A kit is what all 16 pads play'}
   >

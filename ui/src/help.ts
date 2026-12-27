@@ -305,8 +305,49 @@ export const GUIDES: readonly Guide[] = [
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
-      'That is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
+    ],
+  },
+  {
+    title: 'Let a short layer go round under a long one',
+    steps: [
+      'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
+      'Press Layers on [Main] or on [Build] and pick the short layer. Length says after how many bars it begins again.',
+      'A layer always begins again together with its part. Three bars in a part of four bars play once, and then their first bar.',
+      'What is after the end of its length is silent and not gone. Make it longer to hear it again. That is so for your voice too.',
+      'The beat always goes round every bar.',
+    ],
+  },
+  {
+    title: 'Make a fill before the next part',
+    steps: [
+      'A fill is something else in the last bar, such as a run on the drums. It says that a new part comes.',
+      'Record the fill as a layer in the last bar of the part. Then press Layers on [Build], pick it, and turn Heard to Last bar only.',
+      'Turn Heard to Not last bar for what has to make room, such as the beat. It is silent in the last bar then.',
+      'When a part plays more than once, its last bar is that of the last time. So the fill comes only before the next part.',
+      'Is the fill one bar long? Give it a Length of 1 bar. Then you can play it in any bar.',
+      'With This part, every round ends with the fill.',
+    ],
+  },
+  {
+    title: 'Hear how one part goes into the next',
+    steps: [
+      'Press [Build] and touch the first of the two parts. Pick The change and press [Play].',
+      'You hear its last two bars and the first two of the next part, round and round. After the last part comes one empty bar.',
+      'Go on working while it plays: change its ending, make a fill, or turn a layer off. You hear it the next time round.',
+      'Touch another part to hear the change after that one.',
+    ],
+  },
+  {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press Layers on [Build] and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
+      'Open another song or begin a new one. Go to Kept loops again, pick the loop and press Put. It is one more layer of the open part, with its own sounds.',
+      'It follows the speed of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
+      'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
+      'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
+      'You can change it there. The kept one and your other songs stay as they were.',
     ],
   },
   {
@@ -332,6 +373,28 @@ export const GUIDES: readonly Guide[] = [
       'Play it again later puts the same part in once more. When you change it, it changes in every place.',
       'Take it out takes away one place. A part that is in no other place is gone then, and [Undo] brings it back.',
       'Pick Whole song and press [Play]. It plays everything once and stops. With This part, only the open part goes round.',
+    ],
+  },
+  {
+    title: 'End a part with a silence, a rise or a fade',
+    steps: [
+      'Press [Build] and touch the part. Then turn Ending. It is heard at the end of that place, just before the next part begins.',
+      'Silence is a short stop, and then everything begins again at once. Rise is noise that gets higher and louder.',
+      'Fade out makes everything softer until it is silent. Give it to the last part to end the whole song that way.',
+      'A part that plays more than once ends that way the last time only. An ending is never longer than its part.',
+      'Pick The change and press [Play] to hear it. With This part, the part goes round without its ending.',
+      'Echo and reverb die away by themselves, so they still sound in a silence.',
+    ],
+  },
+  {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. A layer can be silent the second time, or a note can be another one.',
+      'Press [Build] and touch the place that has to be different. Then press Only here.',
+      'Now change it: turn a layer off under Layers, change its notes, or record something. All other places stay as they are. Every page says Only here while you do that.',
+      'Press Everywhere to change the part in all its places again. What you did change only here stays as it is.',
+      'As elsewhere again makes the place the same as the others. [Undo] brings the difference back.',
+      'One place always stays the usual one, so Only here can not be pressed for the last of them.',
     ],
   },
   {
@@ -515,11 +578,21 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Use a loop again in another song',
+    steps: [
+      'Press [Build], then Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
+      'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds.',
+      'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
+    ],
+  },
+  {
     title: 'Make a layer softer or louder',
     steps: [
       'Press [Build], then Layers. The beat is the first one in the list.',
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
-      'It is for the part that is open. Do this in all parts makes it the same everywhere.',
+      'It is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
+      'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
+      'For a fill, turn knob 4 to Last bar only. Not last bar makes room for it, also for the beat.',
     ],
   },
   {
@@ -536,8 +609,18 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Make one loop. Then press [Build], and Copy this part and go on. Change the copy as you like.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
+      'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard before the next part begins.',
+      'Pick The change to hear only the end of a part and the begin of the next one, round and round.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
+    ],
+  },
+  {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. Press [Build] and touch the place that has to be different.',
+      'Press Only here. Now turn a layer off, or change its notes or its beat. The other places stay as they are.',
+      'Press Everywhere to change all places again. As elsewhere again takes the difference away.',
     ],
   },
   {

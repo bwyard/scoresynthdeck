@@ -49,13 +49,37 @@ pub fn folder() -> Result<PathBuf> {
 }
 
 /// What stands in the file next to the song.
-#[derive(Deserialize, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 struct Head {
     #[serde(default)]
     format: u32,
     /// The saved song that the one being made belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     saved_as: Option<String>,
+    /// What a kept loop is called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+}
+
+/// What a file is of, which is how its name begins.
+#[derive(Clone, Copy)]
+pub enum Saved {
+    Song,
+    Loop,
+}
+
+impl Saved {
+    fn start(self) -> &'static str {
+        match self {
+            Self::Song => "song-",
+            Self::Loop => "loop-",
+        }
+    }
+
+    fn has(self, name: &str) -> bool {
+        name.starts_with(self.start())
+            && Path::new(name).file_name().is_some_and(|file| file == name)
+    }
 }
 
 #[derive(Serialize)]
@@ -70,9 +94,9 @@ struct Page<'a> {
 /// and right differ.
 const MOST_MINUTES: f64 = 30.0;
 
-/// A name that no song has yet. It is the time in seconds, or the next one that is free.
-pub fn new_name<'a>(place: impl Into<Place<'a>>) -> Result<String> {
-    free_name(place.into(), "song-", Duration::as_secs)
+/// A name that nothing has yet. It is the time in seconds, or the next one that is free.
+pub fn new_name<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Result<String> {
+    free_name(place.into(), kind.start(), Duration::as_secs)
 }
 
 fn free_name(place: Place, begin: &str, count: fn(&Duration) -> u64) -> Result<String> {
@@ -88,10 +112,6 @@ fn free_name(place: Place, begin: &str, count: fn(&Duration) -> u64) -> Result<S
         .unwrap_or_else(|| Err("no name is free".into()))
 }
 
-fn is_song(name: &str) -> bool {
-    name.starts_with("song-") && Path::new(name).file_name().is_some_and(|file| file == name)
-}
-
 fn notes_file(name: &str) -> String {
     format!("{name}.json")
 }
@@ -104,7 +124,11 @@ fn take_file(take: &Take) -> String {
 fn format_of(song: &Song) -> u32 {
     if !song.has_no_samples() {
         FORMAT
-    } else if !song.has_first_levels() {
+    } else if !song.has_first_levels()
+        || song.has_only_here()
+        || song.has_rounds()
+        || song.has_endings()
+    {
         LEVELS
     } else if !song.has_first_mix() {
         GROUPS
@@ -115,10 +139,10 @@ fn format_of(song: &Song) -> u32 {
     }
 }
 
-fn write_notes(place: Place, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
+fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> Result<()> {
     let head = Head {
         format: format_of(song),
-        saved_as: saved_as.map(str::to_owned),
+        ..head
     };
     let text = serde_json::to_string(&Page { head, song })?;
     place.write(&notes_file(name), &format!("{name}.new"), |file| {
@@ -183,16 +207,21 @@ fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
         .collect()
 }
 
-fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
+/// A song without what the microphone heard and without its samples, which are in other files.
+fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
     let text = String::from_utf8(place.read(&notes_file(name))?)?;
-    let Head { format, saved_as } = serde_json::from_str(&text)?;
-    if format > FORMAT {
+    let head: Head = serde_json::from_str(&text)?;
+    if head.format > FORMAT {
         return Err("it was made with a newer version of Synth Deck".into());
     }
     let song: Song = serde_json::from_str(&text)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
+    Ok((head, song))
+}
+
+fn with_sounds(place: Place, song: Song) -> Song {
     let sounds = take_sounds(place, &song);
     let song = song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| Take {
@@ -201,10 +230,20 @@ fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
         }),
         ..layer
     });
-    Ok((
-        samples::bring(place, song),
-        saved_as.filter(|name| is_song(name)),
-    ))
+    samples::bring(place, song)
+}
+
+fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
+    let (head, song) = read_notes(place, name)?;
+    let saved_as = head.saved_as.filter(|name| Saved::Song.has(name));
+    Ok((with_sounds(place, song), saved_as))
+}
+
+fn belonging_to(saved_as: Option<&str>) -> Head {
+    Head {
+        saved_as: saved_as.map(str::to_owned),
+        ..Head::default()
+    }
 }
 
 /// Keeps the song that is being made, for the next start, and also where it is saved.
@@ -212,7 +251,7 @@ pub fn keep<'a>(place: impl Into<Place<'a>>, song: &Song, saved_as: Option<&str>
     let place = place.into();
     place.make()?;
     write_takes(place, song)?;
-    write_notes(place, CURRENT, song, saved_as)?;
+    write_notes(place, CURRENT, song, belonging_to(saved_as))?;
     saved_as.map_or(Ok(()), |name| save(place, name, song))
 }
 
@@ -240,7 +279,47 @@ pub fn save<'a>(place: impl Into<Place<'a>>, name: &str, song: &Song) -> Result<
     let place = place.into();
     place.make()?;
     write_takes(place, song)?;
-    write_notes(place, name, song, None)
+    write_notes(place, name, song, Head::default())
+}
+
+/// Puts a loop in the list of kept ones, and gives the name of its file.
+pub fn save_loop<'a>(place: impl Into<Place<'a>>, title: String, song: &Song) -> Result<String> {
+    let place = place.into();
+    place.make()?;
+    let name = new_name(place, Saved::Loop)?;
+    write_takes(place, song)?;
+    let head = Head {
+        title: Some(title),
+        ..Head::default()
+    };
+    write_notes(place, &name, song, head)?;
+    Ok(name)
+}
+
+/// What a kept loop is called, and the loop without what the microphone heard.
+pub fn look_at_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<(String, Song)> {
+    let (head, song) = read_notes(place.into(), name)?;
+    Ok((head.title.unwrap_or_default(), song))
+}
+
+pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
+    let place = place.into();
+    if !names(place, Saved::Loop).iter().any(|known| known == name) {
+        return Err("that loop is not there any more".into());
+    }
+    let song = with_sounds(place, look_at_loop(place, name)?.1);
+    let is_gone = |take: &Take| take.sound.is_empty();
+    if song
+        .all_layers()
+        .any(|layer| layer.take.as_ref().is_some_and(is_gone))
+    {
+        return Err("its recording is gone".into());
+    }
+    if let Some(sample) = song.samples.iter().find(|sample| sample.is_missing()) {
+        let name = &sample.name;
+        return Err(format!("{name} is missing. Open the same file again first").into());
+    }
+    Ok(song)
 }
 
 /// Whether its sound file would not get too long.
@@ -276,15 +355,15 @@ pub fn save_sound<'a>(place: impl Into<Place<'a>>, name: &str, song: Song) -> Re
         .write(&file, &new, |file| write_sound(file, has_sides, &sound))
 }
 
-/// The names of the saved songs, newest first.
-pub fn names<'a>(place: impl Into<Place<'a>>) -> Vec<String> {
+/// The names of all saved ones, newest first.
+pub fn names<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Vec<String> {
     let mut names: Vec<String> = place
         .into()
         .names()
         .iter()
         .filter_map(|file| {
             let name = file.strip_suffix(".json")?;
-            is_song(name).then(|| name.to_owned())
+            kind.has(name).then(|| name.to_owned())
         })
         .collect();
     names.sort_unstable_by(|a, b| b.cmp(a));
@@ -294,7 +373,7 @@ pub fn names<'a>(place: impl Into<Place<'a>>) -> Vec<String> {
 pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     let place = place.into();
     // Only names from the list, so that no other file can be asked for.
-    if !names(place).iter().any(|known| known == name) {
+    if !names(place, Saved::Song).iter().any(|known| known == name) {
         return Err("that song is not there any more".into());
     }
     Ok(read(place, name)?.0)
@@ -304,9 +383,9 @@ pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
-        NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers,
-        Strum,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
+        Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
+        Source, Speakers, Strum, When,
     };
 
     fn beat() -> Song {
@@ -323,7 +402,7 @@ mod tests {
         let folder = place.path().join("not made yet");
         save(&folder, "song-1", &Song::default())?;
         save(&folder, "song-2", &beat())?;
-        assert_eq!(names(&folder), ["song-2", "song-1"]);
+        assert_eq!(names(&folder, Saved::Song), ["song-2", "song-1"]);
         assert_eq!(open(&folder, "song-2")?, beat());
         Ok(())
     }
@@ -412,7 +491,7 @@ mod tests {
         keep(&folder, &Song::default(), None)?;
         keep(&folder, &beat(), None)?;
         assert_eq!(kept(&folder)?.0, beat());
-        assert_eq!(names(&folder), Vec::<String>::new());
+        assert_eq!(names(&folder, Saved::Song), Vec::<String>::new());
         assert!(!folder.join("current.new").exists());
         Ok(())
     }
@@ -446,7 +525,7 @@ mod tests {
         assert_eq!(heard(&open(place.path(), "song-1")?), [0.25, -0.5]);
         keep(place.path(), &sung(), None)?;
         assert_eq!(heard(&kept(place.path())?.0), [0.25, -0.5]);
-        assert_eq!(names(place.path()), ["song-1"]);
+        assert_eq!(names(place.path(), Saved::Song), ["song-1"]);
         Ok(())
     }
 
@@ -531,6 +610,51 @@ mod tests {
             &beat().changed(Change::Arrange { how: Arrange::Copy })
         )?);
         Ok(())
+    }
+
+    #[test]
+    fn a_place_that_is_different_is_saved_with_its_voice_and_only_then_needs_the_newest_version()
+    -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let read = || std::fs::read_to_string(place.path().join("song-1.json"));
+        let arrange = |song: Song, how| {
+            song.clone()
+                .changed(Change::Arrange { how })
+                .followed_from(&song)
+        };
+        let twice = arrange(sung(), Arrange::Again { section: 0 });
+        save(place.path(), "song-1", &twice)?;
+        assert!(read()?.contains("\"format\":2") && !read()?.contains("\"id\":1,\"muted"));
+        let here = arrange(twice.clone(), Arrange::Here { place: 1 });
+        save(place.path(), "song-1", &here)?;
+        assert!(read()?.contains("\"format\":4"));
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, here);
+        let voices = opened.all_layers().filter(|layer| {
+            layer
+                .take
+                .as_ref()
+                .is_some_and(|take| !take.sound.is_empty())
+        });
+        assert_eq!(voices.count(), 2);
+        // Both places have the same recording, so there is one file of it.
+        assert_eq!(takes_in(place.path())?, 1);
+        std::fs::write(
+            place.path().join("song-1.json"),
+            read()?.replace("\"of\":0", "\"of\":9"),
+        )?;
+        assert!(open(place.path(), "song-1").is_err());
+        assert_eq!(arrange(here, Arrange::AsElsewhere), twice);
+        Ok(())
+    }
+
+    fn takes_in(folder: &Path) -> Result<usize> {
+        let names = std::fs::read_dir(folder)?
+            .flatten()
+            .map(|entry| entry.file_name());
+        Ok(names
+            .filter(|name| name.to_string_lossy().starts_with("microphone-"))
+            .count())
     }
 
     #[test]
@@ -702,7 +826,7 @@ mod tests {
         std::fs::create_dir(folder.join("microphone-5.new"))?;
         assert!(save(folder, "song-1", &sung()).is_err());
         assert!(keep(folder, &sung(), None).is_err());
-        assert_eq!(names(folder), Vec::<String>::new());
+        assert_eq!(names(folder, Saved::Song), Vec::<String>::new());
         assert!(kept(folder).is_err());
         Ok(())
     }
@@ -741,7 +865,7 @@ mod tests {
     #[test]
     fn a_missing_folder_has_no_songs() {
         assert_eq!(
-            names(Path::new("there is no such folder")),
+            names(Path::new("there is no such folder"), Saved::Song),
             Vec::<String>::new()
         );
     }
@@ -883,7 +1007,28 @@ mod tests {
         };
         let loudness = |layer, volume| Change::Loudness { layer, volume };
         let mute = |layer| Change::Mute { layer, muted: true };
-        for change in [loudness(Some(0), 0.4), loudness(None, 1.5), mute(None)] {
+        let round = Change::Round {
+            layer: 0,
+            bars: Some(1),
+        };
+        let fade = Ending {
+            kind: EndingKind::Fade,
+            beats: 4,
+        };
+        let ending = |ending| Change::Arrange {
+            how: Arrange::Ending { place: 0, ending },
+        };
+        let when = |layer, when| Change::When { layer, when };
+        assert!(sung().bars > 1);
+        for change in [
+            loudness(Some(0), 0.4),
+            loudness(None, 1.5),
+            mute(None),
+            round,
+            ending(Some(fade)),
+            when(Some(0), When::LastBar),
+            when(None, When::NotLastBar),
+        ] {
             let song = sung()
                 .changed(change)
                 .changed(Change::Arrange { how: Arrange::Copy });
@@ -892,10 +1037,14 @@ mod tests {
         let as_before = sung()
             .changed(loudness(Some(0), 0.4))
             .changed(loudness(Some(0), 1.0))
+            .changed(ending(Some(fade)))
+            .changed(ending(None))
+            .changed(when(Some(0), When::LastBar))
+            .changed(when(Some(0), When::Always))
             .changed(mute(Some(0)));
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
-        assert!(!text.contains("\"beat\""));
+        assert!(!text.contains("\"beat\"") && !text.contains("ending"));
         Ok(())
     }
 
@@ -927,7 +1076,7 @@ mod tests {
     fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
         let place = tempfile::tempdir()?;
         for name in ["../song-1", "song-/../../x", "settings"] {
-            write_notes(place.path().into(), CURRENT, &beat(), Some(name))?;
+            write_notes(place.path().into(), CURRENT, &beat(), belonging_to(Some(name)))?;
             assert_eq!(kept(place.path())?.1, None, "{name}");
         }
         Ok(())
@@ -937,9 +1086,9 @@ mod tests {
     fn two_songs_in_the_same_second_get_different_names() -> Result<()> {
         let place = tempfile::tempdir()?;
         for _ in 0..3 {
-            save(place.path(), &new_name(place.path())?, &beat())?;
+            save(place.path(), &new_name(place.path(), Saved::Song)?, &beat())?;
         }
-        assert_eq!(names(place.path()).len(), 3);
+        assert_eq!(names(place.path(), Saved::Song).len(), 3);
         Ok(())
     }
 
