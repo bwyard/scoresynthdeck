@@ -62,6 +62,8 @@ export const writesNotes = async (app: App) => {
       () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
     );
   };
+  // Pressed on its own page, Build goes back to Main.
+  await app.pressOnScreen('Main');
   await app.pressOnScreen('Build');
   await app.pressOnScreen('Notes');
   await app.press('Note 60');

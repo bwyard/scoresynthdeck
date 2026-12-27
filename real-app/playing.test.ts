@@ -287,6 +287,7 @@ describe('the list of steps', () => {
 describe('groups and the volume, while notes are changed', () => {
   const GROUP = '.device [aria-label^="Layer 1:"] [aria-pressed=true]';
   const openNotes = async () => {
+    await app.pressOnScreen('Main');
     await app.pressOnScreen('Build');
     await app.pressOnScreen('Notes');
   };
