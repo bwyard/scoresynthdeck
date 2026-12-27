@@ -413,7 +413,7 @@ const main: Page = {
     upright('C502', [210, 84]),
   ],
   named: [],
-  notes: [[12, 12, 'Four times the same. At rest each relay joins its socket to ground.']],
+  notes: [[92, 12, 'Four times the same. At rest each relay joins its socket to ground.']],
 };
 const amp: Page = {
   title: 'Amp out',
@@ -429,7 +429,7 @@ const amp: Page = {
   ],
   named: [],
   notes: [
-    [12, 12, 'The same as the main outputs, with left on the tip and right on the ring.'],
+    [92, 12, 'The same as the main outputs, with left on the tip and right on the ring.'],
     [40, 92, 'The other two amplifiers of U6 are on the page of the modules.'],
   ],
 };
