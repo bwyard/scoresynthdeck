@@ -1,4 +1,4 @@
-use crate::audio::{self, Wires};
+use crate::audio::{self, Begin, Wires};
 use crate::disk::Place;
 use crate::files;
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -58,9 +58,7 @@ enum Caught {
 
 /// Asks the sound thread to go on with another speaker.
 struct Wanted {
-    speaker: Option<String>,
-    song: Arc<Song>,
-    volume: f32,
+    begin: Begin,
     tell: Sender<Result<(), String>>,
 }
 
@@ -131,7 +129,9 @@ impl App {
     pub fn start() -> Self {
         let wires = Arc::new(Wires::new());
         let (sound, wanted) = channel();
-        keep_sound(Arc::clone(&wires), wanted);
+        keep_sound(Arc::clone(&wires), wanted, |wires, with| {
+            audio::start(wires, with).map_err(|error| error.to_string())
+        });
         let keyboards = Arc::default();
         let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
         let (chosen, settings) = folder.as_deref().map_or_default(gear::read_or_soft);
@@ -181,12 +181,13 @@ impl App {
             self.wires.forget_orders();
             keeper.lend()
         };
-        let wanted = Wanted {
+        let volume = self.volume();
+        let begin = Begin {
             speaker,
             song,
-            volume: self.volume(),
-            tell,
+            volume,
         };
+        let wanted = Wanted { begin, tell };
         self.sound.send(wanted).map_err(|error| error.to_string())?;
         told.recv().unwrap_or_else(|error| Err(error.to_string()))
     }
@@ -861,27 +862,20 @@ impl Window for tauri::AppHandle {
 }
 
 /// Keeps the sound on a thread of its own, because not every system lets it move.
-fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
+fn keep_sound<S>(
+    wires: Arc<Wires>,
+    asked: Receiver<Wanted>,
+    start: impl Fn(&Arc<Wires>, Begin) -> Result<S, String> + Send + 'static,
+) {
     spawn(move || {
-        let mut playing = None;
-        for Wanted {
-            speaker,
-            song,
-            volume,
-            tell,
-        } in asked
-        {
+        let mut playing: Option<S> = None;
+        for Wanted { begin, tell } in asked {
             // Two at once would both take what is played.
             drop(playing.take());
             wires.stopped();
-            let started = audio::start(&wires, song, volume, speaker.as_deref());
-            let _ = tell.send(match started {
-                Ok(stream) => {
-                    playing = Some(stream);
-                    Ok(())
-                }
-                Err(error) => Err(error.to_string()),
-            });
+            let _ = tell.send(start(&wires, begin).map(|stream| {
+                playing = Some(stream);
+            }));
         }
     });
 }

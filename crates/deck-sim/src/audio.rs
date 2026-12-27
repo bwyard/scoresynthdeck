@@ -90,16 +90,10 @@ impl Wires {
 }
 
 /// Starts the sound. It stops when the stream is dropped.
-pub fn start(
-    wires: &Arc<Wires>,
-    song: Arc<Song>,
-    volume: f32,
-    speaker: Option<&str>,
-) -> Result<Stream, Box<dyn Error>> {
-    let device = gear::find(Kind::Speaker, speaker)?;
+pub fn start(wires: &Arc<Wires>, begin: Begin) -> Result<Stream, Box<dyn Error>> {
+    let device = gear::find(Kind::Speaker, begin.speaker.as_deref())?;
     let config = device.default_output_config()?;
     let wires = Arc::clone(wires);
-    let begin = Begin { song, volume };
     let stream = match config.sample_format() {
         SampleFormat::F32 => open::<f32>(&device, config.into(), wires, begin),
         SampleFormat::I16 => open::<i16>(&device, config.into(), wires, begin),
@@ -113,9 +107,11 @@ pub fn start(
 }
 
 /// What the sound begins with.
-struct Begin {
-    song: Arc<Song>,
-    volume: f32,
+pub struct Begin {
+    /// The id of the speaker, or nothing for the usual one.
+    pub speaker: Option<String>,
+    pub song: Arc<Song>,
+    pub volume: f32,
 }
 
 /// Makes the sound for as many speakers as there are.
@@ -186,7 +182,7 @@ fn open<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: StreamConfig,
     wires: Arc<Wires>,
-    Begin { song, volume }: Begin,
+    Begin { song, volume, .. }: Begin,
 ) -> Result<Stream, cpal::Error> {
     let deck = Deck::new(config.sample_rate, song, SecondCore::start()).at_volume(volume);
     let mut speakers = Speakers::new(deck, config.channels);
