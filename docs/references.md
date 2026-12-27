@@ -22,6 +22,12 @@ The licences themselves are in the app, under **Licences**.
 | Some ready-made sounds, and data of 91 FM sounds | [BeepBox](https://github.com/johnnesky/beepbox) (MIT) | Settings, see [what was taken](beepbox.md) | |
 | `crates/deck-models`: sitar, mandolin, whistle, bottle, saxophone, shakers | [Synthesis ToolKit](https://github.com/thestk/stk) by Perry R. Cook and Gary P. Scavone | Code, rewritten. Each file says what is different | Not looked into |
 
+The filters of Big mono and Warm poly follow their formula for quiet sounds within 0.5 dB up to 3 kHz. Above that
+they differ more, because of how samples work, and mostly take away too much: up to 0.9 dB at 4 kHz, 1.9 dB at 6 kHz,
+3.3 dB at 8 kHz and 5.4 dB at 10 kHz. It is most where the filter already takes away much, and less at its cutoff.
+Above 10 kHz it was not measured. The tests in `ladder.rs` and `chip.rs` hold these numbers.
+Running the filters at twice the samples would bring them closer, and would make them cost about twice as much.
+
 ## Making songs
 | Here | Builds on | Used as |
 |---|---|---|
