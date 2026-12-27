@@ -1,83 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import { collisions, stickingOut } from './fit';
 import { measured } from './measured';
+import { PLANS } from './designs';
 import { type Area, CASE } from './measurements';
 import { caseModel } from './model';
-import {
-  BOTTOM_SLOTS,
-  EDGE_SLOTS,
-  FEET,
-  FOOT,
-  MODULES,
-  NUTS,
-  PLAN,
-  PORT_DEPTH,
-  PORTS,
-  POSTS,
-  slotsOf,
-  SOUND_HOLES,
-  WIRES,
-} from './plan';
+import { BOTTOM_SLOTS, EDGE_SLOTS, FOOT, depthOf, slotsOf } from './plan';
 
-const { deck, items, thickness } = PLAN;
-const portsAt = (edge: string) => PORTS.filter((port) => port.edge === edge);
+describe.each(PLANS)('the plan of the deck: $title', (plan) => {
+  const { deck, items, thickness } = plan;
+  const portsAt = (edge: string) => plan.ports.filter((port) => port.edge === edge);
 
-describe('the plan of the deck', () => {
   it('has room for everything inside', () => {
     expect(collisions(items)).toEqual([]);
     expect(stickingOut(items, deck)).toEqual([]);
   });
 
-  it('can be held: it is no thicker than 4 cm', () => {
-    expect(thickness).toBeLessThanOrEqual(40);
+  it('can be held: it is no thicker than 4.3 cm', () => {
+    expect(thickness).toBeLessThanOrEqual(43);
   });
 
-  it.each(['left', 'right'])(
-    'has a place for a module on the %s side, with a nut on each side of the socket',
-    (edge) => {
-      const [socket] = portsAt(edge).filter(({ nuts }) => nuts);
-      const nuts = NUTS.filter((nut) => nut.edge === edge).map(({ at }) => at);
+  it.each(plan.ports.filter(({ nuts }) => nuts))(
+    'has a nut on each side of the socket $name',
+    (socket) => {
+      const nuts = plan.nuts.filter((nut) => nut.edge === socket.edge).map(({ at }) => at);
       expect(nuts).toHaveLength(2);
-      expect(((nuts[0] ?? 0) + (nuts[1] ?? 0)) / 2).toBe(socket?.at);
+      expect(((nuts[0] ?? 0) + (nuts[1] ?? 0)) / 2).toBe(socket.at);
     },
   );
 
-  it.each(MODULES)('lets $name reach its socket and nuts, and cover no other socket', (module) => {
-    const isCovered = ({ at }: { readonly at: number }) =>
-      at > module.y && at < module.y + module.height;
-    const covered = portsAt(module.edge).filter(isCovered);
-    expect(covered.map(({ nuts }) => Boolean(nuts))).toEqual([true]);
-    expect(NUTS.filter(({ edge }) => edge === module.edge).every(isCovered)).toBe(true);
-    expect(module.y + module.height).toBeLessThanOrEqual(deck.height);
+  it('lets every module reach its socket and nuts, and cover no other socket', () => {
+    plan.modules.forEach((module) => {
+      const isCovered = ({ at }: { readonly at: number }) =>
+        at > module.y && at < module.y + module.height;
+      const covered = portsAt(module.edge).filter(isCovered);
+      expect(covered.map(({ nuts }) => Boolean(nuts))).toEqual([true]);
+      expect(plan.nuts.filter(({ edge }) => edge === module.edge).every(isCovered)).toBe(true);
+      expect(module.y + module.height).toBeLessThanOrEqual(deck.height);
+    });
   });
 
-  it.each(PORTS)('has the opening for $name in the height of its edge', ({ opening }) => {
-    expect(PORT_DEPTH - opening[1] / 2).toBeGreaterThan(0);
-    expect(PORT_DEPTH + opening[1] / 2).toBeLessThan(thickness - 2 * CASE.wall);
+  it.each(plan.ports)('has the opening for $name in the height of its edge', (port) => {
+    const { opening } = port;
+    expect(depthOf(port) - opening[1] / 2).toBeGreaterThan(0);
+    expect(depthOf(port) + opening[1] / 2).toBeLessThan(thickness - 2 * CASE.wall);
   });
 
   it('has a wire to every socket, and only wires between things that are there', () => {
-    const names = PLAN.inside.map(({ name }) => name);
-    const joined = WIRES.flatMap(([from, to]) => [from, to]);
+    const names = plan.items.map(({ name }) => name);
+    const joined = plan.wires.flatMap(([from, to]) => [from, to]);
     expect(joined.filter((name) => !names.includes(name))).toEqual([]);
-    expect(PORTS.filter(({ name }) => !joined.includes(name))).toEqual([]);
+    expect(plan.ports.filter(({ name }) => !joined.includes(name))).toEqual([]);
   });
 
   it('stands on feet that cover no slot and no screw', () => {
     const reach = FOOT.across / 2;
     const isBelow = ({ x, y, width, height }: Area) =>
-      FEET.some(
+      plan.feet.some(
         ([footX, footY]) =>
           footX + reach > x &&
           footX - reach < x + width &&
           footY + reach > y &&
           footY - reach < y + height,
       );
-    expect([...slotsOf(BOTTOM_SLOTS), ...POSTS].filter(isBelow)).toEqual([]);
+    expect([...slotsOf(BOTTOM_SLOTS), ...plan.posts].filter(isBelow)).toEqual([]);
   });
 
   it('has no sound hole under a part that shows', () => {
-    const isUnder = SOUND_HOLES.filter(({ x, y }) =>
+    const isUnder = plan.soundHoles.filter(({ x, y }) =>
       deck.front.some(
         (item) => x > item.x && x < item.x + item.width && y > item.y && y < item.y + item.height,
       ),
@@ -86,8 +75,9 @@ describe('the plan of the deck', () => {
   });
 });
 
-describe('the model', () => {
-  const model = caseModel();
+describe.each(PLANS)('the model: $title', (plan) => {
+  const { deck, ports } = plan;
+  const model = caseModel(plan);
   const moduleOf = (name: string) =>
     new RegExp(String.raw`module ${name}\(\) \{[^]*?\n\}`).exec(model)?.[0] ?? '';
 
@@ -99,24 +89,42 @@ describe('the model', () => {
 
   it('cuts every socket, and closes every bracket', () => {
     const back = moduleOf('back');
-    expect(PORTS.filter(({ name }) => !back.includes(`// ${name}`))).toEqual([]);
+    expect(ports.filter(({ name }) => !back.includes(`// ${name}`))).toEqual([]);
     expect(model.match(/\{/g)?.length).toBe(model.match(/\}/g)?.length);
     expect(model).not.toMatch(/NaN|undefined/);
   });
 });
 
-describe('the measured drawings', () => {
-  const page = measured();
+describe.each(PLANS)('the measured drawings: $title', (plan) => {
+  const { deck, ports, thickness } = plan;
+  const page = measured(plan);
 
   it('are four sheets that name every socket and its use', () => {
     expect(page.match(/<svg /g)).toHaveLength(4);
-    const words = PORTS.flatMap(({ name, use }) => [name, use]);
+    const words = ports.flatMap(({ name, use }) => [name, use]);
     expect(words.filter((word) => !page.includes(`>${word}<`))).toEqual([]);
     expect(page).not.toMatch(/NaN|undefined/);
   });
 
   it('say how large the case is', () => {
-    expect(page).toContain('The case is 287.1 x 188.3 x 40,');
+    expect(page).toContain(`The case is ${[deck.width, deck.height, thickness].join(' x ')},`);
     expect(slotsOf(EDGE_SLOTS)).toHaveLength(EDGE_SLOTS.count);
+  });
+});
+
+describe('the three decks', () => {
+  it('have the size that their pictures and texts say', () => {
+    const sizes = PLANS.map(({ id, deck, thickness }) => [id, deck.width, deck.height, thickness]);
+    expect(sizes).toEqual([
+      ['separate', 287.1, 188.3, 40],
+      ['combo', 287.1, 188.3, 43],
+      ['everything', 323.1, 188.3, 43],
+    ]);
+  });
+
+  it('have their module sockets at the same place, so that one module fits all', () => {
+    const modulesOf = PLANS.map(({ ports }) => ports.filter(({ nuts }) => nuts));
+    const places = modulesOf.flatMap((ports) => ports.map((port) => [port.at, depthOf(port)]));
+    expect(new Set(places.map(String)).size).toBe(1);
   });
 });

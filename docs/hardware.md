@@ -24,20 +24,29 @@ Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record,
 Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. Knob 5 is the volume.
 
 ## Sizes
-The plan is the deck with the 8 inch screen: 287 x 188 x 40 mm. It is written down once, as code:
+The plan is a deck with the 8 inch screen. There are three designs of it, and none is chosen yet:
+
+| Design | Size, mm | What is different |
+|---|---|---|
+| `separate` | 287 x 188 x 40 | A socket for a microphone and one for an instrument |
+| `combo` | 287 x 188 x 43 | Two sockets that each take a microphone or an instrument |
+| `everything` | 323 x 188 x 43 | As `combo`, with a theremin and a plate to strum built in, and a second power board |
+
+The rubber feet add 5 mm. All sizes are written down once, as code:
 
 | File in `ui/src/device` | What |
 |---|---|
 | `measurements.ts` | Every key, pad, knob and button, each marked `known` (from the maker) or `guess` |
 | `decks.ts` | The screens, the deck around each of them, and the sliders |
-| `plan.ts` | Inside the 8 inch one: sockets, parts, screws, speakers, air and modules |
+| `plan.ts` | How any 8 inch deck is built: sockets, screws, speakers, air and modules |
+| `designs.ts` | What is different in each of the three |
 
 Everything else is made from it, and nothing is drawn by hand:
 
 - `pnpm case` writes to `case/out`: the model for OpenSCAD, drawings with all measurements, and the front at its real
   size to print. It also says when two parts want the same place
-- `bun case/make.ts <picture of the screen.png>` then makes the two halves as STL files (OpenSCAD) and the pictures
-  (Blender). `OPENSCAD` and `BLENDER` say where those programs are. It prints the SHA-256 of every file
+- `bun case/make.ts <picture of the screen.png> [folder] [design]` then makes the two halves as STL files (OpenSCAD) and the pictures
+  (Blender). `OPENSCAD` and `BLENDER` say where those programs are. It prints the SHA-256 of the solids, which are the same every time
 
 | Screen | Outside, mm | Lights up, mm | Case, cm |
 |---|---|---|---|
@@ -51,6 +60,8 @@ The 8 inch one has larger pads (14.5 mm, 13 on the others) and white keys (14 x 
 Its black keys are wider, so that they fill their row.
 
 ## Sockets
+These are the ones of `separate`.
+
 | Where | What |
 |---|---|
 | Back edge | Mic in: XLR. Line in (stereo), Out left, Out right, Pedal 1, Pedal 2: 6.35 mm. MIDI in and out: 3.5 mm. USB, Computer, Power: USB-C |
@@ -58,6 +69,10 @@ Its black keys are wider, so that they fill their row.
 | Left side | SD card, Headphones 2 (on a lap, or for a second person), a [module](modules.md) |
 | Right side | A [module](modules.md), on and off |
 
+- `combo` and `everything` have In 1 and In 2 instead of Mic in and Line in. Each is a
+  [combo socket](https://www.neutrik.com/en/product/ncj6fi-s), 3 mm higher inside than an XLR. Together they are one
+  stereo input
+- `everything` has two sockets for antennas that screw off, and only the module socket on the right
 - All sockets are wired by hand to their boards, so none of them has to sit where a board is
 - The outputs are 6.35 mm, balanced: an amp takes that plug as it is. A sound system (XLR) or a DJ mixer (RCA) needs
   only another cable. A DJ controller goes to `USB`, as any MIDI device
@@ -90,6 +105,9 @@ On paper, in watts. Nothing is measured. "Known" is from the maker or published 
 - A board such as the [UPS HAT (E)](https://www.waveshare.com/wiki/UPS_HAT_(E)) gives 5 V and 6 A, so 30 W. All at their most
   at once is over that. The firmware therefore keeps the pad lights below 1.5 W, which makes it 28.5 W. That is close,
   so a stronger board is better if there is one
+- `everything` has room for a second power board: a converter that gives the lights, the speakers and the hub their own
+  5 V, straight from the battery. With 5 V and 4 A more that is about 50 W in all, and the lights need no limit. Not chosen,
+  and first to find out: how much the protection of the battery lets through, and how warm it gets
 - All USB sockets of a Pi 4 together give 1.2 A (6 W). So the hub gets its power from the charging board, not from the Pi
 - An NVMe SSD can take 9 W while writing. A SATA one is enough: the USB of the Pi is the slower part
 - Four 21700 cells hold 72 Wh, about 61 Wh after losses: about 6 hours alone, 5.5 with everything plugged in, 2 at the
@@ -107,7 +125,8 @@ It needs a microphone input, a stereo line input, two balanced outputs and headp
 | [Pisound Micro](https://blokas.io/pisound-micro/docs/detailed-specs/) | 56 x 65 mm, everything on pins, MIDI in and out, 12 inputs for sliders, 69 euros | Sold out on 2026-12-26. No 48 V |
 
 The [Zynthian](https://blog.zynthian.org/2021/05/zynadac-v1-0-an-open-hardware-soundcard-for-zynthian/), also an instrument with a Pi, has its
-own board with the chips PCM5242 (out) and PCM1863 (in). A board of our own with those is the later step.
+own board with the chips PCM5242 (out) and PCM1863 (in). We want a board of our own from the start. A bought one is only to compare it with. The first of
+the three is not one of those, because it is not sold to us.
 
 ## Songs and samples
 An M.2 SSD, such as one of 1 TB, on the USB 3 of the Pi. The Pi can also start from it. It is changed by opening the
@@ -141,6 +160,9 @@ heaviest song for an hour, writing down the temperatures.
 
 ## Not decided or not done
 - Battery and charging. There is room for four 21700 cells, on paper about 5 hours. Plugged in for long use
+- Which of the three designs
+- The theremin inside `everything`: which board, how large it really is, and whether the antennas work this close to
+  a metal case. A theremin feels everything metal near it. Try that before the case is made
 - Turning off safely
 - Most sizes inside are guesses until the real parts are here
 - The case is longer than many 3D printers can print in one piece

@@ -23,7 +23,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
-| `case` | `pnpm case` makes a 3D model and a drawing from the sizes in `ui/src/device` |
+| `case` | `pnpm case` makes 3D models and drawings of three designs from the sizes in `ui/src/device`, `case/make.ts` the solid files and pictures |
 
 The app has two front pages, and both use the same screen:
 

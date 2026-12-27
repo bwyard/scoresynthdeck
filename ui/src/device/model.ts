@@ -2,16 +2,13 @@ import { type Area, CASE, type Item } from './measurements';
 import {
   BOTTOM_SLOTS,
   EDGE_SLOTS,
+  depthOf,
   HOOK,
-  HOOKS,
-  NUTS,
-  PLAN,
+  type Nut,
+  type Plan,
   type Port,
   PORT_DEPTH,
-  PORTS,
-  POSTS,
   slotsOf,
-  SOUND_HOLES,
 } from './plan';
 
 /** Between a part and the edge of its hole. */
@@ -51,7 +48,6 @@ const open = (item: Item) =>
   `translate(${list(item.x - GAP, item.y - GAP, -1)}) ${outline({ ...item, depth: CASE.wall + 2 }, GAP)} // ${item.name}`;
 const hole = (item: Item) => (item.window ? covered(item, item.window) : open(item));
 
-const { deck, thickness } = PLAN;
 const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
 
 const post = (item: Item) => {
@@ -78,6 +74,7 @@ const hookSlot = (at: number) => {
 
 /** A hole through an edge. The shape is drawn as if the edge lay flat. */
 const throughEdge = (
+  { deck }: Plan,
   { edge }: Pick<Port, 'edge'>,
   shape: string,
   deep: number = CASE.wall + PAST,
@@ -89,15 +86,16 @@ const throughEdge = (
   const x = edge === 'left' ? -PAST : deck.width - deep;
   return `translate(${list(x, 0, 0)}) rotate([90, 0, 90]) ${extruded}`;
 };
-const nutHole = ({ edge, at }: (typeof NUTS)[number]) =>
+const nutHole = (plan: Plan, { edge, at }: Nut) =>
   throughEdge(
+    plan,
     { edge },
     `translate(${list(at, PORT_DEPTH + CASE.wall)}) circle(d = ${SCREW.nut.toFixed(2)});`,
     SCREW.nutDepth,
   );
-const socket = (port: Port) => {
+const socket = (plan: Plan, port: Port) => {
   const { name, at, opening, isRound, screws, plate } = port;
-  const z = PORT_DEPTH + CASE.wall;
+  const z = depthOf(port) + CASE.wall;
   const main = isRound
     ? `translate(${list(at, z)}) circle(d = ${opening[0].toFixed(2)});`
     : `translate(${list(at, z)}) square(${list(...opening)}, center = true);`;
@@ -110,14 +108,14 @@ const socket = (port: Port) => {
         return `translate(${list(at + side * across, z + side * down)}) circle(d = 3.4);`;
       })
     : [];
-  return `${lines([main, ...beside, ...corners].map((shape) => throughEdge(port, shape)))} // ${name}`;
+  return `${lines([main, ...beside, ...corners].map((shape) => throughEdge(plan, port, shape)))} // ${name}`;
 };
-const screwHole = (item: Item) => {
+const screwHole = ({ thickness }: Plan, item: Item) => {
   const [x, y] = middleOf(item);
   const through = pin([x, y], thickness - CASE.wall - PAST, SCREW.through, CASE.wall + 2 * PAST);
   return `${through} ${pin([x, y], thickness - SCREW.headDepth, SCREW.head, SCREW.headDepth + PAST)}`;
 };
-const airHoles = [
+const airHolesOf = ({ thickness }: Plan) => [
   ...slotsOf(EDGE_SLOTS).map(({ x, width, height }) =>
     block(
       { x, y: -PAST, width, height: CASE.wall + 2 * PAST },
@@ -130,19 +128,20 @@ const airHoles = [
     block(slot, 0, thickness - CASE.wall - PAST, CASE.wall + 2 * PAST),
   ),
 ];
-const soundHoles = SOUND_HOLES.map(({ x, y, across }) =>
-  pin([x, y], -PAST, across, CASE.wall + 2 * PAST),
-);
 
 /** Goes a little into the wall, so that both are one piece. */
 const nutBlock = (item: Item) => block(item, 0.5, item.z + CASE.wall, item.depth);
 
 /** The case and everything in it, for OpenSCAD. `show` picks "all", "front" or "back". */
-export const caseModel = () => {
+export const caseModel = (plan: Plan) => {
+  const { deck, thickness, posts, nuts, hooks, ports } = plan;
   const { width, height, front } = deck;
+  const soundHoles = plan.soundHoles.map(({ x, y, across }) =>
+    pin([x, y], -PAST, across, CASE.wall + 2 * PAST),
+  );
   const { wall, corner } = CASE;
-  const printed: readonly Item[] = [...POSTS, ...NUTS];
-  const parts = PLAN.inside.filter((item) => !printed.includes(item));
+  const printed: readonly Item[] = [...posts, ...nuts];
+  const parts = plan.inside.filter((item) => !printed.includes(item));
   return `// The deck with a screen of ${String(deck.panel.inches)} inch.
 // Made by \`pnpm case\` from ui/src/device. Change the sizes there, not here.
 // Millimetres. z = 0 is the outside of the front.
@@ -158,7 +157,7 @@ module front() {
     ${lines(front.map(hole))}
     ${lines(soundHoles)}
   }
-  ${lines([...POSTS.map(post), ...HOOKS.map(hook)])}
+  ${lines([...posts.map(post), ...hooks.map(hook)])}
 }
 module back() {
   difference() {
@@ -167,9 +166,9 @@ module back() {
         translate([0, 0, ${wall.toFixed(2)}]) rounded(${list(width, height, thickness - wall)}, ${String(corner)});
         translate(${list(wall, wall, 0)}) rounded(${list(width - 2 * wall, height - 2 * wall, thickness - wall)}, ${String(corner - wall)});
       }
-      ${lines(NUTS.map(nutBlock))}
+      ${lines(nuts.map(nutBlock))}
     }
-    ${lines([...NUTS.map(nutHole), ...PORTS.map(socket), ...airHoles, ...HOOKS.map(hookSlot), ...POSTS.map(screwHole)])}
+    ${lines([...nuts.map((nut) => nutHole(plan, nut)), ...ports.map((port) => socket(plan, port)), ...airHolesOf(plan), ...hooks.map(hookSlot), ...posts.map((item) => screwHole(plan, item))])}
   }
 }
 module shown_parts() {

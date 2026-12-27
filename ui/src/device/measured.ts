@@ -1,21 +1,8 @@
 import { type Area, CASE, type Item } from './measurements';
-import {
-  EDGE_SLOTS,
-  FOOT,
-  NUTS,
-  PARTS,
-  PLAN,
-  type Port,
-  PORT_DEPTH,
-  PORTS,
-  POSTS,
-  slotsOf,
-  SOUND_HOLES,
-} from './plan';
+import { depthOf, EDGE_SLOTS, FOOT, type Plan, type Port, PORT_DEPTH, slotsOf } from './plan';
 
 /** Tabloid, on its side. It can be printed smaller: the numbers are what counts. */
 const SHEET = { width: 431.8, height: 279.4 } as const;
-const { deck, thickness } = PLAN;
 
 const say = (size: number) => String(Math.round(size * 10) / 10);
 const at = (size: number) => size.toFixed(2);
@@ -66,22 +53,24 @@ const inOrder = (places: readonly number[]) =>
 const columns = (items: readonly Item[]) => inOrder(items.map((item) => middleOf(item)[0]));
 const rows = (items: readonly Item[]) => inOrder(items.map((item) => middleOf(item)[1]));
 
-const { width, height } = deck;
-const outside = box({ x: 0, y: 0, width, height }, 'case', CASE.corner);
+const outsideOf = ({ deck: { width, height } }: Plan) =>
+  box({ x: 0, y: 0, width, height }, 'case', CASE.corner);
 
-const front = () => {
+const front = (plan: Plan) => {
+  const { deck, soundHoles } = plan;
+  const { width, height } = deck;
   const { glass, pads, knobs, keys, buttons, arrows, sliders } = deck;
   const lowest = Math.max(...keys.map(({ y }) => y));
   const upright = sliders.filter((slider) => slider.height > slider.width);
   const sides = [glass.x, glass.x + glass.width];
   const ends = [glass.y, glass.y + glass.height];
   return [
-    outside,
+    outsideOf(plan),
     ...deck.front.map((item) => drawn(item)),
     ...sliders.map((item) => box(item, 'dashed')),
     ...deck.front.filter(({ window }) => !window).map(label),
     ...sliders.map((item) => text(middleOf(item)[0], item.y - 1.5, item.name, 'name')),
-    ...SOUND_HOLES.map((hole) => ring(hole.x, hole.y, hole.across)),
+    ...soundHoles.map((hole) => ring(hole.x, hole.y, hole.across)),
     text(...middleOf(glass), `Hole for the screen: ${say(glass.width)} x ${say(glass.height)}`),
     across([0, width], -17),
     across([0, ...sides, ...columns([...buttons, ...arrows]), width], -8),
@@ -97,9 +86,9 @@ const front = () => {
 };
 
 /** Where somebody sees it who looks at that edge. From behind, the left of the deck is on the right, and from the right its back is. */
-const seenAt = ({ edge: side, at: place }: Pick<Port, 'edge' | 'at'>) => {
+const seenAt = ({ deck }: Plan, { edge: side, at: place }: Pick<Port, 'edge' | 'at'>) => {
   if (side === 'left' || side === 'front') return place;
-  return (side === 'back' ? width : height) - place;
+  return (side === 'back' ? deck.width : deck.height) - place;
 };
 type Plate = NonNullable<Port['plate']>;
 const plateAt = (x: number, y: number, { width: wide, height: high, screws }: Plate, way: number) =>
@@ -107,8 +96,8 @@ const plateAt = (x: number, y: number, { width: wide, height: high, screws }: Pl
     box({ x: x - wide / 2, y: y - high / 2, width: wide, height: high }, 'dashed'),
     ...[-0.5, 0.5].map((side) => ring(x + way * side * screws[0], y + side * screws[1], 3.4)),
   ].join('');
-const socket = (port: Port) => {
-  const [x, y, [wide, high]] = [seenAt(port), PORT_DEPTH + CASE.wall, port.opening];
+const socket = (plan: Plan, port: Port) => {
+  const [x, y, [wide, high]] = [seenAt(plan, port), depthOf(port) + CASE.wall, port.opening];
   const { screws = 0, plate } = port;
   const mirrored = port.edge === 'left' ? 1 : -1;
   return [
@@ -117,57 +106,64 @@ const socket = (port: Port) => {
       : box({ x: x - wide / 2, y: y - high / 2, width: wide, height: high }),
     ...(plate ? [plateAt(x, y, plate, mirrored)] : []),
     ...(screws ? [-1, 1].map((side) => ring(x + (side * screws) / 2, y, 3.4)) : []),
-    text(x, thickness + 5, port.name, 'name'),
+    text(x, plan.thickness + 5, port.name, 'name'),
   ].join('');
 };
-const air = () => {
+const air = ({ deck, thickness }: Plan) => {
   const slots = slotsOf(EDGE_SLOTS).map((slot) => ({
     ...slot,
-    x: width - slot.x - slot.width,
+    x: deck.width - slot.x - slot.width,
     y: CASE.wall + PORT_DEPTH - slot.height / 2,
   }));
   const xs = slots.map(({ x }) => x);
   const middle = (Math.min(...xs) + Math.max(...xs) + EDGE_SLOTS.width) / 2;
   return [...slots.map((slot) => box(slot)), text(middle, thickness + 5, 'Air', 'name')].join('');
 };
-const edge = (side: Port['edge'], length: number) => {
-  const ports = PORTS.filter((port) => port.edge === side);
-  const nuts = NUTS.filter((nut) => nut.edge === side);
+const edge = (plan: Plan, side: Port['edge'], length: number) => {
+  const { thickness } = plan;
+  const ports = plan.ports.filter((port) => port.edge === side);
+  const nuts = plan.nuts.filter((nut) => nut.edge === side);
   const middle = PORT_DEPTH + CASE.wall;
   return [
     box({ x: 0, y: 0, width: length, height: thickness }, 'case', 1.2),
     `<path class="thin" d="M0 ${String(CASE.wall)}H${at(length)}"/>`,
-    side === 'back' ? air() : '',
-    ...ports.map(socket),
-    ...nuts.map((nut) => ring(seenAt(nut), middle, 4)),
-    across([0, ...inOrder([...ports, ...nuts].map(seenAt)), length], -5),
-    down([0, middle, thickness], -7, thickness),
+    side === 'back' ? air(plan) : '',
+    ...ports.map((port) => socket(plan, port)),
+    ...nuts.map((nut) => ring(seenAt(plan, nut), middle, 4)),
+    across([0, ...inOrder([...ports, ...nuts].map((item) => seenAt(plan, item))), length], -5),
+    down(
+      [0, ...inOrder([middle, ...ports.map((port) => depthOf(port) + CASE.wall)]), thickness],
+      -7,
+      thickness,
+    ),
     down([0, thickness], -15, thickness),
   ].join('\n');
 };
 
-const inside = () => {
-  const nuts: readonly Item[] = NUTS;
-  const rooms = PLAN.inside.filter((item) => ![...POSTS, ...nuts].includes(item));
-  const large = rooms.filter((item) => PARTS.includes(item) && item.height > 34);
+const inside = (plan: Plan) => {
+  const { deck, parts, posts } = plan;
+  const { width, height } = deck;
+  const nuts: readonly Item[] = plan.nuts;
+  const rooms = plan.inside.filter((item) => ![...posts, ...nuts].includes(item));
+  const large = rooms.filter((item) => parts.includes(item) && item.height > 34);
   const { wall, corner } = CASE;
   const walls = { x: wall, y: wall, width: width - 2 * wall, height: height - 2 * wall };
   return [
-    outside,
+    outsideOf(plan),
     box(walls, 'thin', corner - wall),
-    ...rooms.map((item) => drawn(item, PARTS.includes(item) ? 'part' : 'room')),
-    ...[...POSTS, ...nuts].map((item) => drawn(item, 'post')),
+    ...rooms.map((item) => drawn(item, parts.includes(item) ? 'part' : 'room')),
+    ...[...posts, ...nuts].map((item) => drawn(item, 'post')),
     box(deck.screen, 'dashed'),
     text(105, 121, 'The screen lies above this', 'name'),
-    ...[...rooms, ...POSTS].map(label),
+    ...[...rooms, ...posts].map(label),
     ...large.map((item) => {
       const [x, y] = wordsAt(item);
       return text(x, y + 5, [item.width, item.height, item.depth].map(say).join(' x '), 'name');
     }),
     across([0, width], -8),
-    across([0, ...columns(POSTS), width], height + 9),
+    across([0, ...columns(posts), width], height + 9),
     down([0, height], width + 23, height),
-    down([0, ...rows(POSTS), height], width + 13, height),
+    down([0, ...rows(posts), height], width + 13, height),
   ].join('\n');
 };
 
@@ -181,10 +177,10 @@ const holeOf = ({ opening, isRound, screws, nuts, plate }: Port) =>
     ...(plate ? [`plate ${say(plate.width)} x ${say(plate.height)}`] : []),
     ...(nuts ? [`nuts ${say(nuts)} apart`] : []),
   ].join(', ');
-const table = () =>
+const table = ({ ports }: Plan) =>
   [
     row(['Socket', 'For', 'Edge', 'Hole', 'Room behind the wall'], 0, 'cell strong'),
-    ...PORTS.map((port, index) =>
+    ...ports.map((port, index) =>
       row(
         [port.name, port.use, port.edge, holeOf(port), port.room.map(say).join(' x ')],
         (index + 1) * 8,
@@ -193,14 +189,16 @@ const table = () =>
   ].join('\n');
 
 type Drawing = readonly [x: number, y: number, title: string, body: string];
-const NOTES = [
+const notesOf = ({ deck: { width, height }, thickness }: Plan) => [
   `Millimetres. The case is ${say(width)} x ${say(height)} x ${say(thickness)}, of aluminium, its walls are ${say(CASE.wall)}. Below it are rubber feet of ${say(FOOT.height)}. Distances go to the middle of each part.`,
   'The screen, the sliders, the Pico and the speakers have the sizes their makers give. All others are guesses until the real parts are here.',
 ];
-const sheet = (name: string, drawings: readonly Drawing[]) =>
+const sheet = (plan: Plan, name: string, drawings: readonly Drawing[]) =>
   `<svg viewBox="0 0 ${String(SHEET.width)} ${String(SHEET.height)}">
-${text(14, 14, `Synth deck, ${String(deck.panel.inches)} inch screen: ${name}`, 'heading')}
-${NOTES.map((note, index) => text(14, SHEET.height - 12 + index * 5, note, 'cell')).join('\n')}
+${text(14, 14, `Synth deck, ${String(plan.deck.panel.inches)} inch screen. ${plan.title}: ${name}`, 'heading')}
+${notesOf(plan)
+  .map((note, index) => text(14, SHEET.height - 12 + index * 5, note, 'cell'))
+  .join('\n')}
 ${drawings
   .map(
     ([x, y, title, body]) =>
@@ -210,7 +208,7 @@ ${drawings
 </svg>`;
 
 /** The case with all its measurements, on four sheets. */
-export const measured = () => `<!doctype html>
+export const measured = (plan: Plan) => `<!doctype html>
 <meta charset="utf-8" />
 <title>Synth deck, measurements</title>
 <style>
@@ -232,13 +230,23 @@ export const measured = () => `<!doctype html>
   .heading { font-size: 6px; text-anchor: start; }
   .strong, .title, .heading { font-weight: bold; }
 </style>
-${sheet('the front', [[70, 52, 'From above', front()]])}
-${sheet('the edges', [
-  [70, 52, 'The back edge, seen from behind. The front is up', edge('back', width)],
-  [70, 126, 'The front edge, as the player sees it', edge('front', width)],
-  [24, 200, 'The left edge. The back of the deck is on the left', edge('left', height)],
-  [232, 200, 'The right edge. The back of the deck is on the right', edge('right', height)],
+${sheet(plan, 'the front', [[70, 52, 'From above', front(plan)]])}
+${sheet(plan, 'the edges', [
+  [70, 52, 'The back edge, seen from behind. The front is up', edge(plan, 'back', plan.deck.width)],
+  [70, 126, 'The front edge, as the player sees it', edge(plan, 'front', plan.deck.width)],
+  [
+    24,
+    200,
+    'The left edge. The back of the deck is on the left',
+    edge(plan, 'left', plan.deck.height),
+  ],
+  [
+    232,
+    200,
+    'The right edge. The back of the deck is on the right',
+    edge(plan, 'right', plan.deck.height),
+  ],
 ])}
-${sheet('the sockets', [[24, 52, 'All sockets', table()]])}
-${sheet('inside', [[56, 52, 'From above, without the front', inside()]])}
+${sheet(plan, 'the sockets', [[24, 52, 'All sockets', table(plan)]])}
+${sheet(plan, 'inside', [[56, 52, 'From above, without the front', inside(plan)]])}
 `;

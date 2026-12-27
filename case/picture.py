@@ -1,9 +1,9 @@
 """Pictures of the deck, made in Blender from the sizes that `pnpm case` writes.
 
-    blender -b --factory-startup -P case/picture.py -- case/out/deck-8.json screen.png case/out
+    blender -b --factory-startup -P case/picture.py -- case/out/deck-8-combo.json screen.png case/out
 
 It makes seven pictures: front, above (also in silver), behind, with modules, open and inside.
-Every run gives the same pictures. It also saves a .blend file to look around in.
+Every run looks the same: the seed is fixed. It also saves a .blend file to look around in.
 Blender can only be told what to do in Python. No size of the deck is written here.
 """
 
@@ -44,6 +44,8 @@ COLOURS = {
     "foot": "#151417",
     "case words": "#ffffff",
     "SSD": "#c2564b",
+    "Theremin board": "#a0527f",
+    "Second power board": "#7a5fb0",
     "USB hub": "#c9a24a",
     "Audio board": "#3d6fb5",
     "module": "#4a4558",
@@ -236,6 +238,17 @@ def make_back(deck, parent):
     return back
 
 
+def make_combo(port, into, parent):
+    """The face of a socket for two kinds of plug: a ring, and a hole for the big plug in its middle."""
+    name = port["name"]
+    face = in_edge(port, 22.5, 22.5, 0.4, f"Face.{name}", material("black key"), parent, True)
+    face.location += into * 0.8
+    plug = in_edge(port, 9, 9, 0.2, f"Plug.{name}", material("metal", 0.3), parent, True)
+    plug.location += into * 0.6
+    dark = in_edge(port, 7, 7, 0.2, f"Dark.{name}", material("socket", 0.3), parent, True)
+    dark.location += into * 0.4
+
+
 def make_strings(module, x, parent):
     """Ridges to slide a finger over, from the back to the player."""
     side, count = 10, 13
@@ -276,7 +289,7 @@ def round_hole(hole):
 
 def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
     """A block in an edge, from outside to `deep` behind it."""
-    middle, low, far = port["at"], -port["depth"], port.get("far", 0)
+    middle, low, far = port["at"], -port["depth"] - port.get("lower", 0), port.get("far", 0)
     end = port.get("end", 0)
     if port["edge"] == "back":
         block = outline(middle - wide / 2, -1, wide, deep + 1, 0.01)
@@ -329,9 +342,12 @@ def make_sockets(deck, back, parent):
         (wide, high), is_round = port["opening"], port.get("isRound", False)
         cutters.append(in_edge(port, wide, high, wall + 1, f"Hole.{port['name']}", look, parent, is_round))
         sits = in_edge(port, wide + 2, high + 2, 4, f"Socket.{port['name']}", material("socket", 0.3), parent, is_round)
-        sits.location += into * (wall + 1.2)
+        # In the wall itself, so that it hides the block that stands for the room behind it.
+        sits.location += into * (wall - 0.6)
         if port.get("plate"):
             make_plate(port, into, parent)
+        if port["name"].startswith("In "):
+            make_combo(port, into, parent)
         for side in (-1, 1) if port.get("screws") else ():
             beside = {**port, "at": port["at"] + side * port["screws"] / 2}
             head = in_edge(beside, 5, 5, 0.2, f"Screw.{port['name']}", material("metal", 0.3), parent, True)
@@ -389,6 +405,37 @@ def make_key(item, parent):
     raised(item["name"], shape_of(item), shape_of(item), -6, OUT["key"], look, parent, ROUND)
 
 
+def make_strum(item, parent):
+    """Built in: a dark plate in the front, with a ridge for every string."""
+    shape, count = shape_of(item, 0, 2), 12
+    raised("Strum plate", shape, shape, -3, 0.5, material("black key", 0.3), parent, 0.4)
+    step = (item["height"] - 8) / count
+    for at in range(count):
+        ridge = outline(item["x"] + 3, item["y"] + 4 + (at + 0.5) * step - 1, item["width"] - 6, 2, 0.9)
+        raised(f"Strum plate.String {at + 1}", ridge, ridge, 0, 1.4, material("strings", 0.5), parent, 0.5)
+
+
+def make_built_in_antennas(deck, parent):
+    """Screwed into their sockets: one upright for the note, a loop for how loud it is."""
+    ports = {port["name"]: port for port in deck["ports"]}
+    if "Note antenna" not in ports:
+        return
+    look, low = material("metal", 0.2), -deck["portDepth"] - deck["wall"]
+    note, loud = ports["Note antenna"]["at"], ports["Loudness antenna"]["at"]
+    in_edge({**ports["Note antenna"], "depth": -low, "far": deck["width"] + 14}, 6, 6, 14, "Theremin.Arm", look, parent, True)
+    rod = circle(deck["width"] + 11, note - 3, 6, 32)
+    raised("Theremin.Note", rod, rod, low - 3, 190, look, parent, 1)
+    bpy.ops.mesh.primitive_torus_add(major_radius=34, minor_radius=2.4, major_segments=96, minor_segments=24)
+    loop = bpy.context.object
+    loop.name, loop.parent = "Theremin.Loudness", parent
+    loop.location = (-46, -loud, low)
+    loop.data.materials.append(look)
+    turn = [2 * math.pi * step / 32 for step in range(32)]
+    ring = [(2.5 * math.cos(a), 2.5 * math.sin(a)) for a in turn]
+    arm = raised("Theremin.Loop arm", ring, ring, 0, 14, look, parent)
+    arm.rotation_euler, arm.location = (0, math.pi / 2, 0), (-13, -loud, low)
+
+
 def make_controls(deck, parent):
     for item in deck["keys"]:
         make_key(item, parent)
@@ -398,6 +445,9 @@ def make_controls(deck, parent):
         make_knob(item, parent)
     for item in deck["sliders"]:
         make_slider(item, parent)
+    for item in deck["front"]:
+        if item["name"] == "Strum plate":
+            make_strum(item, parent)
     for item in deck["buttons"] + deck["arrows"]:
         raised(item["name"], shape_of(item), shape_of(item), -6, OUT["button"], material("button"), parent, ROUND)
         is_sign = len(item["name"]) <= 2
@@ -438,7 +488,7 @@ def seen_of(item, others):
 
 def make_wires(deck, parent):
     """A cable from thing to thing. Each goes up a little, so that all of them can be seen."""
-    places = {item["name"]: item for item in deck["inside"] + deck["sockets"]}
+    places = {item["name"]: item for item in deck["front"] + deck["inside"] + deck["sockets"]}
 
     def end_of(item, other):
         """The middle of its top, moved towards the other one but not out of it."""
@@ -587,7 +637,10 @@ def take(camera, file):
 
 
 def paint(colours):
+    """A design without modules has no colour for them."""
     for name, shade in colours.items():
+        if name not in bpy.data.materials:
+            continue
         shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
         shader.inputs["Base Color"].default_value = colour(shade)
 
@@ -600,6 +653,7 @@ def main():
     modules = group("Modules", 0)
     modules.location = (-deck["width"] / 2, deck["height"] / 2, 0)
     make_modules(deck, modules)
+    make_built_in_antennas(deck, modules)
     make_table(deck["thickness"] + deck["foot"]["height"])
     wide = deck["width"]
     cameras = {

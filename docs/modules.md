@@ -4,7 +4,8 @@ A module is something of its own that hooks on to a side of the deck, such as a 
 Anybody may build one. Nothing of this is built or tried yet, so the numbers can still change.
 
 ## The place for it
-One on the left side and one on the right, both the same. All sizes are in `ui/src/device/plan.ts`.
+One on the left side and one on the right, both the same. In the design `everything` the theremin and the strum plate are
+built in, and only the one on the right is there. The place is the same in all designs, so a module fits each of them. All sizes are in `ui/src/device/plan.ts`.
 
 | What | Size |
 |---|---|
