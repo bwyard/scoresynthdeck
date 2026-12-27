@@ -42,6 +42,17 @@ describe('the list of steps', () => {
     expect(line('Bar 2, step 1, empty')).toHaveTextContent('Bar 2');
   });
 
+  it('has a word above the loudness and the length, but not for the beat', async () => {
+    const { session } = await openSteps();
+    const words = () =>
+      [...document.querySelectorAll('.headings small')].map((word) => word.textContent);
+    expect(words()).toEqual(['Note', 'Loud', 'Long']);
+    session.listing.show({ kind: 'beat', part: 3 });
+    await waitFor(() => {
+      expect(words()).toEqual(['Note']);
+    });
+  });
+
   it('is a page of Build, and goes back to the parts', async () => {
     const { user } = await openSteps();
     expect(line('Build')).toHaveAttribute('aria-current', 'page');

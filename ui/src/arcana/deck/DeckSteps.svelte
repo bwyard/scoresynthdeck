@@ -86,6 +86,14 @@
         onpointerdown={listing.hold}
         onwheel={listing.hold}
       >
+        <!-- Every line says these words itself to who can't see them. -->
+        <div class="headings" aria-hidden="true">
+          <small class="note">Note</small>
+          {#if listing.hasLoudness}
+            <small>Loud</small>
+            <small>Long</small>
+          {/if}
+        </div>
         <Scroll>
           {#each listing.rows as row, at (`${String(row.step)}.${String(row.nth)}`)}
             {const isNow = $derived(row.step === listing.now)}
@@ -163,8 +171,29 @@
     min-height: 0;
   }
   .list {
+    /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
+    --places: 2.9em 1.4em 2.6em 2em 2.4em minmax(0, 1fr);
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
+  }
+  .headings {
+    display: grid;
+    grid-template-columns: var(--places);
+    gap: 0.5em;
+    padding: 0 0.4em;
+    font-size: 1rem;
+    line-height: 1.3;
+    text-align: right;
+    white-space: nowrap;
+  }
+  small {
+    font-size: 0.75rem;
+    opacity: 0.8;
+  }
+  .note {
+    grid-column: 3;
+    text-align: left;
   }
   .list > :global([data-scrolls]) {
     gap: 1px;

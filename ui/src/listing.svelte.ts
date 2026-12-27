@@ -267,6 +267,10 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     get hasChords() {
       return shown.kind === 'layer';
     },
+    /** Whether each note has its own loudness and length. In the beat they are all the same. */
+    get hasLoudness() {
+      return shown.kind === 'layer';
+    },
     /** The step that plays now. */
     get now() {
       const { step } = tape;

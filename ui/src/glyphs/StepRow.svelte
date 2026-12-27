@@ -54,8 +54,8 @@
 <style>
   .row {
     display: grid;
-    /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
-    grid-template-columns: 2.9em 1.4em 2.6em 2em 2.4em minmax(0, 1fr);
+    /* The list has them, so that its headings are right above. */
+    grid-template-columns: var(--places);
     align-items: center;
     gap: 0.5em;
     height: 1.35em;
