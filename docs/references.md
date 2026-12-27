@@ -24,6 +24,9 @@ The licences themselves are in the app, under **Licences**.
 | The order points at parts, so changing the chorus once changes it everywhere | [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf), [Dirtywave M8](https://cdn.shopify.com/s/files/1/0455/0485/6229/files/m8_operation_manual_v20230630.pdf), [LSDj](https://www.littlesounddj.com/lsd/latest/documentation/LSDj_9_2_6.pdf) | Idea |
 | A copy never changes the first one | "Deep clone" in LSDj and the M8 | Idea |
 | A song keeps itself | Polyend Tracker | Idea |
+| The list of steps: 16 lines, each with its note and how loud it is | [Dirtywave M8](https://cdn.shopify.com/s/files/1/0455/0485/6229/files/m8_operation_manual_v20230630.pdf), "Phrase View" (pages 14 and 15 of the manual of 30 June 2023) | Idea |
+| Notes on lines, in the order they play, from top to bottom | [Pattern editor of Renoise](http://tutorials.renoise.com/pattern-editor/) | Idea |
+| Going to a note lets it be heard, without playing the song | "Preview" in the [Polyend Tracker](https://cdn.shopify.com/s/files/1/0527/2557/9960/files/Polyend_Tracker_v.1.6-2.pdf) (manual 1.6, "Pattern Variation Tools") | Idea |
 
 Left out on purpose: numbers in the place of names, and screens inside screens, which trackers have.
 
@@ -37,6 +40,10 @@ Prime (maths) -> Score (instruments) ------------+
 LSDj -> Dirtywave M8 -+
 Polyend Tracker ------+--> parts and their order
 EP-133 ---------------+
+
+Dirtywave M8 ---------+
+Renoise --------------+--> the list of steps
+Polyend Tracker ------+
 ```
 That the M8 follows LSDj is general knowledge, and was not looked up.
 

@@ -6,6 +6,7 @@
 |---|---|
 | The window, with a pretend deck | `ui/src/App.test.ts` |
 | Accessibility mistakes on every page, found by axe | `ui/src/a11y.test.ts` |
+| The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | Everything fits on the handheld, with each of the three screens | `ui/src/device/*.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
@@ -22,6 +23,7 @@ screen. It listens to what is played:
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether echo and reverb are heard and end, and whether Move moves the pitch
+- whether a note in the list of steps is heard when it is added, changed or gone to
 
 It saves and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
 only runs on Linux, and needs
