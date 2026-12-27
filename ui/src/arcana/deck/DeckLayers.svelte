@@ -72,6 +72,9 @@
           />
         {/if}
         <Button onclick={() => session.show('pull')}>Pull into time</Button>
+        {#if layering.canSplit}
+          <Button onclick={layering.split}>Split by sound</Button>
+        {/if}
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>
         {/if}

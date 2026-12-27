@@ -397,6 +397,38 @@
       ]
     },
     {
+      "name": "a layer is split by sound, but not while it is locked, and undo makes it one again",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 480, "length": 100, "part": 16, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 0, "length": 100, "part": 0, "note": 62 }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "split", "layer": 1 } }],
+        ["lock", { "on": true }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["lock", { "on": false }],
+        ["edit", { "change": { "kind": "loudness", "layer": 0, "volume": 0.5 } }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "the beat has notes between its steps",
       "does": [
         ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],

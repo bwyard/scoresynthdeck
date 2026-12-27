@@ -29,6 +29,7 @@ impl Song {
                 when: When::Always,
                 bars: None,
                 output: Self::default().mix.keys,
+                together: None,
                 ..layer
             }],
             samples: self.samples.clone(),

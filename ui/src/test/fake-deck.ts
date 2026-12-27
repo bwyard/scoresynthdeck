@@ -52,7 +52,7 @@ const takesAway = (change: Change) => {
   if (change.kind === 'note') return change.how.kind === 'remove';
   if (change.kind === 'notes') return change.how.kind === 'takeAway';
   if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
-  return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull'].includes(change.kind);
+  return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull', 'split'].includes(change.kind);
 };
 const GROUPS = [
   {
@@ -128,7 +128,8 @@ const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
     if (how.kind === 'add' || how.kind === 'write') {
       const { at, length, note } = how;
       const loudness = how.kind === 'write' ? how.loudness : 0.8;
-      const added = { at, length, note, loudness, sound: 'Organ' };
+      // The last pad has a sound of its own.
+      const added = { at, length, note, loudness, sound: how.part === 16 ? 'Bell' : 'Organ' };
       const sounds = [...new Set([...layer.sounds, added.sound])];
       return { ...layer, sounds, notes: [...layer.notes, added] };
     }
@@ -315,6 +316,7 @@ export const NEW_LAYER: Layer = {
   output: NO_MIX.keys,
   bars: null,
   different: false,
+  splits: false,
 };
 
 const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }>): Song =>
@@ -329,9 +331,22 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
 
 const isEmpty = ({ muted, notes, sounds, lines }: Layer) =>
   !muted && notes.length + sounds.length + lines.length === 0;
-type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' }>;
+type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' | 'split' }>;
 const isLayerChange = (change: Change): change is LayerChange =>
-  ['newLayer', 'removeLayer', 'clearLines'].includes(change.kind);
+  ['newLayer', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
+/** Here two notes with the same name have the same sound. */
+const withSplits = (layer: Layer): Layer => ({
+  ...layer,
+  splits: new Set(layer.notes.map(({ sound }) => sound)).size > 1,
+});
+const splitUp = (layer: Layer): readonly Layer[] => {
+  const heard = layer.notes.toSorted((a, b) => a.at - b.at).map(({ sound }) => sound);
+  return [...new Set(heard)].map((sound) => ({
+    ...layer,
+    sounds: [sound],
+    notes: layer.notes.filter((note) => note.sound === sound),
+  }));
+};
 const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   switch (change.kind) {
     case 'newLayer':
@@ -339,6 +354,10 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
       return layers.some(isEmpty) ? layers : [...layers, { ...NEW_LAYER, output: mix.keys }];
     case 'removeLayer':
       return layers.toSpliced(change.layer, 1);
+    case 'split':
+      return layers.flatMap((layer, at) =>
+        at === change.layer && layer.splits ? splitUp(layer) : [layer],
+      );
     case 'clearLines':
       return layers.filter(({ lines }) => lines.length === 0);
   }
@@ -533,11 +552,16 @@ export const createFakeDeck = (
     tell('midi', midi);
   };
   /** Goes on with a song that undo can take back. */
-  const change = (next: Song) => {
+  const change = (wanted: Song) => {
+    const next = { ...wanted, layers: wanted.layers.map(withSplits) };
     if (isSame(song, next)) return Promise.resolve(song);
     before = [...before, song];
     song = { ...next, canUndo: true };
     return Promise.resolve(song);
+  };
+  const addLayer = (layer: Layer) => {
+    void change({ ...song, layers: [...song.layers, layer] });
+    tell('song', song);
   };
   const {
     calls: sampler,
@@ -588,10 +612,9 @@ export const createFakeDeck = (
     },
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      const layer = { ...NEW_LAYER, sounds: ['Organ'] };
-      void change({ ...song, layers: [...song.layers, layer] });
-      tell('song', song);
+      addLayer({ ...NEW_LAYER, sounds: ['Organ'] });
     },
+    putLayer: addLayer,
     /** What the deck does when something on a MIDI device is touched while it waits for that. */
     touch: (handle: Handle) => {
       if (!midi.learning) return;

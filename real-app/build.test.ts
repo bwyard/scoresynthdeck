@@ -347,4 +347,33 @@ describe('a whole song with only Build and what it opens', () => {
     const again = await saveSong(app);
     expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
   });
+
+  it('gives every sound of a layer one of its own, and the sound file stays the same to the last bit', async () => {
+    const soundOf = async () => {
+      const { name } = await saveSong(app);
+      return readFileSync(join(app.songs, `${name}.wav`));
+    };
+    // The first row is the beat.
+    const layers = async () => (await app.texts('.device [data-scrolls] [role=group]')).length - 1;
+    await app.press('New');
+    await app.press('Record');
+    await waitForRecording(app, 'Bar 1 of');
+    await app.press('Note 60', 'window', 200);
+    await app.press('Pad 1');
+    await app.press('Pad 3');
+    await app.press('Note 64', 'window', 200);
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    await app.press('Stop');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    const one = await soundOf();
+    await app.pressOnScreen('Split by sound');
+    await expect.poll(() => app.text(STATUS)).toContain('It is 3 layers now');
+    expect(await layers()).toBe(3);
+    expect((await soundOf()).equals(one)).toBe(true);
+    await app.press('Undo');
+    await expect.poll(layers).toBe(1);
+  });
 });

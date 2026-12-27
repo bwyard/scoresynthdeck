@@ -333,6 +333,15 @@ pub(crate) struct Press {
     pub route: Route,
     /// The part of the song that a recorded note is from, and the layer. A step of the beat has none.
     pub from: Option<(usize, Option<usize>)>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
+}
+
+impl Press {
+    /// Where the notes come from that it can take the place of.
+    fn source(&self) -> Option<(usize, Option<usize>)> {
+        self.from.map(|(section, _)| (section, self.line))
+    }
 }
 
 /// Times that depend on the sample rate.
@@ -433,7 +442,7 @@ impl Slot {
         let is_recorded = |press: &Press| press.own.is_some();
         self.sounding
             && self.press.part == press.part
-            && self.press.from == press.from
+            && self.press.source() == press.source()
             && is_recorded(&self.press) == is_recorded(press)
     }
 
@@ -713,13 +722,20 @@ impl Synth {
     /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
-        self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
+        self.send(|press| Press {
+            route: if press.own.is_none() {
+                mix.played(press.part).into()
+            } else {
+                press.route
+            },
+            ..press
+        });
     }
 
-    /// Gives every note that sounds another place in the mix, unless it stays where it is.
-    pub(crate) fn send(&mut self, route: impl Fn(&Press) -> Option<Route>) {
+    /// Gives every note that sounds its place in the mix and in the song.
+    pub(crate) fn send(&mut self, to: impl Fn(Press) -> Press) {
         for slot in &mut self.slots {
-            slot.press.route = route(&slot.press).unwrap_or(slot.press.route);
+            slot.press = to(slot.press);
         }
     }
 
