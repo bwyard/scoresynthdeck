@@ -35,3 +35,26 @@ The screws carry the module, so that nothing pulls on the plug. A module can als
 - Its makers have [a case for it](https://www.gaudi.ch/OpenTheremin/index.php/opentheremin-v4/housing). Not found yet: the
   size of its board, how much power it needs, and how close it can be to the screen and the battery. Try that
   with a cable before a case is made for it
+
+## Other modules that could be made
+Ideas, none of them made. Most only need a small board such as a Pico and a few parts, because they speak USB MIDI. **First the
+app has to let a pedal, slider or knob be given a job.** Today it only plays the notes it gets.
+
+| Module | What it is for | Work |
+|---|---|---|
+| Pedals | Sockets for 4 to 6 pedals, or a board with foot switches: record, play, next part, hold, fade | Small |
+| Strum plate | Strum chords with a finger | Small |
+| Sliders | 8 sliders and mute buttons, one for each layer | Small |
+| Ribbon | Slide a finger to bend notes, as on old synths | Small |
+| Full size MIDI | In, through and out with the large round plug, for older synths | Small |
+| Breath | Blow to make a note swell | Medium |
+| Drum triggers | Sockets for drum pads, or sensors to stick on anything that can be hit | Medium |
+| More pads | 8 x 8 lit pads, to start parts and loops | Medium |
+| Jog wheel | Scratch and bend, as a DJ does | Medium |
+| Soft keys | Keys that feel how hard each finger presses and where it slides | Large |
+| Modular synths | Voltages in and out | Large |
+| Theremin | See above | Large |
+
+- The deck has two places, so a module for the table is better with a cable. Pedals always are: they lie on the floor
+- A hub makes more than two possible, as long as all of them together stay below the power of the socket
+- More sound inputs or outputs are not a module yet. The app uses one sound device at a time

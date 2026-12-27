@@ -65,24 +65,26 @@ const SEPARATE: readonly Port[] = [
   { name: 'Pedal 2', use: 'Another one, or one that fades', edge: 'back', at: 108, ...BIG_JACK },
   ...digitalOf({ midi: 124, midiStep: 15, usb: 158, usbStep: 25 }),
 ];
-/** One input for a microphone is enough: a second one is only needed to record two at once. */
-const IN_AND_XLR: readonly Port[] = [
+/**
+ * One input for a microphone is enough: a second one is only needed to record two at once. An amp for instruments has
+ * one input, so one output for it is enough too.
+ */
+const FIRST_FIVE: readonly Port[] = [
   { name: 'In', use: 'A microphone or an instrument', edge: 'back', at: 18, ...COMBO },
   { name: 'Line in', use: 'A synth or a phone, stereo', edge: 'back', at: 40, ...BIG_JACK },
   { name: 'XLR left', use: 'A sound system, a mixer', edge: 'back', at: 61.5, ...XLR },
   { name: 'XLR right', use: 'A sound system, a mixer', edge: 'back', at: 88, ...XLR },
+  { name: 'Amp', use: 'An amp, left and right in one', edge: 'back', at: 109.5, ...BIG_JACK },
 ];
 const WITH_MODULES: readonly Port[] = [
-  ...IN_AND_XLR,
-  { name: 'Amp', use: 'An amp, left and right in one', edge: 'back', at: 109.5, ...BIG_JACK },
+  ...FIRST_FIVE,
   { name: 'Pedals', use: 'One, or two with a splitter', edge: 'back', at: 126, ...BIG_JACK },
   ...digitalOf({ midi: 140.5, midiStep: 12.5, usb: 171.5, usbStep: 24.5 }),
 ];
 const BUILT_IN_BACK: readonly Port[] = [
-  ...IN_AND_XLR,
-  { name: 'Amp left', use: 'An amp, or a mixer', edge: 'back', at: 109.5, ...BIG_JACK },
-  { name: 'Amp right', use: 'An amp, or a mixer', edge: 'back', at: 126, ...BIG_JACK },
-  { name: 'Pedals', use: 'One, or two with a splitter', edge: 'back', at: 142.5, ...BIG_JACK },
+  ...FIRST_FIVE,
+  { name: 'Pedal 1', use: 'A foot pedal: record, hold, next', edge: 'back', at: 126, ...BIG_JACK },
+  { name: 'Pedal 2', use: 'Another one, or one that fades', edge: 'back', at: 142.5, ...BIG_JACK },
   ...digitalOf({ midi: 157, midiStep: 12.5, usb: 188, usbStep: 24.5 }),
 ];
 const SIDES: readonly Port[] = [
@@ -285,8 +287,8 @@ const everything: Design = {
   parts: [...partsOf(COMBO_INSIDE, PI_RIGHT), ...BUILT_IN],
   piRight: PI_RIGHT,
   wires: [
-    ...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp left', 'Amp right']),
-    ...pedals(['Pedals']),
+    ...analog(['In', 'Line in', 'XLR left', 'XLR right', 'Amp']),
+    ...pedals(['Pedal 1', 'Pedal 2']),
     ...WIRES,
     ...BUILT_IN_WIRES,
   ],

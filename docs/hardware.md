@@ -30,7 +30,7 @@ The plan is a deck with the 8 inch screen. There are three designs of it. `modul
 |---|---|---|
 | `separate` | 287 x 188 x 40 | A socket for a microphone and one for an instrument |
 | `modules` | 296 x 188 x 43 | One combo socket, a stereo line input, XLR outputs and one for an amp. A theremin and a plate to strum hook on |
-| `everything` | 328 x 188 x 43 | The same, with the theremin and the plate built in, two outputs for amps and a second power board |
+| `everything` | 328 x 188 x 43 | The same, with the theremin and the plate built in, two sockets for pedals and a second power board |
 
 The rubber feet add 5 mm. All sizes are written down once, as code:
 
@@ -72,10 +72,11 @@ These are the ones of `separate`.
 - `modules` and `everything` have one [combo socket](https://www.neutrik.com/en/product/ncj6fi-s) for a microphone or an
   instrument, 2.5 mm lower than the others because it is higher than an XLR. A second microphone is only needed to record
   two at once. Line in is stereo
-- They have left and right on XLR for a sound system, and 6.35 mm for an amp: one socket with left and right together in
-  `modules`, two in `everything`. All are balanced. Some mixers send 48 V back into the cable, so the XLR ones need
-  protection against that
-- They have one socket for pedals. It is a stereo one, so two pedals go in with a splitter
+- They have left and right on XLR for a sound system, and one 6.35 mm output for an amp, with left and right together. An amp
+  for instruments has one input, and it takes only that plug. All are balanced. Some mixers send 48 V back into the
+  cable, so the XLR ones need protection against that
+- `modules` has one socket for pedals. It is a stereo one, so two pedals go in with a splitter. `everything` has two sockets.
+  More pedals need a [module](modules.md)
 - `everything` has two sockets for antennas that screw off, and only the module socket on the right. The antenna sockets need
   plastic around them, so that they do not touch the metal case. The kind of thread is not chosen
 - All sockets are wired by hand to their boards, so none of them has to sit where a board is
