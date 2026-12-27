@@ -604,7 +604,8 @@ fn a_voice_and_the_level_of_the_beat_can_be_different_here_too() {
         parts[2].beat,
         Level {
             muted: true,
-            volume: 1.0
+            volume: 1.0,
+            ..Level::default()
         }
     );
     assert_eq!(parts[0].beat, Level::default());

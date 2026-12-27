@@ -3,7 +3,7 @@ use crate::effects::{Rack, SILENT, Wanted};
 use crate::ending::{Closing, Door, EndingKind, Riser};
 use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
-use crate::sections::Round;
+use crate::sections::{Place, Round};
 use crate::song::{BAR, BEAT, STEP, Song};
 use crate::span::Track;
 use crate::synth::{BLOCK, Event, Press, Synth};
@@ -285,7 +285,7 @@ impl Player {
     fn follow_the_lines(&mut self, now: Option<f64>) {
         let hand = now.zip(self.round()).and_then(|(now, (round, began))| {
             let passed = now - began as f64;
-            (passed >= 0.0).then(|| round.hand_at(passed % round.length() as f64))?
+            (passed >= 0.0).then(|| round.hand_at(passed))?
         });
         match hand {
             Some((hand, route)) => {
@@ -377,7 +377,7 @@ impl Player {
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(self.song.open(), |place| place.section);
-        for due in round.due(in_loop, self.song.mix.beat) {
+        for due in round.due(tick - began, self.song.mix.beat) {
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
@@ -403,7 +403,10 @@ impl Player {
 
 fn round_at(song: &Song, spot: Option<Spot>, only: Option<Track>) -> Option<(Round<'_>, i64)> {
     match spot {
-        Some(Spot { place, began }) => Some((song.round(song.place(place)?.section)?, began)),
+        Some(Spot { place, began }) => {
+            let Place { section, times, .. } = song.place(place)?;
+            Some((song.round(section)?.times(times), began))
+        }
         None => Some((song.open_round().only(only), 0)),
     }
 }

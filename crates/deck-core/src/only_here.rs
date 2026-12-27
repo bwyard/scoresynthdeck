@@ -14,6 +14,7 @@ fn level_followed(before: Level, now: Level, here: Level) -> Level {
     Level {
         muted: followed(&before.muted, now.muted, here.muted),
         volume: followed(&before.volume, now.volume, here.volume),
+        when: followed(&before.when, now.when, here.when),
     }
 }
 
@@ -23,17 +24,18 @@ fn has_music_of(layer: &Layer, other: &Layer) -> bool {
 }
 
 fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
-    let Level { muted, volume } = level_followed(before.level(), now.level(), here.level());
-    Layer {
+    let level = level_followed(before.level(), now.level(), here.level());
+    let mut layer = Layer {
         id: here.id,
-        muted,
-        volume,
         notes: followed(&before.notes, now.notes.clone(), here.notes),
         take: followed(&before.take, now.take.clone(), here.take),
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),
         bars: followed(&before.bars, now.bars, here.bars),
-    }
+        ..Layer::default()
+    };
+    layer.set_level(level);
+    layer
 }
 
 /// The layer with this number. A layer without one belongs to no other.

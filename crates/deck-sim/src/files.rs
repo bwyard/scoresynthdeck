@@ -351,7 +351,7 @@ mod tests {
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
         Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
-        Source, Speakers, Strum, first_parts,
+        Source, Speakers, Strum, When, first_parts,
     };
 
     fn beat() -> Song {
@@ -1030,7 +1030,10 @@ mod tests {
         let layers = vec![
             looped("Big mono", 36, Some(1))?,
             looped("Warm poly", 60, None)?,
-            looped("Pocket chip", 72, Some(3))?,
+            Layer {
+                when: When::LastBar,
+                ..looped("Pocket chip", 72, Some(3))?
+            },
         ];
         let song = Song {
             bars: 4,
@@ -1092,6 +1095,7 @@ mod tests {
         let ending = |ending| Change::Arrange {
             how: Arrange::Ending { place: 0, ending },
         };
+        let when = |layer, when| Change::When { layer, when };
         assert!(sung().bars > 1);
         for change in [
             loudness(Some(0), 0.4),
@@ -1099,6 +1103,8 @@ mod tests {
             mute(None),
             round,
             ending(Some(fade)),
+            when(Some(0), When::LastBar),
+            when(None, When::NotLastBar),
         ] {
             let song = sung()
                 .changed(change)
@@ -1110,6 +1116,8 @@ mod tests {
             .changed(loudness(Some(0), 1.0))
             .changed(ending(Some(fade)))
             .changed(ending(None))
+            .changed(when(Some(0), When::LastBar))
+            .changed(when(Some(0), When::Always))
             .changed(mute(Some(0)));
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));

@@ -22,7 +22,7 @@ pub struct Stem {
     pub song: Song,
 }
 
-fn is_heard(Level { muted, volume }: Level) -> bool {
+fn is_heard(Level { muted, volume, .. }: Level) -> bool {
     !muted && volume > 0.0
 }
 

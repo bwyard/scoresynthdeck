@@ -44,6 +44,11 @@ describe('how long a layer is', () => {
     const layers = [1, 2, 4, null].map((bars) => ({ ...NEW_LAYER, bars }));
     const rows = rowsOf({ ...EMPTY, bars: 4, layers });
     expect(rows.map(aboutRow)).toEqual(['', 'every bar', 'every 2 bars', '', '']);
+    const fill = { ...NEW_LAYER, bars: 1, when: 'lastBar' as const };
+    expect(rowsOf({ ...EMPTY, bars: 4, layers: [fill] }).map(aboutRow)).toEqual([
+      '',
+      'last bar only',
+    ]);
     const here = { ...NEW_LAYER, bars: 1, different: true };
     expect(rowsOf({ ...EMPTY, layers: [here] }).map(aboutRow)).toEqual([
       '',

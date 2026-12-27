@@ -603,7 +603,7 @@ mod tests {
     use super::*;
     use deck_core::{
         BAR, EffectDial, Ending, EndingKind, MixDial, NoteChange, ShapeDial, SoundGroup, Source,
-        SpanChange, Speakers,
+        SpanChange, Speakers, When,
     };
     use proptest::prelude::*;
 
@@ -894,6 +894,22 @@ mod tests {
             recording.clone().edited(ends(0, 4)).song(),
             recording.song()
         );
+    }
+
+    #[test]
+    fn in_which_bars_a_layer_is_heard_is_one_change_in_one_turn() {
+        let only = |layer, when| Change::When { layer, when };
+        let before = two_notes();
+        let turned = before
+            .clone()
+            .edited(only(Some(0), When::LastBar))
+            .edited(only(Some(0), When::NotLastBar))
+            .edited(only(None, When::LastBar));
+        assert_eq!(turned.song().beat.when, When::LastBar);
+        let once = turned.undone();
+        assert_eq!(once.song().beat.when, When::Always);
+        assert_eq!(once.song().layers[0].when, When::NotLastBar);
+        assert_eq!(once.undone().song(), before.song());
     }
 
     #[test]
@@ -1565,6 +1581,10 @@ mod tests {
         let layer = proptest::option::of(0_usize..4);
         prop_oneof![
             (layer.clone(), any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
+            layer.clone().prop_map(|layer| Change::When {
+                layer,
+                when: When::LastBar
+            }),
             (layer.clone(), prop_oneof![any::<f32>(), 0.0_f32..2.0])
                 .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
             layer.prop_map(|layer| Change::LevelEverywhere { layer }),

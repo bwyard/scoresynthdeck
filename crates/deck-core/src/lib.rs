@@ -36,6 +36,7 @@ mod stems;
 mod synth;
 mod take;
 mod theremin;
+mod when;
 
 pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
 pub use dials::{Choice, Dial};
@@ -56,3 +57,4 @@ pub use span::{Clip, Span, SpanChange, Track};
 pub use stems::Stem;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;
+pub use when::When;

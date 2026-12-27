@@ -34,7 +34,9 @@ const record = async (note: number) => {
 /** The button of a layer says how loud it is too. The small words in between are not in its name. */
 const pickLayer = async (start: string) => {
   const name = (await app.texts(ROWS)).find((text) => text.startsWith(start));
-  await app.pressOnScreen(name?.replace(/ (every|different) .*(?= [0-9]+$)/, '') ?? start);
+  await app.pressOnScreen(
+    name?.replace(/ (every|different|last|not in) .*(?= [0-9]+$)/, '') ?? start,
+  );
 };
 const openBuild = async () => {
   await app.pressOnScreen('Main');
@@ -174,6 +176,27 @@ describe('a whole song with only Build and what it opens', () => {
     expect(file.most(3 * PART + 0.1, file.seconds)).toBeLessThan(0.05);
   });
 
+  it('has a fill in the last bar of a part, and a beat that makes room for it', async () => {
+    await openBuild();
+    await app.pressOnScreen('Chorus, place 2');
+    await app.set('Ending', 'None');
+    await app.pressOnScreen('Layers');
+    await pickLayer('Beat');
+    await app.set('Heard', 'Not last bar');
+    await expect
+      .poll(() => app.texts(ROWS))
+      .toContainEqual(expect.stringContaining('not in the last bar'));
+    await pickLayer('1 ');
+    await app.set('Heard', 'Last bar only');
+    await expect
+      .poll(() => app.texts(ROWS))
+      .toContainEqual(expect.stringContaining('last bar only'));
+    const { file } = await saveSong(app);
+    expect(barsWith(file, 60)).toEqual([0, 1, 2, 7]);
+    await app.press('Undo');
+    await app.press('Undo');
+  });
+
   it('gives a loop to another song, with its sound and at another speed', async () => {
     await openBuild();
     await app.pressOnScreen('Verse, place 1');
@@ -192,7 +215,7 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
     const { file } = await saveSong(app);
     // Four times four bars of two seconds, and the loop has one bar.
-    expect(file.seconds).toBeGreaterThan(32);
+    expect(file.seconds).toBeGreaterThanOrEqual(32);
     const strengths = Array.from({ length: 16 }, (_, bar) =>
       Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
     );
@@ -225,7 +248,8 @@ describe('a whole song with only Build and what it opens', () => {
 
     await app.press('New');
     await app.press('Songs');
-    await app.pressOnScreen(await app.text(SAVED));
+    // The newest is on top.
+    await app.pressOnScreen((await app.texts(SAVED))[0] ?? '');
     await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
     await openBuild();
     await app.pressOnScreen('Layers');

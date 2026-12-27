@@ -8,7 +8,8 @@ use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
 use crate::synth::PARTS;
-use crate::take::{Cut, Take};
+use crate::take::{Cut, Take, Window};
+use crate::when::When;
 use serde::{Deserialize, Serialize};
 
 /// Not counted are those that are only different in one place.
@@ -120,6 +121,8 @@ pub(crate) struct Round<'a> {
     beat: Level,
     /// The only thing that is heard, if not everything is.
     only: Option<Track>,
+    /// How often it goes round before its last bar is over.
+    times: u8,
 }
 
 pub(crate) const STEP_VELOCITY: f32 = 0.8;
@@ -134,6 +137,26 @@ impl<'a> Round<'a> {
     /// With only one layer or one beat, also when that layer is turned off.
     pub fn only(self, only: Option<Track>) -> Self {
         Self { only, ..self }
+    }
+
+    /// In a place that plays it so often.
+    pub fn times(self, times: u8) -> Self {
+        Self { times, ..self }
+    }
+
+    /// All of its place, in ticks.
+    fn whole(self) -> i64 {
+        self.length() * i64::from(self.times.max(1))
+    }
+
+    /// In which bars it is heard. By itself it always is.
+    fn when(self, when: When) -> When {
+        self.only.map_or(when, |_| When::Always)
+    }
+
+    fn is_time_for(self, when: When, passed: i64) -> bool {
+        let whole = self.whole();
+        self.when(when).window(whole).contains(&(passed % whole))
     }
 
     fn heard(self) -> impl DoubleEndedIterator<Item = (usize, &'a Layer)> {
@@ -151,7 +174,11 @@ impl<'a> Round<'a> {
     }
 
     pub fn has_first_levels(self) -> bool {
-        is_first(&self.beat) && self.layers.iter().all(|layer| is_as_made(&layer.volume))
+        is_first(&self.beat)
+            && self
+                .layers
+                .iter()
+                .all(|layer| is_as_made(&layer.volume) && is_first(&layer.when))
     }
 
     pub fn is_empty(self) -> bool {
@@ -160,9 +187,12 @@ impl<'a> Round<'a> {
 
     /// Where the hand is on the theremin, and where that sound goes. The last layer with a line at this
     /// moment counts.
-    pub fn hand_at(self, tick: f64) -> Option<(Point, Route)> {
-        self.heard().rev().find_map(|(_, layer)| {
-            let tick = tick % layer.round(self.length()) as f64;
+    pub fn hand_at(self, passed: f64) -> Option<(Point, Route)> {
+        let now = passed as i64;
+        let is_heard = |layer: &Layer| self.is_time_for(layer.when, now);
+        let mut heard = self.heard().rev().filter(|(_, layer)| is_heard(layer));
+        heard.find_map(|(_, layer)| {
+            let tick = passed % self.length() as f64 % layer.round(self.length()) as f64;
             let hand = layer.lines.iter().rev().find_map(|line| line.at(tick))?;
             Some((hand, layer.route()))
         })
@@ -183,9 +213,11 @@ impl<'a> Round<'a> {
         (old.notes.len() == new.notes.len()).then_some(new.route())
     }
 
-    /// The notes that begin at this tick of the loop. The beat goes to `output`.
-    pub fn due(self, tick: i64, output: Output) -> impl Iterator<Item = Due> {
+    /// The notes that begin so many ticks after it began to go round. The beat goes to `output`.
+    pub fn due(self, passed: i64, output: Output) -> impl Iterator<Item = Due> {
+        let (whole, tick) = (self.whole(), passed % self.length());
         let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
+        let step = step.filter(|_| self.is_time_for(self.beat.when, passed));
         let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
             let step = step.filter(|_| self.has_beat_of(part));
             Some(Due {
@@ -199,7 +231,10 @@ impl<'a> Round<'a> {
             })
         });
         let part = self.length();
-        let played = self.heard().flat_map(move |(at, layer)| {
+        let heard = self.heard();
+        let heard = heard.filter(move |(_, layer)| self.is_time_for(layer.when, passed));
+        let played = heard.flat_map(move |(at, layer)| {
+            let when = self.when(layer.when);
             let now = layer.moment(tick, part);
             let notes = layer.notes.iter().filter(move |note| note.at == now);
             notes.map(move |note| Due {
@@ -207,7 +242,11 @@ impl<'a> Round<'a> {
                 note: note.note,
                 velocity: note.velocity,
                 own: Some(note.voice),
-                length: layer.heard_length(note.length, part),
+                length: when.heard_length(
+                    layer.heard_length(note.length, part),
+                    passed % whole,
+                    whole,
+                ),
                 route: layer.route(),
                 layer: Some(at),
             })
@@ -234,11 +273,13 @@ impl<'a> Round<'a> {
                 part: length,
                 ticks_per_frame,
             });
+            let window = Window::of(self.when(layer.when), self.whole(), ticks_per_frame);
             for (frame, out) in mix.iter_mut().enumerate() {
-                let tick = now + frame as f64 * ticks_per_frame;
-                if tick >= 0.0 {
-                    let tick = tick % length;
-                    let x = take.at(tick % round) * cut.map_or(1.0, |cut| cut.level(tick));
+                let passed = now + frame as f64 * ticks_per_frame;
+                if passed >= 0.0 {
+                    let tick = passed % length;
+                    let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
+                    let x = take.at(tick % round) * open;
                     let [left, right] = gain(layer.route(), frame);
                     *out = [out[0] + x * left, out[1] + x * right];
                 }
@@ -271,6 +312,7 @@ impl Section {
             layers: &self.layers,
             beat: self.beat,
             only: None,
+            times: 1,
         }
     }
 }
@@ -301,6 +343,7 @@ impl Song {
             layers: &self.layers,
             beat: self.beat,
             only: None,
+            times: 1,
         }
     }
 
