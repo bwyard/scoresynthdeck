@@ -8,6 +8,8 @@
   const { slider, onchange }: Props = $props();
   const { name, ends, choices, value, text } = $derived(slider);
   const { options, count } = $derived(optionsOf(slider));
+  const chosen = $derived(chosenAt(choices, value));
+  const chosenName = $derived(options.find(({ at }) => at === chosen)?.name);
 
   const STEPS = 100;
   const place = $derived(Math.round(value * STEPS));
@@ -23,11 +25,13 @@
       <ChoiceBox
         label={name}
         choices={options}
-        at={chosenAt(choices, value)}
+        at={chosen}
         onchange={(at) => {
           onchange(middleOf(choices, at));
         }}
       />
+      <!-- A list shows one line only, and cuts what is longer. -->
+      <span aria-hidden="true">{chosenName}</span>
     </strong>
     <span class="ends">{count} to pick from</span>
   {:else}
@@ -55,11 +59,29 @@
   }
   /* Small enough for a name like Loudness. */
   .list {
+    display: grid;
+    align-items: center;
     font-size: 0.75rem;
   }
+  .list > * {
+    grid-area: 1 / 1;
+  }
+  .list > span {
+    padding: 0 1.4em 0 0.4rem;
+    line-height: 1.15;
+    white-space: normal;
+    text-wrap: balance;
+    pointer-events: none;
+  }
   .list > :global(select) {
+    grid-area: 1 / 1;
     width: 100%;
     min-height: 2rem;
+    /* Only the words, not the arrow beside them. */
+    -webkit-text-fill-color: transparent;
+  }
+  .list :global(option) {
+    -webkit-text-fill-color: currentColor;
   }
   .ends {
     display: flex;
