@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { BeatWay } from './types/BeatWay';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
 import type { Control } from './types/Control';
@@ -12,6 +13,7 @@ import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { KeptSound } from './types/KeptSound';
 import type { LayerApart } from './types/LayerApart';
+import type { Led } from './types/Led';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
@@ -19,6 +21,7 @@ import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
+import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
@@ -59,6 +62,10 @@ export type News = {
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
   midi: Midi;
+  /** How the beat is shared with another MIDI device, after that changed. */
+  beat: SharedBeat;
+  /** What another MIDI device did: it began the open part or the whole song, or it stopped. */
+  led: Led;
   /** Why the song or the settings can't be kept now. Nothing once they are. */
   trouble: string | null;
   /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
@@ -89,6 +96,8 @@ const NAMES = [
   'sampling',
   'volume',
   'midi',
+  'beat',
+  'led',
   'trouble',
   'lost',
   'stopped',
@@ -129,6 +138,15 @@ export const deck = {
   /** Changes which way round a pedal works. */
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
+  },
+  sharedBeat: () => invoke<SharedBeat>('shared_beat'),
+  /** Leads other MIDI devices from now on, follows one, or does neither. */
+  shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),
+  /** Which MIDI device gets the beat. */
+  useOutput: (name: string | null) => invoke<null>('use_output', { name }),
+  /** Whether Play is for the whole song, because another device can press it too. */
+  playsWhole: (on: boolean) => {
+    send('plays_whole', { on });
   },
   click: (on: boolean) => {
     send('click', { on });

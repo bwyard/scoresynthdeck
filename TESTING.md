@@ -12,6 +12,7 @@ How likely and how bad go from 1 to 3. The highest product comes first. "Not cov
 | A sudden loud sound | 2 | 3 | Nothing goes above full: `playing.rs`, `effects.rs`, `volume.rs`, `rubbish.rs`; old keys do not sound on a new speaker, and settings survive a power cut: `app/faults.rs`; damaged settings begin softly: `gear.rs` | A real loudspeaker |
 | It crackles | 2 | 2 | The sound thread asks for no memory and waits for no lock, whatever is played: `sound_thread.rs`, `clippy.toml`; clicks: `playing.rs`, `volume.rs`, `effects.rs`; how long it takes: `speed.rs` | A real sound card, and the time on a Pi |
 | Wrong pitch or time | 2 | 2 | Whole songs sound as before: `known.rs`; `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Songs with noise in them, which is different every time |
+| The deck and another device are not in time | 2 | 2 | Every tick goes out when its beat is heard, shaky clocks, lost ticks, a clock that is gone, jumps, two decks for hours: `app/in_time.rs`, `beat/leading.rs`, `deck-clock`; real cables that only exist in Linux: `virtual_cables.rs`, `real-app/midi.test.ts` | A real drum machine or synth, MIDI in Windows, and how late a real sound card really is |
 | The app freezes or stops | 1 | 3 | Rubbish in songs, settings, recordings and MIDI: `rubbish.rs`; files that are too large: `files.rs`; a stuck window, a broken helper: `app/faults.rs`; Stop and Panic while the window hangs: `app/stage.rs`, `real-app/live.test.ts`; lints that forbid a panic | A slow card: opening a song and beginning a new one wait for it in the window |
 | The window shows something else than the deck does | 2 | 2 | The same cases for the real and the pretend deck: `contract.rs`, `contract.test.ts`; the types come from the Rust code; the real app on Linux | Sound cards and microphones, which only the real app has |
 | The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-record.test.ts`, `app-settings.test.ts`, `app.rs`. It closes when somebody leaves the page | A real microphone. The Rust tests can't open one, and the only one that the test of the real app has hears the app itself |
@@ -82,6 +83,8 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
 | The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
 | Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
+| Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` (its first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
+| The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -100,6 +103,7 @@ screen. It listens to what is played:
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
 - whether a changed sound that is kept plays on a pad of a new song, and stays there when it is thrown away
 - whether Panic and Stop from the buttons are heard at once while the window hangs for six seconds, and a press of Play in that time does not begin anything later
+- whether another device gets the beat from the first tick to Stop, and can play and stop the deck
 - whether a sound that is recorded onto a pad is played by that pad, at the same pitch
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
@@ -111,6 +115,11 @@ and opens a song, and checks that all text fits on the 8 inch screen. It uses a 
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.
+
+Two tests need MIDI devices that only exist in Linux: `virtual_cables.rs` and `real-app/midi.test.ts`. They only run with
+`VIRTUAL_MIDI=1`, after `sudo modprobe snd-seq`, `sudo modprobe snd-virmidi midi_devs=2` and
+`sudo chmod a+rw /dev/snd/*`. The app connects to every MIDI device it finds, so pull out your own ones first.
+With `--nocapture` the first one says how many milliseconds the ticks and the sound are apart.
 
 The Rust tests also write the types in `ui/src/types`. Change those in the Rust code.
 
@@ -132,4 +141,4 @@ more times.
 - `cargo run --release --example speed -p deck-core` measures how much time the sound takes, for one note and for twelve
 - `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
 
-Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.
+Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard, drum machine or any other MIDI device, MIDI in Windows with a device, a real Pi, Pico or screen.

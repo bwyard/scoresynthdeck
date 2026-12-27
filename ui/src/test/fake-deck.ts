@@ -14,7 +14,10 @@ import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { Handle } from '../types/Handle';
+import type { BeatState } from '../types/BeatState';
+import type { BeatWay } from '../types/BeatWay';
 import type { Midi } from '../types/Midi';
+import type { SharedBeat } from '../types/SharedBeat';
 import type { KeptLoop } from '../types/KeptLoop';
 import type { Layer } from '../types/Layer';
 import type { Note } from '../types/Note';
@@ -487,6 +490,26 @@ export const createFakeDeck = (
     midi = { ...midi, ...next };
     tell('midi', midi);
   };
+  let shared: SharedBeat = {
+    way: 'off',
+    state: 'off',
+    outputs: [],
+    output: null,
+    source: null,
+    tempo: null,
+  };
+  let isBeatNew = false;
+  const beatState = (): BeatState => {
+    if (shared.way === 'off') return 'off';
+    if (shared.way === 'follows') return 'waits';
+    return shared.output && shared.outputs.includes(shared.output) ? 'leads' : 'noDevice';
+  };
+  const changeBeat = (next: Partial<SharedBeat>) => {
+    shared = { ...shared, ...next };
+    shared = { ...shared, state: next.state ?? beatState() };
+    isBeatNew = true;
+    return null;
+  };
   /** Goes on with a song that undo can take back. */
   const change = (next: Song) => {
     if (isSame(song, next)) return Promise.resolve(song);
@@ -569,6 +592,19 @@ export const createFakeDeck = (
       });
     }),
     knobsTurn: vi.fn<Deck['knobsTurn']>(),
+    /** What the deck does when something about the shared beat changes by itself. */
+    changeBeat: (next: Partial<SharedBeat>) => {
+      changeBeat(next);
+      tell('beat', shared);
+    },
+    sharedBeat: vi.fn(() => {
+      if (isBeatNew) tell('beat', shared);
+      isBeatNew = false;
+      return Promise.resolve(shared);
+    }),
+    shareBeat: vi.fn((way: BeatWay) => Promise.resolve(changeBeat({ way }))),
+    useOutput: vi.fn((output: string | null) => Promise.resolve(changeBeat({ output }))),
+    playsWhole: vi.fn<Deck['playsWhole']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {

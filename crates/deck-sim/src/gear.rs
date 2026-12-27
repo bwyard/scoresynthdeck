@@ -1,5 +1,6 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::beat::ChosenBeat;
 use crate::disk::Place;
 use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -36,6 +37,8 @@ pub struct Chosen {
     pub volume: f32,
     /// What the knobs and pedals of MIDI devices do.
     pub jobs: Vec<Assigned>,
+    /// Whether the deck leads other devices or follows one.
+    pub beat: ChosenBeat,
 }
 
 impl Default for Chosen {
@@ -45,6 +48,7 @@ impl Default for Chosen {
             microphone: None,
             volume: 1.0,
             jobs: Vec::new(),
+            beat: ChosenBeat::default(),
         }
     }
 }
@@ -189,6 +193,7 @@ pub fn all(kind: Kind) -> Vec<ShownDevice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::beat::BeatWay;
 
     fn device(id: &str, name: &str) -> ShownDevice {
         ShownDevice {
@@ -206,6 +211,10 @@ mod tests {
             microphone: None,
             volume: 0.4,
             jobs: Vec::new(),
+            beat: ChosenBeat {
+                way: BeatWay::Leads,
+                output: Some("Drums".into()),
+            },
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);

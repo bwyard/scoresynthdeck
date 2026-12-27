@@ -9,6 +9,7 @@
 mod apart;
 mod app;
 mod audio;
+mod beat;
 mod browse;
 mod commands;
 #[cfg(test)]

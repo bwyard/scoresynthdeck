@@ -10,6 +10,7 @@ repository = "https://github.com/bwyard/scoresynthdeck"
 publish = false
 
 [workspace.dependencies]
+deck-clock = { path = "crates/deck-clock" }
 deck-core = { path = "crates/deck-core" }
 deck-panel = { path = "crates/deck-panel" }
 deck-synths = { path = "crates/deck-synths" }

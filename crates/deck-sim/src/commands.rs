@@ -5,6 +5,7 @@
 
 use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
+use crate::beat::{BeatWay, SharedBeat};
 use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
@@ -25,6 +26,10 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         learn,
         forget,
         reverse,
+        shared_beat,
+        share_beat,
+        use_output,
+        plays_whole,
         gear,
         use_speaker,
         use_microphone,
@@ -144,6 +149,32 @@ pub fn forget(app: State<App>, handle: Option<Handle>) -> Answer<()> {
 #[tauri::command]
 pub fn reverse(app: State<App>, handle: Handle) {
     app.reverse(&handle);
+}
+
+/// How the deck shares its beat with other MIDI devices, and the ones that it can lead.
+#[tauri::command]
+pub async fn shared_beat(app: State<'_, App>) -> Answer<SharedBeat> {
+    Ok(app.shared_beat())
+}
+
+/// Leads other devices from now on, follows one, or does neither.
+#[tauri::command]
+pub async fn share_beat(app: State<'_, App>, way: BeatWay) -> Answer<()> {
+    app.share_beat(way);
+    Ok(())
+}
+
+/// Sends the beat to this device.
+#[tauri::command]
+pub async fn use_output(app: State<'_, App>, name: Option<String>) -> Answer<()> {
+    app.use_output(name);
+    Ok(())
+}
+
+/// Says whether Play is for the whole song, because another device can press it too.
+#[tauri::command]
+pub fn plays_whole(app: State<App>, on: bool) {
+    app.plays_whole(on);
 }
 
 /// The speakers and microphones there are, and which of them are used.

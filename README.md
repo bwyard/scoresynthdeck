@@ -22,8 +22,8 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
 | `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, BeepBox FM, and four that the instrument does not play yet |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
-| `crates/deck-clock` | Playing in time with other devices, with a MIDI clock. Not in the app yet |
-| `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
+| `crates/deck-clock` | Playing in time with other devices, with a MIDI clock: the maths, without any device |
+| `crates/deck-sim` | The app: sound card, MIDI keyboards, the beat it shares with other MIDI devices, files and the window |
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
 | `case` | `pnpm case` makes 3D models and drawings of three designs from the sizes in `ui/src/device`, `case/make.ts` the solid files and pictures |

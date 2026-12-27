@@ -1,9 +1,11 @@
+mod beat;
 mod record;
 pub mod sampler;
 mod stage;
 
 use crate::apart::{self, SavedApart};
 use crate::audio::{self, Begin, Watch, Wires};
+use crate::beat::{Beat, cables};
 use crate::disk::Place;
 use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -139,6 +141,8 @@ pub struct App {
     /// Whether the volume or the jobs still have to be written down.
     gear_changed: Arc<AtomicBool>,
     jobs: Arc<Mutex<Jobs>>,
+    /// What the deck shares with other MIDI devices.
+    beat: Arc<Beat>,
     /// Whether nothing can be taken away or replaced now.
     is_locked: Arc<AtomicBool>,
     /// The part that the knobs of MIDI devices change.
@@ -176,6 +180,7 @@ impl App {
             ..Trouble::default()
         };
         let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
+        let beat = Beat::new(chosen.beat.clone(), Box::new(cables::Real));
         let app = Self {
             wires,
             keeper: Arc::default(),
@@ -187,6 +192,7 @@ impl App {
             chosen: Arc::new(Mutex::new(chosen)),
             gear_changed: Arc::default(),
             jobs,
+            beat: Arc::new(beat),
             is_locked: Arc::default(),
             knobs_part: Arc::default(),
             sound,
@@ -199,6 +205,7 @@ impl App {
             told_trouble: Arc::default(),
             folder,
         };
+        app.share_beats();
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
         if let Some(path) = std::env::var_os("SYNTH_DECK_PANEL") {
             midi::listen_to(path.into(), app.reach());
@@ -317,6 +324,7 @@ impl App {
         Reach {
             wires: Arc::clone(&self.wires),
             jobs: Arc::clone(&self.jobs),
+            beat: Arc::clone(&self.beat),
         }
     }
 
@@ -514,6 +522,7 @@ impl App {
 
     /// Writes the song, the volume and the jobs down before the app closes.
     pub fn keep(&self) {
+        self.beat.end();
         if let Ok(folder) = self.folder() {
             if let Err(problem) = self.keep_recording(folder.into()) {
                 eprintln!("{problem}");
@@ -717,9 +726,17 @@ impl App {
     }
 
     /// Begins or ends the song, and not what was only tried.
+    ///
+    /// While the deck follows another device that plays, it begins with the next bar of that.
     pub fn conduct(&self, order: Order) {
+        self.conduct_at(order, Instant::now());
+    }
+
+    fn conduct_at(&self, order: Order, now: Instant) {
         self.end_trying();
-        self.wires.order(order);
+        if let Some(order) = self.wait_for_the_beat(order, now) {
+            self.wires.order(order);
+        }
     }
 
     pub fn is_listening(&self) -> bool {
@@ -850,12 +867,8 @@ impl App {
         } = place.as_mut()?;
         let is_lost = microphone.is_lost();
         let ear = &microphone.ear;
-        let (tempo, ticks) = self.look(|recorder| {
-            let song = recorder.song();
-            (song.tempo, song.length())
-        });
-        catch.fit(ticks);
-        let seconds_per_tick = 60.0 / (f64::from(tempo) * BEAT as f64);
+        catch.fit(self.look(|recorder| recorder.song().length()));
+        let seconds_per_tick = 60.0 / (f64::from(self.tempo()) * BEAT as f64);
         while let Some(seen) = self.wires.moments.pop() {
             catch.follow(seen, seconds_per_tick);
             *playing = Instant::now();
@@ -935,6 +948,12 @@ impl App {
         self.tell_lost(window);
         self.tell_trouble(window);
         self.catch_round(window);
+        while let Some(led) = self.beat.news.pop() {
+            window.tell("led", led);
+        }
+        if let Some(beat) = self.beat.told() {
+            window.tell("beat", beat);
+        }
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
@@ -1013,6 +1032,10 @@ impl App {
             chosen: Arc::default(),
             gear_changed: Arc::default(),
             jobs: Arc::default(),
+            beat: Arc::new(Beat::new(
+                crate::beat::ChosenBeat::default(),
+                Box::new(cables::pretend::NoSockets),
+            )),
             is_locked: Arc::default(),
             knobs_part: Arc::default(),
             sound: channel().0,
@@ -1024,6 +1047,15 @@ impl App {
             apart: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
+        }
+    }
+
+    /// With pretend devices to send the beat to.
+    pub fn quiet_with(sockets: impl cables::Sockets + 'static) -> Self {
+        let chosen = crate::beat::ChosenBeat::default();
+        Self {
+            beat: Arc::new(Beat::new(chosen, Box::new(sockets))),
+            ..Self::quiet()
         }
     }
 
@@ -1041,7 +1073,7 @@ impl App {
         helper: H,
     ) -> audio::Speakers<H> {
         let song = locked(&self.keeper).lend_as_now();
-        audio::Speakers::new(deck_core::Deck::new(rate, song, helper), channels)
+        audio::Speakers::new(deck_core::Deck::new(rate, song, helper), rate, channels)
     }
 
     /// Does something while somebody else holds every lock there is.
@@ -1057,6 +1089,7 @@ impl App {
             chosen,
             gear_changed: _,
             jobs,
+            beat,
             is_locked: _,
             knobs_part: _,
             sound: _,
@@ -1076,7 +1109,7 @@ impl App {
             (locked(told_trouble), locked(speaker), locked(sampling)),
             locked(nurse),
         );
-        then()
+        beat.while_locked(then)
     }
 }
 
@@ -1114,6 +1147,8 @@ fn keep_sound<S>(
 
 #[cfg(test)]
 mod faults;
+#[cfg(test)]
+mod in_time;
 #[cfg(test)]
 mod together;
 

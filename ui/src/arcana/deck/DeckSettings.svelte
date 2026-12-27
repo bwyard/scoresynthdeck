@@ -8,12 +8,16 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, stage } = $derived(session);
+  const { gear, looks, midi, sharing, stage } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
   const live = $derived(
     [stage.isLive ? 'Live' : '', stage.isLocked ? 'Locked' : ''].filter(Boolean).join(' and '),
+  );
+
+  const jobs = $derived(
+    midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
   );
 
   /** What is chosen now, or what the page is for. */
@@ -24,7 +28,7 @@
     buttons: 'What each of them does',
     easy: session.easy.text || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
-    midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
+    midi: sharing.way === 'off' ? jobs : sharing.text,
     live: live || 'Save nothing, lock, and Panic',
   });
 </script>

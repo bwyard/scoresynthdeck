@@ -708,6 +708,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "crossbeam-queue",
+ "deck-clock",
  "deck-core",
  "deck-panel",
  "deck-watch",

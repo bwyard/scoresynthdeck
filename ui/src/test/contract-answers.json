@@ -1,4 +1,17 @@
 {
+"the beat is shared with another device": [
+{"answer":{"output":null,"outputs":[],"source":null,"state":"off","tempo":null,"way":"off"},"told":[]},
+{"answer":null,"told":[]},
+{"answer":{"output":null,"outputs":[],"source":null,"state":"noDevice","tempo":null,"way":"leads"},"told":[["beat",{"output":null,"outputs":[],"source":null,"state":"noDevice","tempo":null,"way":"leads"}]]},
+{"answer":null,"told":[]},
+{"answer":{"output":"Drums","outputs":[],"source":null,"state":"noDevice","tempo":null,"way":"leads"},"told":[["beat",{"output":"Drums","outputs":[],"source":null,"state":"noDevice","tempo":null,"way":"leads"}]]},
+{"answer":null,"told":[]},
+{"answer":{"output":"Drums","outputs":[],"source":null,"state":"waits","tempo":null,"way":"follows"},"told":[["beat",{"output":"Drums","outputs":[],"source":null,"state":"waits","tempo":null,"way":"follows"}]]},
+{"answer":null,"told":[]},
+{"answer":null,"told":[]},
+{"answer":{"output":null,"outputs":[],"source":null,"state":"off","tempo":null,"way":"off"},"told":[["beat",{"output":null,"outputs":[],"source":null,"state":"off","tempo":null,"way":"off"}]]},
+{"answer":null,"told":[]}
+],
 "a new deck": [
 {"answer":{"problem":null,"sampler":{"about":"A recording, or a piece of one.","dials":[{"choices":[],"ends":["At its beginning","At its end"],"name":"Start"},{"choices":[],"ends":["At its beginning","At its end"],"name":"End"},{"choices":[],"ends":["Start","End"],"name":"Comes back to"},{"choices":[],"ends":["Quickly","Slowly"],"name":"Fades out"}],"name":"Sample"},"song":{"bars":2,"beat":{"muted":false,"volume":1.0,"when":"always"},"beatDifferent":false,"canUndo":false,"easy":{"arpeggio":"off","chord":"off","home":0,"pace":"two","scale":"every","strum":"off"},"effects":{"echo":0.0,"echoTime":0.58333,"reverb":0.0,"room":0.5},"layers":[],"mix":{"beat":{"group":"one","speakers":"both"},"keys":{"group":"two","speakers":"both"},"levels":{"fade":0.5,"one":1.0,"two":1.0},"theremin":{"group":"two","speakers":"both"}},"open":0,"order":[],"samples":[],"sections":[{"bars":2,"name":null,"of":null,"title":"Part 1"}],"steps":[],"swing":0.0,"tempo":100.0},"stage":{"isLive":false,"isLocked":false},"trouble":null,"volume":1.0},"told":[]},
 {"answer":[],"told":[]},
