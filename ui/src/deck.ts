@@ -2,6 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
+import type { ClickFile } from './types/ClickFile';
+import type { ClickNote } from './types/ClickNote';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Dressed } from './types/Dressed';
@@ -234,6 +236,10 @@ export const deck = {
   nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),
   /** Throws one of them away. Songs that have it keep it. */
   throwSound: (id: number) => invoke<null>('throw_sound', { id }),
+  /** Writes down what somebody used. Says whether there was room for it. */
+  noteClicks: (notes: readonly ClickNote[]) => invoke<boolean>('note_clicks', { notes }),
+  clickNotes: () => invoke<ClickFile>('click_notes'),
+  throwClickNotes: () => invoke<null>('throw_click_notes'),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

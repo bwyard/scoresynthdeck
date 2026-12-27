@@ -5,6 +5,7 @@
 
 use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
+use crate::clicks::{self, ClickFile, ClickNote};
 use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
@@ -60,6 +61,9 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         songs,
         open,
         begin,
+        note_clicks,
+        click_notes,
+        throw_click_notes,
         sampler_commands::begins,
         sampler_commands::folder,
         sampler_commands::try_file,
@@ -366,4 +370,20 @@ pub async fn open(app: State<'_, App>, name: String) -> Answer<Everything> {
 #[tauri::command]
 pub fn begin(app: State<App>) -> Answer<Option<String>> {
     app.begin_in(app.folder()?)
+}
+
+/// Writes down which controls somebody used, in a test session. Says whether there was room for it.
+#[tauri::command]
+pub async fn note_clicks(app: State<'_, App>, notes: Vec<ClickNote>) -> Answer<bool> {
+    clicks::note(app.folder()?, &notes).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn click_notes(app: State<'_, App>) -> Answer<ClickFile> {
+    clicks::look(app.folder()?).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn throw_click_notes(app: State<'_, App>) -> Answer<()> {
+    clicks::throw_away(app.folder()?).map_err(in_words)
 }

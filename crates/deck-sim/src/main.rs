@@ -10,6 +10,7 @@ mod apart;
 mod app;
 mod audio;
 mod browse;
+mod clicks;
 mod commands;
 #[cfg(test)]
 mod contract;

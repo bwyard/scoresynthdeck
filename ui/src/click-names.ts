@@ -1,0 +1,206 @@
+import type { Side } from './session.svelte';
+
+/**
+ * Every name that click notes can have. They are all from us. Whatever is not in here may have been named by somebody,
+ * so it is never written down, only which list it is in.
+ */
+export const PAGE_NAMES: Readonly<Record<Side, string>> = {
+  pads: 'Main',
+  beat: 'Beat',
+  steps: 'Notes',
+  layers: 'Layers',
+  loops: 'Kept loops',
+  sounds: 'Sounds',
+  songs: 'Songs',
+  apart: 'Layers apart',
+  build: 'Build',
+  settings: 'Settings',
+  help: 'Help',
+  theremin: 'Theremin',
+  easy: 'Easier playing',
+  groups: 'Groups',
+  gear: 'Speaker and microphone',
+  looks: 'Screen and colours',
+  pad: 'Pads',
+  buttons: 'Buttons',
+  news: "What's new",
+  midi: 'MIDI knobs and pedals',
+  clicks: 'Click notes',
+  files: 'Open a sample',
+  record: 'Record a sample',
+  sample: 'Change a sample',
+  stops: 'Pads it stops',
+  kits: 'Drum kits',
+  chop: 'Cut up',
+};
+
+const list = (names: string) => names.split(' | ');
+const OF_SETTINGS = list('All settings | Next');
+const SEEN = list('Closer | Further away | Earlier | Later');
+const A_NAME = list('Back | Take this name');
+
+export const TABS = list('Main | Beat | Sounds | Songs | Build | Settings | Help');
+
+/** What is on every page of the screen. */
+export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
+  pads: list(
+    'Sound before | Sound after | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone',
+  ),
+  beat: list(
+    'Sound before | Sound after | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop | Swing',
+  ),
+  steps: list(
+    'What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+  ),
+  layers: list(
+    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Shorter | Longer | Take this layer out',
+  ),
+  loops: list('Layers | Hear it | Throw away | No | Yes, throw away | Keep … | Put …'),
+  sounds: [
+    ...A_NAME,
+    ...list(
+      'Favourite | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits',
+    ),
+  ],
+  songs: list('New song | Save this song | Save its layers apart'),
+  apart: list('This part | Whole song | All songs | Stop | Make …'),
+  build: list(
+    'This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy this part and go on | Play it again later | Take it out | Layers | Notes',
+  ),
+  settings: list(
+    "Speaker and microphone | Screen and colours | Pads | Buttons | Easier playing | What's new | MIDI knobs and pedals | Click notes",
+  ),
+  help: [],
+  theremin: list(
+    'Draw | To notes | Erase | Clear | Play the theremin here | Draw for the theremin here',
+  ),
+  easy: [
+    ...OF_SETTINGS,
+    ...list('Scale | Home | Chord | Arpeggio | Strum | Arpeggio speed | Turn all off'),
+  ],
+  groups: list('Speakers | Group 1 | Group 2 | Left | Both | Right'),
+  gear: [...OF_SETTINGS, ...list('Speaker to use | Play a note | Microphone to use | Try it')],
+  looks: [
+    ...OF_SETTINGS,
+    ...list(
+      'Orange | Yellow | Green | Blue | Purple | Pink | Grey | Black | Night blue | Forest | Plum | Back to how it was',
+    ),
+  ],
+  pad: [...OF_SETTINGS, ...list('Pick another sound | Pads it stops | Lower note | Higher note')],
+  buttons: [...OF_SETTINGS, 'Put all back'],
+  news: OF_SETTINGS,
+  midi: [...OF_SETTINGS, ...list('Learn | Remove | Other way round | Remove all')],
+  clicks: [
+    ...OF_SETTINGS,
+    ...list(
+      'Write click notes | Show where the file is | Throw the notes away | No | Yes, throw away',
+    ),
+  ],
+  files: list('All sounds | ◀ Out of … | Use it for …'),
+  record: [
+    ...A_NAME,
+    ...list(
+      'All sounds | What the microphone hears | How … | End recording | Try to keep it again | Start recording for … | Record again | Hear it | Give it a name | Change it | Name of this sample',
+    ),
+  ],
+  sample: [
+    ...SEEN,
+    ...A_NAME,
+    ...list(
+      'Hear it | Cut it up | All sounds | Drag Start and End of this sample | Plays once | While held | Goes round | Round until hit again | Its key: lower | Its key: higher | Pitch: lower | Pitch: higher | Fine: lower | Fine: higher | Backwards | Pads it stops | More | Give it a name | Always begin like this | Take off the list | Name of this sample | Open a sample',
+    ),
+  ],
+  stops: ['All sounds'],
+  kits: list(
+    'All sounds | Keep these pads as a kit | Take off the list | Name of this kit | Keep it | Back | Replace it | Take another name',
+  ),
+  chop: [
+    ...SEEN,
+    ...list(
+      'Undo line | Back to it | Touch a piece, or drag a line | At its hits | Equal parts | By hand | Hits: fewer | Hits: more | Pieces: fewer | Pieces: more | Piece before | Next piece | Take line away | One at a time | Put on the pads',
+    ),
+  ],
+};
+
+export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, side);
+
+/** What is around the screen, and what only a computer key or a MIDI device can do. */
+export const AROUND = list(
+  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
+);
+const ELSEWHERE = list(
+  'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Sound − | Sound + | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons A | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+);
+
+/** Lists in which every name is from us. */
+const OUR_LISTS = ['Help', 'Groups of sounds', 'Buttons', 'What it does', 'Versions'];
+/** What is in these would say what somebody typed or played. */
+const PLAYED = {
+  screen: [
+    ['Letters', /^$/],
+    ['Steps', /^Step \d/],
+  ],
+  around: [
+    ['Pads', /^Pad \d/],
+    ['Piano keys', /^(Note|Key) \d/],
+  ],
+} as const;
+/** Every other list with something to press in it. Its name is from us, and what is in it may not be. */
+const LISTS = [
+  'All kept loops',
+  'All layers',
+  'All parts',
+  'Jobs',
+  'Kits',
+  'Other songs',
+  'Pads it stops',
+  'Places',
+  'Sounds',
+  'The sound and its layers',
+  'Which pad',
+];
+
+export type Shown = {
+  /** Its name, as somebody hears or reads it. */
+  readonly name: string;
+  /** What the parts around it are called, from the closest one on. */
+  readonly around: readonly string[];
+  readonly isOnScreen: boolean;
+  /** Something to turn or slide. */
+  readonly isTurned: boolean;
+};
+
+const MORE = '…';
+const isIn = (names: readonly string[], name: string) =>
+  names.includes(name)
+    ? name
+    : names.find((it) => it.endsWith(MORE) && name.startsWith(it.slice(0, -MORE.length)));
+/** `Sound before, Organ` is the button for the sound before. */
+const begins = (name: string) => [name, ...[', ', ': '].map((sign) => name.split(sign)[0] ?? '')];
+const known = (names: readonly string[], name: string) =>
+  begins(name)
+    .map((begin) => isIn(names, begin))
+    .find((found) => found !== undefined);
+
+const onScreen = (side: Side, { name, around }: Shown) => {
+  const ours = around.some((it) => OUR_LISTS.includes(it)) ? name : undefined;
+  if (around.includes('Top bar')) return known(TABS, name);
+  return known(CONTROLS[side], name) ?? ours;
+};
+const aroundScreen = ({ name, isTurned }: Shown) =>
+  known([...AROUND, ...ELSEWHERE], name) ?? (isTurned ? 'Knobs' : undefined);
+/** Which key, letter or step it was is left out. */
+const played = ({ name, around, isOnScreen }: Shown) =>
+  PLAYED[isOnScreen ? 'screen' : 'around'].find(
+    ([list, looks]) => around.includes(list) || looks.test(name),
+  )?.[0];
+
+export const UNKNOWN = 'Something else';
+/** What to call this in the notes. A name that is not surely from us becomes the list that it is in. */
+export const nameFor = (side: Side, shown: Shown) => {
+  const name = played(shown) ?? (shown.isOnScreen ? onScreen(side, shown) : aroundScreen(shown));
+  if (name !== undefined) return name;
+  const inside = shown.around.find((it) => LISTS.includes(it));
+  if (inside) return `One of: ${inside}`;
+  return shown.around.some((it) => it.startsWith('Files in')) ? 'One of: Files' : UNKNOWN;
+};

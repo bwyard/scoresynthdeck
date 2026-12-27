@@ -8,7 +8,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi } = $derived(session);
+  const { gear, looks, midi, clicks } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
@@ -21,6 +21,7 @@
     easy: session.easy.text || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
     midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
+    clicks: clicks.isOn ? 'On' : 'Off',
   });
 </script>
 

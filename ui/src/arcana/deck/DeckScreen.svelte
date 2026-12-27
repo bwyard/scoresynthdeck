@@ -1,6 +1,7 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
+  import ClickSettings from '../../sigils/ClickSettings.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
@@ -83,6 +84,7 @@
     buttons: ButtonSettings,
     news: NewsSettings,
     midi: MidiSettings,
+    clicks: ClickSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,
@@ -144,6 +146,7 @@
     {/each}
   </nav>
   <Content {session} />
+  {#if session.clicks.isOn}<small class="noting" role="note">● Click notes are on</small>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
       <span style:flex-basis="{share}%"
@@ -155,6 +158,7 @@
 
 <style>
   section {
+    position: relative;
     zoom: var(--zoom);
     box-sizing: border-box;
     padding: 0.5rem 0 0.4rem;
@@ -219,6 +223,16 @@
   }
   .knobs span:first-child {
     text-align: left;
+  }
+  /* In the edge above the buttons, where nothing else is. */
+  section > .noting {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 9px;
+    line-height: 0.5rem;
+    color: var(--accent);
+    pointer-events: none;
   }
   b {
     color: var(--accent);

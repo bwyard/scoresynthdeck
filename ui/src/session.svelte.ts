@@ -46,6 +46,7 @@ import { createHolding } from './holding';
 import { type Arrow, isArrow, type Steering } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
+import { createClickNotes } from './clicks.svelte';
 import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
@@ -97,6 +98,7 @@ export type Side =
   | 'buttons'
   | 'news'
   | 'midi'
+  | 'clicks'
   | 'files'
   | 'record'
   | 'sample'
@@ -119,7 +121,14 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
 type Front = 'deck' | 'computer';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
-export const createSession = (deck: Deck, store: Store) => {
+export const createSession = (given: Deck, store: Store) => {
+  /** What somebody uses, for test sessions. It also sees whether a press asks anything of the deck. */
+  const clicks = createClickNotes(
+    given,
+    () => side,
+    () => tape.playing || tape.recording || tape.listening,
+  );
+  const deck = clicks.watched;
   let sounds = $state.raw<readonly Sound[]>([]);
   /** What the knobs do while a sample plays. */
   let sampler = $state.raw<Sound | null>(null);
@@ -508,18 +517,24 @@ export const createSession = (deck: Deck, store: Store) => {
     side = next;
     if (next === 'beat') browsing.goHome();
   };
+  /** What a page asks the deck when it opens. */
+  const lookAt: Partial<Record<Side, () => Promise<unknown>>> = {
+    sounds: () => {
+      browsing.goHome();
+      return mine.look();
+    },
+    songs: () => tape.look(),
+    loops: () => keeping.look(),
+    gear: () => gear.look(),
+    settings: () => gear.look(),
+    midi: () => midi.look(),
+    clicks: () => clicks.look(),
+    files: () => sampling.openFiles(),
+    kits: () => sampling.lookAtKits(),
+  };
   const show = async (next: Side) => {
     turnTheScreenTo(side === next ? 'pads' : next);
-    if (side === 'sounds') {
-      browsing.goHome();
-      await mine.look();
-    }
-    if (side === 'songs') await tape.look();
-    if (side === 'loops') await keeping.look();
-    if (side === 'gear' || side === 'settings') await gear.look();
-    if (side === 'midi') await midi.look();
-    if (side === 'files') await sampling.openFiles();
-    if (side === 'kits') await sampling.lookAtKits();
+    await lookAt[side]?.();
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -600,29 +615,36 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     nextPart: arranging.pickNext,
   };
-  const arrows = createHolding<Arrow>(
-    (arrow) => steering?.step(arrow),
-    (arrow) => {
-      if (arrow === 'left' || arrow === 'right') return;
+  const step = (arrow: Arrow) => {
+    clicks.steering(arrow, false, () => steering?.step(arrow));
+  };
+  const arrows = createHolding<Arrow>(step, (arrow) => {
+    if (arrow === 'left' || arrow === 'right') return;
+    clicks.steering(arrow, true, () => {
       const group = steering?.jump(arrow);
       if (group !== undefined) say(group);
-    },
-  );
+    });
+  });
   /** Left and right have nothing to wait for. */
   const pressArrow = (arrow: Arrow) => {
-    if (arrow === 'left' || arrow === 'right') steering?.step(arrow);
+    if (arrow === 'left' || arrow === 'right') step(arrow);
     else arrows.press(arrow);
   };
   const pressButton = (button: string) => {
-    if (isArrow(button)) steering?.step(button);
+    if (isArrow(button)) step(button);
     const job = buttons.jobOf(button);
     if (job) commands[job]();
   };
 
   /** The panel also says when a button is let go. */
   const pressPanel = (button: string) => {
-    if (isArrow(button)) pressArrow(button);
-    else pressButton(button);
+    if (isArrow(button)) {
+      pressArrow(button);
+      return;
+    }
+    const job = buttons.jobOf(button);
+    if (job) clicks.fromMidi(job);
+    pressButton(button);
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */
@@ -645,8 +667,14 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressPanel(control.button);
     if (control.kind === 'release' && isArrow(control.button)) arrows.letGo(control.button);
-    if (control.kind === 'turn') turnBy(control.knob, control.by);
-    if (control.kind === 'do' && isCommand(control.command)) commands[control.command]();
+    if (control.kind === 'turn') {
+      clicks.fromMidi('Knobs');
+      turnBy(control.knob, control.by);
+    }
+    if (control.kind === 'do' && isCommand(control.command)) {
+      clicks.fromMidi(control.command);
+      commands[control.command]();
+    }
   };
 
   /** Nothing plays any more, and nobody asked for that. */
@@ -731,6 +759,8 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Which layout and size of the deck are shown. */
     trying,
     coach,
+    /** What somebody uses, for test sessions. */
+    clicks,
     commands,
     pressButton,
     get sounds() {
