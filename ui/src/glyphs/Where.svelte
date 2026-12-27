@@ -51,11 +51,15 @@
     display: block;
   }
   .above p {
+    padding-bottom: 0.15em;
     line-height: 1.1;
     white-space: normal;
   }
   h2 {
     flex: 0 1 auto;
+    /* Room for the tails of letters, which would be cut off. */
+    margin-bottom: -0.1em;
+    padding-bottom: 0.1em;
     overflow: hidden;
     font-size: 1rem;
     line-height: 1.25;
