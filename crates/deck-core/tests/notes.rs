@@ -92,6 +92,81 @@ fn the_other_notes_stay_when_one_is_taken_away() {
 }
 
 #[test]
+fn a_note_can_be_added_to_the_first_and_the_last_step() {
+    let last = 2 * BAR - STEP;
+    let added = [0, last].into_iter().fold(song(), |song, at| {
+        let how = NoteChange::Add {
+            layer: 0,
+            at,
+            part: 0,
+            note: 60,
+        };
+        after(song, how)
+    });
+    let at: Vec<_> = added.layers[0].notes.iter().map(|note| note.at).collect();
+    assert_eq!(at, [0, last]);
+    let on_beat = [0, 15].into_iter().fold(song(), |song, step| {
+        let (part, note) = (2, 40);
+        after(song, NoteChange::Step { part, step, note })
+    });
+    assert_eq!(
+        (on_beat.steps[2][0], on_beat.steps[2][15]),
+        (Some(40), Some(40))
+    );
+}
+
+#[test]
+fn an_empty_layer_has_no_note_to_change_or_to_hear() {
+    let (layer, index) = (0, 0);
+    let nothing = [
+        NoteChange::Remove { layer, index },
+        NoteChange::Pitch {
+            layer,
+            index,
+            note: 60,
+        },
+        NoteChange::Loudness {
+            layer,
+            index,
+            loudness: 0.5,
+        },
+        NoteChange::Length {
+            layer,
+            index,
+            length: STEP,
+        },
+    ];
+    for how in nothing {
+        assert_eq!(after(song(), how), song(), "{how:?}");
+        assert_eq!(song().changed_note(how), None, "{how:?}");
+    }
+}
+
+#[test]
+fn loudness_and_length_stay_within_what_can_be_played() {
+    let (layer, index) = (1, 0);
+    let changed = |how| after(song(), how).layers[layer].notes[index];
+    let loudness = |loudness| {
+        changed(NoteChange::Loudness {
+            layer,
+            index,
+            loudness,
+        })
+        .velocity
+    };
+    let length = |length| {
+        changed(NoteChange::Length {
+            layer,
+            index,
+            length,
+        })
+        .length
+    };
+    assert_eq!((loudness(-1.0), loudness(2.0)), (0.0, 1.0));
+    assert_eq!((length(0), length(9 * BAR)), (1, 2 * BAR));
+}
+
+#[test]
 fn what_can_not_be_done_changes_nothing() {
     let (layer, index) = (1, 0);
     let add = |layer, at, part, note| NoteChange::Add {

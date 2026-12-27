@@ -643,6 +643,40 @@ mod tests {
     }
 
     #[test]
+    fn a_note_that_was_taken_away_or_added_is_undone_one_by_one() {
+        let note = |how| Change::Note { how };
+        let remove = note(NoteChange::Remove { layer: 0, index: 0 });
+        let add = note(NoteChange::Add {
+            layer: 0,
+            at: 0,
+            part: 0,
+            note: 72,
+        });
+        let changed = two_notes().edited(remove).edited(remove).edited(add);
+        assert_eq!(pitches(&changed), [72]);
+        let empty = changed.undone();
+        assert_eq!(pitches(&empty), [] as [u8; 0]);
+        let one = empty.edited(remove).undone();
+        assert_eq!(pitches(&one), [62]);
+        assert_eq!(pitches(&one.undone()), [60, 62]);
+    }
+
+    #[test]
+    fn a_note_of_another_part_is_another_turn() {
+        let arrange = |how| Change::Arrange { how };
+        let turned = two_notes()
+            .edited(arrange(Arrange::Copy))
+            .edited(pitch(0, 70))
+            .edited(arrange(Arrange::Open { section: 0 }))
+            .edited(pitch(0, 71));
+        assert_eq!(pitches(&turned), [71, 62]);
+        let first = turned.undone();
+        assert_eq!((first.song().open(), pitches(&first)), (0, vec![60, 62]));
+        let second = first.edited(arrange(Arrange::Open { section: 1 }));
+        assert_eq!(pitches(&second), [70, 62]);
+    }
+
+    #[test]
     fn another_change_in_between_begins_a_new_turn() {
         let mute = |muted| Change::Mute { layer: 0, muted };
         let turned = two_notes()
