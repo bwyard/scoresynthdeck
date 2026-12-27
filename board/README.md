@@ -1,32 +1,32 @@
 # Board
 
-The audio board as code. What it has to do is in [audio-board.md](../docs/audio-board.md).
+The audio board as code. What it has to do is in [audio-board.md](../docs/audio-board.md), and why it is made like this in
+[audio-board-why.md](../docs/audio-board-why.md), with a picture.
 
-| File                         | What                                                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `converter.ts`               | **The converter board**: every part, what it is connected to, and its place                                |
-| `limits.ts`                  | The values of the inputs and outputs, and what follows from them                                           |
-| `parts.ts`, `small-parts.ts` | Contacts and pads of each part, with its data sheet, and what could not be checked                         |
-| `item.ts`, `footprint.tsx`   | Helpers: a part with its place, and its pads                                                               |
-| `converter.circuit.tsx`      | Turns `converter.ts` into a circuit for [tscircuit](https://tscircuit.com)                                 |
-| `trial.circuit.tsx`          | Four parts, to see quickly whether a new tscircuit still works                                             |
-| `check.ts`                   | Builds twice, has KiCad check it, and compares `converter.ts`, schematic, board and KiCad's own footprints |
+| File                                                                   | What                                                                                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `converter.ts`                                                         | **The converter board**: its size, and all groups together                                     |
+| `plugs.ts`, `converters.ts`, `outputs.ts`, `modules.ts`, `supplies.ts` | The groups: every part, what it is connected to, and its place                                 |
+| `limits.ts`, `power.ts`                                                | The sums: sound, protection, supplies, heat. The tests fail when a margin is gone              |
+| `together.ts`                                                          | Which sources can be recorded at the same time                                                 |
+| `parts.ts`, `small-parts.ts`                                           | Contacts and pads of each part, with its data sheet                                            |
+| `item.ts`                                                              | Helpers: a part with its place                                                                 |
+| `kicad/`                                                               | Writes the KiCad project: 13 pages of circuit, the board, and our own library                  |
+| `check.ts`                                                             | Builds twice, has KiCad check it, and compares code, circuit, board and KiCad's own footprints |
+| `picture.ts`, `documents.ts`                                           | The picture and the tables in the documents                                                    |
+| `converter.circuit.tsx`, `trial.circuit.tsx`, `footprint.tsx`          | The first way, over [tscircuit](https://tscircuit.com). Nothing uses it any more               |
 
-**The schematic is complete and all parts have a place. The wires are not drawn.** What comes next is in [The next step](../docs/audio-board.md#the-next-step).
+**The circuit is complete and all parts have a place. The wires are not drawn.** What comes next is in [The next step](../docs/audio-board.md#the-next-step).
 
-What the tests look at: every contact is connected or left open on purpose, addresses, silence at the start, the way from each converter to its socket,
-the protection, capacitors within 5 mm of each supply contact, no two parts in one place, and room for the screws.
+KiCad finds nothing in the circuit. On the board it only finds `unconnected_items`: the wires that are not there yet. **Everything else makes the check
+fail**, warnings too. No check of KiCad is switched off.
 
-What KiCad still says, and why that is fine:
+What the tests look at: every contact is connected or left open on purpose, addresses, silence in every state, left built like right, the way from each
+converter to its socket, protection, margins of each supply, capacitors within 5 mm of each supply contact, no two parts in one place, names and marks that can be seen, and
+documents that say the same as the code.
 
-| Message                                                | Why                                                                                                                           |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `unconnected_items` on the board                       | The wires are not drawn yet                                                                                                   |
-| `lib_symbol_issues`, `lib_footprint_issues`            | The parts come from our code, not from a library of KiCad                                                                     |
-| `unconnected_wire_endpoint`, `same_local_global_label` | Each contact has a short wire with a name instead of a long wire. That the names reach their contacts is compared for all 572 |
-
-- Install, in this folder: `pnpm install --ignore-workspace --ignore-scripts`
 - Tests, in the folder above: `pnpm vitest run --root board`
-- Check: `bun check.ts`, about a minute, with `KICAD_CLI` set to the `kicad-cli` of KiCad 10. The schematic, the board and the reports are in `board/out`
-
-tscircuit has a new version almost every day. Ours is fixed, and changed by hand.
+- Check: `bun check.ts`, about a minute, with `KICAD_CLI` set to the `kicad-cli` of KiCad 10. It needs nothing else. The project, the circuit as PDF, the list of parts and the
+  pictures of the board are then in `board/out/kicad`
+- After a change: `bun documents.ts`
+- Only for tscircuit: `pnpm install --ignore-workspace --ignore-scripts` in this folder
