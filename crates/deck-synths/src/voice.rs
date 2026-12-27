@@ -1,24 +1,29 @@
-use crate::big::Big;
+use crate::big::{self, Big};
 use crate::comb::Comb;
 use crate::past::Past;
+use crate::pocket::{self, Pocket};
 use crate::ring::{self, Ring};
 use crate::slide::Slide;
 use crate::sounds::{Kind, Touch};
 use crate::source::{Moving, Place, Ramp, pairs, playable};
 use crate::sync::Sync;
 use crate::toy::Toy;
+use crate::warm::{self, Warm};
 use crate::{BLOCK, KNOBS};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_curve_step};
 use prime_signal::low_pass;
 
 /// Much shorter than these is a click.
-const LOUDNESS: AdsrParams = AdsrParams {
-    attack: 0.003,
-    decay: 0.0,
-    sustain: 1.0,
-    release: 0.08,
+const USUAL: Envelope = Envelope {
+    times: AdsrParams {
+        attack: 0.003,
+        decay: 0.0,
+        sustain: 1.0,
+        release: 0.08,
+    },
+    bend: 4.0,
+    fading: 0.0,
 };
-const RELEASE_BEND: f32 = 4.0;
 /// How quickly a knob is followed.
 const KNOB_SECONDS: f32 = 0.01;
 /// How quickly a voice that is taken over leaves its old sound.
@@ -28,6 +33,16 @@ const USUAL_RATE: f32 = 48_000.0;
 const LOWEST_RATE: f32 = 8_000.0;
 const HIGHEST_RATE: f32 = 192_000.0;
 const FIRST_HZ: f32 = 440.0;
+
+/// How the loudness of a note goes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Envelope {
+    pub times: AdsrParams,
+    /// How much sooner it falls at first than later.
+    pub bend: f32,
+    /// How fast it dies away by itself, this many times e in a second.
+    pub fading: f32,
+}
 
 /// A note that begins.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,9 +73,11 @@ impl Note {
 enum Maker {
     Ring(Moving<Ring, 4>),
     Comb(Moving<Comb, 6>),
-    Big(Moving<Big, 10>),
+    Big(Moving<Big, 11>),
     Sync(Moving<Sync, 3>),
     Toy(Moving<Toy, 17>),
+    Warm(Moving<Warm, 14>),
+    Pocket(Moving<Pocket, 8>),
 }
 
 /// The same for every kind of voice.
@@ -72,6 +89,8 @@ macro_rules! each {
             Maker::Big($moving) => Maker::Big($after),
             Maker::Sync($moving) => Maker::Sync($after),
             Maker::Toy($moving) => Maker::Toy($after),
+            Maker::Warm($moving) => Maker::Warm($after),
+            Maker::Pocket($moving) => Maker::Pocket($after),
         }
     };
 }
@@ -81,9 +100,11 @@ impl Maker {
         match kind {
             Kind::Ring => Self::Ring(Moving::new(seed)),
             Kind::Comb => Self::Comb(Moving::new(seed)),
-            Kind::BigAnalog => Self::Big(Moving::new(seed)),
+            Kind::BigMono => Self::Big(Moving::new(seed)),
             Kind::SyncLead => Self::Sync(Moving::new(seed)),
             Kind::Toy => Self::Toy(Moving::new(seed)),
+            Kind::WarmPoly => Self::Warm(Moving::new(seed)),
+            Kind::PocketChip => Self::Pocket(Moving::new(seed)),
         }
     }
 
@@ -104,6 +125,8 @@ pub struct Voice {
     kind: Kind,
     maker: Maker,
     past: Past,
+    /// How far the pitch is moved, as a share, before and after the block.
+    bend: [f32; 2],
     /// Nothing before the first note, which has nowhere to slide from.
     slide: Option<Slide>,
     velocity: f32,
@@ -131,6 +154,7 @@ impl Voice {
             kind: Kind::Ring,
             maker: Maker::new(Kind::Ring, 0),
             past: Past::new(rate),
+            bend: [1.0; 2],
             slide: None,
             velocity: 0.0,
             held: false,
@@ -175,6 +199,7 @@ impl Voice {
             knobs: None,
             levels: starting(self.last),
             at: 0,
+            bend: [self.bend[1]; 2],
             ..self
         }
     }
@@ -187,6 +212,35 @@ impl Voice {
             .map(|note| toward(self.slide, note))
             .or(self.slide);
         Self { slide, ..self }
+    }
+
+    /// Moves the pitch by this many notes, for a wobble. It gets there in the next [`BLOCK`].
+    #[must_use]
+    pub fn bent(self, notes: f32) -> Self {
+        if !notes.is_finite() {
+            return self;
+        }
+        let [_, before] = self.bend;
+        let share = (notes / 12.0).exp2();
+        let before = if self.knobs.is_none() { share } else { before };
+        Self {
+            bend: [before, share],
+            ..self
+        }
+    }
+
+    /// Ends at once, because something else goes on from here.
+    #[must_use]
+    pub fn cut(self) -> Self {
+        Self {
+            held: false,
+            envelope: AdsrState::IDLE,
+            strength: 0.0,
+            levels: starting(0.0),
+            at: 0,
+            last: 0.0,
+            ..self
+        }
     }
 
     /// Lets go of the key.
@@ -245,20 +299,25 @@ impl Voice {
         let seconds = BLOCK as f32 / self.rate;
         let slide = self.slide.unwrap_or(Slide::at(FIRST_HZ));
         let (before, knobs) = self.followed(knobs, seconds);
+        let [bent_before, bent] = self.bend;
         let from = Place {
-            hz: slide.hz(),
+            hz: playable(slide.hz() * bent_before, self.rate),
             knobs: before,
             age: self.age,
         };
         let slide = slide.after(seconds);
         let to = Place {
-            hz: slide.hz(),
+            hz: playable(slide.hz() * bent, self.rate),
             knobs,
             age: self.age + seconds,
         };
-        let (loudness, envelope) =
-            adsr_curve_step(self.envelope, &LOUDNESS, RELEASE_BEND, self.held, seconds);
-        let strength = self.strength * (-fading(self.kind, to) * seconds).exp();
+        let Envelope {
+            times,
+            bend,
+            fading,
+        } = envelope(self.kind, to);
+        let (loudness, envelope) = adsr_curve_step(self.envelope, &times, bend, self.held, seconds);
+        let strength = self.strength * (-fading * seconds).exp();
         let [_, seam] = self.levels.to;
         Self {
             maker: self.maker.toward(from, to, self.rate),
@@ -266,6 +325,7 @@ impl Voice {
             envelope,
             strength,
             age: to.age,
+            bend: [bent; 2],
             knobs: Some(knobs),
             levels: Ramp {
                 from: self.levels.to,
@@ -289,8 +349,14 @@ impl Voice {
             }
         });
         let before = self.knobs.unwrap_or(wanted);
+        let mut dials = self.kind.sound().dials.iter();
         let after = pairs(before, wanted, |before, wanted| {
-            low_pass(before, wanted, KNOB_SECONDS, seconds)
+            // The way from one choice to another would lead through the others.
+            if dials.next().is_some_and(|dial| !dial.choices.is_empty()) {
+                wanted
+            } else {
+                low_pass(before, wanted, KNOB_SECONDS, seconds)
+            }
         });
         (before, after)
     }
@@ -309,9 +375,24 @@ fn toward(slide: Option<Slide>, note: Note) -> Slide {
     })
 }
 
-fn fading(kind: Kind, place: Place) -> f32 {
+pub(crate) fn fade_seconds(kind: Kind, knobs: [f32; KNOBS]) -> f32 {
+    let place = Place {
+        hz: FIRST_HZ,
+        knobs,
+        age: 0.0,
+    };
+    envelope(kind, place).times.release
+}
+
+fn envelope(kind: Kind, place: Place) -> Envelope {
     match kind {
-        Kind::Ring => ring::fading(place),
-        _ => 0.0,
+        Kind::Ring => Envelope {
+            fading: ring::fading(place),
+            ..USUAL
+        },
+        Kind::BigMono => big::envelope(place),
+        Kind::WarmPoly => warm::envelope(place),
+        Kind::PocketChip => pocket::ENVELOPE,
+        Kind::Comb | Kind::SyncLead | Kind::Toy => USUAL,
     }
 }

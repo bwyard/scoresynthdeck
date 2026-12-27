@@ -1,4 +1,5 @@
-//! How much of one core one and twelve notes at once take, for every sound and for a sample.
+//! How much of one core one and twelve notes at once take, for every sound and for a sample. The best of a
+//! few tries.
 
 #![allow(
     clippy::disallowed_macros,
@@ -14,6 +15,7 @@ use std::time::Instant;
 
 const RATE: u32 = 48_000;
 const ROOT: u8 = 60;
+const TRIES: u8 = 5;
 
 fn seconds_for(part: Part, samples: Vec<Sample>, notes: u8) -> f32 {
     let mut song = Song {
@@ -54,7 +56,10 @@ fn noise() -> Sample {
 }
 
 fn tell(name: &str, part: Part, samples: &[Sample]) {
-    let [one, twelve] = [1, 12].map(|notes| seconds_for(part, samples.to_vec(), notes) * 100.0);
+    let [one, twelve] = [1, 12].map(|notes| {
+        let tries = (0..TRIES).map(|_| seconds_for(part, samples.to_vec(), notes) * 100.0);
+        tries.fold(f32::INFINITY, f32::min)
+    });
     println!("{name:16} {one:5.2}% {twelve:5.2}%");
 }
 

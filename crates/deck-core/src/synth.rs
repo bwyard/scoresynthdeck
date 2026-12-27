@@ -1,3 +1,4 @@
+use crate::alone::{Under, Waiting};
 use crate::easy::NOTES;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
@@ -369,6 +370,10 @@ impl<'a> Stage<'a> {
 struct Slot {
     bodies: Bodies,
     press: Press,
+    /// For a synth that plays one note at a time.
+    under: Under,
+    /// Whether the note took the place of another of the same keys.
+    follows: bool,
     held: bool,
     sounding: bool,
     started: u64,
@@ -397,6 +402,8 @@ impl Slot {
         Self {
             bodies: Bodies::new(rate),
             press: Press::default(),
+            under: Under::default(),
+            follows: false,
             held: false,
             sounding: false,
             started: 0,
@@ -417,12 +424,60 @@ impl Slot {
 
     /// Ends it in this time, whatever its key does.
     fn leave(&mut self, seconds: f32) {
-        self.held = false;
+        self.let_all_go();
         self.leaving = Some(self.leaving.map_or(seconds, |now| now.min(seconds)));
     }
 
-    fn plays(&self, part: u8, note: u8) -> bool {
-        self.press.part == part && self.press.note == note
+    /// Whether this is what the same keys, or the same layer, play now.
+    fn is_line_of(&self, press: &Press) -> bool {
+        let is_recorded = |press: &Press| press.own.is_some();
+        self.sounding
+            && self.press.part == press.part
+            && self.press.from == press.from
+            && is_recorded(&self.press) == is_recorded(press)
+    }
+
+    /// The next note of a synth that plays one at a time. With glide it goes on without a new start.
+    fn follow(&mut self, press: Press, started: u64, slides: bool) {
+        if self.held {
+            self.under = self.under.with(Waiting {
+                note: self.press.note,
+                blocks: self.press.blocks,
+            });
+        } else {
+            self.under = Under::default();
+        }
+        self.under = self.under.without(press.note);
+        if self.held && slides {
+            self.press = Press {
+                velocity: self.press.velocity,
+                ..press
+            };
+            self.started = started;
+        } else {
+            self.begin(press, started);
+        }
+        self.follows = true;
+    }
+
+    /// Lets go of a key. The one that was held before it comes back, if there is one.
+    fn let_go(&mut self, note: u8) {
+        if self.press.note != note {
+            self.under = self.under.without(note);
+        } else if let Some((Waiting { note, blocks }, under)) =
+            self.under.last().filter(|_| self.held)
+        {
+            self.press.note = note;
+            self.press.blocks = blocks;
+            self.under = under;
+        } else {
+            self.held = false;
+        }
+    }
+
+    fn let_all_go(&mut self) {
+        self.under = Under::default();
+        self.held = false;
     }
 
     fn begin(&mut self, press: Press, started: u64) {
@@ -439,6 +494,7 @@ impl Slot {
             self.gain.restart();
         }
         self.press = press;
+        self.follows = false;
         self.held = true;
         self.sounding = true;
         self.started = started;
@@ -503,6 +559,7 @@ impl Slot {
             velocity: self.press.velocity,
             lasting: self.shaper.lasting(),
             begins: self.age == 0,
+            follows: self.follows,
             restarts: self.age == 0 && self.least > 1,
             seed: self.started as u32,
         }
@@ -538,7 +595,10 @@ impl Slot {
 
     fn count_down(&mut self) {
         self.press.blocks = self.press.blocks.map(|left| left.saturating_sub(1));
-        self.held &= self.press.blocks != Some(0);
+        self.under = self.under.later();
+        if self.press.blocks == Some(0) {
+            self.let_go(self.press.note);
+        }
     }
 
     /// Notices when the voice is over. One that `moves` can be quiet for a while and come back.
@@ -677,7 +737,7 @@ impl Synth {
                 note,
                 velocity,
             } if usize::from(part) < PARTS && velocity > 0.0 => {
-                self.release(|slot| slot.plays(part, note));
+                self.let_go(part, note);
                 self.start(Press {
                     part,
                     note,
@@ -687,7 +747,7 @@ impl Synth {
                 });
             }
             Event::NoteOn { part, note, .. } | Event::NoteOff { part, note } => {
-                self.release(|slot| slot.plays(part, note));
+                self.let_go(part, note);
             }
             Event::AllOff => {
                 self.release(|_| true);
@@ -734,9 +794,17 @@ impl Synth {
         });
     }
 
+    fn let_go(&mut self, part: u8, note: u8) {
+        for slot in &mut self.slots {
+            if slot.press.part == part {
+                slot.let_go(note);
+            }
+        }
+    }
+
     fn release(&mut self, matches: impl Fn(&Slot) -> bool) {
         for slot in self.slots.iter_mut().filter(|slot| matches(slot)) {
-            slot.held = false;
+            slot.let_all_go();
         }
     }
 
@@ -752,18 +820,43 @@ impl Synth {
         press.own.or_else(now)
     }
 
+    /// The voice that a synth which plays one note at a time goes on with, and whether it slides.
+    fn line_of(&mut self, press: &Press) -> Option<(&mut Slot, bool)> {
+        let part = self.part_of(press)?;
+        let parts = self.parts;
+        let of = |press: &Press| {
+            let now = || parts.get(usize::from(press.part)).copied();
+            press.own.or_else(now)
+        };
+        let engine = SOUNDS.get(usize::from(part.sound))?.engine;
+        if !engine.is_alone() {
+            return None;
+        }
+        let same = |slot: &&mut Slot| {
+            slot.is_line_of(press) && of(&slot.press).is_some_and(|own| own.sound == part.sound)
+        };
+        let slot = self.slots.iter_mut().find(same)?;
+        Some((slot, engine.slides(part.knobs)))
+    }
+
     /// Takes a free voice, else the oldest one nobody holds, else the oldest.
     pub(crate) fn start(&mut self, press: Press) {
         self.notes += 1;
         if let Some(part) = self.part_of(&press).filter(|part| part.stops != 0) {
             self.leave(STOP_SECONDS, |slot| part.stops(slot.press.part));
         }
+        let started = self.notes;
+        if let Some((slot, slides)) = self.line_of(&press) {
+            slot.follow(press, started, slides);
+            return;
+        }
         if let Some(slot) = self
             .slots
             .iter_mut()
             .min_by_key(|slot| (slot.sounding, slot.held, slot.started))
         {
-            slot.begin(press, self.notes);
+            slot.under = Under::default();
+            slot.begin(press, started);
         }
     }
 
@@ -893,7 +986,7 @@ mod tests {
     fn without_a_shape_every_sound_is_as_plaits_makes_it() {
         const NOISY: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
         for (number, sound) in (0_u8..).zip(&SOUNDS) {
-            if NOISY.contains(&sound.name) || matches!(sound.engine, Engine::Score(_)) {
+            if NOISY.contains(&sound.name) || !matches!(sound.engine, Engine::Plaits(_)) {
                 continue;
             }
             // Once a voice is over it is not played any more.

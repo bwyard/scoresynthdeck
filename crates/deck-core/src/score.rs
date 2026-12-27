@@ -189,7 +189,7 @@ pub(crate) struct Instruments(Vec<Vec<Option<Instrument>>>);
 static INSTRUMENTS: LazyLock<Instruments> = LazyLock::new(|| {
     let of = |engine: &Engine| match engine {
         Engine::Score(recipe) => (0..recipe.count()).map(|at| recipe.set_up(at)).collect(),
-        Engine::Plaits(..) | Engine::Sample => Vec::new(),
+        Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => Vec::new(),
     };
     Instruments(SOUNDS.iter().map(|sound| of(&sound.engine)).collect())
 });
@@ -301,7 +301,7 @@ mod tests {
         let numbered = (0_u8..).zip(&SOUNDS);
         numbered.filter_map(|(number, sound)| match sound.engine {
             Engine::Score(recipe) => Some((number, sound.fades, recipe)),
-            Engine::Plaits(..) | Engine::Sample => None,
+            Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => None,
         })
     }
 

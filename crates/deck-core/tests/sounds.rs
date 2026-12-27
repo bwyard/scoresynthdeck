@@ -260,13 +260,16 @@ fn every_sound_keeps_its_number() {
         "Rim shot",
         "Shaker",
         "Tambourine",
+        "Big mono",
+        "Warm poly",
+        "Pocket chip",
     ];
     assert_eq!(SOUNDS.map(|sound| sound.name), names);
 }
 
 /// A sound without one could not be found among the others.
 #[test]
-fn every_sound_of_score_is_among_the_ready_made_ones() {
+fn every_sound_of_score_and_of_our_own_is_among_the_ready_made_ones() {
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         assert!(
             ready_made().any(|preset| preset.sound == number),
@@ -368,6 +371,14 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Bow",
         "Kind",
         "Size",
+        // In the tests of deck-synths, and in own.rs.
+        "Waves",
+        "Wave",
+        "Swirl",
+        "Thick",
+        "Sweep",
+        "Punch",
+        "Glide",
     ];
     let mut bad = vec![];
     for (number, sound) in sounds().skip(usize::from(SCORE)) {

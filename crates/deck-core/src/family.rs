@@ -5,12 +5,14 @@
 
 use crate::dials::Dial;
 use crate::fm::Rings;
+use crate::own::{self, OwnBody};
 use crate::plaits::{Plaits, PlaitsBody, RAIN};
 use crate::sample::{Play, Sample};
 use crate::sampler::{self, SamplerBody};
 use crate::score::{Instruments, Played, Recipe, ScoreNote};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, KNOBS, Part};
+use deck_synths::Kind;
 
 /// What makes a sound, and what its first knobs do.
 #[derive(Clone, Copy, Debug)]
@@ -19,6 +21,8 @@ pub(crate) enum Engine {
     Score(&'static Recipe),
     /// A recording, or a piece of one. Which one is in the part.
     Sample,
+    /// One of our own.
+    Own(Kind),
 }
 
 /// The keys between which `lift` goes up, half an octave apart.
@@ -31,6 +35,7 @@ impl Engine {
             Self::Plaits(engine) => engine.level(),
             Self::Score(recipe) => recipe.level,
             Self::Sample => sampler::LEVEL,
+            Self::Own(_) => own::LEVEL,
         }
     }
 
@@ -38,7 +43,7 @@ impl Engine {
     pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
         match self {
             Self::Plaits(engine) => engine.lift(knobs),
-            Self::Score(_) | Self::Sample => [0.0; LIFTED.len()],
+            Self::Score(_) | Self::Sample | Self::Own(_) => [0.0; LIFTED.len()],
         }
     }
 
@@ -48,6 +53,7 @@ impl Engine {
             Self::Plaits(engine) => engine.dials.get(knob).copied(),
             Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
             Self::Sample => sampler::dial(knob),
+            Self::Own(kind) => own::dial(kind, knob),
         }
     }
 
@@ -55,7 +61,7 @@ impl Engine {
     pub fn moving_range(self, knob: usize, value: f32) -> (f32, f32) {
         match self {
             Self::Plaits(engine) => engine.moving_range(knob, value),
-            Self::Score(_) | Self::Sample => (0.0, 1.0),
+            Self::Score(_) | Self::Sample | Self::Own(_) => (0.0, 1.0),
         }
     }
 
@@ -72,7 +78,18 @@ impl Engine {
                 Some(f32::INFINITY)
             }
             Self::Score(_) | Self::Sample => Some(sound.fade_seconds(part.knobs)),
+            Self::Own(kind) => Some(kind.fade_seconds(part.knobs)),
         }
+    }
+
+    /// Whether a new key takes the place of the one before, instead of sounding along with it.
+    pub fn is_alone(self) -> bool {
+        matches!(self, Self::Own(kind) if kind.is_alone())
+    }
+
+    /// Whether a new key goes on from the note before without a start of its own.
+    pub fn slides(self, knobs: [f32; KNOBS]) -> bool {
+        matches!(self, Self::Own(kind) if kind.glide_seconds(knobs) > 0.0)
     }
 }
 
@@ -90,6 +107,8 @@ pub(crate) struct Ask {
     pub lasting: f32,
     /// The first block of a note.
     pub begins: bool,
+    /// Whether it takes the place of a note of the same keys, and can slide from there.
+    pub follows: bool,
     /// The block without a trigger, for a voice that is taken over.
     pub restarts: bool,
     /// For what is a little different in every note. The same one gives the same samples.
@@ -111,6 +130,7 @@ pub(crate) struct Bodies {
     plaits: PlaitsBody,
     score: ScoreNote,
     sampler: SamplerBody,
+    own: OwnBody,
 }
 
 impl Bodies {
@@ -119,6 +139,7 @@ impl Bodies {
             plaits: PlaitsBody::new(rate),
             score: ScoreNote::default(),
             sampler: SamplerBody::default(),
+            own: OwnBody::new(rate),
         }
     }
 
@@ -136,18 +157,27 @@ impl Bodies {
     pub fn block(&mut self, ask: &Ask, tools: Tools) -> ([f32; BLOCK], bool) {
         match ask.sound.engine {
             Engine::Plaits(engine) => {
-                let replaces = self.score.is_playing() || self.sampler.is_playing();
+                let replaces =
+                    self.score.is_playing() || self.sampler.is_playing() || self.own.is_playing();
                 self.score.stop();
                 self.sampler.stop();
+                self.own.stop();
                 (self.plaits.block(engine, ask), replaces)
             }
             Engine::Score(recipe) => {
                 self.sampler.stop();
+                self.own.stop();
                 self.by_score(recipe, ask, tools)
             }
             Engine::Sample => {
                 self.score.stop();
+                self.own.stop();
                 self.sampler.block(ask, &tools)
+            }
+            Engine::Own(kind) => {
+                self.score.stop();
+                self.sampler.stop();
+                self.own.block(kind, ask)
             }
         }
     }

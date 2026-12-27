@@ -6,16 +6,6 @@ fn onward(phase: f32, hz: f32, rate: f32) -> f32 {
     osc_step(phase, hz, rate, lfo_sawtooth).1
 }
 
-/// How much there is of a triangle, a saw and a pulse, for a knob from round to buzzy.
-pub(crate) fn blend(knob: f32) -> [f32; 3] {
-    let place = 2.0 * knob;
-    [
-        (1.0 - place).max(0.0),
-        1.0 - (place - 1.0).abs(),
-        (place - 1.0).max(0.0),
-    ]
-}
-
 pub(crate) fn blend_step(phase: f32, hz: f32, rate: f32, shape: [f32; 3]) -> (f32, f32) {
     let [triangle, saw, pulse] = shape;
     let sound = heard(triangle, || triangle_step(phase, hz, rate).0)

@@ -4,6 +4,7 @@
 //! in the PC window and on the device.
 
 mod alike;
+mod alone;
 pub mod beepbox;
 mod chop;
 mod deck;
@@ -21,6 +22,7 @@ mod mix;
 mod movement;
 mod notes;
 mod only_here;
+mod own;
 mod plaits;
 mod player;
 mod presets;

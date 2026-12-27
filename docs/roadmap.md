@@ -9,16 +9,22 @@ thing in a case.
 - The screen is the same on the computer and the deck. Around it, the computer may say more: sliders instead of
   knobs, the name of the sound on each pad, a few words under a button
 
-| Step | What you can do when it is done | Waits for |
-|---|---|---|
-| 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites | |
-| 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | |
-| 3. Effects | Echo, reverb, chorus and dirt, also held down while playing | Score's echo and reverb |
-| 4. Whole songs | Make several parts and put them in order (done, on **Build**), and change every note in a list (**Notes** on **Build**). The list can write what the keys play, play from any step, copy and change many lines at once, and show finer steps and triplets. Two groups of sounds with a fade between them, and one volume for everything (done). Still to come in the list: a sound and effects for each step, swing, and all layers beside each other. Then other ways to make the same song: a grid, a timeline, and playing through all of it. Every layer of a part, and its beat, has its own volume and can be off (done, **Layers** on **Build**). Every layer can be saved as a sound file of its own (done, in **Songs**). A part can be different in one of its places (done, **Only here** on **Build**). A layer can be shorter than its part and go round under it (done, **Length** in **Layers**) | |
-| 5. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios. A job for every knob, button and pedal of a MIDI keyboard, such as the volume or Play (done, in **Settings**). Next: knobs that turn without an end, and more jobs | |
-| 6. Your own sounds | Open any WAV file or a recording of the app itself, play it on the keys, put another one on every pad, keep the pads as a drum kit, and cut a recording into pieces (done, **My samples** in **Sounds**; [how it works](sampler.md)). Next: record straight onto a pad, and loops that follow the speed of the song. Then real recorded instruments, SF2 and SFZ files, grains and scratching | MP3, FLAC and AIFF need another decoder first, so for now only WAV opens |
-| 7. More synths | Bowed, blown and struck sounds, an FM synth you build yourself, singing through a synth | Score |
-| 8. The real deck | The same app in a case, with a battery. Three designs are drawn, none is chosen | An audio board of our own, parts, and a test on a Pi 4 |
+| Step | Done | Still to come | Waits for |
+|---|---|---|---|
+| 1. Sounds | Pick from ready-made sounds in groups, search them and keep favourites | | |
+| 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | | |
+| 3. Effects | Echo and reverb, and a limiter, so that nothing gets too loud | Chorus and dirt, and effects that are held down while playing | |
+| 4. Whole songs | Several parts in an order, and every note in a list (**Notes** on **Build**): write what the keys play, play from any step, change many lines at once, finer steps and triplets. A part can be different in one of its places (**Only here**). A layer can be shorter than its part and go round under it (**Length** in **Layers**), play only now and then, and a part can end with a fill. Loops can be kept and put in another song | A sound and effects for each step, swing, all layers beside each other. Other ways to make the same song: a grid and a timeline | |
+| 5. The mixer | A volume for each layer and beat, two groups of sounds with a fade between them, one volume for everything, and a sound file for each layer (**Songs**) | One page with every sound beside the others, each with its own effects and its place from left to right | |
+| 6. One long recording | One round of the loop from the microphone, as a layer | Record a whole song in one go, with singing, as long as it takes | The mixer |
+| 7. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios | | |
+| 8. Any button, any job | A job for every knob, button and pedal of a MIDI keyboard, such as the volume or Play, and for five buttons of the deck (**Settings**) | Knobs that turn without an end, more jobs, and the same choice for everything else on the deck | |
+| 9. Your own sounds | Open any WAV file or a recording of the app itself, play it on the keys, put another one on every pad, keep the pads as a drum kit, and cut a recording into pieces (**My samples** in **Sounds**; [how it works](sampler.md)) | Record straight onto a pad, loops that follow the speed of the song, real recorded instruments, SF2 and SFZ files, grains and scratching. MP3, FLAC and AIFF | A decoder, for those last three |
+| 10. More synths | Synths of our own: Big mono for basses and solos, Warm poly for chords, Pocket chip for games (**Sounds**) | More that are built from the same parts. Bowed, blown and struck sounds, an FM synth you build yourself, singing through a synth | Score, for some |
+| 11. See the sound | The waveform while it plays, and of every sample | Which tones are in it, how loud each sound is, and what a knob does to it, drawn while it turns | |
+| 12. Playing live | Changing sounds, layers and parts while the song goes on. When the speaker goes away and comes back, the sound does too | Start any loop or part with one touch, exactly in time, and play for people without a screen that needs reading | |
+| 13. Testing | Every change is tested by itself, in the real app too: broken files, a full disk, a speaker that goes away, and rubbish from outside ([what is covered](../TESTING.md)) | Long tests on the real deck: hours of playing, heat, an empty battery | A deck to test on |
+| 14. The real deck | Three designs are drawn, none is chosen | The same app in a case, with a Raspberry Pi 5 and a battery | An audio board of our own, and parts |
 
-Steps 2, 5 and 6 wait for nobody, so they can go first when 3 or 4 has to wait. Every effect and synth is
-measured on a Pi 4 before it goes in the real deck.
+Rows that wait for nobody can go first when another one has to wait. Every effect and synth is measured on a
+Pi 5 before it goes in the real deck.

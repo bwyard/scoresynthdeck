@@ -14,6 +14,11 @@ The licences themselves are in the app, under **Licences**.
 | 24 synths in `crates/deck-core` | [mi-plaits-dsp-rs](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) | Code | [Plaits](https://github.com/pichenettes/eurorack) by Mutable Instruments (MIT) |
 | Drums, bass, FM and more instruments | [Score](https://github.com/bwyard/score-studio) (Apache-2.0) | Code | Prime, for the maths |
 | Waves and slow movement | Prime | Code | Not written down here yet |
+| The filter of Big mono in `crates/deck-synths` | [Analyzing the Moog VCF with Considerations for Digital Implementation](https://ccrma.stanford.edu/~stilti/papers/moogvcf.pdf) by Tim Stilson and Julius Smith, and the tanh in [Analysis of the Moog Transistor Ladder and Derivative Filters](https://www.timstinchcombe.co.uk/synth/Moog_ladder_tf.pdf) by T. E. Stinchcombe | The formulas, no code | Not looked into |
+| The filter of Warm poly | The same formula, which holds for any four equal steps in a loop, and [how a chip with four of them works](https://electricdruid.net/roland-filter-designs-with-the-ir3109-or-as3109/) by Tom Wiltshire | The formula and how it works, no code | Not looked into |
+| The chorus of Warm poly | [Measured times and speeds of a chorus from 1982](https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md), collected by Andy Harman (MIT) | Numbers, no code | Forum posts and measurements named there |
+| Pocket chip | [Pan Docs](https://gbdev.io/pandocs/Audio.html), about the sound of an old game console (CC0). Its waves are drawn by us | How it works, no code | Not looked into |
+| How loud our own synths are to an ear, in their tests | ITU-R BS.1770, with the numbers from [loudness.py](https://github.com/BrechtDeMan/loudness.py) by Brecht De Man (MIT) | Numbers, only in tests | |
 | Some ready-made sounds, and data of 91 FM sounds | [BeepBox](https://github.com/johnnesky/beepbox) (MIT) | Settings, see [what was taken](beepbox.md) | |
 | `crates/deck-models`: sitar, mandolin, whistle, bottle, saxophone, shakers | [Synthesis ToolKit](https://github.com/thestk/stk) by Perry R. Cook and Gary P. Scavone | Code, rewritten. Each file says what is different | Not looked into |
 
@@ -53,4 +58,4 @@ That the M8 follows LSDj is general knowledge, and was not looked up.
 ## Keeping this up to date
 Whoever adds a sound, an effect or a way to make songs adds a line here. Say how it was used, link the source
 that was really read, and write "not looked into" where that is true. Papers and books go here, not in the code.
-Research papers are missing so far: none was read for what is in the app now.
+Only the filters of our own synths were made from papers.

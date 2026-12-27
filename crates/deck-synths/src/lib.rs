@@ -1,4 +1,4 @@
-//! Five synth voices of our own.
+//! Seven synth voices of our own.
 //!
 //! ```
 //! use deck_synths::{BLOCK, Kind, Note, Voice};
@@ -6,8 +6,8 @@
 //! let note = Note { hz: 220.0, velocity: 0.8, glide: 0.0, seed: 1 };
 //! let mut sound = [0.0; BLOCK];
 //! let voice = Voice::new(48_000.0)
-//!     .play(Kind::BigAnalog, note)
-//!     .render(Kind::BigAnalog.sound().knobs, &mut sound);
+//!     .play(Kind::BigMono, note)
+//!     .render(Kind::BigMono.sound().knobs, &mut sound);
 //! assert!(sound.iter().any(|x| *x != 0.0));
 //! assert!(!voice.is_over());
 //! ```
@@ -19,9 +19,13 @@
 //! and use it again for each note.
 
 mod big;
+mod chip;
+mod chorus;
 mod comb;
 mod ladder;
+mod lowbit;
 mod past;
+mod pocket;
 mod ring;
 mod slide;
 mod sounds;
@@ -29,6 +33,7 @@ mod source;
 mod sync;
 mod toy;
 mod voice;
+mod warm;
 mod waves;
 
 pub use slide::{GLIDE, Slide, glide_seconds};

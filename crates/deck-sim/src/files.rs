@@ -23,7 +23,8 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 5;
-/// A song without samples, and without pads that stop others.
+/// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
+/// have either.
 const LEVELS: u32 = 4;
 /// A song without anything that came after the groups of sounds.
 const GROUPS: u32 = 3;
@@ -125,6 +126,7 @@ fn format_of(song: &Song) -> u32 {
     if !song.has_no_samples() {
         FORMAT
     } else if !song.has_first_levels()
+        || !song.has_first_sounds()
         || song.has_only_here()
         || song.has_rounds()
         || song.has_endings()
@@ -385,7 +387,7 @@ mod tests {
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
         Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
-        Source, Speakers, Strum, When,
+        Source, Speakers, Strum, When, first_parts,
     };
 
     fn beat() -> Song {
@@ -997,6 +999,119 @@ mod tests {
         Ok(())
     }
 
+    fn number_of(sound: &str) -> Result<u8> {
+        let at = deck_core::SOUNDS.iter().position(|one| one.name == sound);
+        Ok(u8::try_from(at.ok_or("no such sound")?)?)
+    }
+
+    /// Otherwise it would say that the file is damaged.
+    #[test]
+    fn with_a_new_synth_an_older_version_says_that_the_song_is_too_new() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let has_format = |song: &Song, format: &str| -> Result<bool> {
+            save(place.path(), "song-1", song)?;
+            assert_eq!(open(place.path(), "song-1")?, *song);
+            let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+            Ok(text.contains(format))
+        };
+        let new = number_of("Big mono")?;
+        let in_every_part = |sound| {
+            let song = Song::default();
+            let parts = song.parts.iter().map(|part| Part { sound, ..*part });
+            Song {
+                parts: parts.collect(),
+                ..song
+            }
+        };
+        assert!(has_format(&in_every_part(new - 1), "\"format\":1")?);
+        assert!(has_format(&in_every_part(new), "\"format\":4")?);
+        let mut played = sung();
+        let [first, ..] = first_parts();
+        let layer = played.layers.first_mut().ok_or("no layer")?;
+        layer.notes.push(Note {
+            at: 0,
+            length: 10,
+            part: 0,
+            note: 60,
+            velocity: 0.5,
+            voice: Part {
+                sound: new,
+                ..first
+            },
+        });
+        assert!(has_format(&played, "\"format\":4")?);
+        Ok(())
+    }
+
+    #[test]
+    fn new_synths_in_loops_of_different_lengths_sound_the_same_when_opened_again() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let [first, ..] = first_parts();
+        let looped = |name, note: u8, bars| {
+            let sound = number_of(name)?;
+            let voice = Part { sound, ..first };
+            // Two notes at once, and one that begins before the other ends.
+            let notes = [(0, 0), (0, 7), (deck_core::BEAT, 3)].map(|(at, above)| Note {
+                at,
+                length: 2 * deck_core::BEAT,
+                part: 0,
+                note: note + above,
+                velocity: 0.8,
+                voice,
+            });
+            Ok::<_, Box<dyn Error>>(Layer {
+                notes: notes.into(),
+                bars,
+                ..Layer::default()
+            })
+        };
+        let layers = vec![
+            looped("Big mono", 36, Some(1))?,
+            looped("Warm poly", 60, None)?,
+            Layer {
+                when: When::LastBar,
+                ..looped("Pocket chip", 72, Some(3))?
+            },
+        ];
+        let song = Song {
+            bars: 4,
+            layers,
+            ..beat()
+        }
+        .changed(Change::Arrange {
+            how: Arrange::Ending {
+                place: 0,
+                ending: Some(Ending {
+                    kind: EndingKind::Silence,
+                    beats: 1,
+                }),
+            },
+        });
+        let sound = |song: &Song| render(&Arc::new(song.clone()), 48_000, 1);
+        let before = sound(&song);
+        for layer in 0..3 {
+            let mut without = song.clone();
+            without.layers.remove(layer);
+            assert_ne!(sound(&without), before, "layer {layer} is not heard");
+            let mut once = song.clone();
+            once.layers[layer].bars = None;
+            assert_eq!(sound(&once) == before, layer == 1, "layer {layer}");
+        }
+        save(place.path(), "song-1", &song)?;
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, song);
+        assert_eq!(sound(&opened), before);
+
+        // The same for one of them that is kept and put in another song.
+        let (title, kept) = song.kept(Some(2)).ok_or("nothing is kept")?;
+        let name = save_loop(place.path(), title, &kept)?;
+        let text = std::fs::read_to_string(notes_file(place.path(), &name))?;
+        assert!(text.contains("\"format\":4"));
+        let with = |kept| sound(&beat().with_kept(kept).unwrap_or_default());
+        assert_eq!(with(open_loop(place.path(), &name)?), with(kept));
+        Ok(())
+    }
+
     #[test]
     fn a_volume_is_saved_and_only_then_an_older_version_refuses_the_song() -> Result<()> {
         let place = tempfile::tempdir()?;
@@ -1076,7 +1191,12 @@ mod tests {
     fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
         let place = tempfile::tempdir()?;
         for name in ["../song-1", "song-/../../x", "settings"] {
-            write_notes(place.path().into(), CURRENT, &beat(), belonging_to(Some(name)))?;
+            write_notes(
+                place.path().into(),
+                CURRENT,
+                &beat(),
+                belonging_to(Some(name)),
+            )?;
             assert_eq!(kept(place.path())?.1, None, "{name}");
         }
         Ok(())

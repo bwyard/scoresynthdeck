@@ -12,6 +12,7 @@ publish.workspace = true
 types = ["dep:ts-rs"]
 
 [dependencies]
+deck-synths.workspace = true
 mi-plaits-dsp.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true

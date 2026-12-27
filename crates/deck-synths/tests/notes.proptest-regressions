@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1bfbf0c0f3fc02ecb2bf8123caf252016065a95f8a3b7231482b571ec91fd653 # shrinks to moves = [Move { note: Some((WarmPoly, Note { hz: 8.0, velocity: 0.0, glide: 0.0, seed: 0 })), lets_go: false, knobs: [0.0, 0.0, 0.0, 0.0], samples: 1 }], rate = 44100.0
