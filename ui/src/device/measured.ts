@@ -48,10 +48,11 @@ const down = (places: readonly number[], x: number, length: number) =>
 
 const shown = (item: Item) => item.window ?? item;
 const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
-/** The heat sink lies right below the Pi, so its name stands lower. */
+/** These lie right below another part, so their names stand lower. */
+const LOWER: readonly string[] = ['Heat sink', 'USB hub'];
 const wordsAt = (item: Item) => {
   const [x, y] = middleOf(item);
-  return [x, item.name === 'Heat sink' ? y + 14 : y] as const;
+  return [x, LOWER.includes(item.name) ? y + 11 : y] as const;
 };
 const label = (item: Item) => {
   const [x, y] = wordsAt(item);
@@ -99,13 +100,21 @@ const seenAt = ({ edge: side, at: place }: Pick<Port, 'edge' | 'at'>) => {
   if (side === 'left') return place;
   return (side === 'back' ? width : height) - place;
 };
+type Plate = NonNullable<Port['plate']>;
+const plateAt = (x: number, y: number, { width: wide, height: high, screws }: Plate, way: number) =>
+  [
+    box({ x: x - wide / 2, y: y - high / 2, width: wide, height: high }, 'dashed'),
+    ...[-0.5, 0.5].map((side) => ring(x + way * side * screws[0], y + side * screws[1], 3.4)),
+  ].join('');
 const socket = (port: Port) => {
   const [x, y, [wide, high]] = [seenAt(port), PORT_DEPTH + CASE.wall, port.opening];
-  const { screws = 0 } = port;
+  const { screws = 0, plate } = port;
+  const mirrored = port.edge === 'left' ? 1 : -1;
   return [
     port.isRound
       ? ring(x, y, wide)
       : box({ x: x - wide / 2, y: y - high / 2, width: wide, height: high }),
+    ...(plate ? [plateAt(x, y, plate, mirrored)] : []),
     ...(screws ? [-1, 1].map((side) => ring(x + (side * screws) / 2, y, 3.4)) : []),
     text(x, thickness + 5, port.name, 'name'),
   ].join('');
@@ -164,10 +173,11 @@ const inside = () => {
 const COLUMNS = [0, 34, 122, 146, 246] as const;
 const row = (cells: readonly string[], y: number, kind = 'cell') =>
   cells.map((cell, column) => text(COLUMNS[column] ?? 0, y, cell, kind)).join('');
-const holeOf = ({ opening, isRound, screws, nuts }: Port) =>
+const holeOf = ({ opening, isRound, screws, nuts, plate }: Port) =>
   [
     isRound ? `round, ${say(opening[0])}` : opening.map(say).join(' x '),
     ...(screws ? [`screws ${say(screws)} apart`] : []),
+    ...(plate ? [`plate ${say(plate.width)} x ${say(plate.height)}`] : []),
     ...(nuts ? [`nuts ${say(nuts)} apart`] : []),
   ].join(', ');
 const table = () =>

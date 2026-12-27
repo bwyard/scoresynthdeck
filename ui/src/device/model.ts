@@ -94,7 +94,7 @@ const nutHole = ({ edge, at }: (typeof NUTS)[number]) =>
     SCREW.nutDepth,
   );
 const socket = (port: Port) => {
-  const { name, at, opening, isRound, screws } = port;
+  const { name, at, opening, isRound, screws, plate } = port;
   const z = PORT_DEPTH + CASE.wall;
   const main = isRound
     ? `translate(${list(at, z)}) circle(d = ${opening[0].toFixed(2)});`
@@ -102,7 +102,13 @@ const socket = (port: Port) => {
   const beside = screws
     ? [-1, 1].map((side) => `translate(${list(at + (side * screws) / 2, z)}) circle(d = 3.4);`)
     : [];
-  return `${lines([main, ...beside].map((shape) => throughEdge(port, shape)))} // ${name}`;
+  const corners = plate
+    ? [-0.5, 0.5].map((side) => {
+        const [across, down] = plate.screws;
+        return `translate(${list(at + side * across, z + side * down)}) circle(d = 3.4);`;
+      })
+    : [];
+  return `${lines([main, ...beside, ...corners].map((shape) => throughEdge(port, shape)))} // ${name}`;
 };
 const screwHole = (item: Item) => {
   const [x, y] = middleOf(item);

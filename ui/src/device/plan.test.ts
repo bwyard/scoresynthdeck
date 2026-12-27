@@ -3,7 +3,17 @@ import { collisions, stickingOut } from './fit';
 import { measured } from './measured';
 import { CASE } from './measurements';
 import { caseModel } from './model';
-import { EDGE_SLOTS, MODULES, NUTS, PLAN, PORT_DEPTH, PORTS, slotsOf, SOUND_HOLES } from './plan';
+import {
+  EDGE_SLOTS,
+  MODULES,
+  NUTS,
+  PLAN,
+  PORT_DEPTH,
+  PORTS,
+  slotsOf,
+  SOUND_HOLES,
+  WIRES,
+} from './plan';
 
 const { deck, items, thickness } = PLAN;
 const portsAt = (edge: string) => PORTS.filter((port) => port.edge === edge);
@@ -40,6 +50,13 @@ describe('the plan of the deck', () => {
   it.each(PORTS)('has the opening for $name in the height of its edge', ({ opening }) => {
     expect(PORT_DEPTH - opening[1] / 2).toBeGreaterThan(0);
     expect(PORT_DEPTH + opening[1] / 2).toBeLessThan(thickness - 2 * CASE.wall);
+  });
+
+  it('has a wire to every socket, and only wires between things that are there', () => {
+    const names = PLAN.inside.map(({ name }) => name);
+    const joined = WIRES.flatMap(([from, to]) => [from, to]);
+    expect(joined.filter((name) => !names.includes(name))).toEqual([]);
+    expect(PORTS.filter(({ name }) => !joined.includes(name))).toEqual([]);
   });
 
   it('has no sound hole under a part that shows', () => {
@@ -82,7 +99,7 @@ describe('the measured drawings', () => {
   });
 
   it('say how large the case is', () => {
-    expect(page).toContain('The case is 287.1 x 188.3 x 38,');
+    expect(page).toContain('The case is 287.1 x 188.3 x 40,');
     expect(slotsOf(EDGE_SLOTS)).toHaveLength(EDGE_SLOTS.count);
   });
 });

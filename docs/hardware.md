@@ -24,7 +24,7 @@ Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record,
 Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. Knob 5 is the volume.
 
 ## Sizes
-The plan is the deck with the 8 inch screen: 287 x 188 x 38 mm. It is written down once, as code:
+The plan is the deck with the 8 inch screen: 287 x 188 x 40 mm. It is written down once, as code:
 
 | File in `ui/src/device` | What |
 |---|---|
@@ -50,15 +50,37 @@ The other two are only there to compare, in "See the real deck" in the computer 
 ## Sockets
 | Where | What |
 |---|---|
-| Back edge | Mic in, Line in (stereo), Out left, Out right, Pedal: 6.35 mm. MIDI in and out: 3.5 mm. USB, Computer, Power: USB-C. On and off |
+| Back edge | Mic in: XLR. Line in (stereo), Out left, Out right, Pedal 1, Pedal 2: 6.35 mm. MIDI in and out: 3.5 mm. USB, Computer, Power: USB-C |
 | Left side | SD card, headphones, a [module](modules.md) |
-| Right side | A [module](modules.md) |
+| Right side | A [module](modules.md), on and off |
 
-- A socket for an XLR plug is about 31 mm high and does not fit under the screen. A microphone that needs 48 V goes
-  through its own box on `USB`
-- A Pi 4 has four USB sockets: for the Pico, `USB` and the two modules. `Computer` is its USB-C socket, so its power
+- All sockets are wired by hand to their boards, so none of them has to sit where a board is
+- The outputs are 6.35 mm, balanced: an amp takes that plug as it is. A sound system (XLR) or a DJ mixer (RCA) needs
+  only another cable. A DJ controller goes to `USB`, as any MIDI device
+- Only the round body of an XLR socket goes through the wall, its plate stays outside. So it fits under the screen
+- Effect pedals, such as a delay, go between an output and the amp
+- A studio microphone needs 48 V. Whether the audio board gives that is one of the things to choose it by
+- A Pi 4 has four USB sockets. The SSD has one to itself (USB 3), the others and a small hub inside are for the Pico,
+  `USB` and the two modules. `Computer` is its USB-C socket, so its power
   has to come in another way
-- The audio board needs a microphone input, two line inputs, two outputs and headphones. Which one is not chosen
+- The audio board is not chosen, see below
+
+## Audio board
+It needs a microphone input, a stereo line input, two balanced outputs and headphones. Nothing is bought or tried.
+
+| Board | Good | Bad |
+|---|---|---|
+| [HiFiBerry DAC+ ADC Stage](https://www.hifiberry.com/shop/0-development-kits/stage-devkit/) | 48 V for microphones, balanced in and out, headphones, made to be built into something | Sold to makers of devices only, without help. About 170 to 180 dollars |
+| [HiFiBerry Studio DAC/ADC XLR](https://www.hifiberry.com/docs/data-sheets/datasheet-studio-dac-adc/) | Balanced in and out, in the shops | No 48 V. Its sockets are on the board and it is 25 mm high |
+| [Pisound Micro](https://blokas.io/pisound-micro/docs/detailed-specs/) | 56 x 65 mm, everything on pins, MIDI in and out, 12 inputs for sliders, 69 euros | Sold out on 2026-12-26. No 48 V |
+
+The [Zynthian](https://blog.zynthian.org/2021/05/zynadac-v1-0-an-open-hardware-soundcard-for-zynthian/), also an instrument with a Pi, has its
+own board with the chips PCM5242 (out) and PCM1863 (in). A board of our own with those is the later step.
+
+## Songs and samples
+An M.2 SSD, such as one of 1 TB, on the USB 3 of the Pi. The Pi can also start from it. It is changed by opening the
+five screws. The SD card is only to bring songs in and out. How much power the SSD takes is not measured, so the time on
+the battery will be less than without it.
 
 ## Sliders
 | Slider | What it does |

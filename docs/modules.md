@@ -8,10 +8,10 @@ One on the left side and one on the right, both the same. All sizes are in `ui/s
 
 | What | Size |
 |---|---|
-| Socket | USB-C, its middle 104 mm from the back edge and 23.5 mm below the front |
+| Socket | USB-C, its middle 113 mm from the back edge and 23 mm below the front |
 | Holding it | Two M3 screws into brass nuts, 18 mm to each side of the socket |
 | Left side | From 82 mm to 182 mm from the back edge. Further back are the SD card and the headphones |
-| Right side | All of it is free |
+| Right side | From the back edge to 154 mm. Closer to the player is the button for on and off |
 
 The screws carry the module, so that nothing pulls on the plug. A module can also lie beside the deck, with a cable.
 

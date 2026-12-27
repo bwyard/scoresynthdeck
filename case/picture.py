@@ -2,7 +2,7 @@
 
     blender -b --factory-startup -P case/picture.py -- case/out/deck-8.json screen.png case/out
 
-It makes five pictures: above, front, behind, with modules and open.
+It makes six pictures: above, front, behind, with modules, open and inside.
 Every run gives the same pictures. It also saves a .blend file to look around in.
 Blender can only be told what to do in Python. No size of the deck is written here.
 """
@@ -39,8 +39,17 @@ COLOURS = {
     "Microphone": "#b9bcc4",
     "Raspberry Pi 4": "#2f7d4f",
     "Heat sink": "#b9bcc4",
+    "SSD": "#c2564b",
+    "USB hub": "#c9a24a",
     "Audio board": "#3d6fb5",
     "module": "#4a4558",
+    "Socket": "#e8e4da",
+    "Module socket": "#ff9d5c",
+    "post": "#7d7689",
+    "sound": "#e0574f",
+    "data": "#4f8fe0",
+    "power": "#f0c23c",
+    "dark mark": "#1a181e",
     "strings": "#ff9d5c",
     "Room for the USB plug of the Pico": "#8a8f98",
     "Pico": "#3b8f8a",
@@ -59,6 +68,9 @@ LETTERS = 2.3
 # Names on the parts inside, and after how many letters a new line begins.
 LARGE_LETTERS = 5
 LINE = 15
+SOCKET_LETTERS = 3.4
+# How high the cables go up between two things.
+WIRE_LIFT = 4
 
 BLACK_KEYS = {1, 3, 6, 8, 10}
 
@@ -277,6 +289,20 @@ def in_edge(port, wide, high, deep, name, look, parent, is_round=False):
 INTO = {"back": (0, -1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
 
 
+def make_plate(port, into, parent):
+    """The plate of an XLR socket outside, its dark opening and its two screws."""
+    plate, name = port["plate"], port["name"]
+    in_edge(port, plate["width"], plate["height"], 0, f"Plate.{name}", material("black key"), parent)
+    ring = in_edge(port, 21, 21, 0.2, f"Ring.{name}", material("metal", 0.3), parent, True)
+    ring.location -= into * 0.25
+    dark = in_edge(port, 18.5, 18.5, 0.2, f"Dark.{name}", material("socket", 0.3), parent, True)
+    dark.location -= into * 0.4
+    for side in (-0.5, 0.5):
+        across, down = plate["screws"]
+        place = {**port, "at": port["at"] + side * across, "depth": port["depth"] + side * down}
+        in_edge(place, 4.5, 4.5, 0.2, f"Screw.{name}", material("metal", 0.3), parent, True).location -= into * 0.4
+
+
 def make_sockets(deck, back, parent):
     """Cuts the holes, and puts something dark behind them, as a socket has."""
     look, wall, cutters = material("case"), deck["wall"], []
@@ -287,6 +313,8 @@ def make_sockets(deck, back, parent):
         cutters.append(in_edge(port, wide, high, wall + 1, f"Hole.{port['name']}", look, parent, is_round))
         sits = in_edge(port, wide + 2, high + 2, 4, f"Socket.{port['name']}", material("socket", 0.3), parent, is_round)
         sits.location += into * (wall + 1.2)
+        if port.get("plate"):
+            make_plate(port, into, parent)
         for side in (-1, 1) if port.get("screws") else ():
             beside = {**port, "at": port["at"] + side * port["screws"] / 2}
             head = in_edge(beside, 5, 5, 0.2, f"Screw.{port['name']}", material("metal", 0.3), parent, True)
@@ -316,15 +344,16 @@ def make_slider(item, parent):
     make_words(item["name"], name_at if is_up else {**name_at, "y": item["y"] - 3.2}, 0, parent, LETTERS)
 
 
-def make_words(text, item, high, parent, size):
+def make_words(text, item, high, parent, size, look="mark", turned=0):
     letters = bpy.data.curves.new(f"Words.{text}", "FONT")
     letters.body = text
     letters.size = size
     letters.align_x, letters.align_y = "CENTER", "CENTER"
     letters.extrude = 0.02
-    letters.materials.append(material("mark"))
+    letters.materials.append(material(look))
     made = bpy.data.objects.new(f"Words.{text}", letters)
     made.location = (item["x"] + item["width"] / 2, -(item["y"] + item["height"] / 2), high + 0.03)
+    made.rotation_euler.z = math.radians(turned)
     made.parent = parent
     bpy.context.collection.objects.link(made)
 
@@ -372,12 +401,75 @@ def make_screen(deck, picture, parent):
         place.uv = spot
 
 
+def seen_of(item, others):
+    """The largest part of it that nothing lies on, for its name."""
+    x, y, width, height = (item[side] for side in ("x", "y", "width", "height"))
+    for other in others:
+        left, top = max(x, other["x"]), max(y, other["y"])
+        right, bottom = min(x + width, other["x"] + other["width"]), min(y + height, other["y"] + other["height"])
+        if other["z"] >= item["z"] or left >= right or top >= bottom:
+            continue
+        free = [
+            (x, y, left - x, height),
+            (right, y, x + width - right, height),
+            (x, y, width, top - y),
+            (x, bottom, width, y + height - bottom),
+        ]
+        x, y, width, height = max(free, key=lambda part: part[2] * part[3])
+    return {"x": x, "y": y, "width": width, "height": height}
+
+
+def make_wires(deck, parent):
+    """A cable from thing to thing. Each goes up a little, so that all of them can be seen."""
+    places = {item["name"]: item for item in deck["inside"] + deck["sockets"]}
+
+    def end_of(item, other):
+        """The middle of its top, moved towards the other one but not out of it."""
+        def along(side, size):
+            middle, reach = item[side] + item[size] / 2, item[size] / 2 - 2
+            away = other[side] + other[size] / 2 - middle
+            return middle + max(-reach, min(reach, away))
+        return Vector((along("x", "width"), -along("y", "height"), -deck["wall"] - item["z"] - 0.5))
+
+    for at, (start, end, kind) in enumerate(deck["wires"]):
+        first, last = end_of(places[start], places[end]), end_of(places[end], places[start])
+        curve = bpy.data.curves.new(f"Wire.{start} to {end}", "CURVE")
+        curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.9, 6
+        line = curve.splines.new("BEZIER")
+        line.bezier_points.add(1)
+        top = WIRE_LIFT + at % 4 * 1.5
+        for point, place, other in zip(line.bezier_points, (first, last), (last, first)):
+            point.co = place
+            aim = place + (other - place) * 0.25
+            point.handle_left = point.handle_right = (aim.x, aim.y, top)
+        curve.materials.append(material(kind, 0.45))
+        made = bpy.data.objects.new(curve.name, curve)
+        made.parent = parent
+        bpy.context.collection.objects.link(made)
+
+
 def make_inside(deck, parent):
+    everything = deck["inside"] + deck["sockets"]
+    for item in deck["posts"]:
+        shape, high = shape_of(item), -deck["wall"] - item["z"]
+        raised(item["name"], shape, shape, high - item["depth"], high, material("post"), parent, 0.3)
+    for item in deck["nuts"]:
+        shape, high = shape_of(item), -deck["wall"] - item["z"]
+        raised(f"Block.{item['name']}", shape, shape, high - item["depth"], high, material("post"), parent, 0.3)
+    for item in deck["sockets"]:
+        look = "Module socket" if item["name"].startswith("Module") else "Socket"
+        shape, high = shape_of(item, 0, 1), -deck["wall"] - item["z"]
+        raised(f"Room.{item['name']}", shape, shape, high - item["depth"], high, material(look), parent, 0.5)
+        free = seen_of(item, everything)
+        is_tall = free["height"] > free["width"]
+        make_words(item["name"], free, high, parent, SOCKET_LETTERS, "dark mark", 90 if is_tall else 0)
     for item in deck["inside"]:
         shape, high = shape_of(item, 0, 1), -deck["wall"] - item["z"]
         raised(f"Inside.{item['name']}", shape, shape, high - item["depth"], high, material(item["name"]), parent, 0.4)
         words = "\n".join(textwrap.wrap(item["name"], LINE))
-        make_words(words, item, high, parent, LARGE_LETTERS)
+        free = seen_of(item, everything)
+        if min(free["width"], free["height"]) > LARGE_LETTERS:
+            make_words(words, free, high, parent, LARGE_LETTERS)
 
 
 def group(name, left, parent=None):
@@ -399,6 +491,7 @@ def make_deck(deck, picture, left):
     make_screen(deck, picture, front)
     make_back(deck, back)
     make_inside(deck, back)
+    make_wires(deck, back)
     return front
 
 
@@ -495,11 +588,15 @@ def main():
     }
     bpy.context.scene.camera = cameras["above"]
     bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{sizes.stem}.blend"))
+    cameras["inside"] = make_camera("Camera.Inside", (0, -0.001, 1), (0, 0, 0), wide * 1.12, True)
     for name, camera in cameras.items():
         for part in modules.children:
             part.hide_render = name != "modules"
         if name == "open":
             front_half.location += Vector(LIFT)
+        if name == "inside":
+            for part in front_half.children:
+                part.hide_render = True
         take(camera, out / f"{sizes.stem}-{name}.png")
 
 
