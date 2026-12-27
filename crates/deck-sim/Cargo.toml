@@ -13,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 cpal.workspace = true
 crossbeam-queue.workspace = true
+deck-clock.workspace = true
 deck-core = { workspace = true, features = ["types"] }
 deck-panel.workspace = true
 hound.workspace = true

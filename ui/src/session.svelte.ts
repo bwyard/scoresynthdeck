@@ -36,6 +36,7 @@ import { createLights } from './lights.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
 import { createMidi } from './midi.svelte';
+import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
 import { createMine } from './mine.svelte';
 import { createMixing } from './mixing';
@@ -432,6 +433,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck, say);
+  const sharing = createSharing(deck, say);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
   const faders = createFaders({ master, mixing, say });
   const arranging = createArranging({
@@ -539,7 +541,7 @@ export const createSession = (deck: Deck, store: Store) => {
     loops: () => keeping.look(),
     gear: () => gear.look(),
     settings: () => Promise.all([gear.look(), concert.look()]),
-    midi: () => midi.look(),
+    midi: () => Promise.all([midi.look(), sharing.look()]),
     files: () => sampling.openFiles(),
     kits: () => sampling.lookAtKits(),
   };
@@ -724,6 +726,11 @@ export const createSession = (deck: Deck, store: Store) => {
     sampling: capture.hear,
     volume: master.show,
     midi: midi.show,
+    beat: sharing.show,
+    led: (how) => {
+      keeping.hasStopped();
+      void tape.led(how);
+    },
     trouble: (next) => {
       trouble = next;
     },
@@ -816,6 +823,8 @@ export const createSession = (deck: Deck, store: Store) => {
     master,
     /** What the knobs and pedals of MIDI devices do. */
     midi,
+    /** The beat that other MIDI devices share with the deck. */
+    sharing,
     /** The two groups of sounds and their sliders. */
     mixing,
     /** The sliders beside the screen. */
@@ -949,9 +958,13 @@ export const createSession = (deck: Deck, store: Store) => {
         $effect(() => {
           deck.knobsTurn(selected);
         });
+        $effect(() => {
+          deck.playsWhole(tape.isWhole);
+        });
       });
       buttons.tellAgain();
       void midi.look();
+      void sharing.look();
       void sampling.look();
       void mine.look().then(callAfterMine);
       void deck.everything().then((all) => {

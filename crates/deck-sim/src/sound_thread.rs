@@ -3,12 +3,13 @@
 
 use crate::app::{App, Window};
 use crate::audio::Speakers;
+use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
     Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, KEYS, KNOBS,
-    Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point, SAMPLE,
-    SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
+    Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point,
+    SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
     first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
@@ -491,10 +492,30 @@ fn it_asks_for_no_memory_when_one_song_of_a_show_follows_another() {
     playing.pass(10, "the show is over");
 }
 
+#[test]
+fn it_asks_for_no_memory_while_the_beat_is_shared() {
+    for way in [BeatWay::Leads, BeatWay::Follows] {
+        let mut playing = Playing::new(song());
+        playing.app.share_beat(way);
+        let (count_in, whole) = (true, true);
+        playing.order([Order::Run { count_in, whole }]);
+        playing.pass(10, "nobody takes where the beat is");
+        let speeds = (0..40_u32).map(|at| 0.9 + f64::from(at * 7 % 40) / 200.0);
+        for speed in speeds {
+            let tempo = 120.0;
+            let speed = speed * 120.0;
+            playing.app.wires.lead(Some(Led { speed, tempo }));
+            playing.pass(1, "another speed");
+            playing.app.turn_beat(Instant::now());
+        }
+    }
+}
+
 /// Somebody holds every lock of the app, for as long as it takes. The sound has to go on.
 #[test]
 fn it_goes_on_while_everything_else_is_locked() {
     let mut playing = Playing::new(full());
+    playing.app.share_beat(BeatWay::Leads);
     playing.order([Order::Run {
         count_in: false,
         whole: false,

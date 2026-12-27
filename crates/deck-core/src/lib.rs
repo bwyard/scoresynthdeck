@@ -48,7 +48,7 @@ mod when;
 
 pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};
-pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
+pub use deck::{Alone, Deck, Heard, Helper, Order, Passed, SongHalf};
 pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
@@ -57,7 +57,7 @@ pub use line::{Line, Point};
 pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
-pub use player::{render, render_sides};
+pub use player::{Led, render, render_sides};
 pub use presets::{GROUPS, Group, Preset, name_of};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,

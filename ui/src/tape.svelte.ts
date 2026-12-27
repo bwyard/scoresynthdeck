@@ -3,6 +3,7 @@ import { orderOf, titleOf } from './arranging';
 import { EMPTY, placeText, savedAt } from './song';
 import type { Arrange } from './types/Arrange';
 import type { Change } from './types/Change';
+import type { Led } from './types/Led';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 import type { Track } from './types/Track';
@@ -169,9 +170,12 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     place = null;
     waiting = null;
   };
-  const stop = async () => {
+  const finish = async () => {
     await stopListening();
     if (layersBefore !== null) await finishRecording(layersBefore);
+  };
+  const stop = async () => {
+    await finish();
     await deck.stop();
     hasStopped();
   };
@@ -293,6 +297,12 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
       if (await edit({ kind: 'clearLines' })) say('No lines. Undo brings them back');
     },
     stop,
+    /** Another device plays the song or stops it. The deck did that already. */
+    led: async (how: Led) => {
+      hasStopped();
+      if (how === 'stop') await finish();
+      else running = how;
+    },
     togglePlay: () => (playing ? stop() : start()),
     toggleRecord,
     togglePause,

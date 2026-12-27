@@ -571,7 +571,7 @@ impl Plugs {
                 return Err("it is not plugged in".into());
             }
             let deck = deck_core::Deck::new(RATE, begin.song, Alone::default());
-            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), 2);
+            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), RATE, 2);
             *locked(&playing) = Some((name, speakers));
             Ok(())
         });

@@ -1,6 +1,22 @@
 {
   "same": [
     {
+      "name": "the beat is shared with another device",
+      "does": [
+        ["shared_beat", {}],
+        ["share_beat", { "way": "leads" }],
+        ["shared_beat", {}],
+        ["use_output", { "name": "Drums" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "follows" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "off" }],
+        ["use_output", { "name": null }],
+        ["shared_beat", {}],
+        ["plays_whole", { "on": true }]
+      ]
+    },
+    {
       "name": "a new deck",
       "does": [
         ["everything", {}],

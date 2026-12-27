@@ -11,14 +11,16 @@ use crate::shown::Touched;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
-use deck_core::{Deck, Heard, Helper, Order, Song};
+use deck_core::{BEAT, Deck, Heard, Helper, Led, Order, Passed, Song};
 use std::error::Error;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const WAITING: usize = 1_024;
 const MOMENTS: usize = 64;
+/// More than a second of them.
+const PIECES: usize = 512;
 /// One in this many frames goes to the picture of the sound on the screen.
 const DRAW_EVERY: usize = 16;
 /// The most frames that are made at once.
@@ -32,6 +34,30 @@ pub struct Moment {
     pub tick: i64,
 }
 
+/// A piece of sound: when it is heard, and where the song is in it, in beats.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    pub heard: Instant,
+    pub seconds: f64,
+    pub from: Option<f64>,
+    /// Nothing when the song ended in it.
+    pub until: Option<f64>,
+    pub beats_per_second: f64,
+}
+
+impl Piece {
+    fn of(passed: &Passed, begins: Instant, seconds_per_frame: f64) -> Self {
+        let beats = |ticks| ticks / BEAT as f64;
+        Self {
+            heard: begins + Duration::from_secs_f64(passed.at as f64 * seconds_per_frame),
+            seconds: passed.frames as f64 * seconds_per_frame,
+            from: passed.from.map(beats),
+            until: passed.until.map(beats),
+            beats_per_second: beats(passed.ticks_per_frame) / seconds_per_frame,
+        }
+    }
+}
+
 /// What the sound thread shares with the rest. None of it ever waits.
 pub struct Wires {
     pub orders: ArrayQueue<Order>,
@@ -41,6 +67,12 @@ pub struct Wires {
     pub controls: ArrayQueue<Touched>,
     /// Only the latest are kept.
     pub moments: ArrayQueue<Moment>,
+    /// Only filled while the deck shares its beat with another device.
+    pub pieces: ArrayQueue<Piece>,
+    is_shared: AtomicBool,
+    /// How fast another device lets the song go. Zero when none does.
+    led_speed: AtomicU64,
+    led_tempo: AtomicU32,
     /// Whether anything is still heard. It is lost with the speaker, or with the helper that plays the song.
     pub pulse: Pulse,
     /// Somebody began to play, and did not end it.
@@ -56,6 +88,10 @@ impl Wires {
             drawing: ArrayQueue::new(WAITING),
             controls: ArrayQueue::new(WAITING),
             moments: ArrayQueue::new(MOMENTS),
+            pieces: ArrayQueue::new(PIECES),
+            is_shared: AtomicBool::new(false),
+            led_speed: AtomicU64::new(0),
+            led_tempo: AtomicU32::new(0),
             pulse: Pulse::new(),
             is_wanted: AtomicBool::new(false),
             position: AtomicI64::new(STOPPED),
@@ -65,6 +101,25 @@ impl Wires {
     /// Says that nothing plays, while there is no sound.
     pub fn stopped(&self) {
         self.position.store(STOPPED, Ordering::Relaxed);
+    }
+
+    /// Whether somebody wants to know when every beat is heard.
+    pub fn share(&self, is_shared: bool) {
+        self.is_shared.store(is_shared, Ordering::Relaxed);
+        while self.pieces.pop().is_some() {}
+    }
+
+    /// Lets the song go as fast as another device from now on, or as fast as it is written.
+    pub fn lead(&self, led: Option<Led>) {
+        let (speed, tempo) = led.map_or((0.0, 0.0), |led| (led.speed, led.tempo));
+        self.led_tempo.store(tempo.to_bits(), Ordering::Relaxed);
+        self.led_speed.store(speed.to_bits(), Ordering::Release);
+    }
+
+    pub fn led(&self) -> Option<Led> {
+        let speed = f64::from_bits(self.led_speed.load(Ordering::Acquire));
+        let tempo = f32::from_bits(self.led_tempo.load(Ordering::Relaxed));
+        (speed > 0.0).then_some(Led { speed, tempo })
     }
 
     /// Forgets what nobody listened to, so that it does not all sound at once when a speaker is back.
@@ -149,14 +204,16 @@ pub struct Speakers<H> {
     deck: Deck<H>,
     sound: Vec<f32>,
     channels: usize,
+    seconds_per_frame: f64,
 }
 
 impl<H: Helper> Speakers<H> {
-    pub fn new(deck: Deck<H>, channels: u16) -> Self {
+    pub fn new(deck: Deck<H>, sample_rate: u32, channels: u16) -> Self {
         Self {
             deck,
             sound: vec![0.0; PIECE * usize::from(channels).max(1)],
             channels: usize::from(channels).max(1),
+            seconds_per_frame: 1.0 / f64::from(sample_rate.max(1)),
         }
     }
 
@@ -172,7 +229,9 @@ impl<H: Helper> Speakers<H> {
             let heard = now + late;
             wires.moments.force_push(Moment { heard, tick });
         }
-        for part in output.chunks_mut(PIECE * channels) {
+        deck.follow(wires.led());
+        let is_shared = wires.is_shared.load(Ordering::Relaxed);
+        for (at, part) in output.chunks_mut(PIECE * channels).enumerate() {
             let Some(sound) = self.sound.get_mut(..part.len()) else {
                 continue;
             };
@@ -184,6 +243,14 @@ impl<H: Helper> Speakers<H> {
                     wires.heard.force_push(what);
                 },
             );
+            if is_shared {
+                let before = (at * PIECE) as f64 * self.seconds_per_frame;
+                let begins = now + late + Duration::from_secs_f64(before);
+                for passed in deck.passed() {
+                    let piece = Piece::of(passed, begins, self.seconds_per_frame);
+                    wires.pieces.force_push(piece);
+                }
+            }
             for (out, x) in part.iter_mut().zip(sound.iter()) {
                 *out = T::from_sample(*x);
             }
@@ -216,7 +283,7 @@ fn open<T: SizedSample + FromSample<f32>>(
     Begin { song, volume, .. }: Begin,
 ) -> Result<Stream, cpal::Error> {
     let deck = Deck::new(config.sample_rate, song, SecondCore::start()).at_volume(volume);
-    let mut speakers = Speakers::new(deck, config.channels);
+    let mut speakers = Speakers::new(deck, config.sample_rate, config.channels);
     let complains = Arc::clone(&wires);
     device.build_output_stream(
         config,
@@ -239,7 +306,8 @@ mod tests {
     const LATE: Duration = Duration::from_millis(20);
 
     fn speakers(channels: u16) -> Speakers<Alone> {
-        Speakers::new(Deck::new(RATE, Arc::default(), Alone::default()), channels)
+        let deck = Deck::new(RATE, Arc::default(), Alone::default());
+        Speakers::new(deck, RATE, channels)
     }
 
     fn press(wires: &Wires) {
@@ -278,6 +346,36 @@ mod tests {
         assert_eq!(drawn(&[0.5, 0.0]), 0.25);
         assert_eq!(drawn(&[0.0, 0.5, 0.0, 0.0]), 0.25);
         assert_eq!([drawn(&[0.5]), drawn(&[])], [0.5, 0.0]);
+    }
+
+    #[test]
+    fn the_pieces_say_when_every_beat_is_heard_and_only_when_somebody_shares_it() {
+        let wires = Wires::new();
+        let mut speakers = speakers(2);
+        wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
+        let now = Instant::now();
+        let mut output = vec![0.0_f32; 2 * 10_000];
+        speakers.fill(&mut output, &wires, (now, LATE));
+        assert!(wires.pieces.is_empty());
+        wires.share(true);
+        speakers.fill(&mut output, &wires, (now, LATE));
+        let pieces: Vec<_> = std::iter::from_fn(|| wires.pieces.pop()).collect();
+        let seconds: f64 = pieces.iter().map(|piece| piece.seconds).sum();
+        assert!((seconds - 10_000.0 / 48_000.0).abs() < 0.006);
+        for two in pieces.windows(2) {
+            assert_eq!(two[0].until, two[1].from);
+            let passed = (two[1].heard - two[0].heard).as_secs_f64();
+            assert!((passed - two[0].seconds).abs() < 1e-6);
+            let beats = two[1].from.unwrap() - two[0].from.unwrap();
+            assert!((beats - passed * two[0].beats_per_second).abs() < 1e-6);
+        }
+        assert!((pieces[0].heard - now).as_secs_f64() - 0.02 < 0.006);
+        wires.share(false);
+        speakers.fill(&mut output, &wires, (now, LATE));
+        assert!(wires.pieces.is_empty());
     }
 
     #[test]

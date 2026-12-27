@@ -1,5 +1,6 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::beat::ChosenBeat;
 use crate::disk::Place;
 use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -38,6 +39,8 @@ pub struct Chosen {
     pub jobs: Vec<Assigned>,
     /// Whether nothing can be taken away or replaced. That stays so after a restart.
     pub is_locked: bool,
+    /// Whether the deck leads other devices or follows one.
+    pub beat: ChosenBeat,
 }
 
 impl Default for Chosen {
@@ -48,6 +51,7 @@ impl Default for Chosen {
             volume: 1.0,
             jobs: Vec::new(),
             is_locked: false,
+            beat: ChosenBeat::default(),
         }
     }
 }
@@ -192,6 +196,7 @@ pub fn all(kind: Kind) -> Vec<ShownDevice> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::beat::BeatWay;
 
     fn device(id: &str, name: &str) -> ShownDevice {
         ShownDevice {
@@ -210,6 +215,10 @@ mod tests {
             volume: 0.4,
             jobs: Vec::new(),
             is_locked: true,
+            beat: ChosenBeat {
+                way: BeatWay::Leads,
+                output: Some("Drums".into()),
+            },
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);
