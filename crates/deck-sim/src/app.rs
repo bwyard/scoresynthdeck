@@ -608,6 +608,25 @@ mod tests {
     }
 
     #[test]
+    fn a_note_that_was_played_by_hand_is_added_without_a_second_sound() {
+        let app = quiet();
+        app.edit(Change::NewLayer);
+        let shown = app.edit(Change::Note {
+            how: NoteChange::Write {
+                layer: 0,
+                at: 0,
+                length: 240,
+                part: 0,
+                note: 60,
+                loudness: 0.4,
+            },
+        });
+        assert_ne!(shown, quiet().shown_song());
+        let mut orders = std::iter::from_fn(|| app.wires.orders.pop());
+        assert!(orders.all(|order| matches!(order, Order::Song(_))));
+    }
+
+    #[test]
     fn a_note_that_is_only_heard_stays_as_it_is() {
         let app = quiet();
         let (part, step) = (1, 15);

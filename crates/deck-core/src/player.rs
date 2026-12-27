@@ -3,6 +3,7 @@ use crate::effects::{Rack, SILENT, Wanted};
 use crate::movement::Clock;
 use crate::sections::Round;
 use crate::song::{BAR, BEAT, STEP, Song};
+use crate::span::Track;
 use crate::synth::{BLOCK, Event, Press, Synth};
 use crate::theremin::Theremin;
 use std::sync::Arc;
@@ -68,6 +69,10 @@ pub(crate) struct Player {
     now: Option<f64>,
     /// Nothing while the open part goes round.
     spot: Option<Spot>,
+    /// The tick at which it began to play.
+    first: i64,
+    /// The only thing that is heard of the open part, while that goes round.
+    only: Option<Track>,
     /// The tick from which nothing begins any more. A file has one.
     end: i64,
     blocks_per_minute: f64,
@@ -82,6 +87,8 @@ impl Player {
             song,
             now: None,
             spot: None,
+            first: 0,
+            only: None,
             end: i64::MAX,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
             seam: Seam::default(),
@@ -135,7 +142,32 @@ impl Player {
     pub fn run(&mut self, count_in: bool, is_whole: bool) {
         self.stop();
         self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
+        self.first = 0;
         self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
+    }
+
+    /// Begins somewhere in the open part, or in a place of the whole song. Notes that began before it are
+    /// not heard.
+    pub fn run_from(&mut self, from: i64, place: Option<usize>) {
+        self.stop();
+        let before = |place| (0..place).map_while(|at| self.song.place(at));
+        self.spot = place
+            .filter(|place| self.song.place(*place).is_some())
+            .map(|place| Spot {
+                place,
+                began: before(place).map(|place| self.song.span(place)).sum(),
+            });
+        let (length, began) = self
+            .round()
+            .map_or((1, 0), |(round, began)| (round.length(), began));
+        self.first = began + from.clamp(0, length - 1);
+        self.now = Some(self.first as f64);
+    }
+
+    /// Plays only one layer or one beat of the open part from now on, or everything again.
+    pub fn play_only(&mut self, only: Option<Track>) {
+        self.only = only;
+        self.seam.is_cut = true;
     }
 
     pub fn stop(&mut self) {
@@ -182,7 +214,7 @@ impl Player {
 
     /// What goes round now, and the tick at which it began.
     fn round(&self) -> Option<(Round<'_>, i64)> {
-        round_at(&self.song, self.spot)
+        round_at(&self.song, self.spot, self.only)
     }
 
     /// Goes on to the next place of the whole song when this one is over. After the last one it stops.
@@ -190,8 +222,8 @@ impl Player {
         let Some(spot) = self.spot else {
             return;
         };
-        if tick == 0 {
-            heard(Heard::Place { place: 0 });
+        if tick == self.first {
+            heard(Heard::Place { place: spot.place });
         }
         let end = self
             .song
@@ -237,7 +269,7 @@ impl Player {
 
     /// Starts every note that begins at this tick. Nothing does while it counts in.
     fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
-        let Some((round, began)) = round_at(&self.song, self.spot) else {
+        let Some((round, began)) = round_at(&self.song, self.spot, self.only) else {
             return;
         };
         let in_loop = if tick < 0 {
@@ -275,10 +307,10 @@ impl Player {
     }
 }
 
-fn round_at(song: &Song, spot: Option<Spot>) -> Option<(Round<'_>, i64)> {
+fn round_at(song: &Song, spot: Option<Spot>, only: Option<Track>) -> Option<(Round<'_>, i64)> {
     match spot {
         Some(Spot { place, began }) => Some((song.round(song.place(place)?.section)?, began)),
-        None => Some((song.open_round(), 0)),
+        None => Some((song.open_round().only(only), 0)),
     }
 }
 

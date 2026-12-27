@@ -3,6 +3,7 @@ use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
 use crate::notes::NoteChange;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
+use crate::span::SpanChange;
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -166,12 +167,38 @@ pub enum Change {
     Note {
         how: NoteChange,
     },
+    /// Changes many notes at once.
+    Notes {
+        how: SpanChange,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
     },
     /// Takes away everything that is played, in all parts.
     Clear,
+}
+
+impl Change {
+    /// Whether it turns something that is in the song already, so that more of it can be one change.
+    pub fn is_turn(self, song: &Song) -> bool {
+        match self {
+            Self::Note { how } => how.is_turn(song),
+            Self::Notes { how } => {
+                matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether both turn the same thing of the same notes further.
+    pub fn goes_on_from(self, last: Self) -> bool {
+        match (self, last) {
+            (Self::Note { how }, Self::Note { how: before }) => how.goes_on_from(before),
+            (Self::Notes { how }, Self::Notes { how: before }) => how.goes_on_from(before),
+            _ => false,
+        }
+    }
 }
 
 impl Default for Song {
@@ -249,6 +276,7 @@ impl Song {
                 }
             }
             Change::Note { how } => return self.with_note(how),
+            Change::Notes { how } => return self.with_span(how),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {

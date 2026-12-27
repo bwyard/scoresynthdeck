@@ -4,6 +4,7 @@ use crate::hands::{Hands, Moment};
 use crate::movement::Clock;
 use crate::player::{Beat, Player};
 use crate::song::{Note, Song};
+use crate::span::Track;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
 use crate::theremin::Theremin;
 use prime_osc::{lfo_sine, osc_step};
@@ -43,6 +44,13 @@ pub enum Order {
         count_in: bool,
         whole: bool,
     },
+    /// The same from a moment in the open part, or in a place of the whole song. In ticks.
+    RunFrom {
+        from: i64,
+        place: Option<usize>,
+    },
+    /// While the open part goes round, only this is heard. Nothing means everything again.
+    Only(Option<Track>),
     Stop,
     Click(bool),
 }
@@ -225,6 +233,16 @@ pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
 }
 
+/// Begins and ends the song.
+fn conduct(player: &mut Player, order: &Order) {
+    match *order {
+        Order::Run { count_in, whole } => player.run(count_in, whole),
+        Order::RunFrom { from, place } => player.run_from(from, place),
+        Order::Only(only) => player.play_only(only),
+        _ => player.stop(),
+    }
+}
+
 impl<H: Helper> Deck<H> {
     pub fn new(sample_rate: u32, song: Arc<Song>, helper: H) -> Self {
         Self {
@@ -379,8 +397,9 @@ impl<H: Helper> Deck<H> {
                 player.set_parts(&song);
                 player.set_song(song);
             }
-            Order::Run { count_in, whole } => player.run(count_in, whole),
-            Order::Stop => player.stop(),
+            Order::Run { .. } | Order::RunFrom { .. } | Order::Only(_) | Order::Stop => {
+                conduct(player, &order);
+            }
             Order::Click(on) => click.on = on,
         }
     }

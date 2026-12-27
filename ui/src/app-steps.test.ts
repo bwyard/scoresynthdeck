@@ -115,7 +115,7 @@ describe('the list of steps', () => {
     await user.click(line('Add B1'));
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'note',
-      how: { kind: 'add', layer: 0, at: 240, part: 3, note: 35 },
+      how: { kind: 'add', layer: 0, at: 240, length: 240, part: 3, note: 35 },
     });
     expect(screen.getByRole('status')).toHaveTextContent('Added B1. Undo takes it away');
     await user.click(line('Lower note'));
@@ -141,7 +141,7 @@ describe('the list of steps', () => {
     await user.click(await screen.findByRole('button', { name: 'Add E4' }));
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'note',
-      how: { kind: 'add', layer: 0, at: 0, part: 3, note: 64 },
+      how: { kind: 'add', layer: 0, at: 0, length: 240, part: 3, note: 64 },
     });
     expect(chosen()).toHaveAccessibleName(/step 1, E4/);
     play(67);
@@ -289,7 +289,7 @@ describe('the list of steps', () => {
     await user.click(await screen.findByRole('button', { name: 'Add B1' }));
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'note',
-      how: { kind: 'add', layer: 0, at: 0, part: 3, note: 35 },
+      how: { kind: 'add', layer: 0, at: 0, length: 240, part: 3, note: 35 },
     });
     await session.commands.undo();
     await waitFor(() => {

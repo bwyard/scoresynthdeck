@@ -8,7 +8,7 @@ use crate::files;
 use crate::gear::Gear;
 use crate::recorder::Recorder;
 use crate::shown::{Everything, ShownSong, groups, sounds};
-use deck_core::{Change, Event, NoteChange, Order, Point};
+use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
 use tauri::State;
 
 type Answer<T> = Result<T, String>;
@@ -79,6 +79,19 @@ pub fn hear(app: State<App>, how: NoteChange) {
     app.hear(how);
 }
 
+/// Remembers the notes of a span, and says how many there are.
+#[tauri::command]
+pub fn copy(app: State<App>, span: Span) -> usize {
+    app.step(Order::Song, |recorder| recorder.copied(span));
+    app.look(|recorder| recorder.clip().count())
+}
+
+/// Puts what was copied into a layer or a beat, from this moment on, in ticks.
+#[tauri::command]
+pub fn paste(app: State<App>, track: Track, at: i64) -> ShownSong {
+    app.step(Order::Song, |recorder| recorder.pasted(track, at))
+}
+
 /// Adds a line for the theremin, as it was drawn.
 #[tauri::command]
 pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
@@ -129,6 +142,18 @@ pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
 #[tauri::command]
 pub fn run(app: State<App>, count_in: bool, whole: bool) {
     app.wires.order(Order::Run { count_in, whole });
+}
+
+/// Plays from a moment of the open part, or of a place in the whole song, in ticks.
+#[tauri::command]
+pub fn run_from(app: State<App>, from: i64, place: Option<usize>) {
+    app.wires.order(Order::RunFrom { from, place });
+}
+
+/// Lets only one layer or beat of the open part be heard, or everything again.
+#[tauri::command]
+pub fn play_only(app: State<App>, track: Option<Track>) {
+    app.wires.order(Order::Only(track));
 }
 
 #[tauri::command]

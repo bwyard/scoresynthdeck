@@ -127,7 +127,14 @@ export const createListing = ({ tape, selected, parts, name, noteFor, hear, say 
     await change(
       shown.kind === 'beat'
         ? { kind: 'step', part: shown.part, step, note }
-        : { kind: 'add', layer: shown.layer, at: step * STEP_TICKS, part: adding, note },
+        : {
+            kind: 'add',
+            layer: shown.layer,
+            at: step * STEP_TICKS,
+            length: STEP_TICKS,
+            part: adding,
+            note,
+          },
     );
     // Goes on with the new note, unless somebody went to another line meanwhile.
     const added = rows.findLast((one) => one.step === step && one.played?.note === note);

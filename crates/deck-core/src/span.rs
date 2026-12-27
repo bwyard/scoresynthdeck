@@ -1,0 +1,270 @@
+//! Changing all notes between two moments at once: copy, take away, higher, louder and fill.
+
+use crate::easy::NOTES;
+use crate::sections::STEP_VELOCITY;
+use crate::song::{Change, Note, STEP, STEPS, Song};
+use serde::{Deserialize, Serialize};
+
+/// The shortest time between two notes of a fill, which is a quarter of a step.
+const CLOSEST: i64 = STEP / 4;
+/// A softer note would not be heard any more.
+const SOFTEST: f32 = 0.05;
+
+/// One layer of the open part, or the beat of one pad or the piano.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Track {
+    Layer { layer: usize },
+    Beat { part: u8 },
+}
+
+/// Everything that begins in a layer or a beat from one moment on, and before another one. In ticks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+pub struct Span {
+    pub track: Track,
+    #[cfg_attr(feature = "types", ts(type = "number"))]
+    pub from: i64,
+    #[cfg_attr(feature = "types", ts(type = "number"))]
+    pub to: i64,
+}
+
+/// Changes every note of a span.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SpanChange {
+    TakeAway {
+        span: Span,
+    },
+    /// Moves all of them by as many keys, and no further than the first one can go.
+    Higher {
+        span: Span,
+        by: i8,
+    },
+    /// Changes how loud all of them are, and no further than the first one can go.
+    Louder {
+        span: Span,
+        by: f32,
+    },
+    /// Adds the same note again and again, but never twice at the same moment.
+    Fill {
+        span: Span,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        every: i64,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        length: i64,
+        part: u8,
+        note: u8,
+    },
+}
+
+/// Notes that were copied, counted from the moment the copy began. They keep their sound.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Clip {
+    notes: Vec<Note>,
+}
+
+impl Clip {
+    pub fn count(&self) -> usize {
+        self.notes.len()
+    }
+}
+
+impl Span {
+    fn has(&self, at: i64) -> bool {
+        (self.from..self.to).contains(&at)
+    }
+}
+
+impl SpanChange {
+    /// Whether both turn the same thing of the same notes further.
+    pub(crate) fn goes_on_from(self, last: Self) -> bool {
+        match (self, last) {
+            (Self::Higher { span, .. }, Self::Higher { span: before, .. })
+            | (Self::Louder { span, .. }, Self::Louder { span: before, .. }) => span == before,
+            _ => false,
+        }
+    }
+}
+
+impl Song {
+    /// The notes of a layer or of a beat, in the order they are kept.
+    fn notes_of(&self, track: Track) -> Vec<Note> {
+        match track {
+            Track::Layer { layer } => self
+                .layers
+                .get(layer)
+                .map_or_default(|layer| layer.notes.clone()),
+            Track::Beat { part } => (0..STEPS as u8)
+                .filter_map(|step| self.note_of_step(part, step))
+                .collect(),
+        }
+    }
+
+    pub fn copied(&self, span: Span) -> Clip {
+        let notes = self.notes_of(span.track).into_iter();
+        Clip {
+            notes: notes
+                .filter(|note| span.has(note.at))
+                .map(|note| Note {
+                    at: note.at - span.from,
+                    ..note
+                })
+                .collect(),
+        }
+    }
+
+    /// With the notes that were copied, from this moment on. What is there already stays. A note that does
+    /// not fit is left out: after the end of the loop, or in a beat where it has no free step.
+    #[must_use]
+    pub fn pasted(self, clip: &Clip, track: Track, at: i64) -> Self {
+        clip.notes.iter().fold(self, |song, note| {
+            song.with_one(
+                track,
+                Note {
+                    at: at.saturating_add(note.at),
+                    ..*note
+                },
+            )
+        })
+    }
+
+    fn with_one(mut self, track: Track, note: Note) -> Self {
+        let has_place = (0..self.length()).contains(&note.at);
+        match track {
+            Track::Layer { layer } => {
+                let is_same = |other: &Note| {
+                    (other.at, other.note, other.part) == (note.at, note.note, note.part)
+                        && other.voice == note.voice
+                };
+                if let Some(layer) = self.layers.get_mut(layer)
+                    && has_place
+                    && !layer.notes.iter().any(is_same)
+                {
+                    layer.notes.push(note);
+                }
+                self
+            }
+            Track::Beat { part } => {
+                let step = u8::try_from(note.at / STEP).ok();
+                let is_free = |step: &u8| {
+                    has_place && note.at % STEP == 0 && self.step(part, *step).is_none()
+                };
+                match step.filter(is_free) {
+                    Some(step) => self.changed(Change::Step {
+                        part,
+                        step,
+                        note: Some(note.note),
+                    }),
+                    None => self,
+                }
+            }
+        }
+    }
+
+    /// The song with every note of a span changed. Nothing in the place of one takes it away.
+    fn with_each(mut self, span: Span, change: impl Fn(Note) -> Option<Note>) -> Self {
+        match span.track {
+            Track::Layer { layer } => {
+                if let Some(layer) = self.layers.get_mut(layer) {
+                    let notes = std::mem::take(&mut layer.notes).into_iter();
+                    layer.notes = notes
+                        .filter_map(|note| {
+                            if span.has(note.at) {
+                                change(note)
+                            } else {
+                                Some(note)
+                            }
+                        })
+                        .collect();
+                }
+                self
+            }
+            Track::Beat { part } => {
+                let notes = self.notes_of(span.track).into_iter();
+                notes
+                    .filter(|note| span.has(note.at))
+                    .fold(self, |song, note| {
+                        song.changed(Change::Step {
+                            part,
+                            step: (note.at / STEP) as u8,
+                            note: change(note).map(|note| note.note),
+                        })
+                    })
+            }
+        }
+    }
+
+    fn higher(self, span: Span, by: i8) -> Self {
+        let notes = self.copied(span).notes;
+        let all = || notes.iter().map(|note| i16::from(note.note));
+        let (Some(lowest), Some(highest)) = (all().min(), all().max()) else {
+            return self;
+        };
+        let by = i16::from(by).clamp(-lowest, i16::from(NOTES) - 1 - highest);
+        self.with_each(span, |note| {
+            let moved = u8::try_from(i16::from(note.note) + by);
+            Some(Note {
+                note: moved.unwrap_or(note.note),
+                ..note
+            })
+        })
+    }
+
+    fn louder(self, span: Span, by: f32) -> Self {
+        let notes = self.copied(span).notes;
+        let all = || notes.iter().map(|note| note.velocity);
+        let least = (SOFTEST - all().fold(1.0, f32::min)).min(0.0);
+        let most = (1.0 - all().fold(0.0, f32::max)).max(0.0);
+        if !by.is_finite() {
+            return self;
+        }
+        let by = by.clamp(least, most);
+        self.with_each(span, |note| {
+            Some(Note {
+                velocity: (note.velocity + by).clamp(0.0, 1.0),
+                ..note
+            })
+        })
+    }
+
+    /// The song after all notes of a span were changed. What can't be done changes nothing.
+    #[must_use]
+    pub(crate) fn with_span(self, change: SpanChange) -> Self {
+        match change {
+            SpanChange::TakeAway { span } => self.with_each(span, |_| None),
+            SpanChange::Higher { span, by } => self.higher(span, by),
+            SpanChange::Louder { span, by } => self.louder(span, by),
+            SpanChange::Fill {
+                span,
+                every,
+                length,
+                part,
+                note,
+            } => {
+                let voice = self.parts.get(usize::from(part)).copied();
+                let Some(voice) = voice.filter(|_| note < NOTES && every >= CLOSEST) else {
+                    return self;
+                };
+                let end = span.to.min(self.length());
+                let length = length.clamp(1, self.length());
+                let moments = std::iter::successors(Some(span.from.max(0)), |at| Some(at + every));
+                moments.take_while(|at| *at < end).fold(self, |song, at| {
+                    song.with_one(
+                        span.track,
+                        Note {
+                            at,
+                            length,
+                            part,
+                            note,
+                            velocity: STEP_VELOCITY,
+                            voice,
+                        },
+                    )
+                })
+            }
+        }
+    }
+}

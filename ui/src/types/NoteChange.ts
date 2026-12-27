@@ -5,9 +5,9 @@
  */
 export type NoteChange = { "kind": "add", layer: number, 
 /**
- * In ticks.
+ * In ticks, like the length.
  */
-at: number, part: number, note: number, } | { "kind": "remove", layer: number, index: number, } | { "kind": "pitch", layer: number, index: number, note: number, } | { "kind": "loudness", layer: number, index: number, loudness: number, } | { "kind": "length", layer: number, index: number, 
+at: number, length: number, part: number, note: number, } | { "kind": "write", layer: number, at: number, length: number, part: number, note: number, loudness: number, } | { "kind": "remove", layer: number, index: number, } | { "kind": "pitch", layer: number, index: number, note: number, } | { "kind": "loudness", layer: number, index: number, loudness: number, } | { "kind": "length", layer: number, index: number, 
 /**
  * In ticks.
  */

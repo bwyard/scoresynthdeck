@@ -4,17 +4,21 @@ import type { Deck, Listeners, News } from '../deck';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
-import { EMPTY, STEPS } from '../song';
+import { EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { Layer } from '../types/Layer';
+import type { Note } from '../types/Note';
 import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Song } from '../types/Song';
+import type { Span } from '../types/Span';
+import type { SpanChange } from '../types/SpanChange';
+import type { Track } from '../types/Track';
 
 const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
   name,
@@ -77,8 +81,10 @@ const withNote = (song: Song, how: NoteChange): Song => {
     if (at !== how.layer) return layer;
     if (how.kind === 'remove')
       return { ...layer, notes: layer.notes.filter((_, index) => index !== how.index) };
-    if (how.kind === 'add') {
-      const added = { at: how.at, length: 240, note: how.note, loudness: 0.8, sound: 'Organ' };
+    if (how.kind === 'add' || how.kind === 'write') {
+      const { at, length, note } = how;
+      const loudness = how.kind === 'write' ? how.loudness : 0.8;
+      const added = { at, length, note, loudness, sound: 'Organ' };
       const sounds = [...new Set([...layer.sounds, added.sound])];
       return { ...layer, sounds, notes: [...layer.notes, added] };
     }
@@ -89,6 +95,72 @@ const withNote = (song: Song, how: NoteChange): Song => {
     };
   });
   return { ...song, layers };
+};
+
+/** The notes of a layer or a beat. */
+const notesOf = (song: Song, track: Track): readonly Note[] =>
+  track.kind === 'layer'
+    ? (song.layers[track.layer]?.notes ?? [])
+    : (song.steps[track.part] ?? []).flatMap((note, step) =>
+        note === null
+          ? []
+          : [{ at: step * STEP_TICKS, length: 216, note, loudness: 0.8, sound: 'Kick' }],
+      );
+/** The song with other notes in it. Of the notes for one step of a beat, the first one counts. */
+const withNotes = (song: Song, track: Track, notes: readonly Note[]): Song =>
+  track.kind === 'layer'
+    ? {
+        ...song,
+        layers: song.layers.map((layer, at) =>
+          at === track.layer
+            ? { ...layer, notes: [...notes], sounds: [...new Set(notes.map(({ sound }) => sound))] }
+            : layer,
+        ),
+      }
+    : {
+        ...song,
+        steps: song.steps.map((steps, part) =>
+          part === track.part
+            ? steps.map((_, step) => notes.find(({ at }) => at === step * STEP_TICKS)?.note ?? null)
+            : steps,
+        ),
+      };
+const isIn = ({ from, to }: Span, { at }: Note) => at >= from && at < to;
+/** With more notes, as far as they are in the loop and not there yet. */
+const withMore = (song: Song, track: Track, more: readonly Note[]) => {
+  const now = notesOf(song, track);
+  const isNew = (note: Note) =>
+    note.at < song.bars * TICKS_IN_BAR &&
+    !now.some((old) => old.at === note.at && old.note === note.note);
+  return withNotes(song, track, [...now, ...more.filter(isNew)]);
+};
+/** The same for many notes at once. */
+const withSpan = (song: Song, how: SpanChange): Song => {
+  const { track, from, to } = how.span;
+  const turned = (note: Note) => {
+    if (how.kind === 'higher') return [{ ...note, note: note.note + how.by }];
+    return how.kind === 'louder' ? [{ ...note, loudness: note.loudness + how.by }] : [];
+  };
+  if (how.kind === 'fill') {
+    const { every, length, note } = how;
+    const count = Math.ceil((to - from) / every);
+    return withMore(
+      song,
+      track,
+      Array.from({ length: count }, (_, nth) => ({
+        at: from + nth * every,
+        length,
+        note,
+        loudness: 0.8,
+        sound: 'Organ',
+      })),
+    );
+  }
+  return withNotes(
+    song,
+    track,
+    notesOf(song, track).flatMap((note) => (isIn(how.span, note) ? turned(note) : [note])),
+  );
 };
 
 /** A part that is played nowhere any more goes away. One part that is played once has no order. */
@@ -147,7 +219,7 @@ const arranged = (song: Song, how: Arrange): Song => {
 const NEW_LAYER: Layer = { muted: false, sounds: [], notes: [], lines: [] };
 
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
-const changed = (song: Song, change: Change): Song => {
+const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song => {
   const next = { ...song, canUndo: true };
   switch (change.kind) {
     case 'step':
@@ -188,6 +260,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
+  let clip: readonly Note[] = [];
   let gear: Gear = {
     speakers: [
       { id: 'speakers', name: 'Loudspeakers' },
@@ -243,8 +316,28 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
       keysPart = part;
     }),
     click: vi.fn<Deck['click']>(),
-    edit: vi.fn((next: Change) => change(changed(song, next))),
+    edit: vi.fn((next: Change) =>
+      change(
+        next.kind === 'notes'
+          ? withSpan({ ...song, canUndo: true }, next.how)
+          : changed(song, next),
+      ),
+    ),
     hear: vi.fn<Deck['hear']>(),
+    copy: vi.fn((span: Span) => {
+      const copied = notesOf(song, span.track).filter((note) => isIn(span, note));
+      clip = copied.map((note) => ({ ...note, at: note.at - span.from }));
+      return Promise.resolve(clip.length);
+    }),
+    paste: vi.fn((track: Track, at: number) =>
+      change(
+        withMore(
+          { ...song, canUndo: true },
+          track,
+          clip.map((note) => ({ ...note, at: note.at + at })),
+        ),
+      ),
+    ),
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({
         ...song,
@@ -270,6 +363,8 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     }),
     tryMicrophone: vi.fn<Deck['tryMicrophone']>(() => Promise.resolve(null)),
     run: vi.fn(() => Promise.resolve(null)),
+    runFrom: vi.fn<Deck['runFrom']>(() => Promise.resolve(null)),
+    playOnly: vi.fn<Deck['playOnly']>(),
     stop: vi.fn(() => Promise.resolve(null)),
     save: vi.fn(() => Promise.resolve('song-1766000000')),
     songs: vi.fn(() => Promise.resolve<readonly string[]>(['song-1766000000'])),

@@ -40,6 +40,7 @@ fn a_new_note_takes_one_step_and_has_the_sound_of_its_part() {
     let how = NoteChange::Add {
         layer: 1,
         at: 5 * STEP,
+        length: STEP,
         part: 2,
         note: 67,
     };
@@ -50,6 +51,26 @@ fn a_new_note_takes_one_step_and_has_the_sound_of_its_part() {
     assert_eq!((notes[2].part, notes[2].note), (2, 67));
     assert_eq!(notes[2].voice, first_parts()[2]);
     assert_eq!(added.changed_note(how), Some(notes[2]));
+}
+
+#[test]
+fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
+    let how = |loudness, length| NoteChange::Write {
+        layer: 0,
+        at: 80,
+        length,
+        part: 3,
+        note: 67,
+        loudness,
+    };
+    let written = after(song(), how(0.3, 80));
+    let note = written.layers[0].notes[0];
+    assert_eq!((note.at, note.length, note.velocity), (80, 80, 0.3));
+    assert_eq!(note.voice, first_parts()[3]);
+    assert_eq!(written.changed_note(how(0.3, 80)), None);
+    let wild = after(song(), how(7.0, -4)).layers[0].notes[0];
+    assert_eq!((wild.velocity, wild.length), (1.0, 1));
+    assert_eq!(after(song(), how(f32::NAN, 80)), song());
 }
 
 #[test]
@@ -99,6 +120,7 @@ fn a_note_can_be_added_to_the_first_and_the_last_step() {
         let how = NoteChange::Add {
             layer: 0,
             at,
+            length: STEP,
             part: 0,
             note: 60,
         };
@@ -131,6 +153,7 @@ fn a_new_layer_waits_for_a_note_and_there_is_only_one_that_waits() {
     let how = NoteChange::Add {
         layer: 0,
         at: 0,
+        length: STEP,
         part: 2,
         note: 60,
     };
@@ -250,6 +273,7 @@ fn what_can_not_be_done_changes_nothing() {
     let add = |layer, at, part, note| NoteChange::Add {
         layer,
         at,
+        length: STEP,
         part,
         note,
     };
@@ -318,6 +342,7 @@ fn note_changes() -> impl Strategy<Value = NoteChange> {
             NoteChange::Add {
                 layer,
                 at,
+                length: STEP,
                 part,
                 note,
             }

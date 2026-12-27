@@ -4,6 +4,7 @@
 use crate::easy::NOTES;
 use crate::line::{Line, Point};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
+use crate::span::Track;
 use crate::synth::PARTS;
 use crate::take::Take;
 use serde::{Deserialize, Serialize};
@@ -91,6 +92,8 @@ pub(crate) struct Round<'a> {
     bars: u8,
     steps: &'a [[Option<u8>; STEPS]],
     layers: &'a [Layer],
+    /// The only thing that is heard, if not everything is.
+    only: Option<Track>,
 }
 
 pub(crate) const STEP_VELOCITY: f32 = 0.8;
@@ -102,8 +105,23 @@ impl<'a> Round<'a> {
         i64::from(self.bars.max(1)) * BAR
     }
 
+    /// With only one layer or one beat, also when that layer is turned off.
+    pub fn only(self, only: Option<Track>) -> Self {
+        Self { only, ..self }
+    }
+
     fn heard(self) -> impl DoubleEndedIterator<Item = &'a Layer> {
-        self.layers.iter().filter(|layer| !layer.muted)
+        let all = self.layers.iter().enumerate();
+        all.filter(move |(at, layer)| match self.only {
+            None => !layer.muted,
+            Some(Track::Layer { layer }) => layer == *at,
+            Some(Track::Beat { .. }) => false,
+        })
+        .map(|(_, layer)| layer)
+    }
+
+    fn has_beat_of(self, part: u8) -> bool {
+        self.only.is_none_or(|only| only == Track::Beat { part })
     }
 
     pub fn is_empty(self) -> bool {
@@ -122,6 +140,7 @@ impl<'a> Round<'a> {
     pub fn due(self, tick: i64) -> impl Iterator<Item = Due> {
         let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
         let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
+            let step = step.filter(|_| self.has_beat_of(part));
             Some(Due {
                 part,
                 note: (*steps.get(step?)?)?,
@@ -177,6 +196,7 @@ impl Section {
             bars: self.bars,
             steps: &self.steps,
             layers: &self.layers,
+            only: None,
         }
     }
 }
@@ -216,6 +236,7 @@ impl Song {
             bars: self.bars,
             steps: &self.steps,
             layers: &self.layers,
+            only: None,
         }
     }
 

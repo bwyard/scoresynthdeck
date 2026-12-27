@@ -1,6 +1,6 @@
 use deck_core::{
-    Arrange, Change, Event, Layer, Line, Note, NoteChange, PARTS, Part, Point, STEP, Song, Take,
-    changed, first_parts,
+    Arrange, Change, Clip, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Span, Take,
+    Track, changed, first_parts,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,8 +36,10 @@ pub struct Recorder {
     song: Arc<Song>,
     before: Vec<Arc<Song>>,
     recording: Option<Recording>,
-    /// The last turn of a knob for a note, and the song after it.
-    turned: Option<(NoteChange, Arc<Song>)>,
+    /// The last turn of a knob for a note, or for many, and the song after it.
+    turned: Option<(Change, Arc<Song>)>,
+    /// What was copied last. It is no part of the song, so another song can get it too.
+    clip: Arc<Clip>,
 }
 
 impl Default for Recorder {
@@ -48,6 +50,7 @@ impl Default for Recorder {
             before: Vec::new(),
             recording: None,
             turned: None,
+            clip: Arc::default(),
         }
     }
 }
@@ -139,8 +142,9 @@ impl Recorder {
         if waits && self.recording.is_some() {
             return self;
         }
-        if let Change::Note { how } = change {
-            return self.with_note(how);
+        if let Change::Note { .. } | Change::Notes { .. } = change {
+            let next = self.to_save().changed(change);
+            return self.with_notes(next, change);
         }
         if let Change::Erase { .. } | Change::ClearLines = change {
             let next = Song::clone(&self.song).changed(change);
@@ -173,33 +177,62 @@ impl Recorder {
             parts: self.parts,
             recording: self.recording.map(Recording::interrupted),
             turned: None,
+            clip: self.clip,
         }
         .without_lost_layer()
     }
 
-    /// Changes one note, but not while it records. All of one turn of a knob is one change.
-    fn with_note(self, how: NoteChange) -> Self {
+    /// Goes on with other notes, but not while it records. All of one turn of a knob is one change.
+    fn with_notes(self, next: Song, change: Change) -> Self {
         if self.recording.is_some() {
             return self;
         }
-        let next = self.to_save().changed(Change::Note { how });
         if next.layers == self.song.layers && next.steps == self.song.steps {
             return self;
         }
         // Whatever else is done makes another song, and then a new turn begins.
-        let goes_on = self
-            .turned
-            .as_ref()
-            .is_some_and(|(last, song)| how.goes_on_from(*last) && Arc::ptr_eq(song, &self.song));
+        let goes_on = self.turned.as_ref().is_some_and(|(last, song)| {
+            change.goes_on_from(*last) && Arc::ptr_eq(song, &self.song)
+        });
         let song = Arc::new(next);
         Self {
-            turned: how.is_turn(&self.song).then(|| (how, Arc::clone(&song))),
+            turned: change
+                .is_turn(&self.song)
+                .then(|| (change, Arc::clone(&song))),
             before: if goes_on {
                 self.before
             } else {
                 remembered(self.before, &self.song)
             },
             song,
+            ..self
+        }
+    }
+
+    /// Remembers these notes, to put them somewhere else.
+    pub fn copied(self, span: Span) -> Self {
+        Self {
+            clip: Arc::new(self.to_save().copied(span)),
+            ..self
+        }
+    }
+
+    pub fn clip(&self) -> &Clip {
+        &self.clip
+    }
+
+    /// Puts what was copied into a layer or a beat, from this moment on, but not while it records.
+    pub fn pasted(self, track: Track, at: i64) -> Self {
+        let next = self.to_save().pasted(&self.clip, track, at);
+        if self.recording.is_some()
+            || (next.layers == self.song.layers && next.steps == self.song.steps)
+        {
+            return self;
+        }
+        Self {
+            before: remembered(self.before, &self.song),
+            song: Arc::new(next),
+            turned: None,
             ..self
         }
     }
@@ -227,6 +260,7 @@ impl Recorder {
                 ..recording
             }),
             turned: None,
+            clip: self.clip,
         }
     }
 
@@ -286,6 +320,7 @@ impl Recorder {
             before: Vec::new(),
             recording: None,
             turned: None,
+            clip: self.clip,
         }
     }
 
@@ -436,6 +471,7 @@ impl Recorder {
                 ..recording
             }),
             turned: None,
+            clip: self.clip,
         }
     }
 
@@ -496,7 +532,7 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{BAR, EffectDial, ShapeDial};
+    use deck_core::{BAR, EffectDial, NoteChange, ShapeDial, SpanChange};
     use proptest::prelude::*;
 
     fn on(note: u8) -> Event {
@@ -654,6 +690,7 @@ mod tests {
         let add = note(NoteChange::Add {
             layer: 0,
             at: 0,
+            length: STEP,
             part: 0,
             note: 72,
         });
@@ -688,6 +725,7 @@ mod tests {
             how: NoteChange::Add {
                 layer: 0,
                 at: 0,
+                length: STEP,
                 part: 3,
                 note: 40,
             },
@@ -779,6 +817,7 @@ mod tests {
         let how = NoteChange::Add {
             layer: 0,
             at: STEP,
+            length: STEP,
             part: 0,
             note: 64,
         };
@@ -788,6 +827,70 @@ mod tests {
         let notes = &added.song().layers[0].notes;
         assert_eq!((notes[2].voice.sound, notes.len()), (9, 3));
         assert_ne!(notes[0].voice.sound, 9);
+    }
+
+    fn whole(layer: usize) -> Span {
+        Span {
+            track: Track::Layer { layer },
+            from: 0,
+            to: 2 * BAR,
+        }
+    }
+
+    fn higher(by: i8) -> Change {
+        let span = whole(0);
+        let how = SpanChange::Higher { span, by };
+        Change::Notes { how }
+    }
+
+    #[test]
+    fn many_notes_that_are_turned_go_back_at_once() {
+        let turned = [1, 1, -3]
+            .into_iter()
+            .fold(two_notes(), |all, by| all.edited(higher(by)));
+        assert_eq!(pitches(&turned), [59, 61]);
+        let other = turned.edited(Change::Notes {
+            how: SpanChange::Higher {
+                span: Span { to: 20, ..whole(0) },
+                by: 1,
+            },
+        });
+        assert_eq!(pitches(&other), [60, 61]);
+        assert_eq!(pitches(&other.clone().undone()), [59, 61]);
+        assert_eq!(pitches(&other.undone().undone()), [60, 62]);
+    }
+
+    #[test]
+    fn what_was_copied_can_be_put_in_another_part_and_another_song() {
+        let copied = two_notes().copied(whole(0));
+        assert_eq!(copied.clip().count(), 2);
+        let track = Track::Layer { layer: 0 };
+        let there = |recorder: Recorder| recorder.edited(Change::NewLayer).pasted(track, BAR);
+        let part = there(
+            copied
+                .clone()
+                .edited(Change::Arrange { how: Arrange::Copy }),
+        );
+        assert_eq!(times(&part)[0].len(), 4);
+        assert_eq!(pitches(&part.undone()), [60, 62]);
+        let song = there(copied.opened(Song::default()));
+        assert_eq!(times(&song), [[(BAR, 10), (BAR + 20, 10)]]);
+        assert!(song.undone().song().is_empty());
+    }
+
+    #[test]
+    fn nothing_is_put_in_while_it_records_and_nothing_twice() {
+        let track = Track::Layer { layer: 0 };
+        let copied = two_notes().copied(whole(0));
+        let same = copied.clone().pasted(track, 0);
+        assert!(Arc::ptr_eq(same.song(), copied.song()));
+        let recording = copied.started();
+        let song = Arc::clone(recording.song());
+        assert!(Arc::ptr_eq(
+            recording.clone().pasted(track, BAR).song(),
+            &song
+        ));
+        assert!(Arc::ptr_eq(recording.edited(higher(1)).song(), &song));
     }
 
     #[test]
@@ -1132,6 +1235,8 @@ mod tests {
         Resume,
         Play(i64, Event),
         Draw(Vec<Point>),
+        Copy(Span),
+        Paste(Track, i64),
     }
 
     fn acts() -> impl Strategy<Value = Vec<Act>> {
@@ -1156,11 +1261,26 @@ mod tests {
                 let how = NoteChange::Add {
                     layer,
                     at,
+                    length: STEP,
                     part,
                     note,
                 };
                 Act::Edit(Change::Note { how })
             }),
+            (0_usize..3, at.clone(), at.clone(), any::<i8>()).prop_map(|(layer, from, to, by)| {
+                let track = Track::Layer { layer };
+                let span = Span { track, from, to };
+                let how = match by {
+                    100.. => SpanChange::TakeAway { span },
+                    _ => SpanChange::Higher { span, by },
+                };
+                Act::Edit(Change::Notes { how })
+            }),
+            (0_u8..20, at.clone(), at.clone()).prop_map(|(part, from, to)| {
+                let track = Track::Beat { part };
+                Act::Copy(Span { track, from, to })
+            }),
+            (0_usize..3, at.clone()).prop_map(|(layer, at)| Act::Paste(Track::Layer { layer }, at)),
             prop_oneof![
                 Just(Arrange::Copy),
                 (0_usize..4).prop_map(|section| Arrange::Open { section }),
@@ -1209,6 +1329,8 @@ mod tests {
             Act::Resume => recorder.resumed(),
             Act::Play(at, event) => recorder.heard(Some(*at), *event),
             Act::Draw(stroke) => recorder.drawn(stroke),
+            Act::Copy(span) => recorder.copied(*span),
+            Act::Paste(track, at) => recorder.pasted(*track, *at),
         }
     }
 

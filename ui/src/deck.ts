@@ -9,6 +9,8 @@ import type { NoteChange } from './types/NoteChange';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
+import type { Span } from './types/Span';
+import type { Track } from './types/Track';
 
 /** What the deck tells about, by name. */
 export type News = {
@@ -80,6 +82,10 @@ export const deck = {
   hear: (how: NoteChange) => {
     send('hear', { how });
   },
+  /** Remembers the notes of a span, also for another part or song, and says how many there are. */
+  copy: (span: Span) => invoke<number>('copy', { span }),
+  /** Puts them into a layer or a beat, from this moment on, in ticks. */
+  paste: (track: Track, at: number) => invoke<Song>('paste', { track, at }),
   /** Adds a line for the theremin, as it was drawn. */
   draw: (stroke: readonly Point[]) => invoke<Song>('draw', { stroke }),
   undo: () => invoke<Song>('undo'),
@@ -96,6 +102,12 @@ export const deck = {
   tryMicrophone: (on: boolean) => invoke<null>('try_microphone', { on }),
   /** Plays the open part round and round, or the whole song once. */
   run: (countIn: boolean, whole: boolean) => invoke<null>('run', { countIn, whole }),
+  /** The same from a moment in it, in ticks. The whole song begins in that place of its order. */
+  runFrom: (from: number, place: number | null) => invoke<null>('run_from', { from, place }),
+  /** Lets only this be heard of the open part, or everything again. */
+  playOnly: (track: Track | null) => {
+    send('play_only', { track });
+  },
   stop: () => invoke<null>('stop'),
   save: () => invoke<string>('save'),
   songs: () => invoke<readonly string[]>('songs'),
