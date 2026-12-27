@@ -180,16 +180,59 @@ const without = (song: Song, order: readonly Place[], place: number): Song => {
   return { ...song, sections, open, order: isOne ? [] : next };
 };
 
+const onlyHere = (song: Song, order: readonly Place[], at: number): Song => {
+  const place = order[at];
+  const usual = song.sections[place?.section ?? -1];
+  if (!place || !usual) return song;
+  const open = song.sections.length;
+  return {
+    ...song,
+    sections: [
+      ...song.sections,
+      { ...usual, title: `${usual.title}, only here`, of: place.section },
+    ],
+    order: [...order].with(at, { ...place, section: open }),
+    open,
+  };
+};
+/** Only for a part that is the last one. */
+const asElsewhere = (song: Song, order: readonly Place[]): Song => {
+  const usual = song.sections[song.open]?.of ?? song.open;
+  const back = (place: Place) =>
+    place.section === song.open ? { ...place, section: usual } : place;
+  return {
+    ...song,
+    sections: song.sections.toSpliced(song.open, 1),
+    order: order.map(back),
+    open: usual,
+  };
+};
+
+type ForWhere = Extract<Arrange, { kind: 'here' | 'everywhere' | 'asElsewhere' }>;
+const isWhere = (how: Arrange): how is ForWhere =>
+  ['here', 'everywhere', 'asElsewhere'].includes(how.kind);
+const forWhere = (song: Song, order: readonly Place[], how: ForWhere): Song => {
+  switch (how.kind) {
+    case 'here':
+      return onlyHere(song, order, how.place);
+    case 'everywhere':
+      return { ...song, open: song.sections[song.open]?.of ?? song.open };
+    case 'asElsewhere':
+      return asElsewhere(song, order);
+  }
+};
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
+  if (isWhere(how)) return forWhere(song, order, how);
   const id = Math.max(...order.map((place) => place.id)) + 1;
   switch (how.kind) {
     case 'open':
       return { ...song, open: how.section };
     case 'copy': {
       const at = song.sections.length;
-      const copy = { name: null, title: `Part ${String(at + 1)}`, bars: song.bars };
+      const copy = { name: null, title: `Part ${String(at + 1)}`, of: null, bars: song.bars };
       return {
         ...song,
         sections: [...song.sections, copy],
@@ -199,7 +242,7 @@ const arranged = (song: Song, how: Arrange): Song => {
     }
     case 'name': {
       const title = how.name ?? `Part ${String(song.open + 1)}`;
-      const named = { name: how.name, title, bars: song.bars };
+      const named = { name: how.name, title, of: null, bars: song.bars };
       return { ...song, sections: song.sections.with(song.open, named) };
     }
     case 'again':
@@ -226,6 +269,7 @@ export const NEW_LAYER: Layer = {
   notes: [],
   lines: [],
   output: NO_MIX.keys,
+  different: false,
 };
 
 const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }>): Song =>

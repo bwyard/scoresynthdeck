@@ -13,6 +13,8 @@ type Row = {
   readonly name: string;
   readonly muted: boolean;
   readonly volume: number;
+  /** Whether it is so only here. */
+  readonly different: boolean;
 };
 
 /** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
@@ -27,13 +29,14 @@ const PRESS = 0.1;
 
 export const volumeText = (volume: number) => String(Math.round(volume * 100));
 
-export const rowsOf = ({ beat, layers }: Song): readonly Row[] => [
-  { layer: null, name: 'Beat', muted: beat.muted, volume: beat.volume },
+export const rowsOf = ({ beat, beatDifferent, layers }: Song): readonly Row[] => [
+  { ...beat, layer: null, name: 'Beat', different: beatDifferent },
   ...layers.map((one, layer) => ({
     layer,
     name: `${String(layer + 1)} ${layerName(one)}`,
     muted: one.muted,
     volume: one.volume,
+    different: one.different,
   })),
 ];
 

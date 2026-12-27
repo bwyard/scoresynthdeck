@@ -90,7 +90,7 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_levels() {
+    if !song.has_first_levels() || song.has_only_here() {
         FORMAT
     } else if !song.has_first_mix() {
         GROUPS
@@ -499,6 +499,51 @@ mod tests {
             &beat().changed(Change::Arrange { how: Arrange::Copy })
         )?);
         Ok(())
+    }
+
+    #[test]
+    fn a_place_that_is_different_is_saved_with_its_voice_and_only_then_needs_the_newest_version()
+    -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let read = || std::fs::read_to_string(place.path().join("song-1.json"));
+        let arrange = |song: Song, how| {
+            song.clone()
+                .changed(Change::Arrange { how })
+                .followed_from(&song)
+        };
+        let twice = arrange(sung(), Arrange::Again { section: 0 });
+        save(place.path(), "song-1", &twice)?;
+        assert!(read()?.contains("\"format\":2") && !read()?.contains("\"id\":1,\"muted"));
+        let here = arrange(twice.clone(), Arrange::Here { place: 1 });
+        save(place.path(), "song-1", &here)?;
+        assert!(read()?.contains("\"format\":4"));
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, here);
+        let voices = opened.all_layers().filter(|layer| {
+            layer
+                .take
+                .as_ref()
+                .is_some_and(|take| !take.sound.is_empty())
+        });
+        assert_eq!(voices.count(), 2);
+        // Both places have the same recording, so there is one file of it.
+        assert_eq!(takes_in(place.path())?, 1);
+        std::fs::write(
+            place.path().join("song-1.json"),
+            read()?.replace("\"of\":0", "\"of\":9"),
+        )?;
+        assert!(open(place.path(), "song-1").is_err());
+        assert_eq!(arrange(here, Arrange::AsElsewhere), twice);
+        Ok(())
+    }
+
+    fn takes_in(folder: &Path) -> Result<usize> {
+        let names = std::fs::read_dir(folder)?
+            .flatten()
+            .map(|entry| entry.file_name());
+        Ok(names
+            .filter(|name| name.to_string_lossy().starts_with("microphone-"))
+            .count())
     }
 
     #[test]

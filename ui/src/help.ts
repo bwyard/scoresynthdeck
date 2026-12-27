@@ -299,6 +299,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. A layer can be silent the second time, or a note can be another one.',
+      'Press [Build] and touch the place that has to be different. Then press Only here.',
+      'Now change it: turn a layer off under Layers, change its notes, or record something. All other places stay as they are. Every page says Only here while you do that.',
+      'Press Everywhere to change the part in all its places again. What you did change only here stays as it is.',
+      'As elsewhere again makes the place the same as the others. [Undo] brings the difference back.',
+      'One place always stays the usual one, so Only here can not be pressed for the last of them.',
+    ],
+  },
+  {
     title: 'Speed, loop and click',
     steps: [
       'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
@@ -501,6 +512,14 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
       'Play it again later puts the same part in once more. A change is heard in every place.',
       'Pick Whole song and press [Play] to hear all of it once.',
+    ],
+  },
+  {
+    title: 'Change a part in only one place',
+    steps: [
+      'A part that is played more than once is the same in every place. Press [Build] and touch the place that has to be different.',
+      'Press Only here. Now turn a layer off, or change its notes or its beat. The other places stay as they are.',
+      'Press Everywhere to change all places again. As elsewhere again takes the difference away.',
     ],
   },
   {

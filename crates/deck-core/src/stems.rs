@@ -82,6 +82,7 @@ impl Song {
     pub fn only_open(&self) -> Self {
         Self {
             name: None,
+            of: None,
             before: Vec::new(),
             after: Vec::new(),
             order: Vec::new(),

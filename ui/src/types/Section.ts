@@ -3,6 +3,10 @@ import type { SectionName } from "./SectionName";
 
 export type Section = { name: SectionName | null, 
 /**
- * What it is called on the screen. No two are the same.
+ * What it is called on the screen. The same part has another title where it is different.
  */
-title: string, bars: number, };
+title: string, 
+/**
+ * The part that it is everywhere else, if it is only different in one place.
+ */
+of: number | null, bars: number, };

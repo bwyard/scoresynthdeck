@@ -16,6 +16,7 @@ mod line;
 mod mix;
 mod movement;
 mod notes;
+mod only_here;
 mod player;
 mod presets;
 mod score;

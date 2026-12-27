@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { titleOf } from '../../arranging';
+  import { whereText } from '../../arranging';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { volumeText } from '../../layering.svelte';
@@ -17,7 +17,7 @@
 <div class="page">
   <Where
     message={session.message}
-    path={['Build', titleOf(tape.song, tape.song.open), 'Layers']}
+    path={['Build', whereText(tape.song), 'Layers']}
     next="100 is as loud as it was made"
   >
     <Button onclick={() => session.show('steps')}>Notes</Button>
@@ -25,7 +25,7 @@
   </Where>
   <section>
     <Scroll>
-      {#each layering.rows as { name, muted, volume }, at (at)}
+      {#each layering.rows as { name, muted, volume, different }, at (at)}
         <div class="row" role="group" aria-label={name}>
           <Button
             isLeft
@@ -33,7 +33,10 @@
             aria-pressed={at === layering.at}
             onclick={() => {
               layering.choose(at);
-            }}><span class={{ muted }}>{name}</span> <b>{volumeText(volume)}</b></Button
+            }}
+            ><span class={{ muted }}>{name}</span>
+            {#if different}<small>different here</small>{/if}
+            <b>{volumeText(volume)}</b></Button
           >
           <Button
             aria-label="{name} is {muted ? 'off' : 'on'}"

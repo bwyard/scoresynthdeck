@@ -15,4 +15,8 @@ sounds: Array<string>, notes: Array<Note>,
 /**
  * What the theremin plays in it.
  */
-lines: Array<Line>, output: Output, };
+lines: Array<Line>, output: Output, 
+/**
+ * Whether it is different only here. That can only be in a part that follows another one.
+ */
+different: boolean, };

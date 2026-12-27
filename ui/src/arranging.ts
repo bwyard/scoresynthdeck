@@ -31,6 +31,34 @@ export const orderOf = ({ order }: Song): readonly Place[] =>
 
 export const titleOf = (song: Song, section: number) => song.sections[section]?.title ?? '';
 
+/** The places that play this part, also those where it is different. */
+const familyOf = (song: Song) => {
+  const usual = (section: number) => song.sections[section]?.of ?? section;
+  return orderOf(song).flatMap(({ section }, place) =>
+    usual(section) === usual(song.open) ? [{ place, isHere: section !== usual(section) }] : [],
+  );
+};
+/** Whether the open part is for one place only. */
+const isOnlyHere = (song: Song) => (song.sections[song.open]?.of ?? null) !== null;
+
+/** What a change is for now: the open part, and whether that is everywhere or only here. */
+export const whereText = (song: Song) => {
+  const title = titleOf(song, song.open);
+  return familyOf(song).length > 1 && !isOnlyHere(song) ? `${title}, everywhere` : title;
+};
+
+/** The same on pages that say nothing of parts while the song is only one loop. */
+export const partText = (song: Song) => (song.order.length ? whereText(song) : undefined);
+
+/** Which places a change of the open part is for, in words. */
+export const aboutWhere = (song: Song, at: number) => {
+  if (isOnlyHere(song)) return `Heard in place ${String(at + 1)} and nowhere else`;
+  const family = familyOf(song);
+  const other = family.filter(({ isHere }) => isHere).map(({ place }) => String(place + 1));
+  const text = `Heard in all ${String(family.length)} places`;
+  return other.length ? `${text}. What is different in place ${other.join(', ')} stays` : text;
+};
+
 /** A place of the song in a few words, such as "Verse" and "2 times". */
 export const timesText = (times: number) => (times === 1 ? 'once' : `${String(times)} times`);
 
@@ -96,8 +124,25 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
       const name = tape.song.sections[tape.song.open]?.name;
       return name ? ALL_NAMES.indexOf(name) + 1 : 0;
     },
+    /** Whether the open part is played more than once, so that one place can be different. */
+    get hasOthers() {
+      return familyOf(tape.song).length > 1;
+    },
+    get isOnlyHere() {
+      return isOnlyHere(tape.song);
+    },
+    /** One place has to stay the usual one. */
+    get canDiffer() {
+      return familyOf(tape.song).filter(({ isHere }) => !isHere).length > 1;
+    },
+    onlyHere: () => inTurn(() => change({ kind: 'here', place: at() })),
+    everywhere: () => inTurn(() => change({ kind: 'everywhere' })),
+    asElsewhere: () => inTurn(() => change({ kind: 'asElsewhere' })),
     get canCopy() {
-      return tape.song.sections.length < MOST_PARTS && order().length < MOST_PLACES;
+      return (
+        tape.song.sections.filter(({ of }) => of === null).length < MOST_PARTS &&
+        order().length < MOST_PLACES
+      );
     },
     get canRepeat() {
       return order().length < MOST_PLACES;

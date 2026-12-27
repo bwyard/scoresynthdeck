@@ -60,6 +60,9 @@ pub(crate) struct Due {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Layer {
+    /// Which layer it is in the places where its part is different. Without any there is no need for one.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub id: u32,
     pub muted: bool,
     /// From 0 to 2. At 1 it is as loud as it was made.
     #[serde(default = "as_made", skip_serializing_if = "is_as_made")]
@@ -79,6 +82,7 @@ pub struct Layer {
 impl Default for Layer {
     fn default() -> Self {
         Self {
+            id: 0,
             muted: false,
             volume: as_made(),
             notes: Vec::new(),
@@ -166,6 +170,9 @@ pub struct Song {
     /// The name of the part that is open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<SectionName>,
+    /// The part that the open one is, except for what is different in its only place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<usize>,
     /// The parts in front of the open one, and those behind it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub before: Vec<Section>,
@@ -292,6 +299,7 @@ impl Default for Song {
             mix: Mix::default(),
             beat: Level::default(),
             name: None,
+            of: None,
             before: Vec::new(),
             after: Vec::new(),
             order: Vec::new(),
