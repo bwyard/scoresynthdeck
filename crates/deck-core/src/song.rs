@@ -6,6 +6,7 @@ use crate::mix::{
 };
 use crate::notes::NoteChange;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
+use crate::sounds::is_from_before;
 use crate::span::SpanChange;
 use crate::synth::{PARTS, Part, first_parts};
 use crate::take::Take;
@@ -303,6 +304,13 @@ impl Song {
     /// Whether every layer and every beat is as loud as it was made, and no beat is off.
     pub fn has_first_levels(&self) -> bool {
         self.rounds().all(Round::has_first_levels)
+    }
+
+    /// Whether everything is played with a sound that the versions before our own synths have too.
+    pub fn has_first_sounds(&self) -> bool {
+        let notes = self.all_layers().flat_map(|layer| &layer.notes);
+        let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
+        parts.map(|part| part.sound).all(is_from_before)
     }
 
     /// Of the open part, in ticks.

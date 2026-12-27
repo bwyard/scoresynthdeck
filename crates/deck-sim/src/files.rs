@@ -20,7 +20,8 @@ const WAV: hound::WavSpec = hound::WavSpec {
 const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
-/// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
+/// Goes up with every change to the file that an older app would lose, and with new synths, which it does not
+/// have. The first versions wrote no number.
 const FORMAT: u32 = 4;
 /// A song without anything that came after the groups of sounds.
 const GROUPS: u32 = 3;
@@ -90,7 +91,7 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_levels() {
+    if !song.has_first_levels() || !song.has_first_sounds() {
         FORMAT
     } else if !song.has_first_mix() {
         GROUPS
@@ -261,7 +262,7 @@ mod tests {
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
         NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers,
-        Strum,
+        Strum, first_parts,
     };
 
     fn beat() -> Song {
@@ -823,6 +824,47 @@ mod tests {
         assert!(!old.contains("easy"));
         std::fs::write(place.path().join("song-2.json"), old)?;
         assert_eq!(open(place.path(), "song-2")?, beat());
+        Ok(())
+    }
+
+    /// Otherwise it would say that the file is damaged.
+    #[test]
+    fn with_a_new_synth_an_older_version_says_that_the_song_is_too_new() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let has_format = |song: &Song, format: &str| -> Result<bool> {
+            save(place.path(), "song-1", song)?;
+            assert_eq!(open(place.path(), "song-1")?, *song);
+            let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+            Ok(text.contains(format))
+        };
+        let mut sounds = deck_core::SOUNDS.iter();
+        let big_mono = sounds.position(|sound| sound.name == "Big mono");
+        let new = u8::try_from(big_mono.ok_or("no Big mono")?)?;
+        let in_every_part = |sound| {
+            let song = Song::default();
+            let parts = song.parts.iter().map(|part| Part { sound, ..*part });
+            Song {
+                parts: parts.collect(),
+                ..song
+            }
+        };
+        assert!(has_format(&in_every_part(new - 1), "\"format\":1")?);
+        assert!(has_format(&in_every_part(new), "\"format\":4")?);
+        let mut played = sung();
+        let [first, ..] = first_parts();
+        let layer = played.layers.first_mut().ok_or("no layer")?;
+        layer.notes.push(Note {
+            at: 0,
+            length: 10,
+            part: 0,
+            note: 60,
+            velocity: 0.5,
+            voice: Part {
+                sound: new,
+                ..first
+            },
+        });
+        assert!(has_format(&played, "\"format\":4")?);
         Ok(())
     }
 

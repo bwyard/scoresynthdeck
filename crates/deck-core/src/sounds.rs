@@ -21,6 +21,9 @@ pub struct Sound {
 /// The last knob. It does nothing for a sound that fades by itself.
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
 
+/// The last knob is for how a note goes on or ends, and does not move by itself.
+const MOVING_DIALS: usize = 3;
+
 impl Sound {
     /// How loud a key is. Some engines get far quieter in the highest octaves, and this brings most of that back.
     pub(crate) fn level_at(&self, knobs: [f32; KNOBS], note: u8) -> f32 {
@@ -60,10 +63,9 @@ impl Sound {
         own.chain((!self.fades && has_room).then_some(FADE))
     }
 
-    /// The knobs that can move by themselves. A list would jump from one sound to another, and the last knob is
-    /// for how a note goes on or ends.
+    /// The knobs that can move by themselves. A list would jump from one sound to another.
     pub(crate) fn moving_knobs(&self) -> impl Iterator<Item = usize> + Clone {
-        let dials = self.own_dials().take(KNOBS - 1).enumerate();
+        let dials = self.own_dials().take(MOVING_DIALS).enumerate();
         dials
             .filter(|(_, dial)| !dial.is_list())
             .map(|(knob, _)| knob)
@@ -116,6 +118,11 @@ const LEAN: Dial = between("Lean", "Even", "Slanted");
 
 const fn fm(bank: usize) -> [Dial; 3] {
     [picks("Sound", List::Presets(bank)), BRIGHTNESS, LENGTH]
+}
+
+/// Whether a sound was there before the synths of our own. A song without them opens in older versions.
+pub(crate) fn is_from_before(sound: u8) -> bool {
+    usize::from(sound) < BY_PLAITS.len() + BY_SCORE.len()
 }
 
 /// A song knows a sound by its place here, so a new one goes at the end and none ever moves.
