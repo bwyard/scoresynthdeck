@@ -15,7 +15,7 @@ thing in a case.
 | 2. Shape a sound | Choose how any sound starts, fades and moves, and filter it | |
 | 3. Effects | Echo, reverb, chorus and dirt, also held down while playing | Score's echo and reverb |
 | 4. Whole songs | Make several parts and put them in order (done, on **Build**). Two groups of sounds with a fade between them, and one volume for everything (done). Then other ways to make the same song: every note in a list, a grid, a timeline, and playing through all of it. Set the volume of each layer, and save every layer apart | |
-| 5. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios. Next: a job for every knob of a MIDI keyboard, such as the volume or the fade | |
+| 5. Easier playing | Only notes that fit, chords from one button, strumming, arpeggios. A job for every knob, button and pedal of a MIDI keyboard, such as the volume or Play (done, in **Settings**). Next: knobs that turn without an end, and more jobs | |
 | 6. Your own sounds | Record or open any sound, play it on the keys and cut it up on the pads. Real recorded instruments | |
 | 7. More synths | Bowed, blown and struck sounds, an FM synth you build yourself, singing through a synth | Score |
 | 8. The real deck | The same app in a case, with a battery. Three designs are drawn, none is chosen | An audio board of our own, parts, and a test on a Pi 4 |

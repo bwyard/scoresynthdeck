@@ -158,7 +158,8 @@ the click too. At the top it changes nothing. On a computer it is above the pads
   volume, the slider would be wrong, and a song could suddenly be loud. The deck keeps it with the choice of speaker
 - **The sound file does not follow it.** Somebody who plays softly at night still wants a file at full
 - **Undo does not know it**, because it is no change to the song
-- **No MIDI knob turns it yet.** `ui/src/master.svelte.ts` is the one place for that
+- **A knob of a MIDI device can turn it**, once somebody gave it that job in Settings. It starts when it passes the
+  place of now, so nothing gets loud at once
 
 **This sound** is how loud the chosen pad or the piano is, next to the others. That is saved with the song. It is on
 knob 5. A deck with sliders has no knob 5, so there it is on knob 4, on every page where that does nothing else:
@@ -197,5 +198,5 @@ heaviest song for an hour, writing down the temperatures.
 - Whether a Pi 4 is fast enough for the sound and the window
 - Recording from a microphone on the real deck. The app can do it, and it needs an audio board with a microphone.
   It starts with a button on the screen, or with a real button that you give that job
-- Recording from a cable, a foot pedal, MIDI out and surround sound
+- Recording from a cable, sockets for foot pedals (a USB one works), MIDI out and surround sound
 - Own USB numbers. The firmware uses test numbers
