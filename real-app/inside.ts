@@ -55,6 +55,93 @@ export const findCap = (name: string, part: number): Spot => {
     : { x: x + along(width, part), y: y + height / 2 };
 };
 
+/** How large the place is where a finger presses this button of the deck's screen, in millimetres. */
+export const fingerRoom = (name: string, screenWidth: number) => {
+  const screen = document.querySelector('.device');
+  const button = screen?.querySelector(`[aria-label^="${name}"]`);
+  if (!screen || !button) return [];
+  const { left, top, width, height } = button.getBoundingClientRect();
+  const [x, y] = [left + width / 2, top + height / 2];
+  const reach = (right: number, down: number, at = 0): number =>
+    document.elementFromPoint(x + right * (at + 1), y + down * (at + 1)) === button
+      ? reach(right, down, at + 1)
+      : at;
+  const scale = screenWidth / screen.getBoundingClientRect().width;
+  return [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)].map((size) => size * scale);
+};
+
+/** What is in the frame of the arrows, or nothing when no frame is seen. */
+export const framed = () => {
+  const found = [...document.querySelectorAll('.device :is(button, input, select)')].filter(
+    (it) =>
+      parseFloat(getComputedStyle(it).outlineWidth) >= 2 &&
+      getComputedStyle(it).outlineStyle === 'solid',
+  );
+  return found.map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
+};
+
+/**
+ * Goes over the screen with nothing but the arrows beside it, until everything was in the frame or no arrow leads to
+ * anything new. Says what was never in it.
+ */
+export const walkWithArrows = () => {
+  const arrows = { down: '▼', up: '▲', right: '▶', left: '◀' };
+  const ways = ['down', 'up', 'right', 'left'] as const;
+  type Way = (typeof ways)[number];
+  const MOST = 5_000;
+  const screen = document.querySelector('.device');
+  const keys = [...document.querySelectorAll<HTMLElement>('.case button')];
+  const press = (way: Way) => {
+    keys.find((key) => !key.closest('.device') && key.textContent.trim() === arrows[way])?.click();
+  };
+  const all = [
+    ...(screen?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select') ?? []),
+  ].filter((it) => it.getClientRects().length > 0);
+  const nameOf = (it: Element) => it.getAttribute('aria-label') ?? it.textContent.trim();
+  const isTurned = (it?: Element) => it?.matches('select, input[type=range]') ?? false;
+  const known = new Map<number, Map<Way, number>>();
+  const isNew = (at: number) => (way: Way) =>
+    !known.get(at)?.has(way) && !(isTurned(all[at]) && (way === 'left' || way === 'right'));
+
+  /** The shortest way to an arrow that was not pressed yet. */
+  const plan = (from: number): readonly Way[] | undefined => {
+    let front: readonly { at: number; way: readonly Way[] }[] = [{ at: from, way: [] }];
+    const seen = new Set([from]);
+    while (front.length > 0) {
+      for (const { at, way } of front) {
+        const next = ways.find(isNew(at));
+        if (next) return [...way, next];
+      }
+      front = front.flatMap(({ at, way }) =>
+        [...(known.get(at) ?? [])].flatMap(([step, to]) => {
+          if (seen.has(to)) return [];
+          seen.add(to);
+          return [{ at: to, way: [...way, step] }];
+        }),
+      );
+    }
+    return undefined;
+  };
+
+  press('down');
+  let now = all.findIndex((it) => it === document.activeElement);
+  const reached = new Set([now]);
+  let presses = 1;
+  while (reached.size < all.length && presses < MOST) {
+    const way = plan(now);
+    if (!way) break;
+    way.forEach((step) => {
+      const before = now;
+      press(step);
+      presses += 1;
+      now = all.findIndex((it) => it === document.activeElement);
+      known.set(before, new Map([...(known.get(before) ?? []), [step, now]]));
+      reached.add(now);
+    });
+  }
+  return { count: all.length, missed: all.filter((_, at) => !reached.has(at)).map(nameOf) };
+};
+
 /** Moves a slider, or picks from a list by how its words begin. */
 export const setTo = (name: string, value: string, place: Place) => {
   const controls = [...document.querySelectorAll('input[type=range], select')].filter(

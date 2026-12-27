@@ -509,7 +509,9 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Find your way',
     steps: [
-      'The buttons beside the screen do what they say. The arrows move over the screen, and OK presses.',
+      'The buttons beside the screen do what they say. The arrows move the white frame over the screen, and OK presses what is in it.',
+      'Up and down go to the next row, left and right stay in it. On a slider or a choice, left and right change it, and up and down go on.',
+      'On Main, the names beside ◀ and ▶ are the sounds before and after this one. Go to one and press OK, again and again.',
       'You can also touch the screen. A list that is cut off goes on: drag it, or go down with the arrows.',
       'In Help, ▶ moves on in a long text, and ◀ goes back.',
       'The words at the bottom of the screen say what the knobs do now.',

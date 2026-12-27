@@ -7,6 +7,8 @@ import {
   buttonsOnOthers,
   findCap,
   findSpot,
+  fingerRoom,
+  framed,
   keepNews,
   type Place,
   readNews,
@@ -14,6 +16,7 @@ import {
   sizes,
   textOf,
   textThatDoesNotFit,
+  walkWithArrows,
 } from './inside';
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
@@ -23,6 +26,8 @@ import { whatStillWorks } from './still';
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
+/** Of the picture on the 8 inch screen, in millimetres. */
+const SCREEN_WIDTH = 172.8;
 
 type Options = Readonly<{
   width: number;
@@ -134,6 +139,10 @@ export const createApp = (options: Options) => {
           players,
         }),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
+      framed: async () => (await browser.run(framed)).join(' and '),
+      walkWithArrows: () => browser.run(walkWithArrows),
+      /** Of a button on the 8 inch screen: how wide and how high, in millimetres. */
+      fingerRoom: (name: string) => browser.run(fingerRoom, name, SCREEN_WIDTH),
       closeWindow: browser.close,
     };
   };

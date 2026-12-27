@@ -28,7 +28,7 @@
   import SampleFiles from '../../sigils/SampleFiles.svelte';
   import SamplePage from '../../sigils/SamplePage.svelte';
   import StopsPage from '../../sigils/StopsPage.svelte';
-  import { steer } from '../../steer';
+  import { openTab, stayAt, steer } from '../../steer';
   import { COMMANDS } from '../../commands';
   import { dialsOf } from '../../dials';
 
@@ -122,6 +122,9 @@
   aria-label="Screen"
   style:width="{width}px"
   style:height="{height}px"
+  onfocusin={({ currentTarget, target }) => {
+    stayAt(currentTarget, target);
+  }}
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -132,7 +135,8 @@
       <Button
         isOn={top === side}
         aria-current={top === side ? 'page' : undefined}
-        onclick={() => session.commands[command]()}>{COMMANDS[command]}</Button
+        onclick={() => session.commands[command]()}
+        {@attach top === side && openTab}>{COMMANDS[command]}</Button
       >
     {/each}
   </nav>
@@ -174,6 +178,13 @@
   }
   section :global(:focus) {
     outline: 3px solid #fff;
+    outline-offset: 1px;
+  }
+  /* Where the arrows go on from. Before the first press that is the page that is open. */
+  section:not(:has(:focus)) :global([data-at]),
+  section:not(:has(:focus, [data-at])) nav > :global([aria-current]),
+  section:not(:has(:focus, [data-at])) nav:not(:has([aria-current])) > :global(:first-child) {
+    outline: 3px solid var(--frame, #fff);
     outline-offset: 1px;
   }
   /* Large enough for a finger. */
