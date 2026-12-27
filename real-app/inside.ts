@@ -60,13 +60,19 @@ export const fingerRoom = (name: string, screenWidth: number) => {
   const screen = document.querySelector('.device');
   const button = screen?.querySelector(`[aria-label^="${name}"]`);
   if (!screen || !button) return [];
+  const zoomOf = (part: Element | null): number =>
+    part ? Number(getComputedStyle(part).zoom) * zoomOf(part.parentElement) : 1;
   const { left, top, width, height } = button.getBoundingClientRect();
-  const [x, y] = [left + width / 2, top + height / 2];
+  const isOn = (right: number, down: number) => document.elementFromPoint(right, down) === button;
+  // WebKit gives the place before zooming, other engines the place after it.
+  const zoom = [zoomOf(button), 1].find((by) =>
+    isOn((left + width / 2) * by, (top + height / 2) * by),
+  );
+  if (zoom === undefined) return [];
+  const [x, y] = [(left + width / 2) * zoom, (top + height / 2) * zoom];
   const reach = (right: number, down: number, at = 0): number =>
-    document.elementFromPoint(x + right * (at + 1), y + down * (at + 1)) === button
-      ? reach(right, down, at + 1)
-      : at;
-  const scale = screenWidth / screen.getBoundingClientRect().width;
+    isOn(x + right * (at + 1), y + down * (at + 1)) ? reach(right, down, at + 1) : at;
+  const scale = screenWidth / (screen.getBoundingClientRect().width * zoom);
   return [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)].map((size) => size * scale);
 };
 
