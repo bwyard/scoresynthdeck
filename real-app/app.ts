@@ -1,5 +1,14 @@
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
@@ -20,6 +29,12 @@ import { until } from './until';
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
+
+/** Keeps the window so busy that it does nothing else for a while. */
+const beBusy = (milliseconds: number) => {
+  const end = Date.now() + milliseconds;
+  while (Date.now() < end);
+};
 
 type Options = Readonly<{
   width: number;
@@ -53,6 +68,10 @@ export const createApp = (options: Options) => {
   const open = async () => {
     checkPlace();
     mkdirSync(songs);
+    // The panel with the real keys and buttons sends its messages into this.
+    const panel = join(folder, 'panel');
+    execFileSync('mkfifo', [panel]);
+    const line = openSync(panel, 'r+');
     const { settings, ear } = await startSoundCard(processes, folder);
     const browser = await openBrowser(processes, BUILT, {
       ...process.env,
@@ -66,6 +85,7 @@ export const createApp = (options: Options) => {
       XDG_DATA_HOME: folder,
       XDG_CACHE_HOME: folder,
       SYNTH_DECK_FOLDER: songs,
+      SYNTH_DECK_PANEL: panel,
       SYNTH_DECK_DEVICE: options.device ? '1' : undefined,
     });
 
@@ -115,6 +135,11 @@ export const createApp = (options: Options) => {
         browser.holdAt(await spotOf(name, 'screen', right, down)),
       slideOnScreen: async (name: string, right: number, down: number) =>
         browser.slideTo(await spotOf(name, 'screen', right, down)),
+      /** Sends what the real panel sends when somebody touches it. */
+      touch: (...message: readonly [number, number, number]) =>
+        writeSync(line, Uint8Array.from(message)),
+      /** Lets the window hang, and is over when it goes on. */
+      hang: (milliseconds: number) => browser.run(beBusy, milliseconds),
       letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),
@@ -122,7 +147,10 @@ export const createApp = (options: Options) => {
       text,
       textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
-      closeWindow: browser.close,
+      closeWindow: async () => {
+        closeSync(line);
+        await browser.close();
+      },
     };
   };
 
