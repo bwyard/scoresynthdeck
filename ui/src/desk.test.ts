@@ -5,7 +5,7 @@ import { createDesk } from './desk.svelte';
 import { CHOSEN_DECK } from './device/chosen';
 import { nameOf } from './help';
 import { NO_MIX } from './mixing';
-import { placer, scaleFor } from './placing';
+import { drawnFor, placer, scaleFor } from './placing';
 import { EMPTY } from './song';
 import { button, createStore, open, openDrawn, status } from './test/app';
 
@@ -75,6 +75,12 @@ describe('the page the computer opens with', () => {
     expect(scaleFor({ width: 300, height: 200 }, { width: 900, height: 400 })).toBe(2);
     expect(scaleFor({ width: 300, height: 200 }, { width: 370, height: 800 }, 2.05)).toBe(2.05);
   });
+});
+
+it('draws the screen with larger words when there are few pixels for it', () => {
+  const drawn = { width: 800, height: 500 };
+  expect(drawnFor(drawn, 700)).toEqual(drawn);
+  expect(drawnFor(drawn, 500)).toEqual({ width: 640, height: 400 });
 });
 
 describe('the sliders', () => {

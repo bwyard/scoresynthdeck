@@ -5,6 +5,7 @@
   import Pads from '../../sigils/pc/Pads.svelte';
   import Piano from '../../sigils/pc/Piano.svelte';
   import { PLANNED_DECK } from '../../device/decks';
+  import { drawnFor } from '../../placing';
   import DeckScreen from '../deck/DeckScreen.svelte';
   import type { Session } from '../../session.svelte';
   import Transport from '../../sigils/pc/Transport.svelte';
@@ -13,19 +14,20 @@
   const { session, footer }: Props = $props();
 
   /** The screen is the one that is planned for the real deck. */
-  const { drawn } = PLANNED_DECK;
   /** How high a window has to be to show the whole deck. It never gets larger than that. */
   const WHOLE = 765;
   /** In a narrower window all of it gets smaller too, so that nothing is cut off. */
   const NARROWEST = 960;
   let height = $state(WHOLE);
   let across = $state(NARROWEST);
+  const zoom = $derived(Math.min(session.looks.zoom, height / WHOLE, across / NARROWEST));
   let width = $state(0);
+  const drawn = $derived(drawnFor(PLANNED_DECK.drawn, width * zoom));
 </script>
 
 <svelte:window bind:innerHeight={height} bind:innerWidth={across} />
 
-<main style:zoom={Math.min(session.looks.zoom, height / WHOLE, across / NARROWEST)}>
+<main style:zoom>
   <h1 class="unseen">Synth Deck</h1>
   <section>
     <div class="left">

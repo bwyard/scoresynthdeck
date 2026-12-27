@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { DrawnDeck } from '../../device/chosen';
   import { PAINTED } from '../../device/paint';
-  import { placer } from '../../placing';
+  import { drawnFor, placer } from '../../placing';
   import type { Session } from '../../session.svelte';
   import DeckButtons from '../../sigils/pc/DeckButtons.svelte';
   import DeckFaders from '../../sigils/pc/DeckFaders.svelte';
@@ -21,6 +21,7 @@
   /** How high the words on the case are, in millimetres. */
   const WORDS = 2.3;
   const place = $derived(placer(scale));
+  const drawn = $derived(drawnFor(deck.drawn, deck.picture.width * scale));
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
 </script>
 
@@ -33,9 +34,9 @@
   <div class="glass" style={place(deck.glass)}></div>
   <div
     class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / drawn.width}"
   >
-    <DeckScreen {session} {...deck.drawn} knobCount={deck.knobs.length} />
+    <DeckScreen {session} {...drawn} knobCount={deck.knobs.length} />
   </div>
   <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
     {#each deck.soundHoles as { x, y, across }, at (at)}
