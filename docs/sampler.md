@@ -6,8 +6,8 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 ## What the player does
 
 **A sample as a sound**
-1. **Sounds**, the group **My samples**, **Open a sample**. It shows the folders and WAV files of this computer or deck,
-   and the recordings the app made itself
+1. **Sounds**, the group **My samples**, **Open a sample**. It shows the folders of this computer or deck, the WAV,
+   MP3, FLAC and AIFF files in them, and the recordings the app made itself
 2. Touch a file to hear it. **Use it** puts it on the keys or the pad that is chosen, and in **My samples**
 3. **Change this sample** shows its waveform. Drag **Start** and **End**, choose **Plays once**, **While held**,
    **Goes round** or **Round until hit again**, and say which key plays it as it was recorded
@@ -31,12 +31,29 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 
 - A file that is used is **copied, byte for byte**, to `samples` in the folder of the songs. The file it came from can
   then be moved, renamed or on a stick that is pulled out
+- An MP3 stays an MP3, and is as small as it was. It is read again whenever a song with it is opened
 - The name is `Kick 0a1b2c3d4e5f67.wav`: what it is called, and a number that is worked out from everything in the file.
   The same file twice is one copy
 - `samples/samples.json` has the names and settings of **My samples**. When it is gone or damaged, the list is made again
   from the files. The damaged one is kept beside it
 - Trying a file copies nothing
 - **Nothing is ever deleted.** **Take off the list** only hides a sample, and songs that use it go on. Its file stays
+
+## Files that can be opened
+
+| Kind | What | Read by |
+|---|---|---|
+| WAV | 8 to 32 bits, or numbers with a point | hound |
+| MP3 | Every speed and quality. The silence that making an MP3 adds before and after a sound is taken off, when the file says how much there is | [Symphonia](https://github.com/pdeljanov/Symphonia) |
+| FLAC | 16 or 24 bits | Symphonia |
+| AIFF | 8 to 32 bits, or numbers with a point | Symphonia |
+
+- What is in a file counts, not how its name ends
+- One or two channels, from 4,000 to 384,000 Hz. At most 14.4 million moments, which is 5 minutes at 48 kHz, and 131 MB
+- A file that was cut off plays as far as it goes. A hole in a FLAC is silent, and the rest stays in time. In an MP3 a
+  hole can close up, so that what comes after it is a moment early
+- OGG, M4A, WMA and OPUS are counted on the page, so that nobody looks for them in vain
+- Symphonia has the Mozilla Public License 2.0. It is used unchanged, only for these three kinds, and only for files
 
 ## Recording from the microphone
 
@@ -66,7 +83,7 @@ samples with number and name. The sound itself is never in the song's file.
 | What happened | What the player gets |
 |---|---|
 | The original moved or was renamed | Nothing changes, the copy is used |
-| The copy was renamed by hand | It is found by its number, or by reading the WAV files in `samples` |
+| The copy was renamed by hand | It is found by its number, or by reading the sound files in `samples` |
 | The copy is gone | The song opens. A message names the sample. Its notes stay, without sound. Open the same file again anywhere in the app, and every song that needs it has it back, because the number is the same |
 | The copy was changed by another program | It plays as it is now, and a message says so |
 | The song is opened, saved or played meanwhile | What is missing stays in the song, so nothing is lost by saving |
@@ -132,7 +149,7 @@ Fades out while a sample plays, as they are for every other sound.
 |---|---|
 | A song loses its samples, or saving it does | `samples.rs`: moved, renamed, gone, changed; saved and opened again |
 | An old song sounds different or gets another file | `files.rs`: the text of old songs; the known sounds |
-| A broken or strange WAV stops the app or eats its memory | `wav.rs`: every kind of WAV, cut off at every place, random rubbish |
+| A broken or strange file stops the app or eats its memory | `wav.rs` and `sound_file.rs`: every kind of file, cut off in many places, random rubbish |
 | Silence without a word | `samples.rs`, `app-sampler.test.ts`: the message, and which pads |
 | The sound thread waits or asks for memory | `sound_thread.rs`: samples played, changed, stopped and replaced |
 | False tones, clicks, wrong pitch | `deck-core/tests/sampler.rs`, with a limit for each |

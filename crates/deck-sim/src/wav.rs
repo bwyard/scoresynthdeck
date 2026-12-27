@@ -12,16 +12,21 @@ const LOST: f32 = 0.05;
 /// The largest number in a file with 24 bits.
 const LOUDEST: f32 = 8_388_607.0;
 
+fn in_minutes(seconds: f64) -> String {
+    let seconds = seconds.round() as u64;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// The longest sound that fits.
+pub fn most(rate: u32) -> String {
+    in_minutes(MOST_FRAMES as f64 / f64::from(rate.max(1)))
+}
+
 pub fn too_long(seconds: f64, rate: u32) -> String {
-    let words = |seconds: f64| {
-        let seconds = seconds.round() as u64;
-        format!("{}:{:02}", seconds / 60, seconds % 60)
-    };
-    let most = MOST_FRAMES as f64 / f64::from(rate.max(1));
     format!(
         "it is {} long, and the longest that fits is {}",
-        words(seconds),
-        words(most)
+        in_minutes(seconds),
+        most(rate)
     )
 }
 
@@ -38,8 +43,7 @@ fn samples(wav: WavReader<&[u8]>, spec: WavSpec) -> Vec<f32> {
     match spec.sample_format {
         SampleFormat::Float => {
             let samples = wav.into_samples::<f32>().map_while(Result::ok);
-            let clean = |x: f32| if x.is_finite() { x } else { 0.0 };
-            samples.map(clean).take(most).collect()
+            samples.take(most).collect()
         }
         SampleFormat::Int => {
             let loudest = 2.0_f32.powi(i32::from(spec.bits_per_sample) - 1);
@@ -54,7 +58,7 @@ fn power(sound: impl Iterator<Item = f32>) -> f32 {
 }
 
 /// Both sides as one. When they are each other's opposite there would be nothing left, so then it is the left.
-fn as_one(sound: Vec<f32>, channels: u16) -> Vec<f32> {
+fn as_one(sound: Vec<f32>, channels: usize) -> Vec<f32> {
     if channels != 2 {
         return sound;
     }
@@ -80,31 +84,42 @@ fn within_bounds(mut sound: Vec<f32>) -> Vec<f32> {
     sound
 }
 
+/// Why sound with so many hertz and channels can't be read, if it can't.
+pub fn check((rate, channels): (u32, usize)) -> Result<(), String> {
+    if !(1..=2).contains(&channels) {
+        return Err(format!(
+            "it has {channels} channels, and only one or two can be read"
+        ));
+    }
+    if !RATES.contains(&rate) {
+        return Err(format!("its speed of {rate} Hz can't be read"));
+    }
+    Ok(())
+}
+
+/// Sound from any file as it is played here: for one ear, and never too loud.
+pub fn ready(mut sound: Vec<f32>, channels: usize, rate: u32) -> Result<Wave, String> {
+    for x in sound.iter_mut().filter(|x| !x.is_finite()) {
+        *x = 0.0;
+    }
+    let sound = within_bounds(as_one(sound, channels));
+    if sound.iter().all(|x| *x == 0.0) {
+        return Err("there is no sound in it".into());
+    }
+    Ok(Wave::new(rate, sound))
+}
+
 /// Gives the sound in this file, ready to be played, or why there is none.
 pub fn read(file: &[u8]) -> Result<Wave, String> {
     let wav = WavReader::new(file).map_err(|error| why(&error))?;
     let spec = wav.spec();
-    if !(1..=2).contains(&spec.channels) {
-        return Err(format!(
-            "it has {} channels, and only one or two can be read",
-            spec.channels
-        ));
-    }
-    if !RATES.contains(&spec.sample_rate) {
-        return Err(format!(
-            "its speed of {} Hz can't be read",
-            spec.sample_rate
-        ));
-    }
+    let channels = usize::from(spec.channels);
+    check((spec.sample_rate, channels))?;
     if wav.duration() as usize > MOST_FRAMES && file.len() as u64 > MOST_FRAMES as u64 {
         let seconds = f64::from(wav.duration()) / f64::from(spec.sample_rate);
         return Err(too_long(seconds, spec.sample_rate));
     }
-    let sound = within_bounds(as_one(samples(wav, spec), spec.channels));
-    if sound.iter().all(|x| *x == 0.0) {
-        return Err("there is no sound in it".into());
-    }
-    Ok(Wave::new(spec.sample_rate, sound))
+    ready(samples(wav, spec), channels, spec.sample_rate)
 }
 
 /// A file with this sound in it, from -1 to 1.

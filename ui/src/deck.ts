@@ -185,7 +185,7 @@ export const deck = {
   open: (name: string) => invoke<Everything>('open', { name }),
   /** Begins another song, and gives the name of the old one if there was anything in it. */
   begin: () => invoke<string | null>('begin'),
-  /** Where somebody can begin to look for a WAV file. */
+  /** Where somebody can begin to look for a sound file. */
   begins: () => invoke<readonly Begin[]>('begins'),
   folder: (path: string) => invoke<Folder>('folder', { path }),
   /** Plays a file. Nothing of it is kept. */

@@ -52,7 +52,7 @@
         columns={2}
         showsGroup={browsing.open === FAVOURITES}
         empty={isOwn
-          ? 'No samples yet. Open a sample takes any WAV file, or something you recorded here.'
+          ? 'No samples yet. Open a sample takes WAV, MP3, FLAC and AIFF files, or something you recorded here.'
           : 'No favourites yet. Pick a sound you like in another group, then press ☆ Favourite.'}
         onpick={session.choose}
       />

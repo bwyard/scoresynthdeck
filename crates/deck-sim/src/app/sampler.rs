@@ -7,7 +7,7 @@ use crate::kits::{self, Kit};
 use crate::recorder::Recorder;
 use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OwnSample, Tried};
-use crate::wav;
+use crate::sound_file;
 use deck_core::{
     Cut, Event, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, SAMPLE, Sample, Song, Wave,
     hits, sound_at,
@@ -163,7 +163,7 @@ impl App {
     pub fn try_file(&self, file: &Path) -> Answer<Tried> {
         let bytes = browse::read(file)?;
         let id = samples::number(&bytes);
-        let wave = Arc::new(wav::read(&bytes)?);
+        let wave = Arc::new(sound_file::read(&bytes)?);
         let tried = Tried {
             seconds: wave.seconds(),
             outline: wave.outline(0.0, 1.0, LINES),
@@ -208,7 +208,7 @@ impl App {
         window: &impl Window,
     ) -> Answer<Dressed> {
         let bytes = browse::read(file)?;
-        let wave = Arc::new(wav::read(&bytes)?);
+        let wave = Arc::new(sound_file::read(&bytes)?);
         let kept = samples::keep(place, name, &bytes)
             .map_err(|error| format!("the copy could not be written: {error}"))?;
         let sample = Sample {

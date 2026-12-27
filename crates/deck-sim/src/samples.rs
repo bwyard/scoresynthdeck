@@ -3,6 +3,7 @@
 
 use crate::disk::Place;
 use crate::files::Result;
+use crate::sound_file::{self, ENDINGS};
 use crate::wav;
 use deck_core::{MOST_FRAMES_IN_A_SONG, Part, Sample, Song, Wave, sample_of};
 use serde::{Deserialize, Serialize};
@@ -80,13 +81,23 @@ fn named(name: &str) -> String {
     }
 }
 
-fn file_name(name: &str, id: u64) -> String {
-    format!("{} {id:0DIGITS$x}.wav", named(name))
+fn file_name(name: &str, id: u64, file: &[u8]) -> String {
+    let ending = sound_file::ending(file);
+    format!("{} {id:0DIGITS$x}.{ending}", named(name))
+}
+
+/// A name without its ending, if that is one of a sound file.
+fn stem(file: &str) -> Option<&str> {
+    let (stem, ending) = file.rsplit_once('.')?;
+    let is_sound = ENDINGS
+        .iter()
+        .any(|known| ending.eq_ignore_ascii_case(known));
+    is_sound.then_some(stem)
 }
 
 /// The name and the number of a file in the folder, if it has both.
 fn parts_of(file: &str) -> Option<(&str, u64)> {
-    let (name, digits) = file.strip_suffix(".wav")?.rsplit_once(' ')?;
+    let (name, digits) = stem(file)?.rsplit_once(' ')?;
     let is_number = digits.len() == DIGITS;
     let id = u64::from_str_radix(is_number.then_some(digits)?, 16).ok()?;
     Some((name, id))
@@ -177,7 +188,7 @@ pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
                     .is_ok_and(|bytes| bytes == file)
         };
         if !place.names().iter().any(is_there) {
-            let new = file_name(name, id);
+            let new = file_name(name, id, file);
             place.write(&new, &format!("{id:x}.new"), |copy| copy.write_all(file))?;
         }
         let mut samples = all(place);
@@ -231,9 +242,7 @@ impl<'a> Search<'a> {
         let names = place.names().into_iter();
         Self {
             place,
-            names: names
-                .filter(|name| name.to_lowercase().ends_with(".wav"))
-                .collect(),
+            names: names.filter(|name| stem(name).is_some()).collect(),
             by_number: OnceCell::new(),
         }
     }
@@ -264,14 +273,14 @@ impl<'a> Search<'a> {
         let as_it_was = |name: &String| {
             let file = self.read(name)?;
             let is_same = number(&file) == id;
-            is_same.then(|| wav::read(&file).ok()).flatten()
+            is_same.then(|| sound_file::read(&file).ok()).flatten()
         };
         named()
             .find_map(as_it_was)
             .or_else(|| self.renamed(id).and_then(as_it_was))
             .map(|wave| (wave, false))
             .or_else(|| {
-                let changed = named().find_map(|name| wav::read(&self.read(name)?).ok());
+                let changed = named().find_map(|name| sound_file::read(&self.read(name)?).ok());
                 changed.map(|wave| (wave, true))
             })
     }
@@ -475,7 +484,7 @@ pub mod tests {
             assert_eq!(clean(name), wanted);
         }
         assert_eq!(clean(&"long ".repeat(20)).chars().count(), 39);
-        assert_eq!(parts_of(&file_name("...", 7)), Some(("Sample", 7)));
+        assert_eq!(parts_of(&file_name("...", 7, b"")), Some(("Sample", 7)));
     }
 
     #[test]
@@ -485,8 +494,8 @@ pub mod tests {
             let first = keep(place, "Kick", &file).unwrap();
             let again = keep(place, "Another name", &file).unwrap();
             assert_eq!(first, again);
-            assert_eq!(copies(place), [file_name("Kick", first.id)]);
-            let copy = place.with_folder(FOLDER, |it| it.read(&file_name("Kick", first.id)));
+            assert_eq!(copies(place), [file_name("Kick", first.id, &file)]);
+            let copy = place.with_folder(FOLDER, |it| it.read(&file_name("Kick", first.id, &file)));
             assert_eq!(copy.unwrap(), file);
             keep(place, "Bass", &tone(300, 0.02)).unwrap();
             let names: Vec<_> = list(place).into_iter().map(|kept| kept.name).collect();
@@ -570,7 +579,7 @@ pub mod tests {
     fn a_changed_file_plays_as_it_is_and_says_so() {
         on_disk(|place| {
             let kept = keep(place, "Kick", &tone(300, 0.05)).unwrap();
-            let name = file_name("Kick", kept.id);
+            let name = file_name("Kick", kept.id, b"");
             raw(place, &name, &tone(200, 0.07));
             let song = bring(place, song_with(&kept));
             assert_eq!(song.samples[0].wave.frames(), 200);
@@ -651,5 +660,31 @@ pub mod tests {
                 }
             }
         }
+    }
+
+    /// Its copy is the same file, so it is as small as it was, and another program can open it too.
+    #[test]
+    fn an_mp3_and_a_flac_are_kept_as_they_are_and_found_again() {
+        use crate::sound_file::tones::{FLAC, MP3};
+        on_disk(|place| {
+            for (file, ending) in [(MP3, "mp3"), (FLAC, "flac")] {
+                let kept = keep(place, "Tone", file).unwrap();
+                assert_eq!(keep(place, "Again", file).unwrap(), kept);
+                let name = format!("Tone {:014x}.{ending}", kept.id);
+                let read = |name: &str| place.with_folder(FOLDER, |place| place.read(name));
+                assert_eq!(read(&name).unwrap(), file);
+                let is_there = |place| {
+                    let song = bring(place, song_with(&kept));
+                    let wave = &song.samples[0].wave;
+                    (wave.frames(), first_missing(place, &song), news(&song))
+                };
+                assert_eq!(is_there(place), (22_050, None, None));
+                place.with_folder(FOLDER, |place| {
+                    place.rename(&name, &format!("x.{ending}")).unwrap();
+                });
+                assert_eq!(is_there(place), (22_050, None, None));
+            }
+            assert_eq!(list(place).len(), 2);
+        });
     }
 }

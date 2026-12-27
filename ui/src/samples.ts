@@ -35,7 +35,7 @@ const SONG = /^song-\d+\.wav$/;
 const MICROPHONE = /^microphone-(\d+)\.wav$/;
 const MILLISECONDS = 1000;
 
-export const baseName = (name: string) => name.replace(/\.wav$/i, '');
+export const baseName = (name: string) => name.replace(/\.(wav|mp3|flac|aif[fc]?)$/i, '');
 
 /** The recordings of the app itself have a time as their name. */
 export const friendly = (name: string) => {

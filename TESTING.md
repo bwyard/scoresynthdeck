@@ -64,7 +64,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Files, recording, MIDI | inside the files in `crates` |
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
-| WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
+| WAV, MP3, FLAC and AIFF files of every kind, broken ones and rubbish. The tones in `crates/deck-sim/src/tones` were made for these tests with FFmpeg | inside `crates/deck-sim/src/wav.rs` and `sound_file.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |

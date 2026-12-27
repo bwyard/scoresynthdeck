@@ -121,7 +121,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
     title: 'Play a sound of your own',
     steps: [
       'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Open a sample.',
-      'Pick a place on the left, and touch a WAV file to hear it. Your own recordings are there too. Use it keeps it.',
+      'Pick a place on the left, and touch a WAV, MP3, FLAC or AIFF file to hear it. Your own recordings are there too. Use it keeps it.',
       'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
       'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
       'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, Its key says which key plays it as it was recorded.',

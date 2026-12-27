@@ -18,7 +18,7 @@
     [
       folder?.more ? `${String(folder.more)} more are not shown.` : '',
       folder?.others
-        ? `${String(folder.others)} other sound files can't be opened. Only WAV can.`
+        ? `${String(folder.others)} other sound files can't be opened. Only WAV, MP3, FLAC and AIFF can.`
         : '',
     ]
       .filter(Boolean)
@@ -70,7 +70,7 @@
               >
             {/if}
           {:else}
-            <p>No WAV files here</p>
+            <p>No sound files to open here</p>
           {/each}
           {#if left}<p>{left}</p>{/if}
         </Scroll>
