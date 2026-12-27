@@ -18,6 +18,8 @@ Nothing is bought for now. [The next step](#the-next-step) is below.
 
 **Why each part was chosen, and why it sits where it does:** [audio-board-why.md](audio-board-why.md), with a picture.
 
+**What a simulation says about it:** [audio-board-bench.md](audio-board-bench.md), with curves.
+
 ## What it must do
 
 ### Outputs
@@ -386,10 +388,11 @@ So a Pi that starts, hangs or has no power cannot make a noise.
 | The converters want silence for 150 samples and 0.2 ms before their power goes | 3.3 ms. PCM5242 SLASE12A page 63, section 10.2 |
 | The relays need to let go | 3 ms at most. Omron G6K page 3 |
 | 5 V lasts after the plug is out, everything loud | About 0.08 ms with what is on the board |
-| To make it last 3.3 ms | About 1800 µF more. That needs 1 cm² and a gentler start |
+| To make it last until the relays are open | About 1500 µF more. That needs 1 cm² and a gentler start |
 
-The board sees the missing 5 V at once and lets go of the relays and the mute together. So a click lasts 3 ms at most, and no louder than the sound was.
-**So nr 10 is not met for this one case, by our sum.** We judge that the large capacitor is not worth it: the battery is always there, so nobody pulls this plug while it plays.
+The board sees the missing 5 V at once and lets go of the relays and the mute together. In the [virtual test bench](audio-board-bench.md#when-somebody-pulls-the-plug) a click
+lasts 2.6 ms at most. **It can be as loud as the loudest sound, about 6 V, also when nothing plays**, because nobody says what the converter does without power.
+**So nr 10 is not met for this one case.** We judge that the large capacitor is not worth it: the battery is always there, so nobody pulls this plug while it plays.
 
 **What to measure on the first board** (nr 10): an oscilloscope on XLR and Amp, and on the test points `5 V`, `PWR OK`, `MUTE` and `XLR ON`.
 (1) Switch off by the program. (2) Pull the 5 V while a loud tone plays, and while it is silent, 20 times each. (3) Let 5 V fall slowly over a second.

@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { benchTable, modelTable, wayTable } from './bench/tables';
 import { cableTable } from './cable';
 import { ITEMS } from './converter';
 import { picture } from './picture';
@@ -58,6 +59,7 @@ const heatTable = () => [
 const TABLES: Readonly<Record<string, () => readonly string[]>> = {
   ...{ parts: partTable, margins: marginTable, deck: deckTable, heat: heatTable },
   ...{ pairs: pairTable, sets: setTable, cable: cableTable },
+  ...{ bench: benchTable, models: modelTable, ways: wayTable },
 };
 const filled = (text: string) =>
   text.replaceAll(
@@ -69,7 +71,7 @@ const filled = (text: string) =>
 /** Name, what is there, and what should be. */
 export const documents = async () => {
   const pages = await Promise.all(
-    ['audio-board.md', 'audio-board-why.md'].map(async (name) => {
+    ['audio-board.md', 'audio-board-why.md', 'audio-board-bench.md'].map(async (name) => {
       const is = await readFile(new URL(name, FOLDER), 'utf8');
       return { name, is, wanted: filled(is) };
     }),
