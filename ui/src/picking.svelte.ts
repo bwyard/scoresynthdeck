@@ -55,7 +55,7 @@ export const createPicking = (cursor: Cursor) => {
       : (tape.song.steps[shown.part] ?? []).filter((note) => note !== null).length;
   };
   /** Does it, and says how many notes there are more than before. */
-  const more = async (act: () => Promise<void>) => {
+  const more = async (act: () => Promise<unknown>) => {
     const before = countAll();
     await act();
     return countAll() - before;
@@ -93,7 +93,7 @@ export const createPicking = (cursor: Cursor) => {
   const cut = async () => {
     const mine = await keep();
     if (!mine) return false;
-    await change({ kind: 'takeAway', span: mine });
+    if (!(await change({ kind: 'takeAway', span: mine }))) return false;
     return finish(`Cut ${notesText(clip.count)}. Paste puts them in`);
   };
   const pastedText = (count: number) => {

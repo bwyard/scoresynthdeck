@@ -350,7 +350,7 @@ fn it_asks_for_no_memory_while_a_whole_song_plays_and_is_changed() {
         Change::Clear,
     ];
     for change in changes {
-        playing.app.edit(change);
+        playing.app.edit(change).unwrap();
         playing.pass(5, &format!("{change:?}"));
         playing
             .app
@@ -387,6 +387,8 @@ fn it_asks_for_no_memory_when_it_begins_anywhere_or_gets_another_song() {
         .app
         .step(Order::Open, |recorder| recorder.opened(full()));
     playing.pass(10, "another song");
+    playing.order([Order::Next(Some(0)), Order::Panic]);
+    playing.pass(30, "all quiet, and then another part");
     playing.order([Order::Stop]);
     playing.pass(10, "after it stopped");
 }
@@ -414,7 +416,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
             arpeggio,
             ..Easy::default()
         };
-        playing.app.edit(Change::Easy { easy });
+        playing.app.edit(Change::Easy { easy }).unwrap();
         for hold in [true, false] {
             playing.order([Order::Hold(hold)]);
             playing.order([Order::Repeat(hold.then(Grid::default))]);

@@ -53,6 +53,7 @@ pub async fn use_file<R: Runtime>(
 /// Records from the microphone for the keys or a pad.
 #[tauri::command]
 pub async fn record_sample(app: State<'_, App>, part: u8) -> Answer<()> {
+    app.check_lock()?;
     app.record_sample(app.folder()?.into(), part)
 }
 
@@ -89,6 +90,7 @@ pub async fn name_sample(app: State<'_, App>, id: u64, name: String) -> Answer<D
 /// Takes a sample off the list. Its file stays, and songs still use it.
 #[tauri::command]
 pub async fn hide_sample(app: State<'_, App>, id: u64) -> Answer<()> {
+    app.check_lock()?;
     let hide = |kept| samples::Kept {
         hidden: true,
         ..kept
@@ -150,6 +152,9 @@ pub async fn kits(app: State<'_, App>) -> Answer<Vec<String>> {
 
 #[tauri::command]
 pub async fn keep_kit(app: State<'_, App>, name: String, replaces: bool) -> Answer<String> {
+    if replaces {
+        app.check_lock()?;
+    }
     app.keep_kit(app.folder()?.into(), &name, replaces)
 }
 
@@ -164,6 +169,7 @@ pub async fn open_kit<R: Runtime>(
 
 #[tauri::command]
 pub async fn hide_kit(app: State<'_, App>, name: String) -> Answer<()> {
+    app.check_lock()?;
     kits::hide(app.folder()?.into(), &name).map_err(in_words)
 }
 
@@ -199,5 +205,6 @@ pub async fn name_sound(app: State<'_, App>, id: u64, name: String) -> Answer<Ke
 /// Throws a kept sound away. Songs that have it keep it.
 #[tauri::command]
 pub async fn throw_sound(app: State<'_, App>, id: u64) -> Answer<()> {
+    app.check_lock()?;
     sounds::throw(app.folder()?.into(), id).map_err(in_words)
 }

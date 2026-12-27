@@ -41,7 +41,7 @@ const fn job(id: &'static str, name: &'static str, does: Does) -> Job {
 }
 
 /// Everything there is to give away. A new job is one line here.
-const JOBS: [Job; 18] = [
+const JOBS: [Job; 19] = [
     job("volume", "Volume", Does::Volume),
     job("one", "Group 1", Does::Level(MixDial::One)),
     job("two", "Group 2", Does::Level(MixDial::Two)),
@@ -64,6 +64,7 @@ const JOBS: [Job; 18] = [
         Does::Command("previousSound"),
     ),
     job("nextPart", "Next part", Does::Command("nextPart")),
+    job("panic", "Panic", Does::Command("panic")),
 ];
 
 impl Job {
@@ -237,6 +238,10 @@ pub struct Jobs {
     holding: Vec<Handle>,
     was_holding: bool,
     pressed: Vec<&'static str>,
+    /// What was pressed just now, for what can't wait for the window.
+    just_pressed: Option<&'static str>,
+    /// What the buttons of the deck do.
+    buttons: Vec<(String, String)>,
     is_new: bool,
 }
 
@@ -343,6 +348,7 @@ impl Jobs {
             Does::Command(command) => {
                 if is_down && !was_down {
                     self.pressed.push(command);
+                    self.just_pressed = Some(command);
                 }
             }
             _ => worker.turned = Some(place(touch.value)),
@@ -400,6 +406,24 @@ impl Jobs {
         let is_holding = !self.holding.is_empty();
         let was_holding = std::mem::replace(&mut self.was_holding, is_holding);
         (is_holding != was_holding).then_some(is_holding)
+    }
+
+    /// What the message before this one pressed.
+    pub fn just_pressed(&mut self) -> Option<&'static str> {
+        self.just_pressed.take()
+    }
+
+    pub fn set_buttons(&mut self, jobs: Vec<(String, String)>) {
+        self.buttons = jobs;
+    }
+
+    /// What a button of the deck does. Until the window has said it, Play plays.
+    pub fn job_of_button(&self, button: &str) -> Option<&str> {
+        let known = self.buttons.iter().find(|(name, _)| name == button);
+        let first = self.buttons.is_empty().then_some("play");
+        known
+            .map(|(_, job)| job.as_str())
+            .or(first.filter(|name| *name == button))
     }
 
     /// The buttons and pedals that were pressed since the last time.

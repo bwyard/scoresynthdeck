@@ -24,6 +24,7 @@ export const COMMANDS = {
   octaveUp: 'Octave +',
   save: 'Save',
   nextPart: 'Next part',
+  panic: 'Panic',
 } as const;
 
 export type Command = keyof typeof COMMANDS;

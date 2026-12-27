@@ -1,7 +1,7 @@
 import { createApart } from './apart.svelte';
 import { createArranging, placeAt } from './arranging';
 import { createBrowsing } from './browsing.svelte';
-import type { Deck, Listeners } from './deck';
+import type { Deck, Listeners, News as Told } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
 import { createCoach } from './guiding.svelte';
 import { createDrawing } from './drawing.svelte';
@@ -54,10 +54,10 @@ import { createRuler } from './ruler.svelte';
 import { stepOf, TEMPO } from './song';
 import type { News } from './news';
 import { createTrying } from './trying.svelte';
+import { createStage } from './stage.svelte';
 import { createTape } from './tape.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
-import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
@@ -72,6 +72,8 @@ const PREVIEW_HAND = 'preview';
 /** The deck tells of a sound that is tried within this time. */
 const TRIED = 150;
 const LOOK_EVERY = 2000;
+/** A press that is older than this waited for a window that hung. */
+const LATE = 1000;
 /** The notes a pad can have, from the lowest A to the highest C of a real piano. */
 const PAD_NOTES = { least: 21, most: 108 } as const;
 
@@ -99,6 +101,7 @@ export type Side =
   | 'buttons'
   | 'news'
   | 'midi'
+  | 'live'
   | 'files'
   | 'record'
   | 'sample'
@@ -137,7 +140,6 @@ export const createSession = (deck: Deck, store: Store) => {
   let news = $state.raw<News>({ text: BEGIN });
   /** What somebody has to know until it is over, whatever else happens. */
   let trouble = $state<string | null>(null);
-  const shownNews: News = $derived(trouble === null ? news : { text: trouble });
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
@@ -155,10 +157,14 @@ export const createSession = (deck: Deck, store: Store) => {
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
   const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
+  /** What goes on now is said before what was said last. */
+  const lasting = $derived(trouble ?? tape.waitingText);
+  const shownNews: News = $derived(lasting === undefined ? news : { text: lasting });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
   };
+  const stage = createStage({ deck, say, wear });
   const sampling = createSampling({
     deck,
     song: () => tape.song,
@@ -261,7 +267,9 @@ export const createSession = (deck: Deck, store: Store) => {
     const isTrying = by === PREVIEW_HAND && repeating.isOn;
     (isTrying ? deck.playOnce : deck.play)(event);
   });
-  const buttons = createButtons(store);
+  const buttons = createButtons(store, (jobs) => {
+    deck.buttonsDo(Object.entries(jobs));
+  });
   const looks = createLooks(store);
   const coach = createCoach();
 
@@ -412,7 +420,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const keeping = createKeeping({ deck, tape, layering, say });
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
-  const midi = createMidi(deck);
+  const midi = createMidi(deck, say);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
   const faders = createFaders({ master, mixing, say });
   const arranging = createArranging({
@@ -548,6 +556,7 @@ export const createSession = (deck: Deck, store: Store) => {
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
+    stage.show(all.stage);
     // Such a sound keeps its name when a knob is turned.
     heardNotes = { [PIANO]: MIDDLE_C };
     [picked, wasBefore] = [{}, {}];
@@ -605,11 +614,37 @@ export const createSession = (deck: Deck, store: Store) => {
       pick(1);
     },
     nextPart: arranging.pickNext,
+    panic: stage.panic,
   };
   const pressButton = (button: string) => {
     if (isArrow(button)) steering?.(button);
     const job = buttons.jobOf(button);
     if (job) commands[job]();
+  };
+  /** What begins with these when it is not going on yet. */
+  const GOING: Partial<Record<Command, () => boolean>> = {
+    play: () => tape.playing,
+    record: () => tape.recording,
+    microphone: () => tape.listening,
+  };
+  /** Does what a real button or pedal asks for. */
+  const obey = (command: Command, at = Date.now()) => {
+    if (command === 'panic') {
+      // The deck did it at once, without waiting for the window.
+      say('Quiet. The beat goes on');
+      return;
+    }
+    const isLate = Date.now() - at > LATE;
+    if (isLate && GOING[command]?.() === false) {
+      say('The screen was too slow for that. Press it again');
+      return;
+    }
+    commands[command]();
+  };
+  const pressed = (button: string, at?: number) => {
+    if (isArrow(button)) steering?.(button);
+    const job = buttons.jobOf(button);
+    if (job) obey(job, at);
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */
@@ -628,11 +663,11 @@ export const createSession = (deck: Deck, store: Store) => {
     if (keysPart === PIANO) selected = PIANO;
     if (selected === PIANO) hear(PIANO, note);
   };
-  const touched = (control: Control) => {
+  const touched = (control: Told['control']) => {
     if (control.kind === 'lowest') lowest = control.note;
-    if (control.kind === 'press') pressButton(control.button);
+    if (control.kind === 'press') pressed(control.button, control.at);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
-    if (control.kind === 'do' && isCommand(control.command)) commands[control.command]();
+    if (control.kind === 'do' && isCommand(control.command)) obey(control.command, control.at);
   };
 
   /** Nothing plays any more, and nobody asked for that. */
@@ -655,6 +690,10 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     step: tape.moveTo,
     place: tape.reach,
+    waiting: tape.wait,
+    arrived: (place) => {
+      workingAt = place;
+    },
     end: tape.end,
     apart: apart.reach,
     microphone: tape.heard,
@@ -685,6 +724,8 @@ export const createSession = (deck: Deck, store: Store) => {
 
   return {
     tape,
+    /** What makes it safe to play for others. */
+    stage,
     /** Own samples and drum kits. */
     sampling,
     /** Sounds that somebody changed and kept. */
@@ -884,6 +925,7 @@ export const createSession = (deck: Deck, store: Store) => {
           deck.knobsTurn(selected);
         });
       });
+      buttons.tellAgain();
       void midi.look();
       void sampling.look();
       void mine.look().then(callAfterMine);

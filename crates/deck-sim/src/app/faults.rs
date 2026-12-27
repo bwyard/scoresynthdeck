@@ -319,7 +319,7 @@ fn a_silent_recording_is_told_until_the_song_is_changed_or_another_one_is_open()
     app.keep_in(place);
     app.keep_in(place);
     assert!(is_told(&app));
-    app.edit(Change::Bars { bars: 4 });
+    app.edit(Change::Bars { bars: 4 }).unwrap();
     app.keep_in(place);
     assert_eq!(app.trouble(), None);
 

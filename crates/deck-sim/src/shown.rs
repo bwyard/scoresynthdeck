@@ -9,6 +9,7 @@ use deck_core::{
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
+use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
@@ -89,6 +90,18 @@ pub struct Everything {
     pub volume: f32,
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
     pub device: bool,
+    pub stage: Stage,
+}
+
+/// How the deck is while somebody plays for others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Stage {
+    /// What is changed now sounds, but it is not saved.
+    pub is_live: bool,
+    /// Nothing can be taken away or replaced.
+    pub is_locked: bool,
 }
 
 /// The song and its sounds after both could change in one step.
@@ -392,6 +405,23 @@ pub enum Touched {
     Do {
         command: &'static str,
     },
+}
+
+/// The same with the time, because the window can hang and hear of it much later.
+#[derive(Clone, Debug, Serialize)]
+pub struct Touch {
+    #[serde(flatten)]
+    touched: Touched,
+    /// In milliseconds, as the window counts them.
+    at: u64,
+}
+
+impl Touch {
+    pub fn now(touched: Touched) -> Self {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        let at = since.map_or(0, |since| since.as_millis() as u64);
+        Self { touched, at }
+    }
 }
 
 fn button_name(button: Button) -> &'static str {

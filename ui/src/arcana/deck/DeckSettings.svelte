@@ -9,9 +9,13 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi } = $derived(session);
+  const { gear, looks, midi, stage } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
+
+  const live = $derived(
+    [stage.isLive ? 'Live' : '', stage.isLocked ? 'Locked' : ''].filter(Boolean).join(' and '),
+  );
 
   /** What is chosen now, or what the page is for. */
   const now = $derived({
@@ -22,6 +26,7 @@
     easy: playingNote(session.easy.text, session.repeating.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
     midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
+    live: live || 'Save nothing, lock, and Panic',
   });
 </script>
 

@@ -458,6 +458,64 @@
         ["volume", { "value": 0.5 }],
         ["stop", {}]
       ]
+    },
+    {
+      "name": "nothing is saved while somebody plays live, until that is wanted",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["play_live", {}],
+        ["everything", {}],
+        ["check_leaving", {}],
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["check_leaving", {}],
+        ["begin", {}],
+        ["edit", { "change": { "kind": "bars", "bars": 8 } }],
+        ["end_live", { "keeps": true }],
+        ["begin", {}]
+      ]
+    },
+    {
+      "name": "a lock stops what takes something away, and nothing that is played",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["lock", { "on": true }],
+        ["everything", {}],
+        ["edit", { "change": { "kind": "clear" } }],
+        ["edit", { "change": { "kind": "mute", "layer": null, "muted": true } }],
+        ["check_leaving", {}],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["forget", { "handle": null }],
+        ["end_live", { "keeps": false }],
+        ["lock", { "on": false }],
+        ["check_leaving", {}],
+        ["forget", { "handle": null }],
+        ["edit", { "change": { "kind": "mute", "layer": null, "muted": false } }],
+        ["edit", { "change": { "kind": "clear" } }]
+      ]
+    },
+    {
+      "name": "the next part waits for the next bar, and can be taken back",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["edit", { "change": { "kind": "arrange", "how": { "kind": "copy" } } }],
+        [
+          "buttons_do",
+          {
+            "jobs": [
+              ["play", "play"],
+              ["click", "panic"]
+            ]
+          }
+        ],
+        ["run", { "countIn": false, "whole": false }],
+        ["next", { "place": 0 }],
+        ["next", { "place": null }],
+        ["next", { "place": 0 }],
+        ["panic", {}],
+        ["stop", {}],
+        ["next", { "place": null }]
+      ]
     }
   ],
   "understood": [

@@ -216,7 +216,7 @@ mod tests {
         let place = tempfile::tempdir()?;
         let app = first();
         app.keep_loop_in(place.path(), None)?;
-        app.edit(step(None));
+        app.edit(step(None)).unwrap();
         assert!(app.keep_loop_in(place.path(), None).is_err());
         assert!(app.keep_loop_in(place.path(), Some(7)).is_err());
         assert_eq!(titles(place.path()), ["Beat"]);
@@ -229,7 +229,7 @@ mod tests {
         let place = tempfile::tempdir()?;
         let app = first();
         let kept = app.keep_loop_in(place.path(), None)?;
-        app.edit(Change::Arrange { how: Arrange::Copy });
+        app.edit(Change::Arrange { how: Arrange::Copy }).unwrap();
         app.step(Order::Song, Recorder::started);
         assert!(app.put_loop_in(place.path(), &kept.name).is_err());
         app.step(Order::Song, |recorder| recorder.finished(None));
@@ -360,10 +360,10 @@ mod tests {
         type Act = fn(&App, &Path, &str);
         let acts: [(&str, Act); 9] = [
             ("change", |app, _, _| {
-                app.edit(step(Some(50)));
+                app.edit(step(Some(50))).unwrap();
             }),
             ("change nothing", |app, _, _| {
-                app.edit(step(Some(33)));
+                app.edit(step(Some(33))).unwrap();
             }),
             ("undo", |app, _, _| {
                 app.step(Order::Song, Recorder::undone);

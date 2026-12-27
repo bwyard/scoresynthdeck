@@ -5,6 +5,9 @@ use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Read;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
@@ -41,9 +44,19 @@ pub fn event(message: &[u8]) -> Option<Event> {
     }
 }
 
-/// Plays a note, or passes on what else was touched.
-fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
-    let touched = match event(message) {
+/// Stops the song or all that sounds without waiting for the window, because that can hang. The window hears of
+/// it too, and does the rest.
+fn at_once(wires: &Wires, command: Option<&str>) {
+    match command {
+        Some("play") if wires.position().is_some() => wires.order(Order::Stop),
+        Some("panic") => wires.order(Order::Panic),
+        _ => {}
+    }
+}
+
+/// Plays a note, or gives what else was touched.
+fn hear(wires: &Wires, message: &[u8], is_panel: bool) -> Option<Touched> {
+    match event(message) {
         // Every controller has its own notes for its pads. What they play is up to the pad.
         Some(Event::NoteOn { part, velocity, .. }) if part != KEYS => {
             wires.order(Order::Hit { part, velocity });
@@ -60,9 +73,6 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
         }
         None if is_panel => deck_panel::read(message).map(Touched::from),
         None => None,
-    };
-    if let Some(touched) = touched {
-        let _ = wires.controls.push(touched);
     }
 }
 
@@ -86,9 +96,23 @@ impl Reach {
 
     /// What has a job does that, and everything else plays.
     fn hear(&self, device: &str, message: &[u8]) {
-        if !self.with_jobs(|jobs| jobs.hear(device, message)) {
+        let (is_job, pressed) =
+            self.with_jobs(|jobs| (jobs.hear(device, message), jobs.just_pressed()));
+        at_once(&self.wires, pressed);
+        if !is_job {
             hear(&self.wires, message, false);
         }
+    }
+
+    /// The panel of the deck has its own controls.
+    fn hear_panel(&self, message: &[u8]) {
+        let Some(touched) = hear(&self.wires, message, true) else {
+            return;
+        };
+        if let Touched::Press { button } = touched {
+            at_once(&self.wires, locked(&self.jobs).job_of_button(button));
+        }
+        let _ = self.wires.controls.push(touched);
     }
 }
 
@@ -119,7 +143,7 @@ impl Device {
 
     fn pass(&self, reach: &Reach, message: &[u8]) {
         if self.is_panel {
-            hear(&reach.wires, message, true);
+            reach.hear_panel(message);
         } else {
             reach.hear(&self.label, message);
         }
@@ -234,6 +258,23 @@ pub fn listen(reach: Reach, names: Arc<Mutex<Vec<String>>>) {
                 *names = connected.values().map(|one| one.name.clone()).collect();
             }
             sleep(LOOK_AGAIN);
+        }
+    });
+}
+
+/// Hears the panel through a pipe or a serial line, message after message, until it ends.
+pub fn listen_to(path: PathBuf, reach: Reach) {
+    spawn(move || {
+        let device = Device::new("Panel".to_owned(), true);
+        match File::open(&path) {
+            Ok(mut line) => {
+                let mut message = [0; 3];
+                while line.read_exact(&mut message).is_ok() {
+                    device.hear(&reach, &message);
+                }
+                device.unplug(&reach);
+            }
+            Err(problem) => eprintln!("no panel at {}: {problem}", path.display()),
         }
     });
 }
@@ -383,7 +424,7 @@ mod tests {
 
     #[test]
     fn only_the_panel_of_the_deck_has_knobs_and_buttons() {
-        let wires = Wires::new();
+        let reach = reach();
         let mut panel = deck_panel::Panel::default();
         let mut turned = Vec::new();
         for turn in [0b00, 0b01, 0b11, 0b10, 0b00] {
@@ -393,13 +434,13 @@ mod tests {
         }
         let message = turned.iter().find(|message| event(message).is_none());
         let message = message.unwrap();
-        hear(&wires, message, false);
-        assert_eq!(wires.controls.pop(), None);
-        hear(&wires, message, true);
+        reach.hear("Keys", message);
+        assert_eq!(reach.wires.controls.pop(), None);
+        reach.hear_panel(message);
         let wanted = deck_panel::read(message).map(Touched::from);
         assert!(wanted.is_some());
-        assert_eq!(wires.controls.pop(), wanted);
-        assert!(wires.orders.is_empty());
+        assert_eq!(reach.wires.controls.pop(), wanted);
+        assert!(reach.wires.orders.is_empty());
     }
 
     #[test]

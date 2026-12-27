@@ -62,6 +62,13 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['songs', 'songs'],
   ['open', 'open'],
   ['begin', 'begin'],
+  ['check_leaving', 'checkLeaving'],
+  ['play_live', 'playLive'],
+  ['end_live', 'endLive'],
+  ['lock', 'lock'],
+  ['next', 'next'],
+  ['panic', 'panic'],
+  ['buttons_do', 'buttonsDo'],
   ['begins', 'begins'],
   ['folder', 'folder'],
   ['try_file', 'tryFile'],
@@ -123,6 +130,8 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     loop: hear('loop'),
     step: hear('step'),
     place: hear('place'),
+    waiting: hear('waiting'),
+    arrived: hear('arrived'),
     end: hear('end'),
     apart: hear('apart'),
     drawing: hear('drawing'),
@@ -137,9 +146,17 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     pen: hear('pen'),
   };
   const end = fake.follow(listeners);
-  const answer = compared(await ask(fake, asked));
+  // The real deck fails with words, and not with an error.
+  const failed = (problem: unknown) => ({
+    answer: null,
+    problem: problem instanceof Error ? problem.message : problem,
+  });
+  const answered = await Promise.resolve(ask(fake, asked)).then(
+    (answer) => ({ answer: compared(answer) }),
+    failed,
+  );
   end();
-  return { answer, told: tell.mock.calls };
+  return { ...answered, told: tell.mock.calls };
 };
 
 afterEach(clearMocks);

@@ -36,8 +36,8 @@ fn a_pad_that_is_held_on_a_midi_device_is_recorded_hit_by_hit() {
     plugs.are(&[USUAL]);
     let app = plugs.app();
     app.first_sound();
-    app.edit(Change::Tempo { tempo: 120.0 });
-    app.edit(Change::Swing { amount: 1.0 });
+    app.edit(Change::Tempo { tempo: 120.0 }).unwrap();
+    app.edit(Change::Swing { amount: 1.0 }).unwrap();
     let device = Device::new("Pads".into(), false);
     let hear = |message: &[u8]| device.hear(&app.reach(), message);
     app.wires.order(Order::Repeat(Some(Grid::default())));
