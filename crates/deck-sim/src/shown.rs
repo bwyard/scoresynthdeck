@@ -2,8 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Place, Preset, SOUNDS,
-    STEPS, SectionName, Shape, Song, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, Mix, Output, PARTS, Part, Place,
+    Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -103,6 +103,7 @@ pub struct ShownSong {
     order: Vec<Place>,
     effects: Effects,
     easy: Easy,
+    mix: Mix,
     can_undo: bool,
 }
 
@@ -114,6 +115,7 @@ struct ShownLayer {
     sounds: BTreeSet<&'static str>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    output: Output,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -165,6 +167,7 @@ impl From<&Layer> for ShownLayer {
                 .chain(layer.lines.first().map(|_| THEREMIN))
                 .collect(),
             lines: layer.lines.clone(),
+            output: layer.output,
         }
     }
 }
@@ -182,6 +185,7 @@ impl From<&Recorder> for ShownSong {
             order: song.order.clone(),
             effects: song.effects,
             easy: song.easy,
+            mix: song.mix,
             can_undo: recorder.can_undo(),
         }
     }
@@ -286,7 +290,12 @@ mod tests {
         let names = BTreeSet::from([SOUNDS[3].name, SOUNDS[5].name]);
         assert_eq!(
             song["layers"],
-            json!([{ "muted": false, "sounds": names, "lines": [] }])
+            json!([{
+                "muted": false,
+                "sounds": names,
+                "lines": [],
+                "output": { "group": "two", "speakers": "both" }
+            }])
         );
         assert_eq!(song["canUndo"], json!(true));
         Ok(())

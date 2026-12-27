@@ -97,7 +97,7 @@ impl<H: Helper> Speakers<H> {
     fn new(deck: Deck<H>, channels: u16) -> Self {
         Self {
             deck,
-            sound: vec![0.0; PIECE],
+            sound: vec![0.0; PIECE * usize::from(channels).max(1)],
             channels: usize::from(channels).max(1),
         }
     }
@@ -115,27 +115,35 @@ impl<H: Helper> Speakers<H> {
             wires.moments.force_push(Moment { heard, tick });
         }
         for part in output.chunks_mut(PIECE * channels) {
-            let Some(sound) = self.sound.get_mut(..part.len() / channels) else {
+            let Some(sound) = self.sound.get_mut(..part.len()) else {
                 continue;
             };
             deck.fill(
                 sound,
-                1,
+                channels,
                 || wires.orders.pop(),
                 |what| {
                     wires.heard.force_push(what);
                 },
             );
-            for (frame, x) in part.chunks_mut(channels).zip(sound.iter()) {
-                frame.fill(T::from_sample(*x));
+            for (out, x) in part.iter_mut().zip(sound.iter()) {
+                *out = T::from_sample(*x);
             }
-            for x in sound.iter().step_by(DRAW_EVERY) {
-                wires.drawing.force_push(*x);
+            for frame in sound.chunks(channels).step_by(DRAW_EVERY) {
+                wires.drawing.force_push(drawn(frame));
             }
         }
         wires
             .position
             .store(deck.position().unwrap_or(STOPPED), Ordering::Relaxed);
+    }
+}
+
+/// What the picture shows of all speakers: the middle of left and right.
+fn drawn(frame: &[f32]) -> f32 {
+    match frame {
+        [left, right, ..] => f32::midpoint(*left, *right),
+        alone => alone.first().copied().unwrap_or_default(),
     }
 }
 
@@ -200,6 +208,13 @@ mod tests {
         assert!(alone.iter().all(|x| x.abs() <= 1.0));
         let (of_six, _) = pressed(6, frames);
         assert_eq!(alone, of_six);
+    }
+
+    #[test]
+    fn the_picture_shows_what_comes_from_only_one_speaker() {
+        assert_eq!(drawn(&[0.5, 0.0]), 0.25);
+        assert_eq!(drawn(&[0.0, 0.5, 0.0, 0.0]), 0.25);
+        assert_eq!([drawn(&[0.5]), drawn(&[])], [0.5, 0.0]);
     }
 
     #[test]

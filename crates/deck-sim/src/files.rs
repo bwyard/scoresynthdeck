@@ -1,4 +1,4 @@
-use deck_core::{Layer, Song, Take, render};
+use deck_core::{Layer, Song, Take, render, render_sides};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -21,8 +21,10 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 2;
-/// A song of only one loop, which the versions before the parts can open too.
+const FORMAT: u32 = 3;
+/// A song whose groups of sounds are as they begin, which the versions before the groups can open too.
+const FIRST_MIX: u32 = 2;
+/// The same with only one loop, which the versions before the parts can open too.
 const ONE_LOOP: u32 = 1;
 
 /// The song is saved by hand and by itself, maybe at the same moment.
@@ -59,7 +61,8 @@ struct Page<'a> {
     song: &'a Song,
 }
 
-/// All of a sound file is in memory while it is made. An hour would take 700 MB.
+/// All of a sound file is in memory while it is made. An hour would take 700 MB, and twice that when left
+/// and right differ.
 const MOST_MINUTES: f64 = 30.0;
 
 /// A name that no song has yet. It is the time in seconds, or the next one that is free.
@@ -83,12 +86,23 @@ fn take_file(folder: &Path, take: &Take) -> PathBuf {
     folder.join(format!("microphone-{}.wav", take.id))
 }
 
+/// The oldest format that keeps everything in this song.
+fn format_of(song: &Song) -> u32 {
+    if !song.has_first_mix() {
+        FORMAT
+    } else if song.is_arranged() {
+        FIRST_MIX
+    } else {
+        ONE_LOOP
+    }
+}
+
 /// Puts the notes beside the old ones first, so that a power cut or a full disk never leaves half a song.
 fn write_notes(folder: &Path, name: &str, song: &Song, saved_as: Option<&str>) -> Result<()> {
     let new = folder.join(format!("{name}.new"));
     let mut file = File::create(&new)?;
     let head = Head {
-        format: if song.is_arranged() { FORMAT } else { ONE_LOOP },
+        format: format_of(song),
         saved_as: saved_as.map(str::to_owned),
     };
     file.write_all(serde_json::to_string(&Page { head, song })?.as_bytes())?;
@@ -194,14 +208,20 @@ pub fn save(folder: &Path, name: &str, song: &Song) -> Result<()> {
     write_notes(folder, name, song, None)
 }
 
-/// Makes the sound file of a saved song. The one from before stays until the new one is whole.
+/// Makes the sound file of a saved song. The one from before stays until the new one is whole. It has two
+/// channels when something comes from only one side.
 pub fn save_sound(folder: &Path, name: &str, song: Song) -> Result<()> {
     if song.minutes(TIMES) > MOST_MINUTES {
         return Err(format!("longer than {MOST_MINUTES} minutes. The song itself is kept").into());
     }
     let new = folder.join(format!("{name}.wav.new"));
-    let mut wav = hound::WavWriter::create(&new, WAV)?;
-    render(&Arc::new(song), WAV.sample_rate, TIMES)
+    let (channels, sound) = if song.has_sides() {
+        (2, render_sides(&Arc::new(song), WAV.sample_rate, TIMES))
+    } else {
+        (1, render(&Arc::new(song), WAV.sample_rate, TIMES))
+    };
+    let mut wav = hound::WavWriter::create(&new, hound::WavSpec { channels, ..WAV })?;
+    sound
         .into_iter()
         .try_for_each(|x| wav.write_sample((x * LOUDEST) as i32))?;
     wav.finalize()?;
@@ -235,8 +255,8 @@ pub fn open(folder: &Path, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Movement, Note, Pace, Part, Scale,
-        SectionName, Shape, Strum,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Levels, Mix, MixDial, Movement, Note,
+        Output, Pace, Part, Scale, SectionName, Shape, SoundGroup, Source, Speakers, Strum,
     };
 
     fn beat() -> Song {
@@ -272,6 +292,35 @@ mod tests {
             .filter_map(std::result::Result::ok)
             .max();
         assert!(loudest > Some(100_000));
+        Ok(())
+    }
+
+    const LEFT: Output = Output {
+        group: SoundGroup::One,
+        speakers: Speakers::Left,
+    };
+
+    #[test]
+    fn the_sound_file_has_two_sides_when_something_comes_from_only_one() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let source = Source::Beat;
+        let output = LEFT;
+        save_sound(
+            place.path(),
+            "song-1",
+            beat().changed(Change::Output { source, output }),
+        )?;
+        save_sound(place.path(), "song-2", beat())?;
+        let read = |name: &str| -> Result<(u16, Vec<i32>)> {
+            let mut wav = hound::WavReader::open(place.path().join(name))?;
+            let sound = wav.samples().collect::<std::result::Result<_, _>>()?;
+            Ok((wav.spec().channels, sound))
+        };
+        let (channels, wide) = read("song-1.wav")?;
+        let (one, both) = read("song-2.wav")?;
+        assert_eq!((channels, one), (2, 1));
+        assert!(wide.iter().step_by(2).eq(both.iter()));
+        assert!(wide.iter().skip(1).step_by(2).all(|x| *x == 0));
         Ok(())
     }
 
@@ -385,6 +434,61 @@ mod tests {
     }
 
     #[test]
+    fn a_song_is_saved_with_its_groups_places_and_sliders() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let output = LEFT;
+        let to = |source| Change::Output { source, output };
+        let slide = |dial, value| Change::Mix { dial, value };
+        let mut song = sung();
+        for change in [
+            to(Source::Layer { layer: 0 }),
+            Change::Arrange { how: Arrange::Copy },
+            to(Source::Beat),
+            to(Source::Keys),
+            to(Source::Theremin),
+            slide(MixDial::Fade, 0.1),
+            slide(MixDial::One, 0.2),
+            slide(MixDial::Two, 0.3),
+        ] {
+            song = song.changed(change);
+        }
+        save(place.path(), "song-1", &song)?;
+        let opened = open(place.path(), "song-1")?;
+        assert_eq!(opened, song);
+        let levels = Levels {
+            fade: 0.1,
+            one: 0.2,
+            two: 0.3,
+        };
+        let mix = Mix {
+            levels,
+            beat: LEFT,
+            keys: LEFT,
+            theremin: LEFT,
+        };
+        assert_eq!(opened.mix, mix);
+        assert!(opened.all_layers().all(|layer| layer.output == LEFT));
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        assert!(text.contains("\"format\":3"));
+        std::fs::write(
+            place.path().join("song-1.json"),
+            text.replace("\"fade\":0.1", "\"fade\":1.1"),
+        )?;
+        assert!(open(place.path(), "song-1").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_that_never_used_the_groups_is_written_as_before() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        save(place.path(), "song-1", &sung())?;
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        assert!(text.contains("\"format\":1"));
+        assert!(!text.contains("mix") && !text.contains("output"));
+        Ok(())
+    }
+
+    #[test]
     fn a_song_opens_without_a_recording_that_is_gone() -> Result<()> {
         let place = tempfile::tempdir()?;
         save(place.path(), "song-1", &sung())?;
@@ -448,12 +552,16 @@ mod tests {
                 notes: vec![note],
                 take: None,
                 lines: vec![],
+                output: Output::default(),
             }],
             effects: Effects::default(),
             easy: Easy::default(),
             ..Song::default()
         };
         assert_eq!(song, wanted);
+        // Everything is at full, from both speakers, as it was then.
+        assert!(song.has_first_mix() && !song.has_sides());
+        assert_eq!(song.mix.levels, Levels::default());
         Ok(())
     }
 
@@ -668,7 +776,7 @@ mod tests {
         let file = place.path().join("song-1.json");
         save(place.path(), "song-1", &beat())?;
         let text = std::fs::read_to_string(&file)?;
-        let newer = text.replace("\"format\":1", "\"format\":3");
+        let newer = text.replace("\"format\":1", "\"format\":4");
         assert_ne!(text, newer);
         std::fs::write(&file, &newer)?;
         let problem = open(place.path(), "song-1").err().map(|e| e.to_string());

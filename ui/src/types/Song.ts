@@ -2,6 +2,7 @@
 import type { Easy } from "./Easy";
 import type { Effects } from "./Effects";
 import type { Layer } from "./Layer";
+import type { Mix } from "./Mix";
 import type { Place } from "./Place";
 import type { Section } from "./Section";
 
@@ -13,4 +14,4 @@ sections: Array<Section>, open: number,
 /**
  * How the whole song goes. Empty while it is only one loop.
  */
-order: Array<Place>, effects: Effects, easy: Easy, canUndo: boolean, };
+order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, };

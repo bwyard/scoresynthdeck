@@ -1,6 +1,7 @@
 //! Echo and reverb over everything that is heard.
 
 use crate::limiter::Limiter;
+use crate::mix::{Frame, middle};
 use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
 use serde::{Deserialize, Serialize};
 
@@ -143,8 +144,8 @@ pub(crate) struct Rack {
     reverb_level: f32,
     /// How much of the sound goes in.
     open: f32,
-    /// Keeps what they add from piling up.
-    limiter: Limiter,
+    /// Keep what they add from piling up, one for each side.
+    limiters: [Limiter; 2],
     /// Frames since anything was heard from the effects.
     quiet: usize,
     /// Frames until nothing old is left in them. Without any they rest.
@@ -168,31 +169,32 @@ impl Rack {
             echo_level: 0.0,
             reverb_level: 0.0,
             open: 0.0,
-            limiter: Limiter::new(rate),
+            limiters: [Limiter::new(rate), Limiter::new(rate)],
             quiet: 0,
             draining: 0,
         }
     }
 
-    /// The sound with its effects. `click` is the part of it that gets none.
-    pub fn after(&mut self, sound: f32, click: f32, wanted: &Wanted) -> f32 {
+    /// The sound with its effects. `click` is the part of it that gets none. An echo comes from the side of
+    /// its sound, and the room from both.
+    pub fn after(&mut self, sound: Frame, click: f32, wanted: &Wanted) -> Frame {
         if !wanted.is_on && self.draining == 0 {
             return sound;
         }
         self.follow(wanted);
-        let entering = (sound - click) * self.open;
-        let [echo, _] = self.echo.step([entering; 2], wanted.echoes);
-        let echo = echo * self.echo_level;
-        let [left, right] = self.reverb.step([entering + echo; 2], wanted.room);
-        let added = self
-            .limiter
-            .next(echo + f32::midpoint(left, right) * self.reverb_level);
-        self.quiet = if added.abs() > SILENT {
+        let entering = sound.map(|x| (x - click) * self.open);
+        let echo = self.echo.step(entering, wanted.echoes);
+        let echo = echo.map(|x| x * self.echo_level);
+        let heard = [entering[0] + echo[0], entering[1] + echo[1]];
+        let room = middle(self.reverb.step(heard, wanted.room)) * self.reverb_level;
+        let [left, right] = &mut self.limiters;
+        let added = [left.next(echo[0] + room), right.next(echo[1] + room)];
+        self.quiet = if added.iter().any(|x| x.abs() > SILENT) {
             0
         } else {
             self.quiet.saturating_add(1)
         };
-        sound + added
+        [sound[0] + added[0], sound[1] + added[1]]
     }
 
     /// Whether they have nothing more to say.
@@ -218,6 +220,7 @@ impl Rack {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mix::SILENCE;
 
     const RATE: u32 = 48_000;
     const TEMPO: f32 = 120.0;
@@ -307,8 +310,28 @@ mod tests {
     /// What the effects add to a sound that gets no click.
     fn added(sound: &[f32], wanted: &Wanted) -> Vec<f32> {
         let mut rack = Rack::new(RATE);
-        let after = sound.iter().map(|x| rack.after(*x, 0.0, wanted) - x);
+        let after = sound.iter().map(|x| {
+            let [left, right] = rack.after([*x; 2], 0.0, wanted);
+            assert_eq!(left.to_bits(), right.to_bits());
+            left - x
+        });
         after.collect()
+    }
+
+    #[test]
+    fn an_echo_comes_from_the_side_of_its_sound_and_the_room_from_both() {
+        let loudest = |wanted: &Wanted| {
+            let mut rack = Rack::new(RATE);
+            (0..RATE).fold([0.0_f32; 2], |top, n| {
+                let x = if n < 4_800 { 0.5 } else { 0.0 };
+                let [left, right] = rack.after([x, 0.0], 0.0, wanted);
+                [top[0].max((left - x).abs()), top[1].max(right.abs())]
+            })
+        };
+        let [left, right] = loudest(&wanted(1.0, 0.0));
+        assert!(left > 0.1 && right == 0.0, "{left} {right}");
+        let [left, right] = loudest(&wanted(0.0, 1.0));
+        assert!(left > 0.01 && (left - right).abs() < 1e-6, "{left} {right}");
     }
 
     #[test]
@@ -323,8 +346,10 @@ mod tests {
             .collect();
         let echoes = added(&sound, &wanted(0.8, 0.0));
         // What is added comes out a little later than it was made.
-        let late = Rack::new(RATE);
-        let mut late = late.limiter;
+        let Rack {
+            limiters: [mut late, _],
+            ..
+        } = Rack::new(RATE);
         let delay = (0..1_000_u16)
             .position(|n| late.next(f32::from(u8::from(n == 0))) > 0.0)
             .unwrap_or_default();
@@ -359,11 +384,11 @@ mod tests {
         let mut rack = Rack::new(RATE);
         let on = wanted(1.0, 0.0);
         for _ in 0..4_800 {
-            rack.after(0.0, 0.0, &on);
+            rack.after(SILENCE, 0.0, &on);
         }
         assert_eq!(rack.quiet, 4_800);
         for _ in 0..RATE {
-            rack.after(0.5, 0.0, &on);
+            rack.after([0.5; 2], 0.0, &on);
         }
         assert!(rack.quiet < 480, "{}", rack.quiet);
     }
@@ -374,15 +399,15 @@ mod tests {
         let on = wanted(1.0, 0.5);
         let levels = |rack: &Rack| [rack.open, rack.echo_level, rack.reverb_level];
         for _ in 0..720 {
-            rack.after(0.0, 0.0, &on);
+            rack.after(SILENCE, 0.0, &on);
         }
         assert!(levels(&rack).iter().all(|x| (x - 0.5).abs() < 1e-3));
         for _ in 0..730 {
-            rack.after(0.0, 0.0, &on);
+            rack.after(SILENCE, 0.0, &on);
         }
         assert_eq!(levels(&rack), [1.0, 1.0, 0.75]);
         for _ in 0..1_450 {
-            rack.after(0.0, 0.0, &wanted(0.0, 0.0));
+            rack.after(SILENCE, 0.0, &wanted(0.0, 0.0));
         }
         assert_eq!(levels(&rack), [0.0; 3]);
     }
@@ -391,15 +416,15 @@ mod tests {
     fn it_works_on_until_its_memory_is_empty_and_then_rests() {
         const FRAMES: usize = 6_002;
         let mut rack = Rack::new(1_000);
-        rack.after(0.0, 0.0, &wanted(1.0, 1.0));
+        rack.after(SILENCE, 0.0, &wanted(1.0, 1.0));
         assert_eq!(rack.draining, FRAMES);
         let off = wanted(0.0, 0.0);
         for left in (0..FRAMES).rev() {
-            rack.after(0.0, 0.0, &off);
+            rack.after(SILENCE, 0.0, &off);
             assert_eq!(rack.draining, left);
         }
         let quiet = rack.quiet;
-        assert_eq!(rack.after(0.5, 0.0, &off), 0.5);
+        assert_eq!(rack.after([0.5; 2], 0.0, &off), [0.5; 2]);
         assert_eq!(rack.quiet, quiet, "it still works");
     }
 }
