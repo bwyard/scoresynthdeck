@@ -144,7 +144,7 @@ around U12 when its output stays up longer than its input, as TI asks (SBVS263B 
 
 - **Weakness:** tiny, cannot be soldered by hand
 
-Around it: **SMAJ6.0A-E3/61** (D50) eats a surge at the plug, **MH2029-600Y** (FB1, FB2) keep fast noise from running back into the deck, and **T520B107M006ATE035** (C1003), 100 µF, holds the voltage. **SMAJ6.5A-E3/61** (D51, D52) eat what
+Around it: **SMAJ6.0A-E3/61** (D50) eats a surge at the plug, **MH2029-600Y** (FB1, FB2) keep fast noise from running back into the deck, and **T520B107M010ATE055** (C1003), 100 µF, holds the voltage. It is made for 10 V. Its maker recommends 8.0 V at most for a long life (KEMET T2076 pages 24 and 33), and it gets 5.49 V at most. **SMAJ6.5A-E3/61** (D51, D52) eat what
 48 V from a mixer push into the ±6 V.
 
 ### Silence
@@ -245,7 +245,7 @@ Made from the code. The link is the data sheet.
 | [RC0603FR-072K74L](https://www.yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L) | 1 | R1004 |
 | [RT0603BRD0727KL](https://www.yageogroup.com/content/datasheet/asset/file/PYU-RT_1-TO-0-01_ROHS_L) | 1 | R1005 |
 | [MH2029-600Y](https://www.bourns.com/docs/product-datasheets/mh.pdf) | 2 | FB1, FB2 |
-| [T520B107M006ATE035](https://content.kemet.com/datasheets/KEM_T2076_T52X-530.pdf) | 1 | C1003 |
+| [T520B107M010ATE055](https://content.kemet.com/datasheets/KEM_T2076_T52X-530.pdf) | 1 | C1003 |
 | [CL31B106KAHNNNE](https://product.samsungsem.com/mlcc/CL31B106KAHNNN.do) | 7 | C1004, C1101, C1102, C1201, C1203, C1204, C1205 |
 | [TPS65130RGER](https://www.ti.com/lit/ds/symlink/tps65130.pdf) | 1 | U11 |
 | [SRN4018-4R7M](https://www.bourns.com/docs/product-datasheets/srn4018.pdf) | 2 | L1, L2 |

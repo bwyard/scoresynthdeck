@@ -4,7 +4,7 @@ import { type Item, onBoard, roomOf } from './item';
 import { type Box, G6K, type Part, PCM1865, PCM5242 } from './parts';
 import { PLUGS } from './plugs';
 import { CUT, rail, raw } from './power';
-import { CAPACITORS, type Farad } from './small-parts';
+import { CAPACITORS, type Farad, POLYMERS } from './small-parts';
 
 const the = (name: string) => {
   const item = ITEMS.find((other) => other.name === name);
@@ -336,6 +336,16 @@ test('every ceramic capacitor takes a third more than the most it can get', () =
   );
   expect(CERAMIC.length).toBeGreaterThan(70);
   expect(wrong.map((item) => `${item.name} ${String(heldBy(item))}`)).toEqual([]);
+});
+test('every polymer capacitor gets no more than its maker recommends for a long life', () => {
+  const found = ITEMS.filter(({ part }) => part.number.startsWith('T5'));
+  const known = found.flatMap((item) =>
+    POLYMERS.filter(({ number }) => number === item.part.number).map((part) => ({ item, part })),
+  );
+  expect(known.map(({ item }) => item.name)).toEqual(found.map(({ name }) => name));
+  expect(known.length).toBeGreaterThan(0);
+  const wrong = known.filter(({ item, part }) => heldBy(item) > part.volt * part.share);
+  expect(wrong.map(({ item }) => `${item.name} ${String(heldBy(item))}`)).toEqual([]);
 });
 test('capacitors that shape the sound keep their value under voltage', () => {
   const shaping = CERAMIC.filter(({ nets }) =>
