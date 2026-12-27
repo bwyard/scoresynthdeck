@@ -35,6 +35,7 @@ mod second_core;
 mod shown;
 #[cfg(test)]
 mod sound_thread;
+mod trim;
 mod wav;
 
 use app::{App, is_device};

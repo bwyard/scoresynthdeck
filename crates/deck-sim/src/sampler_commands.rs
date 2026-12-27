@@ -8,7 +8,7 @@ use crate::app::sampler::own_samples;
 use crate::browse::{self, Begin, Folder};
 use crate::kits;
 use crate::samples;
-use crate::shown::{Dressed, OwnSample, Tried};
+use crate::shown::{Dressed, OwnSample, Recorded, Tried};
 use deck_core::Part;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
@@ -47,6 +47,21 @@ pub async fn use_file<R: Runtime>(
 ) -> Answer<Dressed> {
     let place = app.folder()?.into();
     app.use_file((place, Path::new(&path)), &name, part, &window)
+}
+
+/// Records from the microphone for the keys or a pad.
+#[tauri::command]
+pub async fn record_sample(app: State<'_, App>, part: u8) -> Answer<()> {
+    app.record_sample(app.folder()?.into(), part)
+}
+
+/// Keeps what was recorded, and plays it from now on.
+#[tauri::command]
+pub async fn finish_sample<R: Runtime>(
+    app: State<'_, App>,
+    window: AppHandle<R>,
+) -> Answer<Option<Recorded>> {
+    app.finish_sample(app.folder()?.into(), &window)
 }
 
 #[tauri::command]

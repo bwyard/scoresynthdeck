@@ -12,6 +12,11 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 3. **Change this sample** shows its waveform. Drag **Start** and **End**, choose **Plays once**, **While held**,
    **Goes round** or **Round until hit again**, and say which key plays it as it was recorded
 
+**Recording straight onto a pad**
+1. Hit the pad, or a piano key. **Sounds**, **My samples**, **Record a sample**, **Start recording**
+2. Make the sound. The page shows what the microphone hears. **End recording**, and the pad plays it at once
+3. It begins where the sound begins. **Start** and **End** can be moved, and **Give it a name** renames it in **My samples**
+
 **Samples on the pads**
 1. Hit a pad and pick a sample for it, as for any other sound. Its volume is the last knob, its note is its pitch
 2. **Pads it stops**, on the page of the sample and in **Settings**, **Pads**: which pads this one ends, such as the open hat when the closed one is hit
@@ -32,6 +37,20 @@ A sample is a recording that plays like any other sound: over the keys, on the p
   from the files. The damaged one is kept beside it
 - Trying a file copies nothing
 - **Nothing is ever deleted.** **Take off the list** only hides a sample, and songs that use it go on. Its file stays
+
+## Recording from the microphone
+
+- It is the microphone that is chosen in **Settings**, and it does one thing at a time: a layer, a sample, or being tried
+- **All of it is kept**, as a WAV file like any other sample. Only where it begins and ends is worked out, and that is
+  what the first two knobs say. So nothing is cut away for good
+- The start is 10 ms before the first moment that is louder than the room. How loud the room is, is heard in the softest
+  tenth of the recording. The end is 50 ms after the sound has faded. The last 80 ms are the finger on the button, and
+  do not count
+- A soft recording is made louder, up to 8 times. A room without a sound in it is not kept, and a message says so
+- It ends by itself after 14.4 million moments, which is 5 minutes at 48 kHz, when the microphone is pulled out, and
+  when somebody goes to another page or closes the app. What was heard until then is kept
+- When it can't be written, such as on a full disk, it stays in memory, and **Try to keep it again** is there
+- When the song has no room for it, it is in **My samples** all the same, and a message says so
 
 ## Drum kits
 
@@ -75,6 +94,20 @@ keys. That is 8 bytes for each moment.
 A file that is longer is refused, with its length and the most there is. Two channels become one for now, as every voice
 of the deck has one. The copy keeps both, so later versions can use them.
 
+With the two largest samples there can be, 5 minutes in stereo each, measured on a PC:
+
+| | Seconds |
+|---|---|
+| Hear a file before it is used | 0.8 |
+| Use it on a pad | 1.0 |
+| Find its hits | 0.1 |
+| Draw its waveform | less than 0.1 |
+| Open a song with both | 1.8 |
+
+The deck without its window then takes less than 600 MB, with the song open twice. A Pi is slower, so this has to be
+measured again there. All of it happens beside the sound, which goes on. While a kept loop with a sample is heard before
+it is used, the song and the loop are both in memory.
+
 ## How it sounds
 
 - **Pitch**: a window of 32 samples around each moment, longer when it plays higher, so that what is too high to hear is
@@ -106,12 +139,14 @@ Fades out while a sample plays, as they are for every other sound.
 | A note that never ends | `deck-core/tests/sampler.rs`: every way to play, Stop, the end of the song |
 | A cut in the wrong place | `deck-core/tests/chop.rs`: made-up beats, silence, noise, one long tone |
 | Undo does not bring back what was there | `recorder.rs`, `app-sampler.test.ts` |
-| A full disk | `samples.rs` with the pretend disk |
+| A full disk | `samples.rs` and `app/record.rs` with the pretend disk |
+| A recording begins too early or too late, or loses its first hit | `trim.rs`: loud and soft sounds in a silent and a noisy room |
+| A recording gets lost, or the microphone stays open | `app/record.rs`, `app-record.test.ts` |
 
 ## Left room for
 
 - Loops that follow the speed without changing pitch: a part says how a sample is played, so this is one more way
 - SF2 and SFZ, and recorded instruments: a part names one sample now, and would name a list with keys for each
 - Grains, scratching: other ways to read the same sound
-- Recording the deck's own sound onto a pad: it ends in the same place as opening a file
+- Recording the deck's own sound onto a pad: it ends in the same place as recording from the microphone
 - Samples from a USB stick already work, as the page shows what is plugged in

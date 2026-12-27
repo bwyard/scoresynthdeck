@@ -65,6 +65,15 @@ fn with_sample(part: u8, before: Part, id: u64, kept: Option<Part>) -> Part {
     }
 }
 
+/// This part with only what is between two places of its sample.
+fn only_between(part: Part, (start, end): (f32, f32)) -> Part {
+    let [_, _, back, fade] = part.knobs;
+    Part {
+        knobs: [start, end, back, fade],
+        ..part
+    }
+}
+
 /// Why this song can't have any more, if all it plays would take too much memory.
 pub fn check_room(song: &Song) -> Answer<()> {
     let frames: usize = song.samples.iter().map(|sample| sample.wave.frames()).sum();
@@ -111,10 +120,7 @@ impl App {
                 }
             }
         }
-        let dressed = self.look(|recorder| Dressed {
-            parts: *recorder.parts(),
-            song: recorder.into(),
-        });
+        let dressed = self.dressed();
         window.tell("parts", dressed.parts);
         dressed
     }
@@ -177,7 +183,7 @@ impl App {
         Ok(tried)
     }
 
-    fn pick(
+    pub(super) fn pick(
         &self,
         part: u8,
         (kept, sample): (Kept, Sample),
@@ -186,6 +192,10 @@ impl App {
         let before = self.look(|recorder| recorder.parts().get(usize::from(part)).copied());
         let before = before.ok_or("there is no such pad")?;
         let new = with_sample(part, before, kept.id, kept.part);
+        let new = match (kept.part, kept.between) {
+            (None, Some(between)) => only_between(new, between),
+            _ => new,
+        };
         self.dress_with(&[(part, new)], &[sample], window)
     }
 
@@ -227,10 +237,7 @@ impl App {
         self.change(Order::Song, |recorder| {
             recorder.with_name_of(id, &kept.name)
         });
-        Ok(self.look(|recorder| Dressed {
-            parts: *recorder.parts(),
-            song: recorder.into(),
-        }))
+        Ok(self.dressed())
     }
 
     /// Remembers how this part plays its sample, for the next time that somebody picks it.

@@ -109,6 +109,36 @@ pub struct OwnSample {
     pub name: String,
 }
 
+/// Why a recording ended by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum OverBecause {
+    Full,
+    Lost,
+}
+
+/// How a recording for a pad goes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct SoFar {
+    pub seconds: f32,
+    /// The loudest since the last time, from 0 to 1.
+    pub loudness: f32,
+    pub over: Option<OverBecause>,
+}
+
+/// A recording that is in the list now.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Recorded {
+    pub part: u8,
+    pub name: String,
+    pub dressed: Dressed,
+    /// Why nothing plays it yet. It is in the list all the same.
+    pub problem: Option<String>,
+}
+
 /// A file that is only tried.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]

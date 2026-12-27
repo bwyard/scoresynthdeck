@@ -24,6 +24,7 @@
   import Sounds from '../../sigils/Sounds.svelte';
   import ChopPage from '../../sigils/ChopPage.svelte';
   import KitsPage from '../../sigils/KitsPage.svelte';
+  import RecordPage from '../../sigils/RecordPage.svelte';
   import SampleFiles from '../../sigils/SampleFiles.svelte';
   import SamplePage from '../../sigils/SamplePage.svelte';
   import StopsPage from '../../sigils/StopsPage.svelte';
@@ -70,6 +71,7 @@
     news: NewsSettings,
     midi: MidiSettings,
     files: SampleFiles,
+    record: RecordPage,
     sample: SamplePage,
     stops: StopsPage,
     kits: KitsPage,
@@ -81,7 +83,7 @@
 
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
-  const SAMPLE_PAGES: readonly Side[] = ['files', 'sample', 'stops', 'kits', 'chop'];
+  const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
     if (session.side === 'apart') return 'songs';

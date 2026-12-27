@@ -163,4 +163,27 @@ describe('a sample', () => {
     await openSong();
     await hearNote('Note 60', 60);
   });
+
+  it('is recorded straight onto a pad, by a microphone that only hears this app', async () => {
+    await app.press('Pad 4');
+    await openOwn();
+    await hasRoom();
+    await app.pressOnScreen('Record a sample');
+    await hasRoom();
+    await app.pressOnScreen('Start recording for pad 4');
+    await expect.poll(() => app.text('.device')).toContain('It listens');
+    // Half of a second of silence, which is not part of the sound.
+    await hearNothing(app);
+    await app.press('Note 60', 'window', 1500);
+    await expect.poll(() => app.text('.device')).toContain('It hears you');
+    await hasRoom();
+    await app.pressOnScreen('End recording');
+    await expect.poll(() => app.text(STATUS)).toContain('is on pad 4 now');
+    await app.press('Pad 4');
+    await hasRoom();
+    await hearNote('Pad 4', 60);
+    expect(readdirSync(join(app.songs, 'samples'))).toContainEqual(
+      expect.stringMatching(/^Recording 1 .*.wav$/),
+    );
+  });
 });

@@ -464,6 +464,8 @@
     ["folder", { "path": "no such folder" }],
     ["try_file", { "path": "no such file.wav" }],
     ["use_file", { "path": "no such file.wav", "name": "Kick", "part": 1 }],
+    ["record_sample", { "part": 1 }],
+    ["finish_sample", {}],
     ["own", {}],
     ["use_sample", { "id": 1, "part": 1 }],
     ["name_sample", { "id": 1, "name": "Kick" }],

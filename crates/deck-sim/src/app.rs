@@ -1,3 +1,4 @@
+mod record;
 pub mod sampler;
 
 use crate::apart::{self, SavedApart};
@@ -42,6 +43,9 @@ const UNWANTED: u8 = 2;
 
 /// What is said when the sound stops by itself.
 const LOST: &str = "the sound stopped. Choose a speaker in Settings";
+
+/// Why the microphone can't do something else.
+const FOR_A_PAD: &str = "it records a sample now. End that first";
 
 pub fn is_device() -> bool {
     std::env::var_os("SYNTH_DECK_DEVICE").is_some()
@@ -127,6 +131,8 @@ pub struct App {
     listening: Arc<Mutex<Option<Listening>>>,
     /// A microphone that is only tried, to see how loud it is.
     trying: Arc<Mutex<Option<Microphone>>>,
+    /// A sound that is recorded for the keys or a pad.
+    sampling: Arc<Mutex<Option<record::Sampling>>>,
     chosen: Arc<Mutex<Chosen>>,
     /// Whether the volume or the jobs still have to be written down.
     gear_changed: Arc<AtomicBool>,
@@ -171,6 +177,7 @@ impl App {
             kept: Arc::default(),
             listening: Arc::default(),
             trying: Arc::default(),
+            sampling: Arc::default(),
             chosen: Arc::new(Mutex::new(chosen)),
             gear_changed: Arc::default(),
             jobs,
@@ -435,6 +442,9 @@ impl App {
     }
 
     fn microphone(&self) -> Result<Microphone, String> {
+        if cfg!(test) {
+            return Err("a test never listens to a real microphone".into());
+        }
         mic::open(locked(&self.chosen).microphone.clone())
     }
 
@@ -442,6 +452,9 @@ impl App {
     pub fn try_microphone(&self, on: bool) -> Result<(), String> {
         if on && locked(&self.listening).is_some() {
             return Err("it is recording now".into());
+        }
+        if on && self.is_sampling() {
+            return Err(FOR_A_PAD.into());
         }
         *locked(&self.trying) = None;
         if on {
@@ -485,6 +498,9 @@ impl App {
     /// Writes the song, the volume and the jobs down before the app closes.
     pub fn keep(&self) {
         if let Ok(folder) = self.folder() {
+            if let Err(problem) = self.keep_recording(folder.into()) {
+                eprintln!("{problem}");
+            }
             self.keep_in(folder);
             self.keep_gear_in(folder);
         }
@@ -725,6 +741,9 @@ impl App {
         if self.problem().is_some() {
             return Err("the deck has no sound to sing along with".into());
         }
+        if self.is_sampling() {
+            return Err(FOR_A_PAD.into());
+        }
         self.end_trying();
         *locked(&self.trying) = None;
         let microphone = self.microphone()?;
@@ -890,6 +909,7 @@ impl App {
                 }
                 if turn == 0 {
                     self.tell_loudness(&window);
+                    self.tell_sampling(&window);
                     let drawing: Vec<f32> =
                         std::iter::from_fn(|| self.wires.drawing.pop()).collect();
                     window.tell("drawing", drawing);
@@ -926,6 +946,7 @@ impl App {
             kept: Arc::default(),
             listening: Arc::default(),
             trying: Arc::default(),
+            sampling: Arc::default(),
             chosen: Arc::default(),
             gear_changed: Arc::default(),
             jobs: Arc::default(),
@@ -967,6 +988,7 @@ impl App {
             kept,
             listening,
             trying,
+            sampling,
             chosen,
             gear_changed: _,
             jobs,
@@ -984,7 +1006,7 @@ impl App {
             (locked(keeper), locked(keyboards), locked(kept)),
             (locked(listening), locked(trying), locked(chosen)),
             (locked(jobs), locked(problem), locked(trouble)),
-            (locked(told_trouble), locked(speaker)),
+            (locked(told_trouble), locked(speaker), locked(sampling)),
         );
         then()
     }

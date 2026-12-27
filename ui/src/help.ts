@@ -130,6 +130,17 @@ const SAMPLE_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Record a sound onto a pad',
+    steps: [
+      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Record a sample.',
+      'Press Start recording, and clap, sing or knock on something. The page shows what the microphone hears.',
+      'Press End recording. The pad plays it at once. The silence before it and after it is left out, and you can move Start and End with the first two sliders or knobs.',
+      'Give it a name says what it is called in My samples. Record again keeps this one there, and gives the pad the new one.',
+      'When you go to another page, the recording ends and is kept.',
+      'It is the same microphone as in [Settings], Speaker and microphone.',
+    ],
+  },
+  {
     title: 'Make a drum kit',
     steps: [
       'Give every pad you want a sound: press [Sounds], and hit the next pad each time.',

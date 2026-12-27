@@ -32,6 +32,9 @@ pub struct Kept {
     pub hidden: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Part>,
+    /// Where the sound is in the file, from 0 to 1, until somebody says how it is played.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub between: Option<(f32, f32)>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -95,6 +98,7 @@ fn written(place: Place) -> Option<List> {
     let is_sound = |kept: &Kept| (kept.part).is_none_or(|part| sample_of(&part) == Some(kept.id));
     let samples = list.samples.into_iter().map(|kept| Kept {
         part: kept.part.filter(|_| is_sound(&kept)),
+        between: (kept.between).filter(|(from, to)| (0.0..*to).contains(from) && *to <= 1.0),
         ..kept
     });
     Some(List {
@@ -114,6 +118,7 @@ fn all(place: Place) -> Vec<Kept> {
                 name: name.into(),
                 hidden: false,
                 part: None,
+                between: None,
             });
         }
     }
@@ -146,6 +151,16 @@ pub fn free(place: Place, begin: &str) -> Result<String> {
             Err(error) => Some(Err(error.into())),
         })
         .unwrap_or_else(|| Err("no name is free".into()))
+}
+
+/// The first name like this, with a number, that no sample has. One that was taken off the list still has its name.
+pub fn next_name(place: Place, begin: &str) -> String {
+    let known = place.with_folder(FOLDER, all);
+    let is_free = |name: &String| !known.iter().any(|kept| kept.name == *name);
+    (1..u32::MAX)
+        .map(|at| format!("{begin} {at}"))
+        .find(is_free)
+        .unwrap_or_else(|| begin.to_owned())
 }
 
 /// Keeps a copy of a file, and puts it in the list. The name it has there already stays.
@@ -540,6 +555,7 @@ pub mod tests {
                 name: "Kick".into(),
                 hidden: false,
                 part: None,
+                between: None,
             };
             let song = bring(place, song_with(&kept));
             assert!(song.samples[0].is_missing());

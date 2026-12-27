@@ -14,7 +14,7 @@ How likely and how bad go from 1 to 3. The highest product comes first. "Not cov
 | Wrong pitch or time | 2 | 2 | Whole songs sound as before: `known.rs`; `sounds.rs`, `playing.rs`, `sections.rs`, the real app on Linux | Songs with noise in them, which is different every time |
 | The app freezes or stops | 1 | 3 | Rubbish in songs, settings, recordings and MIDI: `rubbish.rs`; files that are too large: `files.rs`; a stuck window, a broken helper: `app/faults.rs`; lints that forbid a panic | A slow card: opening a song and beginning a new one wait for it in the window |
 | The window shows something else than the deck does | 2 | 2 | The same cases for the real and the pretend deck: `contract.rs`, `contract.test.ts`; the types come from the Rust code; the real app on Linux | Sound cards and microphones, which only the real app has |
-| The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-settings.test.ts`, `app.rs` | A real microphone: the test of the real app never opens one |
+| The microphone listens without being asked | 1 | 3 | Only a button opens it: `app-recording.test.ts`, `app-record.test.ts`, `app-settings.test.ts`, `app.rs`. It closes when somebody leaves the page | A real microphone. The Rust tests can't open one, and the only one that the test of the real app has hears the app itself |
 | An update fails | 1 | 3 | Songs from every older version open: `files.rs` | There is no installer yet, so neither is a test for one |
 
 ### On the deck itself
@@ -66,6 +66,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | WAV files of every kind, broken ones and rubbish | inside `crates/deck-sim/src/wav.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-sim/src/samples.rs`, `kits.rs` and `app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
+| Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
 | Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song, which stay there when they are thrown away. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |
 | A full disk, a power cut, a lost speaker, a broken helper, a stuck window | `crates/deck-sim/src/app/faults.rs`, `ui/src/app-trouble.test.ts` |
@@ -87,12 +88,13 @@ screen. It listens to what is played:
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
+- whether a sound that is recorded onto a pad is played by that pad, at the same pitch
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
 has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
 every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
 of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It saves
-and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and never a microphone. It
+and opens a song, and checks that all text fits, with each of the three screens too. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.

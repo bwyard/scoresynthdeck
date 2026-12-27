@@ -1,13 +1,16 @@
 //! Reads WAV files that somebody else made. Anything can be in them.
 
 use deck_core::{MOST_FRAMES, Wave};
-use hound::{SampleFormat, WavReader, WavSpec};
+use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
+use std::io::Cursor;
 
 /// The most bytes a file can have: two channels of 32 bits, and room for pictures and words beside the sound.
 pub const MOST_BYTES: u64 = MOST_FRAMES as u64 * 8 + 16_000_000;
 const RATES: std::ops::RangeInclusive<u32> = 4_000..=384_000;
 /// A sound that is quieter in the middle than this, next to its left side, would be lost when both become one.
 const LOST: f32 = 0.05;
+/// The largest number in a file with 24 bits.
+const LOUDEST: f32 = 8_388_607.0;
 
 pub fn too_long(seconds: f64, rate: u32) -> String {
     let words = |seconds: f64| {
@@ -104,11 +107,32 @@ pub fn read(file: &[u8]) -> Result<Wave, String> {
     Ok(Wave::new(spec.sample_rate, sound))
 }
 
+/// A file with this sound in it, from -1 to 1.
+pub fn made(sound: &[f32], sample_rate: u32) -> Result<Vec<u8>, String> {
+    let spec = WavSpec {
+        channels: 1,
+        sample_rate,
+        bits_per_sample: 24,
+        sample_format: SampleFormat::Int,
+    };
+    let mut file = Cursor::new(Vec::new());
+    let write = |wav: &mut WavWriter<_>| {
+        let whole = |x: &f32| (x.clamp(-1.0, 1.0) * LOUDEST).round() as i32;
+        sound.iter().try_for_each(|x| wav.write_sample(whole(x)))
+    };
+    WavWriter::new(&mut file, spec)
+        .and_then(|mut wav| {
+            write(&mut wav)?;
+            wav.finalize()
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(file.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
-    use std::io::Cursor;
 
     fn tone(frames: u32) -> Vec<f32> {
         (0..frames)
@@ -148,6 +172,16 @@ mod tests {
         WavSpec {
             sample_format: SampleFormat::Float,
             ..spec(channels, 48_000, 32)
+        }
+    }
+
+    #[test]
+    fn what_is_made_here_is_read_as_it_was() {
+        let sound = tone(1_000);
+        let wave = read(&made(&sound, 44_100).unwrap()).unwrap();
+        assert_eq!((wave.rate(), wave.frames()), (44_100, 1_000));
+        for (x, wanted) in wave.sound().iter().zip(&sound) {
+            assert!((x - wanted).abs() < 1e-6, "{x} {wanted}");
         }
     }
 

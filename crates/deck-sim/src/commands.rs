@@ -64,6 +64,8 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         sampler_commands::folder,
         sampler_commands::try_file,
         sampler_commands::use_file,
+        sampler_commands::record_sample,
+        sampler_commands::finish_sample,
         sampler_commands::own,
         sampler_commands::use_sample,
         sampler_commands::name_sample,
