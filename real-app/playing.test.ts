@@ -86,6 +86,40 @@ describe('easier playing', () => {
   });
 });
 
+describe('the volume of everything', () => {
+  const loudnessOfNote = async () => {
+    await hearNothing(app);
+    app.ear.forget();
+    await app.press('Note 60', 'window', 300);
+    await hearNothing(app);
+    return app.ear.most();
+  };
+
+  /** The volume glides, so a note right after it would still be heard. */
+  const setVolume = async (value: string) => {
+    await app.set('Volume', value);
+    await pause(200);
+  };
+
+  it('makes it softer, and silent at the end', async () => {
+    const full = await loudnessOfNote();
+    await setVolume('30');
+    const soft = await loudnessOfNote();
+    expect(soft).toBeGreaterThan(0.002);
+    expect(soft).toBeLessThan(full / 2);
+    await setVolume('0');
+    expect(await loudnessOfNote()).toBeLessThan(0.0005);
+  });
+
+  it('stays where it is when another song begins', async () => {
+    await app.press('New');
+    await expect.poll(() => app.text(STATUS)).toContain('A new song');
+    expect(await loudnessOfNote()).toBeLessThan(0.0005);
+    await setVolume('100');
+    await hear(app, () => app.press('Note 60', 'window', 300));
+  });
+});
+
 describe('echo and reverb', () => {
   it('leave nothing of a short note when they are off', async () => {
     expect(await leftOfNote()).toBeLessThan(0.001);

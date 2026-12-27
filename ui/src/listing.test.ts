@@ -14,6 +14,7 @@ import {
   turnedBy,
   turnedTo,
 } from './listing';
+import { NEW_LAYER } from './test/fake-deck';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
@@ -26,10 +27,9 @@ const note = (at: number, more: Partial<Note> = {}): Note => ({
   ...more,
 });
 const layer = (notes: Note[], more: Partial<Layer> = {}): Layer => ({
-  muted: false,
+  ...NEW_LAYER,
   sounds: notes.length > 0 ? ['Organ'] : [],
   notes,
-  lines: [],
   ...more,
 });
 const LINE = [

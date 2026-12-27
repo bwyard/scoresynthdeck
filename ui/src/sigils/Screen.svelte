@@ -38,10 +38,13 @@
     <p>Keys: {session.easy.text}</p>
   {/if}
   <Wave wave={session.wave} />
-  <Layers
-    layers={tape.song.layers}
-    onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
-  />
+  <div class="layers">
+    <Layers
+      layers={tape.song.layers}
+      onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
+    />
+    <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
+  </div>
 </div>
 
 <style>
@@ -81,6 +84,12 @@
   }
   .beside > :global(button) {
     margin-left: auto;
+  }
+  .layers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6em;
   }
   .names {
     display: flex;

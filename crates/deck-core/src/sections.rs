@@ -3,6 +3,7 @@
 
 use crate::easy::NOTES;
 use crate::line::{Line, Point};
+use crate::mix::{Frame, Output};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
 use crate::synth::PARTS;
@@ -110,14 +111,13 @@ impl<'a> Round<'a> {
         Self { only, ..self }
     }
 
-    fn heard(self) -> impl DoubleEndedIterator<Item = &'a Layer> {
+    fn heard(self) -> impl DoubleEndedIterator<Item = (usize, &'a Layer)> {
         let all = self.layers.iter().enumerate();
         all.filter(move |(at, layer)| match self.only {
             None => !layer.muted,
             Some(Track::Layer { layer }) => layer == *at,
             Some(Track::Beat { .. }) => false,
         })
-        .map(|(_, layer)| layer)
     }
 
     fn has_beat_of(self, part: u8) -> bool {
@@ -128,12 +128,20 @@ impl<'a> Round<'a> {
         self.layers.iter().all(Layer::is_empty) && self.steps.iter().flatten().all(Option::is_none)
     }
 
-    /// Where the hand is on the theremin. The last layer with a line at this moment counts.
-    pub fn hand_at(self, tick: f64) -> Option<Point> {
-        self.heard()
-            .rev()
-            .flat_map(|layer| layer.lines.iter().rev())
-            .find_map(|line| line.at(tick))
+    /// Where the hand is on the theremin, and where that sound goes. The last layer with a line at this
+    /// moment counts.
+    pub fn hand_at(self, tick: f64) -> Option<(Point, Output)> {
+        self.heard().rev().find_map(|(_, layer)| {
+            let hand = layer.lines.iter().rev().find_map(|line| line.at(tick))?;
+            Some((hand, layer.output))
+        })
+    }
+
+    /// Where the layer goes in this version of the song, if it has as many notes as in an older one.
+    pub fn output_since(self, old: Self, layer: usize) -> Option<Output> {
+        let [old, new] = [old, self].map(|round| round.layers.get(layer));
+        let (old, new) = old.zip(new)?;
+        (old.notes.len() == new.notes.len()).then_some(new.output)
     }
 
     /// The notes that begin at this tick of the loop.
@@ -147,30 +155,42 @@ impl<'a> Round<'a> {
                 velocity: STEP_VELOCITY,
                 own: None,
                 length: STEP_LENGTH,
+                layer: None,
             })
         });
         let played = self
             .heard()
-            .flat_map(|layer| &layer.notes)
-            .filter(move |note| note.at == tick)
-            .map(|note| Due {
+            .flat_map(|(at, layer)| layer.notes.iter().map(move |note| (at, layer.output, note)))
+            .filter(move |(_, _, note)| note.at == tick)
+            .map(|(at, output, note)| Due {
                 part: note.part,
                 note: note.note,
                 velocity: note.velocity,
                 own: Some(note.voice),
                 length: note.length,
+                layer: Some((at, output)),
             });
         steps.chain(played)
     }
 
-    /// Adds what the microphone recorded, from this moment on.
-    pub fn add_takes(self, now: f64, ticks_per_frame: f64, mix: &mut [f32]) {
+    /// Adds what the microphone recorded, from this moment on. `gain` says how loud on both sides.
+    pub fn add_takes(
+        self,
+        (now, ticks_per_frame): (f64, f64),
+        gain: impl Fn(Output, usize) -> Frame,
+        mix: &mut [Frame],
+    ) {
         let length = self.length() as f64;
-        for take in self.heard().filter_map(|layer| layer.take.as_ref()) {
-            for (frame, x) in mix.iter_mut().enumerate() {
+        for (_, layer) in self.heard() {
+            let Some(take) = &layer.take else {
+                continue;
+            };
+            for (frame, out) in mix.iter_mut().enumerate() {
                 let tick = now + frame as f64 * ticks_per_frame;
                 if tick >= 0.0 {
-                    *x += take.at(tick % length);
+                    let x = take.at(tick % length);
+                    let [left, right] = gain(layer.output, frame);
+                    *out = [out[0] + x * left, out[1] + x * right];
                 }
             }
         }

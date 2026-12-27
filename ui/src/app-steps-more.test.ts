@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Arrow } from './steer';
+import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
@@ -10,9 +11,9 @@ const NOTES: Note[] = [
   { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
   { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
 ];
-const TUNE: Layer = { muted: false, sounds: ['Organ'], notes: NOTES, lines: [] };
-const EMPTY: Layer = { muted: false, sounds: [], notes: [], lines: [] };
-const VOICE: Layer = { muted: false, sounds: ['Microphone'], notes: [], lines: [] };
+const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
+const EMPTY: Layer = NEW_LAYER;
+const VOICE: Layer = { ...NEW_LAYER, sounds: ['Microphone'] };
 const FIRST = { kind: 'layer', layer: 0 } as const;
 
 const line = (name: RegExp | string) => screen.getByRole('button', { name });
@@ -357,7 +358,7 @@ describe('picking lines', () => {
   it('turns all of them together, by touch and with the knobs', async () => {
     const { deck, user, pickTo, turn, names, notes, session } = await openMore();
     await pickTo(/^Bar 1, step 1\b/, /^Bar 1, step 3\b/);
-    expect(names()).toEqual(['Line', 'Lowest', 'Loudest', 'Every', 'Volume']);
+    expect(names()).toEqual(['Line', 'Lowest', 'Loudest', 'Every', 'This sound']);
     await user.click(line('All higher'));
     turn(1, 11);
     turn(2, -1);
@@ -417,9 +418,9 @@ describe('picking lines', () => {
     session.listing.show({ kind: 'beat', part: 3 });
     await user.click(await screen.findByRole('button', { name: 'Pick lines' }));
     await user.click(line('Bar 1, step 9, empty'));
-    expect(names()).toEqual(['Line', 'Every', 'Volume']);
+    expect(names()).toEqual(['Line', 'Every', 'This sound']);
     await user.click(line('Fill with B1'));
-    expect(names()).toEqual(['Line', 'Lowest', 'Every', 'Volume']);
+    expect(names()).toEqual(['Line', 'Lowest', 'Every', 'This sound']);
     expect(line('All louder')).toBeDisabled();
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'notes',
@@ -527,7 +528,7 @@ describe('finer and coarser steps', () => {
 
   it('goes with the knob too, as far as there are steps', async () => {
     const { turn, session, names } = await openMore();
-    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'Volume']);
+    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
     turn(2, 99);
     expect(session.listing.gridText).toBe('16 in a beat');
     expect(session.listing.rows).toHaveLength(128);
@@ -543,6 +544,6 @@ describe('finer and coarser steps', () => {
     await user.click(await screen.findByRole('button', { name: 'More steps' }));
     expect(session.listing.gridText).toBe('4 in a beat');
     expect(status()).toHaveTextContent('The beat stays like this');
-    expect(names()).toEqual(['Line', 'Go on by', 'Volume']);
+    expect(names()).toEqual(['Line', 'Go on by', 'This sound']);
   });
 });

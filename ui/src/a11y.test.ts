@@ -16,6 +16,8 @@ const FURTHER = [
   { page: 'Shape', way: ['Shape'], there: 'Start' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
+  { page: 'Groups', way: ['Groups'], there: 'Group 1' },
+  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'Easier playing', way: ['Settings', 'Easier playing'], there: 'Scale' },
   {
@@ -28,6 +30,7 @@ const FURTHER = [
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
+  { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;

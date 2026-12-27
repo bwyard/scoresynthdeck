@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
 import type { Deck, Listeners, News } from '../deck';
+import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
@@ -10,6 +11,8 @@ import type { Change } from '../types/Change';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
+import type { Handle } from '../types/Handle';
+import type { Midi } from '../types/Midi';
 import type { Layer } from '../types/Layer';
 import type { Note } from '../types/Note';
 import type { NoteChange } from '../types/NoteChange';
@@ -216,11 +219,44 @@ const arranged = (song: Song, how: Arrange): Song => {
   }
 };
 
-const NEW_LAYER: Layer = { muted: false, sounds: [], notes: [], lines: [] };
+export const NEW_LAYER: Layer = {
+  muted: false,
+  sounds: [],
+  notes: [],
+  lines: [],
+  output: NO_MIX.keys,
+};
+
+const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }>): Song =>
+  source.kind === 'layer'
+    ? {
+        ...song,
+        layers: song.layers.map((layer, at) =>
+          at === source.layer ? { ...layer, output } : layer,
+        ),
+      }
+    : { ...song, mix: { ...song.mix, [source.kind]: output } };
+
+type LayerChange = Extract<Change, { kind: 'newLayer' | 'mute' | 'clearLines' }>;
+const isLayerChange = (change: Change): change is LayerChange =>
+  ['newLayer', 'mute', 'clearLines'].includes(change.kind);
+const layersAfter = (layers: Layer[], change: LayerChange): Layer[] => {
+  switch (change.kind) {
+    case 'newLayer':
+      return [...layers, NEW_LAYER];
+    case 'mute':
+      return layers.map((layer, at) =>
+        at === change.layer ? { ...layer, muted: change.muted } : layer,
+      );
+    case 'clearLines':
+      return layers.filter(({ lines }) => lines.length === 0);
+  }
+};
 
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song => {
   const next = { ...song, canUndo: true };
+  if (isLayerChange(change)) return { ...next, layers: layersAfter(song.layers, change) };
   switch (change.kind) {
     case 'step':
       return {
@@ -231,29 +267,33 @@ const changed = (song: Song, change: Exclude<Change, { kind: 'notes' }>): Song =
       };
     case 'note':
       return withNote(next, change.how);
-    case 'newLayer':
-      return { ...next, layers: [...song.layers, NEW_LAYER] };
-    case 'mute':
-      return {
-        ...next,
-        layers: song.layers.map((layer, at) =>
-          at === change.layer ? { ...layer, muted: change.muted } : layer,
-        ),
-      };
-    case 'clearLines':
-      return { ...next, layers: song.layers.filter(({ lines }) => lines.length === 0) };
     case 'arrange':
       return arranged(next, change.how);
     case 'erase':
       return next;
     case 'clear':
       return { ...next, steps: emptySteps(), layers: [] };
+    case 'output':
+      return sent(next, change);
+    case 'mix': {
+      const levels = { ...song.mix.levels, [change.dial]: change.value };
+      return { ...song, mix: { ...song.mix, levels } };
+    }
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: change.value } };
     default:
       return { ...next, ...change };
   }
 };
+
+const JOBS: Midi['jobs'] = [
+  { id: 'volume', name: 'Volume', isPress: false },
+  { id: 'fade', name: 'Fade', isPress: false },
+  { id: 'hold', name: 'Hold notes', isPress: true },
+  { id: 'play', name: 'Play', isPress: true },
+];
+const isSameHandle = (a: Handle, b: Handle | null) =>
+  !b || (a.device === b.device && a.kind === b.kind && a.number === b.number);
 
 /** A deck without sound that remembers what it was asked. */
 export const createFakeDeck = (start: Partial<Everything> = {}) => {
@@ -275,6 +315,11 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
   };
+  let midi: Midi = { jobs: JOBS, assigned: [], learning: null };
+  const changeMidi = (next: Partial<Midi>) => {
+    midi = { ...midi, ...next };
+    tell('midi', midi);
+  };
   const change = (next: Song) => {
     song = next;
     return Promise.resolve(song);
@@ -285,6 +330,7 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     parts: [...PARTS],
     song,
     problem: null,
+    volume: 1,
     device: false,
     ...start,
   });
@@ -298,12 +344,34 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
     },
     /** What the recorder does when something was played into the loop. */
     addLayer: () => {
-      song = {
-        ...song,
-        layers: [...song.layers, { muted: false, sounds: ['Organ'], notes: [], lines: [] }],
-      };
+      const layer = { ...NEW_LAYER, sounds: ['Organ'] };
+      song = { ...song, layers: [...song.layers, layer] };
       tell('song', song);
     },
+    /** What the deck does when something on a MIDI device is touched while it waits for that. */
+    touch: (handle: Handle) => {
+      if (!midi.learning) return;
+      const assigned = { handle, job: midi.learning, isReversed: false, isPlugged: true };
+      changeMidi({ assigned: [...midi.assigned, assigned], learning: null });
+    },
+    unplug: () => {
+      changeMidi({ assigned: midi.assigned.map((it) => ({ ...it, isPlugged: false })) });
+    },
+    midi: vi.fn(() => Promise.resolve(midi)),
+    learn: vi.fn((learning: string | null) => {
+      changeMidi({ learning });
+    }),
+    forget: vi.fn((handle: Handle | null) => {
+      changeMidi({ assigned: midi.assigned.filter((it) => !isSameHandle(it.handle, handle)) });
+    }),
+    turnRound: vi.fn((handle: Handle) => {
+      changeMidi({
+        assigned: midi.assigned.map((it) =>
+          isSameHandle(it.handle, handle) ? { ...it, isReversed: !it.isReversed } : it,
+        ),
+      });
+    }),
+    knobsTurn: vi.fn<Deck['knobsTurn']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {
@@ -338,13 +406,14 @@ export const createFakeDeck = (start: Partial<Everything> = {}) => {
         ),
       ),
     ),
+    volume: vi.fn<Deck['volume']>(),
     draw: vi.fn<Deck['draw']>((stroke) =>
       change({
         ...song,
         canUndo: true,
         layers: [
           ...song.layers,
-          { muted: false, sounds: ['Theremin'], notes: [], lines: [[...stroke]] },
+          { ...NEW_LAYER, sounds: ['Theremin'], lines: [[...stroke]], output: song.mix.theremin },
         ],
       }),
     ),

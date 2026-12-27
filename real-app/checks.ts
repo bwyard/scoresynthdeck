@@ -156,6 +156,13 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
+  const inMix = await lookBehind('Groups', async () =>
+    (await app.text('.device .knobs')).startsWith('Fade'),
+  );
+  const inSpeakers = await lookBehind('Speakers', async () =>
+    (await app.text('.device')).includes('Where it comes from'),
+  );
+  await app.pressOnScreen('Main');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
@@ -177,6 +184,7 @@ export const textThatDoesNotFit = async (app: App) => {
   const inPads = await lookInSettings('Pads', 'Its note');
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
+  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
@@ -202,6 +210,8 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inFind,
     ...inShape,
     ...inMove,
+    ...inMix,
+    ...inSpeakers,
     ...inTheremin,
     ...inDraw,
     ...inEasier,
@@ -210,6 +220,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inPads,
     ...inButtons,
     ...inNews,
+    ...inMidi,
     ...inEffects,
     ...inParts,
     ...inNotes,

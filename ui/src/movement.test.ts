@@ -19,7 +19,7 @@ describe('a sound that moves by itself', () => {
     const { shape, user, names } = await open(true);
     expect(shape).toHaveTextContent('Move');
     expect(shape).toHaveAttribute('aria-pressed', 'true');
-    expect(names()).toEqual(['Moves', 'How much', 'How fast', 'How', 'Volume']);
+    expect(names()).toEqual(['Moves', 'How much', 'How fast', 'How', 'This sound']);
     await user.click(shape);
     expect(shape).toHaveTextContent('Shape');
     expect(shape).toHaveAttribute('aria-pressed', 'false');
@@ -85,7 +85,7 @@ describe('a sound that moves by itself', () => {
     const row = [...document.querySelectorAll('.knobs span')].map((each) =>
       each.textContent.trim(),
     );
-    expect(row).toEqual(['Pitch', 'How much 0', 'How fast Fast', 'Smooth', 'Volume 50']);
+    expect(row).toEqual(['Pitch', 'How much 0', 'How fast Fast', 'Smooth', 'This sound 50']);
   });
 
   it('begins as a smooth and fast wobble that is off', () => {

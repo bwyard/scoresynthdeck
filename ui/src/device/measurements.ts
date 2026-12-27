@@ -40,17 +40,16 @@ const place = ({ columns, pitch, from: [x, y] }: Grid, at: number) => {
 const many = (count: number, make: (at: number) => Item): readonly Item[] =>
   Array.from({ length: count }, (_, at) => make(at));
 
-export const PIXELS = { width: 1280, height: 720 } as const;
 /**
- * The size everything on the screen is drawn at, before it is made larger. A smaller one makes all words and
- * buttons larger. This is the only place that says so.
+ * How wide everything on the screen is drawn, before it is made larger. A smaller number makes all words and
+ * buttons larger. This is the only place that says so. How high it is, is up to the shape of the screen.
  */
-export const PICTURE = { width: 640, height: 360 } as const;
+export const DRAWN_WIDTH = 640;
 /** The part of the screen that lights up. */
 export const PICTURE_BOX: Area = { x: EDGE + 8.29, y: EDGE + 4.21, width: 110.32, height: 62.28 };
 /** How far the hole in the front stays away from the picture on each side. */
 const AROUND_PICTURE = 0.5;
-/** Waveshare 5 inch DSI LCD (D). The front covers its black border. */
+/** Waveshare 5 inch DSI LCD (D). Everything was laid out around it. The larger ones are in decks.ts. */
 export const SCREEN = {
   name: 'Screen',
   x: EDGE,
@@ -125,7 +124,7 @@ export const ARROW_KEYS = ARROWS.map(
   }),
 );
 
-const KNOB_NAMES = ['Knob 1', 'Knob 2', 'Knob 3', 'Knob 4', 'Volume'] as const;
+const KNOB_NAMES = ['Knob 1', 'Knob 2', 'Knob 3', 'Knob 4', 'Knob 5'] as const;
 export const KNOBS = KNOB_NAMES.map(
   (name, at): Item => ({
     name,
@@ -163,40 +162,3 @@ export const KEYS = many(KEY_COUNT, (at) => {
     size: 'guess',
   };
 });
-
-export const FRONT: readonly Item[] = [
-  SCREEN,
-  ...BUTTONS,
-  ...ARROW_KEYS,
-  ...PADS,
-  ...KNOBS,
-  ...KEYS,
-];
-
-const BEHIND_PADS = 10;
-const inside = (name: string, box: Box, size: Item['size'] = 'guess'): Item => ({
-  name,
-  ...box,
-  shape: 'square',
-  opening: 'none',
-  size,
-});
-const PI = { x: 156, width: 56.5, y: EDGE, height: 85.6 } as const;
-
-export const INSIDE: readonly Item[] = [
-  inside('Battery and its board', { x: 55, y: 8, z: 14, width: 70, height: 60, depth: 14 }),
-  inside('Raspberry Pi 4 and audio board', { ...PI, z: BEHIND_PADS, depth: 23 }),
-  inside('Room for the USB plug of the Pico', {
-    x: 160,
-    y: PI.y + PI.height,
-    z: BEHIND_PADS,
-    width: 48,
-    height: 35,
-    depth: 17,
-  }),
-  inside('Pico', { x: 80, y: 106, z: 12, width: 51, height: 21, depth: 5 }, 'known'),
-  inside('SD card reader', { x: 2.5, y: 30, z: 16, width: 45, height: 30, depth: 6 }),
-  inside('Speaker', { x: 20, y: 104, z: 12, width: 40, height: 28, depth: 10 }),
-];
-
-export const ITEMS: readonly Item[] = [...FRONT, ...INSIDE];

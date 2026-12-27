@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { KNOBS, PICTURE, PICTURE_BOX, PIXELS } from '../../device/measurements';
+  import { DRAWN_WIDTH, KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
   import type { Command } from '../../commands';
   import DeckEasy from './DeckEasy.svelte';
+  import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
@@ -19,15 +21,20 @@
   import Sounds from '../../sigils/Sounds.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
 
   import Button from '../../sparks/Button.svelte';
 
   type Props = {
     session: Session;
+    /** How high it is drawn. All widths are the same. */
+    height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
+    /** How many knobs are under it. */
+    knobCount?: number;
   };
-  const { session, beat = DeckBeat }: Props = $props();
+  const { session, height, beat = DeckBeat, knobCount = KNOBS.length }: Props = $props();
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -39,16 +46,18 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
     easy: DeckEasy,
+    groups: DeckGroups,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
     buttons: ButtonSettings,
     news: NewsSettings,
+    midi: MidiSettings,
   };
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
@@ -61,11 +70,12 @@
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
   const edges = [0, ...middles.slice(1).map((middle, at) => (middle + (middles[at] ?? 0)) / 2), 1];
   /** What every real knob does now, right above it. One that does nothing leaves its room to the others. */
+  const dials = $derived(dialsOf(session.dials, knobCount));
   const knobs = $derived(
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: session.dials.find(({ knob }) => knob === at),
+      dial: dials[at],
     })),
   );
 </script>
@@ -73,9 +83,8 @@
 <section
   class="device"
   aria-label="Screen"
-  style:width="{PICTURE.width}px"
-  style:height="{PICTURE.height}px"
-  style:--fit={PIXELS.width / PICTURE.width}
+  style:width="{DRAWN_WIDTH}px"
+  style:height="{height}px"
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -102,7 +111,7 @@
 
 <style>
   section {
-    zoom: var(--zoom, var(--fit));
+    zoom: var(--zoom);
     box-sizing: border-box;
     padding: 0.35rem 0 0.25rem;
     display: grid;

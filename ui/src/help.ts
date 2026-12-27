@@ -94,6 +94,18 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Give a MIDI knob or pedal a job',
+    steps: [
+      'Plug the device in. Then press [Settings], and MIDI knobs and pedals.',
+      'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
+      'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
+      'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
+      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Hold notes and press Other way round.',
+      'A key or pad with a job plays no sound any more. Remove gives it back.',
+      'This computer or deck remembers it, also when you pull the device out. It is not in the song.',
+    ],
+  },
+  {
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
@@ -137,7 +149,17 @@ export const GUIDES: readonly Guide[] = [
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the synths that all the sounds are made with.',
-      'Volume makes only this pad or the piano louder.',
+      'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
+    ],
+  },
+  {
+    title: 'Make everything louder or softer',
+    steps: [
+      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
+      'It belongs to this computer and not to the song. It stays where it is when you open another one.',
+      'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
+      'To change only one sound, hit its pad or a piano key. Then move This sound, the last slider under the screen.',
     ],
   },
   {
@@ -251,6 +273,18 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Fade between two groups',
+    steps: [
+      'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
+      'Press [Groups] on the screen. Pick a group for the pads, the piano, the theremin and every layer. You can do that while it plays.',
+      'The sliders under the screen are for whole groups now. Group 1 and Group 2 make everything in that group louder or softer.',
+      'Fade goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
+      'Press Speakers to let a sound come from the left or the right.',
+      'A new layer gets the group of what you play it with. All of it is saved with the song.',
+      'Press [Main] to go back.',
+    ],
+  },
+  {
     title: 'Make a whole song',
     steps: [
       'First make one loop you like. Then press [Build].',
@@ -299,7 +333,8 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Plug it in. Its name appears at the bottom of the window within a few seconds.',
       'Its keys play the piano, or the row you are in while Beat is open. Pads that send on MIDI channel 10 play the pads.',
-      'The harder you hit, the louder it sounds.',
+      'The harder you hit, the louder it sounds. A sustain pedal holds the notes.',
+      'Its knobs, sliders and buttons can do things too. Look at Give a MIDI knob or pedal a job.',
     ],
   },
   {
@@ -307,8 +342,8 @@ export const GUIDES: readonly Guide[] = [
     kind: 'more',
     isReading: true,
     steps: [
-      'No sound at all: press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
-      'One sound is silent: turn up its Volume. Some sounds are also silent with a slider all the way down.',
+      'No sound at all: look at Volume, above the pads. If that is up, press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
+      'One sound is silent: choose it and turn up This sound, the last slider. Some sounds are also silent with a slider all the way down.',
       'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
       'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
       'No microphone: pick one on the same page and press Try it. The computer also has to let apps use it.',
@@ -344,6 +379,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
       'Press [Sounds] again. Now the knobs change the sound.',
+    ],
+  },
+  {
+    title: 'Make it louder or softer',
+    steps: [
+      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'It is not a part of the song, so it stays where it is when you open another one.',
+      'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
+      'Does the last knob do something else now? Press [Groups] on [Main] first.',
     ],
   },
   {
@@ -411,6 +455,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Fade between two groups',
+    steps: [
+      'The pads and the beat begin in Group 1, and all the rest in Group 2.',
+      'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
+      'Knobs 1 to 3 are Fade, Group 1 and Group 2 on this page. In the middle of Fade you hear both groups.',
+      'Speakers lets a sound come from the left or the right.',
     ],
   },
   {

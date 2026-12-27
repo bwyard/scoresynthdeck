@@ -14,6 +14,7 @@
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Files, recording, MIDI | inside the files in `crates` |
+| Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
 in `ui/vite.config.ts`. Axe does not look at colours.
@@ -23,6 +24,7 @@ screen. It listens to what is played:
 
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
+- whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 
@@ -38,4 +40,4 @@ The Rust tests also write the types in `ui/src/types`. Change those in the Rust 
   see `firmware/panel/simulate`
 - `cargo run --release --example speed -p deck-core` measures how much time the sound takes
 
-Not tested: a real sound card on Linux, a MIDI keyboard, a real Pi, Pico or screen.
+Not tested: a real sound card on Linux, a MIDI keyboard or any other MIDI device, a real Pi, Pico or screen.

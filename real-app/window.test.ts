@@ -205,10 +205,14 @@ describe('the window on a computer', () => {
     await expect.poll(() => app.text('.bar')).toContain('True size');
   });
 
+  it('begins with the size that is planned', async () => {
+    expect(await app.text('p')).toContain('This is the size we plan to build');
+  });
+
   it.each([
-    { inches: 5, wide: '22' },
-    { inches: 7, wide: '28.2' },
     { inches: 8, wide: '28.7' },
+    { inches: 7, wide: '28.2' },
+    { inches: 5, wide: '22' },
   ])('plays and has room for all text with a screen of $inches inch', async ({ inches, wide }) => {
     await app.press(`${String(inches)} inch`);
     await expect.poll(() => app.text('p')).toContain(`The case is ${wide} by`);

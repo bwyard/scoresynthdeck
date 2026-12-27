@@ -1,6 +1,7 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::line::{Line, Point};
+use crate::mix::{Mix, MixDial, Output, Source, Speakers, is_first};
 use crate::notes::NoteChange;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::span::SpanChange;
@@ -50,6 +51,8 @@ pub(crate) struct Due {
     pub own: Option<Part>,
     /// Ticks.
     pub length: i64,
+    /// Which layer it is from, and where that goes. A step of the beat has none.
+    pub layer: Option<(usize, Output)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,6 +65,9 @@ pub struct Layer {
     /// What the theremin plays. No two of them at the same moment.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
+    /// Songs from before there were groups have the usual one.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub output: Output,
 }
 
 impl Layer {
@@ -113,6 +119,9 @@ pub struct Song {
     /// How the piano keys are played. Songs from before there was help with that have none.
     #[serde(default)]
     pub easy: Easy,
+    /// The groups of sounds. In songs from before there were any, everything is at full.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub mix: Mix,
     /// The name of the part that is open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<SectionName>,
@@ -148,6 +157,16 @@ pub enum Change {
     Effect {
         dial: EffectDial,
         value: f32,
+    },
+    /// Moves one of the sliders of the groups.
+    Mix {
+        dial: MixDial,
+        value: f32,
+    },
+    /// Puts a sound in another group, or lets it come from another speaker.
+    Output {
+        source: Source,
+        output: Output,
     },
     /// Takes away what the theremin plays in this part of the loop, in ticks.
     Erase {
@@ -211,6 +230,7 @@ impl Default for Song {
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
+            mix: Mix::default(),
             name: None,
             before: Vec::new(),
             after: Vec::new(),
@@ -237,6 +257,28 @@ impl Song {
             .unwrap_or_else(|_| first_parts())
     }
 
+    /// Whether anything in its sound file comes from only one side.
+    pub fn has_sides(&self) -> bool {
+        let layers = self.all_layers().map(|layer| layer.output);
+        layers
+            .chain([self.mix.beat])
+            .any(|output| output.speakers != Speakers::Both)
+    }
+
+    /// Whether everything is in its first group and place, with the sliders where they begin.
+    pub fn has_first_mix(&self) -> bool {
+        is_first(&self.mix) && self.all_layers().all(|layer| is_first(&layer.output))
+    }
+
+    fn output_of(&mut self, source: Source) -> Option<&mut Output> {
+        match source {
+            Source::Beat => Some(&mut self.mix.beat),
+            Source::Keys => Some(&mut self.mix.keys),
+            Source::Theremin => Some(&mut self.mix.theremin),
+            Source::Layer { layer } => self.layers.get_mut(layer).map(|layer| &mut layer.output),
+        }
+    }
+
     #[must_use]
     pub fn changed(mut self, change: Change) -> Self {
         match change {
@@ -260,6 +302,12 @@ impl Song {
                 }
             }
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
+            Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
+            Change::Output { source, output } => {
+                if let Some(place) = self.output_of(source) {
+                    *place = output;
+                }
+            }
             Change::Erase { from, to } => {
                 return self.with_lines(|layer| layer.without(&(from.min(to)..=from.max(to))));
             }
@@ -285,6 +333,7 @@ impl Song {
                     parts: self.parts,
                     effects: self.effects,
                     easy: self.easy,
+                    mix: self.mix,
                     ..Self::default()
                 };
             }
@@ -312,7 +361,10 @@ impl Song {
         let mut layers = self.layers.clone();
         let layer = match layers.iter().rposition(Layer::is_drawing) {
             Some(at) => layers.remove(at),
-            None => Layer::default(),
+            None => Layer {
+                output: self.mix.theremin,
+                ..Layer::default()
+            },
         };
         // The newest drawing is heard, so its layer goes on top.
         layers.push(layer.with_line(line));
@@ -329,6 +381,7 @@ impl Song {
             && self.effects.is_sound()
             && self.parts.iter().all(Part::is_sound)
             && self.easy.is_sound()
+            && self.mix.is_sound()
             && self.has_sound_sections()
     }
 }
@@ -368,7 +421,7 @@ mod tests {
     fn pitch_at(song: &Song, tick: i64) -> Option<f32> {
         song.open_round()
             .hand_at(tick as f64)
-            .map(|hand| hand.pitch)
+            .map(|(hand, _)| hand.pitch)
     }
 
     #[test]

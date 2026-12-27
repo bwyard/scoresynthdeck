@@ -2,8 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, Note, PARTS, Part, Place, Preset,
-    SOUNDS, STEPS, SectionName, Shape, Song, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, Mix, Note, Output, PARTS, Part, Place,
+    Preset, SOUNDS, STEPS, SectionName, Shape, Song, name_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -83,6 +83,8 @@ pub struct Everything {
     pub parts: [Part; PARTS],
     pub song: ShownSong,
     pub problem: Option<String>,
+    /// How loud everything is, from 0 to 1. It belongs to this computer or deck, and not to the song.
+    pub volume: f32,
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
     pub device: bool,
 }
@@ -103,6 +105,7 @@ pub struct ShownSong {
     order: Vec<Place>,
     effects: Effects,
     easy: Easy,
+    mix: Mix,
     can_undo: bool,
 }
 
@@ -141,6 +144,7 @@ struct ShownLayer {
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    output: Output,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -193,6 +197,7 @@ impl From<&Layer> for ShownLayer {
                 .collect(),
             notes,
             lines: layer.lines.clone(),
+            output: layer.output,
         }
     }
 }
@@ -210,6 +215,7 @@ impl From<&Recorder> for ShownSong {
             order: song.order.clone(),
             effects: song.effects,
             easy: song.easy,
+            mix: song.mix,
             can_undo: recorder.can_undo(),
         }
     }
@@ -246,9 +252,20 @@ pub fn sounds() -> Vec<ShownSound> {
 #[ts(export, rename = "Control")]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Touched {
-    Turn { knob: u8, by: i8 },
-    Lowest { note: u8 },
-    Press { button: &'static str },
+    Turn {
+        knob: u8,
+        by: i8,
+    },
+    Lowest {
+        note: u8,
+    },
+    Press {
+        button: &'static str,
+    },
+    /// Something on another device that has this as its job.
+    Do {
+        command: &'static str,
+    },
 }
 
 fn button_name(button: Button) -> &'static str {
@@ -315,8 +332,12 @@ mod tests {
         let layer = &song["layers"][0];
         assert_eq!(layer["sounds"], json!(names));
         assert_eq!(
-            (&layer["muted"], &layer["lines"]),
-            (&json!(false), &json!([]))
+            (&layer["muted"], &layer["lines"], &layer["output"]),
+            (
+                &json!(false),
+                &json!([]),
+                &json!({ "group": "two", "speakers": "both" })
+            )
         );
         assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
         let first = json!({

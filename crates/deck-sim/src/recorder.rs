@@ -1,6 +1,6 @@
 use deck_core::{
-    Arrange, Change, Clip, Event, Layer, Line, Note, PARTS, Part, Point, STEP, Song, Span, Take,
-    Track, changed, first_parts,
+    Arrange, Change, Clip, Event, Layer, Line, Mix, Note, Output, PARTS, Part, Point, STEP, Song,
+    Span, Take, Track, changed, first_parts,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -80,14 +80,22 @@ fn followed(hand: Vec<Point>, next: Point) -> Vec<Point> {
         .collect()
 }
 
-/// The song with this layer changed, or with a new one after the last.
-fn with_layer(song: &Song, layer: usize, change: impl Fn(Layer) -> Layer) -> Song {
+/// The song with this layer changed, or with a new one after the last, which goes to `output`.
+fn with_layer(
+    song: &Song,
+    (layer, output): (usize, Output),
+    change: impl Fn(Layer) -> Layer,
+) -> Song {
+    let new = Layer {
+        output,
+        ..Layer::default()
+    };
     let missing = (layer + 1).saturating_sub(song.layers.len());
     let layers = song
         .layers
         .iter()
         .cloned()
-        .chain(std::iter::repeat_n(Layer::default(), missing))
+        .chain(std::iter::repeat_n(new, missing))
         .enumerate()
         .map(|(at, old)| if at == layer { change(old) } else { old })
         .collect();
@@ -164,6 +172,7 @@ impl Recorder {
             Change::Tempo { .. }
                 | Change::Effect { .. }
                 | Change::Easy { .. }
+                | Change::Mix { .. }
                 | Change::Arrange {
                     how: Arrange::Open { .. }
                 }
@@ -282,12 +291,16 @@ impl Recorder {
         }
     }
 
-    /// This song with the tempo, the effects and the way the keys are played of now.
+    /// This song with the tempo, the effects, the sliders and the way the keys are played of now.
     fn as_now(&self, song: &Song) -> Arc<Song> {
         Arc::new(Song {
             tempo: self.song.tempo,
             effects: self.song.effects,
             easy: self.song.easy,
+            mix: Mix {
+                levels: self.song.mix.levels,
+                ..song.mix
+            },
             ..song.clone()
         })
     }
@@ -444,11 +457,15 @@ impl Recorder {
         if lines.is_empty() {
             return self;
         }
-        self.written(|layer| lines.iter().cloned().fold(layer, Layer::with_line))
+        let output = self.song.mix.theremin;
+        self.written(output, |layer| {
+            lines.iter().cloned().fold(layer, Layer::with_line)
+        })
     }
 
-    /// Changes the layer that is recorded into. The first time, it is made.
-    fn written(self, change: impl Fn(Layer) -> Layer) -> Self {
+    /// Changes the layer that is recorded into. The first time, it is made, and goes where the sound that was
+    /// played goes.
+    fn written(self, output: Output, change: impl Fn(Layer) -> Layer) -> Self {
         let Some(recording) = self.recording else {
             return self;
         };
@@ -462,7 +479,7 @@ impl Recorder {
         };
         Self {
             parts: self.parts,
-            song: Arc::new(with_layer(&self.song, layer, change)),
+            song: Arc::new(with_layer(&self.song, (layer, output), change)),
             before,
             recording: Some(Recording {
                 layer: Some(layer),
@@ -510,7 +527,8 @@ impl Recorder {
             length: (end - note.at).clamp(1, length),
             ..note
         };
-        self.written(|layer| Layer {
+        let output = self.song.mix.played(note.part);
+        self.written(output, |layer| Layer {
             notes: layer.notes.into_iter().chain([played]).collect(),
             ..layer
         })
@@ -532,7 +550,9 @@ impl Recorder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{BAR, EffectDial, NoteChange, ShapeDial, SpanChange};
+    use deck_core::{
+        BAR, EffectDial, MixDial, NoteChange, ShapeDial, SoundGroup, Source, SpanChange, Speakers,
+    };
     use proptest::prelude::*;
 
     fn on(note: u8) -> Event {
@@ -1084,6 +1104,65 @@ mod tests {
         assert!(Arc::ptr_eq(&song, recorder.undone().song()));
     }
 
+    fn to(source: Source, group: SoundGroup, speakers: Speakers) -> Change {
+        let output = Output { group, speakers };
+        Change::Output { source, output }
+    }
+
+    #[test]
+    fn a_new_layer_goes_where_the_sound_goes_that_it_was_played_with() {
+        use SoundGroup::{One, Two};
+        use Speakers::{Both, Left, Right};
+        let ready = Recorder::default()
+            .edited(to(Source::Keys, One, Left))
+            .edited(to(Source::Theremin, Two, Right));
+        let pad = |velocity| Event::NoteOn {
+            part: 3,
+            note: 40,
+            velocity,
+        };
+        let let_go = Event::NoteOff { part: 3, note: 40 };
+        for (played_with, group, speakers) in [
+            ([on(60), off(60)], One, Left),
+            ([pad(0.8), let_go], One, Both),
+            ([hand(60.0), AWAY], Two, Right),
+        ] {
+            let [begin, end] = played_with;
+            let recorder = played(ready.clone().started(), &[(0, begin), (90, end)]);
+            let layers = &recorder.song().layers;
+            assert_eq!(layers.len(), 1);
+            assert_eq!(layers[0].output, Output { group, speakers });
+        }
+        let take = Take {
+            id: 5,
+            ticks: 100,
+            sample_rate: 8_000,
+            sound: vec![0.5].into(),
+        };
+        let sung = ready.with_take(take);
+        assert_eq!(sung.song().layers[0].output, Output::default());
+    }
+
+    #[test]
+    fn undo_takes_back_another_group_and_leaves_the_sliders() {
+        let layer = Source::Layer { layer: 0 };
+        let recorded = recording(&[(0, on(60)), (10, off(60))]).finished(None);
+        let moved = recorded
+            .clone()
+            .edited(to(layer, SoundGroup::One, Speakers::Left))
+            .edited(to(Source::Beat, SoundGroup::Two, Speakers::Both))
+            .edited(Change::Mix {
+                dial: MixDial::Fade,
+                value: 0.2,
+            });
+        let once = moved.undone();
+        assert_eq!(once.song().mix.beat, recorded.song().mix.beat);
+        assert_eq!(once.song().layers[0].output.speakers, Speakers::Left);
+        let twice = once.undone();
+        assert_eq!(twice.song().layers, recorded.song().layers);
+        assert!((twice.song().mix.levels.fade - 0.2).abs() < f32::EPSILON);
+    }
+
     #[test]
     fn opening_a_song_ends_the_recording_and_forgets_the_undos() {
         let other = Song::default().changed(Change::Bars { bars: 8 });
@@ -1281,6 +1360,14 @@ mod tests {
                 Act::Copy(Span { track, from, to })
             }),
             (0_usize..3, at.clone()).prop_map(|(layer, at)| Act::Paste(Track::Layer { layer }, at)),
+            any::<f32>().prop_map(|value| {
+                let dial = MixDial::Fade;
+                Act::Edit(Change::Mix { dial, value })
+            }),
+            (0_usize..4).prop_map(|layer| {
+                let source = Source::Layer { layer };
+                Act::Edit(to(source, SoundGroup::One, Speakers::Left))
+            }),
             prop_oneof![
                 Just(Arrange::Copy),
                 (0_usize..4).prop_map(|section| Arrange::Open { section }),

@@ -6,6 +6,10 @@ import type { Sound } from "./Sound";
 
 export type Everything = { sounds: Array<Sound>, groups: Array<Group>, parts: Array<Part>, song: Song, problem: string | null, 
 /**
+ * How loud everything is, from 0 to 1. It belongs to this computer or deck, and not to the song.
+ */
+volume: number, 
+/**
  * Whether this is the screen of the deck itself, which has real keys, pads and knobs.
  */
 device: boolean, };

@@ -2,7 +2,10 @@
 import type { Arrange } from "./Arrange";
 import type { Easy } from "./Easy";
 import type { EffectDial } from "./EffectDial";
+import type { MixDial } from "./MixDial";
 import type { NoteChange } from "./NoteChange";
+import type { Output } from "./Output";
+import type { Source } from "./Source";
 import type { SpanChange } from "./SpanChange";
 
-export type Change = { "kind": "tempo", tempo: number, } | { "kind": "bars", bars: number, } | { "kind": "step", part: number, step: number, note: number | null, } | { "kind": "mute", layer: number, muted: boolean, } | { "kind": "effect", dial: EffectDial, value: number, } | { "kind": "erase", from: number, to: number, } | { "kind": "clearLines" } | { "kind": "easy", easy: Easy, } | { "kind": "newLayer" } | { "kind": "note", how: NoteChange, } | { "kind": "notes", how: SpanChange, } | { "kind": "arrange", how: Arrange, } | { "kind": "clear" };
+export type Change = { "kind": "tempo", tempo: number, } | { "kind": "bars", bars: number, } | { "kind": "step", part: number, step: number, note: number | null, } | { "kind": "mute", layer: number, muted: boolean, } | { "kind": "effect", dial: EffectDial, value: number, } | { "kind": "mix", dial: MixDial, value: number, } | { "kind": "output", source: Source, output: Output, } | { "kind": "erase", from: number, to: number, } | { "kind": "clearLines" } | { "kind": "easy", easy: Easy, } | { "kind": "newLayer" } | { "kind": "note", how: NoteChange, } | { "kind": "notes", how: SpanChange, } | { "kind": "arrange", how: Arrange, } | { "kind": "clear" };

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { BUTTONS as CHOSEN } from '../../buttons.svelte';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
   import type { DeckSize } from '../../device/decks';
-  import { type Area, PICTURE } from '../../device/measurements';
+  import type { Area } from '../../device/measurements';
   import { isBlack } from '../../notes';
   import type { Session } from '../../session.svelte';
   import Knob from '../../sparks/Knob.svelte';
@@ -24,7 +25,26 @@
   const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
 
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
-  const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
+  const { master, mixing } = $derived(session);
+  /** They do the same on every page. */
+  const faders = $derived([
+    { dial: master.dial, turnTo: master.turnTo },
+    ...mixing.dials.map((dial) => ({
+      dial,
+      turnTo: (value: number) => {
+        mixing.turnTo(dial.knob, value);
+      },
+    })),
+  ]);
+  const sliders = $derived(
+    deck.sliders.map((slider) => ({
+      slider,
+      slot: slider.window ?? slider,
+      isUp: slider.height > slider.width,
+      fader: faders.find(({ dial }) => dial.name === slider.name),
+    })),
+  );
+  const dials = $derived(dialsOf(session.dials, deck.knobs.length));
   const keys = $derived(deck.keys.map((key, at) => ({ key, note: session.lowest + at })));
   const buttons = $derived(
     deck.buttons.map((box, at) => {
@@ -48,9 +68,9 @@
   <div class="glass" style={place(deck.glass)}></div>
   <div
     class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / PICTURE.width}"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / deck.drawn.width}"
   >
-    <DeckScreen {session} />
+    <DeckScreen {session} height={deck.drawn.height} knobCount={deck.knobs.length} />
   </div>
   {#each buttons as { box, label, press } (box.name)}
     <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
@@ -88,11 +108,33 @@
           text={dials[at] && `${dials[at].name} ${dials[at].text}`}
           places={dials[at]?.choices.length}
           onchange={(value) => {
-            session.turnTo(at, value);
+            session.turnTo(dials[at]?.knob ?? at, value);
           }}
         />
       </div>
     </div>
+  {/each}
+  {#each sliders as { slider, slot, isUp, fader } (slider.name)}
+    <span class="name" style={place({ ...slider, y: slider.y - 3.2, height: 3 })}
+      >{slider.name}</span
+    >
+    <input
+      type="range"
+      class={{ up: isUp }}
+      style={place(
+        isUp
+          ? { ...slot, x: slider.x, width: slider.width }
+          : { ...slot, y: slider.y, height: slider.height },
+      )}
+      aria-label={slider.name}
+      aria-valuetext={fader?.dial.text}
+      min={0}
+      max={100}
+      value={(fader?.dial.value ?? 0) * 100}
+      oninput={(event) => {
+        fader?.turnTo(event.currentTarget.valueAsNumber / 100);
+      }}
+    />
   {/each}
   {#each keys as { key, note } (key.name)}
     <button
@@ -147,6 +189,21 @@
   }
   .case > .black:not(.lit) {
     background: #1a181e;
+  }
+  .name {
+    overflow: visible;
+    font-size: max(var(--words), 7px);
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .up {
+    writing-mode: vertical-lr;
+    direction: rtl;
   }
   .knob :global(span) {
     display: none;

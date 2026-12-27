@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App.svelte';
+import { DECKS, PLANNED_AT } from './device/decks';
 import { CARD, createRuler, SCALES } from './ruler.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
@@ -66,9 +67,11 @@ describe('the real deck in three sizes', () => {
     return parseFloat(box?.style.width ?? '');
   };
 
-  it('begins with 5 inch, and the case grows with the screen', async () => {
+  it('begins with the planned 8 inch, and the case grows with the screen', async () => {
     const { user } = await open();
-    expect(button('5 inch')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('8 inch')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('The case is 28.7 by 18.8 cm.')).toBeVisible();
+    await user.click(button('5 inch'));
     expect(screen.getByText('The case is 22 by 14 cm.')).toBeVisible();
     const padWidth = button('Pad 1').style.width;
     const small = caseWidth();
@@ -76,8 +79,6 @@ describe('the real deck in three sizes', () => {
     expect(screen.getByText('The case is 28.2 by 19 cm.')).toBeVisible();
     expect(caseWidth()).toBeGreaterThan(small);
     expect(button('Pad 1').style.width).toBe(padWidth);
-    await user.click(button('8 inch'));
-    expect(screen.getByText('The case is 28.7 by 18.8 cm.')).toBeVisible();
   });
 
   it('is drawn in real millimetres after a bank card was held to it, also the next time', async () => {
@@ -87,12 +88,12 @@ describe('the real deck in three sizes', () => {
     await fireEvent.input(slider, { target: { value: '428' } });
     expect(screen.getByText('Bank card').style.width).toBe('428px');
     await user.click(button('It fits'));
-    expect(caseWidth()).toBeCloseTo((220 * 428) / CARD.width, 1);
+    expect(caseWidth()).toBeCloseTo(((DECKS[PLANNED_AT]?.width ?? 0) * 428) / CARD.width, 1);
     unmount();
 
     const again = await open(store);
     await again.user.click(button('True size'));
-    expect(caseWidth()).toBeCloseTo((220 * 428) / CARD.width, 1);
+    expect(caseWidth()).toBeCloseTo(((DECKS[PLANNED_AT]?.width ?? 0) * 428) / CARD.width, 1);
     await again.user.click(button('Measure again'));
     expect(screen.getByRole('slider', { name: 'Width of the card' })).toHaveValue('428');
   });
