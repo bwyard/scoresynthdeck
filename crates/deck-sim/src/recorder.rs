@@ -161,8 +161,7 @@ impl Recorder {
         let song = Arc::new(Song::clone(&self.song).changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
-            Change::NewLayer => song.layers == self.song.layers,
-            _ => false,
+            _ => song == self.song,
         };
         if is_same {
             return self;
@@ -806,6 +805,28 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_something_that_is_not_there_leaves_nothing_to_undo() {
+        let step = |part, step, note| Change::Step { part, step, note };
+        let one = Recorder::default().edited(step(1, 0, Some(33)));
+        let nothing = [
+            step(1, 99, Some(33)),
+            step(99, 0, Some(33)),
+            step(1, 0, Some(33)),
+            step(1, 1, None),
+            Change::Mute {
+                layer: 5,
+                muted: true,
+            },
+            Change::Bars { bars: 2 },
+        ];
+        for change in nothing {
+            let same = one.clone().edited(change);
+            assert!(Arc::ptr_eq(same.song(), one.song()), "{change:?}");
+            assert!(same.undone().song().is_empty(), "{change:?}");
+        }
+    }
+
+    #[test]
     fn a_turn_that_changes_nothing_leaves_nothing_to_undo() {
         let same = two_notes().edited(pitch(0, 60)).edited(pitch(9, 60));
         assert!(same.undone().song().is_empty());
@@ -1076,7 +1097,7 @@ mod tests {
             recorder.edited(Change::Step {
                 part: 0,
                 step: 0,
-                note: Some(if at == 0 { 100 } else { 40 }),
+                note: Some(if at == 0 { 100 } else { 40 + (at % 2) as u8 }),
             })
         });
         let oldest = (0..MOST_UNDOS).fold(many, |recorder, _| {

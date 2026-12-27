@@ -285,14 +285,12 @@ const withSettingsOf = (song: Song, { tempo, effects, easy, mix }: Song): Song =
   easy,
   mix: { ...song.mix, levels: mix.levels },
 });
-/** Parts, layers and notes that stay as they are leave nothing to undo. */
-const isSame = (song: Song, next: Song, { kind }: Change) =>
-  ['arrange', 'newLayer', 'note', 'notes', 'clearLines'].includes(kind) &&
-  JSON.stringify(song) === JSON.stringify(next);
+/** What stays as it is leaves nothing to undo. */
+const isSame = (song: Song, next: Song) => JSON.stringify(song) === JSON.stringify(next);
 const isForUndo = (song: Song, next: Song, change: Change) =>
   !isSetting(change) &&
   !(change.kind === 'arrange' && change.how.kind === 'open') &&
-  !isSame(song, next, change);
+  !isSame(song, next);
 
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
@@ -366,6 +364,7 @@ export const createFakeDeck = (
   };
   /** Goes on with a song that undo can take back. */
   const change = (next: Song) => {
+    if (isSame(song, next)) return Promise.resolve(song);
     before = [...before, song];
     song = { ...next, canUndo: true };
     return Promise.resolve(song);
