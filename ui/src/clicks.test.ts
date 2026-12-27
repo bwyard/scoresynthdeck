@@ -8,7 +8,7 @@ import { createStore } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { ClickNote } from './types/ClickNote';
 
-const SIGN = '● Click notes are on';
+const SIGN = { name: 'Click notes are on' };
 const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
 const button = (name: string | RegExp) => onScreen().getByRole('button', { name });
 /** A finger. It also touches a button that is off, which hears nothing of it. */
@@ -58,15 +58,15 @@ describe('click notes', () => {
   it('are off until somebody turns them on, also the next time', async () => {
     const store = createStore({ page: 'deck' });
     const { deck, written, begin } = await open(store);
-    expect(onScreen().queryByText(SIGN)).toBeNull();
+    expect(onScreen().queryByRole('note', SIGN)).toBeNull();
     await touch(button('Shape'));
     expect(await written()).toEqual([]);
     expect(deck.noteClicks).not.toHaveBeenCalled();
     await begin();
-    expect(onScreen().getByText(SIGN)).toBeVisible();
+    expect(onScreen().getByRole('note', SIGN)).toBeVisible();
     cleanup();
     const next = await open(store);
-    expect(onScreen().queryByText(SIGN)).toBeNull();
+    expect(onScreen().queryByRole('note', SIGN)).toBeNull();
     await touch(button('Shape'));
     expect(await next.written()).toEqual([]);
   });
@@ -188,7 +188,7 @@ describe('click notes', () => {
     await written();
     expect(session.clicks.isOn).toBe(false);
     expect(session.clicks.problem).toContain('no room');
-    expect(onScreen().queryByText(SIGN)).toBeNull();
+    expect(onScreen().queryByRole('note', SIGN)).toBeNull();
   });
 
   it('are only thrown away after a question', async () => {

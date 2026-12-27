@@ -117,6 +117,12 @@
       dial: dials[at - knobsFrom],
     })),
   );
+  /** Beside the names of the other knobs is room to say that click notes are on. A row without names stays empty. */
+  const free = $derived(
+    session.clicks.isOn && knobs.some(({ dial }) => dial)
+      ? knobs.findLast(({ dial }) => !dial)?.name
+      : undefined,
+  );
 </script>
 
 <section
@@ -146,11 +152,13 @@
     {/each}
   </nav>
   <Content {session} />
-  {#if session.clicks.isOn}<small class="noting" role="note">● Click notes are on</small>{/if}
+  {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
-      <span style:flex-basis="{share}%"
-        >{#if dial}{dial.isPlainAlone ? '' : dial.name} <b>{dial.text}</b>{/if}</span
+      <span class={{ free: name === free }} style:flex-basis="{share}%"
+        >{#if dial}{dial.isPlainAlone ? '' : dial.name}
+          <b>{dial.text}</b>{:else if name === free}<small aria-hidden="true">Click notes on</small
+          >{/if}</span
       >
     {/each}
   </div>
@@ -229,10 +237,26 @@
     position: absolute;
     top: 0;
     right: 0;
-    font-size: 9px;
-    line-height: 0.5rem;
-    color: var(--accent);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
     pointer-events: none;
+  }
+  /* It takes no room from the names of the knobs, and is only there when it fits. */
+  .knobs .free {
+    container-type: inline-size;
+    text-align: right;
+  }
+  small {
+    display: none;
+    font-size: 0.875rem;
+    color: var(--accent);
+  }
+  @container (min-width: 6.5rem) {
+    small {
+      display: inline;
+    }
   }
   b {
     color: var(--accent);

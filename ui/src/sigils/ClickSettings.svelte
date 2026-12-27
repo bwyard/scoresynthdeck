@@ -9,7 +9,7 @@
 </script>
 
 <div class="page">
-  <SettingsHead {session} page="clicks" next="Only for trying the deck out together" />
+  <SettingsHead {session} page="clicks" next="Click notes are only for test sessions" />
   <section aria-label="Click notes">
     <Button isOn={clicks.isOn} aria-pressed={clicks.isOn} onclick={clicks.toggle}
       >Write click notes: {clicks.isOn ? 'on' : 'off'}</Button
