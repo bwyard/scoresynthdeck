@@ -1,4 +1,5 @@
 use crate::audio::{self, Wires};
+use crate::disk::Place;
 use crate::files;
 use crate::gear::{self, Chosen, Gear, Kind};
 use crate::jobs::{Does, Handle, Jobs, Midi};
@@ -9,7 +10,7 @@ use crate::recorder::Recorder;
 use crate::shown::{ShownSong, Touched};
 use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take};
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -26,6 +27,9 @@ const DRAW_EVERY: u32 = 6;
 const TURN_EVERY: u32 = 3;
 /// The slowest and the fastest that a knob makes the song, as in the window.
 const TEMPOS: (f32, f32) = (60.0, 180.0);
+
+/// What is said when the sound stops by itself.
+const LOST: &str = "the sound stopped. Choose a speaker in Settings";
 
 pub fn is_device() -> bool {
     std::env::var_os("SYNTH_DECK_DEVICE").is_some()
@@ -66,6 +70,31 @@ struct Kept {
     song: Option<Song>,
     /// Its name in the list of saved songs. From then on it saves itself.
     name: Option<String>,
+    /// The song of the last time can't be read, and is still where the next one goes.
+    is_in_the_way: bool,
+}
+
+/// Why something can't be kept now, or could not be opened.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Trouble {
+    opening: Option<String>,
+    song: Option<String>,
+    settings: Option<String>,
+}
+
+impl Trouble {
+    fn shown(&self) -> Option<String> {
+        let Self {
+            opening,
+            song,
+            settings,
+        } = self;
+        [song, opening, settings]
+            .into_iter()
+            .flatten()
+            .next()
+            .cloned()
+    }
 }
 
 /// The sound, the keyboards and the song that is being made.
@@ -87,6 +116,11 @@ pub struct App {
     sound: Sender<Wanted>,
     /// Why there is no sound.
     problem: Arc<Mutex<Option<String>>>,
+    trouble: Arc<Mutex<Trouble>>,
+    /// What the window was told of that last.
+    told_trouble: Arc<Mutex<Option<String>>>,
+    /// Where songs and settings are kept. Without a home there is none.
+    folder: Option<Arc<Path>>,
 }
 
 impl App {
@@ -95,7 +129,8 @@ impl App {
         let (sound, wanted) = channel();
         keep_sound(Arc::clone(&wires), wanted);
         let keyboards = Arc::default();
-        let chosen = files::folder().map_or_default(|folder| gear::read(&folder));
+        let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
+        let chosen = folder.as_deref().map_or_default(gear::read);
         let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
         let app = Self {
             wires,
@@ -110,6 +145,9 @@ impl App {
             knobs_part: Arc::default(),
             sound,
             problem: Arc::default(),
+            trouble: Arc::default(),
+            told_trouble: Arc::default(),
+            folder,
         };
         midi::listen(app.reach(), Arc::clone(&app.keyboards));
         app.first_sound();
@@ -129,7 +167,12 @@ impl App {
 
     fn sound_from(&self, speaker: Option<String>) -> Result<(), String> {
         let (tell, told) = channel();
-        let song = locked(&self.keeper).lend();
+        let song = {
+            // No other song can come in between.
+            let mut keeper = locked(&self.keeper);
+            self.wires.forget_orders();
+            keeper.lend()
+        };
         let wanted = Wanted {
             speaker,
             song,
@@ -142,6 +185,17 @@ impl App {
 
     pub fn problem(&self) -> Option<String> {
         locked(&self.problem).clone()
+    }
+
+    /// What somebody has to know until it is over.
+    pub fn trouble(&self) -> Option<String> {
+        locked(&self.trouble).shown()
+    }
+
+    pub fn folder(&self) -> Result<&Path, String> {
+        self.folder
+            .as_deref()
+            .ok_or_else(|| "no home folder".into())
     }
 
     pub fn gear(&self) -> Gear {
@@ -162,14 +216,9 @@ impl App {
     /// Remembers what was chosen. It works until the app closes, also when it can't be written.
     fn remember_gear(&self, change: impl FnOnce(&mut Chosen)) {
         change(&mut locked(&self.chosen));
-        self.write_gear(files::folder());
-    }
-
-    fn write_gear(&self, folder: Result<PathBuf, Box<dyn std::error::Error>>) {
-        let chosen = locked(&self.chosen);
-        let written = folder.and_then(|folder| gear::write(&folder, &chosen));
-        if let Err(error) = written {
-            eprintln!("the settings were not kept: {error}");
+        self.gear_changed.store(true, Ordering::Relaxed);
+        if let Ok(folder) = self.folder() {
+            self.keep_gear_in(folder);
         }
     }
 
@@ -292,10 +341,16 @@ impl App {
         }
     }
 
-    fn keep_gear_in(&self, folder: &Path) {
-        if self.gear_changed.swap(false, Ordering::Relaxed) {
-            self.write_gear(Ok(folder.to_owned()));
+    /// When they can't be written now, the next time tries again.
+    fn keep_gear_in<'a>(&self, place: impl Into<Place<'a>>) {
+        if !self.gear_changed.swap(false, Ordering::Relaxed) {
+            return;
         }
+        let chosen = locked(&self.chosen);
+        let problem = gear::write(place, &chosen).err();
+        self.gear_changed
+            .fetch_or(problem.is_some(), Ordering::Relaxed);
+        locked(&self.trouble).settings = problem.map(|error| format!("Settings not kept: {error}"));
     }
 
     /// Goes on with another speaker. The song stops. When it doesn't work, the old one is used again.
@@ -354,82 +409,98 @@ impl App {
 
     /// Brings back the song of the last time, and keeps it safe from now on.
     pub fn remember(&self) {
-        let Ok(folder) = files::folder() else {
+        let Some(folder) = self.folder.clone() else {
             return;
         };
-        self.bring_back(&folder);
+        self.bring_back(&*folder);
         let app = self.clone();
         spawn(move || {
             loop {
                 sleep(KEEP_EVERY);
-                app.keep_in(&folder);
-                app.keep_gear_in(&folder);
+                app.keep_in(&*folder);
+                app.keep_gear_in(&*folder);
             }
         });
     }
 
     /// Writes the song, the volume and the jobs down before the app closes.
     pub fn keep(&self) {
-        if let Ok(folder) = files::folder() {
-            self.keep_in(&folder);
-            self.keep_gear_in(&folder);
+        if let Ok(folder) = self.folder() {
+            self.keep_in(folder);
+            self.keep_gear_in(folder);
         }
     }
 
-    fn bring_back(&self, folder: &Path) {
+    fn bring_back<'a>(&self, place: impl Into<Place<'a>>) {
+        let place = place.into();
         let mut kept = locked(&self.kept);
-        match files::kept(folder) {
+        match files::kept(place) {
             Ok((song, name)) => {
                 self.step(Order::Open, |recorder| recorder.opened(song));
                 kept.name = name;
             }
-            // It also fails when there is no song yet, and then there is nothing to move.
-            Err(_) => {
-                let _ = files::set_aside(folder);
+            // It also fails when there is no song yet.
+            Err(problem) if files::has_kept(place) => {
+                let aside = files::set_aside(place);
+                kept.is_in_the_way = aside.is_err();
+                let whereabouts = aside.map_or_default(|name| format!(". It is now {name}"));
+                locked(&self.trouble).opening = Some(format!(
+                    "The last song could not be opened: {problem}{whereabouts}"
+                ));
             }
+            Err(_) => {}
         }
         // The app may have stopped before the saved one was written too, so that is done again.
         kept.song = kept.name.is_none().then(|| self.look(Recorder::to_save));
     }
 
-    fn keep_in(&self, folder: &Path) {
+    fn keep_in<'a>(&self, place: impl Into<Place<'a>>) {
         // When it can't be written now, the next time tries again.
-        let _ = self.write(&mut locked(&self.kept), folder);
+        let _ = self.write(&mut locked(&self.kept), place.into());
     }
 
-    fn write(&self, kept: &mut Kept, folder: &Path) -> Result<(), String> {
+    /// Writes the song down when it changed, and lets everybody know when that did not work.
+    fn write(&self, kept: &mut Kept, place: Place) -> Result<(), String> {
         let song = self.look(Recorder::to_save);
         if kept.song.as_ref() == Some(&song) {
+            // It is again as it was written.
+            locked(&self.trouble).song = None;
             return Ok(());
         }
-        files::keep(folder, &song, kept.name.as_deref()).map_err(|error| error.to_string())?;
+        let written = make_way(kept, place)
+            .and_then(|()| files::keep(place, &song, kept.name.as_deref()))
+            .map_err(|error| error.to_string());
+        let problem = written.as_ref().err();
+        locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
+        written?;
+        locked(&self.trouble).opening = None;
         kept.song = Some(song);
         Ok(())
     }
 
     /// Puts the song that is being made in the list of saved ones, where it keeps itself from now on.
     /// Gives its name, or nothing when there is no song yet.
-    fn put_away(&self, kept: &mut Kept, folder: &Path) -> Result<Option<String>, String> {
+    fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
         if kept.name.is_none() {
             if self.look(|recorder| recorder.song().is_empty()) {
                 return Ok(None);
             }
-            let name = files::new_name(folder).map_err(|error| error.to_string())?;
+            let name = files::new_name(place).map_err(|error| error.to_string())?;
             kept.name = Some(name);
             kept.song = None;
         }
-        self.write(kept, folder)?;
+        self.write(kept, place)?;
         Ok(kept.name.clone())
     }
 
     /// Saves the song, and gives its name and the song for its sound file.
-    pub fn save_in(&self, folder: &Path) -> Result<(String, Song), String> {
+    pub fn save_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(String, Song), String> {
         let mut kept = locked(&self.kept);
         let song = self.look(Recorder::to_save);
         if song.is_empty() {
             return Err("there is nothing in the song yet".into());
         }
-        let name = self.put_away(&mut kept, folder)?;
+        let name = self.put_away(&mut kept, place.into())?;
         name.map(|name| (name, song))
             .ok_or_else(|| "there is nothing in the song yet".into())
     }
@@ -528,25 +599,30 @@ impl App {
     }
 
     /// Goes on with a saved song. The one that was being made is saved first, and stays when that fails.
-    pub fn open_in(&self, folder: &Path, name: &str) -> Result<(), String> {
+    pub fn open_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<(), String> {
+        let place = place.into();
         let mut kept = locked(&self.kept);
-        self.put_away(&mut kept, folder)?;
-        let song = files::open(folder, name).map_err(|error| error.to_string())?;
+        self.put_away(&mut kept, place)?;
+        let song = files::open(place, name).map_err(|error| error.to_string())?;
         self.go_on_with(song);
         *kept = Kept {
             song: None,
             name: Some(name.to_owned()),
+            is_in_the_way: kept.is_in_the_way,
         };
         Ok(())
     }
 
     /// Begins another song with the same sounds and speed. The old one is saved first, and stays when
     /// that fails. Gives the name of the old one, if there was anything in it.
-    pub fn begin_in(&self, folder: &Path) -> Result<Option<String>, String> {
+    pub fn begin_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<Option<String>, String> {
         let mut kept = locked(&self.kept);
-        let old = self.put_away(&mut kept, folder)?;
+        let old = self.put_away(&mut kept, place.into())?;
         self.go_on_with(self.look(Recorder::to_save).changed(Change::Clear));
-        *kept = Kept::default();
+        *kept = Kept {
+            is_in_the_way: kept.is_in_the_way,
+            ..Kept::default()
+        };
         Ok(old)
     }
 
@@ -610,8 +686,31 @@ impl App {
         }
     }
 
+    /// Says that there is no sound any more, once.
+    fn tell_lost(&self, window: &impl Window) {
+        while let Some(complaint) = self.wires.complaints.pop() {
+            eprintln!("sound: {complaint}");
+        }
+        if self.wires.lost.swap(false, Ordering::Relaxed) {
+            self.wires.stopped();
+            *locked(&self.problem) = Some(LOST.to_owned());
+            window.tell("lost", LOST);
+        }
+    }
+
+    fn tell_trouble(&self, window: &impl Window) {
+        let trouble = self.trouble();
+        let mut told = locked(&self.told_trouble);
+        if *told != trouble {
+            window.tell("trouble", trouble.clone());
+            *told = trouble;
+        }
+    }
+
     /// Passes on everything that happened since the last time.
-    fn pass_on(&self, window: &impl Window) {
+    pub fn pass_on(&self, window: &impl Window) {
+        self.tell_lost(window);
+        self.tell_trouble(window);
         self.catch_round(window);
         while let Some(what) = self.wires.heard.pop() {
             match what {
@@ -646,6 +745,77 @@ impl App {
                 sleep(LISTEN_EVERY);
             }
         });
+    }
+}
+
+/// Moves a song that can't be read out of the way before another one takes its place.
+fn make_way(kept: &mut Kept, place: Place) -> Result<(), Box<dyn std::error::Error>> {
+    if kept.is_in_the_way && files::has_kept(place) {
+        files::set_aside(place)?;
+    }
+    kept.is_in_the_way = false;
+    Ok(())
+}
+
+#[cfg(test)]
+impl App {
+    /// An app without a sound card, keyboards or a folder.
+    pub fn quiet() -> Self {
+        Self {
+            wires: Arc::new(Wires::new()),
+            keeper: Arc::default(),
+            keyboards: Arc::default(),
+            kept: Arc::default(),
+            listening: Arc::default(),
+            trying: Arc::default(),
+            chosen: Arc::default(),
+            gear_changed: Arc::default(),
+            jobs: Arc::default(),
+            knobs_part: Arc::default(),
+            sound: channel().0,
+            problem: Arc::default(),
+            trouble: Arc::default(),
+            told_trouble: Arc::default(),
+            folder: None,
+        }
+    }
+
+    /// The deck of this app, for a pretend sound card.
+    pub fn speakers<H: deck_core::Helper>(
+        &self,
+        (rate, channels): (u32, u16),
+        helper: H,
+    ) -> audio::Speakers<H> {
+        let song = locked(&self.keeper).lend();
+        audio::Speakers::new(deck_core::Deck::new(rate, song, helper), channels)
+    }
+
+    /// Does something while somebody else holds every lock there is.
+    pub fn while_locked<T>(&self, then: impl FnOnce() -> T) -> T {
+        let Self {
+            wires: _,
+            keeper,
+            keyboards,
+            kept,
+            listening,
+            trying,
+            chosen,
+            gear_changed: _,
+            jobs,
+            knobs_part: _,
+            sound: _,
+            problem,
+            trouble,
+            told_trouble,
+            folder: _,
+        } = self;
+        let _all = (
+            (locked(keeper), locked(keyboards), locked(kept)),
+            (locked(listening), locked(trying), locked(chosen)),
+            (locked(jobs), locked(problem), locked(trouble)),
+            locked(told_trouble),
+        );
+        then()
     }
 }
 
@@ -688,6 +858,9 @@ fn keep_sound(wires: Arc<Wires>, asked: Receiver<Wanted>) {
 }
 
 #[cfg(test)]
+mod faults;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::audio::Moment;
@@ -696,22 +869,8 @@ mod tests {
     use serde_json::{Value, json};
     use std::time::Instant;
 
-    /// An app without a sound card or keyboards.
     fn quiet() -> App {
-        App {
-            wires: Arc::new(Wires::new()),
-            keeper: Arc::default(),
-            keyboards: Arc::default(),
-            kept: Arc::default(),
-            listening: Arc::default(),
-            trying: Arc::default(),
-            chosen: Arc::default(),
-            gear_changed: Arc::default(),
-            jobs: Arc::default(),
-            knobs_part: Arc::default(),
-            sound: channel().0,
-            problem: Arc::default(),
-        }
+        App::quiet()
     }
 
     #[derive(Clone, Default)]

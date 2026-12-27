@@ -101,6 +101,8 @@ export const createSession = (deck: Deck, store: Store) => {
   let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
   let message = $state(BEGIN);
+  /** What somebody has to know until it is over, whatever else happens. */
+  let trouble = $state<string | null>(null);
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
@@ -391,6 +393,7 @@ export const createSession = (deck: Deck, store: Store) => {
     ({ sounds, groups, parts } = all);
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
+    trouble = all.trouble;
     // Such a sound keeps its name when a knob is turned.
     heardNotes = { [PIANO]: MIDDLE_C };
     picked = Object.fromEntries(
@@ -487,6 +490,14 @@ export const createSession = (deck: Deck, store: Store) => {
     loudness: gear.hear,
     volume: master.show,
     midi: midi.show,
+    trouble: (next) => {
+      trouble = next;
+    },
+    lost: (problem) => {
+      void tape.stop().then(() => {
+        say(`No sound: ${problem}`);
+      });
+    },
     pen: drawing.press,
     drawing: (more) => {
       wave = [...wave, ...more].slice(-POINTS);
@@ -615,7 +626,7 @@ export const createSession = (deck: Deck, store: Store) => {
       return side;
     },
     get message() {
-      return message;
+      return trouble ?? message;
     },
     get keyboards() {
       return keyboards;

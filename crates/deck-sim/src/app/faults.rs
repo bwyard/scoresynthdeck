@@ -1,0 +1,446 @@
+//! What happens when something breaks: the disk, the speaker, the helper of the sound thread or the window.
+//! It has to show, the last good song has to stay, and nothing may stop or wait for ever.
+
+use super::*;
+use crate::gear::Chosen;
+use crate::pretend_disk::{Goes, Pretend};
+use crate::second_core::SecondCore;
+use deck_core::{Alone, KEYS, Layer};
+use serde_json::{Value, json};
+use std::io::ErrorKind;
+
+const NAME: &str = "song-1";
+/// What a disk can say: it is full, not allowed, held by another program, only for reading, or broken.
+const PROBLEMS: [ErrorKind; 5] = [
+    ErrorKind::StorageFull,
+    ErrorKind::PermissionDenied,
+    ErrorKind::ResourceBusy,
+    ErrorKind::ReadOnlyFilesystem,
+    ErrorKind::Other,
+];
+
+fn songs(disk: &Pretend) -> Place<'_> {
+    Place::on(disk, Path::new("songs"))
+}
+
+/// A song with a recording of its own, which is a file of its own.
+fn sung(id: u64, bars: u8) -> Song {
+    let take = Take {
+        id,
+        ticks: 100,
+        sample_rate: 8_000,
+        sound: vec![0.25; id as usize * 500].into(),
+    };
+    Song {
+        bars,
+        layers: vec![Layer {
+            take: Some(take),
+            ..Layer::default()
+        }],
+        ..Song::default()
+    }
+}
+
+fn before() -> Song {
+    sung(1, 2)
+}
+
+fn after() -> Song {
+    sung(2, 4)
+}
+
+/// Everything in it, with every recording. Two songs are also the same when only their recordings differ.
+fn whole(song: &Song) -> (Song, Vec<f32>) {
+    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
+    let sound = takes.flat_map(|take| take.sound.to_vec()).collect();
+    (song.clone(), sound)
+}
+
+fn kept(disk: &Pretend) -> Song {
+    files::kept(songs(disk)).unwrap().0
+}
+
+fn saved(disk: &Pretend) -> Song {
+    files::open(songs(disk), NAME).unwrap()
+}
+
+/// A disk on which the first song is kept and saved, and is safe from a power cut.
+fn with_a_song() -> Pretend {
+    let disk = Pretend::empty();
+    files::keep(songs(&disk), &before(), Some(NAME)).unwrap();
+    disk
+}
+
+/// How many steps it takes to do this well.
+fn steps_of(disk: &Pretend, does: impl Fn(&Pretend)) -> usize {
+    let disk = disk.copy();
+    disk.goes(Goes::Well);
+    does(&disk);
+    disk.steps()
+}
+
+#[derive(Clone, Default)]
+struct Notebook(Arc<Mutex<Vec<(String, Value)>>>);
+
+impl Window for Notebook {
+    fn tell(&self, what: &str, details: impl Serialize + Clone) {
+        let details = serde_json::to_value(details).unwrap();
+        locked(&self.0).push((what.to_owned(), details));
+    }
+}
+
+fn told(app: &App) -> Vec<(String, Value)> {
+    let window = Notebook::default();
+    app.pass_on(&window);
+    locked(&window.0).clone()
+}
+
+/// What the window is told of a trouble that began or is over.
+fn told_of_trouble(app: &App) -> Vec<Value> {
+    let all = told(app).into_iter();
+    all.filter(|(what, _)| what == "trouble")
+        .map(|(_, how)| how)
+        .collect()
+}
+
+fn begins_with(told: &[Value], words: &str) -> bool {
+    matches!(told, [Value::String(text)] if text.starts_with(words))
+}
+
+#[test]
+fn after_a_power_cut_at_any_step_of_saving_the_old_song_or_the_new_one_opens() {
+    let disk = with_a_song();
+    let keep = |disk: &Pretend| files::keep(songs(disk), &after(), Some(NAME));
+    let steps = steps_of(&disk, |disk| keep(disk).unwrap());
+    assert!(steps > 10, "{steps}");
+    let either = [before(), after()].map(|song| whole(&song));
+    for cut in 0..=steps {
+        let disk = disk.copy();
+        disk.goes(Goes::WrongFrom(cut, ErrorKind::Other));
+        assert_eq!(keep(&disk).is_ok(), cut == steps, "step {cut}");
+        for later in disk.after_a_power_cut() {
+            let found = [kept(&later), saved(&later)].map(|song| whole(&song));
+            assert!(
+                found.iter().all(|song| either.contains(song)),
+                "step {cut}: {found:?}"
+            );
+            if cut == steps {
+                assert!(found.iter().all(|song| *song == whole(&after())));
+            }
+            // What was left half done is not in the way.
+            keep(&later).unwrap();
+            assert_eq!(whole(&saved(&later)), whole(&after()));
+        }
+    }
+}
+
+#[test]
+fn after_a_power_cut_at_any_step_the_settings_are_the_old_or_the_new_ones() {
+    let old = Chosen {
+        volume: 0.2,
+        ..Chosen::default()
+    };
+    let new = Chosen {
+        volume: 0.1,
+        speaker: Some("headphones".into()),
+        ..Chosen::default()
+    };
+    let disk = Pretend::empty();
+    gear::write(songs(&disk), &old).unwrap();
+    let steps = steps_of(&disk, |disk| gear::write(songs(disk), &new).unwrap());
+    for cut in 0..=steps {
+        let disk = disk.copy();
+        disk.goes(Goes::WrongFrom(cut, ErrorKind::Other));
+        assert_eq!(gear::write(songs(&disk), &new).is_ok(), cut == steps);
+        for later in disk.after_a_power_cut() {
+            let found = gear::read(songs(&later));
+            let is_right = found == new || (cut < steps && found == old);
+            assert!(is_right, "step {cut}: {found:?}");
+        }
+    }
+}
+
+/// Every way a disk can fail while something is done: once, or from some moment on.
+fn every_fault(steps: usize) -> impl Iterator<Item = Goes> {
+    PROBLEMS.into_iter().flat_map(move |kind| {
+        (0..steps).flat_map(move |step| [Goes::WrongFrom(step, kind), Goes::WrongAt(step, kind)])
+    })
+}
+
+/// The app goes on with the first song, which somebody then changed into the second.
+fn changed(disk: &Pretend) -> App {
+    let app = App::quiet();
+    app.bring_back(songs(disk));
+    assert_eq!(whole(&app.look(Recorder::to_save)), whole(&before()));
+    app.keep_in(songs(disk));
+    app.go_on_with(after());
+    assert_eq!(told_of_trouble(&app), [] as [Value; 0]);
+    app
+}
+
+#[test]
+fn a_song_that_can_not_be_kept_is_told_and_tried_again_and_the_last_good_one_stays() {
+    let disk = with_a_song();
+    let app = changed(&disk);
+    let steps = steps_of(&disk, |disk| app.keep_in(songs(disk)));
+    let either = [before(), after()].map(|song| whole(&song));
+    for goes in every_fault(steps) {
+        let disk = disk.copy();
+        let app = changed(&disk);
+        disk.goes(goes);
+        app.keep_in(songs(&disk));
+        let told = told_of_trouble(&app);
+        assert!(begins_with(&told, "Not saved: "), "{goes:?}: {told:?}");
+        assert_eq!(told_of_trouble(&app), [] as [Value; 0]);
+        assert!(app.trouble().is_some());
+
+        disk.goes(Goes::Well);
+        for song in [kept(&disk), saved(&disk)] {
+            assert!(either.contains(&whole(&song)), "{goes:?}");
+        }
+        app.keep_in(songs(&disk));
+        assert_eq!(told_of_trouble(&app), [json!(null)]);
+        for song in [kept(&disk), saved(&disk)] {
+            assert_eq!(whole(&song), whole(&after()), "{goes:?}");
+        }
+    }
+}
+
+#[test]
+fn the_trouble_is_over_when_the_song_is_again_as_it_was_kept() {
+    let disk = with_a_song();
+    let app = changed(&disk);
+    disk.goes(Goes::WrongFrom(0, ErrorKind::StorageFull));
+    app.keep_in(songs(&disk));
+    assert!(begins_with(&told_of_trouble(&app), "Not saved: "));
+    app.go_on_with(before());
+    app.keep_in(songs(&disk));
+    assert_eq!(told_of_trouble(&app), [json!(null)]);
+}
+
+#[test]
+fn settings_that_can_not_be_kept_are_told_and_tried_again() {
+    let disk = Pretend::empty();
+    let quieter = |disk: &Pretend, volume| {
+        let app = App::quiet();
+        app.set_volume(volume);
+        app.keep_gear_in(songs(disk));
+        app
+    };
+    quieter(&disk, 0.2);
+    let steps = steps_of(&disk, |disk| drop(quieter(disk, 0.1)));
+    for goes in every_fault(steps) {
+        let disk = disk.copy();
+        disk.goes(goes);
+        let app = quieter(&disk, 0.1);
+        let told = told_of_trouble(&app);
+        assert!(
+            begins_with(&told, "Settings not kept: "),
+            "{goes:?}: {told:?}"
+        );
+        disk.goes(Goes::Well);
+        assert!([0.2, 0.1].contains(&gear::read(songs(&disk)).volume));
+        app.keep_gear_in(songs(&disk));
+        assert_eq!(told_of_trouble(&app), [json!(null)]);
+        assert_eq!(gear::read(songs(&disk)).volume, 0.1);
+    }
+}
+
+fn read(disk: &Pretend, name: &str) -> Vec<u8> {
+    songs(disk).read(name).unwrap()
+}
+
+/// The names of what was put aside.
+fn aside(disk: &Pretend) -> Vec<String> {
+    let names = songs(disk).names().into_iter();
+    names.filter(|name| name.contains("damaged")).collect()
+}
+
+/// It may be good, and only held by another program for a moment.
+#[test]
+fn a_last_song_that_can_not_be_read_or_moved_is_never_written_over() {
+    for kind in PROBLEMS {
+        let disk = with_a_song();
+        let text = read(&disk, "current.json");
+        let app = App::quiet();
+        disk.goes(Goes::WrongFrom(0, kind));
+        app.bring_back(songs(&disk));
+        let told = told_of_trouble(&app);
+        assert!(begins_with(&told, "The last song could not be opened: "));
+
+        app.go_on_with(after());
+        // The disk writes again, but the old song still can't be moved.
+        for step in 0..20 {
+            disk.goes(Goes::WrongAt(step, kind));
+            app.keep_in(songs(&disk));
+            disk.goes(Goes::Well);
+            let is_there = aside(&disk).iter().any(|name| read(&disk, name) == text);
+            assert!(is_there || read(&disk, "current.json") == text, "{step}");
+        }
+        app.keep_in(songs(&disk));
+        assert_eq!(aside(&disk).len(), 1);
+        assert_eq!(whole(&kept(&disk)), whole(&after()));
+        assert_eq!(app.trouble(), None);
+    }
+}
+
+#[test]
+fn somebody_hears_where_a_damaged_song_went() {
+    let disk = Pretend::empty();
+    let place = songs(&disk);
+    let damage = |file: &mut dyn crate::disk::NewFile| file.write_all(b"{ half");
+    place.write("current.json", "new", damage).unwrap();
+    let app = App::quiet();
+    app.bring_back(place);
+    let names = aside(&disk);
+    assert_eq!(names.len(), 1);
+    assert!(app.trouble().is_some_and(|text| text.ends_with(&names[0])));
+    // It stays on the screen until something new is kept.
+    app.keep_in(place);
+    assert!(app.trouble().is_some());
+    app.go_on_with(after());
+    app.keep_in(place);
+    assert_eq!(app.trouble(), None);
+}
+
+#[test]
+fn an_empty_disk_is_no_trouble() {
+    let app = App::quiet();
+    app.bring_back(songs(&Pretend::empty()));
+    assert_eq!(app.trouble(), None);
+}
+
+/// A real full disk, which every Linux has.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_real_full_disk_is_told_and_the_last_good_song_stays() {
+    let place = tempfile::tempdir().unwrap();
+    let app = App::quiet();
+    app.go_on_with(before());
+    app.keep_in(place.path());
+    let new = place.path().join("current.new");
+    std::os::unix::fs::symlink("/dev/full", &new).unwrap();
+    app.go_on_with(after());
+    app.keep_in(place.path());
+    assert!(begins_with(&told_of_trouble(&app), "Not saved: "));
+    let kept = || whole(&files::kept(place.path()).unwrap().0);
+    assert_eq!(kept(), whole(&before()));
+    std::fs::remove_file(&new).unwrap();
+    app.keep_in(place.path());
+    assert_eq!(kept(), whole(&after()));
+}
+
+const RATE: u32 = 48_000;
+const LATE: Duration = Duration::from_millis(20);
+
+fn on(note: u8) -> Order {
+    Order::Play(Event::NoteOn {
+        part: KEYS,
+        note,
+        velocity: 1.0,
+    })
+}
+
+fn filled<H: deck_core::Helper>(
+    speakers: &mut audio::Speakers<H>,
+    wires: &Wires,
+    frames: usize,
+) -> Vec<f32> {
+    let mut output = vec![9.0; frames * 2];
+    speakers.fill(&mut output, wires, (Instant::now(), LATE));
+    output
+}
+
+#[test]
+fn a_speaker_that_is_pulled_out_is_told_once_and_nothing_plays_any_more() {
+    for (kind, is_lost) in [
+        (cpal::ErrorKind::DeviceNotAvailable, true),
+        (cpal::ErrorKind::StreamInvalidated, true),
+        (cpal::ErrorKind::Xrun, false),
+        (cpal::ErrorKind::DeviceChanged, false),
+    ] {
+        let app = App::quiet();
+        app.wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
+        let mut speakers = app.speakers((RATE, 2), Alone::default());
+        filled(&mut speakers, &app.wires, 480);
+        assert!(app.wires.position().is_some());
+        while app.wires.heard.pop().is_some() {}
+        app.wires.complain(cpal::Error::new(kind));
+        let wanted = is_lost.then(|| ("lost".to_owned(), json!(LOST)));
+        assert_eq!(told(&app), Vec::from_iter(wanted), "{kind:?}");
+        assert_eq!(told(&app), []);
+        assert_eq!(app.wires.position().is_none(), is_lost);
+        assert_eq!(app.problem().is_some(), is_lost);
+    }
+}
+
+#[test]
+fn a_new_speaker_does_not_play_what_was_asked_while_there_was_none() {
+    let app = App::quiet();
+    (40..90).for_each(|note| app.wires.order(on(note)));
+    // There is no sound card in this test, so it can't begin.
+    assert!(app.sound_from(None).is_err());
+    let mut speakers = app.speakers((RATE, 2), Alone::default());
+    let sound = filled(&mut speakers, &app.wires, 4_800);
+    assert!(sound.iter().all(|x| x.to_bits() == 0));
+}
+
+#[test]
+fn a_helper_that_breaks_gives_silence_and_a_word_and_no_endless_wait() {
+    let app = App::quiet();
+    app.wires.order(on(60));
+    let mut speakers = app.speakers((RATE, 2), SecondCore::after(|| panic!("on purpose")));
+    let (tell, told_sound) = channel();
+    let wires = Arc::clone(&app.wires);
+    spawn(move || {
+        let sound = [480, 4_800].map(|frames| filled(&mut speakers, &wires, frames));
+        tell.send(sound.concat())
+    });
+    let sound = told_sound.recv_timeout(Duration::from_secs(20));
+    let sound = sound.expect("the sound thread waits for a helper that is gone");
+    assert!(sound.iter().all(|x| x.to_bits() == 0));
+    assert_eq!(told(&app)[0], ("lost".to_owned(), json!(LOST)));
+}
+
+/// A window that takes for ever to hear something.
+struct Stuck(Arc<Mutex<()>>);
+
+impl Window for Stuck {
+    fn tell(&self, _: &str, _: impl Serialize + Clone) {
+        drop(locked(&self.0));
+    }
+}
+
+#[test]
+fn a_window_that_is_stuck_does_not_change_the_sound() {
+    let play = |window: Option<Stuck>| {
+        let app = App::quiet();
+        app.step(Order::Open, |it| it.opened(after()));
+        app.wires.order(Order::Run {
+            count_in: false,
+            whole: false,
+        });
+        let mut speakers = app.speakers((RATE, 2), Alone::default());
+        if let Some(window) = window {
+            app.clone().follow(window);
+        }
+        (0..500)
+            .flat_map(|turn: u32| {
+                let note = 40 + (turn % 50) as u8;
+                app.wires.order(on(note));
+                let let_go = Event::NoteOff { part: KEYS, note };
+                app.wires.order(Order::Play(let_go));
+                filled(&mut speakers, &app.wires, 480)
+            })
+            .collect::<Vec<f32>>()
+    };
+    let wait = Arc::new(Mutex::new(()));
+    let held = locked(&wait);
+    let stuck = play(Some(Stuck(Arc::clone(&wait))));
+    drop(held);
+    assert!(stuck.iter().any(|x| x.abs() > 0.1));
+    assert!(stuck == play(None), "the window changed the sound");
+}

@@ -1,14 +1,15 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
+use crate::disk::Place;
 use crate::jobs::Assigned;
 use cpal::traits::{DeviceTrait, HostTrait};
-use cpal::{Device, DeviceId, Host};
+use cpal::{Device, DeviceId, ErrorKind, Host};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 use std::str::FromStr;
 use ts_rs::TS;
 
 const FILE: &str = "settings.json";
+const NEW_FILE: &str = "settings.new";
 /// Linux has a dozen names for every sound card. These work for everybody.
 const USEFUL_ON_LINUX: [&str; 4] = ["default", "pipewire", "pulse", "plughw"];
 
@@ -61,10 +62,12 @@ pub struct Gear {
 }
 
 /// What was chosen the last time. Without the file, or with a damaged one, nothing was.
-pub fn read(folder: &Path) -> Chosen {
-    let chosen: Chosen = std::fs::read_to_string(folder.join(FILE))
+pub fn read<'a>(place: impl Into<Place<'a>>) -> Chosen {
+    let chosen: Chosen = place
+        .into()
+        .read(FILE)
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
+        .and_then(|text| serde_json::from_slice(&text).ok())
         .unwrap_or_default();
     Chosen {
         volume: chosen.volume.clamp(0.0, 1.0),
@@ -72,12 +75,23 @@ pub fn read(folder: &Path) -> Chosen {
     }
 }
 
-pub fn write(folder: &Path, chosen: &Chosen) -> Result<(), Box<dyn std::error::Error>> {
-    std::fs::create_dir_all(folder)?;
-    Ok(std::fs::write(
-        folder.join(FILE),
-        serde_json::to_string(chosen)?,
-    )?)
+/// The old ones stay whole until the new ones are. Without them the volume would be at full the next time.
+pub fn write<'a>(
+    place: impl Into<Place<'a>>,
+    chosen: &Chosen,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let place = place.into();
+    place.make()?;
+    let text = serde_json::to_string(chosen)?;
+    place.write(FILE, NEW_FILE, |file| Ok(file.write_all(text.as_bytes())?))
+}
+
+/// Whether a speaker or microphone stopped for good. After a hiccup it goes on.
+pub fn is_the_end(kind: ErrorKind) -> bool {
+    !matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
+    )
 }
 
 fn default_of(host: &Host, kind: Kind) -> Result<Device, String> {

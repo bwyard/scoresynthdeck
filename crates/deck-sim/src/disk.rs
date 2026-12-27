@@ -1,0 +1,233 @@
+//! The disk that songs and settings are on. A test can give another one, on which anything can go wrong.
+
+use std::fs::File;
+use std::io::{Result, Seek, Write};
+use std::path::{Path, PathBuf};
+
+/// A file that is being written.
+pub trait NewFile: Write + Seek {
+    /// Waits until a power cut can't take away what is in it.
+    fn settle(&self) -> Result<()>;
+}
+
+pub trait Disk: Send + Sync {
+    fn make_folder(&self, folder: &Path) -> Result<()>;
+    fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>>;
+    fn read(&self, file: &Path) -> Result<Vec<u8>>;
+    /// Gives a file another name, in the place of what had it. There is never a moment without either.
+    fn rename(&self, from: &Path, to: &Path) -> Result<()>;
+    /// Waits until a power cut can't take away the names in a folder.
+    fn settle_folder(&self, folder: &Path) -> Result<()>;
+    fn has(&self, file: &Path) -> Result<bool>;
+    /// Of everything in a folder. One that is not there has none.
+    fn names(&self, folder: &Path) -> Vec<String>;
+}
+
+impl NewFile for File {
+    fn settle(&self) -> Result<()> {
+        self.sync_all()
+    }
+}
+
+/// The disk of this computer or deck.
+#[derive(Clone, Copy, Debug)]
+pub struct Computer;
+
+impl Disk for Computer {
+    fn make_folder(&self, folder: &Path) -> Result<()> {
+        std::fs::create_dir_all(folder)
+    }
+
+    fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>> {
+        Ok(Box::new(File::create(file)?))
+    }
+
+    fn read(&self, file: &Path) -> Result<Vec<u8>> {
+        std::fs::read(file)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<()> {
+        std::fs::rename(from, to)
+    }
+
+    #[cfg(unix)]
+    fn settle_folder(&self, folder: &Path) -> Result<()> {
+        File::open(folder)?.sync_all()
+    }
+
+    /// Windows does not open a folder as a file.
+    #[cfg(not(unix))]
+    fn settle_folder(&self, _: &Path) -> Result<()> {
+        Ok(())
+    }
+
+    fn has(&self, file: &Path) -> Result<bool> {
+        file.try_exists()
+    }
+
+    fn names(&self, folder: &Path) -> Vec<String> {
+        std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .filter_map(|file| file.ok()?.file_name().into_string().ok())
+            .collect()
+    }
+}
+
+/// A folder on a disk.
+#[derive(Clone, Copy)]
+pub struct Place<'a> {
+    folder: &'a Path,
+    disk: &'a dyn Disk,
+}
+
+impl<'a> From<&'a Path> for Place<'a> {
+    fn from(folder: &'a Path) -> Self {
+        Self {
+            folder,
+            disk: &Computer,
+        }
+    }
+}
+
+impl<'a> From<&'a PathBuf> for Place<'a> {
+    fn from(folder: &'a PathBuf) -> Self {
+        folder.as_path().into()
+    }
+}
+
+#[cfg(test)]
+impl<'a> Place<'a> {
+    pub fn on(disk: &'a dyn Disk, folder: &'a Path) -> Self {
+        Self { folder, disk }
+    }
+}
+
+impl Place<'_> {
+    pub fn make(self) -> Result<()> {
+        self.disk.make_folder(self.folder)
+    }
+
+    pub fn read(self, name: &str) -> Result<Vec<u8>> {
+        self.disk.read(&self.folder.join(name))
+    }
+
+    pub fn has(self, name: &str) -> Result<bool> {
+        self.disk.has(&self.folder.join(name))
+    }
+
+    pub fn names(self) -> Vec<String> {
+        self.disk.names(self.folder)
+    }
+
+    pub fn rename(self, from: &str, to: &str) -> Result<()> {
+        let [from, to] = [from, to].map(|name| self.folder.join(name));
+        self.disk.rename(&from, &to)?;
+        self.disk.settle_folder(self.folder)
+    }
+
+    /// Writes a file beside the one it takes the place of. A full disk or a power cut leaves the old one whole.
+    pub fn write<E: From<std::io::Error>>(
+        self,
+        name: &str,
+        beside: &str,
+        write: impl FnOnce(&mut dyn NewFile) -> std::result::Result<(), E>,
+    ) -> std::result::Result<(), E> {
+        let mut file = self.disk.create(&self.folder.join(beside))?;
+        write(&mut *file)?;
+        file.flush()?;
+        file.settle()?;
+        drop(file);
+        Ok(self.rename(beside, name)?)
+    }
+}
+
+/// The pretend disk has to do the same as a real one, or the tests with it say nothing.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pretend_disk::Pretend;
+    use std::io::{ErrorKind, SeekFrom};
+
+    fn on_both(test: impl Fn(&dyn Disk, &Path)) {
+        let place = tempfile::tempdir().unwrap();
+        test(&Computer, &place.path().join("songs"));
+        test(&Pretend::empty(), Path::new("songs"));
+    }
+
+    fn text(place: Place, name: &str, text: &str) -> Result<()> {
+        place.write(name, "new", |file| file.write_all(text.as_bytes()))
+    }
+
+    #[test]
+    fn a_file_is_there_whole_after_it_was_written_and_nothing_else_is() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            assert_eq!(place.names(), Vec::<String>::new());
+            assert!(!place.has("a").unwrap());
+            let missing = place.read("a").map_err(|error| error.kind());
+            assert_eq!(missing, Err(ErrorKind::NotFound));
+            place.make().unwrap();
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            text(place, "b", "two").unwrap();
+            text(place, "a", "three").unwrap();
+            assert_eq!(place.read("a").unwrap(), b"three");
+            assert_eq!(place.read("b").unwrap(), b"two");
+            assert!(place.has("a").unwrap() && !place.has("new").unwrap());
+            let mut names = place.names();
+            names.sort();
+            assert_eq!(names, ["a", "b"]);
+        });
+    }
+
+    #[test]
+    fn a_file_that_was_not_finished_leaves_the_old_one() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            let problem = place.write("a", "new", |file| {
+                file.write_all(b"half")?;
+                Err(std::io::Error::from(ErrorKind::StorageFull))
+            });
+            assert_eq!(problem.unwrap_err().kind(), ErrorKind::StorageFull);
+            assert_eq!(place.read("a").unwrap(), b"one");
+            text(place, "a", "two").unwrap();
+            assert_eq!(place.read("a").unwrap(), b"two");
+        });
+    }
+
+    #[test]
+    fn a_name_moves_and_takes_the_place_of_another() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            text(place, "b", "two").unwrap();
+            place.rename("a", "b").unwrap();
+            assert_eq!(place.names(), ["b"]);
+            assert_eq!(place.read("b").unwrap(), b"one");
+            let missing = place.rename("a", "c").map_err(|error| error.kind());
+            assert_eq!(missing, Err(ErrorKind::NotFound));
+        });
+    }
+
+    /// A sound file gets its length written at its beginning when it is done.
+    #[test]
+    fn something_can_be_written_over_the_beginning() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            let written: Result<()> = place.write("a", "new", |file| {
+                file.write_all(b"0000 sound")?;
+                file.seek(SeekFrom::Start(1))?;
+                file.write_all(b"12")?;
+                file.seek(SeekFrom::End(0))?;
+                file.write_all(b"!")
+            });
+            written.unwrap();
+            assert_eq!(place.read("a").unwrap(), b"0120 sound!");
+        });
+    }
+}

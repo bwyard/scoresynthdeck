@@ -83,6 +83,8 @@ pub struct Everything {
     pub parts: [Part; PARTS],
     pub song: ShownSong,
     pub problem: Option<String>,
+    /// Why the song or the settings can't be kept now, or the last song could not be opened.
+    pub trouble: Option<String>,
     /// How loud everything is, from 0 to 1. It belongs to this computer or deck, and not to the song.
     pub volume: f32,
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
