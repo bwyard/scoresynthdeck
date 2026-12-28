@@ -1,6 +1,7 @@
 //! A part that is different in one place of the song only. It is a part of its own that follows the usual one
 //! in everything that was not changed in it.
 
+use crate::extra::{Special, in_order};
 use crate::hits::{Hit, in_time};
 use crate::mix::Level;
 use crate::sections::{Place, Section, SectionName};
@@ -79,20 +80,26 @@ fn layers_followed(before: &[Layer], now: &[Layer], here: Vec<Layer>) -> Vec<Lay
     layers
 }
 
-/// All that a part plays in the beat: on the 16 steps, and between them.
+/// All that a part plays in the beat: on the 16 steps, and between them, and what is special about it.
 type Steps = [Option<u8>; STEPS];
-type Row<'a> = (Option<&'a Steps>, Vec<Hit>);
+type Row<'a> = (Option<&'a Steps>, (Vec<Hit>, Vec<Special>));
 
 fn row(section: &Section, part: usize) -> Row<'_> {
     let hits = section.between.iter().copied();
+    let special = section.special.iter().copied();
     (
         section.steps.get(part),
-        hits.filter(|hit| usize::from(hit.part) == part).collect(),
+        (
+            hits.filter(|hit| usize::from(hit.part) == part).collect(),
+            special.filter(|it| usize::from(it.part) == part).collect(),
+        ),
     )
 }
 
+type Beat = (Vec<Steps>, Vec<Hit>, Vec<Special>);
+
 /// The beat of every part goes along, unless it was changed here.
-fn beat_followed(before: &Section, now: &Section, here: &Section) -> (Vec<Steps>, Vec<Hit>) {
+fn beat_followed(before: &Section, now: &Section, here: &Section) -> Beat {
     let rows = (0..here.steps.len()).map(|part| {
         let mine = row(here, part);
         if mine == row(before, part) {
@@ -101,19 +108,21 @@ fn beat_followed(before: &Section, now: &Section, here: &Section) -> (Vec<Steps>
             mine
         }
     });
-    let (steps, between): (Vec<_>, Vec<_>) = rows.unzip();
+    let (steps, rest): (Vec<_>, Vec<_>) = rows.unzip();
+    let (between, special): (Vec<_>, Vec<_>) = rest.into_iter().unzip();
     let steps = steps.into_iter().flatten().copied().collect();
-    (steps, in_time(between.concat()))
+    (steps, in_time(between.concat()), in_order(special.concat()))
 }
 
 fn section_followed(before: &Section, now: &Section, here: Section) -> Section {
-    let (steps, between) = beat_followed(before, now, &here);
+    let (steps, between, special) = beat_followed(before, now, &here);
     Section {
         name: now.name,
         of: here.of,
         bars: followed(&before.bars, now.bars, here.bars),
         steps,
         between,
+        special,
         layers: layers_followed(&before.layers, &now.layers, here.layers),
         beat: level_followed(before.beat, now.beat, here.beat),
     }
@@ -175,6 +184,7 @@ fn is_as(section: &Section, usual: &Section) -> bool {
     section.bars == usual.bars
         && section.steps == usual.steps
         && section.between == usual.between
+        && section.special == usual.special
         && section.beat == usual.beat
         && section.layers == usual.layers
 }
@@ -344,8 +354,8 @@ impl Song {
             return false;
         };
         let Some(at) = layer else {
-            return (&usual.steps, &usual.between, usual.beat)
-                != (&self.steps, &self.between, self.beat);
+            return (&usual.steps, &usual.between, &usual.special, usual.beat)
+                != (&self.steps, &self.between, &self.special, self.beat);
         };
         let here = self.layers.get(at);
         here.is_some_and(|here| numbered(&usual.layers, here.id) != Some(here))

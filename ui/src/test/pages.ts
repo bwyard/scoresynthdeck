@@ -56,6 +56,7 @@ export const FURTHER = [
   { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
   { page: 'Length of the loop', way: ['Beat', /^Loop /], label: 'Loop' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
+  { page: 'Extras', way: ['Build', 'Notes', 'Add C4', 'More', 'Extras'], label: 'Chance' },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
   { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },

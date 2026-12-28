@@ -5,7 +5,7 @@
 mod ear;
 
 use deck_core::{
-    BEAT, BLOCK, Event, GROUPS, KEYS, KNOBS, Layer, Note, Part, Preset, SOUNDS, Song, Synth,
+    BEAT, BLOCK, Event, Extra, GROUPS, KEYS, KNOBS, Layer, Note, Part, Preset, SOUNDS, Song, Synth,
     first_parts, render,
 };
 use ear::{heard_level, hz_of, loudest, pitch, sharpest};
@@ -174,6 +174,7 @@ fn layer(note: impl Fn(Note) -> Vec<Note>) -> Layer {
         note: 48,
         velocity: 0.8,
         voice,
+        extra: Extra::default(),
     };
     Layer {
         notes: note(first),

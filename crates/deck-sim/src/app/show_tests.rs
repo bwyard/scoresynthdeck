@@ -76,6 +76,7 @@ fn on_stage() -> Stage {
                 note,
                 velocity: 0.8,
                 voice,
+                extra: deck_core::Extra::default(),
             }],
             ..Layer::default()
         };

@@ -13,8 +13,8 @@
 )]
 
 use deck_core::{
-    Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, StripDial, changed,
-    first_parts,
+    Alone, Change, Deck, Effects, Event, Extra, KEYS, Layer, Note, Order, STEP, Song, StripDial,
+    changed, first_parts,
 };
 use std::collections::VecDeque;
 use std::hint::black_box;
@@ -164,6 +164,7 @@ fn with_notes(count: i64) -> Arc<Song> {
         note: 60,
         velocity: 0.5,
         voice,
+        extra: Extra::default(),
     };
     let layer = Layer {
         notes: (0..count).map(note).collect(),

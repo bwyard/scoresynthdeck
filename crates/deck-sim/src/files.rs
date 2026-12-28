@@ -23,7 +23,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 6;
+const FORMAT: u32 = 7;
+/// A song in which every note always plays, with the pitch it was made with.
+const MIXER: u32 = 6;
 /// A song in which the mixer does nothing, every note of the beat is on one of the 16 steps, and no layers belong
 /// together.
 const SAMPLES: u32 = 5;
@@ -150,8 +152,10 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
+    if song.has_extras() {
         FORMAT
+    } else if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
+        MIXER
     } else if !song.has_no_samples() {
         SAMPLES
     } else if !song.has_first_levels()
@@ -490,9 +494,9 @@ mod tests {
     use super::*;
     use deck_core::{
         Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, Effects, Ending, EndingKind, Event,
-        Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order, Output, Pace, Part,
-        SOUNDS, Scale, SectionName, Shape, Solo, SoundGroup, Source, Speakers, Strip, StripDial,
-        Strum, When, changed, first_parts,
+        Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order, Output, Pace,
+        Part, SOUNDS, STEP, Scale, SectionName, Shape, Solo, SoundGroup, Source, Speakers, Strip,
+        StripDial, Strum, When, changed, first_parts,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -994,6 +998,7 @@ mod tests {
             note: 60,
             velocity: 0.5,
             voice: part,
+            extra: Extra::default(),
         };
         let song = Song {
             layers: vec![Layer {
@@ -1053,6 +1058,7 @@ mod tests {
             note: 40,
             velocity: 0.5,
             voice: part,
+            extra: Extra::default(),
         };
         let mut steps = Song::default().steps;
         steps[2][5] = Some(40);
@@ -1179,6 +1185,7 @@ mod tests {
             note: 33,
             velocity: 0.5,
             voice: song.parts[1],
+            extra: Extra::default(),
         };
         Song {
             layers: vec![Layer {
@@ -1317,6 +1324,69 @@ mod tests {
     }
 
     #[test]
+    fn how_often_a_step_plays_is_saved_and_only_then_an_older_app_can_not_open_it() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let file = place.path().join("song-1.json");
+        let text_of = |song: &Song| -> Result<String> {
+            save(place.path(), "song-1", song)?;
+            assert_eq!(open(place.path(), "song-1")?, *song);
+            Ok(std::fs::read_to_string(&file)?)
+        };
+        let note = Note {
+            at: 0,
+            length: STEP,
+            part: 0,
+            note: 60,
+            velocity: 0.8,
+            voice: beat().parts[0],
+            extra: Extra::default(),
+        };
+        let layers = vec![Layer {
+            notes: vec![note],
+            ..Layer::default()
+        }];
+        let song = Song { layers, ..beat() };
+        let old = text_of(&song)?;
+        assert!(!old.contains("extra") && !old.contains("special"));
+        assert!(!old.contains("\"format\":7"));
+        let of = |chance| Change::Note {
+            how: NoteChange::Chance {
+                layer: 0,
+                index: 0,
+                chance,
+            },
+        };
+        let in_layer = song.changed(of(50));
+        let text = text_of(&in_layer)?;
+        assert!(text.contains("\"format\":7") && text.contains("\"extra\":{\"chance\":50}"));
+        // Always is as before, to the last letter.
+        let back = in_layer.changed(of(100));
+        assert_eq!(text_of(&back)?, old);
+        let part = 1;
+        let in_beat = beat().changed(Change::Note {
+            how: NoteChange::HitChance {
+                part,
+                at: 0,
+                chance: 25,
+            },
+        });
+        assert!(in_beat.has_extras());
+        // In a part that is not open too.
+        let copied = in_beat.changed(Change::Arrange { how: Arrange::Copy });
+        let without = copied.changed(Change::Step {
+            part,
+            step: 0,
+            note: None,
+        });
+        assert_eq!(without.special, []);
+        let text = text_of(&without)?;
+        assert!(text.contains("\"format\":7"));
+        std::fs::write(&file, text.replace("\"chance\":25", "\"chance\":0"))?;
+        assert!(open(place.path(), "song-1").is_err());
+        Ok(())
+    }
+
+    #[test]
     fn how_the_keys_are_played_is_saved_and_older_songs_have_no_help() -> Result<()> {
         let place = tempfile::tempdir()?;
         let easy = Easy {
@@ -1393,6 +1463,7 @@ mod tests {
                 note: 60,
                 velocity: 0.5,
                 voice,
+                extra: Extra::default(),
             }],
             ..Layer::default()
         });
@@ -1455,6 +1526,7 @@ mod tests {
                 sound: new,
                 ..first
             },
+            extra: Extra::default(),
         });
         assert!(has_format(&played, "\"format\":4")?);
         Ok(())
@@ -1475,6 +1547,7 @@ mod tests {
                 note: note + above,
                 velocity: 0.8,
                 voice,
+                extra: Extra::default(),
             });
             Ok::<_, Box<dyn Error>>(Layer {
                 notes: notes.into(),

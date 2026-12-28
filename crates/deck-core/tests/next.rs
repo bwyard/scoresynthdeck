@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Effects, Event, Heard, KEYS, Layer, Note, Order,
-    STEP, Song, first_parts,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Effects, Event, Extra, Heard, KEYS, Layer, Note,
+    Order, STEP, Song, first_parts,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -23,6 +23,7 @@ fn layers(bars: u8, first: u8) -> Vec<Layer> {
         note: first + bar,
         velocity: 0.8,
         voice: first_parts()[0],
+        extra: Extra::default(),
     };
     vec![Layer {
         notes: (0..bars).map(note).collect(),
@@ -229,6 +230,7 @@ fn wet(beat_only: bool) -> Song {
         note: 60,
         velocity: 0.9,
         voice: first_parts()[usize::from(KEYS)],
+        extra: Extra::default(),
     };
     let mut song = Song {
         tempo: 240.0,

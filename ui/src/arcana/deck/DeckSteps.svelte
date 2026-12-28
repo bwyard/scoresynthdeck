@@ -5,6 +5,7 @@
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
   import LoopButton from '../../sigils/LoopButton.svelte';
+  import StepExtras from '../../sigils/StepExtras.svelte';
   import StepLines from '../../sigils/StepLines.svelte';
   import StepNote from '../../sigils/StepNote.svelte';
   import StepTools from '../../sigils/StepTools.svelte';
@@ -15,7 +16,12 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { listing, tape } = $derived(session);
-  const PANELS = { note: StepNote, more: StepTools, lines: StepLines } as const;
+  const PANELS = {
+    note: StepNote,
+    extra: StepExtras,
+    more: StepTools,
+    lines: StepLines,
+  } as const;
   const Panel = $derived(PANELS[listing.panel]);
   const isNote = $derived(listing.panel === 'note');
 

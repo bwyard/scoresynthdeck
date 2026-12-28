@@ -7,10 +7,10 @@ use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid,
-    Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note, NoteChange,
-    Order, Output, PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, Shape, ShapeDial,
-    Solo, Song, SoundGroup, Source, StripDial, Strum, Take, Track, Wave, first_parts,
+    Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, Extra,
+    GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note,
+    NoteChange, Order, Output, PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, Shape,
+    ShapeDial, Solo, Song, SoundGroup, Source, StripDial, Strum, Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -252,6 +252,10 @@ fn full() -> Song {
         note: 48 + (at % 24) as u8,
         velocity: 0.7,
         voice,
+        extra: Extra {
+            chance: 60,
+            ..Extra::default()
+        },
     };
     let take = Take {
         id: 1,
@@ -283,7 +287,15 @@ fn full() -> Song {
         at,
         note: Some(45),
     });
+    let chances = (0..17_u8).map(|part| Change::Note {
+        how: NoteChange::HitChance {
+            part,
+            at: 0,
+            chance: 50,
+        },
+    });
     beat.chain(between)
+        .chain(chances)
         .fold(Song { layers, ..song }, Song::changed)
         .drawn(&[0, 1].map(|beat| Point {
             at: beat * BEAT * 6,
@@ -430,6 +442,7 @@ fn it_asks_for_no_memory_while_a_layer_is_split_and_plays_in_turns() {
         note: 40 + nth,
         velocity: 0.7,
         voice: *voice,
+        extra: Extra::default(),
     };
     let layer = Layer {
         notes: (0..60).zip(voices.iter().cycle()).map(note).collect(),

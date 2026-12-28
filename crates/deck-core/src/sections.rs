@@ -3,6 +3,7 @@
 
 use crate::easy::NOTES;
 use crate::ending::{Closing, Ending};
+use crate::extra::{self, Moment, Special, extra_of};
 use crate::hits::{Hit, are_sound};
 use crate::line::{Line, Point};
 use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
@@ -42,6 +43,8 @@ pub struct Section {
     pub steps: Vec<[Option<u8>; STEPS]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub between: Vec<Hit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub special: Vec<Special>,
     pub layers: Vec<Layer>,
     #[serde(default, skip_serializing_if = "is_first")]
     pub beat: Level,
@@ -121,12 +124,15 @@ pub(crate) struct Round<'a> {
     bars: u8,
     pub(crate) steps: &'a [[Option<u8>; STEPS]],
     pub(crate) between: &'a [Hit],
+    special: &'a [Special],
     layers: &'a [Layer],
     beat: Level,
     /// The only thing that is heard, if not everything is.
     only: Option<Track>,
     /// How often it goes round before its last bar is over.
     times: u8,
+    /// The number of the place that plays it.
+    place: u32,
 }
 
 pub(crate) const STEP_VELOCITY: f32 = 0.8;
@@ -148,8 +154,12 @@ impl<'a> Round<'a> {
     }
 
     /// In a place that plays it so often.
-    pub fn times(self, times: u8) -> Self {
-        Self { times, ..self }
+    pub fn in_place(self, Place { times, id, .. }: Place) -> Self {
+        Self {
+            times,
+            place: id,
+            ..self
+        }
     }
 
     /// All of its place, in ticks.
@@ -196,6 +206,10 @@ impl<'a> Round<'a> {
     /// Whether any part plays something in the beat.
     pub fn has_beat(self) -> bool {
         self.has_hits_between() || self.steps.iter().flatten().any(Option::is_some)
+    }
+
+    pub fn has_special(self) -> bool {
+        !self.special.is_empty()
     }
 
     pub fn has_hits_between(self) -> bool {
@@ -293,6 +307,14 @@ impl<'a> Round<'a> {
         let (whole, tick) = (self.whole(), passed % self.length());
         let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
         let is_time = self.is_time_for(self.beat.when, passed);
+        let moment = Moment {
+            place: self.place,
+            passed,
+        };
+        let is_played = move |part| {
+            let extra = extra_of(self.special, part, tick % BAR);
+            is_time && self.has_beat_of(part) && extra.plays(moment, part, None)
+        };
         let hit = move |part, note, length| Due {
             part,
             note,
@@ -304,16 +326,19 @@ impl<'a> Round<'a> {
             line: None,
         };
         let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
-            let step = step.filter(|_| is_time && self.has_beat_of(part));
-            Some(hit(part, (*steps.get(step?)?)?, STEP_LENGTH))
+            let note = (*steps.get(step?)?)?;
+            is_played(part).then(|| hit(part, note, STEP_LENGTH))
         });
         let now = self.between.iter().filter(move |it| it.at == tick % BAR);
         let between = now
-            .filter(move |it| is_time && self.has_beat_of(it.part))
+            .filter(move |it| is_played(it.part))
             .map(move |it| hit(it.part, it.note, it.length()));
         let part = self.length();
         let heard = self.heard();
         let played = heard.flat_map(move |(first, _)| self.played(first, passed));
+        // After the turns of the notes, so that one that is left out changes nothing for the others.
+        let played = played
+            .filter(move |(_, _, note)| note.extra.plays(moment, note.part, Some(&note.voice)));
         let played = played.map(move |(at, layer, note)| Due {
             part: note.part,
             note: note.note,
@@ -374,6 +399,7 @@ impl<'a> Round<'a> {
             && self.steps.len() == PARTS
             && steps.all(|note| *note < NOTES)
             && are_sound(self.between)
+            && extra::are_sound(self.special)
             && layers.all(|layer| {
                 is_volume(layer.volume)
                     && layer.strip.is_sound()
@@ -391,10 +417,12 @@ impl Section {
             bars: self.bars,
             steps: &self.steps,
             between: &self.between,
+            special: &self.special,
             layers: &self.layers,
             beat: self.beat,
             only: None,
             times: 1,
+            place: 0,
         }
     }
 }
@@ -423,10 +451,12 @@ impl Song {
             bars: self.bars,
             steps: &self.steps,
             between: &self.between,
+            special: &self.special,
             layers: &self.layers,
             beat: self.beat,
             only: None,
             times: 1,
+            place: 0,
         }
     }
 
@@ -634,6 +664,7 @@ impl Song {
             bars: self.bars,
             steps: self.steps.clone(),
             between: self.between.clone(),
+            special: self.special.clone(),
             layers: self.layers.clone(),
             beat: self.beat,
         }
@@ -647,6 +678,7 @@ impl Song {
             bars: self.bars,
             steps: std::mem::take(&mut self.steps),
             between: std::mem::take(&mut self.between),
+            special: std::mem::take(&mut self.special),
             layers: std::mem::take(&mut self.layers),
             beat: self.beat,
         };
@@ -669,6 +701,7 @@ impl Song {
             bars: now.bars,
             steps: now.steps,
             between: now.between,
+            special: now.special,
             layers: now.layers,
             beat: now.beat,
             before,

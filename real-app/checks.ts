@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
 import type { App } from './app';
@@ -50,6 +51,18 @@ export const saveSong = async (app: App) => {
   );
   const name = (await find()) ?? '';
   return { name, file: openSoundFile(join(app.songs, `${name}.wav`)) };
+};
+
+/** The same for a song that was saved before. It keeps its name, so only its file tells when it is done. */
+export const saveAgain = async (app: App, name: string) => {
+  const path = join(app.songs, `${name}.wav`);
+  const before = statSync(path).mtimeMs;
+  await app.press('Save');
+  await until(
+    () => statSync(path).mtimeMs > before,
+    () => 'the song is not saved again',
+  );
+  return openSoundFile(path);
 };
 
 /** Does something, and waits until there is a sound. */

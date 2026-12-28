@@ -2,8 +2,8 @@
 #![allow(clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BEAT, BLOCK, Change, Cut, Deck, Event, Heard, KEYS, Layer, Note, Order, Part, Play,
-    SAMPLE, STEP, Sample, Song, Wave, first_parts, name_of, render,
+    Alone, BEAT, BLOCK, Change, Cut, Deck, Event, Extra, Heard, KEYS, Layer, Note, Order, Part,
+    Play, SAMPLE, STEP, Sample, Song, Wave, first_parts, name_of, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -389,6 +389,7 @@ fn note(at: i64, voice: Part) -> Note {
         note: 62,
         velocity: 0.9,
         voice,
+        extra: Extra::default(),
     }
 }
 

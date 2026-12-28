@@ -1,5 +1,6 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
+use crate::extra::{Extra, Special};
 use crate::hits::Hit;
 use crate::line::{Line, Point};
 use crate::mix::{
@@ -39,6 +40,9 @@ pub struct Note {
     pub note: u8,
     pub velocity: f32,
     pub voice: Part,
+    /// What it has beyond that. Most notes have nothing.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub extra: Extra,
 }
 
 impl Note {
@@ -49,6 +53,7 @@ impl Note {
             && usize::from(self.part) < PARTS
             && (0.0..=1.0).contains(&self.velocity)
             && self.voice.is_sound()
+            && self.extra.is_sound()
     }
 }
 
@@ -242,6 +247,9 @@ pub struct Song {
     /// The notes of the pattern that are not on one of these steps.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub between: Vec<Hit>,
+    /// Which steps of the pattern have more than their note.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub special: Vec<Special>,
     pub layers: Vec<Layer>,
     /// Songs from before there were effects have none.
     #[serde(default)]
@@ -475,6 +483,7 @@ impl Default for Song {
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
             between: Vec::new(),
+            special: Vec::new(),
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
@@ -607,6 +616,10 @@ impl Song {
                     .and_then(|steps| steps.get_mut(usize::from(step)))
                 {
                     *place = note.filter(|note| *note < NOTES);
+                    if place.is_none() {
+                        let at = i64::from(step) * STEP;
+                        self.special.retain(|it| (it.part, it.at) != (part, at));
+                    }
                 }
             }
             Change::Hit { part, at, note } => return self.with_hit(part, at, note),
@@ -748,6 +761,7 @@ mod tests {
             note,
             velocity: 0.5,
             voice: first_parts()[3],
+            extra: Extra::default(),
         }
     }
 

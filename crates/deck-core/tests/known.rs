@@ -19,8 +19,8 @@
 )]
 
 use deck_core::{
-    Alone, Arrange, BEAT, Change, Deck, EffectDial, Layer, Movement, Note, Order, Output, Point,
-    STEP, Shape, Song, SoundGroup, Source, Speakers, Take, render_sides,
+    Alone, Arrange, BEAT, Change, Deck, EffectDial, Extra, Layer, Movement, Note, Order, Output,
+    Point, STEP, Shape, Song, SoundGroup, Source, Speakers, Take, render_sides,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -78,6 +78,7 @@ fn layer(song: &Song, part: u8, notes: &[(i64, i64, u8)]) -> Layer {
         note,
         velocity: 0.7,
         voice: song.parts[usize::from(part)],
+        extra: Extra::default(),
     };
     Layer {
         notes: notes.iter().map(note).collect(),

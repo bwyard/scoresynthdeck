@@ -13,6 +13,8 @@ const note = (bar: number) => ({
   note: 60,
   loudness: 1,
   sound: 'Organ',
+  part: 0,
+  chance: 100,
 });
 const layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [note(1), note(3), note(4)] };
 const LOOP: Song = { ...EMPTY, bars: 4, layers: [layer], canUndo: true };

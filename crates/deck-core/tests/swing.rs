@@ -3,8 +3,8 @@
 
 use deck_core::{
     Alone, Arpeggio, Arrange, BAR, BEAT, BLOCK, Change, Cut, Deck, Easy, Ending, EndingKind, Event,
-    Heard, KEYS, Layer, Note, Order, Pace, Part, Play, Point, SAMPLE, STEP, Sample, Song, Swing,
-    Take, Wave, first_parts, render,
+    Extra, Heard, KEYS, Layer, Note, Order, Pace, Part, Play, Point, SAMPLE, STEP, Sample, Song,
+    Swing, Take, Wave, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -25,6 +25,7 @@ fn note(at: i64, length: i64, note: u8) -> Note {
         note,
         velocity: 0.7,
         voice: first_parts()[0],
+        extra: Extra::default(),
     }
 }
 

@@ -23,6 +23,7 @@ export const EMPTY: Song = {
   grows: false,
   steps: [],
   between: [],
+  special: [],
   layers: [],
   beat: AS_MADE,
   beatDifferent: false,

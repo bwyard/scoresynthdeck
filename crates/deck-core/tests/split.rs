@@ -42,6 +42,7 @@ fn note(at: i64, (part, voice): (u8, Part), note: u8) -> Note {
         note,
         velocity: 0.8,
         voice,
+        extra: deck_core::Extra::default(),
     }
 }
 

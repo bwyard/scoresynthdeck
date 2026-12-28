@@ -22,6 +22,7 @@ fn song(bars: u8) -> Song {
         note: 40 + bar,
         velocity: 0.8,
         voice: first_parts()[0],
+        extra: deck_core::Extra::default(),
     };
     Song {
         tempo: 240.0,

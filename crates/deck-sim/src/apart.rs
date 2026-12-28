@@ -143,7 +143,7 @@ mod tests {
     use super::*;
     use crate::files::{Saved, names};
     use deck_core::{
-        Arrange, BAR, Change, Event, GROUPS, Group, Layer, Note, SOUNDS, SoundGroup, Source,
+        Arrange, BAR, Change, Event, Extra, GROUPS, Group, Layer, Note, SOUNDS, SoundGroup, Source,
         Speakers, Take, first_parts, name_of,
     };
     use proptest::prelude::*;
@@ -173,6 +173,7 @@ mod tests {
             note,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         };
         Layer {
             notes: vec![note],

@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BAR, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, KEYS, Layer, MixerDial, Movement,
-    Note, Order, Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Take, Wave,
-    first_parts, render_sides,
+    Alone, BAR, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, Extra, KEYS, Layer, MixerDial,
+    Movement, Note, Order, Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Take,
+    Wave, first_parts, render_sides,
 };
 use std::sync::Arc;
 
@@ -86,6 +86,7 @@ fn song(sounds: impl IntoIterator<Item = usize>, effects: Effects) -> Song {
         note: 48 + at as u8 * 7,
         velocity: 0.9,
         voice: voice(sound),
+        extra: Extra::default(),
     };
     let notes = sounds
         .into_iter()
@@ -237,6 +238,7 @@ fn what_still_sounds_ends_without_a_click() {
                     note: 48,
                     velocity: 0.9,
                     voice: first_parts()[usize::from(KEYS)],
+                    extra: Extra::default(),
                 }],
                 ..Layer::default()
             }];
@@ -302,6 +304,7 @@ fn hit(effects: Effects) -> Song {
         note: 60,
         velocity: 0.9,
         voice,
+        extra: Extra::default(),
     };
     let layer = Layer {
         notes: vec![note],
@@ -501,5 +504,46 @@ fn a_split_and_mixed_song_is_as_in_its_file_too() {
         }
         let played = stage.play([Order::Open(new), RUN], BAR_FRAMES);
         assert_eq!(differs(&played, &file, 0), None, "once all is quiet");
+    }
+}
+
+/// Which notes of a chance play is counted from where the song begins, and not from anything before.
+#[test]
+fn notes_that_play_only_sometimes_are_the_ones_of_the_file() {
+    const BARS: usize = 6;
+    let frames = BAR_FRAMES * BARS;
+    let mut new = song([2, 9, 20], WET);
+    for (at, note) in new.layers[0].notes.iter_mut().enumerate() {
+        note.extra.chance = [30, 50, 70][at % 3];
+    }
+    let mut always = new.clone();
+    always.layers[0].notes.iter_mut().for_each(|note| {
+        note.extra.chance = 100;
+    });
+    let new = Arc::new(new);
+    let file = render_sides(&new, RATE, BARS as u16);
+    let is_as_file = |played: &[f32], from: usize, when: &str| {
+        let both = played.chunks(SIDES).zip(file.chunks(SIDES));
+        let mut both = both.take(frames - BLOCK).skip(from);
+        assert_eq!(both.position(|(one, other)| one != other), None, "{when}");
+    };
+    assert_ne!(file, render_sides(&Arc::new(always), RATE, BARS as u16));
+
+    let mut stage = Stage::new(song([4, 17], WET));
+    stage.play([RUN], BAR_FRAMES * 5 / 2);
+    stage.play([Order::Stop], RATE as usize * 30);
+    let next = [
+        Order::Ready(Some((1, Arc::clone(&new)))),
+        Order::NextSong(true),
+    ];
+    is_as_file(&stage.play(next, frames), 0, "as the next song of a show");
+    stage.play([Order::Settled(1)], BAR_FRAMES);
+    for (when, orders) in [
+        ("again", vec![Order::Stop, RUN]),
+        ("without a stop", vec![RUN]),
+        ("from its first step", vec![Order::Stop, FROM_ZERO]),
+    ] {
+        is_as_file(&stage.play(orders, frames), FADED, when);
+        stage.play([], BAR_FRAMES * 3 / 2);
     }
 }

@@ -66,7 +66,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     'Sound before | Sound after | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
   ),
   steps: list(
-    'Loop … | What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+    'Loop … | What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
     'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Shorter | Longer | Pull into time | Split by sound | Take this layer out',

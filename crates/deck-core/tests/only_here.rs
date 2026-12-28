@@ -1,7 +1,7 @@
 //! A part that is different in one place of the song only.
 
 use deck_core::{
-    Arrange, BAR, BLOCK, Change, Layer, Level, Note, NoteChange, Output, STEP, Section,
+    Arrange, BAR, BLOCK, Change, Extra, Layer, Level, Note, NoteChange, Output, STEP, Section,
     SectionName, Song, SoundGroup, Source, Span, SpanChange, Speakers, Take, Track, first_parts,
     render,
 };
@@ -20,6 +20,7 @@ fn note(at: i64, note: u8) -> Note {
         note,
         velocity: 0.8,
         voice: first_parts()[0],
+        extra: Extra::default(),
     }
 }
 
@@ -114,6 +115,7 @@ fn part(song: &Song, section: usize) -> Section {
         bars: opened.bars,
         steps: opened.steps,
         between: opened.between,
+        special: opened.special,
         layers: opened.layers.into_iter().map(bare).collect(),
         beat: opened.beat,
     }

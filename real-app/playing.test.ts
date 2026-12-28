@@ -10,6 +10,8 @@ import {
   isInTune,
   PLACES,
   SAVED,
+  saveAgain,
+  saveSong,
   STATUS,
   waitForRecording,
   writesNotes,
@@ -398,6 +400,64 @@ describe('the list of steps', () => {
   it('adds, changes and plays a note, and Undo takes it back', async () => {
     await app.press('New');
     await writesNotes(app);
+  });
+
+  it('plays a note in some of the rounds, the same ones in every file, and with the sound of a pad', async () => {
+    const BAR = 2.4;
+    type File = Awaited<ReturnType<typeof saveAgain>>;
+    /** Four rounds of two bars are in the file. */
+    const roundsIn = (file: File) =>
+      [0, 1, 2, 3].filter((round) => file.most(round * 2 * BAR, round * 2 * BAR + 0.3) > 0.01);
+    await app.press('New');
+    await app.set('Speed', '100');
+    await app.set('Loop', '2 bars');
+    await app.press('Note 60');
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Notes');
+    await app.pressOnScreen('New layer');
+    await app.pressOnScreen('Add C4');
+    await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('C4');
+    const { name, file: always } = await saveSong(app);
+    expect(roundsIn(always)).toEqual([0, 1, 2, 3]);
+
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Extras');
+    await app.pressOnScreen('Plays less often');
+    await app.pressOnScreen('Plays less often');
+    await app.pressOnScreen('Plays less often');
+    await app.pressOnScreen('Plays less often');
+    await expect.poll(() => app.text('.device')).toContain('Chance 50%');
+    expect(await app.textThatDoesNotFit()).toEqual([]);
+    expect(await app.buttonsOnOthers()).toEqual([]);
+    const rounds = roundsIn(await saveAgain(app, name));
+    expect(rounds.length).toBeGreaterThan(0);
+    expect(rounds.length).toBeLessThan(4);
+
+    await app.press('New');
+    await app.press('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
+    const again = await saveAgain(app, name);
+    expect(roundsIn(again)).toEqual(rounds);
+
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Notes');
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Extras');
+    const [first = 0] = rounds;
+    const isC4 = (file: File) => file.notes(first * 2 * BAR + 0.1).includes(60);
+    expect(isC4(again)).toBe(true);
+    const sound = () => app.text('[aria-label="Sound of this note"] option:checked');
+    await app.setOnScreen('Sound of this note', 'pad 1');
+    await expect.poll(sound).toMatch(/^pad 1, /);
+    const other = await saveAgain(app, name);
+    expect(roundsIn(other).length).toBeGreaterThan(0);
+    const same = (file: File) => file.most(0, 8 * BAR);
+    expect(same(other)).not.toBe(same(again));
+    await app.press('Undo');
+    await expect.poll(sound).not.toMatch(/^pad 1, /);
   });
 });
 

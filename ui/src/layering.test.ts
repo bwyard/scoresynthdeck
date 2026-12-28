@@ -205,6 +205,8 @@ describe('the page Layers', () => {
         note: 60,
         loudness: 1,
         sound,
+        part: 0,
+        chance: 100,
       })),
     };
     const openPlayed = async () => {

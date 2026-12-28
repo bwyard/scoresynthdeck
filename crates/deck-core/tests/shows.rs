@@ -24,6 +24,7 @@ fn layers(bars: u8, first: u8, length: i64) -> Vec<Layer> {
         note: first + bar,
         velocity: 0.8,
         voice: first_parts()[usize::from(KEYS)],
+        extra: deck_core::Extra::default(),
     };
     vec![Layer {
         notes: (0..bars).map(note).collect(),

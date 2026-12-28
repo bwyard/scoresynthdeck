@@ -138,6 +138,7 @@ fn organ(note: u8) -> Layer {
                 sound: ORGAN,
                 ..voice
             },
+            extra: deck_core::Extra::default(),
         }],
         ..Layer::default()
     }
@@ -417,6 +418,7 @@ fn a_pad_that_is_off_is_silent_in_the_beat_and_by_hand_but_not_in_a_layer() {
             note: 33,
             velocity: 0.8,
             voice: song.parts[1],
+            extra: deck_core::Extra::default(),
         }],
         ..Layer::default()
     };

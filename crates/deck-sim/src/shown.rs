@@ -4,7 +4,7 @@ use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Mixer, Note, Output,
     PARTS, Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song,
-    Sound, Starts, Strip, Switch, When, named_in, sound_at, switch_of,
+    Sound, Special, Starts, Strip, Switch, When, named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -236,6 +236,8 @@ pub struct ShownSong {
     steps: Vec<[Option<u8>; STEPS]>,
     /// The notes of the beat that are not on one of these steps.
     between: Vec<Hit>,
+    /// Which steps of the beat have more than their note.
+    special: Vec<Special>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -267,6 +269,10 @@ struct ShownNote {
     loudness: f32,
     /// The name of its sound.
     sound: String,
+    /// The pad it is from, or 0 for the piano.
+    part: u8,
+    /// How often it plays, in percent.
+    chance: u8,
 }
 
 impl ShownNote {
@@ -277,6 +283,8 @@ impl ShownNote {
             note: note.note,
             loudness: note.velocity,
             sound: named_in(samples, &note.voice),
+            part: note.part,
+            chance: note.extra.chance,
         }
     }
 }
@@ -414,6 +422,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             between: song.between.clone(),
+            special: song.special.clone(),
             layers: song
                 .layers
                 .iter()
@@ -610,7 +619,8 @@ mod tests {
         );
         assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
         let first = json!({
-            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name, "part": 0,
+            "chance": 100,
         });
         assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));

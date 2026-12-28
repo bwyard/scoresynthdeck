@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
 use deck_core::{
-    Alone, Change, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, Output, Part,
-    SOUNDS, STEP, Song, Strip, StripDial, first_parts, render,
+    Alone, Change, Deck, Event, Extra, KEYS, Layer, Movement, MovementDial, Note, Order, Output,
+    Part, SOUNDS, STEP, Song, Strip, StripDial, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -181,6 +181,7 @@ fn recorded() -> Arc<Song> {
         note: 60,
         velocity: 0.8,
         voice,
+        extra: Extra::default(),
     };
     Arc::new(Song {
         bars: 1,

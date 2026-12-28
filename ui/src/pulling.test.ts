@@ -133,7 +133,15 @@ describe('pull a layer into time', () => {
 
   it('says what stays as it is', () => {
     const line = [{ at: 0, pitch: 60, volume: 0.5 }];
-    const note = { at: 3, length: 100, note: 60, loudness: 0.8, sound: 'Organ' };
+    const note = {
+      at: 3,
+      length: 100,
+      note: 60,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    };
     expect(stays(undefined)).toContain('The beat is in time');
     expect(stays(NEW_LAYER)).toContain('Nothing is in this layer');
     expect(stays({ ...NEW_LAYER, sounds: ['Microphone'] })).toContain('the microphone recorded');

@@ -552,6 +552,7 @@ export const createSession = (given: Deck, store: Store) => {
     selected: () => selected,
     parts: () => parts.length,
     name: padName,
+    soundOf: nameFor,
     noteFor,
     hear: deck.hear,
     place: () => arranging.at,
