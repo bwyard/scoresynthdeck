@@ -24,8 +24,9 @@ keys follow it while their own Place is in the middle, and then the page says **
 
 A pad or the keys that are off are not recorded either.
 
-What is recorded is where it was heard. Once a sound with a Place of its own is in the layer, every note of it says where
-it is, and the layer itself is in the middle. Before that the layer has the side of **Groups**.
+A layer has one side for all of its notes: the one that **Groups** gives to the first sound of the recording. Once a sound
+with a Place of its own is in the layer, each of its notes says where it is, and the layer itself is in the middle. So a
+sound with a Place is recorded where it was heard.
 
 ## The way of a sound
 
@@ -88,6 +89,10 @@ together are the song.
 
 - The theremin has no line while it is played by hand. Once it is recorded, its layer has one
 - After the 32nd recording in the layers of one part, more of them get volume and place, and no echo or reverb of their own
+- With pads on **Left** and keys on **Right** in **Groups**, and no Place turned, one recording has one side for both.
+  Give one of them a Place, or record them one after the other
+- Place of a layer moves its notes from where they are. When they say it themselves, a note on the left is in the middle
+  once the layer is all the way to the right, and not on the right
 - The kick is one pad. A layer that was recorded from that pad counts too. A kick in a recording from the microphone does not
 
 ## How much it takes
