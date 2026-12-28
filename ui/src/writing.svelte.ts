@@ -1,3 +1,4 @@
+import { hitAt } from './hits';
 import type { Cursor } from './cursor';
 import { listSlider } from './dials';
 import { inRange, noteName } from './notes';
@@ -43,7 +44,7 @@ export const createWriting = (cursor: Cursor) => {
     const shown = cursor.shown();
     if (shown.kind === 'beat') {
       cursor.show({ kind: 'beat', part });
-      await tape.edit({ kind: 'step', part, step, note });
+      await tape.edit(hitAt(part, step * cursor.ticks(), note));
       return;
     }
     const length = cursor.ticks();

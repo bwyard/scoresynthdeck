@@ -11,6 +11,7 @@ fn is_chosen(song: &Song, number: usize, part: &Part) -> bool {
         || song.rounds().any(|round| {
             let steps = round.steps.get(number);
             steps.is_some_and(|steps| steps.iter().any(Option::is_some))
+                || (round.between.iter()).any(|hit| usize::from(hit.part) == number)
         })
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { colourOf, PIANO } from '../../parts';
+  import { beatOf, notesIn } from '../../hits';
   import { stepsText } from '../../song';
   import type { Session } from '../../session.svelte';
   import Volume from './Volume.svelte';
@@ -12,7 +13,7 @@
       .map((_, part) => ({
         part,
         name: session.padName(part),
-        steps: stepsText(session.tape.song.steps[part] ?? []),
+        steps: stepsText(notesIn(beatOf(session.tape.song, part))),
         isLit: session.lights.isPlaying(part),
       }))
       .filter(({ part }) => part !== PIANO),
