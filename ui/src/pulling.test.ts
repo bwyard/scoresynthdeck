@@ -151,6 +151,10 @@ describe('pull a layer into time', () => {
     expect(session.dials[3]?.text).toBe('25%');
     turn(3, -1);
     expect(session.dials[3]?.text).toBe('25%');
+    // Further than the end does not count.
+    turn(3, -9);
+    turn(3, 1);
+    expect(session.dials[3]?.text).toBe('50%');
     turn(1, 9);
     turn(2, -9);
     expect(deck.pullRecorded).toHaveBeenLastCalledWith(null);
