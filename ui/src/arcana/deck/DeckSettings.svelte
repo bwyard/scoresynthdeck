@@ -9,12 +9,12 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, stage } = $derived(session);
+  const { gear, looks, midi, concert, sharing, showing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
-  const live = $derived(
-    [stage.isLive ? 'Live' : '', stage.isLocked ? 'Locked' : ''].filter(Boolean).join(' and '),
+  const jobs = $derived(
+    midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
   );
 
   /** What is chosen now, or what the page is for. */
@@ -25,8 +25,11 @@
     buttons: 'What each of them does',
     easy: playingNote(session.easy.text, session.repeating.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
-    midi: midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
-    live: live || 'Save nothing, lock, and Panic',
+    midi: sharing.way === 'off' ? jobs : sharing.text,
+    live: stage.text || 'Save nothing, lock, and Panic',
+    show: concert.text,
+    shows: showing.text,
+    tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
   });
 </script>
 

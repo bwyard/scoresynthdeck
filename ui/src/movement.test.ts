@@ -73,7 +73,7 @@ describe('a sound that moves by itself', () => {
     };
     const dial = (name: string): Dial => ({ name, ends: ['', ''], choices: [] });
     const dials = [list, dial('Bright'), dial('Long'), dial('Fades out')];
-    const sound: Sound = { name: 'FM', about: '', dials };
+    const sound: Sound = { name: 'FM', about: '', dials, switchId: null };
     expect(targetsOf(sound)).toEqual(['Pitch', 'Filter', 'Loudness', 'Bright', 'Long']);
     const at = (what: number) =>
       movementSliders({ ...PART, movement: { ...STILL, what } }, sound)[0]?.text;

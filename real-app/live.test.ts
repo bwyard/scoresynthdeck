@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, PLACES, saveSong, STATUS, STEPS_ON } from './checks';
+import { hear, hearNothing, PLACES, saveSong, showSound, STATUS, STEPS_ON } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -51,6 +51,7 @@ describe('the real buttons while the window hangs', () => {
     await app.pressOnScreen('Panic');
     await app.pressOnScreen('Sounds');
     await app.pressOnScreen('Leads');
+    await showSound(app, 'Big mono');
     // It is played once when it is picked.
     await hear(app, () => app.pressOnScreen('Big mono'));
     await hearNothing(app);
@@ -156,5 +157,68 @@ describe('a show', () => {
     await expect.poll(chosen).toHaveLength(1);
     expect((await chosen())[0]).toMatch(/^1 /);
     await app.press('Stop');
+  });
+});
+
+describe('songs for a show', () => {
+  const SONGS = '[aria-label="Songs of the show"] button';
+  const ALL = '[aria-label="All songs"] button';
+  const openShow = async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Songs for a show');
+  };
+  const one = async (at: number) => (await app.texts(SONGS))[at] ?? '';
+
+  it('plays the next song by itself, and leaves every file as it was', async () => {
+    // The song of the test before has two parts, so it has an end.
+    await app.press('New');
+    await app.pressOnScreen('Beat');
+    await app.pressOnScreen('Step 1 of pad 1');
+    await app.press('New');
+    await openShow();
+    await hasRoom();
+    await app.pressOnScreen('Add songs');
+    await expect.poll(async () => (await app.texts(ALL)).length).toBeGreaterThan(1);
+    const [newer = '', older = ''] = await app.texts(ALL);
+    await app.pressOnScreen(older);
+    await app.pressOnScreen(newer);
+    await expect.poll(() => app.text(STATUS)).toBe('2 songs in the show');
+    await hasRoom();
+    await app.pressOnScreen('That is all');
+    await app.pressOnScreen('Earlier');
+    await expect.poll(() => one(0)).toContain(newer);
+    await app.pressOnScreen('Later');
+    await expect.poll(() => one(0)).toContain(older);
+    await app.pressOnScreen(`1. ${older}`);
+    await app.pressOnScreen('Start with this song');
+    await expect.poll(() => one(0)).toContain('is open now');
+    await expect.poll(() => one(1)).toContain('is next, and ready');
+    await hasRoom();
+    const before = filesOf();
+    await app.press('Play');
+    await expect.poll(() => one(1), { timeout: 20_000 }).toContain('is open now');
+    await hasRoom();
+    app.ear.forget();
+    await wait(1500);
+    expect(app.ear.most()).toBeGreaterThan(AUDIBLE);
+    await wait(SAVED_EVERY);
+    expect(filesOf()).toEqual(before);
+    await app.pressOnScreen('End the show');
+    await hasRoom();
+    await app.pressOnScreen('End it, all as saved');
+    await expect.poll(() => app.text(STATUS)).toBe('The show is over');
+    await app.press('Stop');
+    expect(filesOf()).toEqual(before);
+  });
+
+  it('is pushed only while the button is held', async () => {
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Speed by hand');
+    await hasRoom();
+    await app.holdOnScreen('Hold for faster', 0.5, 0.5);
+    const pushed = () => app.texts('[aria-pressed=true]');
+    await expect.poll(async () => (await pushed()).join()).toContain('Hold for faster');
+    await app.letGo();
+    await expect.poll(async () => (await pushed()).join()).not.toContain('Hold for faster');
   });
 });

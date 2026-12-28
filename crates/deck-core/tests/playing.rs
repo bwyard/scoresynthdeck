@@ -1,5 +1,5 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Heard, KEYS, KNOBS, Layer,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Group, Heard, KEYS, KNOBS, Layer,
     MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed,
     first_parts, name_of, render,
 };
@@ -233,7 +233,7 @@ fn a_recorded_note_lights_its_key_again_when_its_sound_is_picked_from_the_list()
         notes: vec![recorded],
         ..Layer::default()
     }]);
-    let mut presets = GROUPS.iter().flat_map(|group| group.presets);
+    let mut presets = GROUPS.iter().flat_map(Group::presets);
     let picked = presets.find(|it| it.name == name_of(&first)).unwrap();
     // Its knobs are not in exactly the same places as when the deck is turned on.
     assert_ne!(picked.knobs, first.knobs);

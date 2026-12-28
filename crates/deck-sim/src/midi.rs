@@ -1,5 +1,7 @@
 use crate::app::locked;
 use crate::audio::Wires;
+use crate::beat::Beat;
+use crate::beat::cables::{NAME, is_own};
 use crate::jobs::Jobs;
 use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
@@ -81,15 +83,19 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) -> Option<Touched> {
 pub struct Reach {
     pub wires: Arc<Wires>,
     pub jobs: Arc<Mutex<Jobs>>,
+    pub beat: Arc<Beat>,
 }
 
 impl Reach {
-    /// Changes the jobs, and holds the notes or lets them go when that made a pedal go up or down.
+    /// Changes the jobs, and holds the notes or pushes the speed, or lets go, when that made a pedal go up or down.
     pub fn with_jobs<T>(&self, change: impl FnOnce(&mut Jobs) -> T) -> T {
         let mut jobs = locked(&self.jobs);
         let answer = change(&mut jobs);
         if let Some(on) = jobs.new_hold() {
             self.wires.order(Order::Hold(on));
+        }
+        if let Some(how) = jobs.new_push() {
+            self.wires.order(Order::Push(how));
         }
         answer
     }
@@ -184,7 +190,7 @@ struct Keyboard {
 
 /// The name of a device without the numbers that Linux puts after it, because those change every time.
 /// The second one of the same kind gets a number that stays.
-fn label(name: &str, taken: &[&str]) -> String {
+pub fn label(name: &str, taken: &[&str]) -> String {
     let is_number = |text: &str| !text.is_empty() && text.bytes().all(|x| x.is_ascii_digit());
     let is_address = |text: &str| {
         text.split_once(':')
@@ -205,13 +211,14 @@ fn label(name: &str, taken: &[&str]) -> String {
 
 /// Keeps them by their id, because two of the same kind have the same name.
 fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
-    let Ok(input) = MidiInput::new("synth deck") else {
+    let Ok(input) = MidiInput::new(NAME) else {
         return;
     };
     let ports: Vec<_> = input
         .ports()
         .into_iter()
         .filter_map(|port| Some((input.port_name(&port).ok()?, port)))
+        .filter(|(name, _)| !is_own(name))
         .collect();
     connected.retain(|id, keyboard| {
         let is_there = ports.iter().any(|(_, port)| port.id() == *id);
@@ -225,7 +232,7 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
         if connected.contains_key(&id) {
             continue;
         }
-        let Ok(input) = MidiInput::new("synth deck") else {
+        let Ok(input) = MidiInput::new(NAME) else {
             continue;
         };
         let taken: Vec<&str> = connected
@@ -235,7 +242,11 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
         let is_panel = name.contains(deck_panel::NAME);
         let device = Arc::new(Device::new(label(&name, &taken), is_panel));
         let (within, heard_by) = (reach.clone(), Arc::clone(&device));
-        let heard = move |_: u64, message: &[u8], (): &mut ()| heard_by.hear(&within, message);
+        let heard = move |stamp: u64, message: &[u8], (): &mut ()| {
+            if !within.beat.hear(&heard_by.label, stamp, message) {
+                heard_by.hear(&within, message);
+            }
+        };
         if let Ok(open) = input.connect(&port, "keys", heard, ()) {
             reach.with_jobs(|jobs| jobs.plug_in(&device.label));
             let keyboard = Keyboard {
@@ -282,6 +293,8 @@ pub fn listen_to(path: PathBuf, reach: Reach) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::beat::ChosenBeat;
+    use crate::beat::cables::pretend::NoSockets;
 
     #[test]
     fn everything_the_panel_plays_is_understood() {
@@ -326,6 +339,7 @@ mod tests {
         Reach {
             wires: Arc::new(Wires::new()),
             jobs: Arc::default(),
+            beat: Arc::new(Beat::new(ChosenBeat::default(), Box::new(NoSockets))),
         }
     }
 

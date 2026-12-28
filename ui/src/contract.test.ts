@@ -28,6 +28,10 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['learn', 'learn'],
   ['forget', 'forget'],
   ['reverse', 'turnRound'],
+  ['shared_beat', 'sharedBeat'],
+  ['share_beat', 'shareBeat'],
+  ['use_output', 'useOutput'],
+  ['plays_whole', 'playsWhole'],
   ['play_once', 'playOnce'],
   ['repeat', 'repeat'],
   ['pull_recorded', 'pullRecorded'],
@@ -61,6 +65,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['hear_loop', 'hearLoop'],
   ['throw_loop', 'throwLoop'],
   ['songs', 'songs'],
+  ['synths_used', 'synthsUsed'],
   ['open', 'open'],
   ['begin', 'begin'],
   ['check_leaving', 'checkLeaving'],
@@ -68,6 +73,15 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['end_live', 'endLive'],
   ['lock', 'lock'],
   ['next', 'next'],
+  ['show', 'show'],
+  ['arrange_show', 'arrangeShow'],
+  ['begin_show', 'beginShow'],
+  ['show_next', 'showNext'],
+  ['next_song', 'nextSong'],
+  ['changed_in_show', 'changedInShow'],
+  ['end_show', 'endShow'],
+  ['tap', 'tap'],
+  ['push', 'pushSpeed'],
   ['panic', 'panic'],
   ['buttons_do', 'buttonsDo'],
   ['begins', 'begins'],
@@ -106,7 +120,7 @@ const stepsIn = (steps: unknown) =>
     ),
   );
 /** The pretend deck has a few sounds and jobs of its own, so those are not compared. */
-const OWN = ['sounds', 'sound', 'groups', 'parts', 'jobs', 'device'];
+const OWN = ['sounds', 'sound', 'groups', 'switches', 'parts', 'jobs', 'device'];
 const compared = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (name, inner: unknown) => {
@@ -134,6 +148,10 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     waiting: hear('waiting'),
     arrived: hear('arrived'),
     end: hear('end'),
+    show: hear('show'),
+    changed: hear('changed'),
+    skipped: hear('skipped'),
+    tapped: hear('tapped'),
     apart: hear('apart'),
     drawing: hear('drawing'),
     microphone: hear('microphone'),
@@ -141,6 +159,8 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     sampling: hear('sampling'),
     volume: hear('volume'),
     midi: hear('midi'),
+    beat: hear('beat'),
+    led: hear('led'),
     trouble: hear('trouble'),
     lost: hear('lost'),
     stopped: hear('stopped'),

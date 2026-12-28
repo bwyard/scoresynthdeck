@@ -3,13 +3,14 @@
 
 use crate::app::{App, Window};
 use crate::audio::Speakers;
+use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
     Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid,
-    HowFar, KEYS, KNOBS, Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part,
-    Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum,
-    Take, Track, Wave, first_parts,
+    Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output,
+    PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup,
+    Source, Strum, Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -42,9 +43,12 @@ struct Playing {
 
 impl Playing {
     fn new(song: Song) -> Self {
+        Self::with(App::quiet(), song)
+    }
+
+    fn with(app: App, song: Song) -> Self {
         let tally = || -> &'static Tally { Box::leak(Box::default()) };
         let (sound, helper) = (tally(), tally());
-        let app = App::quiet();
         app.step(Order::Open, |recorder| recorder.opened(song));
         let speakers = app.speakers((RATE, 2), SecondCore::after(move || watch(Some(helper))));
         let mut playing = Self {
@@ -148,7 +152,7 @@ fn it_asks_for_no_memory_for_any_sound_or_knob() {
 #[test]
 fn it_asks_for_no_memory_for_any_ready_made_sound_on_the_pads() {
     let mut playing = Playing::new(Song::default());
-    let all = GROUPS.iter().flat_map(|group| group.presets);
+    let all = GROUPS.iter().flat_map(Group::presets);
     for (at, preset) in all.enumerate() {
         let part = (at % PADS) as u8 + 1;
         playing.play([Event::Ready {
@@ -462,10 +466,79 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     assert!(layers > full().layers.len(), "nothing was recorded");
 }
 
+/// The next song comes in while keys are down and the echo of the one before is long. Its memory is given back later,
+/// on another thread.
+#[test]
+fn it_asks_for_no_memory_when_one_song_of_a_show_follows_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut playing = Playing::with(App::quiet_in(folder.path()), song());
+    let loud =
+        [EffectDial::Echo, EffectDial::Reverb].map(|dial| Change::Effect { dial, value: 0.8 });
+    let songs = [240.0, 180.0, 200.0].map(|tempo| {
+        let of = loud.into_iter().chain([Change::Tempo { tempo }]);
+        let song = of.fold(song(), Song::changed);
+        playing.app.begin_in(folder.path()).unwrap();
+        playing
+            .app
+            .step(Order::Open, |recorder| recorder.opened(song));
+        playing.app.save_in(folder.path()).unwrap().0
+    });
+    let list = crate::shows::List {
+        songs: songs.to_vec(),
+        by_itself: false,
+    };
+    playing.app.arrange_show(list).unwrap();
+    playing.app.begin_show(0).unwrap();
+    // It goes round, because here a whole song would be over before the next one is read.
+    playing.order([Order::Run {
+        count_in: false,
+        whole: false,
+    }]);
+    let at = |playing: &Playing| playing.app.show().unwrap().at;
+    for next in 1..3 {
+        playing.app.push(1.0);
+        playing.play((40..60).map(|note| on(KEYS, note)));
+        playing.pass(5, "keys and a push");
+        playing.app.push(0.0);
+        let since = Instant::now();
+        while !playing.app.show().unwrap().is_ready {
+            assert!(since.elapsed() < Duration::from_secs(60), "never ready");
+            std::thread::sleep(Duration::from_millis(5));
+            playing.pass(1, "the next song arrives");
+        }
+        playing.app.next_song(true).unwrap();
+        playing.pass(30, "the next song begins");
+        assert_eq!(at(&playing), Some(next));
+    }
+    playing.pass(210, "the last echo is over");
+    playing.app.end_show(false, &Nobody).unwrap();
+    playing.pass(10, "the show is over");
+}
+
+#[test]
+fn it_asks_for_no_memory_while_the_beat_is_shared() {
+    for way in [BeatWay::Leads, BeatWay::Follows] {
+        let mut playing = Playing::new(song());
+        playing.app.share_beat(way);
+        let (count_in, whole) = (true, true);
+        playing.order([Order::Run { count_in, whole }]);
+        playing.pass(10, "nobody takes where the beat is");
+        let speeds = (0..40_u32).map(|at| 0.9 + f64::from(at * 7 % 40) / 200.0);
+        for speed in speeds {
+            let tempo = 120.0;
+            let speed = speed * 120.0;
+            playing.app.wires.lead(Some(Led { speed, tempo }));
+            playing.pass(1, "another speed");
+            playing.app.turn_beat(Instant::now());
+        }
+    }
+}
+
 /// Somebody holds every lock of the app, for as long as it takes. The sound has to go on.
 #[test]
 fn it_goes_on_while_everything_else_is_locked() {
     let mut playing = Playing::new(full());
+    playing.app.share_beat(BeatWay::Leads);
     playing.order([Order::Run {
         count_in: false,
         whole: false,

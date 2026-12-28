@@ -6,6 +6,6 @@
   const { isFavourite, onclick }: Props = $props();
 </script>
 
-<Button size="tight" aria-label="Favourite" aria-pressed={isFavourite} {onclick}
-  >{isFavourite ? '★' : '☆'} Favourite</Button
+<Button size="tight" aria-label="Favorite" aria-pressed={isFavourite} {onclick}
+  >{isFavourite ? '★' : '☆'} Favorite</Button
 >

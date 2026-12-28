@@ -17,6 +17,7 @@ mod grid;
 mod hands;
 mod hits;
 mod kept;
+mod leaving;
 mod limiter;
 mod line;
 mod mix;
@@ -29,6 +30,7 @@ mod player;
 mod presets;
 mod pull;
 mod repeats;
+mod ringing;
 mod sample;
 mod sampler;
 mod samples;
@@ -43,13 +45,15 @@ mod stems;
 mod swing;
 mod synth;
 mod take;
+mod tapping;
 mod theremin;
 mod toggle;
+mod used;
 mod when;
 
 pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};
-pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
+pub use deck::{Alone, Deck, Heard, Helper, Order, Passed, SongHalf};
 pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
@@ -60,8 +64,10 @@ pub use line::{Line, Point};
 pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
-pub use player::{render, render_sides};
-pub use presets::{GROUPS, Group, Preset, name_of};
+pub use player::{Led, render, render_sides};
+pub use presets::{
+    Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
+};
 pub use pull::{Ahead, HowFar, Pull, with_once};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
@@ -76,4 +82,5 @@ pub use stems::Stem;
 pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;
+pub use tapping::{PUSH, Taps, pushed};
 pub use when::When;

@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { BeatWay } from './types/BeatWay';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
 import type { Control } from './types/Control';
@@ -13,6 +14,7 @@ import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { KeptSound } from './types/KeptSound';
 import type { LayerApart } from './types/LayerApart';
+import type { Led } from './types/Led';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
@@ -21,10 +23,13 @@ import type { Point } from './types/Point';
 import type { Pull } from './types/Pull';
 import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
+import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
+import type { Show } from './types/Show';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
+import type { Tapped } from './types/Tapped';
 import type { Tried } from './types/Tried';
 
 /** What the deck tells about, by name. */
@@ -48,6 +53,13 @@ export type News = {
   arrived: number;
   /** The whole song is over. */
   end: null;
+  /** The songs of the show, and how far it is. */
+  show: Show;
+  /** The next song of the show has begun. This is its name. */
+  changed: string;
+  /** A song of the show that can't be opened, and why. */
+  skipped: readonly [name: string, why: string];
+  tapped: Tapped;
   /** Which sound file of the layers is made now, and of how many. */
   apart: readonly [at: number, of: number];
   drawing: readonly number[];
@@ -61,6 +73,10 @@ export type News = {
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
   midi: Midi;
+  /** How the beat is shared with another MIDI device, after that changed. */
+  beat: SharedBeat;
+  /** What another MIDI device did: it began the open part or the whole song, or it stopped. */
+  led: Led;
   /** Why the song or the settings can't be kept now. Nothing once they are. */
   trouble: string | null;
   /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
@@ -84,6 +100,10 @@ const NAMES = [
   'waiting',
   'arrived',
   'end',
+  'show',
+  'changed',
+  'skipped',
+  'tapped',
   'apart',
   'drawing',
   'microphone',
@@ -91,6 +111,8 @@ const NAMES = [
   'sampling',
   'volume',
   'midi',
+  'beat',
+  'led',
   'trouble',
   'lost',
   'stopped',
@@ -144,6 +166,15 @@ export const deck = {
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
   },
+  sharedBeat: () => invoke<SharedBeat>('shared_beat'),
+  /** Leads other MIDI devices from now on, follows one, or does neither. */
+  shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),
+  /** Which MIDI device gets the beat. */
+  useOutput: (name: string | null) => invoke<null>('use_output', { name }),
+  /** Whether Play is for the whole song, because another device can press it too. */
+  playsWhole: (on: boolean) => {
+    send('plays_whole', { on });
+  },
   click: (on: boolean) => {
     send('click', { on });
   },
@@ -188,6 +219,28 @@ export const deck = {
   stop: () => invoke<null>('stop'),
   /** Lets a place of the song begin at the next bar, or nothing. */
   next: (place: number | null) => invoke<null>('next', { place }),
+  show: () => invoke<Show>('show'),
+  /** Changes which songs are in the show, and whether each begins by itself. */
+  arrangeShow: (songs: readonly string[], byItself: boolean) =>
+    invoke<Show>('arrange_show', { songs, byItself }),
+  /** Opens this song of the list. From now on nothing that is changed is saved. */
+  beginShow: (at: number) => invoke<Everything>('begin_show', { at }),
+  /** Lets this song of the list come next. */
+  showNext: (at: number) => invoke<null>('show_next', { at }),
+  /** Lets the next song begin at the next bar, or takes that back. */
+  nextSong: (on: boolean) => invoke<null>('next_song', { on }),
+  /** How many songs are not as they were saved. */
+  changedInShow: () => invoke<number>('changed_in_show'),
+  /** Ends the show. What was changed is put in the list of songs when somebody wants that. */
+  endShow: (keeps: boolean) => invoke<Dressed>('end_show', { keeps }),
+  /** One tap of the speed, with its second. */
+  tap: (at: number) => {
+    send('tap', { at });
+  },
+  /** Goes a little faster or slower, from 1 to -1, until this comes again with 0. */
+  pushSpeed: (how: number) => {
+    send('push', { how });
+  },
   /** Ends all that sounds. The song goes on. */
   panic: () => {
     send('panic');
@@ -266,6 +319,8 @@ export const deck = {
   hideKit: (name: string) => invoke<null>('hide_kit', { name }),
   /** Keeps what a part plays now, for every song. A name that another one has gets a number. */
   keepSound: (part: number, name: string) => invoke<KeptSound>('keep_sound', { part, name }),
+  /** The numbers of the synths in everything that is kept, or a reason why nobody knows. */
+  synthsUsed: () => invoke<readonly number[]>('synths_used'),
   keptSounds: () => invoke<readonly KeptSound[]>('kept_sounds'),
   useSound: (id: number, part: number) => invoke<Dressed>('use_sound', { id, part }),
   nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),

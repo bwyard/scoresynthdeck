@@ -58,7 +58,8 @@ const TIPS: readonly Guide[] = [
       'You can stay in the beat. The arrows beside the name of a sound go to the sound before and after it, and you hear each one.',
       'Try a sound low and high on the keys. Many are quite different there.',
       'Find a sound, in Sounds, looks for a word, like soft or bell.',
-      'Make a sound a favourite when you like it. Then it is easy to find again.',
+      'Make a sound a favorite when you like it. Then it is easy to find again. Recent has the last twelve you chose.',
+      'Look around as long as you want. Back to, at the top of Sounds, brings back the sound you came with, just as it was.',
       'Turn one knob all the way to both ends, to hear what it does.',
     ],
   },
@@ -107,6 +108,17 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Play in time with other devices',
+    steps: [
+      'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
+      'This deck leads: pick the device that follows. It gets the speed, also a tapped or pushed one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
+      'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
+      'If you press Play yourself while the other device plays, the song begins at its next bar.',
+      'When the clock is lost, the song goes on at the same speed. After Stop it has its own speed again. The speed you saved never changes.',
+      'Off, and everybody keeps their own time. This computer or deck remembers what you picked. It is not in the song.',
+    ],
+  },
+  {
     title: 'Play for others',
     steps: [
       'Press [Settings], then Playing live.',
@@ -116,6 +128,39 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
       'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
       'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
+      'The lock stays on when the deck is switched off and on again. Playing live does not. The first page says in small words whether they are on.',
+    ],
+  },
+  {
+    title: 'Play several songs, one after the other',
+    steps: [
+      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take it out are for the song you touched last.',
+      'A song with something wrong says so here, before the show. One that can not be opened is left out when its turn comes, and the screen says which.',
+      'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
+      'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
+      'Next song lets it begin at the next bar. Press it again and it does not come. Touch another song in the list, and that one is next.',
+      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own speed, swing and effects.',
+      'Press End the show when it is over. All songs are as they were saved, and those that you changed can go beside them in Songs.',
+      'A button of the deck or a pedal can do Next song too. You give it that in Buttons, or in MIDI knobs and pedals.',
+    ],
+  },
+  {
+    title: 'Play along with a record',
+    steps: [
+      'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
+      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
+      'The push is never saved, and the tapped speed not while you play live. While this deck follows another device, that device says the speed and a push does nothing.',
+      'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
+    ],
+  },
+  {
+    title: 'Choose which sounds show',
+    steps: [
+      'Press [Settings], then Which sounds show. Every line is one kind of synth. Touch it to turn it on or off.',
+      'Off only hides those sounds in Sounds, so that there is less to look through. Songs, pads and Favorites keep them and play them.',
+      'Find a sound finds them too. There they say switched off, and you can use them.',
+      'A group says how many of its sounds are switched off. The button beside it brings you here.',
+      'While the deck is locked, in Playing live, this stays as it is.',
     ],
   },
   {
@@ -180,7 +225,7 @@ const KEEP_A_SOUND: Guide = {
     'Hit the pad that has the sound, or a piano key. Then press [Sounds], the group My sounds, and Keep this sound.',
     'Give it a name. All four knobs, Shape, Move and how loud it is are kept. A pad keeps its note too.',
     'It is there in every song. Hit any pad or a piano key, open My sounds and touch the sound. [Undo] brings the old one back.',
-    'Find a sound finds it too, and ☆ Favourite works as for every other sound.',
+    'Find a sound finds it too, and ☆ Favorite works as for every other sound.',
     'Each song has its own copy. When you change, rename or throw away a kept sound, your songs stay as they are.',
     'After you turned a knob, Keep this sound makes a new one. The old one stays, and the same name twice gets a number.',
     'Throw away asks first. A sound that can not be used says why.',
@@ -215,9 +260,11 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First hit the pad you want to change, or a piano key. An orange line shows the chosen pad.',
       'Press [Sounds]. Pick a group on the left, such as Keys or Drums, and then a sound. You hear it at once.',
+      'A group begins with a few sounds that are far apart. Under More are the others in families, such as Pianos. Press one to open it.',
+      'Back to, at the top, brings back the sound you came with, with everything you had changed about it. It is there until you leave Sounds.',
       'Group and Sound, the first two sliders under the screen, do the same.',
       'Looking for one? Press Find a sound, above the groups. Tap a few letters, or type them.',
-      'Press ☆ Favourite to keep the sound you hear. The group Favourites has all of them.',
+      'Press ☆ Favorite to keep the sound you hear. The group Favorites has all of them. Recent has the last ones you chose.',
       'Press [Sounds] again to close the list.',
       '[Previous sound] and [Next sound] go through the sounds one by one.',
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
@@ -548,7 +595,10 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Find your way',
     steps: [
-      'The buttons beside the screen do what they say. The arrows move over the screen, and OK presses.',
+      'The buttons beside the screen do what they say. The arrows move the white frame over the screen, and OK presses what is in it.',
+      'Up and down go to the next row, left and right stay in it. On a slider or a choice, left and right change it, and up and down go on.',
+      'Hold up or down to jump to the next group on the page, or out of a long list. Hold OK to go back to the bar at the top.',
+      'On Main, the names beside ◀ and ▶ are the sounds before and after this one. Go to one and press OK, again and again.',
       'You can also touch the screen. A list that is cut off goes on: drag it, or go down with the arrows.',
       'In Help, ▶ moves on in a long text, and ◀ goes back.',
       'The words at the bottom of the screen say what the knobs do now.',
@@ -572,6 +622,8 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Hit a pad or a key, so that the deck knows what to change.',
       'Press [Sounds]. Knob 1 goes through the groups, and knob 2 through the sounds. You can also touch them.',
+      'A group begins with a few sounds that are far apart. Under More are the others in families, such as Pianos. Touch one to open it. Knob 2 goes on into them by itself.',
+      'Back to, at the top, brings back the sound you came with, with everything you had changed about it. It is there until you leave Sounds.',
       'Press [Sounds] again. Now the knobs change the sound.',
     ],
   },
@@ -613,7 +665,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Find it again',
     steps: [
-      'Press [Sounds], then ☆ Favourite, to keep the sound you hear. The group Favourites has all of them.',
+      'Press [Sounds], then ☆ Favorite, to keep the sound you hear. The group Favorites has all of them. Recent has the last ones you chose.',
       'Looking for one? Press Find a sound, above the groups, and tap a few letters.',
     ],
   },

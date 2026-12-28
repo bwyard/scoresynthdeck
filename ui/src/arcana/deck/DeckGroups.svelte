@@ -44,7 +44,7 @@
       }}>Speakers</Button
     >
   </Where>
-  <Scroll>
+  <Scroll name="What is in each group">
     {#each rows as { name, choices }, at (at)}
       <div class="row" role="group" aria-label={name}>
         <span>{name}</span>
