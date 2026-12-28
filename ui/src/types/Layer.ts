@@ -2,13 +2,14 @@
 import type { Line } from "./Line";
 import type { Note } from "./Note";
 import type { Output } from "./Output";
+import type { Strip } from "./Strip";
 import type { When } from "./When";
 
 export type Layer = { muted: boolean, 
 /**
  * From 0 to 2. At 1 it is as loud as it was made.
  */
-volume: number, 
+volume: number, strip: Strip, 
 /**
  * The names of the sounds in it.
  */
@@ -32,4 +33,8 @@ when: When,
 /**
  * Whether it is different only here. That can only be in a part that follows another one.
  */
-different: boolean, };
+different: boolean, 
+/**
+ * Whether it has more than one sound that can get a layer of its own.
+ */
+splits: boolean, };

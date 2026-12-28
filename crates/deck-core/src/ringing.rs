@@ -1,11 +1,11 @@
 //! What still sounds of the song before, while the next one plays. It has its own voices, levels and effects, so
 //! nothing of the new song changes how it rings out.
 
-use crate::effects::Rack;
 use crate::mix::{Frame, Gain, Mix, SILENCE, add};
 use crate::player::Player;
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
+use crate::table::{Lanes, Table};
 use crate::theremin::Theremin;
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ pub(crate) struct Voices<'a> {
     pub theremin: &'a mut Theremin,
     pub theremin_gain: &'a mut Gain,
     pub mix: &'a mut Mix,
-    pub rack: &'a mut Rack,
+    pub table: &'a mut Table,
 }
 
 #[derive(Debug)]
@@ -33,7 +33,7 @@ pub(crate) struct Ringing {
     theremin: Theremin,
     theremin_gain: Gain,
     mix: Mix,
-    rack: Rack,
+    table: Table,
     /// It holds this while there is no song before, so that nobody waits for the memory of one.
     nobody: Arc<Song>,
     sample_rate: usize,
@@ -57,7 +57,7 @@ impl Ringing {
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
             mix: nobody.mix,
-            rack: Rack::new(sample_rate),
+            table: Table::new(sample_rate),
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
@@ -75,7 +75,7 @@ impl Ringing {
             theremin,
             theremin_gain,
             mix,
-            rack,
+            table,
         } = now;
         if self.left > 0 {
             // A third song is too much. Of the oldest only a short fade is left.
@@ -90,19 +90,18 @@ impl Ringing {
         std::mem::swap(live, &mut self.live);
         std::mem::swap(theremin, &mut self.theremin);
         std::mem::swap(theremin_gain, &mut self.theremin_gain);
-        std::mem::swap(rack, &mut self.rack);
+        std::mem::swap(table, &mut self.table);
         self.mix = std::mem::replace(mix, song.mix);
         self.left = LONGEST_SECONDS * self.sample_rate;
         self.quiet = 0;
         live.set_parts(song.first());
-        live.set_mix(song.mix);
-        live.follow(&song);
+        live.take_song(&song);
         player.set_parts(&song);
         let is_whole = song.is_arranged();
         player.set_song(song);
         player.set_push(push);
         player.follow(led);
-        rack.begin(&player.effects());
+        table.begin(&player.asked());
         player.run(false, is_whole);
     }
 
@@ -116,7 +115,7 @@ impl Ringing {
         self.live.follow(&self.nobody);
         self.theremin.cut();
         self.player.rest(&self.nobody);
-        self.rack.silence();
+        self.table.silence();
     }
 
     /// Ends it when nobody can hear it, as for Panic.
@@ -143,27 +142,29 @@ impl Ringing {
     fn ring(&mut self, mix: &mut [Frame; BLOCK]) {
         let seconds = BLOCK as f32 / self.sample_rate as f32;
         let levels = self.mix.levels;
-        self.player.render(mix, &mut |_| {});
-        self.live.render_at(Some(self.player.clock()), levels, mix);
+        let (song, _) = self.player.render(&mut |_| {});
+        let mut hands = Lanes::default();
+        (self.live).render_at(Some(self.player.clock()), levels, &mut hands);
         let gains = self
             .theremin_gain
             .next(levels.gains(self.mix.theremin.into()), seconds);
         let hand = std::iter::repeat_with(|| self.theremin.next());
-        add(mix, hand, gains);
-        let wanted = self.player.effects();
+        add(&mut hands.main, hand, gains);
+        let asked = self.player.asked();
+        let sound = self.table.next(&song.and(&hands), &[0.0; BLOCK], &asked);
         let fade = (LAST_FADE_SECONDS * self.sample_rate) as f32;
-        for frame in mix {
+        for (frame, sound) in mix.iter_mut().zip(sound) {
             let gain = (self.left as f32 / fade).min(1.0);
-            *frame = self.rack.after(*frame, 0.0, &wanted).map(|x| x * gain);
+            *frame = sound.map(|x| x * gain);
             self.left = self.left.saturating_sub(1);
         }
         let sounds = !self.player.is_silent()
             || !self.live.is_silent()
             || !self.theremin.is_silent()
-            || self.rack.is_heard();
+            || self.table.is_heard(&asked);
         self.quiet = if sounds { 0 } else { self.quiet + BLOCK };
         // An echo can still come after a silence.
-        if self.left == 0 || self.quiet > self.rack.gap(&wanted) {
+        if self.left == 0 || self.quiet > self.table.gap(&asked) {
             self.left = self.left.max(1);
             self.rest();
         }

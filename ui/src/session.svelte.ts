@@ -44,6 +44,7 @@ import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
 import { createMine } from './mine.svelte';
+import { createMixer } from './mixer.svelte';
 import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
@@ -110,6 +111,7 @@ export type Side =
   | 'theremin'
   | 'easy'
   | 'groups'
+  | 'mixer'
   | 'gear'
   | 'looks'
   | 'pad'
@@ -190,6 +192,9 @@ export const createSession = (deck: Deck, store: Store) => {
     chosen: () => placeAt(tape.song, workingAt),
     onfirst: () => {
       looping.begin();
+    },
+    begun: () => {
+      mixer.leave();
     },
   });
   const wear = (dressed: Dressed) => {
@@ -549,6 +554,17 @@ export const createSession = (deck: Deck, store: Store) => {
   const midi = createMidi(deck, say);
   const sharing = createSharing(deck, say);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
+  const mixer = createMixer({
+    deck,
+    tape,
+    parts: () => parts,
+    selected: () => selected,
+    select: (next) => {
+      selected = next;
+    },
+    name: padName,
+    say,
+  });
   const faders = createFaders({ master, mixing, say });
   const arranging = createArranging({
     tape,
@@ -564,6 +580,7 @@ export const createSession = (deck: Deck, store: Store) => {
     beat,
     easy,
     groups: mixing,
+    mixer,
     build: arranging,
     steps: listing,
     layers: layering,
@@ -645,6 +662,7 @@ export const createSession = (deck: Deck, store: Store) => {
     if (next !== 'record') void capture.finish();
     if (next !== 'steps') listing.leave();
     if (next !== 'loops') keeping.leave();
+    if (next !== 'mixer') mixer.leave();
     if (next !== 'midi') midi.close();
     looping.leave();
   };
@@ -694,6 +712,7 @@ export const createSession = (deck: Deck, store: Store) => {
     ({ sounds, sampler, groups, switches, parts } = all);
     returning.forget();
     recent.renew();
+    mixer.leave();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
@@ -865,6 +884,7 @@ export const createSession = (deck: Deck, store: Store) => {
     end: tape.end,
     show: concert.shown,
     changed: (name) => {
+      mixer.leave();
       void concert.changed(name);
     },
     skipped: concert.skipped,
@@ -987,6 +1007,8 @@ export const createSession = (deck: Deck, store: Store) => {
     sharing,
     /** The two groups of sounds and their sliders. */
     mixing,
+    /** Every sound with its sliders. */
+    mixer,
     /** The sliders beside the screen. */
     faders,
     get dials() {
@@ -1118,6 +1140,7 @@ export const createSession = (deck: Deck, store: Store) => {
       const stopTelling = $effect.root(() => {
         $effect(tellKeys);
         $effect(listing.hearing.tell);
+        $effect(mixer.tell);
         $effect(() => {
           deck.knobsTurn(selected);
         });

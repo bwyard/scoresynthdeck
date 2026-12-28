@@ -21,10 +21,12 @@ type Around = {
   readonly chosen: () => number;
   /** The first recording is over, and made the loop as long as it is. */
   readonly onfirst: () => void;
+  /** Another song was begun, with nothing of the old one. */
+  readonly begun: () => void;
 };
 
 /** The song: playing, recording and changing it. */
-export const createTape = (deck: Deck, { say, chosen, onfirst }: Around) => {
+export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) => {
   let song = $state.raw<Song>(EMPTY);
   /** What was begun with Play or a recording. */
   let running = $state<Playing | null>(null);
@@ -349,6 +351,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst }: Around) => {
       const message = await deck.begin().then(
         (old) => {
           if (microphone === 'open') microphone = 'closed';
+          begun();
           return old ? 'A new song. The other one is in Songs' : 'A new song';
         },
         (problem: unknown) => `No new song: ${String(problem)}`,
