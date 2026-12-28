@@ -712,10 +712,12 @@ fn a_recording_has_its_echo_and_reverb_however_many_layers_come_before_it() {
     let dry = heard(&with(vec![sung.clone()]), 0.0, 2.0);
     sung.strip.reverb = 0.8;
     let alone = heard(&with(vec![sung.clone()]), 0.0, 2.0);
-    assert!(alone != dry);
+    let is_dry = alone == dry;
+    assert!(!is_dry);
     let mut layers = vec![Layer::default(); 40];
     layers.push(sung);
-    assert!(heard(&with(layers), 0.0, 2.0) == alone);
+    let is_same = heard(&with(layers), 0.0, 2.0) == alone;
+    assert!(is_same);
 }
 
 #[test]
