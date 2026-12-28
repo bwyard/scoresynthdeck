@@ -17,5 +17,5 @@
     "noEmit": true
   },
   "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
-  "include": ["ui/src", "real-app", "case", "licences"]
+  "include": ["ui/src", "real-app", "case", "licences", "click-notes"]
 }
