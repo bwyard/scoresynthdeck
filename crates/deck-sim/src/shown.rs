@@ -509,7 +509,8 @@ mod tests {
         );
         assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
         let first = json!({
-            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name, "part": 0,
+            "chance": 100,
         });
         assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));

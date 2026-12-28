@@ -189,7 +189,12 @@ fn a_chord_plays_whole_or_not_at_all_and_other_steps_and_sounds_go_their_own_way
             note(0, 67, 25),
             note(STEP, 72, 50),
         ]),
-        [step(3, 0, 40), rare(3, 0, 50)],
+        [
+            step(3, 0, 40),
+            rare(3, 0, 50),
+            step(4, 0, 41),
+            rare(4, 0, 50),
+        ],
     );
     let all = heard(&song, run(false), 200);
     let of = |key| bars_with(&all, key);
@@ -200,6 +205,9 @@ fn a_chord_plays_whole_or_not_at_all_and_other_steps_and_sounds_go_their_own_way
         let both = of(60).iter().filter(|bar| of(other).contains(bar)).count();
         assert!((30..70).contains(&both), "{other}: {both}");
     }
+    // Two pads do not wait for each other either.
+    let both = of(40).iter().filter(|bar| of(41).contains(bar)).count();
+    assert!((30..70).contains(&both), "two pads: {both}");
     let with_organ = layer(&[note(0, 60, 50), organ]);
     // Its sound is not the one of the keys now, so only what is heard tells.
     let without = after(

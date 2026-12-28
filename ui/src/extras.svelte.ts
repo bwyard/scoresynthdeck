@@ -55,9 +55,9 @@ export const createExtras = (around: Around) => {
   const played = $derived(row().played);
   const chance = $derived(played && (played.chance ?? ALWAYS));
   const chances = $derived(chance === undefined ? undefined : chanceSlider(chance));
-  /** In the beat every note has the sound of its pad. */
+  /** In the beat every note has the sound of its pad, so it has no part of its own there. */
   const sounds = $derived.by(() => {
-    if (shown().kind === 'beat' || played?.part === undefined) return undefined;
+    if (played?.part === undefined) return undefined;
     return soundSlider(around, played.part, soundAt(played.index ?? 0) ?? '');
   });
 
