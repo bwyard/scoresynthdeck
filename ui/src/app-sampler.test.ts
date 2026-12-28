@@ -82,6 +82,24 @@ describe('own samples', () => {
     expect(page().queryByRole('button', { name: /^Use it/ })).not.toBeInTheDocument();
   });
 
+  it('plays the file that was touched last, also while another one is read', async () => {
+    const { deck, user } = await openOwn();
+    await user.click(press('Open a sample'));
+    await user.click(await page().findByRole('button', { name: 'Music' }));
+    await page().findByRole('button', { name: /^Rain drop/ });
+    let read: (tried: { seconds: number; outline: [number, number][] }) => void = () => undefined;
+    deck.tryFile.mockReturnValueOnce(
+      new Promise((resolve) => {
+        read = resolve;
+      }),
+    );
+    await user.click(press(/^Rain drop/));
+    await user.click(press(/^Bell/));
+    read({ seconds: 60, outline: [] });
+    await user.click(await page().findByRole('button', { name: 'Use it for the piano' }));
+    expect(deck.useFile).toHaveBeenCalledWith('/music/bell', 'Bell', 0);
+  });
+
   it('is one group of the list, which can be found and be a favourite too', async () => {
     const { deck, user } = await openOwn();
     await user.click(press('Door'));
