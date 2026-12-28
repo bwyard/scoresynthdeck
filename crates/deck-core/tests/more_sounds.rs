@@ -226,8 +226,8 @@ fn a_note_that_is_held_for_long_goes_on_or_fades_and_ends_after_its_key() {
     for (number, sound) in sounds() {
         let mut synth = synth_with(number, sound.knobs);
         press(&mut synth, 48, 0.8);
-        let begins = loudest(&listen(&mut synth, 5.0));
-        let later = loudest(&listen(&mut synth, 15.0));
+        // One drop of rain is louder than another, so not the loudest moment.
+        let [begins, later] = [5.0, 15.0].map(|seconds| loudness(&listen(&mut synth, seconds)));
         synth.apply(Event::AllOff);
         listen(&mut synth, 12.0);
         if later > begins * 1.3 || !synth.is_silent() {

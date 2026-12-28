@@ -122,7 +122,16 @@ fn a_knob_stays_in_range_and_a_sound_brings_its_own() {
     assert_eq!(changed(parts, knob(f32::NAN)), parts);
     let parts = changed(parts, Event::Sound { part: 0, sound: 5 });
     assert_eq!(parts[0].knobs, SOUNDS[5].knobs);
-    assert_eq!(changed(parts, Event::Sound { part: 0, sound: 99 }), parts);
+    assert_eq!(
+        changed(
+            parts,
+            Event::Sound {
+                part: 0,
+                sound: 200
+            }
+        ),
+        parts
+    );
 }
 
 /// At this tempo one bar lasts two seconds.
