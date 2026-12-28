@@ -67,8 +67,8 @@ const CHORUS: f32 = 0.5;
 const COPIES: f32 = 3.0;
 
 /// Waves of the same pitch that bend each other also move the whole sound up and down, some times a second. Nobody
-/// hears that, but it takes the room of what is heard. What is below 20 Hz is taken out.
-const RUMBLE_SECONDS: f32 = 0.008;
+/// hears that, but it takes the room of what is heard. What is below 10 Hz is taken out.
+const RUMBLE_SECONDS: f32 = 0.016;
 /// A filter that rings at the pitch of the note can make it far louder than on every other key. It bends from here
 /// on, and never gets above the most. The voice makes about half of this.
 const BENDS_FROM: f32 = 3.0;

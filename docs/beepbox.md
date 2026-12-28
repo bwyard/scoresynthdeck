@@ -54,7 +54,7 @@ say what is heard: `names.rs` has the names in the order of BeepBox.
 Another sound in the middle of a note does not click: the note fades out in 5 milliseconds, is silent for 6 while it
 takes the new sound, and fades in in 5 (`between.rs`).
 
-What is below 20 Hz is taken out. Waves of the same pitch that bend each other move the whole sound up and down some
+What is below 10 Hz is taken out. Waves of the same pitch that bend each other move the whole sound up and down some
 times a second, which nobody hears, but it took more room than the sound itself. Where a filter rings right at the note,
 the sound could still get far louder than on the other keys, so from there on it bends softly (`mod.rs`).
 
