@@ -185,7 +185,13 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
-  const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
+  const tape = createTape(deck, {
+    say,
+    chosen: () => placeAt(tape.song, workingAt),
+    begun: () => {
+      mixer.leave();
+    },
+  });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
@@ -664,6 +670,7 @@ export const createSession = (deck: Deck, store: Store) => {
     ({ sounds, sampler, groups, switches, parts } = all);
     returning.forget();
     recent.renew();
+    mixer.leave();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
