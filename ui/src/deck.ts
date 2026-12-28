@@ -173,6 +173,10 @@ export const deck = {
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
   },
+  /** How many half steps a keyboard bends the pitch. The deck keeps it, and it is not in the song. */
+  bend: (notes: number) => {
+    send('bend', { notes });
+  },
   sharedBeat: () => invoke<SharedBeat>('shared_beat'),
   /** Leads other MIDI devices from now on, follows one, or does neither. */
   shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),

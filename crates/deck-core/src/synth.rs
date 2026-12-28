@@ -15,6 +15,7 @@ use crate::song::{Note, Song};
 use crate::sounds::{SOUNDS, Sound, sound_at};
 use crate::strip::{Strip, StripDial};
 use crate::table::{Lane, Lanes};
+use crate::wheels::Wheels;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -444,6 +445,8 @@ struct Slot {
     rumble: f32,
     shaper: Shaper,
     mover: Mover,
+    /// How far it has followed the wheels of a keyboard.
+    wheels: Wheels,
     /// The last sample, unless the voice was free, and what is left of the step from there to a sound that took over.
     last: Option<f32>,
     step: f32,
@@ -473,6 +476,7 @@ impl Slot {
             rumble: 0.0,
             shaper: Shaper::new(),
             mover: Mover::default(),
+            wheels: Wheels::default(),
             last: None,
             step: 0.0,
             leaving: None,
@@ -582,9 +586,18 @@ impl Slot {
     }
 
     /// The next block, as this part sounds now.
-    fn render(&mut self, part: Part, sound: &'static Sound, stage: Stage) -> [f32; BLOCK] {
+    fn render(
+        &mut self,
+        part: Part,
+        sound: &'static Sound,
+        wheels: Wheels,
+        stage: Stage,
+    ) -> [f32; BLOCK] {
         let Stage { clock, pace, .. } = stage;
         self.count_down();
+        let begins = self.age == 0;
+        self.wheels = self.wheels.toward(wheels, begins, pace.block_seconds);
+        let part = self.wheels.modded(part, sound);
         let held = self.held || self.age < self.least;
         let rings = (!held && part.shape.lasts_longer())
             .then(|| {
@@ -599,7 +612,7 @@ impl Slot {
         let part = moved.applied(part);
         self.shaper
             .follow(held, part.shape, rings, pace.block_seconds);
-        let ask = self.ask(part, moved.notes(), sound);
+        let ask = self.ask(part, moved.notes() + self.wheels.bend, sound);
         let (out, replaces) = self.bodies.block(&ask, stage.tools());
         let mut out = out.map(|x| self.heard(x, pace));
         let filtered = self.shaper.filtered(out, part.shape, pace.block_seconds);
@@ -726,6 +739,8 @@ pub struct Synth {
     parts: [Part; PARTS],
     /// Where the notes go that are played by hand.
     mix: Mix,
+    /// The part that the keys play, and how their wheels change it.
+    wheels: (u8, Wheels),
     mixer: Mixer,
     notes: u64,
     /// How many of them there were when the song began.
@@ -755,6 +770,7 @@ impl Synth {
             slots: (0..VOICES).map(|_| Slot::new(rate)).collect(),
             parts,
             mix: Mix::default(),
+            wheels: (KEYS, Wheels::default()),
             mixer: Mixer::default(),
             notes: 0,
             notes_before: 0,
@@ -771,6 +787,11 @@ impl Synth {
         }
     }
 
+    /// From now on the wheels of a keyboard change what is played by hand in this part.
+    pub(crate) fn set_wheels(&mut self, part: u8, wheels: Wheels) {
+        self.wheels = (part, wheels);
+    }
+
     /// The note a pad plays when it is hit.
     pub(crate) fn note_of(&self, part: u8) -> Option<u8> {
         self.parts.get(usize::from(part)).map(|part| part.note)
@@ -781,6 +802,18 @@ impl Synth {
         self.parts.get(usize::from(part)).is_some_and(|now| {
             now.sound == other.sound && now.is_same_sample(other) && name_of(now) == name_of(other)
         })
+    }
+
+    /// Whether its part has another sound after this event.
+    pub(crate) fn is_other_sound(&self, event: Event) -> bool {
+        let (Event::Sound { part, .. } | Event::Ready { part, .. } | Event::Part { part, .. }) =
+            event
+        else {
+            return false;
+        };
+        let next = changed(self.parts, event);
+        next.get(usize::from(part))
+            .is_some_and(|next| !self.has_sound_of(part, next))
     }
 
     pub(crate) fn part(&self, part: u8) -> Option<&Part> {
@@ -1055,8 +1088,15 @@ impl Synth {
             else {
                 continue;
             };
+            let (wheeled, wheels) = self.wheels;
+            let is_wheeled = slot.press.own.is_none() && slot.press.part == wheeled;
+            let wheels = if is_wheeled {
+                wheels
+            } else {
+                Wheels::default()
+            };
             let begins = slot.age == 0;
-            let played = slot.render(part, sound, stage);
+            let played = slot.render(part, sound, wheels, stage);
             let route = if slot.press.own.is_none() {
                 slot.press.route.of_part(part.strip)
             } else {

@@ -9,4 +9,8 @@ export type Midi = { jobs: Array<Job>, assigned: Array<Assigned>,
 /**
  * The job that goes to whatever is touched next.
  */
-learning: string | null, };
+learning: string | null, 
+/**
+ * How many half steps the pitch goes up and down.
+ */
+bend: number, };

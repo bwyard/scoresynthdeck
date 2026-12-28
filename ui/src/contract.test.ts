@@ -28,6 +28,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['learn', 'learn'],
   ['forget', 'forget'],
   ['reverse', 'turnRound'],
+  ['bend', 'bend'],
   ['shared_beat', 'sharedBeat'],
   ['share_beat', 'shareBeat'],
   ['use_output', 'useOutput'],

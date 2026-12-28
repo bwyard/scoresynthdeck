@@ -119,7 +119,9 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   midi: [
     ...OF_SETTINGS,
     ...namesOf(WAYS),
-    ...list('Device that follows | Learn | Remove | Other way round | Remove all'),
+    ...list(
+      'Device that follows | How far the pitch goes | Learn | Remove | Other way round | Remove all',
+    ),
   ],
   live: [
     ...OF_SETTINGS,

@@ -719,6 +719,15 @@
       ]
     },
     {
+      "name": "a keyboard bends the pitch as far as somebody says, up to an octave",
+      "does": [
+        ["bend", { "notes": 7 }],
+        ["bend", { "notes": 99 }],
+        ["bend", { "notes": 0 }],
+        ["midi", {}]
+      ]
+    },
+    {
       "name": "nothing is recorded when nothing is played",
       "does": [
         ["record", { "on": true }],

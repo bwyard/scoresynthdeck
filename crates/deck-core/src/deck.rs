@@ -16,6 +16,7 @@ use crate::table::{Lanes, Table};
 use crate::tapping::pushed;
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
+use crate::wheels::Hand;
 use crate::words::{Turn, Words};
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
@@ -95,6 +96,10 @@ pub enum Order {
     Settled(u64),
     /// Goes a little faster or slower while something is held: from -1 to 1, and 0 is as the song says.
     Push(f32),
+    /// Moves the pitch of what the keys play by this many notes. It is not recorded.
+    Bend(f32),
+    /// How far Mod of a keyboard is moved, from 0 to 1. What it does is up to the sound. It is not recorded.
+    Mod(f32),
     /// The song that comes next has a note at a moment that is still to come, and a hand played it already.
     Ahead(Ahead),
 }
@@ -419,6 +424,8 @@ impl Piano {
 pub struct Deck<H> {
     live: Synth,
     piano: Piano,
+    /// The wheels of a keyboard.
+    hand: Hand,
     toggled: Toggled,
     repeats: Repeats,
     words: Words,
@@ -530,6 +537,7 @@ impl<H: Helper> Deck<H> {
         live.set_mixer(song.mixer);
         Self {
             live,
+            hand: Hand::default(),
             toggled: Toggled::default(),
             repeats: Repeats::default(),
             words: Words::default(),
@@ -668,12 +676,32 @@ impl<H: Helper> Deck<H> {
         live.toggles(if part == KEYS { keys.part } else { part })
     }
 
+    /// Follows the wheels of a keyboard. They are set back when the keys play something else from now on.
+    fn turn_wheels(&mut self, order: &Order) {
+        let part = self.piano.keys.part;
+        match *order {
+            Order::Bend(notes) => self.hand.bend(notes),
+            Order::Mod(how) => self.hand.modulate(how),
+            Order::Panic | Order::Open(_) => self.hand.rest(),
+            Order::KeysPlay(next) if next != part => self.hand.rest(),
+            Order::Play(
+                event @ (Event::Sound { part: of, .. }
+                | Event::Ready { part: of, .. }
+                | Event::Part { part: of, .. }),
+            ) if of == part && self.live.is_other_sound(event) => {
+                self.hand.rest();
+            }
+            _ => {}
+        }
+    }
+
     fn take(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
         let (order, is_once) = match order {
             Order::PlayOnce(event) => (Order::Play(event), true),
             order => (order, false),
         };
         self.repeats.ignore(is_once);
+        self.turn_wheels(&order);
         self.words.ignore(is_once);
         let is_end = matches!(
             order,
@@ -693,6 +721,7 @@ impl<H: Helper> Deck<H> {
         {
             self.obey(order, heard);
         }
+        self.live.set_wheels(self.piano.keys.part, self.hand.now());
         if let Some(tuned) = tuned {
             self.leave(tuned, heard);
         }
@@ -863,7 +892,9 @@ impl<H: Helper> Deck<H> {
             Order::Ahead(ahead) => player.pass_once(ahead),
             Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
             Order::Push(how) => player.set_push(pushed(how)),
-            Order::NextWords(_)
+            Order::Bend(_)
+            | Order::Mod(_)
+            | Order::NextWords(_)
             | Order::ChosenWords
             | Order::Ready(_)
             | Order::AtEnd(_)
@@ -913,6 +944,9 @@ impl<H: Helper> Deck<H> {
             table: &mut self.table,
         };
         half.before.change(now, song);
+        // What rings out stays bent as it was.
+        self.hand.rest();
+        self.live.set_wheels(self.piano.keys.part, self.hand.now());
     }
 
     /// Lets go of what repeats on a pad that has another note now.

@@ -543,7 +543,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         };
         playing.app.edit(Change::Easy { easy }).unwrap();
         for hold in [true, false] {
-            playing.order([Order::Hold(hold)]);
+            playing.order([Order::Hold(hold), Order::Bend(2.0), Order::Mod(1.0)]);
             playing.order([Order::Repeat(hold.then(Grid::default))]);
             playing.order([Order::NextWords(hold), Order::ChosenWords]);
             playing.order([Order::Hit {
@@ -551,6 +551,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
                 velocity: 0.7,
             }]);
             playing.play((40..80).map(|note| on(KEYS, note)));
+            playing.order([Order::Bend(-2.0), Order::Mod(0.5)]);
             playing.play([Event::Theremin {
                 pitch: 65.5,
                 volume: 0.7,
