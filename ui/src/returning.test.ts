@@ -46,6 +46,21 @@ describe('the way back to the sound somebody came with', () => {
     expect(back()).not.toBeInTheDocument();
   });
 
+  it('leaves the frame beside it when OK pressed it, so another OK stays on the page', async () => {
+    const { deck, session } = await openSounds({ ...REAL, parts: playing(TURNED) });
+    await press('Bass');
+    await press('Slap bass');
+    back()?.focus();
+    deck.tapButton('ok');
+    await waitFor(() => {
+      expect(back()).not.toBeInTheDocument();
+    });
+    deck.tapButton('ok');
+    await tick();
+    expect(session.side).toBe('sounds');
+    expect(shown().getByRole('button', { name: 'Favorite' })).toHaveFocus();
+  });
+
   it('is there for every pad by itself', async () => {
     const parts = playing(TURNED, part('Banjo', { note: 40 }), part('Snare', { note: 41 }));
     const { session } = await openSounds({ ...REAL, parts });
@@ -112,6 +127,33 @@ describe('the way back to the sound somebody came with', () => {
     });
     expect(session.parts[0]?.sample?.id).toBe(7);
     expect(session.tape.song.samples.map(({ id }) => id)).toEqual([7]);
+  });
+
+  it('comes after a sound that is still on its way', async () => {
+    const { deck, session } = await openSounds({ ...REAL, parts: playing(TURNED) });
+    await press('Bass');
+    await press('Slap bass');
+    await press('My samples');
+    await waitFor(() => {
+      expect(soundsShown()).toContain('Door');
+    });
+    const use = deck.useSample.getMockImplementation();
+    let arrive: () => void = () => undefined;
+    const arrived = new Promise<void>((done) => {
+      arrive = done;
+    });
+    deck.useSample.mockImplementationOnce(async (...of) => {
+      await arrived;
+      if (!use) throw new Error('there is no deck');
+      return use(...of);
+    });
+    await press('Door');
+    await press(/^Back to/);
+    arrive();
+    await waitFor(() => {
+      expect(session.sampling.isBusy).toBe(false);
+    });
+    expect(session.parts[0]).toEqual(TURNED);
   });
 
   it('says why when the old sound can not come back', async () => {
