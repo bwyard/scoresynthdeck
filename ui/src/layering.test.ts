@@ -222,6 +222,11 @@ describe('the page Layers', () => {
       await waitFor(() => {
         expect(splitButton()).toBeVisible();
       });
+      await session.tape.toggleMicrophone();
+      await waitFor(() => {
+        expect(session.tape.listening).toBe(true);
+        expect(splitButton()).toBeNull();
+      });
     });
 
     it('brings the layer into view that a knob chooses', async () => {

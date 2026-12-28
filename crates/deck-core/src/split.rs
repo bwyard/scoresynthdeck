@@ -116,20 +116,19 @@ struct Piece {
     layer: Layer,
 }
 
-/// Every sound once, in the order they are first heard. What comes after the end of its round never is.
-fn first_heard(layer: &Layer, sounds: &[Sound], part: i64) -> Vec<Sound> {
-    let round = layer.round(part);
+/// Every sound once, in the order they are first heard.
+fn first_heard(layer: &Layer, sounds: &[Sound]) -> Vec<Sound> {
     let mut all: Vec<_> = layer.notes.iter().zip(sounds).collect();
-    all.sort_by_key(|(note, _)| (note.at >= round, note.at));
+    all.sort_by_key(|(note, _)| note.at);
     let mut seen = BTreeSet::new();
     let sounds = all.into_iter().map(|(_, sound)| *sound);
     sounds.filter(|sound| seen.insert(*sound)).collect()
 }
 
 /// The layer apart: first these sounds, in this order, and then the others that it has.
-fn pieces_of(layer: &Layer, first: &[Sound], part: i64) -> Vec<Piece> {
+fn pieces_of(layer: &Layer, first: &[Sound]) -> Vec<Piece> {
     let sounds = sounds_of(&layer.notes);
-    let heard = first_heard(layer, &sounds, part);
+    let heard = first_heard(layer, &sounds);
     let known = first.iter().filter(|sound| heard.contains(sound));
     let others = heard.iter().filter(|sound| !first.contains(sound));
     let with_sound = |wanted: &Sound| {
@@ -261,12 +260,11 @@ type Numbers = Vec<(Option<Sound>, u32)>;
 
 /// Splits the layer of a part. What is new in it gets the numbers from `next` on.
 fn split_in(section: &mut Section, at: usize, known: Numbers, next: u32) -> Numbers {
-    let part = section.round().length();
     let Some(layer) = section.layers.get(at) else {
         return known;
     };
     let first: Vec<_> = known.iter().filter_map(|(sound, _)| *sound).collect();
-    let mut pieces = pieces_of(layer, &first, part);
+    let mut pieces = pieces_of(layer, &first);
     if pieces.is_empty() {
         return known;
     }

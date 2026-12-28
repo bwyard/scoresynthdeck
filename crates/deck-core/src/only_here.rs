@@ -26,16 +26,10 @@ fn has_music_of(layer: &Layer, other: &Layer) -> bool {
 
 fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
     let level = level_followed(before.level(), now.level(), here.level());
-    // The turns are those of its notes.
-    let (notes, together) = if here.notes == before.notes {
-        (now.notes.clone(), now.together.clone())
-    } else {
-        (here.notes, here.together)
-    };
     let mut layer = Layer {
         id: here.id,
-        notes,
-        together,
+        notes: followed(&before.notes, now.notes.clone(), here.notes),
+        together: here.together,
         take: followed(&before.take, now.take.clone(), here.take),
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),

@@ -1209,6 +1209,8 @@ mod tests {
         let change = Change::Split { layer: 0 };
         let begin = Event::Sound { part: 0, sound: 21 };
         let recorder = recording(&[(20, on(60)), (90, off(60)), (100, begin), (250, on(62))]);
+        let recorder = recorder.heard(Some(300), off(62));
+        assert!(recorder.song().layers[0].can_split());
         assert!(Arc::ptr_eq(
             recorder.clone().edited(change).song(),
             recorder.song()

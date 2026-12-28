@@ -356,6 +356,7 @@ describe('a whole song with only Build and what it opens', () => {
     // The first row is the beat.
     const layers = async () => (await app.texts('.device [data-scrolls] [role=group]')).length - 1;
     await app.press('New');
+    await app.pressOnScreen('Main');
     await app.press('Record');
     await waitForRecording(app, 'Bar 1 of');
     await app.press('Note 60', 'window', 200);
