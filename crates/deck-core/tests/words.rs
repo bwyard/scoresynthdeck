@@ -56,6 +56,10 @@ impl Rig {
         };
         song.parts[usize::from(PAD)] = part;
         song.parts[usize::from(KEYS)] = part;
+        Self::of(song)
+    }
+
+    fn of(song: Song) -> Self {
         Self {
             parts: song.parts.as_slice().try_into().unwrap(),
             deck: Deck::new(RATE, Arc::new(song), Alone::default()),
@@ -177,6 +181,31 @@ fn it_says_the_words_that_a_hand_picks_one_by_one() {
         let nearest = (0..far.len()).min_by(|a, b| far[*a].total_cmp(&far[*b]));
         assert_eq!(nearest, Some(at % words.len()), "{far:?}");
     }
+}
+
+#[test]
+fn the_beat_of_a_pad_says_the_word_its_pad_is_at() {
+    /// The word of the step in the middle of the bar, after this many hits by hand before it.
+    fn in_beat(word: usize, hits: usize) -> Vec<f32> {
+        let mut song = Song {
+            tempo: 120.0,
+            ..Song::default()
+        };
+        song.parts[usize::from(PAD)] = says("Colors", word).1;
+        song.steps[usize::from(PAD)][8] = Some(48);
+        let mut rig = Rig::of(song);
+        rig.after([RUN, ON], 0.01);
+        (0..hits).for_each(|_| rig.hit(PAD));
+        rig.after([], 0.99 - 0.1 * hits as f32);
+        loudness(&rig.after([], 0.6))
+    }
+    let (words, _) = says("Colors", 0);
+    let picked: Vec<_> = (0..words.len()).map(|word| in_beat(word, 0)).collect();
+    // The first hit says the chosen word, and the two after it go on.
+    let said = in_beat(0, 3);
+    let far: Vec<_> = picked.iter().map(|it| distance(&said, it)).collect();
+    let nearest = (0..far.len()).min_by(|a, b| far[*a].total_cmp(&far[*b]));
+    assert_eq!(nearest, Some(2), "{far:?}");
 }
 
 #[test]
@@ -307,6 +336,26 @@ fn an_arpeggio_and_a_key_that_repeats_say_a_word_with_every_note() {
     let said = rig.words(words.len());
     assert!(said.len() >= 8);
     assert!(said.chunks(2).zip(0..).all(|(two, at)| two == [at, at]));
+}
+
+#[test]
+fn a_chord_that_repeats_says_one_word_each_time() {
+    let (words, part) = says("Numbers", 0);
+    let easy = Easy {
+        chord: Chord::Simple,
+        ..Easy::default()
+    };
+    let mut rig = Rig::with(part, easy);
+    rig.after(
+        [ON, Order::Repeat(Some(Grid::default())), key(60, 0.8)],
+        0.55,
+    );
+    let said = rig.words(words.len());
+    assert!(said.len() >= 12);
+    assert!(
+        said.chunks(3).zip(0..).all(|(all, at)| all == [at; 3]),
+        "{said:?}"
+    );
 }
 
 #[test]
