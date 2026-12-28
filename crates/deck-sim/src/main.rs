@@ -11,6 +11,7 @@ mod app;
 mod audio;
 mod beat;
 mod browse;
+mod clicks;
 mod commands;
 #[cfg(test)]
 mod contract;

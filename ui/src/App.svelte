@@ -14,6 +14,7 @@
   let height = $state(0);
 
   onMount(() => session.start());
+  $effect(() => (session.clicks.isOn ? session.clicks.listen() : undefined));
   $effect(() => {
     Object.entries(session.looks.colours).forEach(([name, colour]) => {
       document.documentElement.style.setProperty(name, colour);

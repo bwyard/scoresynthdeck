@@ -11,6 +11,7 @@ export const PAGES = [
   { side: 'show', name: 'Songs for a show' },
   { side: 'tapping', name: 'Speed by hand' },
   { side: 'shows', name: 'Which sounds show' },
+  { side: 'clicks', name: 'Click notes' },
 ] as const;
 
 export type SettingsPage = (typeof PAGES)[number]['side'];

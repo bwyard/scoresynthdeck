@@ -9,7 +9,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, concert, sharing, showing, stage, tape } = $derived(session);
+  const { gear, looks, midi, clicks, concert, sharing, showing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
@@ -30,6 +30,7 @@
     show: concert.text,
     shows: showing.text,
     tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
+    clicks: clicks.isOn ? 'On' : 'Off',
   });
 </script>
 
