@@ -64,6 +64,8 @@ export const openBrowser = async (
     call('POST', `${session}/actions`, { actions: [{ type, id: type, actions }] });
 
   return {
+    /** The last things that the app and its driver complained about. */
+    complaints: driver.complaints,
     /** Does something inside the window. It can only use what it is given. */
     run: async <Given extends readonly unknown[], Found>(
       what: (...given: Given) => Found,

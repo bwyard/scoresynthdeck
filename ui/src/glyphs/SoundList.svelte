@@ -21,7 +21,7 @@
 
 {#if entries.length > 0}
   <Scroll {columns}>
-    {#each entries as { name, group, place: here } (`${here.list} ${name}`)}
+    {#each entries as { name, group, problem, place: here } (`${here.list} ${String(here.at)}`)}
       {const isChosen = $derived(isSame(here, place))}
       <Button
         size="tight"
@@ -33,7 +33,9 @@
           onpick(here);
         }}
         {@attach isChosen && comeIntoView}
-        >{name}{#if showsGroup}<small>{group}</small>{/if}</Button
+        >{name}{#if showsGroup}<small>{group}</small>{/if}{#if problem !== undefined}<small
+            >can't be used</small
+          >{/if}</Button
       >
     {/each}
   </Scroll>

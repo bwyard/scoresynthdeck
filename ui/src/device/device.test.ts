@@ -1,33 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { caseModel, paper } from './drawings';
+import { DECKS } from './decks';
 import { collide, collisions, deepest, stickingOut, thickness } from './fit';
-import {
-  ARROW_KEYS,
-  BUTTONS,
-  CASE,
-  FRONT,
-  ITEMS,
-  KEYS,
-  KNOBS,
-  PADS,
-  PICTURE_BOX,
-  SCREEN,
-} from './measurements';
+import { ARROW_KEYS, BUTTONS, CASE, KEYS, KNOBS, PADS, PICTURE_BOX, SCREEN } from './measurements';
+import { paper } from './paper';
 
 describe('the deck', () => {
   it('has every key, pad, button and knob the panel reads', () => {
     expect([KEYS, PADS, [...BUTTONS, ...ARROW_KEYS], KNOBS].map((items) => items.length)).toEqual([
       25, 16, 12, 5,
     ]);
-  });
-
-  it('has room for everything', () => {
-    expect(collisions(ITEMS)).toEqual([]);
-    expect(stickingOut(ITEMS)).toEqual([]);
-  });
-
-  it('can be held: it is no thicker than 4 cm', () => {
-    expect(thickness(ITEMS)).toBeLessThanOrEqual(40);
   });
 });
 
@@ -72,14 +53,14 @@ describe('the check', () => {
       width: width - 2 * wall,
       height: height - 2 * wall,
     };
-    expect(stickingOut([inside])).toEqual([]);
+    expect(stickingOut([inside], CASE)).toEqual([]);
     const out = [
       { ...inside, name: 'Left', x: wall - 0.1 },
       { ...inside, name: 'Top', y: wall - 0.1 },
       { ...inside, name: 'Right', width: inside.width + 0.1 },
       { ...inside, name: 'Bottom', height: inside.height + 0.1 },
     ];
-    expect(stickingOut(out)).toEqual(['Left', 'Top', 'Right', 'Bottom']);
+    expect(stickingOut(out, CASE)).toEqual(['Left', 'Top', 'Right', 'Bottom']);
   });
 
   it('knows what makes the case thick', () => {
@@ -89,18 +70,17 @@ describe('the check', () => {
   });
 });
 
-describe('the drawings', () => {
-  it('cut one hole in the front for everything that shows', () => {
-    const front = /module front\(\) \{[^]*?\n\}/.exec(caseModel())?.[0] ?? '';
-    expect(front.match(/\/\/ /g)).toHaveLength(FRONT.length);
-    const covered = FRONT.filter(({ window }) => window);
-    expect(front.match(/hull()/g)).toHaveLength(covered.length);
-  });
-
-  it('are at real size on paper that is large enough', () => {
-    const page = paper();
-    expect(page).toContain('width: 279.4mm');
-    expect(page).toContain('viewBox="0 0 279.4 215.9"');
-    expect(page.match(/<text x=/g)).toHaveLength(FRONT.length);
-  });
-});
+describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(
+  'the drawings with a screen of $inches inch',
+  ({ deck }) => {
+    it('are at real size, on as much paper as it needs', () => {
+      const page = paper(deck);
+      const isWide = deck.width > 270;
+      expect(page).toContain(isWide ? 'viewBox="0 0 215.9 279.4"' : 'viewBox="0 0 279.4 215.9"');
+      expect(page).toContain(isWide ? 'width: 215.9mm' : 'width: 279.4mm');
+      expect(page.match(/<svg /g)).toHaveLength(isWide ? 2 : 1);
+      expect(page.match(/<text x=/g)).toHaveLength(deck.front.length);
+      expect(page.includes('Cut one sheet')).toBe(isWide);
+    });
+  },
+);

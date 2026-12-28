@@ -42,7 +42,7 @@ export const createProcesses = () => {
       });
       // Only whoever waits for the program has to know.
       failed.catch(() => undefined);
-      return { output: started.stdout, failed };
+      return { output: started.stdout, failed, complaints: () => complaints };
     },
     stopAll: async () => {
       await Promise.all(running.map(stop));

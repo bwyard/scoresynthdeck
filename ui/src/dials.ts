@@ -1,3 +1,4 @@
+import { inRange } from './notes';
 import { knobValues, VOLUME_KNOB } from './parts';
 import type { Choice } from './types/Choice';
 import type { Dial } from './types/Dial';
@@ -9,6 +10,8 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly value: number;
   /** Where it is now, in words. */
   readonly text: string;
+  /** What its number goes up to, when that is not 100. */
+  readonly most?: number;
   /** How many there are behind each choice. */
   readonly counts?: readonly (number | undefined)[];
   /** Set when the first choice is what plays now, and not one of this list. */
@@ -17,7 +20,8 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly isPlainAlone?: boolean;
 };
 
-const VOLUME: Dial = { name: 'Volume', ends: ['Quiet', 'Loud'], choices: [] };
+/** Not called a volume, because that is the slider for everything. */
+const LOUDNESS: Dial = { name: 'This sound', ends: ['Quiet', 'Loud'], choices: [] };
 /** What a knob is called that goes through sounds. */
 export const SOUND = 'Sound';
 /** The knob that picks a word, while the first one picks a list of words. */
@@ -73,8 +77,48 @@ export const listSlider = (
   return sliderOf(dial, knob, middleOf(dial.choices, at));
 };
 
+/** One thing to choose from a list, which a knob can do too. */
+export type Listed = {
+  readonly name: string;
+  readonly choices: readonly string[];
+  readonly at: number;
+  readonly choose: (at: number) => unknown;
+};
+
+/** Gives the first knobs a list each. */
+export const listKnobs = (lists: () => readonly Listed[]) => {
+  const sliderFor = ({ name, choices, at }: Listed, knob: number) =>
+    listSlider({ name, knob }, choices, at);
+  const goTo = async (knob: number, next: (slider: Slider) => number) => {
+    const list = lists()[knob];
+    if (!list) return;
+    const at = inRange(next(sliderFor(list, knob)), 0, list.choices.length - 1);
+    if (at !== list.at) await list.choose(at);
+  };
+  return {
+    get dials() {
+      return lists().map(sliderFor);
+    },
+    turnBy: (knob: number, clicks: number) =>
+      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks),
+    turnTo: (knob: number, value: number) => goTo(knob, ({ choices }) => chosenAt(choices, value)),
+  };
+};
+
+/** How loud the chosen sound is, next to the others. */
 export const volumeSlider = (part: Part | undefined) =>
-  sliderOf(VOLUME, VOLUME_KNOB, part?.volume ?? 0);
+  sliderOf(LOUDNESS, VOLUME_KNOB, part?.volume ?? 0);
+
+/**
+ * What each knob of a deck does. Where the slider for everything took the place of the last knob, the one before
+ * it has the volume of the chosen sound, on every page where it does nothing else.
+ */
+export const dialsOf = (dials: readonly Slider[], knobs: number) => {
+  const on = (at: number) => dials.find(({ knob }) => knob === at);
+  return Array.from({ length: knobs }, (_, at) =>
+    knobs === VOLUME_KNOB && at === knobs - 1 ? (on(at) ?? on(VOLUME_KNOB)) : on(at),
+  );
+};
 
 /** What every knob of a sound does now. Knobs that do nothing are left out. */
 export const slidersOf = (sound: Sound | undefined, part: Part | undefined): readonly Slider[] => {

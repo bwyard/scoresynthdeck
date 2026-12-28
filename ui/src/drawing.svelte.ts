@@ -1,5 +1,5 @@
 import type { Deck } from './deck';
-import { lengthOf, loudnessOf, type Pen, type Place, pointAt, rubbed } from './drawing';
+import { lengthOf, linesIn, loudnessOf, type Pen, type Place, pointAt, rubbed } from './drawing';
 import type { Tape } from './tape.svelte';
 import { REACH } from './theremin';
 import type { Point } from './types/Point';
@@ -15,7 +15,7 @@ export const createDrawing = (deck: Pick<Deck, 'play'>, tape: Tape) => {
   let told: Pen = null;
 
   const lines = $derived(
-    tape.song.layers.filter(({ muted }) => !muted).flatMap((layer) => layer.lines),
+    tape.song.layers.filter(({ muted }) => !muted).flatMap((layer) => linesIn(layer, tape.song)),
   );
   const letGo = () => {
     deck.play({ kind: 'drawing', pitch: REACH.least, volume: 0 });

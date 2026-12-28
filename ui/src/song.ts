@@ -1,23 +1,43 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
+import { NO_MIX } from './mixing';
+import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
 export const STEPS = 16;
+/** Time in a song is counted in ticks. */
+export const TICKS_IN_BAR = 3840;
+export const STEP_TICKS = TICKS_IN_BAR / STEPS;
 export const LOOPS: readonly number[] = [1, 2, 4, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
+/** As it was made: on, and at its own volume. The engine has the same. */
+export const AS_MADE = { muted: false, volume: 1, when: 'always' } as const;
+
 export const EMPTY: Song = {
   tempo: 100,
+  swing: 0,
   bars: 2,
   steps: [],
   layers: [],
+  beat: AS_MADE,
+  beatDifferent: false,
+  sections: [{ name: null, title: 'Part 1', of: null, bars: 2 }],
+  open: 0,
+  order: [],
   effects: NO_EFFECTS,
   easy: NO_HELP,
+  mix: NO_MIX,
   canUndo: false,
+  samples: [],
 };
 
 export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
+
+/** After how many bars a layer begins again. It is never longer than its part. */
+export const roundOf = (layer: Pick<Layer, 'bars'> | undefined, { bars }: Pick<Song, 'bars'>) =>
+  Math.min(layer?.bars ?? bars, bars);
 
 export const barsText = (bars: number) => `${String(bars)} ${bars === 1 ? 'bar' : 'bars'}`;
 
@@ -30,12 +50,15 @@ export const placeText = (step: number | null, bars: number) => {
   return `Bar ${String(bar)} of ${String(bars)}  Beat ${String(beat)}`;
 };
 
+/** The step that plays now of something that begins again after some bars. */
+export const stepInRound = (step: number | null, bars: number) =>
+  step === null || step < 0 ? null : step % (bars * STEPS);
 /** The step of the bar that plays now. */
-export const stepInBar = (step: number | null) => (step === null || step < 0 ? null : step % STEPS);
+export const stepInBar = (step: number | null) => stepInRound(step, 1);
 
-/** When a song was saved, from its name. */
+/** When a song or a loop was saved, from its name. */
 export const savedAt = (name: string) =>
-  new Date(Number(name.replace('song-', '')) * 1000).toLocaleString([], {
+  new Date(Number(name.replace(/^[a-z]+-/, '')) * 1000).toLocaleString([], {
     dateStyle: 'medium',
     timeStyle: 'medium',
   });

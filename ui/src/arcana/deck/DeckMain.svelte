@@ -13,7 +13,10 @@
 <div>
   <Screen {session} />
   <footer>
-    <p role="status">{session.message}</p>
+    <p role="status" class={{ state: session.stage.text }}>
+      {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
+      {session.stage.after(session.message)}
+    </p>
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
       >{isMoving ? 'Move' : 'Shape'}</Button
@@ -46,5 +49,10 @@
   }
   p {
     margin: 0;
+  }
+  /* Three lines are no higher than a button then, so nothing moves. */
+  .state {
+    font-size: 0.85rem;
+    line-height: 1.15;
   }
 </style>

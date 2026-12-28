@@ -38,6 +38,9 @@
 
 <style>
   section {
+    width: min(100%, 42rem);
+    box-sizing: border-box;
+    margin: auto;
     display: grid;
     justify-items: center;
     gap: 1rem;

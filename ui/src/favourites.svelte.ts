@@ -5,13 +5,14 @@ import { allEntries, type Entry, isSame, type Place, type Shelf } from './ready'
 type Kept = { readonly list: Place['list']; readonly name: string };
 
 const KEY = 'favourites';
+const LISTS: readonly Place['list'][] = ['ready', 'own', 'sample', 'mine'];
 
 const isKept = (thing: unknown): thing is Kept =>
   typeof thing === 'object' &&
   thing !== null &&
   'list' in thing &&
   'name' in thing &&
-  (thing.list === 'ready' || thing.list === 'own') &&
+  LISTS.some((list) => list === thing.list) &&
   typeof thing.name === 'string';
 
 /** The names that were kept, without anything that is damaged. */
@@ -24,8 +25,15 @@ const read = (text: string | null): readonly Kept[] => {
   }
 };
 
-const isCalled = ({ place, name }: Entry, kept: Kept) =>
-  place.list === kept.list && name === kept.name;
+/** A sample or a kept sound can get another name, so it is known by its number. */
+const keptAs = ({ place: { list, at }, name }: Entry): Kept => ({
+  list,
+  name: list === 'sample' || list === 'mine' ? String(at) : name,
+});
+const isCalled = (entry: Entry, kept: Kept) => {
+  const { list, name } = keptAs(entry);
+  return list === kept.list && name === kept.name;
+};
 
 /** The sounds somebody likes best, in the order they were added. They are kept in `store`. */
 export const createFavourites = (store: Store) => {
@@ -49,7 +57,7 @@ export const createFavourites = (store: Store) => {
       const all = allEntries(shelf);
       names = next
         .flatMap((one) => all.find((entry) => isSame(entry.place, one)) ?? [])
-        .map(({ place: { list }, name }) => ({ list, name }));
+        .map(keptAs);
       store.setItem(KEY, JSON.stringify(names));
     },
   };

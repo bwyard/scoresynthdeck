@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import MineTools from './MineTools.svelte';
+  import SampleTools from './SampleTools.svelte';
   import SoundList from '../glyphs/SoundList.svelte';
-  import { FAVOURITES, FIND, groupNames } from '../ready';
+  import { FAVOURITES, FIND, groupNames, MINE, type Place, SAMPLES } from '../ready';
   import type { Session } from '../session.svelte';
   import { comeIntoView } from '../steer';
 
@@ -12,6 +14,18 @@
   const { session, onfind, isBack }: Props = $props();
   const { browsing } = $derived(session);
 
+  /** What a group says while there is nothing in it. */
+  const EMPTY: Readonly<Record<string, string>> = {
+    [SAMPLES]:
+      'No samples yet. Open a sample takes WAV, MP3, FLAC and AIFF files, or something you recorded here.',
+    [MINE]: 'Nothing is kept yet. Change a sound with its knobs, then press Keep this sound.',
+  };
+  const tools = $derived({ [SAMPLES]: SampleTools, [MINE]: MineTools }[browsing.open]);
+  /** One that can't be used is not what plays, but it is what was touched. */
+  const place = $derived.by((): Place | undefined => {
+    const touched = session.mine.chosen;
+    return touched?.problem ? { list: 'mine', at: touched.id } : session.place;
+  });
   let takesFocus = untrack(() => isBack);
   const openView = (button: HTMLElement) => {
     comeIntoView(button);
@@ -42,14 +56,21 @@
   </nav>
   <!-- Another group begins at its top again. -->
   {#key browsing.open}
-    <SoundList
-      entries={browsing.entries}
-      place={session.place}
-      columns={2}
-      showsGroup={browsing.open === FAVOURITES}
-      empty="No favourites yet. Pick a sound you like in another group, then press ☆ Favourite."
-      onpick={session.choose}
-    />
+    <section class={{ own: tools }}>
+      {#if tools}
+        {const Tools = $derived(tools)}
+        <header><Tools {session} /></header>
+      {/if}
+      <SoundList
+        entries={browsing.entries}
+        {place}
+        columns={2}
+        showsGroup={browsing.open === FAVOURITES}
+        empty={EMPTY[browsing.open] ??
+          'No favourites yet. Pick a sound you like in another group, then press ☆ Favourite.'}
+        onpick={session.choose}
+      />
+    </section>
   {/key}
 </div>
 
@@ -60,6 +81,15 @@
     gap: 0.7rem;
     min-height: 0;
   }
+  .own {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  header {
+    display: grid;
+    gap: 0.3em;
+  }
+  section,
   nav {
     display: grid;
     min-height: 0;

@@ -3,15 +3,111 @@
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
 
+use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
-use crate::files;
+use crate::beat::{BeatWay, SharedBeat};
+use crate::files::{self, Saved};
 use crate::gear::Gear;
-use crate::recorder::Recorder;
-use crate::shown::{Everything, ShownSong, groups, sounds};
-use deck_core::{Change, Event, Order, Point};
-use tauri::State;
+use crate::jobs::{Handle, Midi};
+use crate::loops::{self, KeptLoop};
+use crate::sampler_commands;
+use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds};
+use crate::shows::List;
+use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
+
+/// Lets the window ask this app for everything below.
+pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
+    builder.manage(app).invoke_handler(tauri::generate_handler![
+        everything,
+        keyboards,
+        midi,
+        learn,
+        forget,
+        reverse,
+        shared_beat,
+        share_beat,
+        use_output,
+        plays_whole,
+        gear,
+        use_speaker,
+        use_microphone,
+        try_microphone,
+        play,
+        keys_play,
+        knobs_turn,
+        edit,
+        hear,
+        copy,
+        paste,
+        draw,
+        undo,
+        run,
+        run_from,
+        run_around,
+        play_only,
+        stop,
+        click,
+        volume,
+        record,
+        pause,
+        microphone,
+        save,
+        layers_apart,
+        save_apart,
+        stop_apart,
+        keep_loop,
+        kept_loops,
+        put_loop,
+        hear_loop,
+        throw_loop,
+        songs,
+        open,
+        begin,
+        check_leaving,
+        play_live,
+        end_live,
+        lock,
+        next,
+        show,
+        arrange_show,
+        begin_show,
+        show_next,
+        next_song,
+        end_show,
+        changed_in_show,
+        tap,
+        push,
+        panic,
+        buttons_do,
+        sampler_commands::begins,
+        sampler_commands::folder,
+        sampler_commands::try_file,
+        sampler_commands::use_file,
+        sampler_commands::record_sample,
+        sampler_commands::finish_sample,
+        sampler_commands::own,
+        sampler_commands::use_sample,
+        sampler_commands::name_sample,
+        sampler_commands::hide_sample,
+        sampler_commands::keep_settings,
+        sampler_commands::outline,
+        sampler_commands::chop,
+        sampler_commands::dress,
+        sampler_commands::hear_as,
+        sampler_commands::kits,
+        sampler_commands::keep_kit,
+        sampler_commands::open_kit,
+        sampler_commands::hide_kit,
+        sampler_commands::keep_sound,
+        sampler_commands::kept_sounds,
+        sampler_commands::use_sound,
+        sampler_commands::name_sound,
+        sampler_commands::throw_sound
+    ])
+}
 
 fn in_words(problem: impl ToString) -> String {
     problem.to_string()
@@ -19,19 +115,76 @@ fn in_words(problem: impl ToString) -> String {
 
 #[tauri::command]
 pub fn everything(app: State<App>) -> Everything {
+    let stage = app.stage();
     app.look(|recorder| Everything {
         sounds: sounds(),
+        sampler: sampler(),
         groups: groups(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
+        trouble: app.trouble(),
+        volume: app.volume(),
         device: is_device(),
+        stage,
     })
 }
 
 #[tauri::command]
 pub fn keyboards(app: State<App>) -> Vec<String> {
     app.keyboards()
+}
+
+/// What the knobs, buttons and pedals of MIDI devices do.
+#[tauri::command]
+pub fn midi(app: State<App>) -> Midi {
+    app.midi()
+}
+
+/// Gives a job to whatever is touched next, or stops waiting for that.
+#[tauri::command]
+pub fn learn(app: State<App>, job: Option<String>) {
+    app.learn(job.as_deref());
+}
+
+/// Takes one job away, or all of them.
+#[tauri::command]
+pub fn forget(app: State<App>, handle: Option<Handle>) -> Answer<()> {
+    app.check_lock()?;
+    app.forget(handle.as_ref());
+    Ok(())
+}
+
+/// For a pedal that is wired the other way round.
+#[tauri::command]
+pub fn reverse(app: State<App>, handle: Handle) {
+    app.reverse(&handle);
+}
+
+/// How the deck shares its beat with other MIDI devices, and the ones that it can lead.
+#[tauri::command]
+pub async fn shared_beat(app: State<'_, App>) -> Answer<SharedBeat> {
+    Ok(app.shared_beat())
+}
+
+/// Leads other devices from now on, follows one, or does neither.
+#[tauri::command]
+pub async fn share_beat(app: State<'_, App>, way: BeatWay) -> Answer<()> {
+    app.share_beat(way);
+    Ok(())
+}
+
+/// Sends the beat to this device.
+#[tauri::command]
+pub async fn use_output(app: State<'_, App>, name: Option<String>) -> Answer<()> {
+    app.use_output(name);
+    Ok(())
+}
+
+/// Says whether Play is for the whole song, because another device can press it too.
+#[tauri::command]
+pub fn plays_whole(app: State<App>, on: bool) {
+    app.plays_whole(on);
 }
 
 /// The speakers and microphones there are, and which of them are used.
@@ -68,9 +221,34 @@ pub fn keys_play(app: State<App>, part: u8) {
     app.wires.order(Order::KeysPlay(part));
 }
 
+/// Says which part the knobs of MIDI devices change from now on.
 #[tauri::command]
-pub fn edit(app: State<App>, change: Change) -> ShownSong {
-    app.step(Order::Song, |recorder| recorder.edited(change))
+pub fn knobs_turn(app: State<App>, part: u8) {
+    app.knobs_turn(part);
+}
+
+#[tauri::command]
+pub fn edit(app: State<App>, change: Change) -> Answer<ShownSong> {
+    app.edit(change)
+}
+
+/// Lets a note of the song be heard once. It is the one that this change is about.
+#[tauri::command]
+pub fn hear(app: State<App>, how: NoteChange) {
+    app.hear(how);
+}
+
+/// Remembers the notes of a span, and says how many there are.
+#[tauri::command]
+pub fn copy(app: State<App>, span: Span) -> usize {
+    app.step(Order::Song, |recorder| recorder.copied(span));
+    app.look(|recorder| recorder.clip().count())
+}
+
+/// Puts what was copied into a layer or a beat, from this moment on, in ticks.
+#[tauri::command]
+pub fn paste(app: State<App>, track: Track, at: i64) -> ShownSong {
+    app.step(Order::Song, |recorder| recorder.pasted(track, at))
 }
 
 /// Adds a line for the theremin, as it was drawn.
@@ -80,20 +258,25 @@ pub fn draw(app: State<App>, stroke: Vec<Point>) -> ShownSong {
 }
 
 #[tauri::command]
-pub fn undo(app: State<App>) -> ShownSong {
-    app.step(Order::Song, Recorder::undone)
+pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
+    app.undo(&window)
 }
 
 #[tauri::command]
-pub fn record(app: State<App>, on: bool) -> ShownSong {
+pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
+    if on {
+        app.check_lock()?;
+        // A part or a song that waits would take the recording into another one.
+        app.stay_here()?;
+    }
     let now = app.wires.position();
-    app.step(Order::Song, |recorder| {
+    Ok(app.step(Order::Song, |recorder| {
         if on {
             recorder.started()
         } else {
             recorder.finished(now)
         }
-    })
+    }))
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.
@@ -113,6 +296,8 @@ pub fn pause(app: State<App>, on: bool) -> ShownSong {
 #[tauri::command]
 pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
     if on {
+        app.check_lock()?;
+        app.stay_here()?;
         app.open_microphone()
     } else {
         app.close_microphone();
@@ -121,13 +306,31 @@ pub async fn microphone(app: State<'_, App>, on: bool) -> Answer<()> {
 }
 
 #[tauri::command]
-pub fn run(app: State<App>, count_in: bool) {
-    app.wires.order(Order::Run { count_in });
+pub fn run(app: State<App>, count_in: bool, whole: bool) {
+    app.conduct(Order::Run { count_in, whole });
+}
+
+/// Plays from a moment of the open part, or of a place in the whole song, in ticks.
+#[tauri::command]
+pub fn run_from(app: State<App>, from: i64, place: Option<usize>) {
+    app.conduct(Order::RunFrom { from, place });
+}
+
+/// Plays the end of a place in the whole song and the begin of the next one, round and round.
+#[tauri::command]
+pub fn run_around(app: State<App>, place: usize) {
+    app.conduct(Order::Around { place });
+}
+
+/// Lets only one layer or beat of the open part be heard, or everything again.
+#[tauri::command]
+pub fn play_only(app: State<App>, track: Option<Track>) {
+    app.wires.order(Order::Only(track));
 }
 
 #[tauri::command]
 pub fn stop(app: State<App>) {
-    app.wires.order(Order::Stop);
+    app.conduct(Order::Stop);
 }
 
 #[tauri::command]
@@ -135,29 +338,197 @@ pub fn click(app: State<App>, on: bool) {
     app.wires.order(Order::Click(on));
 }
 
+/// How loud everything is that is heard, from 0 to 1.
+#[tauri::command]
+pub fn volume(app: State<App>, value: f32) {
+    app.set_volume(value);
+}
+
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
-    let folder = files::folder().map_err(in_words)?;
-    let (name, song) = app.save_in(&folder)?;
-    files::save_sound(&folder, &name, song).map_err(in_words)?;
+    let folder = app.folder()?;
+    let (name, song) = app.save_in(folder)?;
+    files::save_sound(folder, &name, song).map_err(in_words)?;
     Ok(name)
 }
 
+/// Every layer that would get a sound file, and those that are off.
 #[tauri::command]
-pub fn songs() -> Vec<String> {
-    files::folder().map_or_default(|folder| files::names(&folder))
+pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
+    apart::layers_of(&app.song_apart(whole))
+}
+
+/// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
+#[tauri::command]
+pub async fn save_apart<R: Runtime>(
+    app: State<'_, App>,
+    window: AppHandle<R>,
+    whole: bool,
+) -> Answer<SavedApart> {
+    let folder = app.folder()?;
+    app.save_apart_in(folder, whole, &window)
+}
+
+/// Makes no more files after this one, and keeps none of them.
+#[tauri::command]
+pub fn stop_apart(app: State<App>) {
+    app.stop_apart();
+}
+
+/// Keeps a layer of the open part for other songs, or its beat when there is no layer.
+#[tauri::command]
+pub async fn keep_loop(app: State<'_, App>, layer: Option<usize>) -> Answer<KeptLoop> {
+    let folder = app.folder()?;
+    app.keep_loop_in(folder, layer).map_err(in_words)
 }
 
 #[tauri::command]
-pub fn open(app: State<App>, name: String) -> Answer<Everything> {
-    let folder = files::folder().map_err(in_words)?;
-    app.open_in(&folder, &name)?;
+pub async fn kept_loops(app: State<'_, App>) -> Answer<Vec<KeptLoop>> {
+    Ok(app.folder().map_or_default(loops::list))
+}
+
+/// Puts a kept loop in the open part, as one more layer.
+#[tauri::command]
+pub async fn put_loop(app: State<'_, App>, name: String) -> Answer<ShownSong> {
+    let folder = app.folder()?;
+    app.put_loop_in(folder, &name).map_err(in_words)
+}
+
+/// Plays a kept loop round and round, without putting it in the song. Says whether it plays: it does not when
+/// something else was done meanwhile.
+#[tauri::command]
+pub async fn hear_loop(app: State<'_, App>, name: String) -> Answer<bool> {
+    let folder = app.folder()?;
+    app.hear_loop_in(folder, &name).map_err(in_words)
+}
+
+/// Throws a kept loop away. Songs that have it keep it.
+#[tauri::command]
+pub async fn throw_loop(app: State<'_, App>, name: String) -> Answer<()> {
+    app.check_lock()?;
+    let folder = app.folder()?;
+    app.throw_loop_in(folder, &name).map_err(in_words)
+}
+
+#[tauri::command]
+pub fn songs(app: State<App>) -> Vec<String> {
+    app.folder()
+        .map_or_default(|folder| files::names(folder, Saved::Song))
+}
+
+#[tauri::command]
+pub async fn open(app: State<'_, App>, name: String) -> Answer<Everything> {
+    app.open_in(app.folder()?, &name)?;
     Ok(everything(app))
 }
 
 /// Begins another song, and gives the name of the old one if there was anything in it.
 #[tauri::command]
 pub fn begin(app: State<App>) -> Answer<Option<String>> {
-    let folder = files::folder().map_err(in_words)?;
-    app.begin_in(&folder)
+    app.begin_in(app.folder()?)
+}
+
+/// Whether New and Open can do something now, before the song is stopped for them.
+#[tauri::command]
+pub fn check_leaving(app: State<App>) -> Answer<()> {
+    app.check_leaving()
+}
+
+/// From now on nothing that is changed is saved.
+#[tauri::command]
+pub fn play_live(app: State<App>) -> Answer<()> {
+    app.begin_live_in(app.folder()?)
+}
+
+/// Saves from now on again: what was changed meanwhile, or the song as it was before.
+#[tauri::command]
+pub fn end_live<R: Runtime>(app: State<App>, window: AppHandle<R>, keeps: bool) -> Answer<Dressed> {
+    app.end_live_in(app.folder()?, keeps, &window)
+}
+
+/// While it is locked, nothing can be taken away or replaced.
+#[tauri::command]
+pub fn lock(app: State<App>, on: bool) {
+    app.lock(on);
+}
+
+/// Lets a place of the song begin at the next bar, or nothing.
+#[tauri::command]
+pub fn next(app: State<App>, place: Option<usize>) -> Answer<()> {
+    app.go_on_at(place)
+}
+
+/// The songs of the show, with what is wrong with them.
+#[tauri::command]
+pub async fn show(app: State<'_, App>) -> Answer<Show> {
+    app.show()
+}
+
+/// Changes which songs are in the show, and whether each begins by itself.
+#[tauri::command]
+pub async fn arrange_show(
+    app: State<'_, App>,
+    songs: Vec<String>,
+    by_itself: bool,
+) -> Answer<Show> {
+    app.arrange_show(List { songs, by_itself })
+}
+
+/// Opens this song of the list and plays live from now on. The next one is made ready meanwhile.
+#[tauri::command]
+pub async fn begin_show(app: State<'_, App>, at: usize) -> Answer<Everything> {
+    app.begin_show(at)?;
+    Ok(everything(app))
+}
+
+/// Lets this song of the list come next.
+#[tauri::command]
+pub fn show_next(app: State<App>, at: usize) -> Answer<()> {
+    app.show_next(at)
+}
+
+/// Lets the next song begin at the next bar, or takes that back.
+#[tauri::command]
+pub fn next_song(app: State<App>, on: bool) -> Answer<()> {
+    app.next_song(on)
+}
+
+/// How many songs are not as they were saved.
+#[tauri::command]
+pub fn changed_in_show(app: State<App>) -> usize {
+    app.changed_in_show()
+}
+
+/// Ends the show, and puts what was changed in the list of songs when somebody wants that.
+#[tauri::command]
+pub async fn end_show<R: Runtime>(
+    app: State<'_, App>,
+    window: AppHandle<R>,
+    keeps: bool,
+) -> Answer<Dressed> {
+    app.end_show(keeps, &window)
+}
+
+/// One tap of the speed, with its second as the window counts them.
+#[tauri::command]
+pub fn tap(app: State<App>, at: f64) {
+    app.tap(at);
+}
+
+/// Goes a little faster or slower, from 1 to -1, until this comes again with 0.
+#[tauri::command]
+pub fn push(app: State<App>, how: f32) {
+    app.push(how);
+}
+
+/// Ends all that sounds. The song goes on.
+#[tauri::command]
+pub fn panic(app: State<App>) {
+    app.wires.order(Order::Panic);
+}
+
+/// What the buttons of the deck do, by their names.
+#[tauri::command]
+pub fn buttons_do(app: State<App>, jobs: Vec<(String, String)>) {
+    app.buttons_do(jobs);
 }

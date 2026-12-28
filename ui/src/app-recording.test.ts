@@ -6,7 +6,7 @@ describe('recording', () => {
   it('counts in, adds a layer that can be muted, and says how to undo it', async () => {
     const { deck, user } = await open();
     await user.click(button(/^Record/));
-    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true, false);
     deck.tell('step', -16);
     expect(await screen.findByText(/● REC Get ready 1/)).toBeVisible();
     deck.addLayer();
@@ -64,7 +64,7 @@ describe('the microphone', () => {
     const { deck, user } = await open();
     await user.click(button(/^Microphone/));
     expect(deck.microphone).toHaveBeenLastCalledWith(true);
-    expect(deck.run).toHaveBeenCalledWith(true);
+    expect(deck.run).toHaveBeenCalledWith(true, false);
     expect(await screen.findByText(/● MIC/)).toBeVisible();
     deck.tell('microphone', true);
     expect(await screen.findByText('Undo takes the last layer away')).toBeVisible();

@@ -1,18 +1,48 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "only what the sound thread does may not wait. Its files forbid it again"
+)]
 
+mod apart;
 mod app;
 mod audio;
+mod beat;
+mod browse;
 mod commands;
+#[cfg(test)]
+mod contract;
+mod disk;
 mod files;
 mod gear;
+mod jobs;
 mod keeper;
+mod kits;
+mod loops;
 mod mic;
 mod midi;
+mod only_one;
 #[cfg(target_os = "linux")]
 mod pen;
+#[cfg(test)]
+mod pretend_disk;
+mod pulse;
 mod recorder;
+#[cfg(test)]
+mod rubbish;
+mod sampler_commands;
+mod samples;
 mod second_core;
 mod shown;
+mod shows;
+mod sound_file;
+#[cfg(test)]
+mod sound_thread;
+mod sounds;
+mod trim;
+mod wav;
 
 use app::{App, is_device};
 use tauri::Manager;
@@ -34,34 +64,16 @@ fn main() -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     start_again_for_nvidia();
 
+    let context = tauri::generate_context!();
+    let held = files::folder().map(|folder| only_one::hold(&folder, only_one::PATIENCE));
+    // It is held until the app ends.
+    let Ok(_held) = held.unwrap_or(Ok(None)) else {
+        return only_one::say_so(context);
+    };
     let deck = App::start();
     deck.remember();
     let closing = deck.clone();
-    tauri::Builder::default()
-        .manage(deck.clone())
-        .invoke_handler(tauri::generate_handler![
-            commands::everything,
-            commands::keyboards,
-            commands::gear,
-            commands::use_speaker,
-            commands::use_microphone,
-            commands::try_microphone,
-            commands::play,
-            commands::keys_play,
-            commands::edit,
-            commands::draw,
-            commands::undo,
-            commands::run,
-            commands::stop,
-            commands::click,
-            commands::record,
-            commands::pause,
-            commands::microphone,
-            commands::save,
-            commands::songs,
-            commands::open,
-            commands::begin
-        ])
+    commands::given_to(tauri::Builder::default(), deck.clone())
         .setup(move |app| {
             if is_device()
                 && let Some(window) = app.get_webview_window("main")
@@ -75,7 +87,7 @@ fn main() -> tauri::Result<()> {
             deck.follow(app.handle().clone());
             Ok(())
         })
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(move |_, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 closing.keep();

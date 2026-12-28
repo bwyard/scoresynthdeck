@@ -1,15 +1,12 @@
 use crate::dials::{Dial, List, between, picks};
-use crate::score::{Knob, Recipe, fade_seconds};
+use crate::family::{Engine, LIFTED};
+use crate::own::BY_US;
+use crate::plaits::{GAME_CHIP, Plaits};
+use crate::sample::SAMPLE;
+use crate::sampler::SAMPLER;
+use crate::score::fade_seconds;
 use crate::score_sounds::BY_SCORE;
 use crate::synth::KNOBS;
-
-/// What makes a sound, and what its first knobs do.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Engine {
-    /// One of the 24 engines of Plaits, by its number.
-    Plaits(usize, &'static [Dial; 3]),
-    Score(&'static Recipe),
-}
 
 /// A sound somebody can pick.
 #[derive(Clone, Copy, Debug)]
@@ -25,43 +22,15 @@ pub struct Sound {
 
 /// The last knob. It does nothing for a sound that fades by itself.
 const FADE: Dial = between("Fades out", "Quickly", "Slowly");
-/// Falls in drops, so it is quiet between them.
-pub(crate) const RAIN: usize = 18;
-/// The six-operator FM.
-pub(crate) const FM_ENGINES: std::ops::RangeInclusive<usize> = 2..=4;
-const STRING_MACHINE: usize = 6;
-const ROBOT: usize = 15;
-const STRING: usize = 19;
-pub(crate) const GAME_CHIP: usize = 7;
-pub(crate) const ORGAN: usize = 12;
-const WAVETABLE: usize = 13;
-const CHORDS: usize = 14;
-const NOISE: usize = 17;
-const BELLS: usize = 20;
-/// Up to here the first knob of the robot lets it sing. After it, it says words.
-const ROBOT_SINGS: f32 = 1.0 / 3.0;
-/// The keys between which `lift` goes up, half an octave apart.
-const LIFTED: [f32; 6] = [78.0, 84.0, 90.0, 96.0, 102.0, 108.0];
-/// The last dial of the chords goes from one kind of tone to another here, with a thump.
-const CHORDS_CHANGE: (usize, f32, f32) = (2, 0.46, 0.58);
+
+/// The last knob is for how a note goes on or ends, and does not move by itself.
+const MOVING_DIALS: usize = 3;
 
 impl Sound {
-    /// Some engines are far quieter or louder than the others.
-    pub(crate) fn level(&self) -> f32 {
-        match self.engine {
-            Engine::Plaits(ROBOT, _) => 2.0,
-            Engine::Plaits(STRING, _) => 1.8,
-            Engine::Plaits(STRING_MACHINE, _) => 1.5,
-            Engine::Plaits(RAIN, _) => 0.7,
-            Engine::Plaits(..) => 1.0,
-            Engine::Score(recipe) => recipe.level,
-        }
-    }
-
     /// How loud a key is. Some engines get far quieter in the highest octaves, and this brings most of that back.
     pub(crate) fn level_at(&self, knobs: [f32; KNOBS], note: u8) -> f32 {
         let place = f32::from(note);
-        let points = || LIFTED.into_iter().zip(lift(self.engine, knobs));
+        let points = || LIFTED.into_iter().zip(self.engine.lift(knobs));
         let below = points().take_while(|(key, _)| *key <= place).last();
         let above = points().find(|(key, _)| *key > place);
         let lifted = match (below, above) {
@@ -71,22 +40,13 @@ impl Sound {
             (Some((_, most)), None) => most,
             (None, _) => 0.0,
         };
-        self.level() * 10_f32.powf(lifted / 20.0)
-    }
-
-    /// Whether this engine of Plaits makes it.
-    pub(crate) fn is_plaits(&self, engine: usize) -> bool {
-        matches!(self.engine, Engine::Plaits(own, _) if own == engine)
+        self.engine.level() * 10_f32.powf(lifted / 20.0)
     }
 
     /// What the knobs do, without the one that fades it.
     fn own_dials(&self) -> impl Iterator<Item = Dial> + Clone {
-        let (plaits, score): (&[Dial], &[Knob]) = match &self.engine {
-            Engine::Plaits(_, dials) => (*dials, &[]),
-            Engine::Score(recipe) => (&[], recipe.knobs),
-        };
-        let score = score.iter().map(|knob| knob.dial);
-        plaits.iter().copied().chain(score)
+        let engine = self.engine;
+        (0..KNOBS).map_while(move |knob| engine.dial(knob))
     }
 
     /// How long a sound of Score is heard after its key. A drum never ends by its key.
@@ -100,13 +60,14 @@ impl Sound {
 
     /// What every knob does, from the first. A sound can have fewer than there are knobs.
     pub fn dials(&self) -> impl Iterator<Item = Dial> {
-        let fade = (!self.fades).then_some(FADE);
-        self.own_dials().chain(fade)
+        let own = self.own_dials();
+        let has_room = own.clone().count() < KNOBS;
+        own.chain((!self.fades && has_room).then_some(FADE))
     }
 
     /// The knobs that can move by themselves. A list would jump from one sound to another.
     pub(crate) fn moving_knobs(&self) -> impl Iterator<Item = usize> + Clone {
-        let dials = self.own_dials().enumerate();
+        let dials = self.own_dials().take(MOVING_DIALS).enumerate();
         dials
             .filter(|(_, dial)| !dial.is_list())
             .map(|(knob, _)| knob)
@@ -114,38 +75,7 @@ impl Sound {
 
     /// How far a knob that is at `value` can move by itself.
     pub(crate) fn moving_range(&self, knob: usize, value: f32) -> (f32, f32) {
-        let (changing, below, above) = CHORDS_CHANGE;
-        if !self.is_plaits(CHORDS) || knob != changing {
-            return (0.0, 1.0);
-        }
-        if value < f32::midpoint(below, above) {
-            (0.0, below)
-        } else {
-            (above, 1.0)
-        }
-    }
-}
-
-/// The brightness of the organ, as far as this key can have it. It chooses which of 24 overtones is the loudest,
-/// and one that is too high to hear would leave a high key silent.
-pub(crate) fn organ_brightness(brightness: f32, note: f32) -> f32 {
-    const HIGHEST: f32 = 12_000.0;
-    const OVERTONES: f32 = 23.0;
-    let hz = 440.0 * ((note - 69.0) / 12.0).exp2();
-    brightness.min(((HIGHEST / hz - 1.0) / OVERTONES).max(0.0))
-}
-
-/// Decibels to add at the `LIFTED` keys, measured over all their knobs. No knob makes a high key much louder than a middle one.
-fn lift(engine: Engine, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
-    match engine {
-        Engine::Plaits(ROBOT, _) if knobs[0] <= ROBOT_SINGS => [0.0, 0.0, 1.0, 2.0, 5.0, 6.0],
-        Engine::Plaits(ROBOT, _) => [0.0, 0.0, 0.0, 0.0, 5.0, 10.0],
-        Engine::Plaits(STRING_MACHINE, _) => [0.0, 1.0, 2.0, 4.0, 7.0, 10.0],
-        Engine::Plaits(WAVETABLE, _) => [0.0, 1.0, 2.0, 3.0, 4.0, 6.0],
-        Engine::Plaits(CHORDS, _) => [0.0, 0.0, 1.0, 2.0, 4.0, 7.0],
-        Engine::Plaits(NOISE, _) => [0.0, 1.0, 2.0, 4.0, 5.0, 6.0],
-        Engine::Plaits(BELLS, _) => [0.0, 1.0, 3.0, 6.0, 8.0, 9.0],
-        Engine::Plaits(..) | Engine::Score(_) => [0.0; LIFTED.len()],
+        self.engine.moving_range(knob, value)
     }
 }
 
@@ -160,7 +90,10 @@ const fn held(
         name,
         about,
         knobs,
-        engine: Engine::Plaits(engine, dials),
+        engine: Engine::Plaits(Plaits {
+            number: engine,
+            dials,
+        }),
         fades: false,
     }
 }
@@ -189,15 +122,30 @@ const fn fm(bank: usize) -> [Dial; 3] {
     [picks("Sound", List::Presets(bank)), BRIGHTNESS, LENGTH]
 }
 
+/// Whether a sound was there before the synths of our own. A song without them opens in older versions.
+pub(crate) fn is_from_before(sound: u8) -> bool {
+    usize::from(sound) < BY_PLAITS.len() + BY_SCORE.len()
+}
+
 /// A song knows a sound by its place here, so a new one goes at the end and none ever moves.
-pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len()] = {
+pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()] = {
     let [first, ..] = BY_PLAITS;
-    let mut all = [first; BY_PLAITS.len() + BY_SCORE.len()];
-    let (plaits, score) = all.split_at_mut(BY_PLAITS.len());
+    let mut all = [first; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()];
+    let (plaits, others) = all.split_at_mut(BY_PLAITS.len());
+    let (score, us) = others.split_at_mut(BY_SCORE.len());
     plaits.copy_from_slice(&BY_PLAITS);
     score.copy_from_slice(&BY_SCORE);
+    us.copy_from_slice(&BY_US);
     all
 };
+
+/// The sound with this number, also when it plays samples.
+pub fn sound_at(number: u8) -> Option<&'static Sound> {
+    if number == SAMPLE {
+        return Some(&SAMPLER);
+    }
+    SOUNDS.get(usize::from(number))
+}
 
 const BY_PLAITS: [Sound; 24] = [
     fading(

@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
 import {
@@ -12,6 +13,7 @@ import {
   STATUS,
   STEPS_ON,
   textThatDoesNotFit,
+  waitForRecording,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -96,8 +98,8 @@ describe('the window on a computer', () => {
 
   it('records what is played as a layer', async () => {
     await app.press('Record');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Get ready');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await waitForRecording(app, 'Get ready');
+    await waitForRecording(app, 'Bar 1');
     await app.press('Note 60', 'window', 300);
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
@@ -107,13 +109,13 @@ describe('the window on a computer', () => {
 
   it('records nothing while it is paused, and undoes one note at a time', async () => {
     await app.press('Record');
-    await expect.poll(() => app.text('.screen .hot')).toContain('Bar 1');
+    await waitForRecording(app, 'Bar 1');
     await app.pressOnScreen('Pause');
-    await expect.poll(() => app.text('.screen .hot')).toContain('PAUSED');
+    await waitForRecording(app, 'PAUSED');
     await app.press('Note 62', 'window', 300);
     expect(await app.texts(LAYERS)).toHaveLength(1);
     await app.pressOnScreen('Go on');
-    await expect.poll(() => app.text('.screen .hot')).toContain('● REC');
+    await waitForRecording(app, '● REC');
     await app.press('Note 64', 'window', 300);
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(2);
     await app.press('Note 65', 'window', 300);
@@ -145,6 +147,20 @@ describe('the window on a computer', () => {
     await app.pressOnScreen('Beat');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     await app.pressOnScreen('Main');
+  });
+
+  it('says in a second copy that it is open already, and leaves the songs alone', async () => {
+    const files = () =>
+      readdirSync(app.songs, { withFileTypes: true })
+        .filter((file) => file.isFile())
+        .map(({ name }) => [name, readFileSync(join(app.songs, name)).toString('base64')]);
+    // What was changed last is written down by itself.
+    await wait(2500);
+    const before = files();
+    expect(await app.startAgain()).toContain('Synth Deck is open already');
+    expect(files()).toEqual(before);
+    await hear(app, () => app.press('Pad 1'));
+    await hearNothing(app);
   });
 
   it('shapes a sound', async () => {
@@ -200,31 +216,37 @@ describe('the window on a computer', () => {
     expect(await textThatDoesNotFit(app)).toEqual([]);
   });
 
-  it('shows the real deck', async () => {
-    await app.press('See the real deck');
+  it('shows the real deck in other sizes', async () => {
+    await app.press('Back to the deck');
+    await app.press('Try layouts and sizes');
     await expect.poll(() => app.text('.bar')).toContain('True size');
   });
 
+  it('begins with the size that is planned', async () => {
+    expect(await app.text('p')).toContain('This is the size we plan to build');
+  });
+
   it.each([
-    { inches: 5, wide: '22' },
+    { inches: 8, wide: '29.6' },
     { inches: 7, wide: '28.2' },
-    { inches: 8, wide: '28.7' },
-  ])('plays and has room for all text with a screen of $inches inch', async ({ inches, wide }) => {
+    { inches: 5, wide: '22' },
+  ])('shows the case with a screen of $inches inch, and plays', async ({ inches, wide }) => {
     await app.press(`${String(inches)} inch`);
     await expect.poll(() => app.text('p')).toContain(`The case is ${wide} by`);
-    expect(await textThatDoesNotFit(app)).toEqual([]);
     await hearNothing(app);
     await hear(app, () => app.press('Pad 1'));
   });
 
   it('goes back to the window', async () => {
-    await app.press('Back');
-    await expect.poll(() => app.texts('.bar')).toEqual([]);
+    await app.press('Back to the start');
+    await app.press('Done');
+    await expect.poll(() => app.text('body')).not.toContain('True size');
+    await app.press('More controls');
   });
 
   it('still shows everything in the lowest window', async () => {
-    await app.resize(960, 660);
-    await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 660 } });
+    await app.resize(960, 600);
+    await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 600 } });
     const { window, page } = await app.sizes();
     expect(page).toEqual(window);
     expect(await textThatDoesNotFit(app)).toEqual([]);

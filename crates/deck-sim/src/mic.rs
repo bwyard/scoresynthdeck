@@ -2,12 +2,12 @@
 
 use crate::audio::Moment;
 use crate::gear::{self, Kind};
+use crate::pulse::{Nurse, Pulse};
 use cpal::traits::{DeviceTrait, StreamTrait};
-use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
 use deck_core::Take;
 use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, OnceLock};
 use std::thread::spawn;
@@ -28,8 +28,8 @@ pub struct Ear {
     pub sound: ArrayQueue<f32>,
     /// When the first sample was in the air.
     pub began: OnceLock<Instant>,
-    /// The microphone stopped, because it was unplugged for example.
-    pub lost: AtomicBool,
+    /// Whether anything still comes in. It is lost when the microphone is unplugged, for example.
+    pub pulse: Pulse,
 }
 
 impl Ear {
@@ -38,12 +38,12 @@ impl Ear {
             sample_rate,
             sound: ArrayQueue::new(sample_rate.max(1) as usize * WAITING_SECONDS),
             began: OnceLock::new(),
-            lost: AtomicBool::new(false),
+            pulse: Pulse::new(),
         }
     }
 
     /// Keeps what came in, with all channels as one. It is lost when nobody takes it away.
-    fn hear<T: Sample>(&self, input: &[T], channels: usize)
+    pub fn hear<T: Sample>(&self, input: &[T], channels: usize)
     where
         f32: FromSample<T>,
     {
@@ -51,13 +51,26 @@ impl Ear {
             let sum: f32 = frame.iter().map(|x| f32::from_sample(*x)).sum();
             let _ = self.sound.push(sum / channels as f32);
         }
+        self.pulse.beat();
     }
 }
 
 /// An open microphone. It closes when this is dropped.
 pub struct Microphone {
     pub ear: Arc<Ear>,
+    nurse: Nurse,
     _open: Sender<()>,
+}
+
+impl Microphone {
+    /// Whether nothing comes in any more. It says so once.
+    pub fn is_lost(&mut self) -> bool {
+        let now = Instant::now();
+        if let Some(complaint) = self.nurse.complaint(&self.ear.pulse, now) {
+            eprintln!("microphone: {complaint}");
+        }
+        self.nurse.is_lost(&self.ear.pulse, now)
+    }
 }
 
 #[cfg(test)]
@@ -65,6 +78,7 @@ impl Microphone {
     pub fn pretend(ear: Arc<Ear>) -> Self {
         Self {
             ear,
+            nurse: Nurse::default(),
             _open: channel().0,
         }
     }
@@ -88,6 +102,7 @@ pub fn open(chosen: Option<String>) -> Result<Microphone, String> {
     let ear = told.recv().unwrap_or_else(|error| Err(error.to_string()))?;
     Ok(Microphone {
         ear,
+        nurse: Nurse::default(),
         _open: keep_open,
     })
 }
@@ -117,7 +132,7 @@ where
     f32: FromSample<T>,
 {
     let channels = usize::from(config.channels).max(1);
-    let (hears, loses) = (Arc::clone(ear), Arc::clone(ear));
+    let (hears, complains) = (Arc::clone(ear), Arc::clone(ear));
     device.build_input_stream(
         config,
         move |input: &[T], info: &cpal::InputCallbackInfo| {
@@ -129,21 +144,8 @@ where
             });
             hears.hear(input, channels);
         },
-        move |error| {
-            eprintln!("microphone: {error}");
-            if is_the_end(error.kind()) {
-                loses.lost.store(true, Ordering::Relaxed);
-            }
-        },
+        move |error| complains.pulse.complain(error),
         None,
-    )
-}
-
-/// Whether nothing comes from the microphone any more. After a hiccup it goes on.
-fn is_the_end(kind: ErrorKind) -> bool {
-    !matches!(
-        kind,
-        ErrorKind::Xrun | ErrorKind::DeviceChanged | ErrorKind::RealtimeDenied
     )
 }
 
@@ -164,6 +166,8 @@ pub struct Catch {
     began: Option<Instant>,
     sound: Vec<f32>,
     round: Option<Round>,
+    /// The last moment that was seen.
+    seen: i64,
 }
 
 /// The moment a tick is heard, seen from another one.
@@ -185,6 +189,7 @@ impl Catch {
             began: None,
             sound: Vec::new(),
             round: None,
+            seen: i64::MIN,
         }
     }
 
@@ -202,8 +207,13 @@ impl Catch {
         }
     }
 
-    /// Follows the loop. The round is the first one that begins from now on.
+    /// Follows the loop. The round is the first one that begins from now on, also when the loop was
+    /// begun again.
     pub fn follow(&mut self, seen: Moment, seconds_per_tick: f64) {
+        if seen.tick < self.seen {
+            self.round = None;
+        }
+        self.seen = seen.tick;
         let when = |tick| moment_of(tick, seen, seconds_per_tick);
         let from = self.round.map_or_else(
             || (seen.tick.max(0) + self.ticks - 1) / self.ticks * self.ticks,
@@ -325,6 +335,20 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_that_begins_again_begins_the_round_again() {
+        let start = Instant::now();
+        let mut catch = knock(start, 0, 0);
+        let mut see = |at, tick| {
+            let heard = after(start, at);
+            catch.follow(Moment { heard, tick }, PER_TICK);
+        };
+        see(0, LOOP * 40 + 100);
+        see(100, -500);
+        see(600, 0);
+        assert_eq!(catch.samples(), Some((600, 2_600)));
+    }
+
+    #[test]
     fn a_change_of_tempo_during_the_round_moves_only_its_end() {
         let start = Instant::now();
         let mut catch = knock(start, 0, 0);
@@ -413,14 +437,6 @@ mod tests {
         let near = |at: usize, wanted: f32| (sound[at] - wanted).abs() < 1e-3;
         assert!(near(101, 0.14) && near(104, 0.56) && near(105, 0.7));
         assert!(near(1_995, 0.7) && near(1_996, 0.56) && near(1_999, 0.14));
-    }
-
-    #[test]
-    fn a_hiccup_does_not_end_the_recording_but_unplugging_does() {
-        assert!(!is_the_end(ErrorKind::Xrun));
-        assert!(!is_the_end(ErrorKind::DeviceChanged));
-        assert!(is_the_end(ErrorKind::DeviceNotAvailable));
-        assert!(is_the_end(ErrorKind::StreamInvalidated));
     }
 
     #[test]

@@ -1,18 +1,48 @@
+import { join } from 'node:path';
+import { vi } from 'vitest';
 import type { App } from './app';
+import { openSoundFile } from './sound-file';
 import { until } from './until';
 
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
-const PAGES = ['Main', 'Beat', 'Songs', 'Settings', 'Help', 'Sounds'];
+const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
 export const SAVED = '.songs [data-scrolls] button';
+/** The parts of a song, in the order they play. */
+export const PLACES = '.device [aria-label*=", place "]';
 const FIND = 'Find a sound';
 export const STATUS = '.device [role=status]';
 /** On the screen, where every step has a button too. */
 export const STEPS = '.device [aria-label^="Step "]';
 export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
+
+/** Waits for these words where the screen says what is recorded. When they don't come, it says what stands still. */
+export const waitForRecording = async (app: App, words: string) => {
+  const look = async () => {
+    const shown = await app.text('.screen .hot');
+    if (!shown.includes(words)) throw new Error(`"${words}" does not come, but "${shown}"`);
+  };
+  try {
+    await vi.waitFor(look, { timeout: 10_000, interval: 50 });
+  } catch (error) {
+    throw new Error(`${String(error)}. ${await app.whatStillWorks()}`, { cause: error });
+  }
+};
+
+/** Saves the song, and opens the sound file that is made. */
+export const saveSong = async (app: App) => {
+  const find = async () => /(song-\d+)\.wav$/.exec(await app.text(STATUS))?.[1];
+  await app.press('Save');
+  await until(
+    async () => (await find()) !== undefined,
+    () => 'the song is not saved',
+  );
+  const name = (await find()) ?? '';
+  return { name, file: openSoundFile(join(app.songs, `${name}.wav`)) };
+};
 
 /** Does something, and waits until there is a sound. */
 export const hear = async ({ ear }: App, act: () => unknown = () => undefined) => {
@@ -37,6 +67,75 @@ export const isInTune = (app: App, place: number) => {
   return until(
     () => Math.abs(off()) < 0.4,
     () => `at ${String(place)} it is ${off().toFixed(2)} notes off`,
+  );
+};
+
+export const CHOSEN_NOTE = '.device [data-chosen] b';
+
+/** What the page Notes can show: every layer and every beat. */
+const SHOWN = '.device [aria-label="What to show"] option';
+
+/**
+ * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
+ * and heard.
+ */
+export const writesNotes = async (app: App) => {
+  const shows = (wanted: readonly string[]) =>
+    until(
+      async () => (await app.texts(CHOSEN_NOTE)).join() === wanted.join(),
+      () => `the chosen line does not show "${wanted.join()}"`,
+    );
+  const hearNote = async (button: string, note: number) => {
+    await hearNothing(app);
+    await hear(app, () => app.pressOnScreen(button));
+    await until(
+      () => app.ear.notes(57, 71).join() === String(note),
+      () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
+    );
+  };
+  // Pressed on its own page, Build goes back to Main.
+  await app.pressOnScreen('Main');
+  await app.pressOnScreen('Build');
+  await app.pressOnScreen('Notes');
+  await app.press('Note 60');
+  await shows([]);
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hearNote('Higher note', 61);
+  await shows(['C#4']);
+  await app.pressOnScreen('Next line');
+  await shows([]);
+  await hearNote('Line before', 61);
+  await app.press('Undo');
+  await shows(['C4']);
+  await app.press('Undo');
+  await shows([]);
+  await app.pressOnScreen('New layer');
+  await hearNothing(app);
+  await app.press('Play');
+  await app.press('Stop');
+  await hearNote('Add C4', 60);
+  await shows(['C4']);
+  await hearNote('Later', 60);
+  await until(
+    async () => (await app.texts('.device [data-chosen] .number'))[0] === '2',
+    () => 'Later does not move the note to step 2',
+  );
+  await app.press('Undo');
+  await hearNothing(app);
+  await hear(app, () => app.press('Play'));
+  await app.press('Stop');
+  await app.press('Undo');
+  await shows([]);
+  await app.press('Undo');
+  await until(
+    async () => !(await app.texts(SHOWN)).includes('1 Empty'),
+    () => 'Undo does not take the new layer away',
+  );
+  await app.pressOnScreen('All parts');
+  await until(
+    async () => (await app.texts(PLACES)).length > 0,
+    () => 'All parts does not go back to Build',
   );
 };
 
@@ -90,6 +189,13 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
+  const inMix = await lookBehind('Groups', async () =>
+    (await app.text('.device .knobs')).startsWith('Fade'),
+  );
+  const inSpeakers = await lookBehind('Speakers', async () =>
+    (await app.text('.device')).includes('Where it comes from'),
+  );
+  await app.pressOnScreen('Main');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
@@ -111,17 +217,52 @@ export const textThatDoesNotFit = async (app: App) => {
   const inPads = await lookInSettings('Pads', 'Its note');
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
+  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
   );
   await app.pressOnScreen('Effects');
+  await app.pressOnScreen('Build');
+  const inParts = await lookBehind(
+    'Copy this part and go on',
+    async () => (await app.texts(PLACES)).length > 1,
+  );
+  // It opens the first layer, or the beat when there is none.
+  const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
+  const inNewLayer = await lookBehind('New layer', async () =>
+    (await app.text('.device')).includes('then press Add'),
+  );
+  await app.pressOnScreen('All parts');
+  const inLayers = await lookBehind('Layers', async () =>
+    (await app.text('.device .knobs')).includes('How loud'),
+  );
+  const inLoops = await lookBehind('Kept loops', async () =>
+    (await app.text('.device')).includes('Nothing is kept yet'),
+  );
+  await app.pressOnScreen('Layers');
+  await app.pressOnScreen('All parts');
+  const inOnlyHere = await lookBehind('Play it again later', async () =>
+    (await app.text('.device')).includes('Only here'),
+  );
+  const inHere = await lookBehind('Only here', async () =>
+    (await app.text('.device')).includes('and nowhere else'),
+  );
+  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Songs');
+  const inApart = await lookBehind('Save its layers apart', async () =>
+    (await app.text('.device')).includes('A sound file of every layer'),
+  );
+  await app.pressOnScreen('Main');
   return [
     ...onPages,
     ...inGroups,
     ...inFind,
     ...inShape,
     ...inMove,
+    ...inMix,
+    ...inSpeakers,
     ...inTheremin,
     ...inDraw,
     ...inEasier,
@@ -130,6 +271,15 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inPads,
     ...inButtons,
     ...inNews,
+    ...inMidi,
     ...inEffects,
+    ...inParts,
+    ...inNotes,
+    ...inNewLayer,
+    ...inLayers,
+    ...inLoops,
+    ...inOnlyHere,
+    ...inHere,
+    ...inApart,
   ];
 };

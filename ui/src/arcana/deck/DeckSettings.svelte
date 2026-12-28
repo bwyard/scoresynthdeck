@@ -8,9 +8,13 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks } = $derived(session);
+  const { gear, looks, midi, concert, sharing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
+
+  const jobs = $derived(
+    midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
+  );
 
   /** What is chosen now, or what the page is for. */
   const now = $derived({
@@ -20,11 +24,15 @@
     buttons: 'What each of them does',
     easy: session.easy.text || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    midi: sharing.way === 'off' ? jobs : sharing.text,
+    live: stage.text || 'Save nothing, lock, and Panic',
+    show: concert.text,
+    tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
   });
 </script>
 
 <div>
-  <Where message={session.message} path={['Settings']} next="What do you want to change?" />
+  <Where news={session.news} path={['Settings']} next="What do you want to change?" />
   <section aria-label="All settings">
     <Scroll columns={2}>
       {#each PAGES as { side, name } (side)}

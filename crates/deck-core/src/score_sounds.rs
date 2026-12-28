@@ -1,8 +1,9 @@
 //! The sounds that Score makes: what they are called, what their knobs do, and which instrument plays them.
 
 use crate::dials::{Dial, List, between, picks};
+use crate::family::Engine;
 use crate::score::{Knob, Live, Recipe, Turns};
-use crate::sounds::{BRIGHTNESS, Engine, LENGTH, Sound};
+use crate::sounds::{BRIGHTNESS, LENGTH, Sound};
 use crate::synth::KNOBS;
 
 const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {

@@ -1,29 +1,33 @@
 # Synth deck
 
 A handheld for playing with sounds and making music. Today it is an app for Windows and Linux. The handheld
-itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/roadmap.md).
+itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/roadmap.md), and what it builds on is in the [references](docs/references.md).
 
 ## Run it
 - `pnpm install`, then `pnpm start`, or `pnpm tauri build --no-bundle` for the app
 - Linux needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libasound2-dev` and `librsvg2-dev`
 - **Help** in the app, or F1, explains every part and shows it step by step on the deck
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
-- `SYNTH_DECK_FOLDER` changes where songs are saved. Otherwise that is `Music/Synth Deck`
+- `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, the sounds you kept, and the list of songs for a show (`show.json`). Otherwise that is `Music/Synth Deck`
+- `SYNTH_DECK_PANEL` is a file or device whose bytes are heard as MIDI from the deck's own buttons, for tests on Linux
 
 ## Versions
-- Every change in `main` goes into one open pull request with the next version and its notes. Merging it makes the release
+- Finished work goes into `dev` by a pull request of its own. That releases nothing
+- For a release, `dev` goes into `main`. Then somebody starts the workflow Release, which opens a pull request with the next version and its notes. Merging that one makes the release
 - The notes come from the commit messages (`feat:` and `fix:`), so write those for somebody who plays, not for a programmer
 - The app shows them under **Settings, What's new**
 
 ## Where things are
 | Part | What it is |
 |---|---|
-| `crates/deck-core` | The instrument: sounds, beats, layers, songs |
+| `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
+| `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, BeepBox FM, and four that the instrument does not play yet |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
-| `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
+| `crates/deck-clock` | Playing in time with other devices, with a MIDI clock: the maths, without any device |
+| `crates/deck-sim` | The app: sound card, MIDI keyboards, the beat it shares with other MIDI devices, files and the window |
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
-| `case` | `pnpm case` makes a 3D model and a drawing from the sizes in `ui/src/device` |
+| `case` | `pnpm case` makes 3D models and drawings of three designs from the sizes in `ui/src/device`, `case/make.ts` the solid files and pictures |
 
 The app has two front pages, and both use the same screen:
 
@@ -40,8 +44,10 @@ The linter stops the deck from using anything that is only for the computer.
 ## Licence
 [Apache License 2.0](LICENSE). The sounds come from
 [mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT), a Rust version of Plaits by Mutable
-Instruments, and from [Score](https://github.com/bwyard/score-studio) (Apache-2.0). The settings of some of
+Instruments, from [Score](https://github.com/bwyard/score-studio) (Apache-2.0), and from our own
+`crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
-(MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). The app
+(MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). BeepBox FM
+has 91 of its sounds, and how they are made was adapted from its code. The app
 lists the licences under "Licences". After changing a package, run
 `pnpm licences` (needs Bun and `cargo-about`).

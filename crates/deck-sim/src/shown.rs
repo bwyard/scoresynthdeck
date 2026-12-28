@@ -2,16 +2,15 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Line, PARTS, Part, Preset, SOUNDS, STEPS,
-    Shape, name_of,
+    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
+    Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound, When, named_in,
+    sound_at,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
+use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
-
-const MICROPHONE: &str = "Microphone";
-const THEREMIN: &str = "Theremin";
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Choice")]
@@ -78,13 +77,128 @@ pub struct ShownGroup {
 #[ts(export)]
 pub struct Everything {
     pub sounds: Vec<ShownSound>,
+    /// What the knobs do for a sample. It is not one of the sounds, because there are none until somebody opens one.
+    pub sampler: Option<ShownSound>,
     pub groups: Vec<ShownGroup>,
     #[ts(as = "Vec<Part>")]
     pub parts: [Part; PARTS],
     pub song: ShownSong,
     pub problem: Option<String>,
+    /// Why the song or the settings can't be kept now, or the last song could not be opened.
+    pub trouble: Option<String>,
+    /// How loud everything is, from 0 to 1. It belongs to this computer or deck, and not to the song.
+    pub volume: f32,
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
     pub device: bool,
+    pub stage: Stage,
+}
+
+/// How the deck is while somebody plays for others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Stage {
+    /// What is changed now sounds, but it is not saved.
+    pub is_live: bool,
+    /// Nothing can be taken away or replaced.
+    pub is_locked: bool,
+}
+
+/// A song in the list of the show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowSong {
+    pub name: String,
+    /// What is wrong with it.
+    pub wrong: Option<String>,
+    /// It can't be played, so the show leaves it out.
+    pub is_out: bool,
+}
+
+/// The songs of a show, and how far it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Show {
+    pub songs: Vec<ShowSong>,
+    /// The next song begins by itself where one ends.
+    pub by_itself: bool,
+    /// Which song of the list plays now. Nothing while there is no show.
+    pub at: Option<usize>,
+    /// The one that comes after it. After the last one there is none.
+    pub next: Option<usize>,
+    /// Whether that is all there already.
+    pub is_ready: bool,
+    /// It begins at the next bar.
+    pub is_waiting: bool,
+    /// Why the list can't be read or kept.
+    pub problem: Option<String>,
+}
+
+/// How far somebody is with tapping the speed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Tapped {
+    pub count: usize,
+    /// Nothing until there are enough taps.
+    pub tempo: Option<f32>,
+}
+
+/// The song and its sounds after both could change in one step.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Dressed {
+    #[ts(as = "Vec<Part>")]
+    pub parts: [Part; PARTS],
+    pub song: ShownSong,
+}
+
+/// A sample in the list of those that somebody kept.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct OwnSample {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub name: String,
+}
+
+/// Why a recording ended by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum OverBecause {
+    Full,
+    Lost,
+}
+
+/// How a recording for a pad goes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct SoFar {
+    pub seconds: f32,
+    /// The loudest since the last time, from 0 to 1.
+    pub loudness: f32,
+    pub over: Option<OverBecause>,
+}
+
+/// A recording that is in the list now.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Recorded {
+    pub part: u8,
+    pub name: String,
+    pub dressed: Dressed,
+    /// Why nothing plays it yet. It is in the list all the same.
+    pub problem: Option<String>,
+}
+
+/// A file that is only tried.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Tried {
+    pub seconds: f32,
+    pub outline: Vec<(f32, f32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -92,37 +206,158 @@ pub struct Everything {
 #[serde(rename_all = "camelCase")]
 pub struct ShownSong {
     tempo: f32,
+    /// How late every second step is heard, from 0 to 1.
+    swing: f32,
     bars: u8,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     layers: Vec<ShownLayer>,
+    beat: Level,
+    /// Whether the beat is different only here.
+    beat_different: bool,
+    /// All parts of the song. The steps and layers are those of the one that is open.
+    sections: Vec<ShownSection>,
+    open: usize,
+    /// How the whole song goes. Empty while it is only one loop.
+    order: Vec<Place>,
     effects: Effects,
     easy: Easy,
+    mix: Mix,
     can_undo: bool,
+    samples: Vec<ShownSample>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Note")]
+struct ShownNote {
+    /// In ticks, like the length.
+    #[ts(type = "number")]
+    at: i64,
+    #[ts(type = "number")]
+    length: i64,
+    note: u8,
+    loudness: f32,
+    /// The name of its sound.
+    sound: String,
+}
+
+impl ShownNote {
+    fn new(note: &Note, samples: &[Sample]) -> Self {
+        Self {
+            at: note.at,
+            length: note.length,
+            note: note.note,
+            loudness: note.velocity,
+            sound: named_in(samples, &note.voice),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, rename = "Layer")]
 struct ShownLayer {
     muted: bool,
+    /// From 0 to 2. At 1 it is as loud as it was made.
+    volume: f32,
+
     /// The names of the sounds in it.
-    sounds: BTreeSet<&'static str>,
+    sounds: BTreeSet<String>,
+    notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    output: Output,
+    /// After how many bars it begins again, if it does not go round with its part.
+    bars: Option<u8>,
+    /// In which bars it is heard while it is on.
+    when: When,
+    /// Whether it is different only here. That can only be in a part that follows another one.
+    different: bool,
 }
 
-impl From<&Layer> for ShownLayer {
-    fn from(layer: &Layer) -> Self {
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Section")]
+struct ShownSection {
+    name: Option<SectionName>,
+    /// What it is called on the screen. The same part has another title where it is different.
+    title: String,
+    /// The part that it is everywhere else, if it is only different in one place.
+    of: Option<usize>,
+    bars: u8,
+}
+
+/// A part without a name has its number. The second one with the same name says so.
+fn shown_sections(song: &Song) -> Vec<ShownSection> {
+    let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
+    let usual = |at: &usize| song.of(*at).is_none();
+    let title_of = |at: usize| {
+        let before = (0..at).filter(usual);
+        let Some(name) = names.get(at).copied().flatten() else {
+            return format!("Part {}", before.count() + 1);
+        };
+        let same = before
+            .filter(|it| names.get(*it) == Some(&Some(name)))
+            .count();
+        if same == 0 {
+            format!("{name:?}")
+        } else {
+            format!("{name:?} {}", same + 1)
+        }
+    };
+    let title = |at: usize| match song.of(at) {
+        Some(usual) => format!("{}, only here", title_of(usual)),
+        None => title_of(at),
+    };
+    song.sections()
+        .enumerate()
+        .map(|(at, (name, bars))| ShownSection {
+            name,
+            title: title(at),
+            of: song.of(at),
+            bars,
+        })
+        .collect()
+}
+
+/// A sample of the song. Without its file it is missing, and silent.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Sample")]
+#[serde(rename_all = "camelCase")]
+struct ShownSample {
+    #[ts(type = "number")]
+    id: u64,
+    name: String,
+    seconds: f32,
+    is_missing: bool,
+    /// Another program changed its file.
+    is_changed: bool,
+}
+
+impl From<&Sample> for ShownSample {
+    fn from(sample: &Sample) -> Self {
+        Self {
+            id: sample.id,
+            name: sample.name.clone(),
+            seconds: sample.wave.seconds(),
+            is_missing: sample.is_missing(),
+            is_changed: sample.is_changed,
+        }
+    }
+}
+
+impl ShownLayer {
+    fn new(layer: &Layer, samples: &[Sample]) -> Self {
         Self {
             muted: layer.muted,
-            sounds: layer
-                .notes
-                .iter()
-                .map(|note| name_of(&note.voice))
-                .chain(layer.take.iter().map(|_| MICROPHONE))
-                .chain(layer.lines.first().map(|_| THEREMIN))
+            volume: layer.volume,
+            sounds: layer.sounds(samples),
+            notes: (layer.notes.iter())
+                .map(|note| ShownNote::new(note, samples))
                 .collect(),
             lines: layer.lines.clone(),
+            output: layer.output,
+            bars: layer.bars,
+            when: layer.when,
+            different: false,
         }
     }
 }
@@ -132,12 +367,28 @@ impl From<&Recorder> for ShownSong {
         let song = recorder.song();
         Self {
             tempo: song.tempo,
+            swing: song.swing.amount(),
             bars: song.bars,
             steps: song.steps.clone(),
-            layers: song.layers.iter().map(ShownLayer::from).collect(),
+            layers: song
+                .layers
+                .iter()
+                .enumerate()
+                .map(|(at, layer)| ShownLayer {
+                    different: song.is_different(Some(at)),
+                    ..ShownLayer::new(layer, &song.samples)
+                })
+                .collect(),
+            beat: song.beat,
+            beat_different: song.is_different(None),
+            sections: shown_sections(song),
+            open: song.open(),
+            order: song.order.clone(),
             effects: song.effects,
             easy: song.easy,
+            mix: song.mix,
             can_undo: recorder.can_undo(),
+            samples: song.samples.iter().map(ShownSample::from).collect(),
         }
     }
 }
@@ -158,24 +409,60 @@ pub fn groups() -> Vec<ShownGroup> {
         .collect()
 }
 
-pub fn sounds() -> Vec<ShownSound> {
-    SOUNDS
-        .iter()
-        .map(|sound| ShownSound {
+impl From<&Sound> for ShownSound {
+    fn from(sound: &Sound) -> Self {
+        Self {
             name: sound.name,
             about: sound.about,
             dials: sound.dials().map(ShownDial::from).collect(),
-        })
-        .collect()
+        }
+    }
+}
+
+pub fn sounds() -> Vec<ShownSound> {
+    SOUNDS.iter().map(ShownSound::from).collect()
+}
+
+/// The sound of every sample.
+pub fn sampler() -> Option<ShownSound> {
+    sound_at(SAMPLE).map(ShownSound::from)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, rename = "Control")]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Touched {
-    Turn { knob: u8, by: i8 },
-    Lowest { note: u8 },
-    Press { button: &'static str },
+    Turn {
+        knob: u8,
+        by: i8,
+    },
+    Lowest {
+        note: u8,
+    },
+    Press {
+        button: &'static str,
+    },
+    /// Something on another device that has this as its job.
+    Do {
+        command: &'static str,
+    },
+}
+
+/// The same with the time, because the window can hang and hear of it much later.
+#[derive(Clone, Debug, Serialize)]
+pub struct Touch {
+    #[serde(flatten)]
+    touched: Touched,
+    /// In milliseconds, as the window counts them.
+    at: u64,
+}
+
+impl Touch {
+    pub fn now(touched: Touched) -> Self {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        let at = since.map_or(0, |since| since.as_millis() as u64);
+        Self { touched, at }
+    }
 }
 
 fn button_name(button: Button) -> &'static str {
@@ -210,7 +497,7 @@ impl From<Control> for Touched {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::Event;
+    use deck_core::{Arrange, Change, Event};
     use serde_json::{Value, json, to_value};
 
     fn recorded(sounds: &[u8]) -> Recorder {
@@ -239,12 +526,68 @@ mod tests {
     fn a_layer_names_each_of_its_sounds_once() -> Result<(), serde_json::Error> {
         let song = to_value(ShownSong::from(&recorded(&[3, 5, 3])))?;
         let names = BTreeSet::from([SOUNDS[3].name, SOUNDS[5].name]);
+        let layer = &song["layers"][0];
+        assert_eq!(layer["sounds"], json!(names));
         assert_eq!(
-            song["layers"],
-            json!([{ "muted": false, "sounds": names, "lines": [] }])
+            (&layer["muted"], &layer["lines"], &layer["output"]),
+            (
+                &json!(false),
+                &json!([]),
+                &json!({ "group": "two", "speakers": "both" })
+            )
         );
+        assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
+        let first = json!({
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+        });
+        assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));
         Ok(())
+    }
+
+    #[test]
+    fn every_part_has_a_title_of_its_own() {
+        let arrange = |recorder: Recorder, how| recorder.edited(Change::Arrange { how });
+        let name = Some(SectionName::Verse);
+        let song = [
+            Arrange::Name { name },
+            Arrange::Copy,
+            Arrange::Copy,
+            Arrange::Name { name },
+        ];
+        let recorder = song.into_iter().fold(Recorder::default(), arrange);
+        let shown = ShownSong::from(&recorder);
+        let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
+        assert_eq!(titles, ["Verse", "Part 2", "Verse 2"]);
+        assert_eq!((shown.open, shown.order.len()), (2, 3));
+    }
+
+    #[test]
+    fn a_part_that_is_different_in_one_place_says_so_and_takes_no_number() {
+        let arrange = |recorder: Recorder, how| recorder.edited(Change::Arrange { how });
+        let muted = true;
+        let song = [
+            Arrange::Again { section: 0 },
+            Arrange::Here { place: 1 },
+            Arrange::Copy,
+            Arrange::Open { section: 1 },
+        ];
+        let recorder = song
+            .into_iter()
+            .fold(recorded(&[3]).finished(None), arrange);
+        let shown = ShownSong::from(&recorder);
+        let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
+        assert_eq!(titles, ["Part 1", "Part 1, only here", "Part 2"]);
+        let of: Vec<_> = shown.sections.iter().map(|it| it.of).collect();
+        assert_eq!(of, [None, Some(0), None]);
+        assert!(!shown.layers[0].different && !shown.beat_different);
+        let changed = [Some(0), None]
+            .into_iter()
+            .fold(recorder, |recorder, layer| {
+                recorder.edited(Change::Mute { layer, muted })
+            });
+        let shown = ShownSong::from(&changed);
+        assert!(shown.layers[0].different && shown.beat_different);
     }
 
     #[test]

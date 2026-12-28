@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { partText } from '../../arranging';
   import { colourOf, partName } from '../../parts';
   import { noteName } from '../../notes';
   import Button from '../../sparks/Button.svelte';
@@ -6,6 +7,7 @@
   import type { Session } from '../../session.svelte';
   import SongSettings from '../../sigils/SongSettings.svelte';
   import Steps from '../../sigils/Steps.svelte';
+  import Swing from '../../sigils/Swing.svelte';
   import Where from '../../glyphs/Where.svelte';
 
   type Props = {
@@ -25,8 +27,8 @@
 
 <div>
   <Where
-    message={session.message}
-    path={['Beat', capital(partName(session.selected))]}
+    news={session.news}
+    path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
     next="Hit a pad to go to its beat"
   />
   <header>
@@ -44,6 +46,7 @@
         ? 'Touch a step to add it'
         : `Touch a step to add ${noteName(session.stepNote)}`}
     </p>
+    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
   </header>
   <Steps {session} />
   <p class="others">
@@ -60,7 +63,7 @@
   </p>
   <footer>
     <SongSettings tape={session.tape} />
-    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
+    <Swing tape={session.tape} />
   </footer>
 </div>
 
@@ -77,6 +80,10 @@
     gap: 0.5rem;
     white-space: nowrap;
   }
+  /* Wide enough for a finger. */
+  header > :global(button) {
+    min-width: 44px;
+  }
   strong {
     padding: 0 0.4rem;
     border-radius: 6px;
@@ -87,6 +94,9 @@
     margin: 0;
     font-size: 1rem;
     line-height: 1.25;
+  }
+  header p {
+    flex: 1;
   }
   .others {
     padding: 2px 0;
@@ -105,6 +115,6 @@
   }
   footer {
     display: flex;
-    gap: 2rem;
+    gap: 1.5rem;
   }
 </style>

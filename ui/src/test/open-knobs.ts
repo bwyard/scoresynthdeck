@@ -4,12 +4,13 @@ import { tick } from 'svelte';
 import App from '../App.svelte';
 import { createSession } from '../session.svelte';
 import type { Everything } from '../types/Everything';
+import { createStore } from './app';
 import { createFakeDeck } from './fake-deck';
 
 /** The app with a deck without sound, to turn its knobs. */
 export const openKnobs = async (device: boolean, start: Partial<Everything> = {}) => {
   const deck = createFakeDeck({ device, ...start });
-  const session = createSession(deck, { getItem: () => null, setItem: () => undefined });
+  const session = createSession(deck, createStore());
   render(App, { session });
   await waitFor(() => {
     if (session.device !== device || session.parts.length === 0) throw new Error('Not open yet');

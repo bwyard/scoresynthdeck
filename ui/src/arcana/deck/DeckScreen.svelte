@@ -1,31 +1,65 @@
 <script lang="ts">
-  import { KNOBS, PICTURE, PICTURE_BOX, PIXELS } from '../../device/measurements';
+  import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import LiveSettings from '../../sigils/LiveSettings.svelte';
+  import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
+  import ShowSettings from '../../sigils/ShowSettings.svelte';
+  import TappingSettings from '../../sigils/TappingSettings.svelte';
   import type { Command } from '../../commands';
+  import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
+  import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
+  import DeckLayers from './DeckLayers.svelte';
+  import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
+  import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
+  import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
+  import ChopPage from '../../sigils/ChopPage.svelte';
+  import KitsPage from '../../sigils/KitsPage.svelte';
+  import RecordPage from '../../sigils/RecordPage.svelte';
+  import SampleFiles from '../../sigils/SampleFiles.svelte';
+  import SamplePage from '../../sigils/SamplePage.svelte';
+  import StopsPage from '../../sigils/StopsPage.svelte';
   import { steer } from '../../steer';
   import { COMMANDS } from '../../commands';
+  import { dialsOf } from '../../dials';
 
   import Button from '../../sparks/Button.svelte';
 
   type Props = {
     session: Session;
+    /** How wide and how high it is drawn, before it is made larger. */
+    width: number;
+    height: number;
     /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
+    /** How many knobs are under it. */
+    knobCount?: number;
+    /** How many places are free before the first of them. */
+    knobsFrom?: number;
   };
-  const { session, beat = DeckBeat }: Props = $props();
+  const {
+    session,
+    width,
+    height,
+    beat = DeckBeat,
+    knobCount = KNOBS.length,
+    knobsFrom = 0,
+  }: Props = $props();
+
+  /** As high as the 8 inch screen. Pages with a sample on them use it for larger buttons. */
+  const ROOMY = 480;
 
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
@@ -33,42 +67,67 @@
     { side: 'beat', command: 'beat', content: beat },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
+    { side: 'build', command: 'build', content: DeckBuild },
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin is opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
+    steps: DeckSteps,
+    layers: DeckLayers,
+    loops: DeckLoops,
+    apart: DeckApart,
     easy: DeckEasy,
+    groups: DeckGroups,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
     buttons: ButtonSettings,
     news: NewsSettings,
+    midi: MidiSettings,
+    live: LiveSettings,
+    show: ShowSettings,
+    tapping: TappingSettings,
+    files: SampleFiles,
+    record: RecordPage,
+    sample: SamplePage,
+    stops: StopsPage,
+    kits: KitsPage,
+    chop: ChopPage,
   };
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
+  /** The notes and the layers of a part are one step further than Build. */
+  const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
+  const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
+  const top = $derived.by(() => {
+    if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
+    if (session.side === 'apart') return 'songs';
+    return isInBuild ? 'build' : session.side;
+  });
+
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
   const edges = [0, ...middles.slice(1).map((middle, at) => (middle + (middles[at] ?? 0)) / 2), 1];
   /** What every real knob does now, right above it. One that does nothing leaves its room to the others. */
+  const dials = $derived(dialsOf(session.dials, knobCount));
   const knobs = $derived(
     KNOBS.map(({ name }, at) => ({
       name,
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
-      dial: session.dials.find(({ knob }) => knob === at),
+      dial: dials[at - knobsFrom],
     })),
   );
 </script>
 
 <section
-  class="device"
+  class={['device', { roomy: height >= ROOMY }]}
   aria-label="Screen"
-  style:width="{PICTURE.width}px"
-  style:height="{PICTURE.height}px"
-  style:--fit={PIXELS.width / PICTURE.width}
+  style:width="{width}px"
+  style:height="{height}px"
   {@attach (screen) =>
     session.steerWith((arrow) => {
       steer(screen, arrow);
@@ -77,8 +136,8 @@
   <nav>
     {#each VIEWS as { side, command } (side)}
       <Button
-        isOn={session.side === side}
-        aria-current={session.side === side ? 'page' : undefined}
+        isOn={top === side}
+        aria-current={top === side ? 'page' : undefined}
         onclick={() => session.commands[command]()}>{COMMANDS[command]}</Button
       >
     {/each}
@@ -95,19 +154,29 @@
 
 <style>
   section {
-    zoom: var(--zoom, var(--fit));
+    zoom: var(--zoom);
     box-sizing: border-box;
-    padding: 0.35rem 0 0.25rem;
+    padding: 0.5rem 0 0.4rem;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     /* A long name in the last row never makes the screen wider. */
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.4rem;
+    gap: 0.65rem;
     font-size: 1rem;
     background: var(--ground);
+    --gap: 0.35em;
+    --touch: 44px;
+    --big: 3em;
+    --time: 1.4em;
+  }
+  .roomy {
+    --gap: 0.6em;
+    --touch: 52px;
+    --big: 4.5em;
+    --time: 2em;
   }
   section > :global(:not(.knobs)) {
-    margin: 0 0.5rem;
+    margin: 0 0.75rem;
   }
   section :global(:focus) {
     outline: 3px solid #fff;
@@ -119,17 +188,17 @@
   }
   /* 26 letters do not fit at that size. */
   section :global([aria-label='Letters'] button) {
-    min-height: 40px;
+    min-height: 42px;
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 0.3rem;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.4rem;
   }
   .knobs {
     display: flex;
     gap: 0.7rem;
-    padding: 0 0.5rem;
+    padding: 0 0.75rem;
     white-space: nowrap;
     text-align: center;
   }

@@ -17,14 +17,16 @@ export const collisions = (items: readonly Item[]) =>
       .map((other) => [one.name, other.name] as const),
   );
 
-const isInside = ({ x, y, width, height }: Box) =>
+type Outside = Pick<Box, 'width' | 'height'>;
+const isInside = ({ x, y, width, height }: Box, outside: Outside) =>
   x >= CASE.wall &&
   y >= CASE.wall &&
-  x + width <= CASE.width - CASE.wall &&
-  y + height <= CASE.height - CASE.wall;
+  x + width <= outside.width - CASE.wall &&
+  y + height <= outside.height - CASE.wall;
 
-export const stickingOut = (items: readonly Item[]) =>
-  items.filter((item) => !isInside(item)).map(({ name }) => name);
+/** What does not fit between the walls of a case of this size. */
+export const stickingOut = (items: readonly Item[], outside: Outside) =>
+  items.filter((item) => !isInside(item, outside)).map(({ name }) => name);
 
 /** How thick the whole case has to be, with a front and a back. */
 export const thickness = (items: readonly Item[]) =>

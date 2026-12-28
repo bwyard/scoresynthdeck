@@ -206,7 +206,7 @@ fn a_dot_is_heard_and_is_soon_over() {
 fn a_muted_line_is_silent_and_stays_when_others_are_cleared() {
     let song = drawn(&[&[point(0, 60.0), point(BAR, 60.0)]]);
     let muted = song.changed(Change::Mute {
-        layer: 0,
+        layer: Some(0),
         muted: true,
     });
     assert_eq!(loudest(&sound(&muted, 1)), 0.0);
@@ -258,7 +258,13 @@ fn stopping_and_letting_go_leave_no_sound() {
     };
     assert!(
         listen(
-            vec![Order::Click(false), Order::Run { count_in: false }],
+            vec![
+                Order::Click(false),
+                Order::Run {
+                    count_in: false,
+                    whole: false
+                }
+            ],
             24_000
         ) > 0.1
     );
@@ -271,7 +277,10 @@ fn stopping_and_letting_go_leave_no_sound() {
 fn it_counts_in_without_the_line() {
     let song = drawn(&[&[point(0, 60.0), point(BAR, 60.0)]]);
     let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
-    let mut orders = VecDeque::from([Order::Run { count_in: true }]);
+    let mut orders = VecDeque::from([Order::Run {
+        count_in: true,
+        whole: false,
+    }]);
     let mut sound = vec![0.0; BAR_FRAMES * 5 / 4];
     deck.fill(&mut sound, 1, || orders.pop_front(), |_| {});
     // Between two clicks.

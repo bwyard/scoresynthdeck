@@ -13,12 +13,14 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 cpal.workspace = true
 crossbeam-queue.workspace = true
+deck-clock.workspace = true
 deck-core = { workspace = true, features = ["types"] }
 deck-panel.workspace = true
 hound.workspace = true
 midir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+symphonia.workspace = true
 thread-priority.workspace = true
 ts-rs.workspace = true
 tauri = { version = "2", features = [] }
@@ -32,7 +34,9 @@ gtk = "0.19"
 custom-protocol = ["tauri/custom-protocol"]
 
 [dev-dependencies]
+deck-watch.workspace = true
 proptest.workspace = true
+tauri = { version = "2", features = ["test"] }
 tempfile.workspace = true
 
 [lints]

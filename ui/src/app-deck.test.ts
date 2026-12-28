@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/svelte';
 import type userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createSession } from './session.svelte';
-import { button, createStore, open, status } from './test/app';
+import { button, createStore, open, openDrawn, status } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 describe('the deck itself', () => {
@@ -24,7 +24,7 @@ describe('the deck itself', () => {
     deck.tell('control', { kind: 'turn', knob: 4, by: 1 });
     expect(deck.play).toHaveBeenCalledWith({ kind: 'volume', part: 0, value: 0.53 });
     deck.tell('control', { kind: 'press', button: 'play' });
-    expect(deck.run).toHaveBeenCalledWith(false);
+    expect(deck.run).toHaveBeenCalledWith(false, false);
     deck.tell('control', { kind: 'press', button: 'sounds' });
     expect(await screen.findByRole('button', { name: 'Find a sound' })).toBeVisible();
     deck.tell('control', { kind: 'press', button: 'something new' });
@@ -33,44 +33,37 @@ describe('the deck itself', () => {
 
 describe('the picture of the real deck', () => {
   it('can be steered with the arrows, and so can the window after going back', async () => {
-    const { deck, user } = await open();
+    const { deck, user } = await openDrawn();
     const steer = () => {
       deck.tell('control', { kind: 'press', button: 'ok' });
     };
-    await user.click(button('See the real deck'));
     steer();
     expect(button('Main')).toHaveFocus();
-    await user.click(button('Back'));
+    await user.click(button('More controls'));
     expect(button('Note 48')).toBeVisible();
     steer();
     expect(button('Main')).toHaveFocus();
   });
 
-  const openRealDeck = async () => {
-    const opened = await open();
-    await opened.user.click(button('See the real deck'));
-    return opened;
-  };
-
   it('plays its keys and pads, and lights them', async () => {
-    const { deck, user } = await openRealDeck();
-    await user.pointer({ keys: '[MouseLeft>]', target: button('Pad 1') });
+    const { deck, user } = await openDrawn();
+    await user.pointer({ keys: '[MouseLeft>]', target: button(/^Pad 1,/) });
     expect(deck.play).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'noteOn', part: 1, note: 33 }),
     );
-    expect(button('Pad 1')).toHaveClass('lit');
+    expect(button(/^Pad 1,/)).toHaveClass('lit');
     await user.pointer({ keys: '[/MouseLeft]' });
-    expect(button('Pad 1')).not.toHaveClass('lit');
+    expect(button(/^Pad 1,/)).not.toHaveClass('lit');
     await user.click(button('Octave +'));
-    await user.click(button('Key 25'));
+    await user.click(button(/^Key 25,/));
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 84 }));
   });
 
   it('does with every button what the real one does', async () => {
-    const { deck, user } = await openRealDeck();
+    const { deck, user } = await openDrawn();
     const pressNamed = (name: string) => user.click(button(name));
     await pressNamed('Play');
-    expect(deck.run).toHaveBeenCalledWith(false);
+    expect(deck.run).toHaveBeenCalledWith(false, false);
     await pressNamed('Record');
     expect(deck.record).toHaveBeenCalledWith(true);
     await pressNamed('Click');
@@ -83,7 +76,7 @@ describe('the picture of the real deck', () => {
   });
 
   it('shows no second set of knobs, and says what the real ones do', async () => {
-    await openRealDeck();
+    await openDrawn();
     expect(screen.getAllByRole('slider', { name: 'Volume' })).toHaveLength(1);
     expect(screen.getByText(/^Says/)).toHaveTextContent('Says Vowels');
   });

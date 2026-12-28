@@ -111,6 +111,20 @@ describe('steering', () => {
     expect(document.activeElement?.id).toBe('hidden');
   });
 
+  it('comes back to what is chosen in a list, and not to what is beside it', () => {
+    const screen = screenWith(
+      '<button id="from"></button><div data-scrolls><button id="near"></button><button id="chosen" data-chosen></button></div>',
+    );
+    putAt(screen.querySelector('#from'), 0);
+    putAt(screen.querySelector('#near'), 20);
+    putAt(screen.querySelector('#chosen'), 40);
+    screen.querySelector<HTMLElement>('#from')?.focus();
+    steer(screen, 'down');
+    expect(document.activeElement?.id).toBe('chosen');
+    steer(screen, 'up');
+    expect(document.activeElement?.id).toBe('near');
+  });
+
   it('moves the text beside a menu with right and left', () => {
     const screen = screenWith(
       '<div data-scrolls><button aria-current="page">One</button></div><article data-reads></article>',

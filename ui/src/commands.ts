@@ -9,6 +9,7 @@ export const COMMANDS = {
   sounds: 'Sounds',
   beat: 'Beat',
   songs: 'Songs',
+  build: 'Build',
   settings: 'Settings',
   help: 'Help',
   back: 'Main',
@@ -21,6 +22,9 @@ export const COMMANDS = {
   octaveDown: 'Octave −',
   octaveUp: 'Octave +',
   save: 'Save',
+  nextPart: 'Next part',
+  nextSong: 'Next song',
+  panic: 'Panic',
 } as const;
 
 export type Command = keyof typeof COMMANDS;
