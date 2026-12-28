@@ -489,10 +489,9 @@ pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, KEYS, Levels, Mix,
-        MixDial, MixerDial, Movement, Note, NoteChange, Output, Pace, Part, STEP, Scale,
-        SectionName, Shape, Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, When,
-        first_parts,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
+        MixerDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, Solo,
+        SoundGroup, Source, Speakers, Strip, StripDial, Strum, When, first_parts,
     };
 
     fn beat() -> Song {
@@ -675,8 +674,8 @@ mod tests {
     }
 
     #[test]
-    fn a_layer_that_was_split_is_saved_in_the_format_it_had_and_an_older_version_can_play_it()
-    -> Result<()> {
+    fn a_split_that_needs_to_be_known_gets_a_new_format_and_any_other_keeps_its_own() -> Result<()>
+    {
         let place = tempfile::tempdir()?;
         let read = || std::fs::read_to_string(place.path().join("song-1.json"));
         let add = |part, at| {
@@ -694,28 +693,38 @@ mod tests {
         let edits = [Change::NewLayer].into_iter().chain(notes);
         let song = edits.fold(beat(), Song::changed);
         save(place.path(), "song-1", &song)?;
+        let format = |text: &str| -> Result<Option<u64>> {
+            let saved: serde_json::Value = serde_json::from_str(text)?;
+            Ok(saved["format"].as_u64())
+        };
         let before = read()?;
-        assert!(!before.contains("together"));
+        assert!(!before.contains("together") && format(&before)? < Some(6));
+        // Two sounds after each other need nothing of each other.
+        let easy = [Change::NewLayer, add(0, 0), add(1, 240)];
+        let easy = easy.into_iter().fold(beat(), Song::changed);
+        let easy = easy.changed(Change::Split { layer: 0 });
+        assert_eq!(easy.layers.len(), 2);
+        save(place.path(), "song-1", &easy)?;
+        assert_eq!(format(&read()?)?, format(&before)?);
         let split = song.changed(Change::Split { layer: 0 });
         assert_eq!(split.layers.len(), 2);
         save(place.path(), "song-1", &split)?;
         assert_eq!(open(place.path(), "song-1")?, split);
         let mut saved: serde_json::Value = serde_json::from_str(&read()?)?;
-        let old: serde_json::Value = serde_json::from_str(&before)?;
-        assert_eq!(saved["format"], old["format"]);
-        // An older version does not see this, and has everything else.
+        assert_eq!(saved["format"], 6);
+        // Without it every note is still there.
         for layer in saved["layers"].as_array_mut().unwrap() {
             assert!(layer.as_object_mut().unwrap().remove("together").is_some());
         }
         std::fs::write(place.path().join("song-1.json"), saved.to_string())?;
-        let older = open(place.path(), "song-1")?;
+        let without = open(place.path(), "song-1")?;
         let notes = |song: &Song| {
             song.layers
                 .iter()
                 .map(|it| it.notes.clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(notes(&older), notes(&split));
+        assert_eq!(notes(&without), notes(&split));
         Ok(())
     }
 
@@ -1252,49 +1261,6 @@ mod tests {
         let wrong = std::fs::read_to_string(&file)?.replace("\"at\":160", "\"at\":161");
         std::fs::write(&file, wrong)?;
         assert!(open(place.path(), "song-1").is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn layers_that_belong_together_are_saved_and_only_then_an_older_app_can_not_open_them()
-    -> Result<()> {
-        let place = tempfile::tempdir()?;
-        let saved = |name: &str, sounds: [u8; 2]| -> Result<String> {
-            let [first, second] = sounds.map(|sound| Part {
-                sound,
-                ..first_parts()[0]
-            });
-            let note = |(at, voice)| Note {
-                at,
-                length: STEP,
-                part: KEYS,
-                note: 40,
-                velocity: 0.8,
-                voice,
-            };
-            // The two sounds do not begin in the order in which they were played.
-            let notes = [(STEP, second), (0, first), (STEP, first)].map(note);
-            let layer = Layer {
-                notes: notes.to_vec(),
-                ..Layer::default()
-            };
-            let song = Song {
-                layers: vec![layer],
-                ..Song::default()
-            };
-            let song = song.changed(Change::Split { layer: 0 });
-            assert_eq!(song.layers.len(), 2);
-            save(place.path(), name, &song)?;
-            assert_eq!(open(place.path(), name)?, song);
-            Ok(std::fs::read_to_string(
-                place.path().join(format!("{name}.json")),
-            )?)
-        };
-        let text = saved("song-1", [0, 4])?;
-        assert!(
-            text.contains("\"format\":6") && text.contains("together"),
-            "{text}"
-        );
         Ok(())
     }
 
