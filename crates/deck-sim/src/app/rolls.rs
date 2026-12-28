@@ -241,6 +241,22 @@ fn a_word_that_a_hand_picks_is_the_one_that_is_saved() {
 }
 
 #[test]
+fn a_kept_sound_that_is_just_what_is_said_is_the_one_that_is_saved() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    says_the_next_word(&app);
+    three_hits(&plugs, &app);
+    assert_eq!(shown_and_saved(&app), (2, 0));
+    let said = app.look(|recorder| recorder.parts()[3]);
+    app.dress(&[(3, said)], &Nobody).unwrap();
+    assert_eq!(shown_and_saved(&app), (2, 2));
+    app.undo(&Nobody);
+    assert_eq!(shown_and_saved(&app).1, 0);
+}
+
+#[test]
 fn a_recording_begins_with_the_chosen_word_also_while_the_loop_plays() {
     let plugs = Plugs::default();
     plugs.are(&[USUAL]);
