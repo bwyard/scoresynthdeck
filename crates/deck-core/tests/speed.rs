@@ -175,6 +175,21 @@ fn with_notes(count: i64) -> Arc<Song> {
     })
 }
 
+/// Many sounds in one layer, two of them at every moment and not always in the same order.
+fn with_sounds() -> Song {
+    let mut song = Song::clone(&with_notes(4_000));
+    let number = |x: i64| u8::try_from(x).unwrap_or(0);
+    for (place, note) in (0_i64..).zip(&mut song.layers[0].notes) {
+        let moment = place / 2;
+        let is_other = place % 2 != moment % 2;
+        let sound = (moment + i64::from(is_other)) % 64;
+        note.at = STEP * 16 * 100 + moment;
+        note.part = number(sound % 16);
+        note.voice.sound = number(sound / 16);
+    }
+    song
+}
+
 /// Settings that make a release build quicker to build and its sound slower.
 const OTHER_SETTINGS: [Option<&str>; 3] = [
     option_env!("CARGO_PROFILE_RELEASE_LTO"),
@@ -201,6 +216,19 @@ fn the_sound_is_not_slower_than_it_was() {
         println!("{name}: {took:.3} times the sum");
         assert!(took < most, "{name}: {took:.3} times the sum");
     }
+    // A split song looks through the same notes, and once through the order that they had.
+    let whole = with_sounds();
+    let split = whole.clone().changed(Change::Split { layer: 0 });
+    assert_eq!(split.layers.len(), 64);
+    let [whole, split] = [whole, split].map(|song| {
+        let song = Arc::new(song);
+        compared(|| play(&song, 0))
+    });
+    println!("64 sounds: {whole:.3} times the sum in one layer, {split:.3} times when split");
+    assert!(
+        split < whole * 4.0,
+        "{split:.3} times the sum when split, {whole:.3} before"
+    );
     let song = with_long_echoes(&busy());
     let took = compared(|| change(&song));
     println!("a change of songs: {took:.3} times the sum");
