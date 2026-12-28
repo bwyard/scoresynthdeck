@@ -498,6 +498,10 @@ mod tests {
             Change::ClearLines,
             Change::Erase { from: 0, to: 9 },
             Change::RemoveLayer { layer: 0 },
+            Change::Rig {
+                rig: 0,
+                how: RigChange::Remove { id: 0 },
+            },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },
             },

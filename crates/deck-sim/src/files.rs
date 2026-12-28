@@ -476,8 +476,9 @@ mod tests {
     use super::*;
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
-        MixerDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, Solo,
-        SoundGroup, Source, Speakers, Strip, StripDial, Strum, When, first_parts,
+        MixerDial, Movement, Note, NoteChange, Output, Pace, Part, RigChange, Scale, SectionName,
+        Sent, Shape, Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, Through, When,
+        first_parts,
     };
 
     fn beat() -> Song {
@@ -1260,6 +1261,40 @@ mod tests {
         let solo = plain.soloed(Solo::Part { part: 1 });
         save(place.path(), "song-1", &solo)?;
         assert_eq!(open(place.path(), "song-1")?.mixer, Song::default().mixer);
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_with_effects_made_of_boxes_keeps_all_of_them_and_needs_this_version() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let ready = |rig, ready| Change::Rig {
+            rig,
+            how: RigChange::Ready { ready: Some(ready) },
+        };
+        let sent = |what, rig| Change::Through {
+            what,
+            to: Through { rig, share: 0.7 },
+        };
+        let group = SoundGroup::Two;
+        let ways = [
+            Sent::Part { part: 3 },
+            Sent::Layer { layer: 0 },
+            Sent::Group { group },
+            Sent::Song,
+        ];
+        let first = Song {
+            layers: vec![sung().layers.remove(0)],
+            ..Song::default()
+        };
+        for what in ways {
+            let song = first.clone().changed(ready(0, 0)).changed(ready(1, 11));
+            let song = song.changed(sent(what, 2));
+            assert!(!song.has_no_rigs() && song.rigs.len() == 2);
+            save(place.path(), "song-1", &song)?;
+            let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+            assert!(text.contains("\"format\":10") && text.contains("\"through\""));
+            assert_eq!(open(place.path(), "song-1")?, song);
+        }
         Ok(())
     }
 

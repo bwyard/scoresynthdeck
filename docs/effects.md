@@ -1,6 +1,6 @@
 # Effects that can be built
 
-A design. The page is not built, and the numbers marked "to measure" are plans.
+The page is not built yet, and the numbers marked "to measure" are plans.
 
 An effect is a **chain**: some boxes, and cables between them. A beginner picks a ready one by its name and turns four
 sliders. **Open it up** shows the boxes and cables, and everything in them can be changed.
@@ -51,13 +51,15 @@ ui                   the page
 
 ### Movers
 
-A mover turns one setting of one box, by a depth up or down. It is one of
+A mover moves one setting of one box, or how much goes through one cable, to another value and back. It is one of
 
 - a slow wave: smooth, zigzag or jump, in beats or free
 - chance: from one random place to the next, or in jumps, always the same for the same seed
-- a shape that a note starts: up, stay, down
+- a hit: up, stay, down. The hit can come from whatever goes through this effect, from the kick, or from the keys or any
+  pad, also if that sound does not go through the effect
 - how loud the sound is that comes in
-- the kick
+
+A layer can't be where a hit comes from yet. The notes in it count as hits of the keys or pad that they were played with.
 
 A setting is turned whenever the time of the song, in samples, is a multiple of 16, and the effects glide in between. So it
 does not matter how the sound was cut into blocks.
@@ -65,23 +67,29 @@ does not matter how the sound was cut into blocks.
 ### Where a chain can be
 
 ```text
-a sound ----- its own chain ---- volume, place --+
-   |                                             |
-   +-- how much goes to each shared chain        |
-                 shared chains ------------------+-- chain of the whole song -- speakers
+the keys, a pad, --- volume, place --+-- its share ----- one of the 8 effects --+
+a layer, the hand                    |                                          |
+                                     +-- the rest ------------------------------+-- echo and reverb of the song --+
+                                                                                                                  |
+                                          speakers -- the effect of the whole song, with its share ---------------+
 ```
 
-- A sound, a group and the whole song can each have one chain that all of it goes through. Volume and place come after
-  the chain, so a softer sound is not less bent
-- **Shared** chains get as much of every sound as its slider says, beside the sound itself
-- Sounds come first, then groups, then shared chains, then the whole song. So chains can never run in a circle
+- A song has up to 8 effects. The keys, a pad, a layer, a group and the whole song each say which one they go through, and
+  how much of them. It is the same value, the same change and the same code for all of them
+- Several sounds can go through one effect, each with a share of its own. They are added up first
+- A sound without an effect of its own goes through the one of its layer, and without that through the one of its group. What
+  is played by hand and a recording from the microphone go the same ways
+- The effect comes after volume and place. So a softer sound is bent less, and everything in an effect that several sounds
+  share stays where it was put
+- What a sound sends to the echo and reverb of the mixer is taken before its effect
+- The effect for the whole song is the last. A sound that asks for that same one is not sent through it twice
 
 ### Hold
 
-- **Throw**: while it is held, the sound also goes to the chain at full level. For one note or one beat
+- **Throw**: while it is held, everything that comes in goes on at full level. For one note or one beat
 - **Freeze**: while it is held, nothing new comes in, grains play on from what they heard, and echo loops go around without
   getting softer. Both are plain on and off, and only live for now: a song does not record them
-- **Clear** empties one chain. **Panic** empties all of them
+- **Panic** empties all of them
 
 ### Ready ones
 
@@ -99,7 +107,7 @@ Each has four main sliders, and each slider turns one to four settings together.
 | Metal room | resonator and reverb |
 | Shimmer hall | reverb and grains an octave up in a loop |
 | Falling hall | the same, an octave down |
-| Slow swell | reverb, and a volume that a note starts from 0 |
+| Slow swell | reverb, and a volume that a hit starts from 0 |
 | Gated snare room | reverb, and a volume that closes after a note |
 | Frozen pad | grains with much chance, reverb |
 | Cloud | grains, a fifth and an octave side by side |
@@ -145,10 +153,12 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 - Song format 10. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
 - All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
   changing old songs
-- The chain of a sound goes along with kept sounds, kits and loops. Shared chains stay with the song
-- A layer file has the layer through its own chain, and its share of each shared one. A chain that bends or loops sounds
-  different for the sum than for each alone, so then the files together are close to the song, but not the same. The page where they are made says so
-- **Undo** takes back changes to the chain of a layer. While **Playing live** is on, chains can be turned but nothing is saved
+- The effect of a sound goes along with kept sounds, kits and kept loops, to a free place in the other song. If there is none, the
+  sound comes without it. Kits get format 3 then, and kept sounds too
+- A layer file has the layer through its effect. An effect that bends or loops sounds different for the sum than for each alone,
+  so then the files together are close to the song, but not the same. The page where they are made has to say so
+- **Undo** takes back every change to an effect and to what goes through it. One turn of a slider is one step. The lock refuses to
+  take out a box, a cable or a movement, and to put another ready effect in the place of one. While **Playing live** is on, chains can be turned but nothing is saved
 
 ## What could go wrong
 

@@ -173,7 +173,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
 mod tests {
     use super::*;
     use crate::samples::{keep as keep_sample, tests::tone};
-    use deck_core::{Cut, PADS, Play, SAMPLE};
+    use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
 
     fn song(place: Place) -> Song {
         let kept = keep_sample(place, "Kick", &tone(300, 0.05)).unwrap();
@@ -250,12 +250,19 @@ mod tests {
             assert_eq!(open(place, "One").unwrap(), Kit::of(song));
             let file = folder.path().join(FOLDER).join("One.json");
             let text = std::fs::read_to_string(file).unwrap();
-            [1, 2].map(|format| text.contains(&format!("\"format\": {format}")))
+            [1, 2, 3].map(|format| text.contains(&format!("\"format\": {format}")))
         };
         let mut song = Song::default();
-        assert_eq!(format(&song), [true, false]);
+        assert_eq!(format(&song), [true, false, false]);
         song.parts[5].strip.place = 0.2;
-        assert_eq!(format(&song), [false, true]);
+        assert_eq!(format(&song), [false, true, false]);
+        song = song.changed(Change::Rig {
+            rig: 0,
+            how: RigChange::Ready { ready: Some(1) },
+        });
+        assert_eq!(format(&song), [false, true, false]);
+        song.parts[5].strip.through.rig = 1;
+        assert_eq!(format(&song), [false, false, true]);
     }
 
     #[test]

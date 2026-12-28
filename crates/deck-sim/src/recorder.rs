@@ -788,8 +788,8 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, MixDial, MixerDial, NoteChange, ShapeDial, SoundGroup,
-        Source, SpanChange, Speakers, StripDial, When,
+        BAR, EffectDial, Ending, EndingKind, MixDial, MixerDial, NoteChange, RigChange, ShapeDial,
+        SoundGroup, Source, SpanChange, Speakers, StripDial, Through, When,
     };
     use proptest::prelude::*;
 
@@ -1611,6 +1611,46 @@ mod tests {
             (0, false, false),
         ];
         assert_eq!(steps, all);
+    }
+
+    #[test]
+    fn undo_takes_back_the_way_of_a_pad_and_a_whole_turn_at_once() {
+        let sent = |rig, share| Change::Through {
+            what: Sent::Part { part: 4 },
+            to: Through { rig, share },
+        };
+        let ready = Change::Rig {
+            rig: 0,
+            how: RigChange::Ready { ready: Some(0) },
+        };
+        let first = Recorder::default().edited(ready);
+        let turned = first.clone().edited(sent(1, 1.0));
+        let turned = turned.edited(sent(1, 0.6)).edited(sent(1, 0.4));
+        let way = |recorder: &Recorder| recorder.parts()[4].strip.through;
+        assert_eq!(way(&turned), Through { rig: 1, share: 0.4 });
+        let once = turned.undone();
+        assert_eq!(way(&once), Through::default());
+        assert_eq!(once.song().rigs, first.song().rigs);
+        assert!(once.undone().song().rigs.is_empty());
+    }
+
+    #[test]
+    fn a_sound_from_elsewhere_brings_its_effect_and_undo_takes_both_away() {
+        let there = Song::default().changed(Change::Rig {
+            rig: 2,
+            how: RigChange::Ready { ready: Some(3) },
+        });
+        let mut part = first_parts()[5];
+        part.strip.through = Through { rig: 3, share: 0.5 };
+        let with = Recorder::default().with_parts_and_rigs(&[(5, part)], &[], &there.rigs);
+        assert_eq!(
+            with.parts()[5].strip.through,
+            Through { rig: 1, share: 0.5 }
+        );
+        assert_eq!(with.song().rigs, [there.rigs[2]]);
+        let undone = with.undone();
+        assert!(undone.song().rigs.is_empty());
+        assert_eq!(undone.parts(), &first_parts());
     }
 
     #[test]
