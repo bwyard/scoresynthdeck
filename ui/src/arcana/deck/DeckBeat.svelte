@@ -54,6 +54,8 @@
   </header>
   <Steps {session} />
   <div class="under">
+    <!-- Above Speed: from the steps, the arrows come to both of them on the way down. -->
+    <StepLength beating={session.beating} />
     <p class="others">
       {#if missed}<b>{missed}</b>{/if}
       {#if others.length}
@@ -67,7 +69,6 @@
         No other sound has a beat yet
       {/if}
     </p>
-    <StepLength beating={session.beating} />
   </div>
   <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />

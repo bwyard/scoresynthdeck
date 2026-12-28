@@ -150,14 +150,17 @@ const enter = (current: HTMLElement, elements: readonly HTMLElement[], way: Way)
 
 /**
  * Left and right change a slider or a choice. In a row that has nothing else, up and down go from one to the next,
- * because nothing else does.
+ * because nothing else does. In the last row, down goes on beside a slider too, because nothing is below it.
  */
 const nextTurned = (current: HTMLElement, others: readonly HTMLElement[], way: Way) => {
   if ((way !== 'up' && way !== 'down') || !isTurned(current)) return undefined;
   const row = others.filter((element) =>
     isLevel(seenBy(placeOf(element), way).along, seenBy(placeOf(current), way).along),
   );
-  return row.every(isTurned) ? go(current, row, way === 'down' ? 'right' : 'left') : undefined;
+  const isLast = way === 'down' && !go(current, others, way);
+  return isLast || row.every(isTurned)
+    ? go(current, row, way === 'down' ? 'right' : 'left')
+    : undefined;
 };
 
 /** A list is one thing for whoever is outside of it, and has rows of its own for whoever is in it. */
