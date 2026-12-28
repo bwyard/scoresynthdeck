@@ -464,6 +464,7 @@ pub fn names<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Vec<String> {
     names
 }
 
+#[cfg(test)]
 pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     open_beside(place.into(), name, &[])
 }

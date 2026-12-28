@@ -215,6 +215,14 @@ impl Hands {
         self.held = Notes::NONE;
     }
 
+    /// Whether anything of a key is still heard, or comes later.
+    pub fn plays(&self, key: u8, is_heard: impl Fn(u8) -> bool) -> bool {
+        let is_its = |waiting: &Waiting| waiting.key == key;
+        self.walks()
+            || self.waiting.iter().flatten().any(is_its)
+            || self.sounding_for(key).each().any(is_heard)
+    }
+
     /// Plays what comes in this piece of time.
     pub fn pass(&mut self, moment: Moment, tell: &mut impl FnMut(Event)) {
         if self.held.is_empty() {

@@ -103,6 +103,11 @@ impl Pretend {
         inside.goes = goes;
     }
 
+    /// Lets everybody wait who wants something of it, as long as this is there.
+    pub fn keep_waiting(&self) -> impl Drop + '_ {
+        locked(&self.0)
+    }
+
     pub fn steps(&self) -> usize {
         locked(&self.0).steps
     }

@@ -157,6 +157,6 @@ describe('the page Notes of a beat', () => {
     const before = session.tape.song;
     await session.listing.move(1);
     expect(session.tape.song).toBe(before);
-    expect(session.news.text).toBe('Step 3 has a note already');
+    expect(session.news.said.text).toBe('Step 3 has a note already');
   });
 });
