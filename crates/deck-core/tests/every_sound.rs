@@ -4,6 +4,9 @@
 //! When a sound has to be different from now on: `KNOWN_SOUNDS=write cargo test --release --test every_sound`,
 //! and listen to it before it is kept. A new sound needs its lines too. The test also prints the whole file when
 //! something is not as it was.
+//!
+//! Not here: how hard a key is hit, the shape and the movement of a sound, a long fade, and each of the words that
+//! the robot voice can say.
 
 #![allow(
     clippy::unwrap_used,
@@ -29,25 +32,24 @@ const AFTER: usize = 2;
 /// How far a number may be from what is in the file. Computers differ in the last digits.
 const NEAR: f32 = 0.000_5;
 
+const MIDDLE: u8 = 60;
 /// A key, and where all the knobs are when they are not where the sound has them.
 const PLAYS: [(&str, u8, Option<f32>); 5] = [
     ("low", 36, None),
-    ("middle", 60, None),
+    ("middle", MIDDLE, None),
     ("high", 108, None),
-    ("knobs down", 60, Some(0.1)),
-    ("knobs up", 60, Some(0.9)),
+    ("knobs down", MIDDLE, Some(0.1)),
+    ("knobs up", MIDDLE, Some(0.9)),
 ];
 
 type Numbers = [f32; HELD + AFTER];
 
-fn play(sound: u8, note: u8, knobs: Option<f32>) -> Vec<f32> {
+fn play(sound: u8, note: u8, knobs: impl IntoIterator<Item = (u8, f32)>) -> Vec<f32> {
     let part = KEYS;
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(Event::Sound { part, sound });
-    if let Some(value) = knobs {
-        for knob in 0..KNOBS as u8 {
-            synth.apply(Event::Knob { part, knob, value });
-        }
+    for (knob, value) in knobs {
+        synth.apply(Event::Knob { part, knob, value });
     }
     synth.apply(Event::NoteOn {
         part,
@@ -87,10 +89,30 @@ fn all() -> Vec<(String, Numbers)> {
     let plays = (0_u8..).zip(&SOUNDS).flat_map(|(at, sound)| {
         PLAYS.map(|(how, note, knobs)| {
             let name = format!("{}, {how}", sound.name);
+            let knobs = (0..KNOBS as u8).zip(knobs.into_iter().cycle());
             (name, numbers(&play(at, note, knobs)))
         })
     });
-    plays.collect()
+    plays.chain(choices()).collect()
+}
+
+/// Everything that a list can pick, each in the middle of its place on the dial.
+fn choices() -> impl Iterator<Item = (String, Numbers)> {
+    let dials = (0_u8..).zip(&SOUNDS).flat_map(|(at, sound)| {
+        (0_u8..)
+            .zip(sound.dials())
+            .map(move |dial| (at, sound, dial))
+    });
+    dials.flat_map(|(at, sound, (knob, dial))| {
+        let choices = dial.choices();
+        let ends = choices.iter().skip(1).map(|one| one.from).chain([1.0]);
+        let plays = (1..).zip(&choices).zip(ends).map(|((count, one), end)| {
+            let name = format!("{}, {} {count} {}", sound.name, dial.name, one.name);
+            let place = f32::midpoint(one.from, end);
+            (name, numbers(&play(at, MIDDLE, [(knob, place)])))
+        });
+        plays.collect::<Vec<_>>()
+    })
 }
 
 fn file() -> PathBuf {
@@ -107,17 +129,24 @@ fn written(all: &[(String, Numbers)]) -> String {
 
 fn read(text: &str) -> HashMap<&str, Vec<f32>> {
     let line = |line| {
-        let (name, numbers) = str::split_once(line, ": ").unwrap();
+        let (name, numbers) = str::rsplit_once(line, ": ").unwrap();
         let numbers = numbers.split(' ').map(|x| x.parse().unwrap());
         (name, numbers.collect())
     };
     text.lines().map(line).collect()
 }
 
-/// The most that they are apart.
+/// The most that they are apart. What is not a number is apart from everything.
 fn apart(now: &[f32], before: &[f32]) -> f32 {
     let pairs = now.iter().zip(before);
-    pairs.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+    let apart = pairs.map(|(a, b)| (a - b).abs());
+    apart.fold(0.0, |most, x| {
+        if x.is_nan() {
+            f32::INFINITY
+        } else {
+            most.max(x)
+        }
+    })
 }
 
 #[test]
@@ -160,4 +189,10 @@ fn a_small_change_gives_other_numbers() {
     assert!(differs(tone(261.6, 0.204, 0)), "a little louder");
     assert!(differs(tone(261.9, 0.2, 0)), "two cents higher");
     assert!(differs(tone(261.6, 0.2, 1)), "one sample late");
+}
+
+#[test]
+fn what_is_not_a_number_is_never_near() {
+    assert!(apart(&[f32::NAN, 0.1], &[0.1, 0.1]) > NEAR);
+    assert!(apart(&[0.1, f32::INFINITY], &[0.1, 0.1]) > NEAR);
 }

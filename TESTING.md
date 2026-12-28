@@ -134,8 +134,8 @@ Some tests compare with what was before. Look at what changed before you keep it
   in `ui/src/test/contract-answers.json`. Then `contract.test.ts` says where the pretend deck has to follow
 - `KNOWN_SOUNDS=write cargo test --release -p deck-core --test known` keeps how the known songs sound from now on.
   Listen to them first
-- `KNOWN_SOUNDS=write cargo test --release -p deck-core --test every_sound` does the same for every sound by itself. A new
-  sound needs its lines there too
+- `KNOWN_SOUNDS=write cargo test --release -p deck-core --test every_sound` does the same for every sound by itself, and
+  for every choice in its lists. A new sound needs its lines there too. The top of `every_sound.rs` says what is left out
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
 
