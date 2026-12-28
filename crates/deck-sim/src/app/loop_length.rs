@@ -115,6 +115,27 @@ fn a_lock_only_keeps_what_would_not_be_heard_any_more() {
 }
 
 #[test]
+fn a_first_recording_that_is_cut_short_comes_back_as_long_as_it_was() {
+    let folder = tempfile::tempdir().unwrap();
+    let deck = deck();
+    let (_, app, _) = &deck;
+    begin(app);
+    for _ in 0..3 {
+        hit(&deck, 1.0);
+    }
+    app.keep_in(folder.path());
+    let (kept, _) = files::kept(folder.path()).unwrap();
+    assert_eq!((kept.bars, kept.layers[0].notes.len()), (3, 3));
+    // The sound file is made of this one.
+    let (_, saved) = app.save_in(folder.path()).unwrap();
+    assert_eq!(saved.bars, 3);
+    assert!(app.shown_song().is_first_loop(), "the recording goes on");
+    hit(&deck, 1.0);
+    app.finish();
+    assert_eq!(bars(app), 4);
+}
+
+#[test]
 fn the_next_new_song_has_the_first_length_again_unless_somebody_picked_one() {
     let folder = tempfile::tempdir().unwrap();
     let deck = deck();

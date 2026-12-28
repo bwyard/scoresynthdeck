@@ -1194,6 +1194,41 @@ mod tests {
     }
 
     #[test]
+    fn a_new_song_after_a_saved_one_can_have_another_length_too() {
+        let saved = recording(&taps(&[0])).finished(Some(3 * BAR)).to_save();
+        assert_eq!(saved.bars, 3);
+        let again = Recorder::default().opened(saved);
+        let song = again.cleared();
+        assert_eq!(song.bars, 2);
+        assert!(again.opened(song).started().is_first_loop());
+        // A length that waits for its first note was picked.
+        let picked = Recorder::default().edited(Change::Bars { bars: 5 });
+        let again = Recorder::default().opened(picked.to_save());
+        assert_eq!(again.cleared().bars, 5);
+    }
+
+    #[test]
+    fn a_song_that_is_saved_during_the_first_recording_is_as_long_as_it_is_by_then() {
+        let begun = recording(&taps(&[0, BAR + 50]));
+        assert_eq!(begun.to_save().bars, 2);
+        for (now, bars) in [(None, 2), (Some(4 * BAR), 4), (Some(30 * BAR), 8)] {
+            let saved = begun.to_save_at(now);
+            assert_eq!(saved.bars, bars);
+            assert_eq!(saved.layers[0].notes.len(), 2);
+        }
+        // The recording itself goes on as before.
+        assert!(begun.is_first_loop());
+        assert_eq!(begun.song().bars, LONGEST);
+        let moved = begun.edited(Change::Note {
+            how: NoteChange::Remove { layer: 0, index: 1 },
+        });
+        assert_eq!(moved.song().bars, LONGEST);
+        // Without anything in it there is no length yet.
+        let empty = Recorder::default().started();
+        assert_eq!(empty.to_save_at(Some(5 * BAR)).bars, 2);
+    }
+
+    #[test]
     fn a_note_for_a_part_that_does_not_exist_is_ignored() {
         let nowhere = Event::NoteOn {
             part: 200,
