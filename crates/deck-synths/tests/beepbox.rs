@@ -350,6 +350,22 @@ fn a_note_that_settles_slowly_stays_bright_for_longer() {
     }
 }
 
+/// Two that were: where slow swings below what is heard came on top, and where a filter rings at the note.
+#[test]
+fn no_sound_is_too_loud_where_it_rings_or_swings() {
+    for (at, key, brightness, rate) in [
+        (23, 92, 0.402_026_7, 44_100.0),
+        (23, 84, 0.4, 44_100.0),
+        (78, 101, 0.0, 44_100.0),
+        (78, 101, 0.0, RATE),
+    ] {
+        let knobs = [pick(at, COUNT), brightness, 0.629_230_26, 0.0];
+        let sound = played(FM, hz_of(key), knobs, rate, 1.0);
+        let top = loudest(&sound);
+        assert!(top <= 2.0, "{at} on key {key}: {top}");
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
