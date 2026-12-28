@@ -13,7 +13,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 
 ## Versions
 - Finished work goes into `dev` by a pull request of its own. That releases nothing
-- For a release, `dev` goes into `main`. Every change in `main` goes into one open pull request with the next version and its notes. Merging that one makes the release
+- For a release, `dev` goes into `main`. Then somebody starts the workflow Release, which opens a pull request with the next version and its notes. Merging that one makes the release
 - The notes come from the commit messages (`feat:` and `fix:`), so write those for somebody who plays, not for a programmer
 - The app shows them under **Settings, What's new**
 
