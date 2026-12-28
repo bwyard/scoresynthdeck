@@ -162,6 +162,10 @@ export const createListing = (around: Around) => {
       isHeld = true;
       spot = { step, nth: 0 };
     },
+    mark: () => {
+      const before = spot;
+      return () => spot === before;
+    },
     ticks: () => ticks,
     count: () => lastStepOf(rows) + 1,
     adding: () => ({ part: adding, note: noteFor(adding) }),

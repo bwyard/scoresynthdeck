@@ -114,6 +114,7 @@ export type Side =
   | 'pad'
   | 'buttons'
   | 'news'
+  | 'licences'
   | 'midi'
   | 'live'
   | 'show'

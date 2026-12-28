@@ -44,6 +44,7 @@ const FURTHER = [
   { page: 'Which sounds show', way: ['Settings', 'Which sounds show'], label: 'Which sounds show' },
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
+  { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
@@ -123,7 +124,7 @@ describe.each([
       await user.click(await shown.findByRole('button', { name: step }));
     }, Promise.resolve());
     if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
-    else expect(shown.getByLabelText(found.label)).toBeVisible();
+    else expect(await shown.findByLabelText(found.label)).toBeVisible();
     expect(await mistakes()).toEqual([]);
     expectNamedGroups();
   });
