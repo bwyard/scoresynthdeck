@@ -57,11 +57,13 @@ const EMPTY_FORM = /<(year|owner|copyright holders)>/;
 /** These licences ask to keep the line that says who has the copyright. */
 const NEEDS_NAMES = /^(MIT|BSD|zlib)/;
 const NO_NAMES = '(The licence file of this work does not say who has the copyright.)';
+/** The only ones that get the file of Prime. Another package can have a name like these. */
+const PRIME = /^prime-(osc|random|signal) /;
 
 const textOf = async ({ name, text }: RustLicence, works: readonly string[]) => {
   if (EMPTY_FORM.test(text)) {
     // The commit of Prime that is used here has no licence file yet. This is the one it got later.
-    if (works.every((work) => work.startsWith('prime-'))) return [await read('prime.txt')];
+    if (works.every((work) => PRIME.test(work))) return [await read('prime.txt')];
     throw new Error(
       `${works.join(', ')}: no licence file was found. Say in about.toml where it is`,
     );
