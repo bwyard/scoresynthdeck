@@ -4,7 +4,9 @@ use crate::dials::Dial;
 use crate::family::{Ask, LIFTED};
 use crate::fm::Rings;
 use crate::synth::{BLOCK, KNOBS, Part};
+use mi_plaits_dsp::utils::random;
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
+use prime_random::prng_next;
 use std::fmt;
 
 /// Falls in drops, so it is quiet between them.
@@ -81,6 +83,9 @@ pub(crate) struct PlaitsBody {
     voice: Box<Voice<'static>>,
     /// Whether the trigger was on in the last block. It stays on when a held voice goes quiet.
     triggered: bool,
+    /// Where its own row of random numbers is. Plaits has one row for all voices, so without this the noise of a voice
+    /// would depend on what else plays.
+    noise: u32,
 }
 
 impl fmt::Debug for PlaitsBody {
@@ -100,6 +105,7 @@ impl PlaitsBody {
         Self {
             voice,
             triggered: false,
+            noise: 0,
         }
     }
 
@@ -110,6 +116,10 @@ impl PlaitsBody {
     pub fn block(&mut self, engine: Plaits, ask: &Ask) -> [f32; BLOCK] {
         let modulations = modulations(engine, ask);
         self.triggered = modulations.trigger > 0.0;
+        if ask.begins {
+            self.noise = prng_next(ask.seed).0.to_bits();
+        }
+        random::seed(self.noise);
         let mut out = [0.0; BLOCK];
         self.voice.render(
             &patch(f32::from(ask.note) + ask.notes, ask.part, engine.number),
@@ -117,6 +127,7 @@ impl PlaitsBody {
             &mut out,
             &mut [0.0; BLOCK],
         );
+        self.noise = random::get_word();
         out
     }
 }
