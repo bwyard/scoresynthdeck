@@ -175,18 +175,17 @@ fn a_song_is_saved_with_the_chosen_word_while_the_robot_goes_on() {
     app.first_sound();
     says_the_next_word(&app);
     wait(&plugs, &app, EIGHTH);
-    // A beat plays its pad as it is, so its sound file has the chosen word too.
+    // A beat plays its pad as it is, so its sound file is made of this too.
     app.edit(Change::Step {
         part: 3,
         step: 0,
         note: Some(38),
     })
     .unwrap();
-    let file = |app: &App| deck_core::render(&Arc::new(app.look(Recorder::to_save)), RATE, 1);
-    let before = file(&app);
+    let before = app.look(Recorder::to_save);
     three_hits(&plugs, &app);
     assert_eq!(shown_and_saved(&app), (2, 0));
-    assert!(file(&app) == before, "the sound file says another word");
+    assert_eq!(app.look(Recorder::to_save), before);
     let kept = app.keep_sound_in(place.path().into(), 3, "Zero").unwrap();
     // A sound for another pad changes nothing here, and undo does not either.
     let drum = app.look(|recorder| recorder.parts()[1]);
