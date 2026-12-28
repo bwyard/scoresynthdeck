@@ -231,8 +231,21 @@ impl Recorder {
         self.before.last().filter(can_go)
     }
 
-    /// The song with the sounds as they are now.
+    /// The song to write down. In the first recording it is as long as what was played until now.
     pub fn to_save(&self) -> Song {
+        self.to_save_at(None)
+    }
+
+    /// The same when it is known where the song is.
+    pub fn to_save_at(&self, now: Option<i64>) -> Song {
+        if self.is_first_loop() {
+            return self.clone().reaching(now).measured().as_it_plays();
+        }
+        self.as_it_plays()
+    }
+
+    /// The song with the sounds as they are now.
+    pub fn as_it_plays(&self) -> Song {
         Song {
             parts: self.parts.to_vec(),
             ..Song::clone(&self.song)
@@ -374,7 +387,7 @@ impl Recorder {
             return self;
         }
         if let Change::Note { .. } | Change::Notes { .. } = change {
-            let next = self.to_save().changed(change);
+            let next = self.as_it_plays().changed(change);
             return self.with_notes(next, change);
         }
         if let Change::Erase { .. } | Change::ClearLines = change {
@@ -469,7 +482,7 @@ impl Recorder {
 
     /// Remembers these notes, to put them somewhere else.
     pub fn copied(self, span: Span) -> Self {
-        let clip = self.to_save().copied(span);
+        let clip = self.as_it_plays().copied(span);
         Self {
             clip_samples: self.song.samples_for(&clip),
             clip: Arc::new(clip),
@@ -484,7 +497,7 @@ impl Recorder {
     /// Puts what was copied into a layer or a beat, from this moment on, but not while it records.
     pub fn pasted(self, track: Track, at: i64) -> Self {
         let next = self
-            .to_save()
+            .as_it_plays()
             .pasted(&self.clip, track, at)
             .with_samples(&self.clip_samples)
             .with_needed_samples();
@@ -614,7 +627,8 @@ impl Recorder {
 
     pub fn opened(self, song: Song) -> Self {
         Self {
-            is_picked: song.bars != Song::default().bars,
+            // One with something in it can have the length of its first recording.
+            is_picked: song.is_empty() && song.bars != Song::default().bars,
             parts: song.parts.as_slice().try_into().unwrap_or(self.parts),
             song: Arc::new(song),
             before: Vec::new(),
@@ -1191,6 +1205,41 @@ mod tests {
         assert!(song.is_empty());
         assert_eq!(song.bars, 2);
         assert!(ended.opened(song).started().is_first_loop());
+    }
+
+    #[test]
+    fn a_new_song_after_a_saved_one_can_have_another_length_too() {
+        let saved = recording(&taps(&[0])).finished(Some(3 * BAR)).to_save();
+        assert_eq!(saved.bars, 3);
+        let again = Recorder::default().opened(saved);
+        let song = again.cleared();
+        assert_eq!(song.bars, 2);
+        assert!(again.opened(song).started().is_first_loop());
+        // A length that waits for its first note was picked.
+        let picked = Recorder::default().edited(Change::Bars { bars: 5 });
+        let again = Recorder::default().opened(picked.to_save());
+        assert_eq!(again.cleared().bars, 5);
+    }
+
+    #[test]
+    fn a_song_that_is_saved_during_the_first_recording_is_as_long_as_it_is_by_then() {
+        let begun = recording(&taps(&[0, BAR + 50]));
+        assert_eq!(begun.to_save().bars, 2);
+        for (now, bars) in [(None, 2), (Some(4 * BAR), 4), (Some(30 * BAR), 8)] {
+            let saved = begun.to_save_at(now);
+            assert_eq!(saved.bars, bars);
+            assert_eq!(saved.layers[0].notes.len(), 2);
+        }
+        // The recording itself goes on as before.
+        assert!(begun.is_first_loop());
+        assert_eq!(begun.song().bars, LONGEST);
+        let moved = begun.edited(Change::Note {
+            how: NoteChange::Remove { layer: 0, index: 1 },
+        });
+        assert_eq!(moved.song().bars, LONGEST);
+        // Without anything in it there is no length yet.
+        let empty = Recorder::default().started();
+        assert_eq!(empty.to_save_at(Some(5 * BAR)).bars, 2);
     }
 
     #[test]

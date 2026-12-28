@@ -20,10 +20,10 @@ impl Keeper {
         &self.recorder
     }
 
-    /// The song that is saved.
-    pub fn to_keep(&self) -> Song {
+    /// The song that is saved. `now` is where it is, if it plays.
+    pub fn to_keep(&self, now: Option<i64>) -> Song {
         let live = self.before_live.as_ref();
-        live.unwrap_or(&self.recorder).to_save()
+        live.unwrap_or(&self.recorder).to_save_at(now)
     }
 
     pub fn is_live(&self) -> bool {
@@ -58,7 +58,7 @@ impl Keeper {
     /// The song with its sounds as they are now, for a sound thread that begins. A song only gets them when it
     /// is written down.
     pub fn lend_as_now(&mut self) -> Arc<Song> {
-        self.lend_this(Arc::new(self.recorder.to_save()))
+        self.lend_this(Arc::new(self.recorder.as_it_plays()))
     }
 
     /// Frees every song that the sound thread has let go of.

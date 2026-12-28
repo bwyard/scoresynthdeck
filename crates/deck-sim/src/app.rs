@@ -658,7 +658,7 @@ impl App {
 
     /// Writes the song down when it changed, and lets everybody know when that did not work.
     fn write(&self, kept: &mut Kept, place: Place) -> Result<(), String> {
-        let song = locked(&self.keeper).to_keep();
+        let song = locked(&self.keeper).to_keep(self.wires.position());
         if kept.song.as_ref() == Some(&song) {
             // It is again as it was written.
             locked(&self.trouble).song = None;
@@ -684,7 +684,7 @@ impl App {
     /// Gives its name, or nothing when there is no song yet.
     fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
         if kept.name.is_none() {
-            if locked(&self.keeper).to_keep().is_empty() {
+            if locked(&self.keeper).to_keep(None).is_empty() {
                 return Ok(None);
             }
             let name = files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
@@ -699,7 +699,7 @@ impl App {
     pub fn save_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(String, Song), String> {
         self.check_not_live()?;
         let mut kept = locked(&self.kept);
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if song.is_empty() {
             return Err("there is nothing in the song yet".into());
         }
@@ -710,7 +710,7 @@ impl App {
 
     /// The song whose layers are saved apart: all of it, or only the part that is open.
     pub fn song_apart(&self, whole: bool) -> Song {
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if whole { song } else { song.only_open() }
     }
 
@@ -861,7 +861,7 @@ impl App {
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
     pub fn hear(&self, how: NoteChange) {
         let heard = self.look(|recorder| {
-            let song = recorder.to_save();
+            let song = recorder.as_it_plays();
             let note = song.changed_note(how)?;
             Some((note, song.route_of_note(how)))
         });
