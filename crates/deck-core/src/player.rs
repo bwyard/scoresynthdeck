@@ -1,14 +1,17 @@
 use crate::deck::{Heard, finish};
-use crate::effects::{Rack, SILENT, Wanted};
+use crate::effects::SILENT;
 use crate::ending::{Closing, Door, EndingKind, Riser};
-use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, GroupGains, Route, add, middle};
+use crate::mixer::has;
 use crate::movement::Clock;
 use crate::pull::Ahead;
 use crate::sections::{Place, Round};
 use crate::song::{BAR, BEAT, Note, STEP, Song};
 use crate::span::Track;
+use crate::strand::{Seams, Strand, Strands};
 use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, Press, Synth};
+use crate::table::{Asked, Lanes, Table};
 use crate::theremin::Theremin;
 use std::sync::Arc;
 
@@ -29,34 +32,6 @@ const MOST_AHEAD: usize = 32;
 pub(crate) enum Beat {
     First,
     Other,
-}
-
-/// How much of a jump is left after every sample. It is gone within about 15 ms.
-const JUMP_LEFT: f32 = 0.99;
-const NOTHING: f32 = 1e-6;
-
-/// Lets a recording that is suddenly cut off, or begins, do so without a click.
-#[derive(Debug, Default)]
-struct Seam {
-    last: Frame,
-    jump: Frame,
-    is_cut: bool,
-}
-
-impl Seam {
-    fn close(&mut self, takes: &mut [Frame; BLOCK]) {
-        if self.is_cut {
-            let [first, ..] = takes;
-            self.jump = [self.last[0] - first[0], self.last[1] - first[1]];
-            self.is_cut = false;
-        }
-        for frame in takes {
-            *frame = [frame[0] + self.jump[0], frame[1] + self.jump[1]];
-            self.last = *frame;
-            let left = self.jump.map(|jump| jump * JUMP_LEFT);
-            self.jump = left.map(|jump| if jump.abs() < NOTHING { 0.0 } else { jump });
-        }
-    }
 }
 
 /// The speed of another device, in beats per minute. It is heard instead of the one of the song, which stays.
@@ -85,7 +60,9 @@ pub(crate) struct Player {
     /// Where the line goes that played last.
     line: Route,
     line_gain: Gain,
+    line_strand: Strand,
     takes: GroupGains,
+    strands: Strands,
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
@@ -114,7 +91,7 @@ pub(crate) struct Player {
     blocks_per_minute: f64,
     /// How much faster it goes than the song says. At 1 it changes nothing.
     push: f32,
-    seam: Seam,
+    seams: Seams,
     /// Closes for a silence or a fade at the end of a place.
     door: Door,
     /// How it was when it stopped. What went away does not come back then.
@@ -128,12 +105,15 @@ impl Player {
     pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
         let mut synth = Synth::new(sample_rate, song.first());
         synth.follow(&song);
+        synth.set_mixer(song.mixer);
         Self {
             synth,
             theremin: Theremin::new(sample_rate),
             line: Route::default(),
             line_gain: Gain::default(),
+            line_strand: Strand::default(),
             takes: GroupGains::default(),
+            strands: Strands::new(),
             song,
             now: None,
             due: 0,
@@ -149,7 +129,7 @@ impl Player {
             block_seconds: BLOCK as f32 / sample_rate as f32,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
             push: 1.0,
-            seam: Seam::default(),
+            seams: Seams::default(),
             door: Door::new(sample_rate),
             stopped_at: None,
             riser: Riser::new(sample_rate),
@@ -232,7 +212,7 @@ impl Player {
         self.only = None;
         self.push = 1.0;
         self.led = None;
-        self.seam = Seam::default();
+        self.seams = Seams::default();
         self.set_song(Arc::clone(nobody));
     }
 
@@ -255,7 +235,7 @@ impl Player {
         let Some(place) = self.waiting.take() else {
             return;
         };
-        self.seam.is_cut = true;
+        self.seams.cut();
         if self.around.is_some() {
             self.around = Some(place);
             self.synth.apply(Event::AllOff);
@@ -275,9 +255,9 @@ impl Player {
         self.theremin.cut();
     }
 
-    pub fn effects(&self) -> Wanted {
+    pub fn asked(&self) -> Asked {
         let tempo = self.led.map_or(self.song.tempo, |led| led.tempo);
-        Wanted::of(self.song.effects, tempo)
+        Asked::of(self.song.effects, self.song.mixer, tempo)
     }
 
     /// Where the song is now, how much of it goes by in a block, and how it swings.
@@ -298,9 +278,10 @@ impl Player {
     /// another place. When the place that played is gone, the next one goes on in time from its start.
     pub fn set_song(&mut self, song: Arc<Song>) -> Option<usize> {
         let old = std::mem::replace(&mut self.song, song);
-        self.seam.is_cut = true;
+        self.seams.cut();
         let song = &self.song;
         self.synth.follow(song);
+        self.synth.set_mixer(song.mixer);
         if self.section == Some(song.open()) || song.open() != old.open() {
             self.section = None;
         }
@@ -387,7 +368,7 @@ impl Player {
     /// Plays only one layer or one beat of the open part from now on, or everything again.
     pub fn play_only(&mut self, only: Option<Track>) {
         self.only = only;
-        self.seam.is_cut = true;
+        self.seams.cut();
     }
 
     /// After a silence or a fade, nothing of what went away comes back.
@@ -396,7 +377,7 @@ impl Player {
         if self.door.open() {
             self.synth.cut();
             self.theremin.cut();
-            self.seam.last = SILENCE;
+            self.seams.forget();
         }
     }
 
@@ -415,51 +396,56 @@ impl Player {
         self.section = None;
         self.origin = 0;
         self.ahead = [None; MOST_AHEAD];
-        self.seam.is_cut = true;
+        self.seams.cut();
         self.synth.apply(Event::AllOff);
     }
 
-    /// Adds the next block to `mix`, and says whether a beat began.
-    pub fn render(
-        &mut self,
-        mix: &mut [Frame; BLOCK],
-        heard: &mut impl FnMut(Heard),
-    ) -> Option<Beat> {
+    /// The next block, and whether a beat began.
+    pub fn render(&mut self, heard: &mut impl FnMut(Heard)) -> (Lanes, Option<Beat>) {
         let levels = self.song.mix.levels;
         let now = self.now;
         let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        let mut song = [SILENCE; BLOCK];
+        let mut song = Lanes::default();
         self.synth.render_at(Some(clock), levels, &mut song);
-        let mut takes = [SILENCE; BLOCK];
-        let gain = self.takes.next(levels, self.block_seconds);
-        if let Some(now) = now {
-            let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
-            if let Some((round, began)) = self.round() {
-                round.add_takes((now - began as f64, ticks_per_frame), gain, &mut takes);
-            }
-        }
-        self.seam.close(&mut takes);
+        let mut lines = self.takes(now);
         self.follow_the_lines(now);
         let line = self
             .line_gain
             .next(levels.gains(self.line), self.block_seconds);
-        let mut lines = takes;
-        add(
-            &mut lines,
-            std::iter::repeat_with(|| self.theremin.next()),
-            line,
-        );
+        let hand = std::array::from_fn(|_| self.theremin.next());
+        let strip = self.line.strip;
+        self.line_strand
+            .add(hand, line, strip, self.block_seconds, &mut lines);
         let closing = self.now.and_then(|now| self.closing(now));
-        let door = self.door.next(closing.or(self.stopped_at));
-        for (((out, x), line), open) in mix.iter_mut().zip(song).zip(lines).zip(door) {
-            *out = [
-                out[0] + (x[0] + line[0]) * open,
-                out[1] + (x[1] + line[1]) * open,
-            ];
+        let mut door = [0.0; BLOCK];
+        let opens = self.door.next(closing.or(self.stopped_at));
+        door.iter_mut()
+            .zip(opens)
+            .for_each(|(door, open)| *door = open);
+        let mut both = song.and(&lines);
+        both.opened(&door);
+        self.add_rise(closing, &mut both.main);
+        (both, beat)
+    }
+
+    /// What the microphone recorded.
+    fn takes(&mut self, now: Option<f64>) -> Lanes {
+        let mut takes = Lanes::default();
+        let seconds = self.block_seconds;
+        let gain = self.takes.next(self.song.mix.levels, seconds);
+        let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
+        let round = round_at(&self.song, self.spot, self.only, self.own());
+        if let Some((now, (round, began))) = now.zip(round) {
+            let strands = &mut self.strands;
+            round.each_take((now - began as f64, ticks_per_frame), |at, route, sound| {
+                let gains = (0..BLOCK).map(|frame| gain(route, frame));
+                strands.add(at, sound, gains, route.strip, seconds, &mut takes);
+            });
         }
-        self.add_rise(closing, mix);
-        beat
+        self.strands.end();
+        self.seams.close(&mut takes);
+        takes
     }
 
     fn add_rise(&mut self, closing: Option<Closing>, mix: &mut [Frame; BLOCK]) {
@@ -484,6 +470,7 @@ impl Player {
             Some((hand, route)) => {
                 if self.theremin.is_silent() {
                     self.line_gain.restart();
+                    self.line_strand.restart();
                 }
                 self.line = route;
                 self.theremin.follow(hand.pitch, hand.volume);
@@ -515,7 +502,7 @@ impl Player {
             return;
         }
         let place = spot.place + 1;
-        self.seam.is_cut = true;
+        self.seams.cut();
         if let Some(around) = self.around.filter(|around| *around != spot.place) {
             self.synth.apply(Event::AllOff);
             self.go_to(self.before_end(around, tick), heard);
@@ -598,7 +585,9 @@ impl Player {
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(own.0, |place| place.section);
-        for due in round.due(tick - began, self.song.mix.beat) {
+        let off = self.song.mixer.off;
+        let due = round.due(tick - began, self.song.mix.beat);
+        for due in due.filter(|due| due.layer.is_some() || !has(off, due.part)) {
             let was_played = |ahead: &Ahead| {
                 (ahead.part, ahead.note, ahead.at) == (due.part, due.note, tick - self.origin)
             };
@@ -698,8 +687,8 @@ fn rendered<const CHANNELS: usize>(
     channels: impl Fn(Frame) -> [f32; CHANNELS],
 ) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
-    let mut rack = Rack::new(sample_rate);
-    let wanted = player.effects();
+    let mut table = Table::new(sample_rate);
+    let asked = player.asked();
     let is_whole = song.is_arranged();
     let end = if is_whole {
         song.whole_length()
@@ -707,11 +696,10 @@ fn rendered<const CHANNELS: usize>(
         song.length() * i64::from(times)
     };
     let mut sound = Vec::new();
-    let mut block = |player: &mut Player, rack: &mut Rack| {
-        let mut mix = [SILENCE; BLOCK];
-        player.render(&mut mix, &mut |_| {});
-        for frame in mix {
-            sound.extend(channels(rack.after(frame, 0.0, &wanted).map(finish)));
+    let mut block = |player: &mut Player, table: &mut Table| {
+        let (lanes, _) = player.render(&mut |_| {});
+        for frame in table.next(&lanes, &[0.0; BLOCK], &asked) {
+            sound.extend(channels(frame.map(finish)));
         }
     };
     player.end = end;
@@ -720,24 +708,24 @@ fn rendered<const CHANNELS: usize>(
     let last = end as f64 - player.ticks_per_block() / 2.0;
     let mut loops = 0;
     while player.now.is_some_and(|now| now < last) {
-        block(&mut player, &mut rack);
+        block(&mut player, &mut table);
         loops += BLOCK;
     }
     player.stop();
-    let has_effects = song.effects.is_on();
+    let has_effects = song.effects.is_on() || song.has_sends();
     let longest = if has_effects {
         LONGEST_EFFECT_SECONDS
     } else {
         LONGEST_TAIL_SECONDS
     };
-    let is_over = |player: &Player, rack: &Rack| player.is_silent() && rack.is_silent(&wanted);
+    let is_over = |player: &Player, table: &Table| player.is_silent() && table.is_silent(&asked);
     for _ in 0..longest * sample_rate as usize / BLOCK {
-        if is_over(&player, &rack) {
+        if is_over(&player, &table) {
             break;
         }
-        block(&mut player, &mut rack);
+        block(&mut player, &mut table);
     }
-    if !is_over(&player, &rack) {
+    if !is_over(&player, &table) {
         return faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS);
     }
     if has_effects {
@@ -783,7 +771,7 @@ mod tests {
 
     fn pass(player: &mut Player, blocks: usize) -> Vec<Beat> {
         (0..blocks)
-            .filter_map(|_| player.render(&mut [SILENCE; BLOCK], &mut |_| {}))
+            .filter_map(|_| player.render(&mut |_| {}).1)
             .collect()
     }
 

@@ -30,6 +30,7 @@ fn takes_away(change: Change) -> bool {
             | Change::RemoveLayer { .. }
             | Change::Clear
             | Change::Pull { .. }
+            | Change::StripEverywhere { .. }
             | Change::Split { .. }
             | Change::Note {
                 how: NoteChange::Remove { .. }
@@ -501,6 +502,7 @@ mod tests {
             Change::Erase { from: 0, to: 9 },
             Change::RemoveLayer { layer: 0 },
             Change::Pull { layer: 0, pull },
+            Change::StripEverywhere { layer: 0 },
             Change::Split { layer: 0 },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },

@@ -1,6 +1,7 @@
 //! Which sounds belong together, how loud each group is, and which speaker they come from.
 
 use crate::shape::glide;
+use crate::strip::Strip;
 use crate::synth::{BLOCK, KEYS};
 use crate::when::When;
 use prime_signal::low_pass;
@@ -36,13 +37,21 @@ pub enum Speakers {
 }
 
 impl Speakers {
-    fn sides(self) -> Frame {
+    /// From -1 for left to 1 for right.
+    fn side(self) -> f32 {
         match self {
-            Self::Left => [1.0, 0.0],
-            Self::Both => [1.0, 1.0],
-            Self::Right => [0.0, 1.0],
+            Self::Left => -1.0,
+            Self::Both => 0.0,
+            Self::Right => 1.0,
         }
     }
+}
+
+/// How loud a sound is on both sides that is this far to the left or right. In the middle it is at full on both,
+/// so it is never silent.
+fn sides(side: f32) -> Frame {
+    let side = side.clamp(-1.0, 1.0);
+    [(1.0 - side).min(1.0), (1.0 + side).min(1.0)]
 }
 
 /// Where a sound goes.
@@ -104,6 +113,34 @@ impl Default for Level {
 pub struct Route {
     pub output: Output,
     pub volume: f32,
+    /// What the mixer does to it.
+    pub strip: Strip,
+}
+
+impl Route {
+    fn sides(self) -> Frame {
+        sides(self.output.speakers.side() + self.strip.side())
+    }
+
+    /// With the strip of a pad or of the keys. Their own place goes before the one of Groups, which is for all of
+    /// them.
+    #[must_use]
+    pub(crate) fn of_part(self, strip: Strip) -> Self {
+        let mut route = self.of_sound(strip);
+        if strip.is_placed() {
+            route.output.speakers = Speakers::Both;
+        }
+        route
+    }
+
+    /// With the strip of the sound itself.
+    #[must_use]
+    pub(crate) fn of_sound(self, strip: Strip) -> Self {
+        Self {
+            strip: self.strip.and(strip),
+            ..self
+        }
+    }
 }
 
 impl Default for Route {
@@ -117,6 +154,7 @@ impl From<Output> for Route {
         Self {
             output,
             volume: as_made(),
+            strip: Strip::default(),
         }
     }
 }
@@ -176,9 +214,9 @@ impl Levels {
     }
 
     /// How loud a sound is on both sides.
-    pub(crate) fn gains(self, Route { output, volume }: Route) -> Frame {
-        let Output { group, speakers } = output;
-        speakers.sides().map(|side| side * self.of(group) * volume)
+    pub(crate) fn gains(self, route: Route) -> Frame {
+        let group = self.of(route.output.group);
+        route.sides().map(|side| side * group * route.volume)
     }
 
     fn is_sound(self) -> bool {
@@ -262,6 +300,19 @@ impl Gain {
             .map(|(left, right)| [left, right])
     }
 
+    /// The gain of every frame of the next block, or nothing when it is and stays at zero.
+    pub fn next_or_rest(
+        &mut self,
+        wanted: Frame,
+        block_seconds: f32,
+    ) -> Option<impl Iterator<Item = Frame> + use<>> {
+        if wanted == SILENCE && self.0.unwrap_or(SILENCE) == SILENCE {
+            self.0 = Some(SILENCE);
+            return None;
+        }
+        Some(self.next(wanted, block_seconds))
+    }
+
     /// The next sound begins right at its own gain.
     pub fn restart(&mut self) {
         self.0 = None;
@@ -293,14 +344,13 @@ impl GroupGains {
         };
         let one = frames(&mut self.one, SoundGroup::One);
         let two = frames(&mut self.two, SoundGroup::Two);
-        move |Route { output, volume }, frame| {
-            let Output { group, speakers } = output;
-            let gains = match group {
+        move |route: Route, frame| {
+            let gains = match route.output.group {
                 SoundGroup::One => one,
                 SoundGroup::Two => two,
             };
             let [gain, _] = gains.get(frame).copied().unwrap_or(SILENCE);
-            speakers.sides().map(|side| side * gain * volume)
+            route.sides().map(|side| side * gain * route.volume)
         }
     }
 }

@@ -316,6 +316,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
+      'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
@@ -534,7 +545,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Sounds] and pick Robot voice, or Counting robot. On Main, Says picks a list, such as Numbers or Letters, and Word picks a word of it.',
       'Every key and pad says that one word, high or low, so you can play a tune with it.',
-      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again.',
+      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again. The list Vowels has no words, so it stays the same.',
       'It begins with the word that you picked. It goes back to that one when you press [Play] or [Record], or pick The chosen word.',
       'A chord says one word. An Arpeggio and Hold to repeat say a new word with every note.',
       '[Record] keeps the word of every note. The song says them again the same way, also when this is off.',
@@ -683,6 +694,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
       'Echo time goes with the beat. Room size goes from a small room to a hall.',
       'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+    ],
+  },
+  {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
+      'Solo lets you hear only one, until you leave the page. It is never saved.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit.',
     ],
   },
   {

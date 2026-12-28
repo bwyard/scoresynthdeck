@@ -23,7 +23,10 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 5;
+const FORMAT: u32 = 6;
+/// A song in which the mixer does nothing, every note of the beat is on one of the 16 steps, and no layers belong
+/// together.
+const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
 ///
@@ -147,15 +150,16 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_no_samples() {
+    if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
         FORMAT
+    } else if !song.has_no_samples() {
+        SAMPLES
     } else if !song.has_first_levels()
         || !song.has_first_sounds()
         || song.has_only_here()
         || song.has_rounds()
         || song.has_endings()
         || song.has_swing()
-        || song.has_hits_between()
     {
         LEVELS
     } else if !song.has_first_mix() {
@@ -486,8 +490,8 @@ mod tests {
     use super::*;
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
-        Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, SoundGroup,
-        Source, Speakers, Strum, When, first_parts,
+        MixerDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, Solo,
+        SoundGroup, Source, Speakers, Strip, StripDial, Strum, When, first_parts,
     };
 
     fn beat() -> Song {
@@ -670,8 +674,8 @@ mod tests {
     }
 
     #[test]
-    fn a_layer_that_was_split_is_saved_in_the_format_it_had_and_an_older_version_can_play_it()
-    -> Result<()> {
+    fn a_split_that_needs_to_be_known_gets_a_new_format_and_any_other_keeps_its_own() -> Result<()>
+    {
         let place = tempfile::tempdir()?;
         let read = || std::fs::read_to_string(place.path().join("song-1.json"));
         let add = |part, at| {
@@ -689,28 +693,38 @@ mod tests {
         let edits = [Change::NewLayer].into_iter().chain(notes);
         let song = edits.fold(beat(), Song::changed);
         save(place.path(), "song-1", &song)?;
+        let format = |text: &str| -> Result<Option<u64>> {
+            let saved: serde_json::Value = serde_json::from_str(text)?;
+            Ok(saved["format"].as_u64())
+        };
         let before = read()?;
-        assert!(!before.contains("together"));
+        assert!(!before.contains("together") && format(&before)? < Some(6));
+        // Two sounds after each other need nothing of each other.
+        let easy = [Change::NewLayer, add(0, 0), add(1, 240)];
+        let easy = easy.into_iter().fold(beat(), Song::changed);
+        let easy = easy.changed(Change::Split { layer: 0 });
+        assert_eq!(easy.layers.len(), 2);
+        save(place.path(), "song-1", &easy)?;
+        assert_eq!(format(&read()?)?, format(&before)?);
         let split = song.changed(Change::Split { layer: 0 });
         assert_eq!(split.layers.len(), 2);
         save(place.path(), "song-1", &split)?;
         assert_eq!(open(place.path(), "song-1")?, split);
         let mut saved: serde_json::Value = serde_json::from_str(&read()?)?;
-        let old: serde_json::Value = serde_json::from_str(&before)?;
-        assert_eq!(saved["format"], old["format"]);
-        // An older version does not see this, and has everything else.
+        assert_eq!(saved["format"], 6);
+        // Without it every note is still there.
         for layer in saved["layers"].as_array_mut().unwrap() {
             assert!(layer.as_object_mut().unwrap().remove("together").is_some());
         }
         std::fs::write(place.path().join("song-1.json"), saved.to_string())?;
-        let older = open(place.path(), "song-1")?;
+        let without = open(place.path(), "song-1")?;
         let notes = |song: &Song| {
             song.layers
                 .iter()
                 .map(|it| it.notes.clone())
                 .collect::<Vec<_>>()
         };
-        assert_eq!(notes(&older), notes(&split));
+        assert_eq!(notes(&without), notes(&split));
         Ok(())
     }
 
@@ -978,6 +992,7 @@ mod tests {
             movement: Movement::default(),
             sample: None,
             stops: 0,
+            strip: Strip::default(),
         };
         let note = Note {
             at: 480,
@@ -1229,7 +1244,7 @@ mod tests {
         save(place.path(), "song-1", &song)?;
         assert_eq!(open(place.path(), "song-1")?, song);
         let text = std::fs::read_to_string(&file)?;
-        assert!(text.contains("\"format\":4"));
+        assert!(text.contains("\"format\":6"));
         // In a part that is not open too.
         let copied = song.changed(Change::Arrange { how: Arrange::Copy });
         save(
@@ -1242,7 +1257,7 @@ mod tests {
             }),
         )?;
         let text = std::fs::read_to_string(place.path().join("song-2.json"))?;
-        assert!(text.contains("\"format\":4"));
+        assert!(text.contains("\"format\":6"));
         let wrong = std::fs::read_to_string(&file)?.replace("\"at\":160", "\"at\":161");
         std::fs::write(&file, wrong)?;
         assert!(open(place.path(), "song-1").is_err());
@@ -1274,6 +1289,82 @@ mod tests {
     fn number_of(sound: &str) -> Result<u8> {
         let at = deck_core::SOUNDS.iter().position(|one| one.name == sound);
         Ok(u8::try_from(at.ok_or("no such sound")?)?)
+    }
+
+    /// So a later version can do more to each sound, and the songs of this one stay as they are.
+    #[test]
+    fn what_a_song_does_not_say_of_the_mixer_changes_nothing() -> Result<()> {
+        let strip: Strip = serde_json::from_str(r#"{"echo": 0.5}"#)?;
+        let rest = Strip::default();
+        assert_eq!(strip, Strip { echo: 0.5, ..rest });
+        let mut old = serde_json::to_value(Song::default())?;
+        old.as_object_mut().and_then(|song| {
+            song.insert("mixer".into(), serde_json::json!({ "isMakingRoom": true }))
+        });
+        let song: Song = serde_json::from_value(old)?;
+        assert!(song.mixer.is_making_room);
+        assert_eq!(song.mixer.room.to_bits(), 0.5_f32.to_bits());
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_says_nothing_of_the_mixer_until_it_is_used() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let written = |song: &Song| -> Result<String> {
+            save(place.path(), "song-1", song)?;
+            assert_eq!(open(place.path(), "song-1")?, *song);
+            Ok(std::fs::read_to_string(place.path().join("song-1.json"))?)
+        };
+        let plain = Song {
+            layers: vec![sung().layers.remove(0)],
+            ..Song::default()
+        };
+        let text = written(&plain)?;
+        assert!(
+            !["strip", "mixer", "quiet"]
+                .iter()
+                .any(|word| text.contains(word))
+        );
+        assert!(!text.contains("\"format\":6"));
+        let mut pad = plain.clone();
+        pad.parts.iter_mut().skip(4).take(1).for_each(|part| {
+            part.strip.echo = 0.7;
+        });
+        let [mut voice, ..] = first_parts();
+        voice.strip.reverb = 0.7;
+        let mut note = plain.clone();
+        note.layers.push(Layer {
+            notes: vec![Note {
+                at: 0,
+                length: 100,
+                part: 0,
+                note: 60,
+                velocity: 0.5,
+                voice,
+            }],
+            ..Layer::default()
+        });
+        let changed = [
+            Change::Strip {
+                layer: 0,
+                dial: StripDial::Reverb,
+                value: 0.1,
+            },
+            Change::Mixer {
+                dial: MixerDial::Room,
+                value: 0.3,
+            },
+            Change::Off { part: 2, off: true },
+            Change::MakeRoom { on: true },
+        ];
+        let changed = changed.map(|change| plain.clone().changed(change));
+        for song in changed.iter().chain([&pad, &note]) {
+            assert!(written(song)?.contains("\"format\":6"));
+        }
+        let solo = plain.soloed(Solo::Part { part: 1 });
+        save(place.path(), "song-1", &solo)?;
+        assert_eq!(open(place.path(), "song-1")?.mixer, Song::default().mixer);
+        Ok(())
     }
 
     /// Otherwise it would say that the file is damaged.

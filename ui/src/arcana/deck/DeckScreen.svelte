@@ -20,6 +20,7 @@
   import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
+  import DeckMixer from './DeckMixer.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckPull from './DeckPull.svelte';
   import DeckSettings from './DeckSettings.svelte';
@@ -73,7 +74,7 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin, the groups and the mixer are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
@@ -83,6 +84,7 @@
     apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
+    mixer: DeckMixer,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,

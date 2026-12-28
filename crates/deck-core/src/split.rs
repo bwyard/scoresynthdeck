@@ -287,6 +287,11 @@ fn split_in(section: &mut Section, at: usize, known: Numbers, next: u32) -> Numb
 }
 
 impl Song {
+    /// Whether it has layers that need each other to be heard as before they were split.
+    pub fn has_layers_together(&self) -> bool {
+        self.all_layers().any(|layer| layer.together.is_some())
+    }
+
     /// With a layer of its own for each sound in this one, in the open part and in the places where that is
     /// different. There it is split in the same way, so that nothing is heard twice and what was changed stays.
     #[must_use]

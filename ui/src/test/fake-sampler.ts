@@ -209,6 +209,9 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
   return {
     calls,
     parts: () => parts,
+    setPart: (at: number, change: (part: Part) => Part) => {
+      parts = parts.map((part, n) => (n === at ? change(part) : part));
+    },
     setKept: (next: readonly KeptSound[]) => {
       mine = next;
     },

@@ -26,6 +26,7 @@ import type { SavedApart } from './types/SavedApart';
 import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
 import type { Show } from './types/Show';
+import type { Solo } from './types/Solo';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
@@ -187,6 +188,10 @@ export const deck = {
     send('volume', { value });
   },
   edit: (change: Change) => invoke<Song>('edit', { change }),
+  /** Lets only this be heard of the song, or everything again. It is never saved. */
+  solo: (solo: Solo | null) => {
+    send('solo', { solo });
+  },
   /** Lets the note that this change is about be heard once. It changes nothing. */
   hear: (how: NoteChange) => {
     send('hear', { how });
