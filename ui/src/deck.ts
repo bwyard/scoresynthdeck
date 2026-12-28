@@ -3,6 +3,8 @@ import { listen } from '@tauri-apps/api/event';
 import type { BeatWay } from './types/BeatWay';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
+import type { ClickFile } from './types/ClickFile';
+import type { ClickNote } from './types/ClickNote';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Dressed } from './types/Dressed';
@@ -26,6 +28,7 @@ import type { SavedApart } from './types/SavedApart';
 import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
 import type { Show } from './types/Show';
+import type { Solo } from './types/Solo';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
@@ -143,6 +146,10 @@ export const deck = {
   repeat: (grid: Grid | null) => {
     send('repeat', { grid });
   },
+  /** Whether a robot voice says the next word of its list with every key. */
+  nextWords: (on: boolean) => {
+    send('next_words', { on });
+  },
   /** Pulls every note that is recorded from now on into time, or none. */
   pullRecorded: (pull: Pull | null) => {
     send('pull_recorded', { pull });
@@ -166,6 +173,10 @@ export const deck = {
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
   },
+  /** How many half steps a keyboard bends the pitch. The deck keeps it, and it is not in the song. */
+  bend: (notes: number) => {
+    send('bend', { notes });
+  },
   sharedBeat: () => invoke<SharedBeat>('shared_beat'),
   /** Leads other MIDI devices from now on, follows one, or does neither. */
   shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),
@@ -183,6 +194,10 @@ export const deck = {
     send('volume', { value });
   },
   edit: (change: Change) => invoke<Song>('edit', { change }),
+  /** Lets only this be heard of the song, or everything again. It is never saved. */
+  solo: (solo: Solo | null) => {
+    send('solo', { solo });
+  },
   /** Lets the note that this change is about be heard once. It changes nothing. */
   hear: (how: NoteChange) => {
     send('hear', { how });
@@ -326,6 +341,10 @@ export const deck = {
   nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),
   /** Throws one of them away. Songs that have it keep it. */
   throwSound: (id: number) => invoke<null>('throw_sound', { id }),
+  /** Writes down what somebody used. Says whether there was room for it. */
+  noteClicks: (notes: readonly ClickNote[]) => invoke<boolean>('note_clicks', { notes }),
+  clickNotes: () => invoke<ClickFile>('click_notes'),
+  throwClickNotes: () => invoke<null>('throw_click_notes'),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

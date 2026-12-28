@@ -1,7 +1,7 @@
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Group, Heard, KEYS, KNOBS, Layer,
-    MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed,
-    first_parts, name_of, render,
+    Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Extra, GROUPS, Group, Heard, KEYS, KNOBS,
+    Layer, MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take,
+    changed, first_parts, name_of, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -166,6 +166,7 @@ fn note(at: i64, voice: u8) -> Note {
                 sound: voice,
             },
         )[0],
+        extra: Extra::default(),
     }
 }
 

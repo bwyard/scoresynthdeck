@@ -1,6 +1,7 @@
 import { beatOf, hitAt, moveHit } from './hits';
 import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
+import { createExtras } from './extras.svelte';
 import { createHearing } from './hearing.svelte';
 import {
   beatRows,
@@ -45,6 +46,8 @@ type Around = {
   readonly selected: () => number;
   readonly parts: () => number;
   readonly name: (part: number) => string;
+  /** Its sound, which another pad can have too. */
+  readonly soundOf: (part: number) => string | undefined;
   /** The note that a part adds. */
   readonly noteFor: (part: number) => number;
   readonly hear: (how: NoteChange) => void;
@@ -58,13 +61,13 @@ const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 const GO_ON_KNOB = 1;
 const GRID_KNOB = 2;
-/** What the buttons beside the list are for: one note, everything else, or the lines that are picked. */
-type Panel = 'note' | 'more' | 'lines';
+/** What the buttons beside the list are for: one note, what it has more, everything else, or the lines that are picked. */
+type Panel = 'note' | 'extra' | 'more' | 'lines';
 
 /** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
 export const createListing = (around: Around) => {
   const { tape, selected, parts, name, noteFor, hear, say } = around;
-  let isMore = $state(false);
+  let open = $state<Exclude<Panel, 'lines'>>('note');
   /** How finely the layers are shown, and the beats. */
   const grids = $state({ layer: FIRST_GRID, beat: FIRST_GRID });
   let wanted = $state.raw<Shown | undefined>();
@@ -174,6 +177,17 @@ export const createListing = (around: Around) => {
   const hearing = createHearing(cursor, around.place);
   const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
 
+  const extras = createExtras({
+    shown: () => shown,
+    row: () => row,
+    parts,
+    name,
+    soundOf: around.soundOf,
+    soundAt: (index) => layer?.notes[index]?.sound,
+    onLine,
+    change,
+  });
+
   const add = async ({ step }: Row) => {
     const note = noteFor(adding);
     if (rows.some((one) => one.step === step && one.played?.note === note)) {
@@ -198,8 +212,13 @@ export const createListing = (around: Around) => {
     if (added && spot === before) spot = { step, nth: added.nth };
     say(`Added ${noteName(note)}. Undo takes it away`);
   };
+  /** So that a note can be added where there is none. */
+  const closeExtras = () => {
+    if (open === 'extra') open = 'note';
+  };
   const newLayer = async () => {
     if (isBusy()) return;
+    closeExtras();
     await tape.edit({ kind: 'newLayer' });
     wanted = { kind: 'layer', layer: tape.song.layers.findIndex(isWaiting) };
     spot = { step: 0, nth: 0 };
@@ -307,10 +326,7 @@ export const createListing = (around: Around) => {
     ),
   );
 
-  const panel = $derived.by((): Panel => {
-    if (picking.isOpen) return 'lines';
-    return isMore ? 'more' : 'note';
-  });
+  const panel = $derived<Panel>(picking.isOpen ? 'lines' : open);
   const turnNote = (knob: number, next: (played: Listed, what: Turned) => number | undefined) => {
     const what = TURNS[knob - FIRST_TURN];
     if (what) void turn(what, (played) => next(played, what));
@@ -347,6 +363,7 @@ export const createListing = (around: Around) => {
         if (knob === GRID_KNOB) setGrid(chosenAt(gridSlider.choices, value));
       },
     },
+    extra: extras,
     lines: picking,
   };
   const dials = $derived.by((): readonly Slider[] =>
@@ -354,7 +371,7 @@ export const createListing = (around: Around) => {
   );
   /** After a copy, the button to paste is in reach. */
   const thenPaste = async (kept: Promise<boolean | undefined>) => {
-    if (await kept) isMore = true;
+    if (await kept) open = 'more';
   };
 
   return {
@@ -373,13 +390,18 @@ export const createListing = (around: Around) => {
     writing,
     picking,
     hearing,
+    extras,
     get panel() {
       return panel;
     },
     /** Shows everything else that can be done, or goes back to the note of the line. */
     togglePanel: () => {
-      isMore = panel === 'note';
+      open = panel === 'note' ? 'more' : 'note';
       picking.close();
+    },
+    /** Shows what the note of this line can have beyond the note itself. */
+    showExtras: () => {
+      open = 'extra';
     },
     copy: () => thenPaste(picking.copy()),
     cut: () => thenPaste(picking.cut()),
@@ -387,6 +409,7 @@ export const createListing = (around: Around) => {
     leave: () => {
       writing.stop();
       picking.close();
+      closeExtras();
       hearing.hearAll();
     },
     playFrom: async () => {

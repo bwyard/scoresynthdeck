@@ -329,7 +329,7 @@ const fn is_same(a: &str, b: &str) -> bool {
     a.is_empty() && b.is_empty()
 }
 
-const fn preset_of(sound: &str) -> Preset {
+const fn as_the_sound_is(sound: &str) -> Preset {
     as_it_comes(place_of(sound))
 }
 
@@ -394,7 +394,7 @@ pub const GROUPS: [Group; 10] = [
                     preset("Bright electric piano", fm(1, 1)),
                     preset("Old electric piano", fm(1, 4)),
                     four(4, "FM electric piano"),
-                    preset_of("Warm electric piano"),
+                    as_the_sound_is("Warm electric piano"),
                     more(
                         "Dark electric piano",
                         "Warm electric piano",
@@ -405,7 +405,7 @@ pub const GROUPS: [Group; 10] = [
                         "Warm electric piano",
                         [0.4, 0.8, 0.7, 0.45],
                     ),
-                    preset_of("Barking electric piano"),
+                    as_the_sound_is("Barking electric piano"),
                     more(
                         "Short electric piano",
                         "Barking electric piano",
@@ -423,7 +423,7 @@ pub const GROUPS: [Group; 10] = [
                     preset("Soft clavinet", fm(1, 15)),
                     preset("Synth clavinet", fm(1, 6)),
                     four(5, "FM clavinet"),
-                    preset_of("Plucked keys"),
+                    as_the_sound_is("Plucked keys"),
                     more("Muted keys", "Plucked keys", [0.75, 0.5, 0.0, 0.05]),
                 ],
             ),
@@ -441,7 +441,7 @@ pub const GROUPS: [Group; 10] = [
                     four(3, "FM organ"),
                     preset("Big church organ", fm(2, 7)),
                     four(36, "Pipe organ"),
-                    preset_of("Drawbar organ"),
+                    as_the_sound_is("Drawbar organ"),
                     more("Swaying organ", "Drawbar organ", [0.85, 0.5, 0.0, 0.1]),
                     more("Hidden organ", "Drawbar organ", [0.25, 0.3, 0.6, 0.45]),
                 ],
@@ -476,7 +476,7 @@ pub const GROUPS: [Group; 10] = [
                     four(11, "FM xylophone"),
                     four(7, "FM glockenspiel"),
                     preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
-                    preset_of("Struck bar"),
+                    as_the_sound_is("Struck bar"),
                     more("Soft mallet", "Struck bar", [0.163, 0.15, 0.6, 0.6]),
                     more("Metal bar", "Struck bar", [0.49, 0.45, 0.6, 0.75]),
                     more("Steel bar", "Struck bar", [0.817, 0.6, 0.5, 0.7]),
@@ -534,9 +534,9 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     four(18, "Muted guitar"),
                     four(31, "Guitar harmonics"),
-                    preset_of("Round guitar"),
+                    as_the_sound_is("Round guitar"),
                     more("Sleepy guitar", "Round guitar", [0.45, 0.6, 0.2, 0.4]),
-                    preset_of("Bright guitar"),
+                    as_the_sound_is("Bright guitar"),
                     more("Damped guitar", "Bright guitar", [0.65, 0.38, 0.0, 0.15]),
                 ],
             ),
@@ -546,7 +546,7 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     four(27, "Ukulele"),
                     four(30, "Synth charango"),
-                    preset_of("Mandolin"),
+                    as_the_sound_is("Mandolin"),
                     more("Old mandolin", "Mandolin", [0.6, 0.75, 0.8, 0.45]),
                 ],
             ),
@@ -558,7 +558,7 @@ pub const GROUPS: [Group; 10] = [
                 ],
                 &[
                     four(24, "FM harp"),
-                    preset_of("Hollow string"),
+                    as_the_sound_is("Hollow string"),
                     more("Dreamy string", "Hollow string", [0.6, 1.0, 0.35, 0.7]),
                 ],
             ),
@@ -569,7 +569,7 @@ pub const GROUPS: [Group; 10] = [
                     four(29, "FM koto"),
                     four(28, "Shamisen"),
                     four(25, "FM sitar"),
-                    preset_of("Buzzing sitar"),
+                    as_the_sound_is("Buzzing sitar"),
                     more("Clean sitar", "Buzzing sitar", [0.1, 0.3, 0.7, 0.5]),
                 ],
             ),
@@ -583,9 +583,9 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     preset("Pocket pluck", chip(1, [0.0, 0.5, 0.72])),
                     preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
-                    preset_of("Short pluck"),
+                    as_the_sound_is("Short pluck"),
                     more("Dry pluck", "Short pluck", [0.6, 0.4, 0.0, 0.15]),
-                    preset_of("Quick synth"),
+                    as_the_sound_is("Quick synth"),
                     more("Quick drop", "Quick synth", [0.45, 0.6, 0.7, 0.4]),
                 ],
             ),
@@ -604,7 +604,7 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     four(19, "Picked bass"),
                     four(1, "FM bass"),
-                    preset_of("Soft bass guitar"),
+                    as_the_sound_is("Soft bass guitar"),
                     more(
                         "Dull bass guitar",
                         "Soft bass guitar",
@@ -642,10 +642,10 @@ pub const GROUPS: [Group; 10] = [
                     as_it_comes(27),
                     preset("Chewy bass", little(0, [0.2, 0.9, 0.2])),
                     preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
-                    preset_of("Acid bass"),
+                    as_the_sound_is("Acid bass"),
                     more("Sleepy acid", "Acid bass", [0.38, 0.35, 0.85, 0.2]),
                     more("Screaming acid", "Acid bass", [0.6, 0.9, 0.55, 0.2]),
-                    preset_of("Rubbery acid"),
+                    as_the_sound_is("Rubbery acid"),
                     more("Deep rubber", "Rubbery acid", [0.25, 0.75, 0.75, 0.2]),
                     more("Filter bass", "Filter synth", [0.15, 0.55, 0.3, 0.2]),
                 ],
@@ -663,7 +663,7 @@ pub const GROUPS: [Group; 10] = [
                     preset("Buzzy bass", own(5, [0.485, 0.5, 0.8, 0.3])),
                     preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
                     preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
-                    preset_of("Wobble bass"),
+                    as_the_sound_is("Wobble bass"),
                     more("Slow wobble", "Wobble bass", [0.3, 0.55, 0.3, 0.2]),
                     more("Screaming wobble", "Wobble bass", [0.7, 0.6, 0.85, 0.15]),
                 ],
@@ -715,7 +715,7 @@ pub const GROUPS: [Group; 10] = [
                     ),
                     rising(0.3, preset("Silk strings", warm(2, [0.6, 0.8, 0.6]))),
                     rising(0.3, preset("Shimmering strings", royal(6, [0.6, 0.7, 0.0]))),
-                    preset_of("Old strings"),
+                    as_the_sound_is("Old strings"),
                     more("Heavy old strings", "Old strings", [0.55, 0.8, 0.75, 0.65]),
                     more("Quick old strings", "Old strings", [0.75, 0.0, 0.2, 0.3]),
                 ],
@@ -734,13 +734,13 @@ pub const GROUPS: [Group; 10] = [
                     four(56, "Tuba"),
                     preset("Bright brass", fm(2, 30)),
                     four(59, "Brass section"),
-                    preset_of("Proud trumpet"),
+                    as_the_sound_is("Proud trumpet"),
                     more("Lonely trumpet", "Proud trumpet", [0.45, 0.5, 0.45, 0.4]),
-                    preset_of("Round trombone"),
+                    as_the_sound_is("Round trombone"),
                     more("Slow trombone", "Round trombone", [0.35, 0.35, 0.6, 0.4]),
-                    preset_of("Dark horn"),
+                    as_the_sound_is("Dark horn"),
                     more("Hunting horn", "Dark horn", [1.0, 0.0, 0.05, 0.25]),
-                    preset_of("Mellow horn"),
+                    as_the_sound_is("Mellow horn"),
                 ],
             ),
             family(
@@ -762,7 +762,7 @@ pub const GROUPS: [Group; 10] = [
                     four(62, "Soprano sax"),
                     four(64, "Tenor sax"),
                     four(65, "Baritone sax"),
-                    preset_of("Saxophone"),
+                    as_the_sound_is("Saxophone"),
                     more("Hollow saxophone", "Saxophone", [0.45, 0.4, 0.9, 0.3]),
                 ],
             ),
@@ -778,7 +778,7 @@ pub const GROUPS: [Group; 10] = [
                     four(73, "Piccolo"),
                     from_beepbox("Ocarina", own(4, [0.6, 0.235, 0.5, 0.1]), [0.13, 1.0, 0.0]),
                     four(75, "Blown bottle"),
-                    preset_of("Empty bottle"),
+                    as_the_sound_is("Empty bottle"),
                     more("Windy bottle", "Empty bottle", [0.6, 0.85, 0.4, 0.4]),
                 ],
             ),
@@ -791,7 +791,7 @@ pub const GROUPS: [Group; 10] = [
                     four(69, "English horn"),
                     four(70, "Bassoon"),
                     four(67, "Shehnai"),
-                    preset_of("Buzzing reed"),
+                    as_the_sound_is("Buzzing reed"),
                     more("Nasal reed", "Buzzing reed", [0.7, 0.35, 0.1, 0.15]),
                 ],
             ),
@@ -817,10 +817,10 @@ pub const GROUPS: [Group; 10] = [
                     preset("Fat saw", own(5, [0.515, 0.5, 0.1, 0.4])),
                     four(90, "Buzz saw"),
                     preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
-                    preset_of("Plain synth"),
-                    preset_of("Filter synth"),
+                    as_the_sound_is("Plain synth"),
+                    as_the_sound_is("Filter synth"),
                     more("Sweeping lead", "Filter synth", [0.4, 0.85, 0.5, 0.3]),
-                    preset_of("Stab"),
+                    as_the_sound_is("Stab"),
                     more("Short stab", "Stab", [0.5, 0.3, 0.3, 0.1]),
                     more("Bright stab", "Stab", [0.75, 0.5, 0.6, 0.2]),
                 ],
@@ -861,7 +861,7 @@ pub const GROUPS: [Group; 10] = [
                     preset("Singing solo", big(3, [0.5, 0.2, 0.3])),
                     as_it_comes(LITTLE_MONO),
                     preset("Tiny solo", little(1, [0.6, 0.15, 0.25])),
-                    preset_of("Singing saw"),
+                    as_the_sound_is("Singing saw"),
                     more("Nervous saw", "Singing saw", [0.45, 0.95, 0.2, 0.3]),
                 ],
             ),
@@ -873,7 +873,7 @@ pub const GROUPS: [Group; 10] = [
                     four(0, "FM twang"),
                     four(32, "FM overdrive"),
                     four(33, "FM distortion"),
-                    preset_of("Growling lead"),
+                    as_the_sound_is("Growling lead"),
                     more("Whining synth", "Plain synth", [0.245, 0.55, 0.75, 0.3]),
                 ],
             ),
@@ -899,10 +899,10 @@ pub const GROUPS: [Group; 10] = [
                     preset("Metal wave", own(3, [0.7, 0.6, 0.5, 0.5])),
                     preset("Bent wave", own(12, [0.6, 0.6, 0.5, 0.5])),
                     preset("Hills", own(11, [0.3, 0.6, 0.5, 0.5])),
-                    preset_of("Moving waves"),
+                    as_the_sound_is("Moving waves"),
                     more("Whistling waves", "Moving waves", [0.55, 0.75, 0.3, 0.5]),
-                    preset_of("Clanging lead"),
-                    preset_of("Folding wave"),
+                    as_the_sound_is("Clanging lead"),
+                    as_the_sound_is("Folding wave"),
                     more("Slanted wave", "Folding wave", [0.55, 0.9, 0.3, 0.35]),
                 ],
             ),
@@ -946,9 +946,9 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     rising(0.5, preset("Palace pad", royal(2, [0.35, 0.6, 0.1]))),
                     four(76, "New age pad"),
-                    preset_of("Drifting pad"),
+                    as_the_sound_is("Drifting pad"),
                     more("Bright drifting pad", "Drifting pad", [0.65, 0.6, 0.6, 0.7]),
-                    preset_of("Drifting saws"),
+                    as_the_sound_is("Drifting saws"),
                     more("Restless crowd", "Drifting saws", [0.7, 0.55, 0.9, 0.7]),
                 ],
             ),
@@ -1074,11 +1074,11 @@ pub const GROUPS: [Group; 10] = [
                     preset("Howling wind", own(17, [0.5, 0.8, 0.9, 0.7])),
                     preset("Drizzle", own(18, [0.6, 0.25, 0.6, 0.6])),
                     preset("Heavy rain", own(18, [0.6, 0.95, 0.6, 0.6])),
-                    preset_of("Tuned rain"),
+                    as_the_sound_is("Tuned rain"),
                     more("Ringing drops", "Tuned rain", [0.15, 0.6, 0.95, 0.7]),
-                    preset_of("Gusty wind"),
+                    as_the_sound_is("Gusty wind"),
                     more("Whistling wind", "Gusty wind", [0.5, 0.8, 1.0, 0.8]),
-                    preset_of("Noise"),
+                    as_the_sound_is("Noise"),
                     more("Rising noise", "Noise", [0.75, 0.2, 0.9, 0.3]),
                     more("Whistling noise", "Noise", [0.5, 0.85, 0.4, 0.4]),
                 ],
@@ -1094,14 +1094,14 @@ pub const GROUPS: [Group; 10] = [
             ),
             family(
                 "Everyday things",
-                &[preset_of("Referee whistle")],
+                &[as_the_sound_is("Referee whistle")],
                 &[
                     more("Clear whistle", "Referee whistle", [0.6, 0.1, 0.0, 0.4]),
-                    preset_of("Drinks can"),
-                    preset_of("Coin in a mug"),
-                    preset_of("Breaking sticks"),
-                    preset_of("Step in snow"),
-                    preset_of("Step on gravel"),
+                    as_the_sound_is("Drinks can"),
+                    as_the_sound_is("Coin in a mug"),
+                    as_the_sound_is("Breaking sticks"),
+                    as_the_sound_is("Step in snow"),
+                    as_the_sound_is("Step on gravel"),
                 ],
             ),
         ],
@@ -1123,9 +1123,9 @@ pub const GROUPS: [Group; 10] = [
                     as_it_comes(36),
                     preset("Pocket kick", chip(3, [0.0, 0.05, 0.68])),
                     four(88, "Synth kick"),
-                    preset_of("Crunching kick"),
+                    as_the_sound_is("Crunching kick"),
                     more("Broken kick", "Crunching kick", [1.0, 0.7, 0.9, 0.5]),
-                    preset_of("Round kick"),
+                    as_the_sound_is("Round kick"),
                     more("Long round kick", "Round kick", [0.75, 0.8, 0.5, 0.5]),
                 ],
             ),
@@ -1142,10 +1142,10 @@ pub const GROUPS: [Group; 10] = [
                     preset("Rattling snare", own(22, [0.9, 0.6, 0.2, 0.3])),
                     preset("Pocket snare", chip(7, [0.0, 0.4, 0.6])),
                     as_it_comes(46),
-                    preset_of("Deep snare"),
+                    as_the_sound_is("Deep snare"),
                     more("Loose snare", "Deep snare", [0.95, 0.6, 0.7, 0.5]),
-                    preset_of("Crisp snare"),
-                    preset_of("Dusty clap"),
+                    as_the_sound_is("Crisp snare"),
+                    as_the_sound_is("Dusty clap"),
                     more("Long clap", "Dusty clap", [0.4, 0.95, 0.5, 0.5]),
                 ],
             ),
@@ -1161,9 +1161,9 @@ pub const GROUPS: [Group; 10] = [
                     as_it_comes(40),
                     as_it_comes(41),
                     preset("Pocket hat", chip(7, [0.0, 0.7, 0.2])),
-                    preset_of("Tin hat"),
-                    preset_of("Open tin hat"),
-                    preset_of("Whispering hat"),
+                    as_the_sound_is("Tin hat"),
+                    as_the_sound_is("Open tin hat"),
+                    as_the_sound_is("Whispering hat"),
                     more(
                         "Open whispering hat",
                         "Whispering hat",
@@ -1177,7 +1177,7 @@ pub const GROUPS: [Group; 10] = [
                 &[
                     preset("Cymbal", fm(1, 29)),
                     as_it_comes(43),
-                    preset_of("Buzzing cymbal"),
+                    as_the_sound_is("Buzzing cymbal"),
                     more(
                         "Short buzzing cymbal",
                         "Buzzing cymbal",
@@ -1193,7 +1193,7 @@ pub const GROUPS: [Group; 10] = [
                     preset("Big drum", fm(1, 26)),
                     preset("Kettle drum", fm(1, 24)),
                     preset("Synth drum", fm(1, 30)),
-                    preset_of("Humming tom"),
+                    as_the_sound_is("Humming tom"),
                     more("Falling tom", "Humming tom", [0.7, 0.75, 0.5, 0.5]),
                 ],
             ),
@@ -1204,41 +1204,52 @@ pub const GROUPS: [Group; 10] = [
                     preset("Latin drum", fm(1, 28)),
                     preset("Wood block", fm(1, 27)),
                     as_it_comes(48),
-                    preset_of("Tall conga"),
-                    preset_of("Wooden rim"),
-                    preset_of("Claves"),
-                    preset_of("Dry maracas"),
+                    as_the_sound_is("Tall conga"),
+                    as_the_sound_is("Wooden rim"),
+                    as_the_sound_is("Claves"),
+                    as_the_sound_is("Dry maracas"),
                 ],
             ),
             family(
                 "Shakers, jingles",
-                &[preset_of("Maraca")],
+                &[as_the_sound_is("Maraca")],
                 &[
-                    preset_of("Cabasa"),
-                    preset_of("Shekere"),
-                    preset_of("Jingle ring"),
-                    preset_of("Sleigh bells"),
-                    preset_of("Bamboo chimes"),
-                    preset_of("Angklung"),
-                    preset_of("Sandpaper"),
+                    as_the_sound_is("Cabasa"),
+                    as_the_sound_is("Shekere"),
+                    as_the_sound_is("Jingle ring"),
+                    as_the_sound_is("Sleigh bells"),
+                    as_the_sound_is("Bamboo chimes"),
+                    as_the_sound_is("Angklung"),
+                    as_the_sound_is("Sandpaper"),
                 ],
             ),
         ],
     ),
 ];
 
+/// Whether the knobs that do something are at these places.
+fn is_at(part: &Part, sound: &Sound, knobs: [f32; KNOBS]) -> bool {
+    let dials = sound.dials().count();
+    let mut knobs = knobs.iter().zip(&part.knobs).take(dials);
+    knobs.all(|(a, b)| (a - b).abs() < CLOSE)
+}
+
+fn preset_of(part: &Part) -> Option<&'static Preset> {
+    let sound = sound_at(part.sound)?;
+    let mut presets = GROUPS.iter().flat_map(Group::presets);
+    presets.find(|preset| preset.sound == part.sound && is_at(part, sound, preset.knobs))
+}
+
+/// The name of the ready-made sound it plays, or of its synth when no knob was turned.
+pub(crate) fn ready_made(part: &Part) -> Option<&'static str> {
+    let as_it_comes = || sound_at(part.sound).filter(|sound| is_at(part, sound, sound.knobs));
+    let ready = preset_of(part).map(|preset| preset.name);
+    ready.or_else(|| as_it_comes().map(|sound| sound.name))
+}
+
 /// What a part is called: the ready-made sound it plays, or else its synth.
 pub fn name_of(part: &Part) -> &'static str {
-    let synth = sound_at(part.sound);
-    // A knob that does nothing does not change the name either.
-    let dials = synth.map_or(0, |sound| sound.dials().count());
-    let is_it = |preset: &&Preset| {
-        let mut knobs = preset.knobs.iter().zip(&part.knobs).take(dials);
-        preset.sound == part.sound && knobs.all(|(a, b)| (a - b).abs() < CLOSE)
-    };
-    let ready = GROUPS.iter().flat_map(Group::presets).find(is_it);
-    ready
-        .map(|preset| preset.name)
-        .or_else(|| synth.map(|sound| sound.name))
-        .unwrap_or_default()
+    let synth = || sound_at(part.sound).map(|sound| sound.name);
+    let ready = preset_of(part).map(|preset| preset.name);
+    ready.or_else(synth).unwrap_or_default()
 }

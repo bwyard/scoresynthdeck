@@ -136,6 +136,7 @@ fn a_long_note_does_not_come_back_after_a_silence() {
             note: 48,
             velocity: 0.9,
             voice: deck_core::first_parts()[0],
+            extra: deck_core::Extra::default(),
         };
         let layers = vec![Layer {
             notes: vec![note],

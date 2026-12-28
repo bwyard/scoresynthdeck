@@ -15,6 +15,9 @@
 <ButtonRow>
   <Button onclick={picking.open}>Pick lines</Button>
   <Button onclick={picking.paste}>Paste</Button>
+  {#if listing.row.played}
+    <Button onclick={listing.showExtras}>Extras</Button>
+  {/if}
 </ButtonRow>
 <ButtonRow>
   <Button onclick={listing.playFrom}>Play from here</Button>

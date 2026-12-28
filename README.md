@@ -6,7 +6,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 ## Run it
 - `pnpm install`, then `pnpm start`, or `pnpm tauri build --no-bundle` for the app
 - Linux needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libasound2-dev` and `librsvg2-dev`
-- **Help** in the app, or F1, explains every part and shows it step by step on the deck
+- **Help** in the app, or F1, explains every part and shows it step by step on the deck. How a sound gets from a key to the speakers is in [the mixer](docs/mixer.md)
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
 - `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, the sounds you kept, and the list of songs for a show (`show.json`). Otherwise that is `Music/Synth Deck`
 - `SYNTH_DECK_PANEL` is a file or device whose bytes are heard as MIDI from the deck's own buttons, for tests on Linux
@@ -44,7 +44,7 @@ The linter stops the deck from using anything that is only for the computer.
 
 ## Licence
 [Apache License 2.0](LICENSE). The sounds come from
-[mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) by Oliver Rockstedt, a Rust version of
+[mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) by Oliver Rockstedt ([our copy has two changes](vendor/README.md)), a Rust version of
 [Plaits](https://github.com/pichenettes/eurorack) (MIT) by Emilie Gillet of Mutable Instruments, from [Score](https://github.com/bwyard/score-engine) (Apache-2.0), and from our own
 `crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)

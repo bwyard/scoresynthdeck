@@ -1,8 +1,8 @@
 //! Changing many notes at once, and hearing only some of them.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Clip, Deck, Heard, Layer, Note, Order, STEP, Song, Span,
-    SpanChange, Track, first_parts,
+    Alone, Arrange, BAR, BLOCK, Change, Clip, Deck, Extra, Heard, Layer, Note, Order, STEP, Song,
+    Span, SpanChange, Track, first_parts,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -20,6 +20,7 @@ fn note(at: i64, note: u8) -> Note {
         note,
         velocity: 0.5,
         voice: first_parts()[9],
+        extra: Extra::default(),
     }
 }
 

@@ -75,6 +75,12 @@ impl Sound {
             .map(|(knob, _)| knob)
     }
 
+    /// The knob that makes it brighter, if it has one.
+    pub(crate) fn brightness(&self) -> Option<usize> {
+        self.own_dials()
+            .position(|dial| dial.name == BRIGHTNESS.name)
+    }
+
     /// How far a knob that is at `value` can move by itself.
     pub(crate) fn moving_range(&self, knob: usize, value: f32) -> (f32, f32) {
         self.engine.moving_range(knob, value)

@@ -9,8 +9,8 @@
 mod ear;
 
 use deck_core::{
-    BEAT, BLOCK, Event, GROUPS, KEYS, KNOBS, Layer, Note, Part, Preset, SOUNDS, Song, Sound, Synth,
-    first_parts, render,
+    BEAT, BLOCK, Change, Event, Extra, GROUPS, KEYS, KNOBS, Layer, Note, NoteChange, Part, Preset,
+    SOUNDS, Song, Sound, StripDial, Synth, first_parts, render, render_sides,
 };
 use ear::{cents_off, height, hz_of, loudest, loudest_part, loudness, pitch, spectrum};
 use std::sync::Arc;
@@ -205,6 +205,7 @@ fn twelve_hard_notes_of_any_of_them_stay_within_full_level() {
             note: 48 + above,
             velocity: 1.0,
             voice,
+            extra: Extra::default(),
         };
         let layer = Layer {
             notes: (0..12).map(note).collect(),
@@ -456,6 +457,74 @@ fn every_choice_of_a_list_is_another_sound() {
                 assert!(more > 0.3, "{} {}: {more}", sound.name, dial.name);
             }
         }
+    }
+}
+
+/// How far it is on the left, and how far on the right.
+fn sides(song: &Song) -> [f32; 2] {
+    let sound = render_sides(&Arc::new(song.clone()), RATE, 1);
+    [0, 1].map(|side| {
+        let one: Vec<f32> = sound.iter().skip(side).step_by(2).copied().collect();
+        loudest(&one)
+    })
+}
+
+/// The keys play two notes, and the second one gets the new sound from a pad.
+#[test]
+fn a_note_can_have_it_as_its_own_and_it_can_be_split_off_and_mixed() {
+    let [keys, pad, ..] = first_parts();
+    let note = |at: i64| Note {
+        at,
+        length: BEAT,
+        part: KEYS,
+        note: 60,
+        velocity: 0.8,
+        voice: keys,
+        extra: Extra::default(),
+    };
+    for (number, sound) in sounds() {
+        let mut song = Song {
+            bars: 1,
+            layers: vec![Layer {
+                notes: vec![note(0), note(BEAT * 2)],
+                ..Layer::default()
+            }],
+            ..Song::default()
+        };
+        song.parts[1] = Part {
+            sound: number,
+            knobs: sound.knobs,
+            ..pad
+        };
+        let how = NoteChange::Sound {
+            layer: 0,
+            index: 1,
+            part: 1,
+        };
+        let own = song.changed(Change::Note { how });
+        assert!(own.is_sound() && own.has_second_lot(), "{}", sound.name);
+        let split = own.clone().changed(Change::Split { layer: 0 });
+        assert_eq!(split.layers.len(), 2, "{}", sound.name);
+        let heard = |song: &Song| render_sides(&Arc::new(song.clone()), RATE, 1);
+        assert!(heard(&own) == heard(&split), "{}", sound.name);
+        let is_new = |layer: &Layer| layer.notes[0].voice.sound == number;
+        let layer = split.layers.iter().position(is_new).unwrap();
+        let mut alone = split;
+        alone.layers = vec![alone.layers.swap_remove(layer)];
+        let mixed = |dial, value| {
+            let turn = Change::Strip {
+                layer: 0,
+                dial,
+                value,
+            };
+            alone.clone().changed(turn)
+        };
+        let [left, right] = sides(&mixed(StripDial::Place, 0.0));
+        assert!(left > 0.02 && right < 1e-3, "{} {left} {right}", sound.name);
+        // An echo makes the file longer, or fills what comes after the note.
+        let [with, without] = [&mixed(StripDial::Echo, 0.8), &alone].map(heard);
+        let echo = with.iter().zip(&without).map(|(a, b)| (a - b).abs());
+        assert!(echo.fold(0.0, f32::max) > 1e-3, "{}", sound.name);
     }
 }
 

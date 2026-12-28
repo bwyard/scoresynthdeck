@@ -1,6 +1,7 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
 import { NO_MIX } from './mixing';
+import { NO_MIXER } from './strip';
 import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
@@ -8,7 +9,7 @@ export const STEPS = 16;
 /** Time in a song is counted in ticks. */
 export const TICKS_IN_BAR = 3840;
 export const STEP_TICKS = TICKS_IN_BAR / STEPS;
-export const LOOPS: readonly number[] = [1, 2, 4, 8];
+export const LOOPS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 
@@ -19,8 +20,10 @@ export const EMPTY: Song = {
   tempo: 100,
   swing: 0,
   bars: 2,
+  grows: false,
   steps: [],
   between: [],
+  special: [],
   layers: [],
   beat: AS_MADE,
   beatDifferent: false,
@@ -30,6 +33,8 @@ export const EMPTY: Song = {
   effects: NO_EFFECTS,
   easy: NO_HELP,
   mix: NO_MIX,
+  mixer: NO_MIXER,
+  kick: 1,
   canUndo: false,
   samples: [],
 };
@@ -46,7 +51,9 @@ export const placeText = (step: number | null, bars: number) => {
   if (step < 0) return `Get ready ${String(Math.floor((step + STEPS) / STEPS_IN_BEAT) + 1)}`;
   const bar = Math.floor(step / STEPS) + 1;
   const beat = Math.floor((step % STEPS) / STEPS_IN_BEAT) + 1;
-  return `Bar ${String(bar)} of ${String(bars)}  Beat ${String(beat)}`;
+  // A loop that was made shorter just now still plays the bar it is in.
+  const all = bar > bars ? '' : ` of ${String(bars)}`;
+  return `Bar ${String(bar)}${all}  Beat ${String(beat)}`;
 };
 
 /** The step that plays now of something that begins again after some bars. */

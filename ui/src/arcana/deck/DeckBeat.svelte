@@ -6,6 +6,7 @@
   import Button from '../../sparks/Button.svelte';
   import { capital } from '../../paths';
   import type { Session } from '../../session.svelte';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import SongSettings from '../../sigils/SongSettings.svelte';
   import StepLength from '../../sigils/StepLength.svelte';
   import Steps from '../../sigils/Steps.svelte';
@@ -32,11 +33,12 @@
   );
 </script>
 
-<div>
+<div class="page">
+  <span class="loop"><LoopButton looping={session.looping} /></span>
   <Where
     news={session.news}
     path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
-    next={session.beating.hasPages ? tip : 'Hit a pad to go to its beat'}
+    next={tip}
   />
   <header role="group" aria-label="Which sound">
     <Button size="tight" aria-label="Sound before" onclick={session.commands.previousSound}
@@ -48,24 +50,26 @@
       >{session.padName(session.selected)}</strong
     >
     <Button size="tight" aria-label="Sound after" onclick={session.commands.nextSound}>▶</Button>
-    <p>{session.beating.hasPages ? '' : tip}</p>
-    <StepLength beating={session.beating} />
     {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
   </header>
   <Steps {session} />
-  <p class="others">
-    {#if missed}<b>{missed}</b>{/if}
-    {#if others.length}
-      Also playing:
-      {#each others as part (part)}
-        <span style:--colour={colourOf(part)} class={{ playing: session.lights.isPlaying(part) }}
-          >{session.padName(part)}</span
-        >
-      {/each}
-    {:else if !missed}
-      No other sound has a beat yet
-    {/if}
-  </p>
+  <div class="under">
+    <!-- Above Speed: from the steps, the arrows come to both of them on the way down. -->
+    <StepLength beating={session.beating} />
+    <p class="others">
+      {#if missed}<b>{missed}</b>{/if}
+      {#if others.length}
+        Also playing:
+        {#each others as part (part)}
+          <span style:--colour={colourOf(part)} class={{ playing: session.lights.isPlaying(part) }}
+            >{session.padName(part)}</span
+          >
+        {/each}
+      {:else if !missed}
+        No other sound has a beat yet
+      {/if}
+    </p>
+  </div>
   <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />
     <Swing tape={session.tape} />
@@ -73,11 +77,20 @@
 </div>
 
 <style>
-  div {
+  .page {
+    position: relative;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
+  }
+  /* Beside both lines above the steps. */
+  .loop {
+    position: absolute;
+    padding: 0;
+  }
+  .page > :global(header) {
+    padding-left: 9em;
   }
   header {
     display: flex;
@@ -88,6 +101,9 @@
   /* Wide enough for a finger. */
   header > :global(button) {
     min-width: 44px;
+  }
+  header > :global(button:nth-of-type(3)) {
+    margin-left: auto;
   }
   /* A long name makes room for the buttons. */
   strong {
@@ -104,24 +120,27 @@
     font-size: 1rem;
     line-height: 1.25;
   }
-  /* Beside the buttons there is not always room for one line, but there is for two. */
-  header p {
-    flex: 1;
-    min-width: min-content;
-    white-space: normal;
-    text-wrap: balance;
+  .under {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   b {
     margin-right: 0.6em;
     color: var(--accent);
   }
+  /* Two lines are as high as the buttons beside it. */
   .others {
+    flex: 1;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     padding: 2px 0;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
-  span {
+  .others span {
     padding: 0 0.3rem;
     border-radius: 5px;
     color: var(--colour);

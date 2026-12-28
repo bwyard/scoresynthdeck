@@ -8,8 +8,8 @@ import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
 const NOTES: Note[] = [
-  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
-  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
+  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
+  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ', part: 0, chance: 100 },
 ];
 const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
 const EMPTY: Layer = NEW_LAYER;

@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Arrange, BAR, Change, Event, Layer, Note, Part, Point, STEP, Song, Take, changed, first_parts,
-    render,
+    Arrange, BAR, Change, Event, Extra, Layer, Note, Part, Point, STEP, Song, Take, changed,
+    first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -22,6 +22,7 @@ fn layer(sound: u8, note: u8, at: i64) -> Layer {
         note,
         velocity: 0.8,
         voice: voice(sound),
+        extra: Extra::default(),
     };
     Layer {
         notes: vec![note],

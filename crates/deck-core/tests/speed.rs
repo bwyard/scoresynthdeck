@@ -13,7 +13,8 @@
 )]
 
 use deck_core::{
-    Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts,
+    Alone, Change, Deck, Effects, Event, Extra, KEYS, Layer, Note, Order, STEP, Song, StripDial,
+    changed, first_parts,
 };
 use std::collections::VecDeque;
 use std::hint::black_box;
@@ -136,6 +137,22 @@ fn busy() -> Arc<Song> {
     Arc::new((0..17 * 8).map(step).fold(Song::default(), Song::changed))
 }
 
+/// The same, with everything that the mixer can do.
+fn mixed() -> Arc<Song> {
+    let part = |part, dial| Event::Strip {
+        part,
+        dial,
+        value: 0.7,
+    };
+    let dials = [StripDial::Place, StripDial::Echo, StripDial::Reverb];
+    let strips = (0..17).flat_map(|at| dials.map(|dial| part(at, dial)));
+    let song = Song::clone(&busy()).changed(Change::MakeRoom { on: true });
+    Arc::new(Song {
+        parts: strips.fold(first_parts(), changed).to_vec(),
+        ..song
+    })
+}
+
 fn with_notes(count: i64) -> Arc<Song> {
     let song = Song::default();
     let voice = first_parts()[0];
@@ -147,6 +164,7 @@ fn with_notes(count: i64) -> Arc<Song> {
         note: 60,
         velocity: 0.5,
         voice,
+        extra: Extra::default(),
     };
     let layer = Layer {
         notes: (0..count).map(note).collect(),
@@ -156,6 +174,21 @@ fn with_notes(count: i64) -> Arc<Song> {
         layers: vec![layer],
         ..song
     })
+}
+
+/// Many sounds in one layer, two of them at every moment and not always in the same order.
+fn with_sounds() -> Song {
+    let mut song = Song::clone(&with_notes(4_000));
+    let number = |x: i64| u8::try_from(x).unwrap_or(0);
+    for (place, note) in (0_i64..).zip(&mut song.layers[0].notes) {
+        let moment = place / 2;
+        let is_other = place % 2 != moment % 2;
+        let sound = (moment + i64::from(is_other)) % 64;
+        note.at = STEP * 16 * 100 + moment;
+        note.part = number(sound % 16);
+        note.voice.sound = number(sound / 16);
+    }
+    song
 }
 
 /// Settings that make a release build quicker to build and its sound slower.
@@ -176,6 +209,7 @@ fn the_sound_is_not_slower_than_it_was() {
     // About twice what the slowest turn took on Windows and Linux, also while the computer was busy.
     let all = [
         ("the heaviest song", busy(), 12, 90.0),
+        ("the heaviest song in the mixer", mixed(), 12, 100.0),
         ("10 000 notes", with_notes(10_000), 0, 7.0),
     ];
     for (name, song, keys, most) in all {
@@ -183,6 +217,19 @@ fn the_sound_is_not_slower_than_it_was() {
         println!("{name}: {took:.3} times the sum");
         assert!(took < most, "{name}: {took:.3} times the sum");
     }
+    // A split song looks through the same notes, and once through the order that they had.
+    let whole = with_sounds();
+    let split = whole.clone().changed(Change::Split { layer: 0 });
+    assert_eq!(split.layers.len(), 64);
+    let [whole, split] = [whole, split].map(|song| {
+        let song = Arc::new(song);
+        compared(|| play(&song, 0))
+    });
+    println!("64 sounds: {whole:.3} times the sum in one layer, {split:.3} times when split");
+    assert!(
+        split < whole * 4.0,
+        "{split:.3} times the sum when split, {whole:.3} before"
+    );
     let song = with_long_echoes(&busy());
     let took = compared(|| change(&song));
     println!("a change of songs: {took:.3} times the sum");

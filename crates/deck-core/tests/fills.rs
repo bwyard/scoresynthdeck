@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Layer, Level, Note, Order, Point, STEP, Song, Take,
-    Track, When, first_parts, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Layer, Level, Note, Order, Point, STEP, Song,
+    Take, Track, When, first_parts, render,
 };
 use proptest::prelude::*;
 use std::f32::consts::TAU;
@@ -25,6 +25,7 @@ fn note(at: i64, length: i64, note: u8) -> Note {
         note,
         velocity: 0.7,
         voice: first_parts()[0],
+        extra: Extra::default(),
     }
 }
 

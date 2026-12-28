@@ -5,19 +5,29 @@ import type { Hit } from "./Hit";
 import type { Layer } from "./Layer";
 import type { Level } from "./Level";
 import type { Mix } from "./Mix";
+import type { Mixer } from "./Mixer";
 import type { Place } from "./Place";
 import type { Sample } from "./Sample";
 import type { Section } from "./Section";
+import type { Special } from "./Special";
 
 export type Song = { tempo: number, 
 /**
  * How late every second step is heard, from 0 to 1.
  */
-swing: number, bars: number, steps: (number | null)[][], 
+swing: number, bars: number, 
+/**
+ * This is the first recording, and the loop is as long as that gets. Until then `bars` is the most it can be.
+ */
+grows: boolean, steps: (number | null)[][], 
 /**
  * The notes of the beat that are not on one of these steps.
  */
-between: Array<Hit>, layers: Array<Layer>, beat: Level, 
+between: Array<Hit>, 
+/**
+ * Which steps of the beat have more than their note.
+ */
+special: Array<Special>, layers: Array<Layer>, beat: Level, 
 /**
  * Whether the beat is different only here.
  */
@@ -29,4 +39,8 @@ sections: Array<Section>, open: number,
 /**
  * How the whole song goes. Empty while it is only one loop.
  */
-order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, samples: Array<Sample>, };
+order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, mixer: Mixer, 
+/**
+ * The pad that is the kick, or would be the first guess.
+ */
+kick: number, canUndo: boolean, samples: Array<Sample>, };

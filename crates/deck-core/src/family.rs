@@ -151,6 +151,15 @@ impl Bodies {
         }
     }
 
+    /// Makes all of them as good as new.
+    pub fn clear(&mut self) {
+        self.plaits.clear();
+        self.score.stop();
+        self.sampler.stop();
+        self.own.clear();
+        self.model.stop();
+    }
+
     /// Whether it has to be without a trigger for a block before it can start again.
     pub fn is_triggered(&self) -> bool {
         self.plaits.is_triggered()
@@ -224,5 +233,47 @@ impl Bodies {
         }
         let out = self.score.next(&played, is_held, tools.block_seconds);
         (out, begins)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sounds::SOUNDS;
+    use crate::synth::first_parts;
+
+    /// One that still counts as playing would bend the first samples of the next note.
+    #[test]
+    fn after_a_clear_nothing_plays_whichever_family_it_was() {
+        let [first, ..] = first_parts();
+        let tools = Tools {
+            instruments: Instruments::ready(),
+            samples: &[],
+            sample_rate: 48_000.0,
+            block_seconds: BLOCK as f32 / 48_000.0,
+        };
+        for (number, sound) in (0_u8..).zip(&SOUNDS) {
+            let mut bodies = Bodies::new(tools.sample_rate);
+            let ask = Ask {
+                sound,
+                part: Part {
+                    sound: number,
+                    knobs: sound.knobs,
+                    ..first
+                },
+                note: 60,
+                notes: 0.0,
+                velocity: 0.8,
+                lasting: 1.0,
+                begins: true,
+                follows: false,
+                restarts: false,
+                seed: 1,
+            };
+            bodies.block(&ask, tools);
+            bodies.clear();
+            // A recording comes next, so a note of any other family would be stopped now.
+            assert!(!bodies.stop_others(Engine::Sample), "{}", sound.name);
+        }
     }
 }

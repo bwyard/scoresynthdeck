@@ -277,7 +277,7 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
             &[tone(1.0, 7.0), length("decay", 0.006, 0.12)],
             1.86,
         ),
-        [0.8, 0.3, 0.5, 0.5],
+        [0.55, 0.3, 0.5, 0.5],
     ),
     drum(
         "Claves",
@@ -291,9 +291,9 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
         &plain(
             "maracas808",
             &[tone(2.0, 8.0), length("decay", 0.015, 0.3)],
-            1.63,
+            2.16,
         ),
-        [0.9, 0.3, 0.5, 0.5],
+        [0.55, 0.3, 0.5, 0.5],
     ),
     drum(
         "Buzzing cymbal",
@@ -332,7 +332,7 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
         "Whispering hat",
         "A soft hat made of noise, that stays behind the others.",
         &plain("hihat", &[tone(2.0, 8.0), length("decay", 0.02, 0.6)], 8.23),
-        [0.95, 0.4, 0.5, 0.5],
+        [0.55, 0.4, 0.5, 0.5],
     ),
     held(
         "Plain synth",

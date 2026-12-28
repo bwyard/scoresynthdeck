@@ -21,7 +21,9 @@ use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
-use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Song, Take, Taps};
+use deck_core::{
+    BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps,
+};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
@@ -219,7 +221,7 @@ impl App {
             settings,
             ..Trouble::default()
         };
-        let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
+        let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone(), chosen.bend)));
         let is_locked = Arc::new(AtomicBool::new(chosen.is_locked));
         let beat = Beat::new(chosen.beat.clone(), Box::new(cables::Real));
         let app = Self {
@@ -399,6 +401,11 @@ impl App {
         self.reach().with_jobs(|jobs| jobs.reverse(handle));
     }
 
+    /// How many half steps a keyboard bends the pitch from now on.
+    pub fn bend(&self, notes: u8) {
+        self.reach().with_jobs(|jobs| jobs.set_bend(notes));
+    }
+
     /// Says which part the knobs of MIDI devices change from now on.
     pub fn knobs_turn(&self, part: u8) {
         self.knobs_part.store(part, Ordering::Relaxed);
@@ -466,14 +473,19 @@ impl App {
     fn tell_jobs(&self, window: &impl Window) {
         let (presses, news) = {
             let mut jobs = locked(&self.jobs);
-            let news = jobs.is_new().then(|| (jobs.assigned(), jobs.shown()));
+            let news = jobs
+                .is_new()
+                .then(|| (jobs.assigned(), jobs.bend(), jobs.shown()));
             (jobs.presses(), news)
         };
         for command in presses {
             window.tell("control", Touch::now(Touched::Do { command }));
         }
-        if let Some((assigned, shown)) = news {
-            locked(&self.chosen).jobs = assigned;
+        if let Some((assigned, bend, shown)) = news {
+            let mut chosen = locked(&self.chosen);
+            chosen.jobs = assigned;
+            chosen.bend = bend;
+            drop(chosen);
             self.gear_changed.store(true, Ordering::Relaxed);
             window.tell("midi", shown);
         }
@@ -599,9 +611,12 @@ impl App {
     /// Ends the recording. Nobody can play it a second time in the same way, so it is written down at once.
     pub fn finish(&self) -> ShownSong {
         let now = self.wires.position();
-        let song = self.step(Order::Song, |recorder| {
-            self.with_ahead(recorder.finished(now))
-        });
+        let order = if self.look(Recorder::is_first_loop) {
+            Order::Closed
+        } else {
+            Order::Song
+        };
+        let song = self.step(order, |recorder| self.with_ahead(recorder.finished(now)));
         self.keep_soon();
         song
     }
@@ -655,7 +670,7 @@ impl App {
 
     /// Writes the song down when it changed, and lets everybody know when that did not work.
     fn write(&self, kept: &mut Kept, place: Place) -> Result<(), String> {
-        let song = locked(&self.keeper).to_keep();
+        let song = locked(&self.keeper).to_keep(self.wires.position());
         if kept.song.as_ref() == Some(&song) {
             // It is again as it was written.
             locked(&self.trouble).song = None;
@@ -681,7 +696,7 @@ impl App {
     /// Gives its name, or nothing when there is no song yet.
     fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
         if kept.name.is_none() {
-            if locked(&self.keeper).to_keep().is_empty() {
+            if locked(&self.keeper).to_keep(None).is_empty() {
                 return Ok(None);
             }
             let name = files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
@@ -696,7 +711,7 @@ impl App {
     pub fn save_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(String, Song), String> {
         self.check_not_live()?;
         let mut kept = locked(&self.kept);
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if song.is_empty() {
             return Err("there is nothing in the song yet".into());
         }
@@ -707,7 +722,7 @@ impl App {
 
     /// The song whose layers are saved apart: all of it, or only the part that is open.
     pub fn song_apart(&self, whole: bool) -> Song {
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if whole { song } else { song.only_open() }
     }
 
@@ -792,6 +807,12 @@ impl App {
         self.shown_song()
     }
 
+    /// Records what is played from now on. A robot begins again with the word that is chosen.
+    pub fn begin_recording(&self) -> ShownSong {
+        self.wires.order(Order::ChosenWords);
+        self.step(Order::Song, Recorder::started)
+    }
+
     /// Whoever wants to try something asks for this first, and then takes as long as it needs.
     pub fn ticket(&self) -> u64 {
         locked(&self.keeper).ticket()
@@ -839,11 +860,29 @@ impl App {
         locked(&self.listening).is_some()
     }
 
+    /// Lets only this be heard of the song, or everything again. It changes nothing that is saved.
+    pub fn solo(&self, solo: Option<Solo>) {
+        self.end_trying();
+        let mut keeper = locked(&self.keeper);
+        if let Some(song) = keeper.solo(solo) {
+            self.wires.order(Order::Song(song));
+        }
+    }
+
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
         self.end_trying();
-        let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
+        let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
+        // The song may go on from another moment then, so what is held ends here.
+        let now = matches!(change, Change::Bars { .. }).then(|| self.wires.position());
+        let is_new = self.change(Order::Song, |recorder| match now {
+            Some(now) => self.with_ahead(recorder.let_go(now)).edited(change),
+            None => recorder.edited(change),
+        });
+        for event in back {
+            self.wires.order(Order::Play(event));
+        }
         if is_new && let Change::Note { how } = change {
             self.hear(how);
         }
@@ -853,7 +892,7 @@ impl App {
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
     pub fn hear(&self, how: NoteChange) {
         let heard = self.look(|recorder| {
-            let song = recorder.to_save();
+            let song = recorder.as_it_plays();
             let note = song.changed_note(how)?;
             Some((note, song.route_of_note(how)))
         });
@@ -863,8 +902,16 @@ impl App {
     }
 
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
-        let step = |recorder: Recorder| self.with_ahead(recorder.heard(at, event));
-        if self.change(Order::Song, step) {
+        self.heard_as(event, window, |recorder| recorder.heard(at, event));
+    }
+
+    fn heard_as(
+        &self,
+        event: Event,
+        window: &impl Window,
+        heard: impl FnOnce(Recorder) -> Recorder,
+    ) {
+        if self.change(Order::Song, |recorder| self.with_ahead(heard(recorder))) {
             window.tell("song", self.shown_song());
         }
         window.tell("live", event);
@@ -954,7 +1001,7 @@ impl App {
         self.check_leaving()?;
         let mut kept = locked(&self.kept);
         let old = self.put_away(&mut kept, place.into())?;
-        self.go_on_with(self.look(Recorder::to_save).changed(Change::Clear));
+        self.go_on_with(self.look(Recorder::cleared));
         *kept = Kept {
             is_in_the_way: kept.is_in_the_way,
             ..Kept::default()
@@ -967,6 +1014,7 @@ impl App {
         let mut listening = locked(&self.listening);
         *listening = None;
         locked(&self.trouble).recording = None;
+        self.solo(None);
         self.step(Order::Open, |recorder| recorder.opened(song));
         let mut keeper = locked(&self.keeper);
         if keeper.is_live() {
@@ -1083,6 +1131,9 @@ impl App {
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
+                Heard::Turned { at, event, chosen } => self.heard_as(event, window, |recorder| {
+                    recorder.turned_from(chosen, at, event)
+                }),
                 Heard::Again { at, event } => self.heard_again(at, event, window),
                 Heard::Key { note } => window.tell("key", note),
                 Heard::Loop { part, note } => window.tell("loop", (part, note)),
@@ -1316,6 +1367,8 @@ mod faults;
 #[cfg(test)]
 mod in_time;
 #[cfg(test)]
+mod loop_length;
+#[cfg(test)]
 mod rolls;
 #[cfg(test)]
 mod together;
@@ -1325,6 +1378,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
+    use deck_core::{Output, Source, Speakers, StripDial};
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::path::PathBuf;
@@ -2084,6 +2138,23 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn how_far_the_pitch_bends_is_told_and_there_again_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        let song = app.look(Recorder::to_save);
+        app.bend(5);
+        let news = told(&app, []);
+        assert_eq!(names(&news), ["midi"]);
+        assert_eq!(news[0].1["bend"], json!(5));
+        app.keep_gear_in(place.path());
+        assert_eq!(gear::read(place.path()).bend, 5);
+        assert_eq!(app.look(Recorder::to_save), song);
+        // Settings from before have what every keyboard does.
+        std::fs::write(place.path().join("settings.json"), r#"{"volume":0.5}"#).unwrap();
+        assert_eq!(gear::read(place.path()).bend, 2);
+    }
+
+    #[test]
     fn the_jobs_are_there_again_after_a_restart_with_every_song() {
         let place = tempfile::tempdir().unwrap();
         let app = quiet();
@@ -2092,7 +2163,8 @@ pub(crate) mod tests {
         told(&app, []);
         app.keep_gear_in(place.path());
         assert_eq!(app.look(Recorder::to_save), song);
-        let again = Jobs::new(gear::read(place.path()).jobs);
+        let read = gear::read(place.path());
+        let again = Jobs::new(read.jobs, read.bend);
         assert_eq!(again.assigned(), locked(&app.jobs).assigned());
         assert_eq!(again.assigned().len(), 1);
         app.forget(None);
@@ -2105,6 +2177,38 @@ pub(crate) mod tests {
     fn undo_without_a_change_sends_nothing() {
         let app = quiet();
         app.step(Order::Song, Recorder::undone);
+        assert!(app.wires.orders.is_empty());
+    }
+
+    #[test]
+    fn another_side_in_groups_puts_a_pad_back_in_the_middle_for_the_deck_and_the_window() {
+        let app = quiet();
+        let place = |value| Event::Strip {
+            part: 3,
+            dial: StripDial::Place,
+            value,
+        };
+        let live = |event| Heard::Live { at: None, event };
+        told(&app, [live(place(0.9))]);
+        let output = Output {
+            speakers: Speakers::Left,
+            ..Song::default().mix.beat
+        };
+        let left = Change::Output {
+            source: Source::Beat,
+            output,
+        };
+        app.edit(left).unwrap();
+        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let [Order::Song(_), Order::Play(event)] = &orders[..] else {
+            panic!("{orders:?}");
+        };
+        assert_eq!(*event, place(0.5));
+        // The deck says what it did, as always, and that is what the window and the song get.
+        let told = told(&app, [live(*event)]);
+        assert!(told.iter().any(|(what, _)| what == "parts"));
+        app.look(|recorder| assert_eq!(recorder.parts()[3], Song::default().parts[3]));
+        app.edit(left).unwrap();
         assert!(app.wires.orders.is_empty());
     }
 

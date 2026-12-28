@@ -1,14 +1,12 @@
 <script lang="ts">
-  import ChoiceBox from '../sparks/ChoiceBox.svelte';
   import NumberBox from '../sparks/NumberBox.svelte';
   import RangeBox from '../sparks/RangeBox.svelte';
-  import { barsText, LOOPS, TEMPO } from '../song';
+  import { TEMPO } from '../song';
   import type { Tape } from '../tape.svelte';
 
   type Props = { tape: Tape };
   const { tape }: Props = $props();
 
-  const choices = LOOPS.map((bars) => ({ name: barsText(bars) }));
   const setTempo = (tempo: number) => tape.edit({ kind: 'tempo', tempo });
 </script>
 
@@ -31,15 +29,6 @@
     onchange={setTempo}
   />
 </div>
-<div class="loop">
-  <span>Loop</span>
-  <ChoiceBox
-    label="Loop"
-    {choices}
-    at={LOOPS.indexOf(tape.song.bars)}
-    onchange={(at) => tape.edit({ kind: 'bars', bars: LOOPS[at] ?? tape.song.bars })}
-  />
-</div>
 
 <style>
   div {
@@ -57,8 +46,5 @@
   }
   .speed > :global(input[type='range']) {
     width: 110px;
-  }
-  .loop > :global(select) {
-    padding-block: 0.1rem;
   }
 </style>

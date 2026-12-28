@@ -53,7 +53,7 @@
     }}>Tap the speed</Button
   >
   <p>Speed <b>{Math.round(tape.song.tempo * 10) / 10}</b></p>
-  <footer>
+  <footer role="group" aria-label="Push the speed">
     {#each PUSHES as { how, name } (how)}
       <Button
         isOn={tapping.pushing === how}

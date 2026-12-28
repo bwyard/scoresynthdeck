@@ -4,5 +4,6 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
+cc 02270a5323773252573cad27fdefe3d1bae01d8d7ba283787ce2a4f7f7562b65 # a quarter at 203 beats a minute, and then at 40
 cc cf6aba26b853be53e95f891ac3e803969db5627282858df815b4b900e1d31a4a # shrinks to touched = [(0, 1540, Some(0))], swing = 0.0
 cc 6a793ea8f432f661e32db389d7c05a41f17952554dd726d531f416df7d91a3b9 # shrinks to acts = [(Tempo(69.70046), 1), (Press(0), 592), (Tempo(236.44774), 2236), (Every(None), 1562), (Every(Some(Grid { length: Quarter, triplet: false })), 2037), (Tempo(40.0), 477)], amount = 0.0

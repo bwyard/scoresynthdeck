@@ -2,9 +2,9 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS,
-    Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song, Sound,
-    Starts, Switch, When, named_in, sound_at, switch_of,
+    Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Mixer, Note, Output,
+    PARTS, Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song,
+    Sound, Special, Starts, Strip, Switch, When, named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -230,10 +230,14 @@ pub struct ShownSong {
     /// How late every second step is heard, from 0 to 1.
     swing: f32,
     bars: u8,
+    /// This is the first recording, and the loop is as long as that gets. Until then `bars` is the most it can be.
+    grows: bool,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     /// The notes of the beat that are not on one of these steps.
     between: Vec<Hit>,
+    /// Which steps of the beat have more than their note.
+    special: Vec<Special>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -246,6 +250,9 @@ pub struct ShownSong {
     effects: Effects,
     easy: Easy,
     mix: Mix,
+    mixer: Mixer,
+    /// The pad that is the kick, or would be the first guess.
+    kick: u8,
     can_undo: bool,
     samples: Vec<ShownSample>,
 }
@@ -262,6 +269,10 @@ struct ShownNote {
     loudness: f32,
     /// The name of its sound.
     sound: String,
+    /// The pad it is from, or 0 for the piano.
+    part: u8,
+    /// How often it plays, in percent.
+    chance: u8,
 }
 
 impl ShownNote {
@@ -272,6 +283,8 @@ impl ShownNote {
             note: note.note,
             loudness: note.velocity,
             sound: named_in(samples, &note.voice),
+            part: note.part,
+            chance: note.extra.chance,
         }
     }
 }
@@ -282,12 +295,15 @@ struct ShownLayer {
     muted: bool,
     /// From 0 to 2. At 1 it is as loud as it was made.
     volume: f32,
-
+    strip: Strip,
     /// The names of the sounds in it.
     sounds: BTreeSet<String>,
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    /// How long the microphone recorded into it, in ticks.
+    #[ts(type = "number | null")]
+    sung: Option<i64>,
     output: Output,
     /// After how many bars it begins again, if it does not go round with its part.
     bars: Option<u8>,
@@ -295,6 +311,8 @@ struct ShownLayer {
     when: When,
     /// Whether it is different only here. That can only be in a part that follows another one.
     different: bool,
+    /// Whether it has more than one sound that can get a layer of its own.
+    splits: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -372,16 +390,26 @@ impl ShownLayer {
         Self {
             muted: layer.muted,
             volume: layer.volume,
+            strip: layer.strip,
             sounds: layer.sounds(samples),
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),
             lines: layer.lines.clone(),
+            sung: layer.take.as_ref().map(|take| take.ticks),
             output: layer.output,
             bars: layer.bars,
             when: layer.when,
             different: false,
+            splits: layer.can_split(),
         }
+    }
+}
+
+#[cfg(test)]
+impl ShownSong {
+    pub fn is_first_loop(&self) -> bool {
+        self.grows
     }
 }
 
@@ -394,6 +422,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             between: song.between.clone(),
+            special: song.special.clone(),
             layers: song
                 .layers
                 .iter()
@@ -411,6 +440,9 @@ impl From<&Recorder> for ShownSong {
             effects: song.effects,
             easy: song.easy,
             mix: song.mix,
+            grows: recorder.is_first_loop(),
+            mixer: song.mixer,
+            kick: song.kick_among(recorder.parts()),
             can_undo: recorder.can_undo(),
             samples: song.samples.iter().map(ShownSample::from).collect(),
         }
@@ -587,7 +619,8 @@ mod tests {
         );
         assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
         let first = json!({
-            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name, "part": 0,
+            "chance": 100,
         });
         assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));

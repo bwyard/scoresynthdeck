@@ -35,8 +35,7 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# Score has the same owner, and is taken by its version. Plaits is not on crates.io, and is pinned to a commit.
+# Score has the same owner, and is taken by its version.
 allow-git = [
     "https://github.com/bwyard/score-engine",
-    "https://github.com/sourcebox/mi-plaits-dsp-rs",
 ]

@@ -62,7 +62,7 @@
       <Button onclick={stage.lock}>Lock</Button>
     {/if}
   </section>
-  <footer>
+  <footer role="group" aria-label="The next part, and quiet">
     <Button
       isOn={tape.waiting !== null}
       aria-pressed={tape.waiting !== null}

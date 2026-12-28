@@ -1,8 +1,8 @@
 //! Layers that go round by themselves, such as one bar of bass under four bars of piano.
 
 use deck_core::{
-    Arrange, BAR, BEAT, Change, Layer, Line, Note, NoteChange, Point, STEP, Song, Span, SpanChange,
-    Take, Track, first_parts, render,
+    Arrange, BAR, BEAT, Change, Extra, Layer, Line, Note, NoteChange, Point, STEP, Song, Span,
+    SpanChange, Take, Track, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -19,6 +19,7 @@ fn note(at: i64, length: i64, note: u8) -> Note {
         note,
         velocity: 0.7,
         voice: first_parts()[0],
+        extra: Extra::default(),
     }
 }
 
