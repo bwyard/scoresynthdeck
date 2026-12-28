@@ -129,7 +129,7 @@ fn hit(part: u8, velocity: f32) -> Order {
 }
 
 /// Two decks that do the same, but on the first one somebody bends and presses Mod before it.
-fn both<const N: usize>(orders: [Order; N]) -> [Vec<f32>; 2] {
+fn both<const N: usize>(orders: &[Order; N]) -> [Vec<f32>; 2] {
     [[2.0, 1.0], [0.0; 2]].map(|[bend, how]| {
         let mut deck = deck(ORGAN);
         let wheels = [Order::Bend(bend), Order::Mod(how)];
@@ -162,9 +162,9 @@ fn what_is_held_bends_too_and_a_note_after_it_is_exactly_as_ever() {
 
 #[test]
 fn only_what_the_keys_play_is_changed() {
-    let [bent, still] = both([key(60)]);
+    let [bent, still] = both(&[key(60)]);
     assert_ne!(bent, still);
-    let [bent, still] = both([hit(PAD, 0.8)]);
+    let [bent, still] = both(&[hit(PAD, 0.8)]);
     assert_eq!(bent, still, "a pad that is hit");
     // The keys play the pad now, and somebody bends it.
     let on_a_pad = |bend: f32| {
