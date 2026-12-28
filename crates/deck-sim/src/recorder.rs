@@ -656,7 +656,12 @@ impl Recorder {
                 },
             ) if at >= -EARLY => {
                 let (key, at) = ((part, note), at.max(0));
-                let next = next.released(key, at).holding(key, is_again);
+                let next = next.released(key, at);
+                // Nobody heard it, so it is not in the song either.
+                if next.song.mixer.is_off(part) {
+                    return next;
+                }
+                let next = next.holding(key, is_again);
                 next.pressed(key, (velocity, at), is_again)
             }
             (Some(at), Event::NoteOff { part, note }) => next.released((part, note), at),
@@ -1181,6 +1186,23 @@ mod tests {
         // Without pulling, all that was played is written.
         let free = Recorder::default().started();
         assert_eq!(times(&roll(free)), [[(170, 46), (240, 96), (360, 40)]]);
+    }
+
+    #[test]
+    fn what_is_off_in_the_mixer_is_not_recorded_by_hand_or_in_a_roll() {
+        let turned = |recorder: Recorder, off| recorder.edited(Change::Off { part: 0, off });
+        let silent = turned(Recorder::default().started(), true)
+            .heard(Some(100), on(60))
+            .heard_again(Some(200), off(60))
+            .heard_again(Some(240), on(60))
+            .heard(Some(300), off(60));
+        assert!(silent.song().layers.is_empty());
+        // What began before that is written, and so is what comes after it.
+        let held = turned(Recorder::default().started().heard(Some(0), on(60)), true);
+        let released = turned(held.heard(Some(90), off(60)), false);
+        let recorder = played(released, &[(240, on(62)), (300, off(62))]);
+        let notes: Vec<_> = times(&recorder).concat();
+        assert_eq!(notes, [(0, 90), (240, 60)]);
     }
 
     #[test]
