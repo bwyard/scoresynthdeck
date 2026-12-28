@@ -56,6 +56,7 @@ mod toggle;
 mod used;
 mod wheels;
 mod when;
+mod words;
 
 pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};
@@ -93,3 +94,4 @@ pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, fi
 pub use take::Take;
 pub use tapping::{PUSH, Taps, pushed};
 pub use when::When;
+pub use words::chooses_word;

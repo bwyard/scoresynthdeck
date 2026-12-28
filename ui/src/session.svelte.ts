@@ -61,6 +61,7 @@ import { createPulling } from './pulling.svelte';
 import { createRecent } from './recent.svelte';
 import { createRepeating } from './repeating.svelte';
 import { createReturning } from './returning.svelte';
+import { createTalking } from './talking.svelte';
 import { createRuler } from './ruler.svelte';
 import { createShowing } from './showing.svelte';
 import { TEMPO } from './song';
@@ -382,11 +383,12 @@ export const createSession = (given: Deck, store: Store) => {
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
   const repeating = createRepeating({ deck, say });
+  const talking = createTalking(deck);
   const beating = createBeating(tape);
   const fingers = createFingers((event, by) => {
     // A note never goes to the part the keys played before.
     tellKeys();
-    const isTrying = by === PREVIEW_HAND && repeating.isOn;
+    const isTrying = by === PREVIEW_HAND && (repeating.isOn || talking.isOn);
     (isTrying ? deck.playOnce : deck.play)(event);
   });
   const buttons = createButtons(store, (jobs) => {
@@ -410,6 +412,7 @@ export const createSession = (given: Deck, store: Store) => {
   const tellAgain = () => {
     deck.click(tape.clicking);
     repeating.tell();
+    talking.tell();
     deck.keysPlay(keysPart);
     toldKeys = keysPart;
   };
@@ -997,6 +1000,7 @@ export const createSession = (given: Deck, store: Store) => {
     easy,
     /** Whether what is held plays again by itself. */
     repeating,
+    talking,
     beating,
     /** The list of steps, where every note can be changed. */
     listing,
