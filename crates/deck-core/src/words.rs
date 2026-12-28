@@ -56,8 +56,8 @@ pub(crate) struct Turn {
 #[derive(Debug, Default)]
 pub(crate) struct Words {
     is_on: bool,
-    /// What is played now is only a try, which says the word that is chosen.
-    is_trying: bool,
+    /// The part that is only tried now. It says the word that is chosen.
+    tried: Option<u8>,
     /// Where the knob was that a hand chose, for every part that said this word already.
     chosen: [Option<f32>; PARTS],
 }
@@ -67,13 +67,13 @@ impl Words {
         self.is_on = on;
     }
 
-    pub fn ignore(&mut self, is_trying: bool) {
-        self.is_trying = is_trying;
+    pub fn ignore(&mut self, tried: Option<u8>) {
+        self.tried = tried;
     }
 
     /// What has to be turned before this part is played. The first time it says the word that is chosen.
     pub fn before(&mut self, part: u8, played: Option<&Part>) -> Option<Turn> {
-        let played = played.filter(|_| self.is_on && !self.is_trying)?;
+        let played = played.filter(|_| self.is_on && self.tried != Some(part))?;
         let next = after(played)?;
         let chosen = self.chosen.get_mut(usize::from(part))?;
         if let Some(chosen) = *chosen {

@@ -407,6 +407,14 @@ impl Piano {
         self.keys.let_all_go();
     }
 
+    /// The part that this note is heard in, at once or later.
+    fn sounding(&self, order: &Order) -> Option<u8> {
+        let Order::Play(Event::NoteOn { part, .. } | Event::NoteOff { part, .. }) = *order else {
+            return None;
+        };
+        Some(if part == KEYS { self.keys.part } else { part })
+    }
+
     /// What this order plays at once. A key that begins an arpeggio does not.
     fn part_of(&self, order: &Order) -> Option<u8> {
         let (Order::Hit { part, velocity } | Order::Play(Event::NoteOn { part, velocity, .. })) =
@@ -711,9 +719,10 @@ impl<H: Helper> Deck<H> {
             Order::PlayOnce(event) => (Order::Play(event), true),
             order => (order, false),
         };
-        self.repeats.ignore(is_once);
+        let tried = is_once.then(|| self.piano.sounding(&order)).flatten();
+        self.repeats.ignore(tried);
         self.turn_wheels(&order);
-        self.words.ignore(is_once);
+        self.words.ignore(tried);
         let is_end = matches!(
             order,
             Order::Stop | Order::Open(_) | Order::Play(Event::AllOff) | Order::Panic
