@@ -295,8 +295,10 @@ fn restless(sound: &[f32], piece: usize) -> f32 {
 /// How much its brightness goes up and down.
 fn opens_and_closes(sound: &[f32]) -> f32 {
     let bright: Vec<f32> = middle_of(sound)
-        .chunks_exact(SECOND / 40)
-        .map(height)
+        .as_chunks::<{ SECOND / 40 }>()
+        .0
+        .iter()
+        .map(|piece| height(piece))
         .collect();
     let steps = bright.windows(2).map(|two| (two[1] / two[0]).ln().abs());
     steps.sum::<f32>() / bright.len() as f32
