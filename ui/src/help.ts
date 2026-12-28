@@ -476,7 +476,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Sounds] and pick Robot voice, or Counting robot. On Main, Says picks a list, such as Numbers or Letters, and Word picks a word of it.',
       'Every key and pad says that one word, high or low, so you can play a tune with it.',
-      'Press [Settings], then Easier playing. Under Robot voice, pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again.',
+      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again.',
       'It begins with the word that you picked. It goes back to that one when you press [Play] or [Record], or pick The chosen word.',
       'A chord says one word. An Arpeggio and Hold to repeat say a new word with every note.',
       '[Record] keeps the word of every note. The song says them again the same way, also when this is off.',

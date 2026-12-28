@@ -1,9 +1,12 @@
-import { screen, within } from '@testing-library/svelte';
+import { cleanup, screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { createFakeDeck } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
+import type { Everything } from './types/Everything';
+import type { Sound } from './types/Sound';
 
-const openPage = async () => {
-  const opened = await openKnobs(true);
+const openPage = async (start: Partial<Everything> = {}) => {
+  const opened = await openKnobs(true, start);
   const page = within(screen.getByRole('region', { name: 'Screen' }));
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => opened.user.click(button(name));
@@ -40,6 +43,20 @@ describe('what a robot voice says', () => {
     await press('Turn all off');
     expect(deck.nextWords).toHaveBeenLastCalledWith(false);
     expect(deck.repeat).toHaveBeenLastCalledWith(null);
+  });
+
+  it('is only there when the keys or a pad have a robot', async () => {
+    const plain = (name: string): Sound => ({ name, about: '', dials: [] });
+    const { sounds } = await createFakeDeck({ device: true }).everything();
+    const [robot] = sounds;
+    if (!robot) throw new Error('No sound');
+    const four = [plain('Bell'), plain('Organ'), plain('Rain'), plain('Kick')];
+    const { page } = await openPage({ sounds: four });
+    expect(page.queryByRole('group', { name: 'Robot voice' })).toBeNull();
+    expect(page.getByRole('group', { name: 'Hold to repeat' })).toBeVisible();
+    cleanup();
+    const pads = await openPage({ sounds: four.with(3, robot) });
+    expect(pads.page.getByRole('group', { name: 'Robot voice' })).toBeVisible();
   });
 
   it('is told to a speaker that comes back', async () => {
