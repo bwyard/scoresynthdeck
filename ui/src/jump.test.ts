@@ -43,6 +43,25 @@ describe('jumping from group to group', () => {
     ]);
   });
 
+  it('stops at every block of a long list, and at what is chosen in one', () => {
+    document.body.innerHTML = `
+      <nav aria-label="Top bar"><button id="main"></button></nav>
+      <div data-scrolls role="group" aria-label="Sounds">
+        <button id="piano" data-block="Keys"></button><button id="organ"></button>
+        <button id="pianos" data-block="More keys"></button><button id="organs"></button>
+        <button id="rock" data-block="Organs"></button><button id="jazz" aria-pressed="true"></button>
+      </div>
+      <button id="alone" aria-label="Play here"></button>`;
+    expect(go('down', 'down', 'down', 'down', 'up', 'up')).toEqual([
+      ['Keys', 'piano'],
+      ['More keys', 'pianos'],
+      ['Organs', 'jazz'],
+      ['Play here', 'alone'],
+      ['Organs', 'jazz'],
+      ['More keys', 'pianos'],
+    ]);
+  });
+
   it('goes back to the top bar with OK, and presses nothing', () => {
     document.body.innerHTML = PAGE;
     const pressed = vi.fn();

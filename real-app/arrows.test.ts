@@ -105,6 +105,9 @@ const PAGES: readonly (readonly string[])[] = [
   ['Groups'],
   ['Theremin'],
   ['Beat'],
+  ['Sounds', 'Keys'],
+  ['Sounds', 'Keys', 'Organs'],
+  ['Sounds', 'Make your own'],
   ['Sounds', 'My sounds'],
   ['Sounds', 'My samples'],
   ['Songs'],
@@ -118,6 +121,11 @@ const PAGES: readonly (readonly string[])[] = [
   ['Settings', 'Pads'],
   ['Settings', 'Buttons'],
   ['Settings', 'MIDI knobs and pedals'],
+  ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
+  ['Settings', 'Playing live'],
+  ['Settings', 'Songs for a show'],
+  ['Settings', 'Speed by hand'],
+  ['Settings', 'Which sounds show'],
   ['Help'],
 ];
 

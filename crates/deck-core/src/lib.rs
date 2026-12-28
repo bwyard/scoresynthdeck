@@ -44,6 +44,7 @@ mod take;
 mod tapping;
 mod theremin;
 mod toggle;
+mod used;
 mod when;
 
 pub use alike::named_in;
@@ -58,7 +59,9 @@ pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Sp
 pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
 pub use player::{Led, render, render_sides};
-pub use presets::{GROUPS, Group, Preset, name_of};
+pub use presets::{
+    Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
+};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };

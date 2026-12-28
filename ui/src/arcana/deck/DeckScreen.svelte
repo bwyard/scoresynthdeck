@@ -9,6 +9,7 @@
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
   import ShowSettings from '../../sigils/ShowSettings.svelte';
+  import ShowsSettings from '../../sigils/ShowsSettings.svelte';
   import TappingSettings from '../../sigils/TappingSettings.svelte';
   import type { Command } from '../../commands';
   import DeckApart from './DeckApart.svelte';
@@ -89,6 +90,7 @@
     live: LiveSettings,
     show: ShowSettings,
     tapping: TappingSettings,
+    shows: ShowsSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,

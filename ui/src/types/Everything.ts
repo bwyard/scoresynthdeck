@@ -4,12 +4,13 @@ import type { Part } from "./Part";
 import type { Song } from "./Song";
 import type { Sound } from "./Sound";
 import type { Stage } from "./Stage";
+import type { Switch } from "./Switch";
 
 export type Everything = { sounds: Array<Sound>, 
 /**
  * What the knobs do for a sample. It is not one of the sounds, because there are none until somebody opens one.
  */
-sampler: Sound | null, groups: Array<Group>, parts: Array<Part>, song: Song, problem: string | null, 
+sampler: Sound | null, groups: Array<Group>, switches: Array<Switch>, parts: Array<Part>, song: Song, problem: string | null, 
 /**
  * Why the song or the settings can't be kept now, or the last song could not be opened.
  */

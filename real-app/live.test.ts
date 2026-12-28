@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, PLACES, saveSong, STATUS, STEPS_ON } from './checks';
+import { hear, hearNothing, PLACES, saveSong, showSound, STATUS, STEPS_ON } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -51,6 +51,7 @@ describe('the real buttons while the window hangs', () => {
     await app.pressOnScreen('Panic');
     await app.pressOnScreen('Sounds');
     await app.pressOnScreen('Leads');
+    await showSound(app, 'Big mono');
     // It is played once when it is picked.
     await hear(app, () => app.pressOnScreen('Big mono'));
     await hearNothing(app);

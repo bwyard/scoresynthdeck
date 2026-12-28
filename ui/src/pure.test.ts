@@ -7,7 +7,7 @@ import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
 import { isBlack, movedBy, noteName, pianoKeys } from './notes';
 import { setKnob, turned } from './parts';
-import { further } from './ready';
+import { further, shelfOf } from './ready';
 import { barsText, placeText, stepInBar, stepsText } from './song';
 import type { Dial } from './types/Dial';
 
@@ -99,6 +99,7 @@ describe('the third knob', () => {
     name: '',
     about: '',
     dials: [dial('Says', lists), dial('Bright'), dial('Vowel')],
+    switchId: null,
   };
   const shown = (says: number) =>
     slidersOf(sound, {
@@ -156,9 +157,14 @@ describe('knobs', () => {
   });
 
   it('go round the list of sounds both ways', () => {
-    const sounds = ['a', 'b', 'c'].map((name) => ({ name, about: '', dials: [] }));
+    const sounds = ['a', 'b', 'c'].map((name) => ({
+      name,
+      about: '',
+      dials: [],
+      switchId: null,
+    }));
     const from = (at: number, by: number) =>
-      further({ groups: [], sounds }, { list: 'own', at }, by).at;
+      further(shelfOf({ groups: [], sounds }), { list: 'own', at }, by).at;
     expect([from(2, 1), from(0, -1)]).toEqual([0, 2]);
   });
 });
