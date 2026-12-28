@@ -194,6 +194,7 @@ export const createSession = (deck: Deck, store: Store) => {
     selected: () => selected,
     say,
     wear,
+    wearKit: (open) => wearKit(open),
   });
   const capture = createCapture({
     deck,
@@ -224,9 +225,27 @@ export const createSession = (deck: Deck, store: Store) => {
   const shelf: Shelf = $derived({ ...stock, favourites: favourites.placesOn(stock) });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
-  /** What each part played before it got a kept sound, because Undo brings that back. */
+  /** What each part played before it got a kept sound or one of a kit, because Undo brings that back. */
   let wasBefore = $state.raw<Readonly<Record<number, Before | undefined>>>({});
   const pickedFor = (at: number) => pickedNow(shelf, parts[at], picked[at], wasBefore[at]);
+  const pickAt = (at: number, next: Place) => {
+    const [old, now] = [wasBefore[at], parts[at]];
+    // When both sound the same, it is called after the last one.
+    if (old && now && isSameSound(old.part, now)) wasBefore = without(wasBefore, at);
+    picked = { ...picked, [at]: next };
+  };
+  /** Gives many parts other sounds. Nobody picked those, so they are only called after what they are exactly. */
+  const wearKit = async (open: () => ReturnType<Deck['openKit']>) => {
+    const old = parts.map((part, at): Before => ({ part, place: pickedFor(at) }));
+    const [dressed, news] = await open();
+    wear(dressed);
+    const others = old.flatMap((before, at) =>
+      parts[at] && isSameSound(before.part, parts[at]) ? [] : [[at, before] as const],
+    );
+    wasBefore = { ...wasBefore, ...Object.fromEntries(others) };
+    picked = others.reduce((all, [at]) => without(all, at), picked);
+    return news;
+  };
   const placeFor = (at: number): Place | undefined => {
     const settings = parts[at];
     const from = pickedFor(at);
@@ -263,7 +282,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** Whether somebody changed anything about a sound that was not kept. */
   const isTurned = () => {
-    const isOff = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
+    const isOff = pickedFor(selected) && place?.list === 'ready' && !isAsMade(selected);
     const made = (called && presetAt(shelf, called)?.shape) ?? PLAIN;
     const isShaped = part && !isSameShape(part.shape, made);
     const isMoving = part && !isStill(part.movement);
@@ -350,7 +369,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const chooseSample = async (id: number) => {
     const at = selected;
     if (!(await sampling.use(id))) return;
-    picked = without(picked, at);
+    pickAt(at, { list: 'sample', at: id });
     tryOut();
   };
   const chooseMine = async (next: Place) => {
@@ -381,16 +400,13 @@ export const createSession = (deck: Deck, store: Store) => {
       return;
     }
     const preset = presetAt(shelf, next);
-    picked = { ...picked, [selected]: next };
     // The deck says the same a moment later. Until then the screen would call it changed.
-    if (part && preset)
-      parts = parts.with(selected, {
-        ...part,
-        sound: preset.sound,
-        knobs: preset.knobs,
-        shape: preset.shape,
-        movement: STILL,
-      });
+    if (part) {
+      const { sound = next.at, knobs = part.knobs, shape = part.shape } = preset ?? {};
+      const movement = preset ? STILL : part.movement;
+      parts = parts.with(selected, { ...part, sound, knobs, shape, movement });
+    }
+    pickAt(selected, next);
     deck.play(
       preset
         ? {
