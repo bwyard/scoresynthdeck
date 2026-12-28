@@ -81,6 +81,20 @@ describe('the button for how long the loop is', () => {
   });
 });
 
+describe('a layer with a length of its own', () => {
+  it('has the same button and the same box, up to the length of its part', async () => {
+    const { deck, user } = await openLoop();
+    await user.click(onScreen().getByRole('button', { name: 'Layers' }));
+    const row = onScreen().getAllByRole('button', { name: /^1 .* 100$/ })[0];
+    if (row) await user.click(row);
+    await user.click(loopButton('9.6'));
+    expect(sheet().getByRole('button', { name: '5, 12.0 seconds' })).toBeDisabled();
+    await user.click(sheet().getByRole('button', { name: '1, 2.4 seconds' }));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'round', layer: 0, bars: 1 });
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 2.4 seconds');
+  });
+});
+
 describe('the first recording', () => {
   const record = async (bar: number) => {
     const all = await openDrawn();

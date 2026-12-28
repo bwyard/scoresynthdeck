@@ -401,7 +401,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Let a short layer go round under a long one',
     steps: [
       'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
-      'Press Layers on [Main] and pick the short layer. Length says after how many bars it begins again.',
+      'Press Layers on [Main] and pick the short layer. Loop says after how long it begins again. It is the same button as on [Beat].',
       'A layer always begins again together with its part. Three bars in a part of four bars play once, and then their first bar.',
       'What is after the end of its length is silent and not gone. Make it longer to hear it again. That is so for your voice too.',
       'The beat always goes round every bar.',
@@ -414,7 +414,7 @@ export const GUIDES: readonly Guide[] = [
       'Record the fill as a layer in the last bar of the part. Then press Layers on [Build], pick it, and turn Heard to Last bar only.',
       'Turn Heard to Not last bar for what has to make room, such as the beat. It is silent in the last bar then.',
       'When a part plays more than once, its last bar is that of the last time. So the fill comes only before the next part.',
-      'Is the fill one bar long? Give it a Length of 1 bar. Then you can play it in any bar.',
+      'Is the fill one bar long? Press Loop on the page Layers and touch 1. Then you can play it in any bar.',
       'With This part, every round ends with the fill.',
     ],
   },

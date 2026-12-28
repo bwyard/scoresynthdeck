@@ -11,7 +11,11 @@ const PIANO = { ...NEW_LAYER, sounds: ['Piano'], notes: [NOTE] };
 
 const openNotes = async () => {
   const all = await openDrawn();
-  all.deck.start({ ...EMPTY, layers: [ORGAN, PIANO] });
+  all.deck.start({
+    ...EMPTY,
+    layers: [ORGAN, PIANO],
+    order: [{ id: 0, section: 0, times: 1 }],
+  });
   await all.user.click(button('Build'));
   await all.user.click(button('Notes'));
   return all;
@@ -31,10 +35,10 @@ describe('the page Notes', () => {
 
   it('says its hint until a line was touched, and then which part it is for', async () => {
     const { user } = await openNotes();
-    expect(screen.queryByText('Part 1, everywhere')).toBeNull();
+    expect(screen.queryByText('Part 1')).toBeNull();
     await user.click(button(/^Bar 1, step 3/));
     expect(status()).toHaveTextContent(/^$/);
-    expect(screen.getByText('Part 1, everywhere')).toBeVisible();
+    expect(screen.getByText('Part 1')).toBeVisible();
   });
 
   it('goes through the layers with the arrows, and stops at both ends', async () => {

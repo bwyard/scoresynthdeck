@@ -1,5 +1,6 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
+import type { Loop } from './length';
 import { inRange } from './notes';
 import { barsText, roundOf } from './song';
 import { TURN } from './parts';
@@ -130,6 +131,18 @@ export const createLayering = ({ tape, say }: Around) => {
     if (isIt) say('Finish the recording first');
     return isIt;
   };
+  const loop = $derived.by((): Loop | undefined => {
+    const layer = row?.layer ?? null;
+    const own = layer === null ? undefined : tape.song.layers[layer];
+    if (!canBeShorter || !row || layer === null || !own) return undefined;
+    return {
+      bars: row.bars,
+      most,
+      layers: [{ ...own, bars: null }],
+      change: (bars) => ({ kind: 'round', layer, bars: bars === most ? null : bars }),
+      isBusy,
+    };
+  });
   const longer = (next: (bars: number) => number) => {
     if (canBeShorter && !isBusy()) void setBars(next);
   };
@@ -183,11 +196,9 @@ export const createLayering = ({ tape, say }: Around) => {
       choose(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
     },
-    get canBeShorter() {
-      return canBeShorter;
-    },
-    longerBy: (by: number) => {
-      longer((bars) => bars + by);
+    /** The chosen layer as something with a length of its own, if it can have one. */
+    get loop() {
+      return loop;
     },
     louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
     /** Does the same with this layer in all other parts. */

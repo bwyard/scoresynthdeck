@@ -4,7 +4,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
-  import { barsText } from '../../song';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
@@ -62,15 +62,7 @@
         {#if isArranged}
           <Button onclick={layering.everywhere}>As loud in all parts</Button>
         {/if}
-        {#if layering.canBeShorter}
-          <Turner
-            name="Length"
-            text={barsText(row.bars)}
-            less="Shorter"
-            more="Longer"
-            onturn={layering.longerBy}
-          />
-        {/if}
+        {#if layering.loop}<LoopButton looping={session.looping} of="layer" />{/if}
         <Button onclick={() => session.show('pull')}>Pull into time</Button>
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>

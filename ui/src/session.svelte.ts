@@ -190,7 +190,12 @@ export const createSession = (deck: Deck, store: Store) => {
     tape.show(dressed.song);
   };
   const stage = createStage({ deck, say, wear });
-  const looping = createLooping({ tape, isLocked: () => stage.isLocked, say });
+  const looping = createLooping({
+    tape,
+    layer: () => layering.loop,
+    isLocked: () => stage.isLocked,
+    say,
+  });
   const concert = createShow({
     deck,
     tape,

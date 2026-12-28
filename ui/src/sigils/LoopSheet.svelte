@@ -9,12 +9,13 @@
   /** Eight large boxes to choose how long the loop is. It is heard at once, so it stays open. */
   const { session }: Props = $props();
   const { looping, tape } = $derived(session);
-  const { bars, tempo } = $derived(tape.song);
+  const { tempo } = $derived(tape.song);
+  const { bars, most, boxes } = $derived(looping.chosen);
 </script>
 
 <section aria-label="Loop" {@attach goInto('[aria-pressed=true]')}>
   <header>
-    <h2>Loop {looping.boxes.seconds} seconds</h2>
+    <h2>Loop {boxes.seconds} seconds</h2>
     <Button onclick={looping.close}>Close</Button>
   </header>
   <div>
@@ -22,6 +23,7 @@
       <button
         type="button"
         class={{ inside: length <= bars }}
+        disabled={length > most}
         aria-pressed={length === bars}
         aria-label="{length}, {secondsOf(length, tempo)} seconds"
         onclick={() => looping.choose(length)}

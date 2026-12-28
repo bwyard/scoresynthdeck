@@ -1,10 +1,12 @@
-import { boxesOf, outsideText } from './length';
+import { boxesOf, type Loop, outsideText } from './length';
 import { inRange } from './notes';
-import { LOOPS } from './song';
+import { LOOPS, stepInRound } from './song';
 import type { Tape } from './tape.svelte';
 
 type Around = {
   readonly tape: Pick<Tape, 'song' | 'step' | 'recording' | 'listening' | 'tryEdit'>;
+  /** A layer with a length of its own, when one is chosen. */
+  readonly layer: () => Loop | undefined;
   readonly isLocked: () => boolean;
   readonly say: (message: string) => void;
 };
@@ -14,8 +16,24 @@ const LONGEST = LOOPS.length;
 const ROUNDS = 2;
 
 /** How long the loop is: the box that opens for it, and the row right after the first recording. */
-export const createLooping = ({ tape, isLocked, say }: Around) => {
+export const createLooping = ({ tape, layer, isLocked, say }: Around) => {
   let isOpen = $state(false);
+  let isLayer = $state(false);
+  const part: Loop = $derived({
+    bars: tape.song.bars,
+    most: LONGEST,
+    layers: tape.song.layers,
+    change: (bars: number) => ({ kind: 'bars', bars }),
+    isBusy: () => false,
+  });
+  const chosen = $derived.by((): Loop => (isLayer ? layer() : undefined) ?? part);
+  const boxesFor = (loop: Loop) =>
+    loop === part
+      ? boxesOf(tape.song, tape.step)
+      : boxesOf(
+          { bars: loop.bars, tempo: tape.song.tempo, grows: false },
+          stepInRound(tape.step, loop.bars),
+        );
   /** Whether the last choice was a shorter loop, or one that the lock refused. */
   let last = $state<'shorter' | 'refused' | undefined>();
   let isNew = $state(false);
@@ -25,21 +43,29 @@ export const createLooping = ({ tape, isLocked, say }: Around) => {
 
   const text = $derived.by(() => {
     if (last === 'refused') return 'Locked. Only longer works.';
-    return last === 'shorter' ? outsideText(tape.song) : undefined;
+    return last === 'shorter' ? outsideText(chosen) : undefined;
   });
   const choose = async (bars: number) => {
-    const before = tape.song.bars;
-    if (bars === before) return;
-    const problem = await tape.tryEdit({ kind: 'bars', bars });
+    const before = chosen.bars;
+    if (bars === before || bars > chosen.most || chosen.isBusy()) return;
+    const problem = await tape.tryEdit(chosen.change(bars));
     if (problem !== undefined && !isLocked()) say(`Not done: ${problem}`);
     if (problem !== undefined) last = isLocked() ? 'refused' : undefined;
     else last = bars < before ? 'shorter' : undefined;
   };
 
   return {
-    /** The loop as boxes, and how far it is. */
+    /** The open part as boxes, and how far it is. */
     get boxes() {
-      return boxesOf(tape.song, tape.step);
+      return boxesFor(part);
+    },
+    get layerBoxes() {
+      const loop = layer();
+      return loop && boxesFor(loop);
+    },
+    /** What the open box is for. */
+    get chosen() {
+      return { ...chosen, boxes: boxesFor(chosen) };
     },
     get isOpen() {
       return isOpen;
@@ -48,7 +74,8 @@ export const createLooping = ({ tape, isLocked, say }: Around) => {
     get text() {
       return text;
     },
-    open: () => {
+    open: (what: 'part' | 'layer' = 'part') => {
+      isLayer = what === 'layer';
       last = undefined;
       isOpen = true;
     },
@@ -61,12 +88,14 @@ export const createLooping = ({ tape, isLocked, say }: Around) => {
       return isNew && !tape.recording && !tape.listening && tape.song.layers.length > 0;
     },
     begin: () => {
+      isLayer = false;
       isNew = true;
       rounds = 0;
       last = undefined;
     },
     by: async (by: number) => {
-      await choose(inRange(tape.song.bars + by, 1, LONGEST));
+      isLayer = false;
+      await choose(inRange(part.bars + by, 1, LONGEST));
       if (text !== undefined) say(text);
     },
     /** It stays while a finger or an arrow is on it, and is not in a hurry after that. */

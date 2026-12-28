@@ -2,17 +2,19 @@
   import Boxes from '../glyphs/Boxes.svelte';
   import type { Looping } from '../looping.svelte';
 
-  type Props = { looping: Looping };
+  type Props = { looping: Looping; of?: 'part' | 'layer' };
   /** The same on every page that has it. It opens the box where the length is chosen. */
-  const { looping }: Props = $props();
-  const { boxes } = $derived(looping);
+  const { looping, of = 'part' }: Props = $props();
+  const boxes = $derived((of === 'layer' ? looping.layerBoxes : undefined) ?? looping.boxes);
 </script>
 
 <button
   type="button"
   aria-label="Loop {boxes.seconds} s"
   aria-expanded={looping.isOpen}
-  onclick={looping.open}
+  onclick={() => {
+    looping.open(of);
+  }}
 >
   <Boxes {boxes} />
   <span><small>Loop</small><b>{boxes.seconds} s</b></span>
