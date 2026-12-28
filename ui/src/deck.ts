@@ -3,12 +3,15 @@ import { listen } from '@tauri-apps/api/event';
 import type { BeatWay } from './types/BeatWay';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
+import type { ClickFile } from './types/ClickFile';
+import type { ClickNote } from './types/ClickNote';
 import type { Control } from './types/Control';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Folder } from './types/Folder';
 import type { Gear } from './types/Gear';
+import type { Grid } from './types/Grid';
 import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { KeptSound } from './types/KeptSound';
@@ -19,11 +22,13 @@ import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
 import type { Part } from './types/Part';
 import type { Point } from './types/Point';
+import type { Pull } from './types/Pull';
 import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
 import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
 import type { Show } from './types/Show';
+import type { Solo } from './types/Solo';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
@@ -133,6 +138,22 @@ export const deck = {
   play: (event: DeckEvent) => {
     send('play', { event });
   },
+  /** The same for a note that never repeats, however long it is held. */
+  playOnce: (event: DeckEvent) => {
+    send('play_once', { event });
+  },
+  /** How often a key or pad that is held plays again by itself. With nothing it does not. */
+  repeat: (grid: Grid | null) => {
+    send('repeat', { grid });
+  },
+  /** Whether a robot voice says the next word of its list with every key. */
+  nextWords: (on: boolean) => {
+    send('next_words', { on });
+  },
+  /** Pulls every note that is recorded from now on into time, or none. */
+  pullRecorded: (pull: Pull | null) => {
+    send('pull_recorded', { pull });
+  },
   /** Which part the piano keys play from now on, also those of a MIDI keyboard. */
   keysPlay: (part: number) => {
     send('keys_play', { part });
@@ -152,6 +173,10 @@ export const deck = {
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
   },
+  /** How many half steps a keyboard bends the pitch. The deck keeps it, and it is not in the song. */
+  bend: (notes: number) => {
+    send('bend', { notes });
+  },
   sharedBeat: () => invoke<SharedBeat>('shared_beat'),
   /** Leads other MIDI devices from now on, follows one, or does neither. */
   shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),
@@ -169,6 +194,10 @@ export const deck = {
     send('volume', { value });
   },
   edit: (change: Change) => invoke<Song>('edit', { change }),
+  /** Lets only this be heard of the song, or everything again. It is never saved. */
+  solo: (solo: Solo | null) => {
+    send('solo', { solo });
+  },
   /** Lets the note that this change is about be heard once. It changes nothing. */
   hear: (how: NoteChange) => {
     send('hear', { how });
@@ -305,11 +334,17 @@ export const deck = {
   hideKit: (name: string) => invoke<null>('hide_kit', { name }),
   /** Keeps what a part plays now, for every song. A name that another one has gets a number. */
   keepSound: (part: number, name: string) => invoke<KeptSound>('keep_sound', { part, name }),
+  /** The numbers of the synths in everything that is kept, or a reason why nobody knows. */
+  synthsUsed: () => invoke<readonly number[]>('synths_used'),
   keptSounds: () => invoke<readonly KeptSound[]>('kept_sounds'),
   useSound: (id: number, part: number) => invoke<Dressed>('use_sound', { id, part }),
   nameSound: (id: number, name: string) => invoke<KeptSound>('name_sound', { id, name }),
   /** Throws one of them away. Songs that have it keep it. */
   throwSound: (id: number) => invoke<null>('throw_sound', { id }),
+  /** Writes down what somebody used. Says whether there was room for it. */
+  noteClicks: (notes: readonly ClickNote[]) => invoke<boolean>('note_clicks', { notes }),
+  clickNotes: () => invoke<ClickFile>('click_notes'),
+  throwClickNotes: () => invoke<null>('throw_click_notes'),
   /** Listens until the function it gives back is called. */
   follow: (listeners: Listeners) => {
     const following = NAMES.map((name) => listenTo(name, listeners));

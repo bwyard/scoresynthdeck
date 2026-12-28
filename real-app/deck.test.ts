@@ -5,11 +5,15 @@ import {
   hearNothing,
   SAVED,
   showsEmptyBeat,
-  SOUNDS,
+  NAMES,
   STATUS,
+  STEPS,
   STEPS_ON,
-  textThatDoesNotFit,
+  TEXTS,
 } from './checks';
+
+/** What the real panel sends for its button Play. */
+const PLAY = [0xb0, 30, 127] as const;
 
 /** The size of the screen in the handheld. */
 const SCREEN = { width: 1280, height: 800 };
@@ -30,15 +34,15 @@ describe('the deck itself', () => {
     expect(await app.texts('button:not(.device *)')).toEqual([]);
   });
 
-  it('has room for all text on every page', async () => {
-    expect(await textThatDoesNotFit(app)).toEqual([]);
+  it.each(TEXTS)('has room for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 
   it('plays a sound that is picked', async () => {
     await hearNothing(app);
     await app.pressOnScreen('Sounds');
     await app.pressOnScreen('Bass');
-    const sound = (await app.texts(SOUNDS))[0] ?? '';
+    const sound = (await app.texts(NAMES))[0] ?? '';
     await hear(app, () => app.pressOnScreen(sound));
     await app.pressOnScreen('Main');
     await expect.poll(() => app.text('.screen strong')).toBe(sound);
@@ -60,5 +64,43 @@ describe('the deck itself', () => {
     await app.pressOnScreen(await app.text(SAVED));
     await app.pressOnScreen('Beat');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+  });
+
+  it('puts a triplet in the beat, says so on the other steps, and still has it when opened', async () => {
+    const isSaid = async () => {
+      await expect
+        .poll(() => app.text('.device'))
+        .toContain('1 note between the steps. See Eighth Triplet');
+    };
+    await app.pressOnScreen('Songs');
+    await app.pressOnScreen('New song');
+    await showsEmptyBeat(app);
+    expect(await app.layoutOf(STEPS)).toEqual({ rows: 2, columns: 8 });
+    await app.pressOnScreen('Longer steps');
+    await expect.poll(() => app.layoutOf(STEPS)).toEqual({ rows: 2, columns: 6 });
+    await app.pressOnScreen('Step 2');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+    expect(await app.buttonsOnOthers()).toEqual([]);
+    expect(await app.textThatDoesNotFit()).toEqual([]);
+    await app.pressOnScreen('Shorter steps');
+    await isSaid();
+    expect(await app.texts(STEPS_ON)).toEqual([]);
+    expect(await app.buttonsOnOthers()).toEqual([]);
+    expect(await app.textThatDoesNotFit()).toEqual([]);
+    await hearNothing(app);
+    await hear(app, () => app.touch(...PLAY));
+    app.touch(...PLAY);
+    await app.pressOnScreen('Songs');
+    await app.pressOnScreen('Save this song');
+    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await app.pressOnScreen('New song');
+    await showsEmptyBeat(app);
+    await app.pressOnScreen('Songs');
+    await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
+    await app.pressOnScreen('Beat');
+    await isSaid();
+    await app.pressOnScreen('Longer steps');
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+    await app.pressOnScreen('Shorter steps');
   });
 });

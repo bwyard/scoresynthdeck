@@ -6,14 +6,16 @@
 use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
 use crate::beat::{BeatWay, SharedBeat};
+use crate::clicks::{self, ClickFile, ClickNote};
 use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
-use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds};
+use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds, switches};
 use crate::shows::List;
-use deck_core::{Change, Event, NoteChange, Order, Point, Span, Track};
+use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Solo, Span, Track};
+use std::collections::BTreeSet;
 use tauri::{AppHandle, Builder, Runtime, State};
 
 type Answer<T> = Result<T, String>;
@@ -22,6 +24,7 @@ type Answer<T> = Result<T, String>;
 pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
     builder.manage(app).invoke_handler(tauri::generate_handler![
         everything,
+        synths_used,
         keyboards,
         midi,
         learn,
@@ -39,6 +42,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         keys_play,
         knobs_turn,
         edit,
+        solo,
         hear,
         copy,
         paste,
@@ -50,6 +54,10 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         play_only,
         stop,
         click,
+        repeat,
+        next_words,
+        pull_recorded,
+        play_once,
         volume,
         record,
         pause,
@@ -82,6 +90,10 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         push,
         panic,
         buttons_do,
+        bend,
+        note_clicks,
+        click_notes,
+        throw_click_notes,
         sampler_commands::begins,
         sampler_commands::folder,
         sampler_commands::try_file,
@@ -113,6 +125,13 @@ fn in_words(problem: impl ToString) -> String {
     problem.to_string()
 }
 
+/// The numbers of the synths that somebody already uses. A new version may hide only the others.
+#[tauri::command]
+pub async fn synths_used(app: State<'_, App>) -> Answer<BTreeSet<u8>> {
+    let folder = app.folder()?;
+    app.synths_used_in(folder.into()).map_err(in_words)
+}
+
 #[tauri::command]
 pub fn everything(app: State<App>) -> Everything {
     let stage = app.stage();
@@ -120,6 +139,7 @@ pub fn everything(app: State<App>) -> Everything {
         sounds: sounds(),
         sampler: sampler(),
         groups: groups(),
+        switches: switches(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
@@ -159,6 +179,12 @@ pub fn forget(app: State<App>, handle: Option<Handle>) -> Answer<()> {
 #[tauri::command]
 pub fn reverse(app: State<App>, handle: Handle) {
     app.reverse(&handle);
+}
+
+/// How many half steps a keyboard bends the pitch.
+#[tauri::command]
+pub fn bend(app: State<App>, notes: u8) {
+    app.bend(notes);
 }
 
 /// How the deck shares its beat with other MIDI devices, and the ones that it can lead.
@@ -215,6 +241,30 @@ pub fn play(app: State<App>, event: Event) {
     app.wires.order(Order::Play(event));
 }
 
+/// The same, but it never repeats, however long it is held.
+#[tauri::command]
+pub fn play_once(app: State<App>, event: Event) {
+    app.wires.order(Order::PlayOnce(event));
+}
+
+/// Lets every key and pad that is held play again by itself, this often, or not any more.
+#[tauri::command]
+pub fn repeat(app: State<App>, grid: Option<Grid>) {
+    app.wires.order(Order::Repeat(grid));
+}
+
+/// Lets a robot voice say the next word of its list with every key, or the same one.
+#[tauri::command]
+pub fn next_words(app: State<App>, on: bool) {
+    app.wires.order(Order::NextWords(on));
+}
+
+/// Pulls every note that is recorded from now on into time, or none.
+#[tauri::command]
+pub fn pull_recorded(app: State<App>, pull: Option<Pull>) {
+    app.step(Order::Song, |recorder| recorder.pulling(pull));
+}
+
 /// Says which part the piano keys play from now on.
 #[tauri::command]
 pub fn keys_play(app: State<App>, part: u8) {
@@ -230,6 +280,12 @@ pub fn knobs_turn(app: State<App>, part: u8) {
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> Answer<ShownSong> {
     app.edit(change)
+}
+
+/// Lets only this be heard of the song, or everything again.
+#[tauri::command]
+pub fn solo(app: State<App>, solo: Option<Solo>) {
+    app.solo(solo);
 }
 
 /// Lets a note of the song be heard once. It is the one that this change is about.
@@ -264,19 +320,13 @@ pub fn undo<R: Runtime>(app: State<App>, window: AppHandle<R>) -> Dressed {
 
 #[tauri::command]
 pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
-    if on {
-        app.check_lock()?;
-        // A part or a song that waits would take the recording into another one.
-        app.stay_here()?;
+    if !on {
+        return Ok(app.finish());
     }
-    let now = app.wires.position();
-    Ok(app.step(Order::Song, |recorder| {
-        if on {
-            recorder.started()
-        } else {
-            recorder.finished(now)
-        }
-    }))
+    app.check_lock()?;
+    // A part or a song that waits would take the recording into another one.
+    app.stay_here()?;
+    Ok(app.begin_recording())
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.
@@ -285,7 +335,7 @@ pub fn pause(app: State<App>, on: bool) -> ShownSong {
     let now = app.wires.position();
     app.step(Order::Song, |recorder| {
         if on {
-            recorder.let_go(now).paused()
+            app.with_ahead(recorder.let_go(now)).paused()
         } else {
             recorder.resumed()
         }
@@ -531,4 +581,21 @@ pub fn panic(app: State<App>) {
 #[tauri::command]
 pub fn buttons_do(app: State<App>, jobs: Vec<(String, String)>) {
     app.buttons_do(jobs);
+}
+
+/// Writes down which controls somebody used, in a test session. Says whether there was room for it.
+#[tauri::command]
+pub async fn note_clicks(app: State<'_, App>, notes: Vec<ClickNote>) -> Answer<bool> {
+    clicks::note(app.folder()?, &notes).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn click_notes(app: State<'_, App>) -> Answer<ClickFile> {
+    clicks::look(app.folder()?).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn throw_click_notes(app: State<'_, App>) -> Answer<()> {
+    app.check_lock()?;
+    clicks::throw_away(app.folder()?).map_err(in_words)
 }

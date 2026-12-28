@@ -5,7 +5,7 @@
 mod ear;
 
 use deck_core::{
-    BEAT, BLOCK, Event, GROUPS, KEYS, KNOBS, Layer, Note, Part, Preset, SOUNDS, Song, Synth,
+    BEAT, BLOCK, Event, Extra, GROUPS, KEYS, KNOBS, Layer, Note, Part, Preset, SOUNDS, Song, Synth,
     first_parts, render,
 };
 use ear::{heard_level, hz_of, loudest, pitch, sharpest};
@@ -17,7 +17,7 @@ const OURS: u8 = 49;
 const SECOND: usize = RATE as usize;
 
 fn presets() -> impl Iterator<Item = (&'static str, &'static Preset)> {
-    let of = |group: &'static deck_core::Group| group.presets.iter().map(|one| (group.name, one));
+    let of = |group: &'static deck_core::Group| group.presets().map(|one| (group.name, one));
     GROUPS.iter().flat_map(of)
 }
 
@@ -174,6 +174,7 @@ fn layer(note: impl Fn(Note) -> Vec<Note>) -> Layer {
         note: 48,
         velocity: 0.8,
         voice,
+        extra: Extra::default(),
     };
     Layer {
         notes: note(first),

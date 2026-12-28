@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BAR, BLOCK, Change, Deck, Event, KEYS, Layer, MixDial, Note, NoteChange, Order, Output,
-    Point, STEP, Song, SoundGroup, Source, Speakers, Synth, Take, first_parts, render,
+    Alone, BAR, BLOCK, Change, Deck, Event, Extra, KEYS, Layer, MixDial, Note, NoteChange, Order,
+    Output, Point, STEP, Song, SoundGroup, Source, Speakers, Synth, Take, first_parts, render,
     render_sides,
 };
 use std::collections::VecDeque;
@@ -113,6 +113,7 @@ fn long_note() -> Layer {
             note: 48,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         }],
         ..Layer::default()
     }

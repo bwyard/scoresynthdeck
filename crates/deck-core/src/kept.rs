@@ -1,7 +1,8 @@
 //! A loop that is kept apart from its song, to go on with it in another one.
 
-use crate::sections::{STEP_LENGTH, STEP_VELOCITY};
-use crate::song::{BAR, Layer, Note, STEP, Song};
+use crate::mixer::has;
+use crate::song::{BAR, Layer, Song};
+use crate::synth::PARTS;
 use crate::when::When;
 use std::mem::take;
 
@@ -29,6 +30,7 @@ impl Song {
                 when: When::Always,
                 bars: None,
                 output: Self::default().mix.keys,
+                together: None,
                 ..layer
             }],
             samples: self.samples.clone(),
@@ -40,21 +42,11 @@ impl Song {
 
     /// The beat as notes that have their sounds with them, because another song has other pads.
     fn beat_as_layer(&self) -> Layer {
-        let rows = (0_u8..).zip(self.parts.iter().zip(&self.steps));
-        let notes = rows.flat_map(|(part, (voice, steps))| {
-            (0..).zip(steps).filter_map(move |(step, note)| {
-                Some(Note {
-                    at: step * STEP,
-                    length: STEP_LENGTH,
-                    part,
-                    note: (*note)?,
-                    velocity: STEP_VELOCITY,
-                    voice: *voice,
-                })
-            })
-        });
         Layer {
-            notes: notes.collect(),
+            notes: (0..PARTS as u8)
+                .filter(|part| !has(self.mixer.off, *part))
+                .flat_map(|part| self.beat_of(part))
+                .collect(),
             volume: self.beat.volume,
             ..Layer::default()
         }
@@ -83,6 +75,7 @@ impl Song {
             effects: self.effects,
             easy: self.easy,
             mix: self.mix,
+            mixer: self.mixer,
             ..Self::default()
         };
         empty.with_kept(kept)

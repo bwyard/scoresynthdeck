@@ -8,6 +8,7 @@ import {
   PLACES,
   SAVED,
   saveSong,
+  showSound,
   STATUS,
   STEPS_ON,
   waitForRecording,
@@ -245,9 +246,10 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen(await app.text(PUT));
     await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
     const { file } = await saveSong(app);
-    // Four times four bars of two seconds, and the loop has one bar.
-    expect(file.seconds).toBeGreaterThanOrEqual(32);
-    const strengths = Array.from({ length: 16 }, (_, bar) =>
+    // A new song after an opened one has two bars again, whatever that one had. That is four times two bars of two
+    // seconds, and the loop has one bar.
+    expect(file.seconds).toBeGreaterThanOrEqual(16);
+    const strengths = Array.from({ length: 8 }, (_, bar) =>
       Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
     );
     expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);
@@ -260,6 +262,8 @@ describe('a whole song with only Build and what it opens', () => {
     await openBuild();
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Kept loops');
+    // The list from before is shown until the files are read.
+    await expect.poll(() => app.text('.device')).toContain('Loop without a name');
     await app.pressOnScreen('Loop without a name');
     await expect.poll(() => app.text('.device')).toContain('the file is damaged');
     await app.pressOnScreen('Throw away');
@@ -311,6 +315,7 @@ describe('a whole song with only Build and what it opens', () => {
     const pick = async (group: string, sound: string) => {
       await app.press('Sounds');
       await app.pressOnScreen(group);
+      await showSound(app, sound);
       await app.pressOnScreen(sound);
       await app.press('Sounds');
       await expect.poll(() => app.text('.screen strong')).toBe(sound);
@@ -346,5 +351,35 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('Stop');
     const again = await saveSong(app);
     expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
+  });
+
+  it('gives every sound of a layer one of its own, and the sound file stays the same to the last bit', async () => {
+    const soundOf = async () => {
+      const { name } = await saveSong(app);
+      return readFileSync(join(app.songs, `${name}.wav`));
+    };
+    // The first row is the beat.
+    const layers = async () => (await app.texts('.device [data-scrolls] [role=group]')).length - 1;
+    await app.press('New');
+    await app.pressOnScreen('Main');
+    await app.press('Record');
+    await waitForRecording(app, 'Bar 1 of');
+    await app.press('Note 60', 'window', 200);
+    await app.press('Pad 1');
+    await app.press('Pad 2');
+    await app.press('Note 64', 'window', 200);
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    await app.press('Stop');
+    await openBuild();
+    await app.pressOnScreen('Layers');
+    await pickLayer('1 ');
+    const one = await soundOf();
+    await app.pressOnScreen('Split by sound');
+    await expect.poll(() => app.text(STATUS)).toContain('It is 3 layers now');
+    expect(await layers()).toBe(3);
+    expect((await soundOf()).equals(one)).toBe(true);
+    await app.press('Undo');
+    await expect.poll(layers).toBe(1);
   });
 });

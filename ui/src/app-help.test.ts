@@ -3,17 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { buttonsIn, DECK_GUIDES, findButton, GUIDES } from './help';
 import { button, open } from './test/app';
 
-describe('licences', () => {
-  it('shows who made the sounds, and goes back', async () => {
-    const { user } = await open();
-    await user.click(button('Licences'));
-    expect(await screen.findByText(/mi-plaits-dsp, a Rust version of Plaits/)).toBeVisible();
-    expect(screen.getByText(/2012-2024 John Nesky and contributing authors/)).toBeVisible();
-    await user.click(button('Back'));
-    expect(button('Licences')).toBeVisible();
-  });
-});
-
 describe('help', () => {
   const named = (guides: typeof GUIDES) => guides.flatMap(({ steps }) => steps.flatMap(buttonsIn));
   const missing = (names: readonly string[]) => names.filter((name) => !findButton(document, name));

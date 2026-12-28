@@ -38,8 +38,11 @@ it.each([
   'Buttons',
   'MIDI knobs and pedals',
   'This deck leads',
+  'Which sounds show',
   'Help',
   'Groups',
+  'Mixer',
+  'Whole song',
   'Theremin',
   'Draw',
   'Open a sample',
@@ -51,6 +54,7 @@ it.each([
   'Give it a name',
   'Cut it up',
   'Pads it stops',
+  'Pull into time',
 ])('can be read and touched on the real screen: %s', async (page) => {
   const session = createSession(createFakeDeck({ device: true }), {
     getItem: () => null,
@@ -65,6 +69,8 @@ it.each([
   const change = ['Sounds', 'My samples', 'Door', 'Change this sample'];
   const ways: Readonly<Record<string, readonly string[]>> = {
     'Find a sound': ['Sounds', page],
+    Mixer: ['Effects', page],
+    'Whole song': ['Effects', 'Mixer', page],
     Draw: ['Theremin', page],
     'Open a sample': ['Sounds', 'My samples', page],
     'Record a sample': ['Sounds', 'My samples', page],
@@ -75,6 +81,7 @@ it.each([
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
     'Pads it stops': ['Settings', 'Pads', page],
+    'Pull into time': ['Build', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],
@@ -82,6 +89,7 @@ it.each([
     Buttons: ['Settings', 'Buttons'],
     'MIDI knobs and pedals': ['Settings', 'MIDI knobs and pedals'],
     'This deck leads': ['Settings', 'MIDI knobs and pedals', page],
+    'Which sounds show': ['Settings', 'Which sounds show'],
   };
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {
@@ -104,8 +112,10 @@ it.each([
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(narrow.map(({ element, size }) => describeIt(element, size))).toEqual([]);
 
+  // The names of other sounds on Main have more room around them. The test of the real app measures it.
   const low = all
     .filter((element) => element.matches('button, input, select'))
+    .filter((element) => !/^Sound (before|after), /.test(element.getAttribute('aria-label') ?? ''))
     .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);

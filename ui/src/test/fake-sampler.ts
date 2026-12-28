@@ -75,6 +75,11 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
     setSong({ ...song(), samples, canUndo: true });
     return dressed();
   };
+  /** Dressing a pad does not look for a sample in the folder. */
+  const isInSong = (part: Part) => {
+    const id = cutOf(part)?.id;
+    return id === undefined || song().samples.some((sample) => sample.id === id);
+  };
   const use = (id: number, at: number, [from, to] = ALL) => {
     const before = parts[at];
     if (!before) throw new Error('no such part');
@@ -159,7 +164,11 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
       ]),
     ),
     hits: vi.fn<Deck['hits']>(() => Promise.resolve([0, 0.25, 0.5])),
-    dress: vi.fn<Deck['dress']>((changes) => wear(changes)),
+    dress: vi.fn<Deck['dress']>((changes) =>
+      changes.every(([, part]) => isInSong(part))
+        ? wear(changes)
+        : Promise.reject(new Error('the song does not have this sample')),
+    ),
     hearAs: vi.fn<Deck['hearAs']>(),
     kits: vi.fn<Deck['kits']>(() => Promise.resolve(Object.keys(kits))),
     keepKit: vi.fn<Deck['keepKit']>((name) => {
@@ -200,6 +209,9 @@ export const createFakeSampler = ({ parts: first, song, setSong }: Around) => {
   return {
     calls,
     parts: () => parts,
+    setPart: (at: number, change: (part: Part) => Part) => {
+      parts = parts.map((part, n) => (n === at ? change(part) : part));
+    },
     setKept: (next: readonly KeptSound[]) => {
       mine = next;
     },

@@ -11,6 +11,7 @@ mod app;
 mod audio;
 mod beat;
 mod browse;
+mod clicks;
 mod commands;
 #[cfg(test)]
 mod contract;
@@ -42,6 +43,7 @@ mod sound_file;
 mod sound_thread;
 mod sounds;
 mod trim;
+mod used;
 mod wav;
 
 use app::{App, is_device};

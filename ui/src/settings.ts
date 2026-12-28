@@ -6,10 +6,13 @@ export const PAGES = [
   { side: 'buttons', name: 'Buttons' },
   { side: 'easy', name: 'Easier playing' },
   { side: 'news', name: "What's new" },
+  { side: 'licences', name: 'Licences' },
   { side: 'midi', name: 'MIDI knobs and pedals' },
   { side: 'live', name: 'Playing live' },
   { side: 'show', name: 'Songs for a show' },
   { side: 'tapping', name: 'Speed by hand' },
+  { side: 'shows', name: 'Which sounds show' },
+  { side: 'clicks', name: 'Click notes' },
 ] as const;
 
 export type SettingsPage = (typeof PAGES)[number]['side'];

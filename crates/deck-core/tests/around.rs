@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Heard, Layer, Note, Order, STEP,
-    Song, first_parts,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
+    STEP, Song, first_parts,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -25,6 +25,7 @@ fn part(bars: u8, first: u8) -> Vec<Layer> {
         note: first + bar,
         velocity: 0.8,
         voice: first_parts()[0],
+        extra: Extra::default(),
     };
     vec![Layer {
         notes: (0..bars).map(note).collect(),

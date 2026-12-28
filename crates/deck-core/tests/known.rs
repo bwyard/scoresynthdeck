@@ -19,8 +19,8 @@
 )]
 
 use deck_core::{
-    Alone, Arrange, BEAT, Change, Deck, EffectDial, Layer, Movement, Note, Order, Output, Point,
-    STEP, Shape, Song, SoundGroup, Source, Speakers, Take, render_sides,
+    Alone, Arrange, BEAT, Change, Deck, EffectDial, Extra, Layer, Movement, Note, Order, Output,
+    Point, STEP, Shape, Song, SoundGroup, Source, Speakers, Take, render_sides,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -78,6 +78,7 @@ fn layer(song: &Song, part: u8, notes: &[(i64, i64, u8)]) -> Layer {
         note,
         velocity: 0.7,
         voice: song.parts[usize::from(part)],
+        extra: Extra::default(),
     };
     Layer {
         notes: notes.iter().map(note).collect(),
@@ -242,6 +243,9 @@ fn known_songs_sound_as_they_did() {
         assert_eq!(now.len(), before.len(), "{name} is longer or shorter");
         let (first, most) = difference(&now, &before);
         let second = first.map(|at| (at * EVERY) as f32 / RATE as f32);
+        if second.is_some() {
+            println!("What {name} is now:\n{}", written(&now));
+        }
         assert!(
             second.is_none(),
             "{name} differs from {second:?} s on, by {most}"

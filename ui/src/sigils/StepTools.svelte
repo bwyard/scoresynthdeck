@@ -15,6 +15,9 @@
 <ButtonRow>
   <Button onclick={picking.open}>Pick lines</Button>
   <Button onclick={picking.paste}>Paste</Button>
+  {#if listing.row.played}
+    <Button onclick={listing.showExtras}>Extras</Button>
+  {/if}
 </ButtonRow>
 <ButtonRow>
   <Button onclick={listing.playFrom}>Play from here</Button>
@@ -41,9 +44,9 @@
 />
 <Turner
   name=""
-  label="Steps in a beat"
+  label="How long a step is"
   text={listing.gridText}
-  less="Fewer steps"
-  more="More steps"
+  less="Longer steps"
+  more="Shorter steps"
   onturn={listing.gridBy}
 />

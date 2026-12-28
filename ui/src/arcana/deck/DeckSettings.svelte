@@ -1,6 +1,7 @@
 <script lang="ts">
   import Where from '../../glyphs/Where.svelte';
   import { RELEASES } from '../../releases';
+  import { playingNote } from '../../repeating.svelte';
   import type { Session } from '../../session.svelte';
   import { PAGES } from '../../settings';
   import Button from '../../sparks/Button.svelte';
@@ -8,7 +9,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, concert, sharing, stage, tape } = $derived(session);
+  const { gear, looks, midi, clicks, concert, sharing, showing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
 
@@ -22,12 +23,15 @@
     looks: `${looks.colour} on ${looks.ground}`,
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',
-    easy: session.easy.text || 'Off',
+    easy: playingNote(session.easy.text, session.repeating.text, session.talking.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    licences: 'Whose work is in here',
     midi: sharing.way === 'off' ? jobs : sharing.text,
     live: stage.text || 'Save nothing, lock, and Panic',
     show: concert.text,
+    shows: showing.text,
     tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
+    clicks: clicks.isOn ? 'On' : 'Off',
   });
 </script>
 

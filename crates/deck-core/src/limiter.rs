@@ -48,6 +48,13 @@ impl Limiter {
         self.peaks = [0.0; 2];
     }
 
+    /// Makes it as good as new.
+    pub fn clear(&mut self) {
+        self.silence();
+        self.gains = [1.0; 2];
+        self.at = 0;
+    }
+
     pub fn next(&mut self, x: f32) -> f32 {
         let late = self.past.ago(AHEAD);
         self.past.append(x);

@@ -9,15 +9,23 @@ use crate::fm::STRETCH;
 use crate::shape::{glide, left};
 use crate::sounds::SOUNDS;
 use crate::synth::{BLOCK, KNOBS};
+use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
+use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
-/// How many places a knob has whose setting can't change during a note. A step is too small to notice.
-const PLACES: usize = 24;
+/// How many places a knob has whose setting can't change during a note. Every place of one is set up with every place
+/// of the others, so three such knobs in a sound need fewer. A pitch gets the most, because a step in it is heard first.
+/// The number never changes later: a saved song has where the knob is, and would sound different.
+pub(crate) const PLACES: usize = 24;
 /// Seconds that a held sound takes to fade after its key, from Quickly to Slowly.
 const FADES: (f32, f32) = (0.05, 4.0);
 /// What is left of a sound that counts as gone.
 const GONE: f32 = 1e-4;
+/// How often a vibrato goes up and down in a second, and the seconds until it is all there. A hand does about that.
+const VIBRATO: (f32, f32) = (5.5, 0.3);
+/// How far a wobble closes the filter, in octaves.
+const WOBBLE: f32 = 3.0;
 
 /// What a knob moves in a note, also while it sounds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,12 +52,24 @@ pub(crate) enum Turns {
     Pick(&'static str, &'static [&'static str]),
     /// How hard the key seems to be hit. It is as loud as before.
     Hardness(f32, f32),
+    /// The rest is made here, for what an instrument of Score does not have.
+    ///
+    /// A gentle filter behind it, in octaves above the key.
+    Tone(f32, f32),
+    /// How far the pitch goes up and down, in notes. It begins at nothing.
+    Vibrato(f32),
+    /// How often the filter closes in a second.
+    Wobble(f32, f32),
+    /// Seconds until it is as loud as it gets.
+    Swell(f32, f32),
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Knob {
     pub dial: Dial,
     pub turns: Turns,
+    /// Only for a setting.
+    pub places: usize,
 }
 
 /// How a sound is made from one of the instruments of Score.
@@ -57,7 +77,7 @@ pub(crate) struct Knob {
 pub(crate) struct Recipe {
     pub instrument: &'static str,
     /// What differs from the instrument as it comes.
-    pub settings: &'static [(&'static str, f32)],
+    pub settings: &'static [(&'static str, Setting<'static>)],
     /// Three of them for a held sound, so that the fourth is how it fades.
     pub knobs: &'static [Knob],
     /// Makes it about as loud as the other sounds.
@@ -87,66 +107,66 @@ fn moved(what: Live, value: f32, mut knobs: Knobs) -> Knobs {
     knobs
 }
 
-impl Turns {
+impl Knob {
+    /// The same knob with another number of places.
+    pub const fn in_places(self, places: usize) -> Self {
+        Self { places, ..self }
+    }
+
     /// How many instruments are set up for it.
-    fn places(self) -> usize {
-        match self {
-            Self::Setting(..) => PLACES,
-            Self::Pick(_, choices) => choices.len(),
-            Self::Live(..) | Self::Hardness(..) => 1,
+    fn count(self) -> usize {
+        match self.turns {
+            Turns::Setting(..) => self.places,
+            Turns::Pick(_, choices) => choices.len(),
+            _ => 1,
         }
     }
 
     fn place(self, value: f32) -> usize {
-        let last = self.places() - 1;
-        let place = match self {
-            Self::Pick(_, choices) => (value * STRETCH * choices.len() as f32) as usize,
+        let last = self.count() - 1;
+        let place = match self.turns {
+            Turns::Pick(_, choices) => (value * STRETCH * choices.len() as f32) as usize,
             _ => (value * last as f32).round() as usize,
         };
         place.min(last)
     }
 
     fn setting(self, place: usize) -> Option<(&'static str, Setting<'static>)> {
-        match self {
-            Self::Setting(name, low, high) => {
-                let value = place as f32 / (PLACES - 1) as f32;
+        match self.turns {
+            Turns::Setting(name, low, high) => {
+                let value = place as f32 / (self.places - 1) as f32;
                 Some((name, between((low, high), value).into()))
             }
-            Self::Pick(name, choices) => choices.get(place).map(|choice| (name, (*choice).into())),
-            Self::Live(..) | Self::Hardness(..) => None,
+            Turns::Pick(name, choices) => choices.get(place).map(|choice| (name, (*choice).into())),
+            _ => None,
         }
     }
 }
 
 impl Recipe {
     fn count(&self) -> usize {
-        self.knobs.iter().map(|knob| knob.turns.places()).product()
+        self.knobs.iter().map(|knob| knob.count()).product()
     }
 
     /// Every knob with where it is, from 0 to 1.
-    fn turned<'a>(
-        &'a self,
-        knobs: &'a [f32; KNOBS],
-    ) -> impl DoubleEndedIterator<Item = (Turns, f32)> {
+    fn turned<'a>(&'a self, knobs: &'a [f32; KNOBS]) -> impl Iterator<Item = (Turns, f32)> {
         let both = self.knobs.iter().zip(knobs);
         both.map(|(knob, value)| (knob.turns, *value))
     }
 
     /// Which of the instruments that are set up these knobs ask for.
     fn number(&self, knobs: &[f32; KNOBS]) -> usize {
-        self.turned(knobs).rev().fold(0, |number, (turns, value)| {
-            number * turns.places() + turns.place(value)
+        let both = self.knobs.iter().zip(knobs);
+        both.rev().fold(0, |number, (knob, value)| {
+            number * knob.count() + knob.place(*value)
         })
     }
 
     fn set_up(&self, number: usize) -> Option<Instrument> {
-        let usual = self.settings.iter();
-        let mut settings: Vec<(&str, Setting)> = usual
-            .map(|(name, value)| (*name, (*value).into()))
-            .collect();
-        self.knobs.iter().fold(number, |rest, Knob { turns, .. }| {
-            settings.extend(turns.setting(rest % turns.places()));
-            rest / turns.places()
+        let mut settings: Vec<(&str, Setting)> = self.settings.to_vec();
+        self.knobs.iter().fold(number, |rest, knob| {
+            settings.extend(knob.setting(rest % knob.count()));
+            rest / knob.count()
         });
         Instrument::named(self.instrument, &settings).ok()
     }
@@ -171,6 +191,77 @@ impl Recipe {
         });
         hardness.unwrap_or(1.0)
     }
+
+    fn hand(&self, knobs: &[f32; KNOBS]) -> Hand {
+        self.turned(knobs)
+            .fold(Hand::default(), |hand, (turns, value)| match turns {
+                Turns::Tone(low, high) => Hand {
+                    tone: Some(low + (high - low) * value),
+                    ..hand
+                },
+                Turns::Vibrato(most) => Hand {
+                    vibrato: most * value * value,
+                    ..hand
+                },
+                Turns::Wobble(slow, fast) => Hand {
+                    wobble: Some(between((slow, fast), value)),
+                    ..hand
+                },
+                Turns::Swell(quick, slow) => Hand {
+                    swell: between((quick, slow), value),
+                    ..hand
+                },
+                _ => hand,
+            })
+    }
+}
+
+/// What the knobs ask for that is made here and not by Score.
+#[derive(Clone, Copy, Debug, Default)]
+struct Hand {
+    tone: Option<f32>,
+    vibrato: f32,
+    wobble: Option<f32>,
+    /// It is there at once when this is 0.
+    swell: f32,
+}
+
+/// Where a note is in all of that.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moving {
+    seconds: f32,
+    /// Of the vibrato or the wobble, in turns.
+    turn: f32,
+    /// How much of its loudness is there.
+    swelled: f32,
+    /// What came out of the gentle filter last.
+    filtered: f32,
+}
+
+impl Moving {
+    fn swayed(self, hand: Hand, live: Knobs) -> Knobs {
+        let there = (self.seconds / VIBRATO.1).min(1.0);
+        let closed = f32::midpoint(1.0, -(TAU * self.turn).cos());
+        Knobs {
+            pitch: live.pitch + hand.vibrato * there * (TAU * self.turn).sin(),
+            filter: live.filter - hand.wobble.map_or(0.0, |_| WOBBLE * closed),
+            ..live
+        }
+    }
+
+    /// One block later.
+    fn next(self, hand: Hand, seconds: f32) -> Self {
+        Self {
+            seconds: self.seconds + seconds,
+            turn: (self.turn + seconds * hand.wobble.unwrap_or(VIBRATO.0)).fract(),
+            swelled: if hand.swell > 0.0 {
+                (self.swelled + seconds / hand.swell).min(1.0)
+            } else {
+                1.0
+            },
+            ..self
+        }
+    }
 }
 
 /// Seconds until a held sound is gone after its key is let go.
@@ -189,7 +280,7 @@ pub(crate) struct Instruments(Vec<Vec<Option<Instrument>>>);
 static INSTRUMENTS: LazyLock<Instruments> = LazyLock::new(|| {
     let of = |engine: &Engine| match engine {
         Engine::Score(recipe) => (0..recipe.count()).map(|at| recipe.set_up(at)).collect(),
-        Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => Vec::new(),
+        _ => Vec::new(),
     };
     Instruments(SOUNDS.iter().map(|sound| of(&sound.engine)).collect())
 });
@@ -231,6 +322,7 @@ pub(crate) struct ScoreNote {
     gain: f32,
     /// What is left of it since its key was let go.
     left: f32,
+    moving: Moving,
 }
 
 impl ScoreNote {
@@ -266,6 +358,7 @@ impl ScoreNote {
             sound: Some(*sound),
             gain: 1.0 / hardness,
             left: 1.0,
+            moving: Moving::default(),
         };
     }
 
@@ -275,14 +368,31 @@ impl ScoreNote {
         let Some(note) = &mut self.note else {
             return out;
         };
-        note.turn(played.recipe.live(&played.knobs, played.notes));
-        let before = self.left;
+        let hand = played.recipe.hand(&played.knobs);
+        let live = played.recipe.live(&played.knobs, played.notes);
+        note.turn(self.moving.swayed(hand, live));
+        let after = self.moving.next(hand, block_seconds);
+        let begins = if hand.swell > 0.0 {
+            self.moving.swelled
+        } else {
+            1.0
+        };
+        let before = self.left * begins;
         if !is_held {
             self.left *= left(block_seconds, played.fade);
         }
-        for (x, faded) in out.iter_mut().zip(glide(before, self.left)) {
+        for (x, faded) in out.iter_mut().zip(glide(before, self.left * after.swelled)) {
             let [left, right] = note.step();
             *x = f32::midpoint(left, right) * faded * self.gain;
+        }
+        self.moving = after;
+        if let Some(octaves) = hand.tone {
+            let cutoff = hz(played.note) * (octaves + played.notes / 12.0).exp2();
+            let share = low_pass_coefficient(1.0 / (TAU * cutoff), block_seconds / BLOCK as f32);
+            for x in &mut out {
+                self.moving.filtered = low_pass_step(self.moving.filtered, *x, share);
+                *x = self.moving.filtered;
+            }
         }
         if self.left < GONE || note.is_over() {
             self.note = None;
@@ -295,13 +405,15 @@ impl ScoreNote {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
+    use crate::score_sounds::sets;
+    use crate::sounds::LENGTH;
     use std::collections::BTreeSet;
 
     fn recipes() -> impl Iterator<Item = (u8, bool, &'static Recipe)> {
         let numbered = (0_u8..).zip(&SOUNDS);
         numbered.filter_map(|(number, sound)| match sound.engine {
             Engine::Score(recipe) => Some((number, sound.fades, recipe)),
-            Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => None,
+            _ => None,
         })
     }
 
@@ -325,9 +437,9 @@ mod tests {
     }
 
     /// In the middle of each place in a list, and at every step of a knob.
-    fn stops(turns: Turns) -> Vec<f32> {
-        let count = turns.places();
-        let at = |place: usize| match turns {
+    fn stops(knob: Knob) -> Vec<f32> {
+        let count = knob.count();
+        let at = |place: usize| match knob.turns {
             Turns::Pick(..) => (place as f32 + 0.5) / (count as f32 * STRETCH),
             _ => place as f32 / (count as f32 - 1.0).max(1.0),
         };
@@ -339,7 +451,7 @@ mod tests {
         for (_, _, recipe) in recipes() {
             let of = |knob: usize| {
                 let knob = recipe.knobs.get(knob);
-                knob.map_or(vec![0.0], |knob| stops(knob.turns))
+                knob.map_or(vec![0.0], |knob| stops(*knob))
             };
             let mut numbers = BTreeSet::new();
             for a in of(0) {
@@ -351,11 +463,19 @@ mod tests {
         }
     }
 
+    /// They are all made before the first sound, so this is what the start of the app and its memory grow with.
+    #[test]
+    fn no_sound_needs_very_many_instruments() {
+        for (_, _, recipe) in recipes() {
+            assert!(recipe.count() <= 2_000, "{}", recipe.instrument);
+        }
+    }
+
     #[test]
     fn a_setting_grows_by_equal_shares_and_from_0_in_equal_steps() {
         assert!((between((0.1, 10.0), 0.5) - 1.0).abs() < 1e-5);
         assert_eq!(between((0.0, 10.0), 0.5), 5.0);
-        let decay = Turns::Setting("decay", 0.5, 2.0);
+        let decay = sets(LENGTH, "decay", 0.5, 2.0);
         assert_eq!(decay.setting(0), Some(("decay", 0.5.into())));
         let last = decay.setting(decay.place(1.0));
         assert_eq!(last, Some(("decay", 2.0.into())));
@@ -363,7 +483,10 @@ mod tests {
 
     #[test]
     fn a_list_gives_the_word_at_its_place() {
-        let kind = Turns::Pick("sound", &["flute", "clarinet"]);
+        let kind = Knob {
+            turns: Turns::Pick("sound", &["flute", "clarinet"]),
+            ..sets(LENGTH, "", 0.0, 1.0)
+        };
         for (value, word) in [
             (0.0, "flute"),
             (0.48, "flute"),
