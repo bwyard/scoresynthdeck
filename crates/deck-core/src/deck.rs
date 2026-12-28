@@ -278,6 +278,11 @@ impl Keys {
         self.held.get_mut(usize::from(note)).and_then(Option::take)
     }
 
+    /// The pad that a key plays, as long as it is down.
+    fn pad_of(&self, note: u8) -> Option<u8> {
+        self.held.get(usize::from(note)).copied().flatten()
+    }
+
     fn let_all_go(&mut self) {
         self.held = [None; NOTES as usize];
     }
@@ -440,6 +445,19 @@ fn conduct(player: &mut Player, order: &Order, heard: &mut impl FnMut(Heard)) {
     }
 }
 
+/// What a pad does that is hit, or let go when there is no velocity.
+fn struck(part: u8, note: u8, velocity: f32) -> Event {
+    if velocity > 0.0 {
+        Event::NoteOn {
+            part,
+            note,
+            velocity,
+        }
+    } else {
+        Event::NoteOff { part, note }
+    }
+}
+
 /// A volume from outside, or nothing when it is no number.
 fn level(volume: f32) -> Option<f32> {
     volume.is_finite().then(|| volume.clamp(0.0, 1.0))
@@ -517,6 +535,7 @@ impl<H: Helper> Deck<H> {
         self.passed_count = 0;
         for (at, frame) in output.chunks_mut(channels).enumerate() {
             if self.used >= self.frames {
+                self.let_go(Self::goes_on, &mut heard);
                 while let Some(order) = orders() {
                     if let Some(order) = self.leaving.follow(order, &mut heard) {
                         self.take(order, &mut heard);
@@ -603,9 +622,8 @@ impl<H: Helper> Deck<H> {
             ) if of == part && self.live.is_other_sound(event) => {
                 self.hand.rest();
             }
-            _ => return,
+            _ => {}
         }
-        self.live.set_wheels(part, self.hand.now());
     }
 
     fn take(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
@@ -614,10 +632,8 @@ impl<H: Helper> Deck<H> {
             order,
             Order::Stop | Order::Open(_) | Order::Play(Event::AllOff) | Order::Panic
         );
-        let changes = matches!(&order, Order::KeysPlay(_))
-            || matches!(&order, Order::Play(event) if event.is_setting());
         if is_end {
-            self.let_go(|_| false, heard);
+            self.let_go(|_, _, _, _| false, heard);
         }
         let (live, keys) = (&self.live, &self.piano.keys);
         let toggles = |part| Self::toggles(live, keys, part);
@@ -627,17 +643,34 @@ impl<H: Helper> Deck<H> {
         {
             self.obey(order, heard);
         }
-        if changes {
-            let playing: [bool; PARTS] =
-                std::array::from_fn(|part| Self::toggles(&self.live, &self.piano.keys, part as u8));
-            let still = |part: u8| playing.get(usize::from(part)).copied().unwrap_or(false);
-            self.let_go(still, heard);
+        self.live.set_wheels(self.piano.keys.part, self.hand.now());
+        self.let_go(Self::goes_on, heard);
+    }
+
+    /// Whether a key or pad that has to be hit again to end is still heard. Another pad, a new note or a lack of
+    /// voices can have ended it.
+    fn goes_on(live: &Synth, piano: &Piano, part: u8, note: u8) -> bool {
+        if !Self::toggles(live, &piano.keys, part) {
+            return false;
+        }
+        if part != KEYS {
+            return live.holds(part, note);
+        }
+        match piano.keys.pad_of(note) {
+            Some(pad) => live.holds(pad, note),
+            None => piano.hands.plays(note, |note| live.holds(KEYS, note)),
         }
     }
 
-    fn let_go(&mut self, stays: impl Fn(u8) -> bool, heard: &mut impl FnMut(Heard)) {
+    fn let_go(
+        &mut self,
+        stays: impl Fn(&Synth, &Piano, u8, u8) -> bool,
+        heard: &mut impl FnMut(Heard),
+    ) {
         let mut gone = [(0, 0); PARTS + NOTES as usize];
         let mut count = 0;
+        let (live, piano) = (&self.live, &self.piano);
+        let stays = |part, note| stays(live, piano, part, note);
         self.toggled.let_go(stays, &mut |part, note| {
             if let Some(place) = gone.get_mut(count) {
                 *place = (part, note);
@@ -666,22 +699,11 @@ impl<H: Helper> Deck<H> {
         match order {
             Order::Hit { part, velocity } => {
                 if let Some(note) = own_note {
-                    tell(if velocity > 0.0 {
-                        Event::NoteOn {
-                            part,
-                            note,
-                            velocity,
-                        }
-                    } else {
-                        Event::NoteOff { part, note }
-                    });
+                    tell(struck(part, note, velocity));
                 }
             }
             Order::Hear(note, route) => self.live.hear(&note, route, player.ticks().1),
-            Order::KeysPlay(part) => {
-                self.piano.keys.play(part);
-                self.live.set_wheels(self.piano.keys.part, self.hand.now());
-            }
+            Order::KeysPlay(part) => self.piano.keys.play(part),
             Order::Play(Event::NoteOn {
                 part: KEYS,
                 note,

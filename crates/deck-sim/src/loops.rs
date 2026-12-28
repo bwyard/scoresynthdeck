@@ -5,7 +5,7 @@ use crate::app::sampler::check_room;
 use crate::disk::Place;
 use crate::files::{self, Result, Saved, look_at_loop, names, open_loop, save_loop};
 use crate::recorder::Recorder;
-use crate::samples;
+use crate::samples::{self, Search};
 use crate::shown::ShownSong;
 use deck_core::{Order, Song};
 use serde::Serialize;
@@ -67,12 +67,12 @@ pub fn in_plain_words(problem: &(dyn Error + 'static)) -> String {
 /// All of them, newest first. One that can't be used is there too, and says why.
 pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
     let place = place.into();
-    let look = |name: String| match look_at_loop(place, &name) {
+    let look = |search: &Search, name: String| match look_at_loop(place, &name) {
         Ok((title, song)) => {
             let is_whole = files::has_recordings(place, &song);
             let gone = (!is_whole).then(|| "its recording is gone".into());
             KeptLoop {
-                problem: gone.or_else(|| samples::first_missing(place, &song)),
+                problem: gone.or_else(|| samples::first_missing(search, &song)),
                 ..KeptLoop::new(name, title, &song)
             }
         }
@@ -81,7 +81,10 @@ pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
             KeptLoop::unread(name, title, problem.as_ref())
         }
     };
-    names(place, Saved::Loop).into_iter().map(look).collect()
+    let names = names(place, Saved::Loop).into_iter();
+    samples::searching(place, |search| {
+        names.map(|name| look(search, name)).collect()
+    })
 }
 
 impl App {
@@ -132,6 +135,8 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::tests::quiet;
+    use crate::pretend_disk::Pretend;
+    use crate::samples::tests::{steps_for_five_more, with_a_missing_sample};
     use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
     use std::fs;
     use std::path::Path;
@@ -209,6 +214,24 @@ mod tests {
         // It is no part of undo that the loops are kept.
         assert_eq!(list(folder).len(), 2);
         Ok(())
+    }
+
+    #[test]
+    fn samples_are_looked_for_once_for_the_whole_list() {
+        let folder = Path::new("songs");
+        let more = |loops: usize| {
+            let disk = Pretend::empty();
+            for _ in 0..loops {
+                let title = "Loop".to_owned();
+                save_loop(Place::on(&disk, folder), title, &with_a_missing_sample()).unwrap();
+            }
+            steps_for_five_more(&disk, folder, |place| {
+                let all = list(place);
+                assert_eq!(all.len(), loops);
+                assert!(all.iter().all(|kept| kept.problem.is_some()));
+            })
+        };
+        assert_eq!(more(1), more(20));
     }
 
     #[test]

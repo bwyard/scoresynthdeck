@@ -112,6 +112,8 @@ fn mod_can_be_heard_with_every_sound() {
     }
 }
 
+const PAD: u8 = 1;
+const ORGAN: u8 = 9;
 /// Their noise is different every time, so they can't be compared.
 const EVER_NEW: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
 /// Long enough that nothing of a note is left.

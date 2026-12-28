@@ -1,4 +1,4 @@
-import { isSame, type Place, type Shelf } from './ready';
+import { isExactly, isSame, type Place, placeOf, presetAt, type Shelf } from './ready';
 import { cutOf } from './samples';
 import { isSameShape } from './shape';
 import type { Cut } from './types/Cut';
@@ -42,18 +42,40 @@ export const placeInMine = ({ mine = [] }: Shelf, part: Part): Place | undefined
   return same && { list: 'mine', at: same.id };
 };
 
-/** What a part played before it got a kept sound, and where that came from. */
+/** What a part played before it got something else, and where that came from. */
 export type Before = { readonly part: Part; readonly place: Place | undefined };
 
-/** Where the sound of a part was picked. After Undo that is where it was before. */
+/** The kept or ready-made sound that a part plays exactly. */
+const exactPlace = (shelf: Shelf, part: Part): Place | undefined => {
+  const mine = placeInMine(shelf, part);
+  if (mine) return mine;
+  const place = placeOf(shelf, part);
+  const preset = presetAt(shelf, place);
+  return preset && isExactly(shelf, part, preset) ? place : undefined;
+};
+
+/** Whether a part can still come from there. The deck can give it something else at any time. */
+const canBeFrom = (shelf: Shelf, part: Part, place: Place) => {
+  if (place.list === 'mine') return isMadeOf(keptAt(shelf, place), part);
+  if (place.list === 'sample') return cutOf(part)?.id === place.at;
+  return part.sound === (place.list === 'own' ? place.at : presetAt(shelf, place)?.sound);
+};
+/** A ready-made sound with its knobs somewhere else can be another one with the same synth. */
+const isTurnedReady = (shelf: Shelf, part: Part, place: Place) => {
+  const preset = presetAt(shelf, place);
+  return preset !== undefined && !isExactly(shelf, part, preset);
+};
+
+/** Where the sound of a part comes from. After Undo that is where it was before. */
 export const pickedNow = (
   shelf: Shelf,
   part: Part | undefined,
   picked: Place | undefined,
   before: Before | undefined,
 ): Place | undefined => {
-  if (picked?.list !== 'mine' || !part) return picked;
+  if (!part) return picked;
   if (before && !isSame(before.place, picked) && isSameSound(before.part, part))
     return before.place;
-  return isMadeOf(keptAt(shelf, picked), part) ? picked : undefined;
+  if (!picked || !canBeFrom(shelf, part, picked)) return exactPlace(shelf, part);
+  return isTurnedReady(shelf, part, picked) ? (exactPlace(shelf, part) ?? picked) : picked;
 };
