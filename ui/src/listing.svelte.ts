@@ -137,14 +137,21 @@ export const createListing = (around: Around) => {
   };
   /** One after the other, so that quick turns all count and a note is never added twice. */
   const inTurn = createTurns();
-  const onLine = (act: (row: Row) => unknown) => {
-    // A knob can be at another line before it is the turn of this change.
-    const [from, of] = [spot, shown];
+  /** Where the note of a line went. */
+  const moves = new WeakMap<Spot, Spot>();
+  const whereNow = (from: Spot): Spot => {
+    const to = moves.get(from);
+    return to ? whereNow(to) : from;
+  };
+  const onLine = (act: (row: Row, from: Spot) => unknown) => {
+    // A knob can be at another line before it is the turn of this change, and the note too.
+    const [before, of] = [spot, shown];
     return inTurn(() => {
       isHeld = true;
+      const from = whereNow(before);
       const mine = rows[rowAt(rows, from)];
       if (closed || !mine || !isSameShown(of, shown)) return undefined;
-      return isBusy() ? undefined : act(mine);
+      return isBusy() ? undefined : act(mine, from);
     });
   };
   const cursor: Cursor = {
@@ -228,34 +235,36 @@ export const createListing = (around: Around) => {
     });
 
   /** Goes along with a note that moved, unless somebody went to another line meanwhile. */
-  const follow = async (how: NoteChange, isIt: (row: Row) => boolean) => {
-    const before = spot;
-    await change(how);
+  const follow = async (from: Spot, how: NoteChange, isIt: (row: Row) => boolean) => {
+    if (!(await change(how))) return;
     const moved = rows.find(isIt);
-    if (moved && spot === before) spot = { step: moved.step, nth: moved.nth };
+    if (!moved) return;
+    const to = { step: moved.step, nth: moved.nth };
+    moves.set(from, to);
+    if (spot === from) spot = to;
   };
-  const moveInBeat = (part: number, from: number, to: number) => {
-    if (beat.some(({ at }) => at === to)) {
+  const moveInBeat = (part: number, from: Spot, [at, to]: readonly [number, number]) => {
+    if (beat.some((one) => one.at === to)) {
       say(`Step ${String(Math.floor(to / ticks) + 1)} has a note already`);
       return undefined;
     }
-    return follow(moveHit(part, from, to), ({ played }) => played?.at === to);
+    return follow(from, moveHit(part, at, to), ({ played }) => played?.at === to);
   };
-  const moveTo = (to: number, { index = 0, at = 0 }: Listed) => {
-    if (shown.kind === 'beat') return moveInBeat(shown.part, at, to);
+  const moveTo = (from: Spot, to: number, { index = 0, at = 0 }: Listed) => {
+    if (shown.kind === 'beat') return moveInBeat(shown.part, from, [at, to]);
     const how = { kind: 'move', layer: shown.layer, index, at: to } as const;
-    return follow(how, (one) => one.played?.index === index);
+    return follow(from, how, (one) => one.played?.index === index);
   };
   const move = (by: number) =>
-    onLine(({ step, played }) => {
+    onLine(({ step, played }, from) => {
       const to = step + by;
       if (!played || to < 0 || to > lastStep) return undefined;
-      return moveTo((played.at ?? 0) + by * ticks, played);
+      return moveTo(from, (played.at ?? 0) + by * ticks, played);
     });
   const straighten = () =>
-    onLine(({ played }) => {
+    onLine(({ played }, from) => {
       if (!played?.late || played.at === undefined) return undefined;
-      return moveTo(straight(played.at, bars, ticks), played);
+      return moveTo(from, straight(played.at, bars, ticks), played);
     });
 
   const goTo = (next: number) => {

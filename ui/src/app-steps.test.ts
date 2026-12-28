@@ -40,6 +40,37 @@ const pickShown = async (user: UserEvent, name: string) => {
 const chosen = () =>
   within(screen.getByRole('group', { name: 'Steps' })).getByRole('button', { pressed: true });
 
+describe('two quick presses of Later', () => {
+  it('move the same note twice, and leave the others of its chord alone', async () => {
+    const chord = [60, 64].map((note) => ({
+      at: 0,
+      length: 240,
+      note,
+      loudness: 0.8,
+      sound: 'Organ',
+    }));
+    const { session } = await openSteps([{ ...TUNE, notes: chord }]);
+    const { listing, tape } = session;
+    listing.goTo(1);
+    await Promise.all([listing.move(1), listing.move(1), listing.nudge('note', 1)]);
+    expect(tape.song.layers[0]?.notes.map(({ at, note }) => [at, note])).toEqual([
+      [0, 60],
+      [480, 65],
+    ]);
+    expect([listing.row.step, listing.row.played?.note]).toEqual([2, 65]);
+  });
+
+  it('move a note of the beat twice', async () => {
+    const { session } = await openSteps();
+    const { listing, tape } = session;
+    await tape.edit({ kind: 'step', part: 3, step: 0, note: 35 });
+    listing.show({ kind: 'beat', part: 3 });
+    await Promise.all([listing.move(1), listing.move(1)]);
+    expect(tape.song.steps[3]?.indexOf(35)).toBe(2);
+    expect(listing.row.step).toBe(2);
+  });
+});
+
 describe('the list of steps', () => {
   it('shows every step of a layer, with its notes', async () => {
     await openSteps();

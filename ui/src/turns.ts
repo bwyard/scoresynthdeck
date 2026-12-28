@@ -7,3 +7,14 @@ export const createTurns = () => {
     return next;
   };
 };
+
+/** Tells an answer that comes late from the one that is wanted now. */
+export const createNewest = () => {
+  let last: unknown;
+  /** Begins something new. What it gives back says whether nothing newer has begun since. */
+  return () => {
+    const mine = {};
+    last = mine;
+    return () => last === mine;
+  };
+};

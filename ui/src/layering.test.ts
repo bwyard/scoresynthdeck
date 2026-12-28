@@ -96,6 +96,33 @@ describe('the page Layers', () => {
     });
   });
 
+  it('changes the layer that was chosen at each press, however quick the next one is', async () => {
+    const { deck, session } = await openLayers();
+    const { layering } = session;
+    layering.choose(1);
+    const [first, second] = [layering.louder(1), layering.louder(1)];
+    layering.choose(2);
+    await Promise.all([first, second]);
+    expect(await volumes(deck)).toEqual([1, 1.2, 1]);
+    await Promise.all([layering.toggle(1), layering.toggle(2)]);
+    expect(layering.rows.map(({ muted }) => muted)).toEqual([false, true, true]);
+  });
+
+  it('never changes another layer that got the number of one that was taken out', async () => {
+    const { deck, session } = await openLayers();
+    const { layering } = session;
+    layering.choose(1);
+    await Promise.all([layering.remove(), layering.louder(1)]);
+    expect(await volumes(deck)).toEqual([1, 1]);
+  });
+
+  it('does not say that it is as loud everywhere when that was refused', async () => {
+    const { deck, session } = await openLayers();
+    deck.edit.mockRejectedValueOnce('it is locked');
+    await session.layering.everywhere();
+    expect(session.message).toBe('Not done: it is locked');
+  });
+
   it('has the same numbers beside the screen and on it', async () => {
     const { deck, user } = await openKnobs(false);
     deck.addLayer();

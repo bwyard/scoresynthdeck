@@ -29,8 +29,8 @@ const chosen = () =>
     .getAllByRole('button')
     .find((one) => one.getAttribute('aria-pressed') === 'true');
 
-const openMore = async (layers: Layer[] = [TUNE]) => {
-  const all = await openKnobs(true);
+const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
+  const all = await openKnobs(isDeck);
   all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
@@ -280,6 +280,18 @@ describe('playing from the list', () => {
     const { deck, user, session } = await openMore();
     await user.click(line('Only this layer'));
     await session.commands[command]();
+    await waitFor(() => {
+      expect(deck.playOnly).toHaveBeenLastCalledWith(null);
+    });
+  });
+
+  it.each([
+    ['Record', /^Record/],
+    ['Microphone', /^Microphone/],
+  ])('lets everything be heard again when %s below the screen is clicked', async (_, name) => {
+    const { deck, user } = await openMore([TUNE], false);
+    await user.click(line('Only this layer'));
+    await user.click(line(name));
     await waitFor(() => {
       expect(deck.playOnly).toHaveBeenLastCalledWith(null);
     });

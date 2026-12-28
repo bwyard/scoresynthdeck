@@ -325,9 +325,17 @@ export const textThatDoesNotFit = async (app: App) => {
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
+  await app.pressOnScreen('Beat');
+  await app.pressOnScreen('Shorter steps');
+  const inShortSteps = await lookBehind('Shorter steps', async () =>
+    (await app.text('.device')).includes('Beats 1'),
+  );
+  await app.pressOnScreen('Longer steps');
+  await app.pressOnScreen('Longer steps');
   await app.pressOnScreen('Main');
   return [
     ...onPages,
+    ...inShortSteps,
     ...inGroups,
     ...inFamilies,
     ...inFind,
