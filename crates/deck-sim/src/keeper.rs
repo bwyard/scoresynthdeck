@@ -27,10 +27,10 @@ impl Keeper {
         &self.recorder
     }
 
-    /// The song that is saved.
-    pub fn to_keep(&self) -> Song {
+    /// The song that is saved. `now` is where it is, if it plays.
+    pub fn to_keep(&self, now: Option<i64>) -> Song {
         let live = self.before_live.as_ref();
-        live.unwrap_or(&self.recorder).to_save()
+        live.unwrap_or(&self.recorder).to_save_at(now)
     }
 
     pub fn is_live(&self) -> bool {
@@ -80,7 +80,7 @@ impl Keeper {
     /// The song with its sounds as they are now, for a sound thread that begins. A song only gets them when it
     /// is written down.
     pub fn lend_as_now(&mut self) -> Arc<Song> {
-        self.lend_this(self.as_heard(Arc::new(self.recorder.to_save())))
+        self.lend_this(self.as_heard(Arc::new(self.recorder.as_it_plays())))
     }
 
     /// Frees every song that the sound thread has let go of.
@@ -155,6 +155,7 @@ mod tests {
     #[test]
     fn only_a_changed_song_goes_to_the_sound_thread() {
         let mut keeper = Keeper::default();
+        keeper.update(|recorder| recorder.edited(Change::Bars { bars: 2 }));
         assert!(keeper.update(Recorder::started).is_none());
         assert!(keeper.update(Recorder::undone).is_none());
         let song = keeper.update(|recorder| recorder.edited(Change::Bars { bars: 4 }));
@@ -185,7 +186,7 @@ mod tests {
         keeper.update(|recorder| recorder.opened(song));
         let solo = Some(Solo::Part { part: 3 });
         let heard = keeper.solo(solo).unwrap();
-        assert_ne!(*heard, keeper.to_keep());
+        assert_ne!(*heard, keeper.to_keep(None));
         assert!(keeper.solo(solo).is_none());
         assert!(!serde_json::to_string(&*heard).unwrap().contains("quiet"));
         keeper.solo(Some(Solo::Layer { layer: 0 }));

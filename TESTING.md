@@ -60,6 +60,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The mixer: turned back it is the old song to the last bit, place, echo and reverb of one sound only, room for the kick, off and solo, no clicks, never too loud, and the files for each layer | `crates/deck-core/tests/mixer.rs`, inside `crates/deck-core/src/strip.rs`, `ui/src/mixer.test.ts`, `real-app/mixer.test.ts` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | An arrow or OK that is held, and the groups of a page | `ui/src/holding.test.ts`, `ui/src/jump.test.ts` |
+| How long the loop is: the first recording says it, any length can be picked while it plays, the loop never jumps, nothing is lost, and a lock only lets it get longer | `ui/src/app-loop.test.ts`, `crates/deck-core/tests/lengths.rs`, inside `crates/deck-sim/src/recorder.rs` and `app/loop_length.rs` |
 | The arrows reach everything on every page, and go over no row | `real-app/arrows.test.ts` |
 | Everything fits on the case, and words and buttons on the 8 inch screen are large enough | `ui/src/device/*.test.ts`, `ui/src/size.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |

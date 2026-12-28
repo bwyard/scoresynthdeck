@@ -7,7 +7,7 @@ import App from './App.svelte';
 import { createSession } from './session.svelte';
 import { jump } from './steer';
 import { createFakeDeck } from './test/fake-deck';
-import { FURTHER, SCREEN_PAGES } from './test/pages';
+import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
 
 /** Contrast needs a real page with sizes and colours, which the pretend one here does not have. */
 const RULES = { 'color-contrast': { enabled: false } };
@@ -17,7 +17,7 @@ const PC_PAGES = [
   { name: 'Licences', out: 'Back' },
 ] as const;
 
-const open = async (device: boolean) => {
+const open = async (device: boolean, page = '') => {
   const deck = createFakeDeck({ device });
   const store = { getItem: () => null, setItem: () => undefined };
   const session = createSession(deck, store);
@@ -26,7 +26,7 @@ const open = async (device: boolean) => {
     expect(deck.keyboards).toHaveBeenCalled();
   });
   const shown = within(screen.getByRole('region', { name: 'Screen' }));
-  deck.addLayer();
+  await recordFor(page, deck, session);
   return { session, shown, user: userEvent.setup() };
 };
 
@@ -70,8 +70,8 @@ describe.each([
     expectNamedGroups();
   });
 
-  it.each(FURTHER)('with $page open', async ({ way, ...found }) => {
-    const { session, shown, user } = await open(device);
+  it.each(FURTHER)('with $page open', async ({ page, way, ...found }) => {
+    const { session, shown, user } = await open(device, page);
     await way.reduce(async (before, step) => {
       await before;
       await user.click(await shown.findByRole('button', { name: step }));

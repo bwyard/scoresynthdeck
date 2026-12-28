@@ -60,13 +60,13 @@ export const TABS = list('Main | Beat | Sounds | Songs | Build | Settings | Help
 /** What is on every page of the screen. */
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
-    'Sound before | Sound after | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer',
+    'Sound before | Sound after | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
-    'Sound before | Sound after | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+    'Sound before | Sound after | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
   ),
   steps: list(
-    'What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+    'Loop … | What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
     'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Shorter | Longer | Pull into time | Split by sound | Take this layer out',
@@ -86,7 +86,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   songs: list('New song | Save this song | Save its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
-    'This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy this part and go on | Play it again later | Take it out | Layers | Notes',
+    'Loop … | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy this part and go on | Play it again later | Take it out | Layers | Notes',
   ),
   settings: namesOf(PAGES),
   help: [],
@@ -212,6 +212,7 @@ const LISTS = [
   'All songs',
   'Jobs',
   'Kits',
+  'Loop',
   'Other songs',
   'Pads it stops',
   'Places',

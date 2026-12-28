@@ -182,6 +182,28 @@ describe('steering', () => {
     );
   };
 
+  it('goes on beside a slider of the last row with down, because left and right turn it', () => {
+    const screen = screenWith(
+      '<button id="above"></button><input id="number"><input id="speed" type="range"><input id="swing" type="range">',
+    );
+    const at = (name: string, left: number, top: number) => {
+      vi.spyOn(
+        screen.querySelector(`#${name}`) ?? document.body,
+        'getBoundingClientRect',
+      ).mockReturnValue(new DOMRect(left, top, 10, 10));
+    };
+    at('above', 20, 0);
+    at('number', 0, 20);
+    at('speed', 20, 20);
+    at('swing', 40, 20);
+    screen.querySelector<HTMLElement>('#above')?.focus();
+    const walked = (['down', 'down', 'down', 'up'] as const).map((arrow) => {
+      steer(screen, arrow);
+      return document.activeElement?.id;
+    });
+    expect(walked).toEqual(['speed', 'swing', 'swing', 'above']);
+  });
+
   it('does not go to what is out of sight in a list, unless it is in that list already', () => {
     const screen = screenWith(
       '<button id="tab"></button><div data-scrolls><button id="hidden"></button><button id="seen"></button></div>',

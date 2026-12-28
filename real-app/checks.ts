@@ -29,7 +29,10 @@ export const STEPS_ON = '.device [aria-label^="Step "][aria-pressed=true]';
 export const waitForRecording = async (app: App, words: string) => {
   const look = async () => {
     const shown = await app.text('.screen .hot');
-    if (!shown.includes(words)) throw new Error(`"${words}" does not come, but "${shown}"`);
+    // The first recording says how long it is, and not in which bar.
+    const isFirst = words.startsWith('Bar 1') && /[0-9] s$/.test(shown.trim());
+    if (!isFirst && !shown.includes(words))
+      throw new Error(`"${words}" does not come, but "${shown}"`);
   };
   try {
     await vi.waitFor(look, { timeout: 10_000, interval: 50 });
@@ -339,8 +342,16 @@ const lookBehindButtons = async (app: App) => {
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
+  await app.pressOnScreen('Beat');
+  await app.pressOnScreen('Shorter steps');
+  const inShortSteps = await lookBehind('Shorter steps', async () =>
+    (await app.text('.device')).includes('Beats 1'),
+  );
+  await app.pressOnScreen('Longer steps');
+  await app.pressOnScreen('Longer steps');
   await app.pressOnScreen('Main');
   return [
+    ...inShortSteps,
     ...inFind,
     ...inShape,
     ...inMove,

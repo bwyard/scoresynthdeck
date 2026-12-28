@@ -611,9 +611,12 @@ impl App {
     /// Ends the recording. Nobody can play it a second time in the same way, so it is written down at once.
     pub fn finish(&self) -> ShownSong {
         let now = self.wires.position();
-        let song = self.step(Order::Song, |recorder| {
-            self.with_ahead(recorder.finished(now))
-        });
+        let order = if self.look(Recorder::is_first_loop) {
+            Order::Closed
+        } else {
+            Order::Song
+        };
+        let song = self.step(order, |recorder| self.with_ahead(recorder.finished(now)));
         self.keep_soon();
         song
     }
@@ -667,7 +670,7 @@ impl App {
 
     /// Writes the song down when it changed, and lets everybody know when that did not work.
     fn write(&self, kept: &mut Kept, place: Place) -> Result<(), String> {
-        let song = locked(&self.keeper).to_keep();
+        let song = locked(&self.keeper).to_keep(self.wires.position());
         if kept.song.as_ref() == Some(&song) {
             // It is again as it was written.
             locked(&self.trouble).song = None;
@@ -693,7 +696,7 @@ impl App {
     /// Gives its name, or nothing when there is no song yet.
     fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
         if kept.name.is_none() {
-            if locked(&self.keeper).to_keep().is_empty() {
+            if locked(&self.keeper).to_keep(None).is_empty() {
                 return Ok(None);
             }
             let name = files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
@@ -708,7 +711,7 @@ impl App {
     pub fn save_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(String, Song), String> {
         self.check_not_live()?;
         let mut kept = locked(&self.kept);
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if song.is_empty() {
             return Err("there is nothing in the song yet".into());
         }
@@ -719,7 +722,7 @@ impl App {
 
     /// The song whose layers are saved apart: all of it, or only the part that is open.
     pub fn song_apart(&self, whole: bool) -> Song {
-        let song = self.look(Recorder::to_save);
+        let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if whole { song } else { song.only_open() }
     }
 
@@ -871,7 +874,12 @@ impl App {
         self.check_change(change)?;
         self.end_trying();
         let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
-        let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
+        // The song may go on from another moment then, so what is held ends here.
+        let now = matches!(change, Change::Bars { .. }).then(|| self.wires.position());
+        let is_new = self.change(Order::Song, |recorder| match now {
+            Some(now) => self.with_ahead(recorder.let_go(now)).edited(change),
+            None => recorder.edited(change),
+        });
         for event in back {
             self.wires.order(Order::Play(event));
         }
@@ -884,7 +892,7 @@ impl App {
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
     pub fn hear(&self, how: NoteChange) {
         let heard = self.look(|recorder| {
-            let song = recorder.to_save();
+            let song = recorder.as_it_plays();
             let note = song.changed_note(how)?;
             Some((note, song.route_of_note(how)))
         });
@@ -993,7 +1001,7 @@ impl App {
         self.check_leaving()?;
         let mut kept = locked(&self.kept);
         let old = self.put_away(&mut kept, place.into())?;
-        self.go_on_with(self.look(Recorder::to_save).changed(Change::Clear));
+        self.go_on_with(self.look(Recorder::cleared));
         *kept = Kept {
             is_in_the_way: kept.is_in_the_way,
             ..Kept::default()
@@ -1358,6 +1366,8 @@ fn keep_sound<S>(
 mod faults;
 #[cfg(test)]
 mod in_time;
+#[cfg(test)]
+mod loop_length;
 #[cfg(test)]
 mod rolls;
 #[cfg(test)]

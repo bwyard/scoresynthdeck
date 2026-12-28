@@ -37,6 +37,7 @@ import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
+import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
 import { createMidi } from './midi.svelte';
@@ -199,6 +200,9 @@ export const createSession = (given: Deck, store: Store) => {
   const tape = createTape(deck, {
     say,
     chosen: () => placeAt(tape.song, workingAt),
+    onfirst: () => {
+      looping.begin();
+    },
     begun: () => {
       mixer.leave();
     },
@@ -208,6 +212,7 @@ export const createSession = (given: Deck, store: Store) => {
     tape.show(dressed.song);
   };
   const stage = createStage({ deck, say, wear });
+  const looping = createLooping({ tape, isLocked: () => stage.isLocked, say });
   const concert = createShow({
     deck,
     tape,
@@ -672,6 +677,7 @@ export const createSession = (given: Deck, store: Store) => {
     if (next !== 'loops') keeping.leave();
     if (next !== 'mixer') mixer.leave();
     if (next !== 'midi') midi.close();
+    looping.leave();
   };
   const turnTheScreenTo = (next: Side) => {
     endUnseen(next);
@@ -739,6 +745,7 @@ export const createSession = (given: Deck, store: Store) => {
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: () => {
+      looping.leave();
       listing.hearing.hearAll();
       return tape.toggleRecord();
     },
@@ -888,7 +895,10 @@ export const createSession = (given: Deck, store: Store) => {
     loop: ([to, note]) => {
       lights.flash(to, note);
     },
-    step: tape.moveTo,
+    step: (step) => {
+      tape.moveTo(step);
+      looping.moveTo(step);
+    },
     place: tape.reach,
     waiting: tape.wait,
     arrived: (place) => {
@@ -936,6 +946,8 @@ export const createSession = (given: Deck, store: Store) => {
 
   return {
     tape,
+    /** How long the loop is. */
+    looping,
     /** What makes it safe to play for others. */
     stage,
     /** The songs of a show. */

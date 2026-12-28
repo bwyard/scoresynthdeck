@@ -1,5 +1,6 @@
 <script lang="ts">
   import { MOST_TIMES, NAME_CHOICES, orderOf, placeWords, whereText } from '../../arranging';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import OnlyHere from '../../sigils/OnlyHere.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
@@ -32,6 +33,7 @@
     path={['Build', whereText(tape.song)]}
     next={isArranged ? 'Beat and Main are for this part' : ''}
   >
+    {#snippet before()}<LoopButton looping={session.looping} />{/snippet}
     {#if isArranged}
       <section>
         <span>Play</span>

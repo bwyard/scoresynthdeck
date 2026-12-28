@@ -29,6 +29,7 @@
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
+  import LoopSheet from '../../sigils/LoopSheet.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import ChopPage from '../../sigils/ChopPage.svelte';
   import KitsPage from '../../sigils/KitsPage.svelte';
@@ -167,7 +168,8 @@
       >
     {/each}
   </nav>
-  <Content {session} />
+  <div class="page" inert={session.looping.isOpen}><Content {session} /></div>
+  {#if session.looping.isOpen}<div class="sheet"><LoopSheet {session} /></div>{/if}
   {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
@@ -204,8 +206,21 @@
     --big: 4.5em;
     --time: 2em;
   }
-  section > :global(:not(.knobs)) {
+  nav,
+  .page > :global(*) {
     margin: 0 0.75rem;
+  }
+  .page {
+    display: contents;
+  }
+  /* Right under the button it belongs to. */
+  .sheet {
+    position: absolute;
+    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem auto;
+    z-index: 1;
+  }
+  .page[inert] > :global(*) {
+    opacity: 0.6;
   }
   section :global(:focus) {
     outline: 3px solid #fff;

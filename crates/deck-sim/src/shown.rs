@@ -230,6 +230,8 @@ pub struct ShownSong {
     /// How late every second step is heard, from 0 to 1.
     swing: f32,
     bars: u8,
+    /// This is the first recording, and the loop is as long as that gets. Until then `bars` is the most it can be.
+    grows: bool,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     /// The notes of the beat that are not on one of these steps.
@@ -299,6 +301,9 @@ struct ShownLayer {
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    /// How long the microphone recorded into it, in ticks.
+    #[ts(type = "number | null")]
+    sung: Option<i64>,
     output: Output,
     /// After how many bars it begins again, if it does not go round with its part.
     bars: Option<u8>,
@@ -391,12 +396,20 @@ impl ShownLayer {
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),
             lines: layer.lines.clone(),
+            sung: layer.take.as_ref().map(|take| take.ticks),
             output: layer.output,
             bars: layer.bars,
             when: layer.when,
             different: false,
             splits: layer.can_split(),
         }
+    }
+}
+
+#[cfg(test)]
+impl ShownSong {
+    pub fn is_first_loop(&self) -> bool {
+        self.grows
     }
 }
 
@@ -427,6 +440,7 @@ impl From<&Recorder> for ShownSong {
             effects: song.effects,
             easy: song.easy,
             mix: song.mix,
+            grows: recorder.is_first_loop(),
             mixer: song.mixer,
             kick: song.kick_among(recorder.parts()),
             can_undo: recorder.can_undo(),
