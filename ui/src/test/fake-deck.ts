@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
 import { createFakeSampler } from './fake-sampler';
+import { createFakeShow } from './fake-show';
 import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
@@ -14,7 +15,10 @@ import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
 import type { Handle } from '../types/Handle';
+import type { BeatState } from '../types/BeatState';
+import type { BeatWay } from '../types/BeatWay';
 import type { Midi } from '../types/Midi';
+import type { SharedBeat } from '../types/SharedBeat';
 import type { KeptLoop } from '../types/KeptLoop';
 import type { Layer } from '../types/Layer';
 import type { Note } from '../types/Note';
@@ -22,6 +26,7 @@ import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Song } from '../types/Song';
+import type { Stage } from '../types/Stage';
 import type { Span } from '../types/Span';
 import type { SpanChange } from '../types/SpanChange';
 import type { Track } from '../types/Track';
@@ -42,6 +47,16 @@ const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
     { name: 'Vowel', ends: ['First', 'Last'] as [string, string], choices: [] },
   ],
 }));
+const LOCKED = 'it is locked. Turn the lock off in Settings, Playing live';
+const CHANGED =
+  'you changed the song while you played live. Turn that off first in Settings, Playing live';
+/** What takes something away that somebody made. */
+const takesAway = (change: Change) => {
+  if (change.kind === 'note') return change.how.kind === 'remove';
+  if (change.kind === 'notes') return change.how.kind === 'takeAway';
+  if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
+  return ['erase', 'clearLines', 'removeLayer', 'clear'].includes(change.kind);
+};
 const GROUPS = [
   {
     name: 'Keys',
@@ -449,6 +464,24 @@ export const createFakeDeck = (
     microphone: null,
     problem: null,
   };
+  let stage: Stage = { isLive: false, isLocked: false };
+  /** The song from before somebody played live. */
+  let beforeLive: { readonly song: Song; readonly before: readonly Song[] } | null = null;
+  let isRunning = false;
+  let waiting: number | null = null;
+  const wait = (place: number | null) => {
+    if (place === waiting) return;
+    waiting = place;
+    tell('waiting', place);
+  };
+  /** Gives the reason when somebody locked this. */
+  const whyLocked = () => (stage.isLocked ? LOCKED : undefined);
+  const whyNotLeaving = () => {
+    const isChanged = beforeLive !== null && !isSame({ ...beforeLive.song, open: song.open }, song);
+    return whyLocked() ?? concert.whyShow() ?? (isChanged ? CHANGED : undefined);
+  };
+  const unless = <Answer>(why: string | undefined, act: () => Answer | Promise<Answer>) =>
+    why === undefined ? Promise.resolve(act()) : Promise.reject<Answer>(new Error(why));
   const tell = <Name extends keyof News>(name: Name, news: News[Name]) => {
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
@@ -457,6 +490,26 @@ export const createFakeDeck = (
   const changeMidi = (next: Partial<Midi>) => {
     midi = { ...midi, ...next };
     tell('midi', midi);
+  };
+  let shared: SharedBeat = {
+    way: 'off',
+    state: 'off',
+    outputs: [],
+    output: null,
+    source: null,
+    tempo: null,
+  };
+  let isBeatNew = false;
+  const beatState = (): BeatState => {
+    if (shared.way === 'off') return 'off';
+    if (shared.way === 'follows') return 'waits';
+    return shared.output && shared.outputs.includes(shared.output) ? 'leads' : 'noDevice';
+  };
+  const changeBeat = (next: Partial<SharedBeat>) => {
+    shared = { ...shared, ...next };
+    shared = { ...shared, state: next.state ?? beatState() };
+    isBeatNew = true;
+    return null;
   };
   /** Goes on with a song that undo can take back. */
   const change = (next: Song) => {
@@ -490,12 +543,39 @@ export const createFakeDeck = (
     trouble: null,
     volume: 1,
     device: false,
+    stage,
     ...start,
     ...(start.parts && { parts: [...partsNow()] }),
+  });
+  const concert = createFakeShow({
+    tell,
+    whyLocked,
+    open: (name) => {
+      song = { ...(saved.get(name) ?? song), canUndo: false };
+      before = [];
+      beforeLive = { song, before };
+      stage = { ...stage, isLive: true };
+      return everything();
+    },
+    end: () => {
+      if (beforeLive) ({ song, before } = beforeLive);
+      beforeLive = null;
+      stage = { ...stage, isLive: false };
+      return { parts: [...partsNow()], song };
+    },
+    isChanged: () => beforeLive !== null && !isSame(beforeLive.song, song),
+    setTempo: (tempo) => {
+      song = { ...song, tempo };
+      tell('song', song);
+    },
   });
 
   return {
     ...sampler,
+    ...concert.calls,
+    /** What the deck does by itself in a show. */
+    showIs: concert.become,
+    nextSongBegins: concert.nextSongBegins,
     tell,
     /** What is on the list of kept sounds. */
     setKept,
@@ -525,9 +605,12 @@ export const createFakeDeck = (
       const learning = JOBS.some(({ id }) => id === job) ? job : null;
       changeMidi({ learning });
     }),
-    forget: vi.fn((handle: Handle | null) => {
-      changeMidi({ assigned: midi.assigned.filter((it) => !isSameHandle(it.handle, handle)) });
-    }),
+    forget: vi.fn((handle: Handle | null) =>
+      unless(whyLocked(), () => {
+        changeMidi({ assigned: midi.assigned.filter((it) => !isSameHandle(it.handle, handle)) });
+        return null;
+      }),
+    ),
     turnRound: vi.fn((handle: Handle) => {
       changeMidi({
         assigned: midi.assigned.map((it) =>
@@ -536,6 +619,19 @@ export const createFakeDeck = (
       });
     }),
     knobsTurn: vi.fn<Deck['knobsTurn']>(),
+    /** What the deck does when something about the shared beat changes by itself. */
+    changeBeat: (next: Partial<SharedBeat>) => {
+      changeBeat(next);
+      tell('beat', shared);
+    },
+    sharedBeat: vi.fn(() => {
+      if (isBeatNew) tell('beat', shared);
+      isBeatNew = false;
+      return Promise.resolve(shared);
+    }),
+    shareBeat: vi.fn((way: BeatWay) => Promise.resolve(changeBeat({ way }))),
+    useOutput: vi.fn((output: string | null) => Promise.resolve(changeBeat({ output }))),
+    playsWhole: vi.fn<Deck['playsWhole']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {
@@ -548,12 +644,14 @@ export const createFakeDeck = (
       keysPart = part;
     }),
     click: vi.fn<Deck['click']>(),
-    edit: vi.fn((how: Change) => {
-      const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
-      if (isForUndo(song, next, how)) return change(next);
-      song = next;
-      return Promise.resolve(song);
-    }),
+    edit: vi.fn((how: Change) =>
+      unless(takesAway(how) ? whyLocked() : undefined, () => {
+        const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
+        if (isForUndo(song, next, how)) return change(next);
+        song = next;
+        return song;
+      }),
+    ),
     hear: vi.fn<Deck['hear']>(),
     copy: vi.fn((span: Span) => {
       const copied = notesOf(song, span.track).filter((note) => isIn(span, note));
@@ -587,7 +685,7 @@ export const createFakeDeck = (
         : { ...song, canUndo: false };
       return Promise.resolve({ parts: [...partsNow()], song });
     }),
-    record: vi.fn(() => Promise.resolve(song)),
+    record: vi.fn<Deck['record']>((on) => unless(on ? whyLocked() : undefined, () => song)),
     pause: vi.fn<Deck['pause']>(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
     gear: vi.fn(() => Promise.resolve(gear)),
@@ -600,11 +698,55 @@ export const createFakeDeck = (
       return Promise.resolve(null);
     }),
     tryMicrophone: vi.fn<Deck['tryMicrophone']>(() => Promise.resolve(null)),
-    run: vi.fn(() => Promise.resolve(null)),
+    run: vi.fn<Deck['run']>(() => {
+      isRunning = true;
+      return Promise.resolve(null);
+    }),
     runFrom: vi.fn<Deck['runFrom']>(() => Promise.resolve(null)),
     runAround: vi.fn<Deck['runAround']>(() => Promise.resolve(null)),
     playOnly: vi.fn<Deck['playOnly']>(),
-    stop: vi.fn(() => Promise.resolve(null)),
+    stop: vi.fn<Deck['stop']>(() => {
+      isRunning = false;
+      wait(null);
+      return Promise.resolve(null);
+    }),
+    next: vi.fn<Deck['next']>((place) => {
+      if (isRunning) wait(place);
+      return Promise.resolve(null);
+    }),
+    /** What the deck does when the next bar begins. */
+    nextBar: () => {
+      if (waiting === null) return;
+      const place = waiting;
+      wait(null);
+      song = { ...song, open: orderOf(song)[place]?.section ?? song.open };
+      tell('song', song);
+      tell('arrived', place);
+    },
+    panic: vi.fn<Deck['panic']>(() => {
+      tell('live', { kind: 'allOff' });
+    }),
+    buttonsDo: vi.fn<Deck['buttonsDo']>(),
+    checkLeaving: vi.fn<Deck['checkLeaving']>(() => unless(whyNotLeaving(), () => null)),
+    playLive: vi.fn<Deck['playLive']>(() => {
+      beforeLive ??= { song, before };
+      stage = { ...stage, isLive: true };
+      return Promise.resolve(null);
+    }),
+    endLive: vi.fn<Deck['endLive']>((keeps) =>
+      unless(whyLocked(), () => {
+        if (beforeLive && !keeps) ({ song, before } = beforeLive);
+        beforeLive = null;
+        stage = { ...stage, isLive: false };
+        const parts = [...partsNow()];
+        if (!keeps) tell('parts', parts);
+        return { parts, song };
+      }),
+    ),
+    lock: vi.fn<Deck['lock']>((isLocked) => {
+      stage = { ...stage, isLocked };
+      return Promise.resolve(null);
+    }),
     save: vi.fn(() => Promise.resolve(save())),
     layersApart: vi.fn<Deck['layersApart']>(() =>
       Promise.resolve([
@@ -651,13 +793,16 @@ export const createFakeDeck = (
       before = [];
       return Promise.resolve(everything());
     }),
-    begin: vi.fn<Deck['begin']>(() => {
-      const hasMusic = song.layers.length > 0 || song.steps.flat().some((note) => note !== null);
-      const old = hasMusic ? save() : null;
-      song = { ...song, steps: emptySteps(), layers: [], canUndo: false };
-      before = [];
-      return Promise.resolve(old);
-    }),
+    begin: vi.fn<Deck['begin']>(() =>
+      unless(whyNotLeaving(), () => {
+        const hasMusic = song.layers.length > 0 || song.steps.flat().some((note) => note !== null);
+        const old = hasMusic ? save() : null;
+        song = { ...song, steps: emptySteps(), layers: [], canUndo: false };
+        before = [];
+        if (beforeLive) beforeLive = { song, before };
+        return old;
+      }),
+    ),
     follow: vi.fn((next: Listeners) => {
       listeners = next;
       return () => {

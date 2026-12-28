@@ -485,6 +485,20 @@ impl Recorder {
         }
     }
 
+    /// Goes back to how all of it was. What was copied since can still be put somewhere.
+    pub fn back_to(self, before: Self) -> Self {
+        Self {
+            clip: self.clip,
+            clip_samples: self.clip_samples,
+            ..before
+        }
+    }
+
+    /// Which part this place in the order plays.
+    pub fn section_at(&self, place: usize) -> Option<usize> {
+        self.song.order.get(place).map(|place| place.section)
+    }
+
     pub fn started(self) -> Self {
         Self {
             recording: Some(Recording::default()),

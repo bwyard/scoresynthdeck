@@ -216,5 +216,6 @@ app does not do that itself. None of this is made or tried yet. With systemd it 
 - Whether a Pi 4 is fast enough for the sound and the window
 - Recording from a microphone on the real deck. The app can do it, and it needs an audio board with a microphone.
   It starts with a button on the screen, or with a real button that you give that job
-- Recording from a cable, sockets for foot pedals (a USB one works), MIDI out and surround sound
+- Recording from a cable, sockets for foot pedals (a USB one works) and surround sound. The app sends its beat to a USB MIDI
+  device, but no notes, and the socket for MIDI out has no program yet
 - Own USB numbers. The firmware uses test numbers

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -14,9 +14,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request takes the place of its older check. Every merge into dev or main keeps its own.
+# One started by hand stands apart, because GitHub does not count it for a pull request.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,6 +26,7 @@ env:
 jobs:
   window:
     name: Window
+    if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
@@ -46,6 +49,7 @@ jobs:
 
   app:
     name: Rust and the app
+    if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
@@ -96,6 +100,7 @@ jobs:
 
   dependencies:
     name: Dependencies and licences
+    if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -117,6 +122,7 @@ jobs:
 
   firmware:
     name: Pico
+    if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     defaults:

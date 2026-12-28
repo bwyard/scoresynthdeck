@@ -4,9 +4,12 @@
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import LiveSettings from '../../sigils/LiveSettings.svelte';
   import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
   import PadSettings from '../../sigils/PadSettings.svelte';
+  import ShowSettings from '../../sigils/ShowSettings.svelte';
+  import TappingSettings from '../../sigils/TappingSettings.svelte';
   import type { Command } from '../../commands';
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
@@ -83,6 +86,9 @@
     buttons: ButtonSettings,
     news: NewsSettings,
     midi: MidiSettings,
+    live: LiveSettings,
+    show: ShowSettings,
+    tapping: TappingSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,

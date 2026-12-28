@@ -47,6 +47,11 @@ const FURTHER = [
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
   { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
+  {
+    page: 'Shared beat',
+    way: ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
+    label: 'Device that follows',
+  },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;

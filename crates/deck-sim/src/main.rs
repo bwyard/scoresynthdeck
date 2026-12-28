@@ -9,6 +9,7 @@
 mod apart;
 mod app;
 mod audio;
+mod beat;
 mod browse;
 mod commands;
 #[cfg(test)]
@@ -22,6 +23,7 @@ mod kits;
 mod loops;
 mod mic;
 mod midi;
+mod only_one;
 #[cfg(target_os = "linux")]
 mod pen;
 #[cfg(test)]
@@ -34,6 +36,7 @@ mod sampler_commands;
 mod samples;
 mod second_core;
 mod shown;
+mod shows;
 mod sound_file;
 #[cfg(test)]
 mod sound_thread;
@@ -61,6 +64,12 @@ fn main() -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     start_again_for_nvidia();
 
+    let context = tauri::generate_context!();
+    let held = files::folder().map(|folder| only_one::hold(&folder, only_one::PATIENCE));
+    // It is held until the app ends.
+    let Ok(_held) = held.unwrap_or(Ok(None)) else {
+        return only_one::say_so(context);
+    };
     let deck = App::start();
     deck.remember();
     let closing = deck.clone();
@@ -78,7 +87,7 @@ fn main() -> tauri::Result<()> {
             deck.follow(app.handle().clone());
             Ok(())
         })
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(move |_, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 closing.keep();

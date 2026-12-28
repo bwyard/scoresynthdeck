@@ -37,6 +37,7 @@ export const SHORTCUTS: Readonly<Record<string, Command>> = {
   ArrowRight: 'nextSound',
   Escape: 'back',
   F1: 'help',
+  F2: 'panic',
 };
 
 const ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([

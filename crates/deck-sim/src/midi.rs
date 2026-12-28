@@ -1,10 +1,15 @@
 use crate::app::locked;
 use crate::audio::Wires;
+use crate::beat::Beat;
+use crate::beat::cables::{NAME, is_own};
 use crate::jobs::Jobs;
 use crate::shown::Touched;
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Read;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
@@ -41,9 +46,19 @@ pub fn event(message: &[u8]) -> Option<Event> {
     }
 }
 
-/// Plays a note, or passes on what else was touched.
-fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
-    let touched = match event(message) {
+/// Stops the song or all that sounds without waiting for the window, because that can hang. The window hears of
+/// it too, and does the rest.
+fn at_once(wires: &Wires, command: Option<&str>) {
+    match command {
+        Some("play") if wires.position().is_some() => wires.order(Order::Stop),
+        Some("panic") => wires.order(Order::Panic),
+        _ => {}
+    }
+}
+
+/// Plays a note, or gives what else was touched.
+fn hear(wires: &Wires, message: &[u8], is_panel: bool) -> Option<Touched> {
+    match event(message) {
         // Every controller has its own notes for its pads. What they play is up to the pad.
         Some(Event::NoteOn { part, velocity, .. }) if part != KEYS => {
             wires.order(Order::Hit { part, velocity });
@@ -60,9 +75,6 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
         }
         None if is_panel => deck_panel::read(message).map(Touched::from),
         None => None,
-    };
-    if let Some(touched) = touched {
-        let _ = wires.controls.push(touched);
     }
 }
 
@@ -71,24 +83,42 @@ fn hear(wires: &Wires, message: &[u8], is_panel: bool) {
 pub struct Reach {
     pub wires: Arc<Wires>,
     pub jobs: Arc<Mutex<Jobs>>,
+    pub beat: Arc<Beat>,
 }
 
 impl Reach {
-    /// Changes the jobs, and holds the notes or lets them go when that made a pedal go up or down.
+    /// Changes the jobs, and holds the notes or pushes the speed, or lets go, when that made a pedal go up or down.
     pub fn with_jobs<T>(&self, change: impl FnOnce(&mut Jobs) -> T) -> T {
         let mut jobs = locked(&self.jobs);
         let answer = change(&mut jobs);
         if let Some(on) = jobs.new_hold() {
             self.wires.order(Order::Hold(on));
         }
+        if let Some(how) = jobs.new_push() {
+            self.wires.order(Order::Push(how));
+        }
         answer
     }
 
     /// What has a job does that, and everything else plays.
     fn hear(&self, device: &str, message: &[u8]) {
-        if !self.with_jobs(|jobs| jobs.hear(device, message)) {
+        let (is_job, pressed) =
+            self.with_jobs(|jobs| (jobs.hear(device, message), jobs.just_pressed()));
+        at_once(&self.wires, pressed);
+        if !is_job {
             hear(&self.wires, message, false);
         }
+    }
+
+    /// The panel of the deck has its own controls.
+    fn hear_panel(&self, message: &[u8]) {
+        let Some(touched) = hear(&self.wires, message, true) else {
+            return;
+        };
+        if let Touched::Press { button } = touched {
+            at_once(&self.wires, locked(&self.jobs).job_of_button(button));
+        }
+        let _ = self.wires.controls.push(touched);
     }
 }
 
@@ -119,7 +149,7 @@ impl Device {
 
     fn pass(&self, reach: &Reach, message: &[u8]) {
         if self.is_panel {
-            hear(&reach.wires, message, true);
+            reach.hear_panel(message);
         } else {
             reach.hear(&self.label, message);
         }
@@ -160,7 +190,7 @@ struct Keyboard {
 
 /// The name of a device without the numbers that Linux puts after it, because those change every time.
 /// The second one of the same kind gets a number that stays.
-fn label(name: &str, taken: &[&str]) -> String {
+pub fn label(name: &str, taken: &[&str]) -> String {
     let is_number = |text: &str| !text.is_empty() && text.bytes().all(|x| x.is_ascii_digit());
     let is_address = |text: &str| {
         text.split_once(':')
@@ -181,13 +211,14 @@ fn label(name: &str, taken: &[&str]) -> String {
 
 /// Keeps them by their id, because two of the same kind have the same name.
 fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
-    let Ok(input) = MidiInput::new("synth deck") else {
+    let Ok(input) = MidiInput::new(NAME) else {
         return;
     };
     let ports: Vec<_> = input
         .ports()
         .into_iter()
         .filter_map(|port| Some((input.port_name(&port).ok()?, port)))
+        .filter(|(name, _)| !is_own(name))
         .collect();
     connected.retain(|id, keyboard| {
         let is_there = ports.iter().any(|(_, port)| port.id() == *id);
@@ -201,7 +232,7 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
         if connected.contains_key(&id) {
             continue;
         }
-        let Ok(input) = MidiInput::new("synth deck") else {
+        let Ok(input) = MidiInput::new(NAME) else {
             continue;
         };
         let taken: Vec<&str> = connected
@@ -211,7 +242,11 @@ fn connect(reach: &Reach, connected: &mut HashMap<String, Keyboard>) {
         let is_panel = name.contains(deck_panel::NAME);
         let device = Arc::new(Device::new(label(&name, &taken), is_panel));
         let (within, heard_by) = (reach.clone(), Arc::clone(&device));
-        let heard = move |_: u64, message: &[u8], (): &mut ()| heard_by.hear(&within, message);
+        let heard = move |stamp: u64, message: &[u8], (): &mut ()| {
+            if !within.beat.hear(&heard_by.label, stamp, message) {
+                heard_by.hear(&within, message);
+            }
+        };
         if let Ok(open) = input.connect(&port, "keys", heard, ()) {
             reach.with_jobs(|jobs| jobs.plug_in(&device.label));
             let keyboard = Keyboard {
@@ -238,9 +273,28 @@ pub fn listen(reach: Reach, names: Arc<Mutex<Vec<String>>>) {
     });
 }
 
+/// Hears the panel through a pipe or a serial line, message after message, until it ends.
+pub fn listen_to(path: PathBuf, reach: Reach) {
+    spawn(move || {
+        let device = Device::new("Panel".to_owned(), true);
+        match File::open(&path) {
+            Ok(mut line) => {
+                let mut message = [0; 3];
+                while line.read_exact(&mut message).is_ok() {
+                    device.hear(&reach, &message);
+                }
+                device.unplug(&reach);
+            }
+            Err(problem) => eprintln!("no panel at {}: {problem}", path.display()),
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::beat::ChosenBeat;
+    use crate::beat::cables::pretend::NoSockets;
 
     #[test]
     fn everything_the_panel_plays_is_understood() {
@@ -285,6 +339,7 @@ mod tests {
         Reach {
             wires: Arc::new(Wires::new()),
             jobs: Arc::default(),
+            beat: Arc::new(Beat::new(ChosenBeat::default(), Box::new(NoSockets))),
         }
     }
 
@@ -383,7 +438,7 @@ mod tests {
 
     #[test]
     fn only_the_panel_of_the_deck_has_knobs_and_buttons() {
-        let wires = Wires::new();
+        let reach = reach();
         let mut panel = deck_panel::Panel::default();
         let mut turned = Vec::new();
         for turn in [0b00, 0b01, 0b11, 0b10, 0b00] {
@@ -393,13 +448,13 @@ mod tests {
         }
         let message = turned.iter().find(|message| event(message).is_none());
         let message = message.unwrap();
-        hear(&wires, message, false);
-        assert_eq!(wires.controls.pop(), None);
-        hear(&wires, message, true);
+        reach.hear("Keys", message);
+        assert_eq!(reach.wires.controls.pop(), None);
+        reach.hear_panel(message);
         let wanted = deck_panel::read(message).map(Touched::from);
         assert!(wanted.is_some());
-        assert_eq!(wires.controls.pop(), wanted);
-        assert!(wires.orders.is_empty());
+        assert_eq!(reach.wires.controls.pop(), wanted);
+        assert!(reach.wires.orders.is_empty());
     }
 
     #[test]

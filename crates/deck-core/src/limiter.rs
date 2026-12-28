@@ -42,6 +42,12 @@ impl Limiter {
         }
     }
 
+    /// Forgets all sound that is in it.
+    pub fn silence(&mut self) {
+        self.past.silence();
+        self.peaks = [0.0; 2];
+    }
+
     pub fn next(&mut self, x: f32) -> f32 {
         let late = self.past.ago(AHEAD);
         self.past.append(x);

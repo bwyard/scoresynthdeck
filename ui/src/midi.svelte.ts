@@ -15,7 +15,14 @@ export const handleName = ({ device, kind, channel, number }: Handle) =>
   ].join(', ');
 
 /** What the knobs, buttons and pedals of MIDI devices do. The deck keeps it, and it is not in the song. */
-export const createMidi = (deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnRound'>) => {
+export const createMidi = (
+  deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnRound'>,
+  say: (message: string) => void,
+) => {
+  const forget = (handle: Handle | null) =>
+    deck.forget(handle).catch((problem: unknown) => {
+      say(`Not removed: ${String(problem)}`);
+    });
   let midi = $state.raw(NOTHING);
   const learning = $derived(midi.jobs.find(({ id }) => id === midi.learning));
   const doneBy = (job: string): readonly Assigned[] =>
@@ -35,12 +42,8 @@ export const createMidi = (deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnR
     toggleLearning: (job: string) => {
       deck.learn(midi.learning === job ? null : job);
     },
-    forget: (handle: Handle) => {
-      deck.forget(handle);
-    },
-    forgetAll: () => {
-      deck.forget(null);
-    },
+    forget,
+    forgetAll: () => forget(null),
     /** For a pedal that is wired the other way round. */
     turnRound: (handle: Handle) => {
       deck.turnRound(handle);

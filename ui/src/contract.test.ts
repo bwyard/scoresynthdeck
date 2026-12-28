@@ -28,6 +28,10 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['learn', 'learn'],
   ['forget', 'forget'],
   ['reverse', 'turnRound'],
+  ['shared_beat', 'sharedBeat'],
+  ['share_beat', 'shareBeat'],
+  ['use_output', 'useOutput'],
+  ['plays_whole', 'playsWhole'],
   ['click', 'click'],
   ['volume', 'volume'],
   ['edit', 'edit'],
@@ -60,6 +64,22 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['songs', 'songs'],
   ['open', 'open'],
   ['begin', 'begin'],
+  ['check_leaving', 'checkLeaving'],
+  ['play_live', 'playLive'],
+  ['end_live', 'endLive'],
+  ['lock', 'lock'],
+  ['next', 'next'],
+  ['show', 'show'],
+  ['arrange_show', 'arrangeShow'],
+  ['begin_show', 'beginShow'],
+  ['show_next', 'showNext'],
+  ['next_song', 'nextSong'],
+  ['changed_in_show', 'changedInShow'],
+  ['end_show', 'endShow'],
+  ['tap', 'tap'],
+  ['push', 'pushSpeed'],
+  ['panic', 'panic'],
+  ['buttons_do', 'buttonsDo'],
   ['begins', 'begins'],
   ['folder', 'folder'],
   ['try_file', 'tryFile'],
@@ -121,7 +141,13 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     loop: hear('loop'),
     step: hear('step'),
     place: hear('place'),
+    waiting: hear('waiting'),
+    arrived: hear('arrived'),
     end: hear('end'),
+    show: hear('show'),
+    changed: hear('changed'),
+    skipped: hear('skipped'),
+    tapped: hear('tapped'),
     apart: hear('apart'),
     drawing: hear('drawing'),
     microphone: hear('microphone'),
@@ -129,15 +155,25 @@ const answerOf = async (fake: Deck, asked: Asked) => {
     sampling: hear('sampling'),
     volume: hear('volume'),
     midi: hear('midi'),
+    beat: hear('beat'),
+    led: hear('led'),
     trouble: hear('trouble'),
     lost: hear('lost'),
     stopped: hear('stopped'),
     pen: hear('pen'),
   };
   const end = fake.follow(listeners);
-  const answer = compared(await ask(fake, asked));
+  // The real deck fails with words, and not with an error.
+  const failed = (problem: unknown) => ({
+    answer: null,
+    problem: problem instanceof Error ? problem.message : problem,
+  });
+  const answered = await Promise.resolve(ask(fake, asked)).then(
+    (answer) => ({ answer: compared(answer) }),
+    failed,
+  );
   end();
-  return { answer, told: tell.mock.calls };
+  return { ...answered, told: tell.mock.calls };
 };
 
 afterEach(clearMocks);
