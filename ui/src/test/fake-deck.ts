@@ -486,7 +486,7 @@ export const createFakeDeck = (
     const hear: ((news: News[Name]) => void) | undefined = listeners?.[name];
     hear?.(news);
   };
-  let midi: Midi = { jobs: JOBS, assigned: [], learning: null };
+  let midi: Midi = { jobs: JOBS, assigned: [], learning: null, bend: 2 };
   const changeMidi = (next: Partial<Midi>) => {
     midi = { ...midi, ...next };
     tell('midi', midi);
@@ -617,6 +617,9 @@ export const createFakeDeck = (
           isSameHandle(it.handle, handle) ? { ...it, isReversed: !it.isReversed } : it,
         ),
       });
+    }),
+    bend: vi.fn((notes: number) => {
+      changeMidi({ bend: Math.min(Math.max(notes, 1), 12) });
     }),
     knobsTurn: vi.fn<Deck['knobsTurn']>(),
     /** What the deck does when something about the shared beat changes by itself. */

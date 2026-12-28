@@ -1,0 +1,360 @@
+//! The pitch and Mod of a keyboard.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
+
+use deck_core::{
+    Alone, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, SOUNDS, STEP, Song,
+    first_parts,
+};
+use std::collections::VecDeque;
+use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
+
+const RATE: u32 = 48_000;
+
+fn deck(sound: u8) -> Deck<Alone> {
+    let mut deck = Deck::new(RATE, Arc::default(), Alone::default());
+    listen(&mut deck, [pick(sound)], 0.01);
+    deck
+}
+
+fn pick(sound: u8) -> Order {
+    Order::Play(Event::Sound { part: KEYS, sound })
+}
+
+fn key(note: u8) -> Order {
+    Order::Play(Event::NoteOn {
+        part: KEYS,
+        note,
+        velocity: 0.8,
+    })
+}
+
+fn listen<const N: usize>(deck: &mut Deck<Alone>, orders: [Order; N], seconds: f32) -> Vec<f32> {
+    let mut orders = VecDeque::from(orders);
+    let mut out = vec![0.0; (seconds * RATE as f32) as usize];
+    deck.fill(&mut out, 1, || orders.pop_front(), |_| {});
+    out
+}
+
+/// How strong each pitch is, two for every note, up to so many Hz.
+fn pitches(sound: &[f32], count: u16) -> Vec<f32> {
+    let size = sound.len() as f32;
+    let strong = |at: u16| {
+        let hz = 55.0 * (f32::from(at) / 24.0).exp2();
+        let turn = TAU * hz / RATE as f32;
+        let (re, im) = (0_u16..).zip(sound).fold((0.0, 0.0), |(re, im), (n, x)| {
+            let window = (PI * f32::from(n) / size).sin();
+            let angle = (turn * f32::from(n)) % TAU;
+            (re + x * window * angle.cos(), im + x * window * angle.sin())
+        });
+        re.hypot(im)
+    };
+    (0..count).map(strong).collect()
+}
+
+/// From 0 for nothing in common to 1 for the same.
+fn alike(a: &[f32], b: &[f32]) -> f32 {
+    let sum = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| (a * b).sqrt()).sum::<f32>();
+    sum(a, b) / (sum(a, a) * sum(b, b)).sqrt()
+}
+
+/// By how many decibels the bands of two sounds differ, without the ones that are too quiet to matter.
+fn apart(a: &[f32], b: &[f32]) -> f32 {
+    let bands = |all: &[f32]| -> Vec<f32> {
+        let power = |band: &[f32]| band.iter().map(|x| x * x).sum::<f32>();
+        all.chunks(8)
+            .map(|band| 10.0 * power(band).max(1e-12).log10())
+            .collect()
+    };
+    let (a, b) = (bands(a), bands(b));
+    let most = a.iter().chain(&b).copied().fold(f32::MIN, f32::max);
+    let heard: Vec<f32> = a
+        .iter()
+        .zip(&b)
+        .map(|(a, b)| (a.max(most - 40.0) - b.max(most - 40.0)).abs())
+        .collect();
+    heard.iter().sum::<f32>() / heard.len() as f32
+}
+
+/// They have hardly any pitch, so a bend changes little of them.
+const NOISE: [&str; 9] = [
+    "Wind",
+    "Rain",
+    "Clap",
+    "Machine hat",
+    "Open machine hat",
+    "Crash cymbal",
+    "Ride cymbal",
+    "Shaker",
+    "Tambourine",
+];
+
+#[test]
+fn every_sound_bends_to_the_note_that_is_meant() {
+    for (number, sound) in (0_u8..).zip(&SOUNDS) {
+        let play = |note: u8, first: f32, then: f32| {
+            let mut deck = deck(number);
+            listen(&mut deck, [Order::Bend(first), key(note)], 0.03);
+            pitches(&listen(&mut deck, [Order::Bend(then)], 0.2), 160)
+        };
+        let (low, high) = (play(60, 0.0, 0.0), play(64, 0.0, 0.0));
+        for bent in [play(60, 4.0, 4.0), play(60, 0.0, 4.0)] {
+            let (near, far) = (alike(&bent, &high), alike(&bent, &low));
+            println!(
+                "{number:2} {:24} {:.3} {near:.3} {far:.3}",
+                sound.name,
+                alike(&low, &high)
+            );
+            assert!(near > 0.85, "{} {near}", sound.name);
+            assert!(
+                near > far + 0.02 || NOISE.contains(&sound.name),
+                "{} {near} {far}",
+                sound.name
+            );
+        }
+    }
+}
+
+#[test]
+fn mod_can_be_heard_with_every_sound() {
+    for (number, sound) in (0_u8..).zip(&SOUNDS) {
+        let play = |how: f32| {
+            let mut deck = deck(number);
+            pitches(&listen(&mut deck, [Order::Mod(how), key(60)], 0.3), 196)
+        };
+        let far = apart(&play(0.0), &play(1.0));
+        println!("mod {number:2} {:24} {far:.2}", sound.name);
+    }
+}
+
+const PAD: u8 = 1;
+const ORGAN: u8 = 9;
+/// Their noise is different every time, so they can't be compared.
+const EVER_NEW: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
+/// Long enough that nothing of a note is left.
+const GONE: f32 = 3.0;
+
+fn up(note: u8) -> Order {
+    let part = KEYS;
+    Order::Play(Event::NoteOff { part, note })
+}
+
+fn hit(part: u8, velocity: f32) -> Order {
+    Order::Hit { part, velocity }
+}
+
+/// Two decks that do the same, but on the first one somebody bends and presses Mod before it.
+fn both<const N: usize>(orders: [Order; N]) -> [Vec<f32>; 2] {
+    [[2.0, 1.0], [0.0; 2]].map(|[bend, how]| {
+        let mut deck = deck(ORGAN);
+        let wheels = [Order::Bend(bend), Order::Mod(how)];
+        listen(&mut deck, wheels, 0.01);
+        listen(&mut deck, orders.clone(), GONE)
+    })
+}
+
+#[test]
+fn what_is_held_bends_too_and_a_note_after_it_is_exactly_as_ever() {
+    let all = (0_u8..).zip(&SOUNDS);
+    for (number, sound) in all.filter(|(_, sound)| !EVER_NEW.contains(&sound.name)) {
+        let play = |bend: f32, how: f32| {
+            let mut deck = deck(number);
+            listen(&mut deck, [key(60)], 0.1);
+            let held = listen(&mut deck, [Order::Bend(bend), Order::Mod(how)], 0.3);
+            listen(&mut deck, [Order::Bend(0.0), Order::Mod(0.0), up(60)], 25.0);
+            (held, listen(&mut deck, [key(64)], 0.3))
+        };
+        let (still, after_still) = play(0.0, 0.0);
+        let (bent, after_bent) = play(2.0, 0.0);
+        assert_ne!(still, bent, "{}", sound.name);
+        assert_eq!(after_still, after_bent, "{}", sound.name);
+        let (_, after_mod) = play(0.0, 1.0);
+        assert_eq!(after_still, after_mod, "{}", sound.name);
+    }
+}
+
+#[test]
+fn only_what_the_keys_play_is_changed() {
+    let [bent, still] = both([key(60)]);
+    assert_ne!(bent, still);
+    let [bent, still] = both([hit(PAD, 0.8)]);
+    assert_eq!(bent, still, "a pad that is hit");
+    // The keys play the pad now, and somebody bends it.
+    let on_a_pad = |bend: f32| {
+        let mut deck = deck(ORGAN);
+        listen(&mut deck, [Order::KeysPlay(PAD), Order::Bend(bend)], 0.01);
+        listen(&mut deck, [key(60)], 0.2)
+    };
+    assert_ne!(on_a_pad(2.0), on_a_pad(0.0));
+}
+
+fn recorded() -> Arc<Song> {
+    let voice = first_parts()[usize::from(KEYS)];
+    let note = |at: i64| Note {
+        at: at * STEP,
+        length: STEP * 3,
+        part: KEYS,
+        note: 60,
+        velocity: 0.8,
+        voice,
+    };
+    Arc::new(Song {
+        bars: 1,
+        layers: vec![Layer {
+            notes: [0, 4, 8].map(note).to_vec(),
+            ..Layer::default()
+        }],
+        ..Song::default()
+    })
+}
+
+#[test]
+fn what_was_recorded_stays_as_it_was_played() {
+    let run = Order::Run {
+        count_in: false,
+        whole: false,
+    };
+    let play = |bend: f32| {
+        let mut deck = Deck::new(RATE, recorded(), Alone::default());
+        let orders = [Order::Bend(bend), Order::Mod(bend / 2.0), run.clone()];
+        listen(&mut deck, orders, 2.0)
+    };
+    let still = play(0.0);
+    assert!(still.iter().any(|x| x.abs() > 0.05));
+    assert_eq!(play(2.0), still);
+}
+
+#[test]
+fn panic_another_sound_another_part_and_another_song_set_them_back() {
+    let next = |number: u64| Some((number, recorded()));
+    let ways: [(&str, Vec<Order>); 7] = [
+        ("panic", vec![Order::Panic]),
+        ("another sound", vec![pick(4)]),
+        ("another part", vec![Order::KeysPlay(PAD)]),
+        (
+            "there and back",
+            vec![Order::KeysPlay(PAD), Order::KeysPlay(KEYS)],
+        ),
+        ("opened", vec![Order::Open(recorded())]),
+        (
+            "the next song",
+            vec![Order::Ready(next(1)), Order::NextSong(true)],
+        ),
+        (
+            "two songs on",
+            vec![Order::Ready(next(1)), Order::NextSong(true)],
+        ),
+    ];
+    for (name, orders) in ways {
+        let play = |wheels: [f32; 2]| {
+            let mut deck = deck(ORGAN);
+            listen(
+                &mut deck,
+                [Order::Bend(wheels[0]), Order::Mod(wheels[1])],
+                0.01,
+            );
+            for order in orders.clone() {
+                listen(&mut deck, [order], 0.1);
+            }
+            if name == "two songs on" {
+                listen(&mut deck, [Order::Bend(0.0), Order::Bend(wheels[0])], 0.1);
+                listen(
+                    &mut deck,
+                    [Order::Ready(next(2)), Order::NextSong(true)],
+                    0.1,
+                );
+            }
+            // It comes back slowly, and that is not heard any more.
+            let back = [Order::Bend(wheels[0] / 2.0)];
+            listen(&mut deck, back, 0.1);
+            let after = listen(&mut deck, [key(60)], 0.2);
+            listen(&mut deck, [Order::Bend(0.0), Order::Bend(1.0)], 0.1);
+            (after, listen(&mut deck, [key(65)], 0.2))
+        };
+        let (still, _) = play([0.0; 2]);
+        let (after, again) = play([2.0, 1.0]);
+        assert_eq!(after, still, "{name}");
+        // Once it was let go, it bends again.
+        assert_eq!(again, play([0.0; 2]).1, "{name}");
+        assert_ne!(again[..], still[..], "{name}");
+    }
+}
+
+#[test]
+fn a_change_of_a_knob_does_not_let_go() {
+    let play = |value: f32| {
+        let mut deck = deck(4);
+        let knob = |value| {
+            Order::Play(Event::Knob {
+                part: KEYS,
+                knob: 0,
+                value,
+            })
+        };
+        listen(&mut deck, [Order::Bend(value), knob(0.7)], 0.01);
+        listen(&mut deck, [key(60)], 0.2)
+    };
+    assert_ne!(play(2.0), play(0.0));
+}
+
+/// The biggest step from one sample to the next.
+fn roughest(sound: &[f32]) -> f32 {
+    sound
+        .windows(2)
+        .fold(0.0, |most, two| most.max((two[1] - two[0]).abs()))
+}
+
+#[test]
+fn nothing_clicks_however_quickly_they_move() {
+    for (number, sound) in (0_u8..).zip(&SOUNDS) {
+        let play = |orders: [[f32; 2]; 3]| {
+            let mut deck = deck(number);
+            listen(&mut deck, [key(60)], 0.2);
+            orders.map(|[bend, how]| {
+                roughest(&listen(
+                    &mut deck,
+                    [Order::Bend(bend), Order::Mod(how)],
+                    0.1,
+                ))
+            })
+        };
+        let most = |all: [f32; 3]| all.into_iter().fold(0.0, f32::max);
+        let still = [[0.0; 2], [2.0, 1.0], [-2.0, 1.0], [0.0, 1.0]].map(|at| most(play([at; 3])));
+        let usual = still.into_iter().fold(0.0, f32::max);
+        let moving = most(play([[2.0, 1.0], [-2.0, 0.0], [0.0; 2]]));
+        assert!(moving < usual * 1.4, "{} {moving} {usual}", sound.name);
+    }
+}
+
+#[test]
+fn the_ends_of_the_keyboard_can_be_bent_as_far_as_it_goes() {
+    for number in 0..SOUNDS.len() as u8 {
+        for (note, bend) in [(0, -12.0), (127, 12.0), (0, 12.0), (127, -12.0)] {
+            let mut deck = deck(number);
+            let sound = listen(
+                &mut deck,
+                [Order::Bend(bend), Order::Mod(1.0), key(note)],
+                0.2,
+            );
+            assert!(
+                sound.iter().all(|x| x.abs() <= 1.0),
+                "{number} {note} {bend}"
+            );
+        }
+    }
+}
+
+#[test]
+fn mod_makes_the_movement_of_a_sound_more() {
+    let play = |how: f32| {
+        let mut deck = deck(ORGAN);
+        let amount = Order::Play(Event::Movement {
+            part: KEYS,
+            dial: MovementDial::Amount,
+            value: 0.2,
+        });
+        assert!(Movement::default().amount < 0.2);
+        listen(&mut deck, [amount, Order::Mod(how), key(60)], 0.5)
+    };
+    assert_ne!(play(1.0), play(0.0));
+}

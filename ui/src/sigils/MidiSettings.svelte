@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { handleName } from '../midi.svelte';
+  import { BENDS, handleName } from '../midi.svelte';
   import SettingsHead from './SettingsHead.svelte';
   import ShareBeat from './ShareBeat.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
+  import ChoiceBox from '../sparks/ChoiceBox.svelte';
   import Scroll from '../sparks/Scroll.svelte';
 
   type Props = { session: Session };
@@ -25,6 +26,15 @@
   <section aria-label="Jobs">
     <Scroll>
       <ShareBeat {session} />
+      <div class="job" role="group" aria-label="Pitch bend">
+        <b>Pitch bend</b>
+        <ChoiceBox
+          label="How far the pitch goes"
+          choices={BENDS}
+          at={midi.bend}
+          onchange={midi.setBend}
+        />
+      </div>
       {#each midi.jobs as { id, name, isPress, doneBy } (id)}
         {const isLearning = $derived(midi.learning?.id === id)}
         <div class="job" role="group" aria-label={name}>

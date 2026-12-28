@@ -89,6 +89,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. The clock stays with the song through a long push, after a tapped speed and from one song of a show to the next, and no note is ever sent. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` and `in_time/shows.rs` (their first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
+| Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-sim/src/jobs.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
 in `ui/vite.config.ts`. Axe does not look at colours.

@@ -187,7 +187,7 @@ impl App {
             settings,
             ..Trouble::default()
         };
-        let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone())));
+        let jobs = Arc::new(Mutex::new(Jobs::new(chosen.jobs.clone(), chosen.bend)));
         let is_locked = Arc::new(AtomicBool::new(chosen.is_locked));
         let beat = Beat::new(chosen.beat.clone(), Box::new(cables::Real));
         let app = Self {
@@ -365,6 +365,11 @@ impl App {
         self.reach().with_jobs(|jobs| jobs.reverse(handle));
     }
 
+    /// How many half steps a keyboard bends the pitch from now on.
+    pub fn bend(&self, notes: u8) {
+        self.reach().with_jobs(|jobs| jobs.set_bend(notes));
+    }
+
     /// Says which part the knobs of MIDI devices change from now on.
     pub fn knobs_turn(&self, part: u8) {
         self.knobs_part.store(part, Ordering::Relaxed);
@@ -432,14 +437,19 @@ impl App {
     fn tell_jobs(&self, window: &impl Window) {
         let (presses, news) = {
             let mut jobs = locked(&self.jobs);
-            let news = jobs.is_new().then(|| (jobs.assigned(), jobs.shown()));
+            let news = jobs
+                .is_new()
+                .then(|| (jobs.assigned(), jobs.bend(), jobs.shown()));
             (jobs.presses(), news)
         };
         for command in presses {
             window.tell("control", Touch::now(Touched::Do { command }));
         }
-        if let Some((assigned, shown)) = news {
-            locked(&self.chosen).jobs = assigned;
+        if let Some((assigned, bend, shown)) = news {
+            let mut chosen = locked(&self.chosen);
+            chosen.jobs = assigned;
+            chosen.bend = bend;
+            drop(chosen);
             self.gear_changed.store(true, Ordering::Relaxed);
             window.tell("midi", shown);
         }
@@ -1767,6 +1777,23 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn how_far_the_pitch_bends_is_told_and_there_again_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        let song = app.look(Recorder::to_save);
+        app.bend(5);
+        let news = told(&app, []);
+        assert_eq!(names(&news), ["midi"]);
+        assert_eq!(news[0].1["bend"], json!(5));
+        app.keep_gear_in(place.path());
+        assert_eq!(gear::read(place.path()).bend, 5);
+        assert_eq!(app.look(Recorder::to_save), song);
+        // Settings from before have what every keyboard does.
+        std::fs::write(place.path().join("settings.json"), r#"{"volume":0.5}"#).unwrap();
+        assert_eq!(gear::read(place.path()).bend, 2);
+    }
+
+    #[test]
     fn the_jobs_are_there_again_after_a_restart_with_every_song() {
         let place = tempfile::tempdir().unwrap();
         let app = quiet();
@@ -1775,7 +1802,8 @@ pub(crate) mod tests {
         told(&app, []);
         app.keep_gear_in(place.path());
         assert_eq!(app.look(Recorder::to_save), song);
-        let again = Jobs::new(gear::read(place.path()).jobs);
+        let read = gear::read(place.path());
+        let again = Jobs::new(read.jobs, read.bend);
         assert_eq!(again.assigned(), locked(&app.jobs).assigned());
         assert_eq!(again.assigned().len(), 1);
         app.forget(None);

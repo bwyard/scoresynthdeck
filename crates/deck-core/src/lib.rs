@@ -44,6 +44,7 @@ mod take;
 mod tapping;
 mod theremin;
 mod toggle;
+mod wheels;
 mod when;
 
 pub use alike::named_in;

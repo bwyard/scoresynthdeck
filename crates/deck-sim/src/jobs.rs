@@ -7,6 +7,17 @@ use ts_rs::TS;
 
 /// The pedal that lets notes sound on has this number on every keyboard.
 const SUSTAIN: u8 = 64;
+/// The same for Mod.
+const MOD: u8 = 1;
+/// The pads have this channel, and nothing there bends the keys.
+const DRUM_CHANNEL: u8 = 9;
+/// The middle of the pitch, which goes from 0 to 16383.
+const MIDDLE: i32 = 8_192;
+/// A spring does not always come back to the exact middle.
+const LOOSE: i32 = 64;
+/// How many half steps the pitch can be bent at most, and how many when nobody chose.
+const MOST_BEND: u8 = 12;
+pub const USUAL_BEND: u8 = 2;
 /// The numbers from here on are not for knobs, but for messages such as "all notes off".
 const NO_KNOB: u8 = 120;
 /// Half of the way down. From here on a pedal or button is pressed.
@@ -147,6 +158,8 @@ pub struct Midi {
     assigned: Vec<ShownAssigned>,
     /// The job that goes to whatever is touched next.
     learning: Option<&'static str>,
+    /// How many half steps the pitch goes up and down.
+    bend: u8,
 }
 
 /// Where a knob is, from 0 to 1. Its middle is the exact middle.
@@ -156,6 +169,45 @@ fn place(value: u8) -> f32 {
         value / 128.0
     } else {
         0.5 + (value - 64.0) / 126.0
+    }
+}
+
+/// Where the pitch is, from -1 to 1. Both ends and the middle are exact.
+fn bent(low: u8, high: u8) -> f32 {
+    let away = (i32::from(high) << 7 | i32::from(low)) - MIDDLE;
+    let most = if away > 0 { MIDDLE - 1 } else { MIDDLE };
+    if away.abs() <= LOOSE {
+        0.0
+    } else {
+        (away as f32 / most as f32).clamp(-1.0, 1.0)
+    }
+}
+
+/// The same thing on every channel of every keyboard, where it is moved. The last one that was moved counts.
+#[derive(Debug, Default)]
+struct Wheel {
+    moved: Vec<(String, u8, f32)>,
+    was: f32,
+}
+
+impl Wheel {
+    fn turn(&mut self, device: &str, channel: u8, to: f32) {
+        self.moved
+            .retain(|(name, at, _)| (name.as_str(), *at) != (device, channel));
+        if to != 0.0 {
+            self.moved.push((device.to_owned(), channel, to));
+        }
+    }
+
+    fn unplug(&mut self, device: &str) {
+        self.moved.retain(|(name, ..)| name != device);
+    }
+
+    /// Where it is now, if that is new. It goes this far.
+    fn news(&mut self, far: f32) -> Option<f32> {
+        let now = self.moved.last().map_or(0.0, |(.., to)| to * far);
+        let before = std::mem::replace(&mut self.was, now);
+        (now.to_bits() != before.to_bits()).then_some(now)
     }
 }
 
@@ -252,6 +304,10 @@ pub struct Jobs {
     /// What makes the song faster or slower now, and how. The last one counts.
     pushing: Vec<(Handle, f32)>,
     was_pushing: f32,
+    pitch: Wheel,
+    modulation: Wheel,
+    /// How many half steps the pitch goes up and down.
+    bend: u8,
     /// The seconds since `begun` at which the speed was tapped.
     taps: Vec<f64>,
     begun: Instant,
@@ -273,6 +329,9 @@ impl Default for Jobs {
             was_holding: false,
             pushing: Vec::new(),
             was_pushing: 0.0,
+            pitch: Wheel::default(),
+            modulation: Wheel::default(),
+            bend: USUAL_BEND,
             taps: Vec::new(),
             begun: Instant::now(),
             pressed: Vec::new(),
@@ -284,9 +343,10 @@ impl Default for Jobs {
 }
 
 impl Jobs {
-    pub fn new(assigned: Vec<Assigned>) -> Self {
+    pub fn new(assigned: Vec<Assigned>, bend: u8) -> Self {
         Self {
             workers: assigned.into_iter().filter_map(Worker::new).collect(),
+            bend: bend.clamp(1, MOST_BEND),
             ..Self::default()
         }
     }
@@ -311,7 +371,18 @@ impl Jobs {
             jobs: jobs.collect(),
             assigned: assigned.collect(),
             learning: self.learning.map(|job| job.id),
+            bend: self.bend,
         }
+    }
+
+    pub fn bend(&self) -> u8 {
+        self.bend
+    }
+
+    /// Changes how many half steps the pitch goes up and down.
+    pub fn set_bend(&mut self, notes: u8) {
+        self.bend = notes.clamp(1, MOST_BEND);
+        self.is_new = true;
     }
 
     /// Whether the window has to be told again.
@@ -364,11 +435,20 @@ impl Jobs {
         self.plugged.retain(|it| it != device);
         self.holding.retain(|it| it.device != device);
         self.pushing.retain(|(it, _)| it.device != device);
+        self.pitch.unplug(device);
+        self.modulation.unplug(device);
         self.is_new = true;
     }
 
     /// Follows a message, and says whether it was for a job. If not, it can be played.
     pub fn hear(&mut self, device: &str, message: &[u8]) -> bool {
+        if let [status @ 0xE0..=0xEF, low, high] = *message {
+            let channel = status & 0x0F;
+            if channel != DRUM_CHANNEL {
+                self.pitch.turn(device, channel, bent(low, high));
+            }
+            return true;
+        }
         let Some(touch) = touch(device, message) else {
             return false;
         };
@@ -377,7 +457,7 @@ impl Jobs {
         }
         let is_it = |worker: &&mut Worker| worker.assigned.handle == touch.handle;
         let Some(worker) = self.workers.iter_mut().find(is_it) else {
-            return self.is_sustain(&touch);
+            return self.is_mod(&touch) || self.is_sustain(&touch);
         };
         let is_down = match touch.handle.kind {
             HandleKind::Note => touch.value > 0,
@@ -406,6 +486,17 @@ impl Jobs {
             _ => worker.turned = Some(place(touch.value)),
         }
         true
+    }
+
+    fn is_mod(&mut self, Touch { handle, value }: &Touch) -> bool {
+        let is_it = handle.kind == HandleKind::Control
+            && handle.number == MOD
+            && handle.channel != DRUM_CHANNEL;
+        if is_it {
+            let to = f32::from(*value) / 127.0;
+            self.modulation.turn(&handle.device, handle.channel, to);
+        }
+        is_it
     }
 
     fn is_sustain(&mut self, Touch { handle, value }: &Touch) -> bool {
@@ -441,6 +532,9 @@ impl Jobs {
             return false;
         };
         self.forget(Some(handle));
+        if handle.kind == HandleKind::Control && handle.number == MOD {
+            self.modulation.turn(&handle.device, handle.channel, 0.0);
+        }
         self.workers.push(Worker {
             is_down: true,
             grip: Grip {
@@ -465,6 +559,16 @@ impl Jobs {
         let now = self.pushing.last().map_or(0.0, |(_, how)| *how);
         let before = std::mem::replace(&mut self.was_pushing, now);
         (now.to_bits() != before.to_bits()).then_some(now)
+    }
+
+    /// How many notes the pitch is moved from now on, if that changed.
+    pub fn new_bend(&mut self) -> Option<f32> {
+        self.pitch.news(f32::from(self.bend))
+    }
+
+    /// Where Mod is from now on, if that changed.
+    pub fn new_mod(&mut self) -> Option<f32> {
+        self.modulation.news(1.0)
     }
 
     /// When the speed was tapped since the last time.
@@ -519,6 +623,91 @@ mod tests {
         [0xB0, number, value]
     }
 
+    fn pitch(channel: u8, to: u16) -> [u8; 3] {
+        [0xE0 | channel, (to & 0x7F) as u8, (to >> 7) as u8]
+    }
+
+    #[test]
+    fn the_pitch_has_an_exact_middle_and_exact_ends_and_only_grows_between() {
+        let of = |to: u16| {
+            let [_, low, high] = pitch(0, to);
+            bent(low, high)
+        };
+        assert_eq!([of(0), of(8_192), of(16_383)], [-1.0, 0.0, 1.0]);
+        // An old spring stops a little beside the middle.
+        assert_eq!([of(8_150), of(8_250)], [0.0, 0.0]);
+        let all: Vec<f32> = (0..=16_383).map(of).collect();
+        assert!(
+            all.windows(2)
+                .all(|two| (0.0..0.01).contains(&(two[1] - two[0])))
+        );
+        // All 14 bits count.
+        assert!(of(12_000) < of(12_001));
+        // What is no MIDI does not go further.
+        assert_eq!(bent(255, 255), 1.0);
+    }
+
+    #[test]
+    fn the_pitch_goes_as_far_as_somebody_chose_also_while_it_is_bent() {
+        let mut jobs = Jobs::default();
+        assert_eq!(jobs.new_bend(), None);
+        assert!(jobs.hear("Keys", &pitch(0, 16_383)));
+        assert_eq!([jobs.new_bend(), jobs.new_bend()], [Some(2.0), None]);
+        for (asked, wanted) in [(7, 7), (0, 1), (99, MOST_BEND)] {
+            jobs.set_bend(asked);
+            assert!(jobs.is_new());
+            assert_eq!([jobs.bend(), jobs.shown().bend], [wanted; 2]);
+            assert_eq!(jobs.new_bend(), Some(f32::from(wanted)));
+        }
+        jobs.hear("Keys", &pitch(0, 8_192));
+        assert_eq!(jobs.new_bend(), Some(0.0));
+        assert_eq!(Jobs::new(Vec::new(), 5).bend(), 5);
+    }
+
+    #[test]
+    fn a_keyboard_that_is_pulled_out_lets_go_of_the_pitch_and_mod() {
+        let mut jobs = Jobs::default();
+        for device in ["Keys", "Other"] {
+            jobs.hear(device, &pitch(0, 0));
+            jobs.hear(device, &turn(MOD, 127));
+        }
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(-2.0), Some(1.0)));
+        jobs.unplug("Other");
+        // The first one still holds them.
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (None, None));
+        jobs.unplug("Keys");
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(0.0), Some(0.0)));
+    }
+
+    #[test]
+    fn mod_has_its_own_use_until_it_gets_a_job() {
+        let mut jobs = Jobs::default();
+        assert!(jobs.hear("Keys", &turn(MOD, 127)));
+        assert_eq!(jobs.new_mod(), Some(1.0));
+        jobs.learn(Some("knob1"));
+        assert!(jobs.hear("Keys", &turn(MOD, 64)));
+        assert_eq!(jobs.new_mod(), Some(0.0));
+        jobs.hear("Keys", &turn(MOD, 65));
+        assert_eq!(jobs.turns(|_| 0.5), [(Does::Knob(0), place(65))]);
+        assert_eq!(jobs.new_mod(), None);
+        // Another keyboard keeps its own.
+        jobs.hear("Other", &turn(MOD, 127));
+        assert_eq!(jobs.new_mod(), Some(1.0));
+        jobs.unplug("Other");
+        jobs.new_mod();
+        jobs.forget(None);
+        jobs.hear("Keys", &turn(MOD, 127));
+        assert_eq!(jobs.new_mod(), Some(1.0));
+    }
+
+    #[test]
+    fn what_the_pads_send_bends_no_keys() {
+        let mut jobs = Jobs::default();
+        jobs.hear("Pads", &pitch(DRUM_CHANNEL, 0));
+        jobs.hear("Pads", &[0xB0 | DRUM_CHANNEL, MOD, 127]);
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (None, None));
+    }
+
     /// With this job given to that number of the device "Keys".
     fn with(jobs: &[(&str, u8, bool)]) -> Jobs {
         let assigned = jobs.iter().map(|(job, number, is_reversed)| Assigned {
@@ -531,7 +720,7 @@ mod tests {
             job: (*job).into(),
             is_reversed: *is_reversed,
         });
-        let mut jobs = Jobs::new(assigned.collect());
+        let mut jobs = Jobs::new(assigned.collect(), USUAL_BEND);
         jobs.plug_in("Keys");
         jobs
     }

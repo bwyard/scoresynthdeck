@@ -82,6 +82,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         push,
         panic,
         buttons_do,
+        bend,
         sampler_commands::begins,
         sampler_commands::folder,
         sampler_commands::try_file,
@@ -159,6 +160,12 @@ pub fn forget(app: State<App>, handle: Option<Handle>) -> Answer<()> {
 #[tauri::command]
 pub fn reverse(app: State<App>, handle: Handle) {
     app.reverse(&handle);
+}
+
+/// How many half steps a keyboard bends the pitch.
+#[tauri::command]
+pub fn bend(app: State<App>, notes: u8) {
+    app.bend(notes);
 }
 
 /// How the deck shares its beat with other MIDI devices, and the ones that it can lead.
