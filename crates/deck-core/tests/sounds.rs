@@ -5,13 +5,18 @@
     clippy::cast_precision_loss
 )]
 
+mod later_noise;
+mod one_by_one;
+
 use deck_core::{
     BLOCK, Event, GROUPS, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts, name_of,
 };
+use later_noise::after_notes;
+use one_by_one::my_turn;
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
-/// Noise and plucks differ every time, so they are played more than once.
+/// Every note of noise or of a plucked string is a little different, so more than one is played.
 const TIMES: usize = 6;
 /// Made of noise or of clashing tones, so they have no note to measure.
 const NO_NOTE: [&str; 17] = [
@@ -40,17 +45,26 @@ const DIES_AWAY: &str = "Donk";
 /// The first one that Score makes. Before it are those of Plaits.
 const SCORE: u8 = 24;
 
-fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+fn turned(sound: u8, dials: &[(u8, f32)]) -> impl Iterator<Item = Event> {
     let knobs = dials.iter().map(|(knob, value)| Event::Knob {
         part: KEYS,
         knob: *knob,
         value: *value,
     });
     let chosen = [Event::Sound { part: KEYS, sound }];
-    heard(chosen.into_iter().chain(knobs), note)
+    chosen.into_iter().chain(knobs)
+}
+
+fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+    heard(turned(sound, dials), note)
 }
 
 fn ready(preset: &Preset, note: u8) -> Vec<f32> {
+    ready_after(0, preset, note)
+}
+
+/// With the noise that it has after this many other notes.
+fn ready_after(before: usize, preset: &Preset, note: u8) -> Vec<f32> {
     let Preset {
         sound,
         knobs,
@@ -63,7 +77,7 @@ fn ready(preset: &Preset, note: u8) -> Vec<f32> {
         knobs,
         shape,
     };
-    heard_for(3, [chosen], note)
+    heard_for(3, after_notes(before).chain([chosen]), note)
 }
 
 fn chosen(sound: u8, dials: &[(u8, f32)]) -> Synth {
@@ -189,7 +203,7 @@ fn repeats(sound: &[f32], hz: f32) -> f32 {
 
 fn average(sound: u8, dials: &[(u8, f32)], measure: impl Fn(&[f32]) -> f32) -> f32 {
     (0..TIMES)
-        .map(|_| measure(&play(sound, 60, dials)))
+        .map(|before| measure(&heard(after_notes(before).chain(turned(sound, dials)), 60)))
         .sum::<f32>()
         / TIMES as f32
 }
@@ -210,6 +224,7 @@ fn dials(sound: &Sound, name: &str) -> Vec<u8> {
 /// A song has the number of a sound and not its name, so this list may only get longer.
 #[test]
 fn every_sound_keeps_its_number() {
+    let _turn = my_turn();
     let names = [
         "FM basses",
         "FM keys",
@@ -273,6 +288,7 @@ fn every_sound_keeps_its_number() {
 /// A sound without one could not be found among the others.
 #[test]
 fn every_sound_of_score_and_of_our_own_is_among_the_ready_made_ones() {
+    let _turn = my_turn();
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         assert!(
             ready_made().any(|preset| preset.sound == number),
@@ -284,6 +300,7 @@ fn every_sound_of_score_and_of_our_own_is_among_the_ready_made_ones() {
 
 #[test]
 fn a_key_plays_its_own_note() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for (number, sound) in sounds().filter(|(_, sound)| !NO_NOTE.contains(&sound.name)) {
         // Other chords have notes of their own, and waves that are apart have more than one.
@@ -315,6 +332,7 @@ fn a_key_plays_its_own_note() {
 
 #[test]
 fn dials_do_what_their_words_say() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for (number, sound) in sounds() {
         for (name, measure, least) in [
@@ -353,6 +371,7 @@ fn below_the_note(sound: &[f32]) -> f32 {
 #[test]
 fn every_other_knob_of_score_does_what_its_words_say() {
     type Meaning = (&'static str, u8, fn(&[f32]) -> f32, f32);
+    let _turn = my_turn();
     let meanings: [Meaning; 11] = [
         ("Spread", 60, unevenness, 1.01),
         ("Edge", 60, brightness, 1.5),
@@ -408,6 +427,7 @@ fn every_other_knob_of_score_does_what_its_words_say() {
 
 #[test]
 fn a_bow_near_the_bridge_is_brighter() {
+    let _turn = my_turn();
     let (bowed, _) = sounds()
         .find(|(_, one)| one.name == "Bowed string")
         .unwrap();
@@ -420,6 +440,7 @@ fn a_bow_near_the_bridge_is_brighter() {
 
 #[test]
 fn with_a_lively_touch_a_hard_key_is_brighter() {
+    let _turn = my_turn();
     for (number, sound) in sounds().filter(|(_, sound)| !dials(sound, "Touch").is_empty()) {
         let touch = dials(sound, "Touch")[0];
         let brighter = |value: f32| {
@@ -437,6 +458,7 @@ fn with_a_lively_touch_a_hard_key_is_brighter() {
 /// Every kind and size in a list of Score, not only the first.
 #[test]
 fn every_choice_of_score_sounds_different_and_gets_brighter() {
+    let _turn = my_turn();
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         let list = sound.dials().next().map_or(vec![], |dial| dial.choices());
         let heard: Vec<_> = list
@@ -462,6 +484,7 @@ fn every_choice_of_score_sounds_different_and_gets_brighter() {
 
 #[test]
 fn a_held_sound_of_score_fades_as_slowly_as_the_dial_says() {
+    let _turn = my_turn();
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         for fade in dials(sound, "Fades out") {
             let after = |value: f32| {
@@ -482,6 +505,7 @@ fn a_held_sound_of_score_fades_as_slowly_as_the_dial_says() {
 /// The deck softens what is above 1, and with many keys at once this is what it gets.
 #[test]
 fn score_stays_within_its_level_at_every_corner_of_its_knobs_and_ends() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         for corner in 0..8_u8 {
@@ -509,6 +533,7 @@ fn score_stays_within_its_level_at_every_corner_of_its_knobs_and_ends() {
 /// When all voices are taken a new note gets the place of an old one, and other sounds can be picked during a note.
 #[test]
 fn a_sound_that_takes_the_place_of_another_does_not_click() {
+    let _turn = my_turn();
     let numbers = ["Organ", "Supersaw", "Blown pipe"]
         .map(|name| sounds().find(|(_, sound)| sound.name == name).unwrap().0);
     let roughest = |sound: &[f32]| {
@@ -545,6 +570,7 @@ fn a_sound_that_takes_the_place_of_another_does_not_click() {
 
 #[test]
 fn rain_and_wind_fade_as_slowly_as_the_dial_says() {
+    let _turn = my_turn();
     let after = |sound: &[f32]| power(&sound[SECOND * 5 / 4..SECOND * 3]);
     for (number, sound) in sounds().filter(|(_, sound)| ["Rain", "Wind"].contains(&sound.name)) {
         let [quickly, slowly] = [0.1, 0.9].map(|value| average(number, &[(3, value)], after));
@@ -559,6 +585,7 @@ fn rain_and_wind_fade_as_slowly_as_the_dial_says() {
 /// It is quiet between its drops, and that must not end the note.
 #[test]
 fn rain_falls_for_as_long_as_the_key_is_held() {
+    let _turn = my_turn();
     let (rain, _) = sounds().find(|(_, sound)| sound.name == "Rain").unwrap();
     for drops in [0.0, 0.25, 0.6] {
         let mut synth = Synth::new(RATE, first_parts());
@@ -602,6 +629,7 @@ fn rain_falls_for_as_long_as_the_key_is_held() {
 
 #[test]
 fn wind_goes_from_a_rumble_to_brighter() {
+    let _turn = my_turn();
     let [rumble, whoosh] = [0.0, 1.0].map(|kind| average(17, &[(0, kind), (2, 0.0)], brightness));
     assert!(whoosh > rumble * 1.2, "{rumble} to {whoosh}");
 }
@@ -609,6 +637,7 @@ fn wind_goes_from_a_rumble_to_brighter() {
 /// The game chip can also step through a chord by itself. Then a key plays another note each time.
 #[test]
 fn a_key_sounds_the_same_every_time() {
+    let _turn = my_turn();
     let (game_chip, _) = sounds()
         .find(|(_, sound)| sound.name == "Game chip")
         .unwrap();
@@ -650,6 +679,7 @@ fn a_key_sounds_the_same_every_time() {
 
 #[test]
 fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for preset in ready_made() {
         for note in [36, 60, 84] {
@@ -682,6 +712,7 @@ fn the_highest_keys_are_about_as_loud_as_the_middle_ones() {
         "Music box",
         "Wooden bar",
     ];
+    let _turn = my_turn();
     let lifted: Vec<_> = ready_made()
         .filter(|preset| LIFTED.contains(&preset.name))
         .collect();
@@ -708,6 +739,7 @@ fn the_highest_keys_are_about_as_loud_as_the_middle_ones() {
 /// Its tones are up to 24 times higher than the key, so on a high key they can be out of reach.
 #[test]
 fn every_key_of_the_organ_is_heard_however_bright_it_is() {
+    let _turn = my_turn();
     let (organ, _) = sounds().find(|(_, sound)| sound.name == "Organ").unwrap();
     for bright in [0.0, 0.3, 0.6, 1.0] {
         let level = |note: u8| loudness(&play(organ, note, &[(1, bright)]));
@@ -723,8 +755,9 @@ fn every_key_of_the_organ_is_heard_however_bright_it_is() {
 #[test]
 fn ready_made_sounds_are_about_as_loud_as_each_other() {
     const NEAR: f32 = 17.0;
+    let _turn = my_turn();
     let level = |preset: &Preset| {
-        let all = (0..TIMES).map(|_| loudness(&ready(preset, 60)));
+        let all = (0..TIMES).map(|before| loudness(&ready_after(before, preset, 60)));
         all.sum::<f32>() / TIMES as f32
     };
     let all: Vec<_> = ready_made()
@@ -767,6 +800,7 @@ const DRIFTS: &str = "Planets";
 
 #[test]
 fn a_ready_made_sound_is_in_tune() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for preset in GROUPS
         .iter()
@@ -796,10 +830,12 @@ fn a_ready_made_sound_is_in_tune() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The middle of a few plays, because a plucked string begins with other noise every time. One play in
+/// The middle of a few plays, because every note of a plucked string begins with other noise. One play in
 /// twenty of the muted string seems far off, which with five plays was sometimes the middle one.
 fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
-    let mut all = [(); 9].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    let mut all: [i16; 9] = std::array::from_fn(|before| {
+        cents_off(&ready_after(before, preset, 60)[SECOND / 10..], hz)
+    });
     all.sort_unstable();
     all[4]
 }
@@ -807,6 +843,7 @@ fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
 /// A name that is gone would leave out nothing, and nobody would see it.
 #[test]
 fn what_is_left_out_is_still_there() {
+    let _turn = my_turn();
     let synths = SOUNDS.map(|sound| sound.name);
     assert!(
         NO_NOTE
@@ -825,6 +862,7 @@ fn what_is_left_out_is_still_there() {
 /// Only what somebody can hear may use up the loudness.
 #[test]
 fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for preset in ready_made() {
         let played = ready(preset, 60);
@@ -842,6 +880,7 @@ fn a_ready_made_sound_does_not_rumble_below_what_can_be_heard() {
 
 #[test]
 fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
+    let _turn = my_turn();
     let mut names = std::collections::BTreeSet::new();
     let [first, ..] = first_parts();
     for preset in ready_made() {
@@ -865,6 +904,7 @@ fn a_ready_made_sound_has_a_name_of_its_own_until_a_knob_is_turned() {
 /// Both are in the list. A part with this name must not be one of two different sounds.
 #[test]
 fn a_ready_made_sound_has_the_name_of_a_synth_only_when_that_synth_makes_it() {
+    let _turn = my_turn();
     let mut names = std::collections::BTreeSet::new();
     assert!(SOUNDS.iter().all(|sound| names.insert(sound.name)));
     for preset in ready_made() {
@@ -879,6 +919,7 @@ fn a_ready_made_sound_has_the_name_of_a_synth_only_when_that_synth_makes_it() {
 
 #[test]
 fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
+    let _turn = my_turn();
     let before = first_parts();
     let ready = |sound, knob| {
         let knobs = [knob; 4];
@@ -900,6 +941,7 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
 
 #[test]
 fn a_ready_made_sound_is_in_the_middle_of_its_place_in_a_list() {
+    let _turn = my_turn();
     for (name, wanted) in [
         ("Grand piano", "GRD PIANO1"),
         ("Happy chord", "Major"),

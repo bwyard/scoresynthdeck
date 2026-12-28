@@ -1,8 +1,11 @@
+mod one_by_one;
+
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, GROUPS, Heard, KEYS, KNOBS, Layer,
     MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take, changed,
     first_parts, name_of, render,
 };
+use one_by_one::my_turn;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -49,6 +52,7 @@ fn listen(deck: &mut Deck<Alone>, orders: Vec<Order>, frames: usize) -> (Vec<f32
 
 #[test]
 fn every_sound_is_heard_and_ends() {
+    let _turn = my_turn();
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let mut synth = Synth::new(RATE, first_parts());
         synth.apply(Event::Sound {
@@ -69,6 +73,7 @@ fn every_sound_is_heard_and_ends() {
 
 #[test]
 fn every_pad_is_heard() {
+    let _turn = my_turn();
     let parts = first_parts();
     for (part, playing) in (0_u8..).zip(&parts).skip(1).take(PADS) {
         let mut synth = Synth::new(RATE, parts);
@@ -79,6 +84,7 @@ fn every_pad_is_heard() {
 
 #[test]
 fn a_held_note_lasts_until_it_is_let_go() {
+    let _turn = my_turn();
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(Event::Sound {
         part: KEYS,
@@ -94,6 +100,7 @@ fn a_held_note_lasts_until_it_is_let_go() {
 
 #[test]
 fn a_note_starts_within_five_milliseconds() {
+    let _turn = my_turn();
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(on(1, 33));
     let sound = seconds(&mut synth, 0.1);
@@ -103,6 +110,7 @@ fn a_note_starts_within_five_milliseconds() {
 
 #[test]
 fn many_notes_at_once_stay_in_range() {
+    let _turn = my_turn();
     let mut deck = Deck::new(RATE, Arc::default(), Alone::default());
     let chord = (40..80).map(|note| Order::Play(on(KEYS, note))).collect();
     let (sound, _) = listen(&mut deck, chord, 48_000);
@@ -112,6 +120,7 @@ fn many_notes_at_once_stay_in_range() {
 
 #[test]
 fn a_knob_stays_in_range_and_a_sound_brings_its_own() {
+    let _turn = my_turn();
     let knob = |value| Event::Knob {
         part: 0,
         knob: 1,
@@ -174,6 +183,7 @@ fn play(song: Song, frames: usize) -> (Vec<f32>, Vec<Heard>) {
 
 #[test]
 fn steps_are_played_in_time_and_go_round() {
+    let _turn = my_turn();
     let song = step(step(song(vec![]), 1, 0, 33), 1, 8, 33);
     let (sound, heard) = play(song, 5 * RATE as usize);
     let hits = heard
@@ -188,6 +198,7 @@ fn steps_are_played_in_time_and_go_round() {
 
 #[test]
 fn a_recorded_note_lights_its_key_only_while_the_key_has_that_sound() {
+    let _turn = my_turn();
     let layer = Layer {
         notes: vec![note(0, 4)],
         ..Layer::default()
@@ -224,6 +235,7 @@ fn a_recorded_note_lights_its_key_only_while_the_key_has_that_sound() {
 
 #[test]
 fn a_recorded_note_lights_its_key_again_when_its_sound_is_picked_from_the_list() {
+    let _turn = my_turn();
     let first = first_parts()[usize::from(KEYS)];
     let recorded = Note {
         voice: first,
@@ -260,6 +272,7 @@ fn a_recorded_note_lights_its_key_again_when_its_sound_is_picked_from_the_list()
 
 #[test]
 fn a_muted_layer_is_silent() {
+    let _turn = my_turn();
     let layer = |muted| Layer {
         muted,
         notes: vec![note(0, 4)],
@@ -300,6 +313,7 @@ fn quiet_until(sound: &[f32]) -> usize {
 
 #[test]
 fn what_the_microphone_heard_goes_round_in_time_at_every_tempo() {
+    let _turn = my_turn();
     for (tempo, wanted) in [(120.0, 48_000), (60.0, 96_000)] {
         let song = Song {
             tempo,
@@ -315,6 +329,7 @@ fn what_the_microphone_heard_goes_round_in_time_at_every_tempo() {
 
 #[test]
 fn what_the_microphone_heard_can_be_muted_and_is_not_heard_in_the_count_in() {
+    let _turn = my_turn();
     assert!(loudest(&render(&Arc::new(song(vec![knock(true)])), RATE, 1)) < 1e-6);
     let mut deck = Deck::new(RATE, Arc::new(song(vec![knock(false)])), Alone::default());
     let orders = vec![
@@ -342,6 +357,7 @@ fn roughest(sound: &[f32]) -> f32 {
 
 #[test]
 fn a_recording_stops_and_is_muted_without_a_click() {
+    let _turn = my_turn();
     let hum = |muted| {
         let mut layer = knock(muted);
         layer.take = layer.take.map(|take| Take {
@@ -370,6 +386,7 @@ fn a_recording_stops_and_is_muted_without_a_click() {
 
 #[test]
 fn a_recording_with_impossible_sizes_is_refused() {
+    let _turn = my_turn();
     let with = |ticks, sample_rate| {
         let mut layer = knock(false);
         layer.take = layer.take.map(|take| Take {
@@ -387,6 +404,7 @@ fn a_recording_with_impossible_sizes_is_refused() {
 
 #[test]
 fn a_layer_keeps_its_sound_when_the_part_gets_another() {
+    let _turn = my_turn();
     let layers = vec![Layer {
         muted: false,
         notes: vec![note(0, 4)],
@@ -400,6 +418,7 @@ fn a_layer_keeps_its_sound_when_the_part_gets_another() {
 
 #[test]
 fn it_counts_in_with_a_click_even_when_the_click_is_off() {
+    let _turn = my_turn();
     let mut deck = Deck::new(RATE, Arc::new(song(vec![])), Alone::default());
     let orders = vec![
         Order::Click(false),
@@ -419,6 +438,7 @@ fn it_counts_in_with_a_click_even_when_the_click_is_off() {
 
 #[test]
 fn volume_makes_a_part_louder_and_silent() {
+    let _turn = my_turn();
     let at = |value| {
         let mut synth = Synth::new(RATE, first_parts());
         synth.apply(Event::Volume { part: 1, value });
@@ -431,6 +451,7 @@ fn volume_makes_a_part_louder_and_silent() {
 
 #[test]
 fn turning_the_volume_down_does_not_make_the_sound_jump() {
+    let _turn = my_turn();
     let jump = |sound: &[f32]| {
         sound
             .windows(2)
@@ -451,6 +472,7 @@ fn turning_the_volume_down_does_not_make_the_sound_jump() {
 
 #[test]
 fn a_file_lasts_as_long_as_the_loops_in_it() {
+    let _turn = my_turn();
     let file = render(&Arc::new(step(song(vec![]), 1, 0, 33)), RATE, 2);
     let loops = 4 * RATE as usize;
     // The last tick can be cut short.
@@ -462,6 +484,7 @@ fn a_file_lasts_as_long_as_the_loops_in_it() {
 
 #[test]
 fn a_damaged_song_is_refused() {
+    let _turn = my_turn();
     assert!(Song::default().is_sound());
     assert_eq!(song(vec![]).length(), BAR);
     let mut few = Song::default();
@@ -481,6 +504,7 @@ fn a_damaged_song_is_refused() {
 
 #[test]
 fn a_sound_has_no_dial_for_fading_where_that_does_nothing() {
+    let _turn = my_turn();
     let played = |sound: u8, value: f32| {
         let part = KEYS;
         let mut synth = Synth::new(RATE, first_parts());
@@ -520,6 +544,7 @@ fn a_sound_has_no_dial_for_fading_where_that_does_nothing() {
 
 #[test]
 fn a_tap_that_is_over_at_once_is_heard() {
+    let _turn = my_turn();
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(on(1, 33));
     synth.apply(off(1, 33));
@@ -547,6 +572,7 @@ fn a_tap_that_is_over_at_once_is_heard() {
 
 #[test]
 fn the_shortest_note_is_heard_at_every_tempo() {
+    let _turn = my_turn();
     for tempo in [40.0, 120.0, 240.0] {
         let layer = Layer {
             notes: vec![Note {
@@ -565,6 +591,7 @@ fn the_shortest_note_is_heard_at_every_tempo() {
 
 #[test]
 fn a_file_does_not_begin_the_loop_once_more() {
+    let _turn = my_turn();
     for rate in [8_000, 11_025, 22_050, 44_100, 48_000] {
         for bars in 1..=8 {
             let fast = Song {
@@ -605,6 +632,7 @@ fn steps(rate: u32, tempo: f32, count_in: bool, frames: usize) -> Vec<(i64, usiz
 
 #[test]
 fn every_step_comes_in_time_round_after_round() {
+    let _turn = my_turn();
     for (rate, tempo) in [(48_000, 120.0), (44_100, 97.0), (44_100, 240.0)] {
         for count_in in [false, true] {
             let step_frames = f64::from(rate) * 60.0 / f64::from(tempo) / 4.0;
@@ -625,6 +653,7 @@ fn every_step_comes_in_time_round_after_round() {
 
 #[test]
 fn nothing_of_the_song_is_played_while_it_counts_in() {
+    let _turn = my_turn();
     let layer = Layer {
         notes: vec![note(BAR - STEP, 4)],
         ..Layer::default()
@@ -659,6 +688,7 @@ fn nothing_of_the_song_is_played_while_it_counts_in() {
 
 #[test]
 fn a_drum_is_heard_every_time_however_long_its_key_is_held_on() {
+    let _turn = my_turn();
     // Kick, snare and hi-hat, more often than there are voices.
     for (pad, note) in [(1, 33), (3, 48), (5, 72)] {
         for (release, held) in [(1.0, 0.05), (0.5, 0.05), (0.5, 3.0)] {
@@ -681,6 +711,7 @@ fn a_drum_is_heard_every_time_however_long_its_key_is_held_on() {
 
 #[test]
 fn a_file_with_effects_is_never_shorter_than_its_loops() {
+    let _turn = my_turn();
     let echo = |value| Change::Effect {
         dial: EffectDial::Echo,
         value,
@@ -701,6 +732,7 @@ fn a_file_with_effects_is_never_shorter_than_its_loops() {
 
 #[test]
 fn a_held_note_that_moves_comes_back_after_it_was_quiet() {
+    let _turn = my_turn();
     for name in ["Wind", "Swarm"] {
         let number = SOUNDS.iter().position(|sound| sound.name == name);
         for what in (0_u8..10).map(|at| f32::from(at) / 9.0) {
@@ -831,6 +863,7 @@ mod anything {
             events in proptest::collection::vec(events(), 0..40),
             changes in proptest::collection::vec(changes(), 0..40),
         ) {
+            let _turn = my_turn();
             let parts = events.into_iter().fold(first_parts(), changed).to_vec();
             let song = Song { parts, ..Song::default() };
             prop_assert!(changes.into_iter().fold(song, Song::changed).is_sound());
@@ -841,6 +874,7 @@ mod anything {
             events in proptest::collection::vec(events(), 0..40),
             changes in proptest::collection::vec(changes(), 0..10),
         ) {
+            let _turn = my_turn();
             let song = changes.into_iter().fold(Song::default(), Song::changed);
             let mut deck = Deck::new(RATE, Arc::new(song), Alone::default());
             let (sound, _) = listen(&mut deck, events.into_iter().map(Order::Play).collect(), 9_600);

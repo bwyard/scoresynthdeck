@@ -5,10 +5,15 @@
     clippy::cast_precision_loss
 )]
 
+mod later_noise;
+mod one_by_one;
+
 use deck_core::{
     BLOCK, Event, GROUPS, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, changed,
     first_parts, name_of, render,
 };
+use later_noise::after_notes;
+use one_by_one::my_turn;
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -73,11 +78,14 @@ fn listen_to_the_end(synth: &mut Synth, seconds: f32) -> Vec<f32> {
 
 /// A key held for a while, and what is heard after it.
 fn play(sound: u8, turned: Turned, held: f32, after: f32) -> [Vec<f32>; 2] {
-    let mut synth = synth(RATE, sound, turned);
+    hold(&mut synth(RATE, sound, turned), held, after)
+}
+
+fn hold(synth: &mut Synth, held: f32, after: f32) -> [Vec<f32>; 2] {
     synth.apply(press(60));
-    let during = listen(&mut synth, held);
+    let during = listen(synth, held);
     synth.apply(Event::AllOff);
-    [during, listen(&mut synth, after)]
+    [during, listen(synth, after)]
 }
 
 fn power(sound: &[f32]) -> f32 {
@@ -122,9 +130,14 @@ fn at_hz(sound: &[f32], hz: f32) -> f32 {
     sum(f32::sin).powi(2) + sum(f32::cos).powi(2)
 }
 
-/// Noise is different every time, so it is played more than once.
-fn average(measure: impl Fn() -> f32) -> f32 {
-    (0..TIMES).map(|_| measure()).sum::<f32>() / TIMES as f32
+/// Every note has its own noise, so more than one is played.
+fn average(sound: u8, turned: Turned, measure: impl Fn(&mut Synth) -> f32) -> f32 {
+    let all = (0..TIMES).map(|before| {
+        let mut synth = synth(RATE, sound, turned);
+        after_notes(before).for_each(|event| synth.apply(event));
+        measure(&mut synth)
+    });
+    all.sum::<f32>() / TIMES as f32
 }
 
 fn numbers() -> impl Iterator<Item = u8> {
@@ -146,6 +159,7 @@ const DIE_AWAY: [&str; 4] = ["Donk", "Booming bass", "House piano", "Six waves"]
 
 #[test]
 fn a_sound_that_lasts_starts_as_slowly_as_the_attack_says() {
+    let _turn = my_turn();
     for sound in [CLASSIC, 5, 9, 12] {
         let [at_once, soon, slowly] = [0.0, 0.5, 1.0]
             .map(|value| rise(&play(sound, &[(ShapeDial::Attack, value)], 4.0, 0.0)[0]));
@@ -157,9 +171,12 @@ fn a_sound_that_lasts_starts_as_slowly_as_the_attack_says() {
 
 #[test]
 fn every_sound_starts_softer_with_an_attack() {
+    let _turn = my_turn();
     for sound in numbers() {
         let [plain, soft] = [0.0, 0.7].map(|value| {
-            average(|| power(&play(sound, &[(ShapeDial::Attack, value)], 0.1, 0.0)[0]))
+            average(sound, &[(ShapeDial::Attack, value)], |synth| {
+                power(&hold(synth, 0.1, 0.0)[0])
+            })
         });
         assert!(soft < plain * 0.05, "{} {plain} {soft}", name(sound));
     }
@@ -167,6 +184,7 @@ fn every_sound_starts_softer_with_an_attack() {
 
 #[test]
 fn every_sound_can_be_cut_short() {
+    let _turn = my_turn();
     for sound in numbers() {
         let turned = [(ShapeDial::Release, 0.0)];
         let mut synth = synth(RATE, sound, &turned);
@@ -180,17 +198,17 @@ fn every_sound_can_be_cut_short() {
 
 #[test]
 fn a_sound_fades_as_slowly_as_the_release_says() {
+    let _turn = my_turn();
     let mut bad = vec![];
     for sound in
         numbers().filter(|sound| *sound > FM_PADS && !rings(*sound) && name(*sound) != DIE_AWAY[0])
     {
         let lengths = [0.1, 0.5, 0.75, 1.0].map(|value| {
-            average(|| {
-                let mut synth = synth(RATE, sound, &[(ShapeDial::Release, value)]);
+            average(sound, &[(ShapeDial::Release, value)], |synth| {
                 synth.apply(press(60));
-                let during = listen(&mut synth, 0.5);
+                let during = listen(synth, 0.5);
                 synth.apply(Event::AllOff);
-                let after = listen_to_the_end(&mut synth, 12.0);
+                let after = listen_to_the_end(synth, 12.0);
                 length(&after, power(&during[during.len() / 2..]).sqrt())
             })
         });
@@ -210,6 +228,7 @@ fn a_sound_fades_as_slowly_as_the_release_says() {
 /// Many FM sounds fade while their key is held, so a long release can't always make them last.
 #[test]
 fn a_ready_made_fm_sound_never_ends_sooner_with_a_longer_release() {
+    let _turn = my_turn();
     let mut bad = vec![];
     let presets = GROUPS.iter().flat_map(|group| group.presets);
     for preset in presets.filter(|preset| preset.sound <= FM_PADS) {
@@ -243,6 +262,7 @@ fn a_ready_made_fm_sound_never_ends_sooner_with_a_longer_release() {
 /// The middle must not be a place where the sound suddenly changes.
 #[test]
 fn around_the_middle_the_release_changes_little() {
+    let _turn = my_turn();
     for sound in [1, FM_PADS, CLASSIC] {
         let [below, own, above] = [0.49, 0.5, 0.51].map(|value| {
             let [during, after] = play(sound, &[(ShapeDial::Release, value)], 0.5, 6.0);
@@ -255,19 +275,23 @@ fn around_the_middle_the_release_changes_little() {
 
 #[test]
 fn a_drum_is_not_made_longer_by_its_key() {
+    let _turn = my_turn();
     let play = |value| play(KICK, &[(ShapeDial::Release, value)], 0.05, 1.0);
     assert_eq!(play(0.5), play(1.0));
 }
 
 #[test]
 fn the_filter_takes_away_what_is_high() {
+    let _turn = my_turn();
     let highs = |sound: &[f32]| {
         let change: Vec<f32> = sound.windows(2).map(|two| two[1] - two[0]).collect();
         power(&change)
     };
     for sound in numbers() {
         let [open, half, closed] = [1.0, 0.4, 0.0].map(|value| {
-            average(|| highs(&play(sound, &[(ShapeDial::Cutoff, value)], 1.0, 0.0)[0]))
+            average(sound, &[(ShapeDial::Cutoff, value)], |synth| {
+                highs(&hold(synth, 1.0, 0.0)[0])
+            })
         });
         assert!(half < open, "{}", name(sound));
         assert!(closed < open * 0.02, "{} {open} {closed}", name(sound));
@@ -276,6 +300,7 @@ fn the_filter_takes_away_what_is_high() {
 
 #[test]
 fn the_filter_falls_12_db_an_octave_and_leaves_what_is_low() {
+    let _turn = my_turn();
     let heard = |turned: Turned| play(CLASSIC, turned, 2.0, 0.0)[0][SECOND..].to_vec();
     let open = heard(&[]);
     // A cutoff of about 1100 Hz, two octaves above the key.
@@ -290,6 +315,7 @@ fn the_filter_falls_12_db_an_octave_and_leaves_what_is_low() {
 
 #[test]
 fn resonance_lifts_what_is_at_the_cutoff() {
+    let _turn = my_turn();
     let key = 261.626;
     let ratio = |resonance| {
         let turned = [(ShapeDial::Cutoff, 0.49), (ShapeDial::Resonance, resonance)];
@@ -302,6 +328,7 @@ fn resonance_lifts_what_is_at_the_cutoff() {
 
 #[test]
 fn a_shaped_sound_stays_in_tune() {
+    let _turn = my_turn();
     let peak = |sound: &[f32]| {
         (-40_i8..=40)
             .map(|step| 261.626 * (f32::from(step) / 480.0).exp2())
@@ -337,6 +364,7 @@ fn hum(turned: Turned) -> Synth {
 
 #[test]
 fn a_dial_that_is_turned_during_a_note_does_not_click() {
+    let _turn = my_turn();
     for dial in DIALS {
         for (from, to) in [(0.0, 1.0), (1.0, 0.0), (0.4, 0.6), (0.6, 0.4)] {
             for held in [true, false] {
@@ -369,6 +397,7 @@ fn a_dial_that_is_turned_during_a_note_does_not_click() {
 
 #[test]
 fn a_shaped_note_starts_and_ends_without_a_click() {
+    let _turn = my_turn();
     let mut synth = hum(&[]);
     synth.apply(press(36));
     let plain = listen(&mut synth, 1.0)[4_800..].to_vec();
@@ -384,6 +413,7 @@ fn a_shaped_note_starts_and_ends_without_a_click() {
 /// More notes than there are voices, so each new one takes a voice that still sounds.
 #[test]
 fn a_voice_that_is_taken_over_does_not_click() {
+    let _turn = my_turn();
     let rough = |attack: f32| {
         let mut synth = hum(&[(ShapeDial::Attack, attack), (ShapeDial::Release, 1.0)]);
         let sound: Vec<f32> = (0..40_u8)
@@ -400,6 +430,7 @@ fn a_voice_that_is_taken_over_does_not_click() {
 
 #[test]
 fn no_ready_made_sound_gets_too_loud_with_the_filter() {
+    let _turn = my_turn();
     for preset in GROUPS.iter().flat_map(|group| group.presets) {
         for cutoff in [0.3, 0.4, 0.5, 0.6, 0.8, 1.0] {
             let mut synth = Synth::new(RATE, first_parts());
@@ -420,6 +451,7 @@ fn no_ready_made_sound_gets_too_loud_with_the_filter() {
 
 #[test]
 fn every_shaped_sound_ends() {
+    let _turn = my_turn();
     for sound in numbers() {
         let turned = [(ShapeDial::Attack, 1.0), (ShapeDial::Release, 1.0)];
         let mut synth = synth(RATE, sound, &turned);
@@ -433,6 +465,7 @@ fn every_shaped_sound_ends() {
 
 #[test]
 fn a_shaped_sound_keeps_its_name() {
+    let _turn = my_turn();
     let [mut part, ..] = first_parts();
     part.shape.cutoff = 0.3;
     assert_eq!(name_of(&part), "Grand piano");
@@ -440,6 +473,7 @@ fn a_shaped_sound_keeps_its_name() {
 
 #[test]
 fn a_picked_sound_loses_the_shape_of_the_one_before() {
+    let _turn = my_turn();
     let shaped = DIALS
         .into_iter()
         .fold(first_parts(), |parts, dial| changed(parts, turn(dial, 0.3)));
@@ -477,6 +511,7 @@ fn a_picked_sound_loses_the_shape_of_the_one_before() {
 
 #[test]
 fn a_shape_stays_in_range() {
+    let _turn = my_turn();
     let parts = first_parts();
     for dial in DIALS {
         assert_eq!(changed(parts, turn(dial, f32::NAN)), parts);
@@ -493,6 +528,7 @@ fn a_shape_stays_in_range() {
 
 #[test]
 fn a_song_with_a_shape_out_of_range_is_not_played() {
+    let _turn = my_turn();
     assert!(Song::default().is_sound());
     let turns: [fn(&mut Shape) -> &mut f32; 4] = [
         |shape| &mut shape.attack,
@@ -511,6 +547,7 @@ fn a_song_with_a_shape_out_of_range_is_not_played() {
 
 #[test]
 fn a_ready_made_sound_with_a_wrong_shape_is_kept_out_or_brought_into_range() {
+    let _turn = my_turn();
     let parts = first_parts();
     let picked = |cutoff| {
         let shape = Shape {
@@ -532,6 +569,7 @@ fn a_ready_made_sound_with_a_wrong_shape_is_kept_out_or_brought_into_range() {
 
 #[test]
 fn a_layer_keeps_the_shape_it_was_recorded_with() {
+    let _turn = my_turn();
     let song = |recorded: Shape, now: Shape| {
         let mut parts = first_parts();
         parts[0].sound = CLASSIC;
