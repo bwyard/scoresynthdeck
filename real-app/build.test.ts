@@ -121,7 +121,7 @@ describe('a whole song with only Build and what it opens', () => {
       .poll(() => app.texts(ROWS))
       .toContainEqual(expect.stringContaining('different here'));
     await app.pressOnScreen('Notes');
-    expect(await app.text('.device h2')).toContain('Chorus, only here');
+    expect(await app.text('.device')).toContain('Chorus, only here');
   });
 
   it('becomes a sound file in which all of that is heard', async () => {
@@ -310,12 +310,14 @@ describe('a whole song with only Build and what it opens', () => {
       await expect.poll(isThere, { timeout: 15_000, interval: 300 }).toBe(true);
     };
     await begins(0.45);
+    await app.pressOnScreen('More');
     await app.setOnScreen('Swing', '100');
     await expect.poll(() => app.text('.device')).toContain('Swing 100 %');
     await begins(0.5);
     await app.press('Undo');
     await expect.poll(() => app.text('.device')).toContain('Swing 0 %');
     await begins(0.45);
+    await app.pressOnScreen('Close');
     await app.pressOnScreen('Show all sounds');
     // On Beat the keys go on with the pad.
     await app.pressOnScreen('Main');

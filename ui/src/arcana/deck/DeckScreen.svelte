@@ -1,6 +1,7 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
+  import BeatMore from '../../sigils/BeatMore.svelte';
   import BuildMore from '../../sigils/BuildMore.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
@@ -27,6 +28,8 @@
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
+  import ListSheet from '../../sigils/ListSheet.svelte';
+  import NotesMore from '../../sigils/NotesMore.svelte';
   import LoopSheet from '../../sigils/LoopSheet.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import ChopPage from '../../sigils/ChopPage.svelte';
@@ -106,10 +109,15 @@
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
-  const MORE: Partial<Record<Side, typeof DeckMain>> = { build: BuildMore };
+  const MORE: Partial<Record<Side, typeof DeckMain>> = {
+    beat: BeatMore,
+    build: BuildMore,
+    steps: NotesMore,
+  };
   /** What is open over the page. */
   const Over = $derived.by(() => {
     if (session.looping.isOpen) return LoopSheet;
+    if (session.more.box === 'list') return ListSheet;
     return session.more.box === 'more' ? MORE[session.side] : undefined;
   });
 

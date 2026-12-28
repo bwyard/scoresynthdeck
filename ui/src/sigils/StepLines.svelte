@@ -42,4 +42,5 @@
 />
 <ButtonRow>
   <Button onclick={picking.fill}>Fill with {listing.adds}</Button>
+  <Button onclick={listing.togglePanel}>Close</Button>
 </ButtonRow>

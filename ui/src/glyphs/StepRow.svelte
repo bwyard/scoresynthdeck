@@ -13,6 +13,8 @@
 
   type Props = {
     row: Row;
+    /** Large enough for a finger, with only the note. */
+    isLarge?: boolean;
     isChosen: boolean;
     /** Whether it is one of the lines that are changed together. */
     isPicked: boolean;
@@ -22,7 +24,16 @@
     onchoose: () => void;
     onok: () => void;
   };
-  const { row, isChosen, isPicked, isNow, isFollowed, onchoose, onok }: Props = $props();
+  const {
+    row,
+    isLarge = false,
+    isChosen,
+    isPicked,
+    isNow,
+    isFollowed,
+    onchoose,
+    onok,
+  }: Props = $props();
   const { nth, played } = $derived(row);
   const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
 
@@ -36,7 +47,10 @@
 <!-- A line is too thin to be sure of, so a finger only chooses it. OK, which has no place, does more. -->
 <button
   type="button"
-  class={['row', { beat: isBeat(row), bar: isFirst, now: isNow, picked: isPicked, on: isChosen }]}
+  class={[
+    'row',
+    { beat: isBeat(row), bar: isFirst, now: isNow, picked: isPicked, on: isChosen, large: isLarge },
+  ]}
   data-chosen={isChosen ? '' : undefined}
   aria-pressed={isChosen}
   aria-label="{rowText(row)}{isPicked ? ', picked' : ''}"
@@ -52,9 +66,13 @@
   <span class="number">{nth === 0 ? stepInBarOf(row) : ''}</span>
   {#if played}
     <b>{noteName(played.note)}</b>
-    <span class="number">{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span>
-    <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
-    <small>{[played.late, played.sound].filter(Boolean).join(', ')}</small>
+    {#if !isLarge}
+      <span class="number"
+        >{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span
+      >
+      <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
+      <small>{[played.late, played.sound].filter(Boolean).join(', ')}</small>
+    {/if}
   {/if}
 </button>
 
@@ -75,6 +93,13 @@
     background: #26232c;
     border: 0;
     border-radius: 4px;
+  }
+  .large {
+    height: auto;
+    min-height: 44px;
+  }
+  .large b {
+    font-size: 1.25em;
   }
   .beat {
     background: #46414f;

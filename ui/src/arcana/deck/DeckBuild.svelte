@@ -32,7 +32,7 @@
 <div>
   <TopLine
     {session}
-    hint={isArranged && !session.calm.has('used build') ? 'Touch a part to open it' : undefined}
+    hint={isArranged ? session.calm.hint('build', 'Touch a part to open it') : undefined}
   >
     <h2>{titleOf(tape.song, tape.song.open)}</h2>
   </TopLine>

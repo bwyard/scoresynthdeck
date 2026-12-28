@@ -28,6 +28,7 @@ import {
   turnedBy,
   turnedTo,
   TURNS,
+  USUAL,
 } from './listing';
 import { layerName } from './layers';
 import { inRange, noteName } from './notes';
@@ -54,6 +55,7 @@ type Around = {
 };
 
 const RECORDS = 'Finish the recording first';
+const WRITES = 'What you play is written down';
 const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 const GO_ON_KNOB = 1;
@@ -120,6 +122,13 @@ export const createListing = (around: Around) => {
 
   /** The part whose sound a new note gets. */
   const adding = $derived(shown.kind === 'beat' ? shown.part : selected());
+
+  const chosen = $derived(choices.findIndex((choice) => isSameShown(choice.shown, shown)));
+  /** Opens a layer, or the beat of a sound. */
+  const show = (next: Shown) => {
+    picking.close();
+    wanted = next;
+  };
 
   const isRecording = () => tape.recording || tape.listening;
   const isBusy = () => {
@@ -345,23 +354,27 @@ export const createListing = (around: Around) => {
   };
 
   return {
-    get choices() {
-      return choices;
+    /** All that it can show. */
+    get list() {
+      return {
+        name: 'What to show',
+        names: choices.map(({ name }) => name),
+        at: chosen,
+        pick: (at: number) => {
+          const choice = choices[at];
+          if (choice) show(choice.shown);
+        },
+      };
     },
-    /** Which of the choices is open. */
-    get chosen() {
-      return choices.findIndex((choice) => isSameShown(choice.shown, shown));
-    },
-    /** Opens a layer, or the beat of a sound. */
-    show: (next: Shown) => {
-      picking.close();
-      wanted = next;
-    },
+    show,
     writing,
     picking,
     hearing,
     get panel() {
       return panel;
+    },
+    get isMore() {
+      return panel === 'more';
     },
     /** Shows everything else that can be done, or goes back to the note of the line. */
     togglePanel: () => {
@@ -396,7 +409,13 @@ export const createListing = (around: Around) => {
     },
     /** One line about what is shown. */
     get about() {
-      return writing.isOn ? 'What you play is written down' : about;
+      return writing.isOn ? WRITES : about;
+    },
+    /** The part of it that is not always so. */
+    get news() {
+      if (closed) return undefined;
+      if (writing.isOn) return WRITES;
+      return layer && about !== USUAL ? about : undefined;
     },
     get rows() {
       return rows;

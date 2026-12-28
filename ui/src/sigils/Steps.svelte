@@ -26,7 +26,7 @@
       ...one,
       isNow: isStepNow(one, beating.ticks, tape.step),
       isStrong: one.at % BEAT === 0,
-      others: beats
+      others: (session.calm.has('other sounds') ? beats : [])
         .filter(({ beat }) => beat.some(({ at }) => at >= one.at && at < one.at + beating.ticks))
         .slice(0, MOST_DOTS),
     })),
@@ -45,7 +45,10 @@
       class={{ strong: isStrong, on: note !== null, now: isNow }}
       aria-label="Step {step + 1}{afterText(after)}"
       aria-pressed={note !== null}
-      onclick={() => session.toggleHit(at)}
+      onclick={() => {
+        session.calm.use('beat');
+        void session.toggleHit(at);
+      }}
     >
       <span>
         {note !== null && isNamed ? noteName(note) : step + 1}{#if after}<em>+{after}</em>{/if}

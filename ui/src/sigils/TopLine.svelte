@@ -8,13 +8,15 @@
     session: Session;
     /** The one thing to know here, for who did not do it yet. */
     hint?: string | undefined;
-    /** Which part it is about. */
+    /** Something that is so just now. It goes before the hint. */
+    about?: string | undefined;
+    /** Which part it is about. The hint takes its place, unless a change is only for here. */
     where?: string | undefined;
     /** What the page is about. */
     children: Snippet;
   };
   /** The same on Build, Beat and Notes: how long the loop is, what the page is about, and More. */
-  const { session, hint, where, children }: Props = $props();
+  const { session, hint, about, where, children }: Props = $props();
   const old = untrack(() => session.news);
   /** The same words can be news again, such as when a song is saved twice. */
   const isNews = $derived(session.news !== old);
@@ -24,8 +26,10 @@
   <LoopButton looping={session.looping} />
   {@render children()}
   <div>
-    {#if where && !(hint && !isNews)}<small>{where}</small>{/if}
-    <p role="status">{isNews ? session.news.text : (hint ?? '')}</p>
+    {#if where && (about !== undefined || hint === undefined || session.arranging.isOnlyHere)}<small
+        >in <span>{where}</span></small
+      >{/if}
+    <p role="status">{isNews ? session.news.text : (about ?? hint ?? '')}</p>
   </div>
   <Button
     aria-expanded={session.more.box === 'more'}
@@ -56,6 +60,12 @@
     max-height: 3.3rem;
     overflow: hidden;
     line-height: 1.15;
+  }
+  small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   p,
   small {

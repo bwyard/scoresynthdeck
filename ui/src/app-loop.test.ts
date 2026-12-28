@@ -74,7 +74,7 @@ describe('the button for how long the loop is', () => {
     await user.click(onScreen().getByRole('button', { name: 'Beat' }));
     await user.click(loopButton('9.6'));
     expect(sheet().getByRole('button', { name: '4, 9.6 seconds' })).toHaveFocus();
-    expect(screen.getByRole('group', { name: 'Which sound' }).closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Sound after' }).closest('[inert]')).not.toBeNull();
     steer(screen.getByRole('region', { name: 'Screen' }), 'ok');
     await user.click(onScreen().getByRole('button', { name: 'Build' }));
     expect(onScreen().queryByRole('region', { name: 'Loop' })).toBeNull();

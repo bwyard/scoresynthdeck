@@ -42,3 +42,97 @@ are welcome, but no row may go.**
 | Knob 2: Place | `Build` > `Place 2` |
 | Knob 3: Times | `Build` > `Times 1` |
 | Knob 4: Ending | `Build` > `Ending None` |
+
+## Beat: which steps play?
+
+| Before | Now |
+| --- | --- |
+| Sound before | `Beat` > `Sound before` |
+| Sound after | `Beat` > `Sound after` |
+| The list of all sounds, as on the page Sounds | `Beat` > `All sounds` > `Find a sound` |
+| The name of the sound, which lights up | `Beat` > `Kick A1` |
+| The part it is for | `Beat` > `Step 2` > `in Verse, everywhere` |
+| "Touch a step to add it", with the note | `Beat` > `More` > `Touch a step to add` |
+| "Hit a pad to go to its beat" | `Help` > `Make a beat` > `Hit another pad` |
+| Longer steps | `Beat` > `More` > `Longer steps` |
+| Shorter steps | `Beat` > `More` > `Shorter steps` |
+| How long a step is | `Beat` > `More` > `16th` |
+| Beats before | `Beat` > `More` > `Shorter steps` > `Shorter steps` > `Close` > `Beats before` |
+| Next beats | `Beat` > `More` > `Shorter steps` > `Shorter steps` > `Close` > `Next beats` |
+| The first step | `Beat` > `Step 1` |
+| The last step | `Beat` > `Step 16` |
+| How many notes come between two steps | `Beat` > `Step 1, 1 note after it` |
+| Notes that are not on any step | `Beat` > `1 note between the steps` |
+| "Also playing", with the names | `Beat` > `More` > `Also playing: Kick` |
+| The dots of other sounds on the steps | `Beat` > `More` > `Show them on the steps` |
+| Speed, as a number | `Beat` > `Speed` |
+| Loop | `Beat` > `Loop 4.8 s` |
+| Swing | `Beat` > `More` > `Swing` |
+| Knob 1: Row | `Beat` > `Row` |
+| Knob 2: Group | `Beat` > `Group` |
+| Knob 3: Sound | `Beat` > `Sound Kick` |
+| Knob 4: This sound | `Beat` > `This sound` |
+
+## Notes: which note is here?
+
+| Before | Now |
+| --- | --- |
+| The list of all layers and beats | `Build` > `Notes` > `What to show` > `2 Microphone` |
+| The part it is for | `Build` > `Notes` > `Bar 1, step 2` > `in Verse, everywhere` |
+| New layer | `Build` > `Notes` > `More` > `New layer` |
+| All parts | `Build` > `Notes` > `More` > `All parts` |
+| Loop | `Build` > `Notes` > `Loop 4.8 s` |
+| "This beat goes round every bar" | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `This beat goes round every bar` |
+| "A note here gets", with the sound | `Build` > `Notes` > `More` > `New layer` > `More` > `A note here gets` |
+| "What you play is written down" | `Build` > `Notes` > `More` > `Keys write` > `What you play is written down` |
+| "It has no notes to change" | `Build` > `Notes` > `What to show` > `2 Microphone` > `It has no notes to change` |
+| A line for every step | `Build` > `Notes` > `Bar 1, step 2` |
+| About 15 lines at once | `Build` > `Notes` > `More` > `Show everything` |
+| The column with the note | `Build` > `Notes` > `C4` |
+| The column Loud | `Build` > `Notes` > `More` > `Show everything` > `Close` > `Loud` |
+| The column Long | `Build` > `Notes` > `More` > `Show everything` > `Close` > `Long` |
+| The column with "a bit late" and the sound | `Build` > `Notes` > `More` > `Show everything` > `Close` > `a bit late` |
+| Bar before | `Build` > `Notes` > `More` > `Bar before` |
+| Line before | `Build` > `Notes` > `More` > `Line before` |
+| Next line | `Build` > `Notes` > `More` > `Next line` |
+| Next bar | `Build` > `Notes` > `More` > `Next bar` |
+| Earlier | `Build` > `Notes` > `More` > `Earlier` |
+| Later | `Build` > `Notes` > `More` > `Later` |
+| Put on step | `Build` > `Notes` > `Bar 1, step 3` > `More` > `Put on step` |
+| Which step it is | `Build` > `Notes` > `More` > `Step 1` |
+| Lower note | `Build` > `Notes` > `Lower note` |
+| Higher note | `Build` > `Notes` > `Higher note` |
+| Softer | `Build` > `Notes` > `More` > `Softer` |
+| Louder | `Build` > `Notes` > `More` > `Louder` |
+| Shorter | `Build` > `Notes` > `More` > `Shorter` |
+| Longer | `Build` > `Notes` > `More` > `Longer` |
+| Add, with the note | `Build` > `Notes` > `Add` |
+| Take away | `Build` > `Notes` > `Take away` |
+| Pick lines | `Build` > `Notes` > `More` > `Pick lines` |
+| Copy | `Build` > `Notes` > `More` > `Pick lines` > `Copy` |
+| Cut | `Build` > `Notes` > `More` > `Pick lines` > `Cut` |
+| Pick all | `Build` > `Notes` > `More` > `Pick lines` > `Pick all` |
+| All lower | `Build` > `Notes` > `More` > `Pick lines` > `All lower` |
+| All higher | `Build` > `Notes` > `More` > `Pick lines` > `All higher` |
+| All softer | `Build` > `Notes` > `More` > `Pick lines` > `All softer` |
+| All louder | `Build` > `Notes` > `More` > `Pick lines` > `All louder` |
+| Fill more often | `Build` > `Notes` > `More` > `Pick lines` > `Fill more often` |
+| Fill less often | `Build` > `Notes` > `More` > `Pick lines` > `Fill less often` |
+| Fill with, and the note | `Build` > `Notes` > `More` > `Pick lines` > `Fill with` |
+| Close, for picked lines | `Build` > `Notes` > `More` > `Pick lines` > `Close` |
+| Paste | `Build` > `Notes` > `More` > `Paste` |
+| Play from here | `Build` > `Notes` > `More` > `Play from here` |
+| This part | `Build` > `Notes` > `More` > `This part` |
+| Only this layer | `Build` > `Notes` > `More` > `Only this layer` |
+| Only this beat | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `Only this beat` |
+| Keys write | `Build` > `Notes` > `More` > `Keys write` |
+| Go on by less | `Build` > `Notes` > `More` > `Go on by less` |
+| Go on by more | `Build` > `Notes` > `More` > `Go on by more` |
+| Longer steps | `Build` > `Notes` > `More` > `Longer steps` |
+| Shorter steps | `Build` > `Notes` > `More` > `Shorter steps` |
+| Knob 1: Line | `Build` > `Notes` > `Bar 1, step 1` |
+| Knob 2: Note | `Build` > `Notes` > `Note C4` |
+| Knob 3: Loudness | `Build` > `Notes` > `Loudness 60` |
+| Knob 4: Length | `Build` > `Notes` > `Length 1` |
+| Knob 2 in More: Go on by | `Build` > `Notes` > `More` > `Go on by 1` |
+| Knob 3 in More: Steps | `Build` > `Notes` > `More` > `Steps 16th` |

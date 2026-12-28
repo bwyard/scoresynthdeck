@@ -112,9 +112,10 @@ describe('a change for only one place', () => {
     expect(says('Part 1, only here')).toBeGreaterThan(0);
     await user.click(button('Notes'));
     expect(says('Part 1, only here')).toBeGreaterThan(0);
-    await user.click(button('All parts'));
+    await inMore(user, 'All parts');
     await inMore(user, 'Everywhere');
     await user.click(button('Beat'));
+    await user.click(button('Step 2'));
     expect(says('Part 1, everywhere')).toBeGreaterThan(0);
   });
 

@@ -9,6 +9,7 @@
   import type { Session } from '../../session.svelte';
   import { isTune } from '../../song';
   import StepLength from '../../sigils/StepLength.svelte';
+  import StepPages from '../../sigils/StepPages.svelte';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
   import { comeIntoView } from '../../steer';
@@ -62,6 +63,7 @@
       path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
       {next}
     >
+      <StepPages {beating} />
       <StepLength {beating} />
     </Where>
     <p class="row">

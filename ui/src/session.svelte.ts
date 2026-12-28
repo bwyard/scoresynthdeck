@@ -41,7 +41,7 @@ import { createLights } from './lights.svelte';
 import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
-import { createMore } from './more.svelte';
+import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
@@ -503,7 +503,8 @@ export const createSession = (deck: Deck, store: Store) => {
     place: () => arranging.at,
     say,
   });
-  const more = createMore({ isNotes: () => side === 'steps', listing });
+  const paged: Partial<Record<Side, Paged>> = { steps: listing };
+  const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
@@ -994,6 +995,12 @@ export const createSession = (deck: Deck, store: Store) => {
     get stepNote() {
       const note = noteFor(selected);
       return selected !== PIANO && note === part?.note ? undefined : note;
+    },
+    /** What a touch on a step does, in words. */
+    get stepText() {
+      const note = noteFor(selected);
+      const isOwn = selected !== PIANO && note === part?.note;
+      return isOwn ? 'Touch a step to add it' : `Touch a step to add ${noteName(note)}`;
     },
     /** Whether the beat shows one sound, or all of them where there is room. */
     get isOneSound() {

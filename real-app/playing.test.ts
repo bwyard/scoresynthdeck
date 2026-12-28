@@ -429,6 +429,7 @@ describe('groups and the volume, while notes are changed', () => {
     await app.press('New');
     await app.press('Note 60');
     await openNotes();
+    await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await hearNothing(app);
     await hear(app, () => app.pressOnScreen('Add C4'));

@@ -194,7 +194,10 @@ const findNext = (all: readonly HTMLElement[], current: HTMLElement, way: Way) =
 };
 
 /** What is under a box that is open can't be touched until that is closed. */
-const TOUCHED = ':is(button:not(:disabled), input, select):not([inert] *)';
+const touchable = (screen: HTMLElement) =>
+  [...screen.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')].filter(
+    (element) => !element.closest('[inert]'),
+  );
 /** On what the arrows go on from while something around the screen has the focus. */
 const AT = 'data-at';
 
@@ -209,12 +212,11 @@ export const stayAt = (screen: HTMLElement, element: EventTarget | null) => {
 
 /** The button of the page that is open, or Main for a page that has none. */
 const firstPlace = (screen: HTMLElement) =>
-  screen.querySelector<HTMLElement>('nav > [aria-current]') ??
-  screen.querySelector<HTMLElement>(TOUCHED);
+  screen.querySelector<HTMLElement>('nav > [aria-current]') ?? touchable(screen)[0];
 
 /** Where the frame is. The window can be behind another one, so `:focus` says too little. */
 const placeNow = (screen: HTMLElement) =>
-  [...screen.querySelectorAll<HTMLElement>(TOUCHED)].find((it) => it === document.activeElement) ??
+  touchable(screen).find((it) => it === document.activeElement) ??
   screen.querySelector<HTMLElement>(`[${AT}]`) ??
   firstPlace(screen);
 
@@ -262,7 +264,7 @@ const wayIn = (screen: HTMLElement, group: HTMLElement, elements: readonly HTMLE
 };
 
 const nextGroup = (screen: HTMLElement, current: HTMLElement, by: number) => {
-  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
+  const all = touchable(screen);
   const groups = [...new Set(all.map((element) => groupOf(screen, element)))];
   const group = groups[groups.indexOf(groupOf(screen, current)) + by];
   return (
@@ -301,7 +303,7 @@ export const steer = (screen: HTMLElement, arrow: Arrow) => {
   }
   const by = { left: -1, right: 1, up: 0, down: 0 }[arrow];
   if (by !== 0 && (adjust(current, by) || read(screen, current, by))) return;
-  const next = findNext([...screen.querySelectorAll<HTMLElement>(TOUCHED)], current, arrow);
+  const next = findNext(touchable(screen), current, arrow);
   if (!next) return;
   next.focus();
   stayAt(screen, next);
