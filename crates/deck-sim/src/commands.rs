@@ -309,7 +309,7 @@ pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
     app.check_lock()?;
     // A part or a song that waits would take the recording into another one.
     app.stay_here()?;
-    Ok(app.step(Order::Song, Recorder::started))
+    Ok(app.begin_recording())
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.

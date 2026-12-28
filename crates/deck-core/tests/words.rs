@@ -77,7 +77,10 @@ impl Rig {
             1,
             || orders.next(),
             |heard| {
-                if let Heard::Live { event, .. } | Heard::Again { event, .. } = heard {
+                if let Heard::Live { event, .. }
+                | Heard::Again { event, .. }
+                | Heard::Turned { event, .. } = heard
+                {
                     *parts = deck_core::changed(*parts, event);
                     if let Event::NoteOn { part, .. } = event {
                         said.push((part, parts[usize::from(part)]));
@@ -395,4 +398,70 @@ fn another_song_begins_with_its_own_word() {
     rig.after([Order::Open(Arc::new(song))], 0.01);
     (0..2).for_each(|_| rig.hit(PAD));
     assert_eq!(rig.words(words.len()), [6, 7, 8, 2, 3]);
+}
+
+#[test]
+fn a_song_that_follows_begins_with_its_own_word_too() {
+    let (words, part) = says("Numbers", 6);
+    let mut rig = Rig::new(part);
+    rig.after([ON], 0.01);
+    (0..3).for_each(|_| rig.hit(PAD));
+    let mut song = Song::default();
+    song.parts[usize::from(PAD)] = says("Numbers", 2).1;
+    rig.parts = song.parts.as_slice().try_into().unwrap();
+    let next = [
+        Order::Ready(Some((1, Arc::new(song)))),
+        Order::NextSong(true),
+    ];
+    rig.after(next, 0.01);
+    rig.after([Order::Settled(1)], 0.01);
+    (0..2).for_each(|_| rig.hit(PAD));
+    assert_eq!(rig.words(words.len()), [6, 7, 8, 2, 3]);
+}
+
+#[test]
+fn a_song_that_plays_can_go_back_to_the_chosen_word() {
+    let (words, part) = says("Numbers", 4);
+    let mut rig = Rig::new(part);
+    rig.after([ON, RUN], 0.01);
+    (0..3).for_each(|_| rig.hit(PAD));
+    rig.after([Order::ChosenWords], 0.01);
+    assert_eq!(rig.parts[usize::from(PAD)], part);
+    (0..2).for_each(|_| rig.hit(PAD));
+    assert_eq!(rig.words(words.len()), [4, 5, 6, 4, 5]);
+}
+
+#[test]
+fn a_word_that_turned_by_itself_is_told_with_the_one_that_a_hand_chose() {
+    let (_, part) = says("Numbers", 4);
+    let knob = |value| Event::Knob {
+        part: PAD,
+        knob: WORD as u8,
+        value,
+    };
+    let mut deck = Deck::new(RATE, Arc::new(Song::default()), Alone::default());
+    let hit = || Order::Hit {
+        part: PAD,
+        velocity: 0.8,
+    };
+    let to = Order::Play(Event::Part {
+        part: PAD,
+        to: part,
+    });
+    let mut orders = [to, ON, hit(), hit(), hit()].into_iter();
+    let mut told = Vec::new();
+    deck.fill(
+        &mut [0.0; BLOCK],
+        1,
+        || orders.next(),
+        |heard| {
+            if let Heard::Turned { event, chosen, .. } = heard {
+                told.push((event, chosen));
+            }
+        },
+    );
+    let count = says("Numbers", 0).0.len();
+    let word = |word: usize| knob((word as f32 + 0.5) / count as f32);
+    let chosen = knob(part.knobs[WORD]);
+    assert_eq!(told, [(word(5), chosen), (word(6), chosen)]);
 }

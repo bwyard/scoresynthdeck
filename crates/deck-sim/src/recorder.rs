@@ -1,7 +1,7 @@
 use deck_core::{
     Ahead, Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output,
-    PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
-    with_once,
+    PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, chooses_word,
+    first_parts, with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -74,6 +74,8 @@ struct Recording {
 #[derive(Clone, Debug)]
 pub struct Recorder {
     parts: [Part; PARTS],
+    /// The knobs that turned by themselves since a hand chose, by part, where that hand left them.
+    chosen: [Option<Event>; PARTS],
     song: Arc<Song>,
     before: Vec<Before>,
     recording: Option<Recording>,
@@ -93,6 +95,7 @@ impl Default for Recorder {
     fn default() -> Self {
         Self {
             parts: first_parts(),
+            chosen: [None; PARTS],
             song: Arc::default(),
             before: Vec::new(),
             recording: None,
@@ -218,10 +221,15 @@ impl Recorder {
         self.before.last().filter(can_go)
     }
 
-    /// The song with the sounds as they are now.
+    /// The sounds as a hand chose them, without what turned by itself since.
+    fn chosen_parts(&self) -> Parts {
+        self.chosen.into_iter().flatten().fold(self.parts, changed)
+    }
+
+    /// The song with the sounds that are chosen now.
     pub fn to_save(&self) -> Song {
         Song {
-            parts: self.parts.to_vec(),
+            parts: self.chosen_parts().to_vec(),
             ..Song::clone(&self.song)
         }
         .with_needed_samples()
@@ -229,11 +237,18 @@ impl Recorder {
 
     /// Goes on with other sounds, and the samples they need. What was played in between stays as it is.
     pub fn with_parts(self, new: &[(u8, Part)], samples: &[Sample]) -> Self {
+        let old = self.chosen_parts();
         let set = |parts, (part, to): &(u8, Part)| {
             let (part, to) = (*part, *to);
             changed(parts, Event::Part { part, to })
         };
         let parts = new.iter().fold(self.parts, set);
+        let is_new = |at: usize| new.iter().any(|(part, _)| usize::from(*part) == at);
+        let mut chosen = self.chosen;
+        (0..)
+            .zip(&mut chosen)
+            .filter(|(at, _)| is_new(*at))
+            .for_each(|(_, chosen)| *chosen = None);
         let song = Song {
             parts: parts.to_vec(),
             ..Song::clone(&self.song)
@@ -248,12 +263,13 @@ impl Recorder {
         }
         let before = Before {
             song: self.song,
-            parts: Some(Box::new(next.parts)),
+            parts: Some(Box::new(old)),
         };
         Self {
             before: as_far_as_they_fit(remembered(next.before, before)),
             recording: next.recording.map(Recording::interrupted),
             parts,
+            chosen,
             ..next
         }
     }
@@ -336,6 +352,7 @@ impl Recorder {
             },
             song,
             parts: self.parts,
+            chosen: self.chosen,
             recording: self.recording.map(Recording::interrupted),
             clip: self.clip,
             clip_samples: self.clip_samples,
@@ -438,6 +455,7 @@ impl Recorder {
             song: self.next(next),
             before: remembered(self.before, Before::from(&self.song)),
             parts: self.parts,
+            chosen: self.chosen,
             recording: self.recording.map(|recording| Recording {
                 layer: None,
                 steps: Vec::new(),
@@ -500,7 +518,7 @@ impl Recorder {
                     levels: self.song.mix.levels,
                     ..song.mix
                 },
-                parts: self.parts.to_vec(),
+                parts: self.chosen_parts().to_vec(),
                 samples: self.song.samples.clone(),
                 ..song.clone()
             }
@@ -522,7 +540,10 @@ impl Recorder {
             return self;
         };
         self.before.pop();
-        self.parts = last.parts.map_or(self.parts, |parts| *parts);
+        if let Some(parts) = last.parts {
+            self.parts = *parts;
+            self.chosen = [None; PARTS];
+        }
         Self {
             song: self.as_now(&last.song),
             recording: self.recording.map(Recording::interrupted),
@@ -534,6 +555,7 @@ impl Recorder {
     pub fn opened(self, song: Song) -> Self {
         Self {
             parts: song.parts.as_slice().try_into().unwrap_or(self.parts),
+            chosen: [None; PARTS],
             song: Arc::new(song),
             before: Vec::new(),
             recording: None,
@@ -634,7 +656,21 @@ impl Recorder {
         self.followed(at, event, true)
     }
 
-    fn followed(self, at: Option<i64>, event: Event, is_again: bool) -> Self {
+    /// Follows a knob that turned by itself for one note. The song keeps it where a hand left it.
+    pub fn turned_from(self, chosen: Event, at: Option<i64>, event: Event) -> Self {
+        let mut next = self.heard(at, event);
+        let part = chooses_word(chosen).map(usize::from);
+        if let Some(place) = part.and_then(|part| next.chosen.get_mut(part)) {
+            *place = Some(chosen);
+        }
+        next
+    }
+
+    fn followed(mut self, at: Option<i64>, event: Event, is_again: bool) -> Self {
+        let part = chooses_word(event).map(usize::from);
+        if let Some(chosen) = part.and_then(|part| self.chosen.get_mut(part)) {
+            *chosen = None;
+        }
         let next = Self {
             parts: changed(self.parts, event),
             ahead: Vec::new(),
@@ -747,6 +783,7 @@ impl Recorder {
         };
         Self {
             parts: self.parts,
+            chosen: self.chosen,
             song: with(&self.song),
             before,
             recording: Some(Recording {

@@ -87,3 +87,4 @@ pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, fi
 pub use take::Take;
 pub use tapping::{PUSH, Taps, pushed};
 pub use when::When;
+pub use words::chooses_word;

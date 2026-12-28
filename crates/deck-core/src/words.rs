@@ -31,6 +31,28 @@ fn turned(part: usize, value: f32) -> Event {
     }
 }
 
+/// The part for which a hand chose another sound, list or word.
+pub fn chooses_word(event: Event) -> Option<u8> {
+    match event {
+        Event::Sound { part, .. }
+        | Event::Ready { part, .. }
+        | Event::Part { part, .. }
+        | Event::Knob {
+            part,
+            knob: LIST_KNOB | WORD_KNOB,
+            ..
+        } => Some(part),
+        _ => None,
+    }
+}
+
+/// A knob that is turned to the next word, and the same knob where a hand left it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Turn {
+    pub event: Event,
+    pub chosen: Event,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Words {
     is_on: bool,
@@ -50,12 +72,16 @@ impl Words {
     }
 
     /// What has to be turned before this part is played. The first time it says the word that is chosen.
-    pub fn before(&mut self, part: u8, played: Option<&Part>) -> Option<Event> {
+    pub fn before(&mut self, part: u8, played: Option<&Part>) -> Option<Turn> {
         let played = played.filter(|_| self.is_on && !self.is_trying)?;
         let next = after(played)?;
         let chosen = self.chosen.get_mut(usize::from(part))?;
-        if chosen.is_some() {
-            return Some(turned(usize::from(part), next));
+        if let Some(chosen) = *chosen {
+            let turned = |value| turned(usize::from(part), value);
+            return Some(Turn {
+                event: turned(next),
+                chosen: turned(chosen),
+            });
         }
         *chosen = word_of(played);
         None
@@ -63,18 +89,8 @@ impl Words {
 
     /// A hand chose another sound, list or word.
     pub fn follow(&mut self, event: Event) {
-        let (Event::Sound { part, .. }
-        | Event::Ready { part, .. }
-        | Event::Part { part, .. }
-        | Event::Knob {
-            part,
-            knob: LIST_KNOB | WORD_KNOB,
-            ..
-        }) = event
-        else {
-            return;
-        };
-        if let Some(chosen) = self.chosen.get_mut(usize::from(part)) {
+        let part = chooses_word(event).map(usize::from);
+        if let Some(chosen) = part.and_then(|part| self.chosen.get_mut(part)) {
             *chosen = None;
         }
     }

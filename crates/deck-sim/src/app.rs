@@ -792,6 +792,12 @@ impl App {
         self.shown_song()
     }
 
+    /// Records what is played from now on. A robot begins again with the word that is chosen.
+    pub fn begin_recording(&self) -> ShownSong {
+        self.wires.order(Order::ChosenWords);
+        self.step(Order::Song, Recorder::started)
+    }
+
     /// Whoever wants to try something asks for this first, and then takes as long as it needs.
     pub fn ticket(&self) -> u64 {
         locked(&self.keeper).ticket()
@@ -863,8 +869,16 @@ impl App {
     }
 
     fn heard(&self, at: Option<i64>, event: Event, window: &impl Window) {
-        let step = |recorder: Recorder| self.with_ahead(recorder.heard(at, event));
-        if self.change(Order::Song, step) {
+        self.heard_as(event, window, |recorder| recorder.heard(at, event));
+    }
+
+    fn heard_as(
+        &self,
+        event: Event,
+        window: &impl Window,
+        heard: impl FnOnce(Recorder) -> Recorder,
+    ) {
+        if self.change(Order::Song, |recorder| self.with_ahead(heard(recorder))) {
             window.tell("song", self.shown_song());
         }
         window.tell("live", event);
@@ -1083,6 +1097,9 @@ impl App {
         while let Some(what) = self.wires.heard.pop() {
             match what {
                 Heard::Live { at, event } => self.heard(at, event, window),
+                Heard::Turned { at, event, chosen } => self.heard_as(event, window, |recorder| {
+                    recorder.turned_from(chosen, at, event)
+                }),
                 Heard::Again { at, event } => self.heard_again(at, event, window),
                 Heard::Key { note } => window.tell("key", note),
                 Heard::Loop { part, note } => window.tell("loop", (part, note)),
