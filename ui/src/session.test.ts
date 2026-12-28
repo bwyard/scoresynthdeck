@@ -129,6 +129,98 @@ describe('hearing what was chosen', () => {
   });
 });
 
+describe('choosing while a sample is still read', () => {
+  const SAMPLES = [7, 8, 9, 10].map((id) => ({ id, name: `Sample ${String(id)}` }));
+  /** Every sample takes a second to read. */
+  const beginSlowly = async () => {
+    const all = await begin();
+    const { deck, session } = all;
+    deck.own.mockResolvedValue(SAMPLES);
+    await session.sampling.look();
+    const read = deck.useSample.getMockImplementation();
+    deck.useSample.mockImplementation(async (id, part) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (!read) throw new Error('nothing to read with');
+      return read(id, part);
+    });
+    return { ...all, wait: () => vi.advanceTimersByTimeAsync(5000) };
+  };
+  const sample = (at: number) => ({ list: 'sample', at }) as const;
+
+  it('counts every click of the knob, and reads only where that ends', async () => {
+    const { deck, session, wait } = await beginSlowly();
+    session.choose(sample(7));
+    await vi.advanceTimersByTimeAsync(100);
+    session.commands.nextSound();
+    session.commands.nextSound();
+    session.commands.nextSound();
+    expect(session.place).toMatchObject(sample(10));
+    await wait();
+    expect(session.parts[PIANO]?.sample?.id).toBe(10);
+    expect(deck.useSample.mock.calls).toEqual([
+      [7, PIANO],
+      [10, PIANO],
+    ]);
+  });
+
+  it('ends with the ready-made sound that was chosen last', async () => {
+    const { deck, session, wait } = await beginSlowly();
+    session.choose(sample(7));
+    await vi.advanceTimersByTimeAsync(100);
+    session.choose({ list: 'ready', at: 1 });
+    expect(session.place).toMatchObject({ list: 'ready', at: 1 });
+    await wait();
+    expect(session.nameFor(PIANO)).toBe('Church organ');
+    const given = deck.play.mock.calls.findIndex(([event]) => event.kind === 'ready');
+    expect(deck.play.mock.invocationCallOrder[given]).toBeGreaterThan(
+      deck.useSample.mock.invocationCallOrder[0] ?? Infinity,
+    );
+  });
+
+  it('gives each pad its own, and plays none that somebody left', async () => {
+    const { session, played, wait } = await beginSlowly();
+    session.hitPad('finger', 1);
+    session.choose(sample(8));
+    session.hitPad('finger', 2);
+    session.choose(sample(9));
+    session.hitPad('finger', 3);
+    const before = played().length;
+    await wait();
+    expect([1, 2].map((pad) => session.parts[pad]?.sample?.id)).toEqual([8, 9]);
+    expect(played()).toHaveLength(before);
+  });
+
+  it('goes back to the old sound when the last one can not be read, and says why', async () => {
+    const { deck, session, wait } = await beginSlowly();
+    deck.useSample.mockRejectedValueOnce('it is gone');
+    session.choose(sample(8));
+    await wait();
+    expect(session.message).toBe('Not used: it is gone');
+    expect(session.nameFor(PIANO)).toBe('Classic synth');
+    expect(session.place).not.toMatchObject(sample(8));
+  });
+
+  it('forgets no press of Fine, no pad that is stopped and no name', async () => {
+    const { deck, session, wait } = await beginSlowly();
+    session.hitPad('finger', 2);
+    session.choose(sample(7));
+    await wait();
+    const { sampling, mine } = session;
+    const finer = () => sampling.changeCut(({ fine }) => ({ fine: fine + 0.1 }));
+    mine.beginKeeping();
+    await Promise.all([
+      finer(),
+      finer(),
+      sampling.toggleStop(4),
+      sampling.toggleStop(5),
+      mine.take('Creak'),
+    ]);
+    expect(session.parts[2]?.sample?.fine).toBeCloseTo(0.2);
+    expect(session.parts[2]?.stops).toBe(0b11010);
+    expect(deck.keepSound).toHaveBeenCalledWith(2, 'Creak');
+  });
+});
+
 describe('playing with fingers', () => {
   it('slides on the piano only with a finger that began there', async () => {
     const { deck, session } = await begin();
