@@ -47,41 +47,53 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  # Two parts side by side, about as long as each other. Every mistake shows in one run, not only the first.
-  rust:
-    name: Rust, ${{ matrix.part }}
+  # The Rust tests in two parts and the app in two, side by side. Every mistake shows in one run, not only the first.
+  sound:
+    name: Rust, the sound
     if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { part: the sound, tests: -p deck-core }
-          - { part: the rest, tests: --workspace --exclude deck-core }
+    steps:
+      - *checkout
+      - &rust
+        run: rustup toolchain install
+      # Only merges into dev and main keep their builds, and every pull request begins with those.
+      - &cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'push' }}
+      # Without its feature `types` it would not write the types of the window.
+      - run: cargo test --release --locked --no-fail-fast -p deck-core --features types
+      - name: The types in ui/src/types match the Rust code
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code
+
+  rest:
+    name: Rust, the rest
+    if: ${{ !inputs.again }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
     steps:
       - *checkout
       - &system
         name: Install what the app and its test need
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev             webkit2gtk-driver xvfb pulseaudio pulseaudio-utils libasound2-plugins fonts-dejavu-core
-      - &rust
-        run: rustup toolchain install
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev \
+            webkit2gtk-driver xvfb pulseaudio pulseaudio-utils libasound2-plugins fonts-dejavu-core
+      - *rust
       - *pnpm
       - *node
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.part }}
+      - *cache
       - *install
       - run: pnpm vite build ui
-      - run: cargo test --release --locked --no-fail-fast ${{ matrix.tests }}
+      - run: cargo test --release --locked --no-fail-fast --workspace --exclude deck-core
       - name: The types in ui/src/types match the Rust code
         if: ${{ !cancelled() }}
         run: git diff --exit-code
-      - if: ${{ !cancelled() && matrix.part == 'the rest' }}
+      - if: ${{ !cancelled() }}
         run: cargo fmt --all --check
-      - if: ${{ !cancelled() && matrix.part == 'the rest' }}
+      - if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
 
   app:
@@ -99,8 +111,7 @@ jobs:
       - *rust
       - *pnpm
       - *node
-      - &cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - *cache
       - *install
       - run: cargo install tauri-driver --version 2.2.0 --locked
       - name: Build the app, and press its buttons
@@ -110,16 +121,17 @@ jobs:
   rust-and-app:
     name: Rust and the app
     if: ${{ always() && !inputs.again }}
-    needs: [rust, app]
+    needs: [sound, rest, app]
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
       - env:
-          RUST: ${{ needs.rust.result }}
+          SOUND: ${{ needs.sound.result }}
+          REST: ${{ needs.rest.result }}
           APP: ${{ needs.app.result }}
         run: |
-          echo "Rust: $RUST, the app: $APP"
-          test "$RUST" = success && test "$APP" = success
+          echo "The sound: $SOUND, the rest: $REST, the app: $APP"
+          test "$SOUND" = success && test "$REST" = success && test "$APP" = success
 
   # Only by hand. A test that sometimes fails shows here, and not in somebody's pull request.
   again:
