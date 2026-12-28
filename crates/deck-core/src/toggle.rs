@@ -87,16 +87,14 @@ impl Toggled {
         Some(order)
     }
 
-    /// Lets go of everything that `toggles` does not hold any more.
-    pub fn let_go(&mut self, toggles: impl Fn(u8) -> bool, tell: &mut impl FnMut(u8, u8)) {
-        if !toggles(KEYS) {
-            let keys = std::mem::replace(&mut self.keys, Notes::NONE);
-            keys.each().for_each(|note| tell(KEYS, note));
+    /// Lets go of every key and pad that does not stay, whatever ended it.
+    pub fn let_go(&mut self, stays: impl Fn(u8, u8) -> bool, tell: &mut impl FnMut(u8, u8)) {
+        for note in self.keys.each().filter(|note| !stays(KEYS, *note)) {
+            self.keys = self.keys.without(Notes::of(note));
+            tell(KEYS, note);
         }
         for (part, pad) in (0_u8..).zip(&mut self.pads) {
-            if !toggles(part)
-                && let Some(note) = pad.take()
-            {
+            if let Some(note) = pad.take_if(|note| !stays(part, *note)) {
                 tell(part, note);
             }
         }
