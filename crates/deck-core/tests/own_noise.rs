@@ -11,7 +11,9 @@ const OPEN: [(ShapeDial, f32); 4] = [
     (ShapeDial::Cutoff, 1.0),
     (ShapeDial::Resonance, 0.0),
 ];
-const BLOCKS: usize = 200;
+const BLOCKS: usize = 600;
+/// After this every note is over, when its release is short.
+const PAUSE: usize = 600;
 /// Every note has another noise.
 const NOTES: usize = 24;
 /// No sound may be louder than this. The deck softens short peaks above 1.
@@ -30,12 +32,33 @@ fn synth(rate: u32, sound: u8) -> Synth {
     synth
 }
 
-/// Some notes after each other. `beside` is done before every block.
+fn release(synth: &mut Synth, value: f32) {
+    synth.apply(Event::Shape {
+        part: KEYS,
+        dial: ShapeDial::Release,
+        value,
+    });
+}
+
+/// Ends all notes. With the long release they would go on for seconds, and the next note would be heard on top of them.
+fn silence(synth: &mut Synth) {
+    release(synth, 0.0);
+    synth.apply(Event::AllOff);
+    for _ in 0..PAUSE {
+        synth.render(&mut [0.0; BLOCK]);
+    }
+    let mut rest = [0.0; BLOCK];
+    synth.render(&mut rest);
+    assert!(loudest(&rest) < 1e-3, "a note goes on");
+    release(synth, 1.0);
+}
+
+/// Some notes, each when the one before it is over. `beside` is done before every block of a note.
 fn play(rate: u32, sound: u8, notes: usize, mut beside: impl FnMut()) -> Vec<Vec<f32>> {
     let mut synth = synth(rate, sound);
     (0..notes)
         .map(|_| {
-            synth.apply(Event::AllOff);
+            silence(&mut synth);
             synth.apply(Event::NoteOn {
                 part: KEYS,
                 note: 60,
