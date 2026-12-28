@@ -61,6 +61,31 @@ pub fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A microphone that is only tried, to see how loud it is.
+#[derive(Default)]
+struct Trying {
+    microphone: Option<Microphone>,
+    /// Somebody wants to try it, also while it still opens.
+    is_wanted: bool,
+    /// Goes up whenever that changes. One that was opened for an older turn is closed again.
+    turn: u64,
+}
+
+impl Trying {
+    fn begin(&mut self) -> u64 {
+        self.end();
+        self.is_wanted = true;
+        self.turn
+    }
+
+    fn end(&mut self) {
+        *self = Self {
+            turn: self.turn + 1,
+            ..Self::default()
+        };
+    }
+}
+
 /// A round of the loop that is being recorded from the microphone.
 struct Listening {
     microphone: Microphone,
@@ -135,8 +160,7 @@ pub struct App {
     keyboards: Arc<Mutex<Vec<String>>>,
     kept: Arc<Mutex<Kept>>,
     listening: Arc<Mutex<Option<Listening>>>,
-    /// A microphone that is only tried, to see how loud it is.
-    trying: Arc<Mutex<Option<Microphone>>>,
+    trying: Arc<Mutex<Trying>>,
     /// A sound that is recorded for the keys or a pad.
     sampling: Arc<Mutex<Option<record::Sampling>>>,
     chosen: Arc<Mutex<Chosen>>,
@@ -472,9 +496,9 @@ impl App {
 
     /// The next recording is from this microphone. One that is being tried makes room for it.
     pub fn use_microphone(&self, microphone: Option<String>) -> Result<(), String> {
-        let was_trying = locked(&self.trying).take().is_some();
         self.remember_gear(|chosen| chosen.microphone = microphone);
-        if was_trying {
+        let is_trying = locked(&self.trying).is_wanted;
+        if is_trying {
             self.try_microphone(true)?;
         }
         Ok(())
@@ -489,24 +513,43 @@ impl App {
 
     /// Opens the microphone only to show how loud it is. Nothing of it is kept.
     pub fn try_microphone(&self, on: bool) -> Result<(), String> {
-        if on && locked(&self.listening).is_some() {
+        if on {
+            return self.try_with(|| self.microphone());
+        }
+        locked(&self.trying).end();
+        Ok(())
+    }
+
+    /// Opening can take a second. When somebody wants something else meanwhile, it is closed again.
+    fn try_with(&self, open: impl FnOnce() -> Result<Microphone, String>) -> Result<(), String> {
+        if locked(&self.listening).is_some() {
             return Err("it is recording now".into());
         }
-        if on && self.is_sampling() {
+        if self.is_sampling() {
             return Err(FOR_A_PAD.into());
         }
-        *locked(&self.trying) = None;
-        if on {
-            let microphone = self.microphone()?;
-            *locked(&self.trying) = Some(microphone);
+        let turn = locked(&self.trying).begin();
+        let opened = open();
+        let mut trying = locked(&self.trying);
+        if trying.turn != turn {
+            return Ok(());
         }
-        Ok(())
+        match opened {
+            Ok(microphone) => {
+                trying.microphone = Some(microphone);
+                Ok(())
+            }
+            Err(problem) => {
+                trying.end();
+                Err(problem)
+            }
+        }
     }
 
     /// Says how loud the microphone was since the last time, or that it is gone.
     fn tell_loudness(&self, window: &impl Window) {
         let mut trying = locked(&self.trying);
-        let Some(microphone) = trying.as_mut() else {
+        let Some(microphone) = trying.microphone.as_mut() else {
             return;
         };
         let is_lost = microphone.is_lost();
@@ -515,7 +558,7 @@ impl App {
         let loudest = sound.fold(0.0_f32, |most, x| most.max(x.abs()));
         window.tell("loudness", (!is_lost).then_some(loudest));
         if is_lost {
-            *trying = None;
+            trying.end();
         }
     }
 
@@ -804,7 +847,7 @@ impl App {
             return Err(FOR_A_PAD.into());
         }
         self.end_trying();
-        *locked(&self.trying) = None;
+        locked(&self.trying).end();
         let microphone = self.microphone()?;
         self.listen_to(microphone);
         Ok(())
@@ -1615,7 +1658,8 @@ pub(crate) mod tests {
         };
         assert_eq!(loudness(&app), []);
         let ear = Arc::new(Ear::new(8_000));
-        *locked(&app.trying) = Some(Microphone::pretend(Arc::clone(&ear)));
+        app.try_with(|| Ok(Microphone::pretend(Arc::clone(&ear))))
+            .unwrap();
         for x in [0.25, -0.5, 0.125] {
             ear.sound.push(x).unwrap();
         }
@@ -1625,6 +1669,40 @@ pub(crate) mod tests {
         assert_eq!(loudness(&app), [("loudness".to_owned(), json!(null))]);
         assert_eq!(loudness(&app), []);
         assert!(app.look(|recorder| recorder.song().is_empty()));
+    }
+
+    #[test]
+    fn a_microphone_that_nobody_wants_any_more_is_closed_as_soon_as_it_is_open() {
+        let changes: [fn(&App); 3] = [
+            |app| app.try_microphone(false).unwrap(),
+            // No test opens a real microphone, so these two fail after they ended the try.
+            |app| assert!(app.use_microphone(Some("another".into())).is_err()),
+            |app| assert!(app.open_microphone().is_err()),
+        ];
+        for (at, change) in changes.into_iter().enumerate() {
+            let app = quiet();
+            let ear = Arc::new(Ear::new(8_000));
+            let opened = app.try_with(|| {
+                change(&app);
+                Ok(Microphone::pretend(Arc::clone(&ear)))
+            });
+            assert_eq!(opened, Ok(()), "{at}");
+            assert!(locked(&app.trying).microphone.is_none(), "{at}");
+            assert_eq!(Arc::strong_count(&ear), 1, "{at}");
+        }
+    }
+
+    #[test]
+    fn a_microphone_that_does_not_open_is_only_told_to_who_still_wants_it() {
+        let app = quiet();
+        let broken = || Err("broken".to_owned());
+        assert_eq!(app.try_with(broken), broken().map(|_: Microphone| ()));
+        assert!(!locked(&app.trying).is_wanted);
+        let unwanted = app.try_with(|| {
+            app.try_microphone(false)?;
+            broken()
+        });
+        assert_eq!(unwanted, Ok(()));
     }
 
     #[test]
