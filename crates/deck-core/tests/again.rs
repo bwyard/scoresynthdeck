@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, KEYS, Layer, Movement, Note, Order,
-    Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Wave, first_parts,
-    render_sides,
+    Alone, BAR, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, KEYS, Layer, MixerDial, Movement,
+    Note, Order, Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Take, Wave,
+    first_parts, render_sides,
 };
 use std::sync::Arc;
 
@@ -15,6 +15,8 @@ const TEMPO: f32 = 240.0;
 const BAR_FRAMES: usize = RATE as usize;
 /// What is still heard of before when the song begins is gone after this.
 const FADED: usize = RATE as usize / 10;
+/// Room is still made for a kick then.
+const JUST_AFTER: usize = RATE as usize / 50;
 const WET: Effects = Effects {
     echo: 0.6,
     echo_time: 0.3,
@@ -386,44 +388,101 @@ fn a_held_key_has_no_click_in_its_echoes_when_the_song_begins() {
     assert!(steepest(&after) <= steepest(settled) * 1.1);
 }
 
+/// Everything else is a lot quieter just after a kick. A held key goes on from there.
+#[test]
+fn a_held_key_is_as_loud_as_before_when_the_song_begins_just_after_a_kick() {
+    let kick = Event::NoteOn {
+        part: 1,
+        note: 36,
+        velocity: 1.0,
+    };
+    let empty = Song {
+        tempo: TEMPO,
+        ..Song::default()
+    };
+    let changes = [
+        Change::Kick { part: 1 },
+        Change::MakeRoom { on: true },
+        Change::Mixer {
+            dial: MixerDial::Room,
+            value: 1.0,
+        },
+    ];
+    let roomy = changes.into_iter().fold(empty, Song::changed);
+    let [with, without, calm] =
+        [(true, true), (false, true), (false, false)].map(|(runs, hits)| {
+            let mut stage = Stage::new(roomy.clone());
+            stage.play([key(true)], RATE as usize / 2);
+            stage.play(hits.then_some(Order::Play(kick)), JUST_AFTER);
+            stage.play(runs.then_some(RUN), BAR_FRAMES)
+        });
+    assert!(without != calm, "no room is made");
+    assert_eq!(differs(&with, &without, 0), None);
+}
+
 /// Two sounds in one layer that is then split. The first is on a side with an echo of its own, the second is less
-/// loud and has a reverb of its own, and everything makes room for the kick.
+/// loud and has a reverb of its own, as has a recording. Everything makes room for the kick.
 fn mixed(effects: Effects) -> Song {
+    with_mix(effects, [0.1, 0.8, 0.7, 0.4, 0.5])
+}
+
+fn with_mix(effects: Effects, [place, echo, reverb, volume, room]: [f32; 5]) -> Song {
     let strip = |layer, dial, value| Change::Strip { layer, dial, value };
     let kick = Change::Step {
         part: 1,
         step: 0,
         note: Some(36),
     };
-    let quieter = Change::Loudness {
-        layer: Some(1),
-        volume: 0.4,
+    let quieter = |layer| Change::Loudness {
+        layer: Some(layer),
+        volume,
     };
+    let tone = (0..RATE).map(|at| (at as f32 * 0.02).sin() * 0.3);
+    let sung = Layer {
+        take: Some(Take {
+            id: 1,
+            ticks: BAR,
+            sample_rate: RATE,
+            sound: tone.collect(),
+        }),
+        ..Layer::default()
+    };
+    // The first sound comes before and after the second, so the new layers have to take turns.
+    let mut both = song([4, 9, 4], effects);
+    both.layers.push(sung);
+    let split = both.changed(Change::Split { layer: 0 });
+    let last = split.layers.len() - 1;
     let changes = [
-        Change::Split { layer: 0 },
         kick,
         Change::Kick { part: 1 },
         Change::MakeRoom { on: true },
-        strip(0, StripDial::Place, 0.1),
-        strip(0, StripDial::Echo, 0.8),
-        strip(1, StripDial::Reverb, 0.7),
-        quieter,
+        Change::Mixer {
+            dial: MixerDial::Room,
+            value: room,
+        },
+        strip(0, StripDial::Place, place),
+        strip(0, StripDial::Echo, echo),
+        strip(1, StripDial::Reverb, reverb),
+        quieter(1),
+        strip(last, StripDial::Echo, echo),
+        quieter(last),
     ];
-    changes
-        .into_iter()
-        .fold(song([4, 9], effects), Song::changed)
+    changes.into_iter().fold(split, Song::changed)
 }
 
 /// Nothing of the mixer or of split layers may stay behind when a song begins.
 #[test]
 fn a_split_and_mixed_song_is_as_in_its_file_too() {
+    // The song goes round once, and its kick is hit again just before the next Play.
+    let until_after_a_kick = BAR_FRAMES + JUST_AFTER;
     for effects in [Effects::default(), WET] {
         let new = Arc::new(mixed(effects));
         assert!(new.has_layers_together(), "it is not split");
         assert!(new.has_sides(), "nothing is on a side");
         let file = render_sides(&new, RATE, 1);
-        let mut stage = Stage::new(mixed(WET));
-        stage.play([RUN], BAR_FRAMES * 3 / 4);
+        let other = with_mix(WET, [0.9, 0.2, 0.1, 1.0, 1.0]);
+        let mut stage = Stage::new(other.clone());
+        stage.play([RUN], until_after_a_kick);
         let turns = [
             ("after another", vec![Order::Open(Arc::clone(&new)), RUN]),
             ("again", vec![Order::Stop, RUN]),
@@ -431,11 +490,16 @@ fn a_split_and_mixed_song_is_as_in_its_file_too() {
             ("from the start", vec![FROM_ZERO]),
         ];
         for (when, orders) in turns {
-            let played = stage.play(orders, BAR_FRAMES);
+            let played = stage.play(orders, until_after_a_kick);
             assert_eq!(differs(&played, &file, FADED), None, "{when}, {effects:?}");
         }
-        stage.play([Order::Stop], RATE as usize * 30);
-        let played = stage.play([RUN], BAR_FRAMES);
+        // Both sets of voices and effects had the other song, and now it is heard from the very first sample.
+        let mut stage = Stage::new(other);
+        for _ in 0..2 {
+            stage.play([RUN], until_after_a_kick);
+            stage.play([Order::Stop], RATE as usize * 30);
+        }
+        let played = stage.play([Order::Open(new), RUN], BAR_FRAMES);
         assert_eq!(differs(&played, &file, 0), None, "once all is quiet");
     }
 }

@@ -132,6 +132,7 @@ impl Ringing {
             // little by little, so that no echo has a click.
             self.table.carry(hand);
             table.carry(hand.turned());
+            table.make_room_as(&self.table);
         } else {
             self.fade = short as usize;
             self.left = self.fade;

@@ -285,6 +285,11 @@ impl Table {
         self.carried = Carried::default();
     }
 
+    /// Goes on with the room that another one makes for a kick, so that what is heard in both stays as loud.
+    pub fn make_room_as(&mut self, other: &Self) {
+        self.duck = other.duck;
+    }
+
     /// Gives the effects this too, until it has faded.
     pub fn carry(&mut self, carried: Carried) {
         self.carried = carried;
