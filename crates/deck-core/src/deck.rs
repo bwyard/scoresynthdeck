@@ -16,6 +16,7 @@ use crate::table::{Lanes, Table};
 use crate::tapping::pushed;
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
+use crate::words::{Turn, Words};
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 
@@ -77,6 +78,10 @@ pub enum Order {
     Hold(bool),
     /// While it is on, a key or pad that is held plays again by itself, this often.
     Repeat(Option<Grid>),
+    /// While it is on, a robot voice says the next word of its list every time.
+    NextWords(bool),
+    /// Goes back to the words that a hand chose, as when the song begins.
+    ChosenWords,
     /// Everything that sounds is quiet at once, and nothing is held any more. The song goes on.
     Panic,
     /// The song that comes after this one, with a number to know it by. It is all there already.
@@ -101,6 +106,12 @@ pub enum Heard {
     Key { note: u8 },
     /// What sounds or changes because of a hand, and where the song was, in ticks since it began to play.
     Live { at: Option<i64>, event: Event },
+    /// A knob turned by itself for the note that comes now. `chosen` is the same knob where a hand left it.
+    Turned {
+        at: Option<i64>,
+        event: Event,
+        chosen: Event,
+    },
     /// A key or pad that is held plays again by itself, or ends to do so.
     Again { at: Option<i64>, event: Event },
     /// Played by the song, with the sound that the part has now. Older sounds are not told.
@@ -388,6 +399,19 @@ impl Piano {
         self.hands.let_all_go(tell);
         self.keys.let_all_go();
     }
+
+    /// What this order plays at once. A key that begins an arpeggio does not.
+    fn part_of(&self, order: &Order) -> Option<u8> {
+        let (Order::Hit { part, velocity } | Order::Play(Event::NoteOn { part, velocity, .. })) =
+            *order
+        else {
+            return None;
+        };
+        let is_key = part == KEYS && matches!(order, Order::Play(_));
+        let part = if is_key { self.keys.part } else { part };
+        let waits = is_key && part == KEYS && self.hands.walks();
+        (velocity > 0.0 && !waits).then_some(part)
+    }
 }
 
 /// The whole instrument. The song has voices of its own, so somebody can play along to it.
@@ -397,6 +421,7 @@ pub struct Deck<H> {
     piano: Piano,
     toggled: Toggled,
     repeats: Repeats,
+    words: Words,
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
@@ -460,6 +485,14 @@ fn conduct(player: &mut Player, order: &Order, heard: &mut impl FnMut(Heard)) {
     }
 }
 
+/// What a pad plays when it is hit: its own note.
+fn own_hit(live: &Synth, order: &Order) -> Option<Event> {
+    let Order::Hit { part, velocity } = *order else {
+        return None;
+    };
+    live.note_of(part).map(|note| hit(part, note, velocity))
+}
+
 /// Without any velocity it is let go.
 fn hit(part: u8, note: u8, velocity: f32) -> Event {
     if velocity > 0.0 {
@@ -499,6 +532,7 @@ impl<H: Helper> Deck<H> {
             live,
             toggled: Toggled::default(),
             repeats: Repeats::default(),
+            words: Words::default(),
             piano: Piano {
                 keys: Keys::default(),
                 hands: Hands::new(song.easy),
@@ -640,6 +674,7 @@ impl<H: Helper> Deck<H> {
             order => (order, false),
         };
         self.repeats.ignore(is_once);
+        self.words.ignore(is_once);
         let is_end = matches!(
             order,
             Order::Stop | Order::Open(_) | Order::Play(Event::AllOff) | Order::Panic
@@ -699,16 +734,52 @@ impl<H: Helper> Deck<H> {
         }
     }
 
+    /// Turns to the words that come next, or back to the chosen ones, before this is done.
+    fn turn_words(&mut self, order: &Order, heard: &mut impl FnMut(Heard)) {
+        let Some(SongHalf { player, .. }) = self.song.as_deref_mut() else {
+            return;
+        };
+        let at = player.position();
+        let live = &mut self.live;
+        let words = &mut self.words;
+        let mut back = |words: &mut Words, live: &mut Synth| {
+            words.back(|event| {
+                live.apply(event);
+                player.apply(event);
+                heard(Heard::Live { at, event });
+            });
+        };
+        match *order {
+            Order::Run { .. }
+            | Order::RunFrom { .. }
+            | Order::Around { .. }
+            | Order::ChosenWords => back(words, live),
+            Order::NextWords(on) => {
+                words.turn(on);
+                back(words, live);
+            }
+            Order::Open(_) => words.forget(),
+            Order::Play(event) => words.follow(event),
+            _ => {}
+        }
+        // All that one key plays says the same word.
+        if let Some(part) = self.piano.part_of(order)
+            && let Some(Turn { event, chosen }) = words.before(part, live.part(part))
+        {
+            live.apply(event);
+            player.apply(event);
+            heard(Heard::Turned { at, event, chosen });
+        }
+    }
+
     fn obey(&mut self, order: Order, heard: &mut impl FnMut(Heard)) {
+        self.turn_words(&order, heard);
         let Some(SongHalf { player, click, .. }) = self.song.as_deref_mut() else {
             return;
         };
         let at = player.position();
         let live = &mut self.live;
-        let own_note = match order {
-            Order::Hit { part, .. } => live.note_of(part),
-            _ => None,
-        };
+        let pad = own_hit(live, &order);
         let repeats = &mut self.repeats;
         let mut tell = |event| {
             repeats.follow(event);
@@ -716,11 +787,7 @@ impl<H: Helper> Deck<H> {
             heard(Heard::Live { at, event });
         };
         match order {
-            Order::Hit { part, velocity } => {
-                if let Some(note) = own_note {
-                    tell(hit(part, note, velocity));
-                }
-            }
+            Order::Hit { .. } => pad.into_iter().for_each(tell),
             Order::Hear(note, route) => self.live.hear(&note, route, player.ticks().1),
             Order::KeysPlay(part) => self.piano.keys.play(part),
             Order::Play(Event::NoteOn {
@@ -796,7 +863,12 @@ impl<H: Helper> Deck<H> {
             Order::Ahead(ahead) => player.pass_once(ahead),
             Order::Volume(volume) => self.volume = level(volume).unwrap_or(self.volume),
             Order::Push(how) => player.set_push(pushed(how)),
-            Order::Ready(_) | Order::AtEnd(_) | Order::NextSong(_) | Order::Settled(_) => {}
+            Order::NextWords(_)
+            | Order::ChosenWords
+            | Order::Ready(_)
+            | Order::AtEnd(_)
+            | Order::NextSong(_)
+            | Order::Settled(_) => {}
         }
     }
 
@@ -831,6 +903,7 @@ impl<H: Helper> Deck<H> {
             return;
         };
         self.piano.hands.set(song.easy, &mut |_| {});
+        self.words.forget();
         let now = Voices {
             player: &mut half.player,
             live: &mut self.live,
@@ -891,6 +964,8 @@ impl<H: Helper> Deck<H> {
             self.helper.start(song);
         }
         let levels = self.mix.levels;
+        // The song has the other half now, and gets the new words when it is back.
+        let mut said = [false; PARTS];
         let blocks = self.played.iter_mut().take(self.frames / BLOCK);
         for (passed, block) in blocks.enumerate() {
             // What walks by itself keeps to the steps, also when they swing.
@@ -903,10 +978,30 @@ impl<H: Helper> Deck<H> {
             };
             let at = now.map(|now| (now + passed as f64 * ticks) as i64 - origin);
             let (live, repeats) = (&mut self.live, &mut self.repeats);
+            let words = &mut self.words;
+            // What is played again at the same moment says the same word.
+            let mut is_new = [true; PARTS];
+            let mut next = |live: &mut Synth, event, at| {
+                let Event::NoteOn { part, .. } = event else {
+                    return None;
+                };
+                let is_new = is_new.get_mut(usize::from(part))?;
+                if !std::mem::take(is_new) {
+                    return None;
+                }
+                let Turn { event, chosen } = words.before(part, live.part(part))?;
+                live.apply(event);
+                if let Some(said) = said.get_mut(usize::from(part)) {
+                    *said = true;
+                }
+                Some(Heard::Turned { at, event, chosen })
+            };
             // An arpeggio repeats what is held in its own way.
             let walks = self.piano.hands.walks();
             self.piano.hands.pass(moment, &mut |event| {
-                if !walks {
+                if walks {
+                    next(live, event, at).into_iter().for_each(&mut *heard);
+                } else {
                     repeats.follow(event);
                 }
                 live.apply(event);
@@ -914,6 +1009,7 @@ impl<H: Helper> Deck<H> {
             });
             repeats.pass(moment, &mut |event, written| {
                 let at = at.map(|_| swing.heard(written).round() as i64 - origin);
+                next(live, event, at).into_iter().for_each(&mut *heard);
                 live.apply(event);
                 heard(Heard::Again { at, event });
             });
@@ -927,6 +1023,11 @@ impl<H: Helper> Deck<H> {
             *block = lanes;
         }
         self.song = self.helper.finish();
+        for (part, _) in (0..).zip(said).filter(|(_, said)| *said) {
+            if let Some((song, to)) = self.song.as_mut().zip(self.live.part(part)) {
+                song.player.apply(Event::Part { part, to: *to });
+            }
+        }
         if let Some(song) = &mut self.song {
             let asked = song.player.asked();
             let sounds = self.played.iter().zip(&song.sound).zip(&song.clicks);

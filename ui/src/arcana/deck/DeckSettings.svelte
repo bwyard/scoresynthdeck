@@ -23,7 +23,7 @@
     looks: `${looks.colour} on ${looks.ground}`,
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',
-    easy: playingNote(session.easy.text, session.repeating.text) || 'Off',
+    easy: playingNote(session.easy.text, session.repeating.text, session.talking.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
     licences: 'Whose work is in here',
     midi: sharing.way === 'off' ? jobs : sharing.text,

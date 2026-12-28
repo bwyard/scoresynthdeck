@@ -833,6 +833,7 @@ export const createFakeDeck = (
       play(event);
     }),
     repeat: vi.fn<Deck['repeat']>(),
+    nextWords: vi.fn<Deck['nextWords']>(),
     pullRecorded: vi.fn<Deck['pullRecorded']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) =>

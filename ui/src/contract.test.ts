@@ -34,6 +34,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['plays_whole', 'playsWhole'],
   ['play_once', 'playOnce'],
   ['repeat', 'repeat'],
+  ['next_words', 'nextWords'],
   ['pull_recorded', 'pullRecorded'],
   ['click', 'click'],
   ['volume', 'volume'],

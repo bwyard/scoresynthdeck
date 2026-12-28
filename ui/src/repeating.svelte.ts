@@ -55,8 +55,14 @@ export const createRepeating = ({ deck, say }: Around) => {
 };
 
 /** All that is different about playing now, in a few words. */
-export const playingText = (easy: string, repeat: string) =>
-  [easy, repeat && `hold to repeat ${repeat}`].filter(Boolean).join(', ');
+export const playingText = (easy: string, repeat: string, words: string) =>
+  [easy, repeat && `hold to repeat ${repeat}`, words].filter(Boolean).join(', ');
 /** The same where there is only room for one of them. */
-export const playingNote = (easy: string, repeat: string) =>
-  easy && repeat ? 'Keys are easier, hold to repeat is on' : playingText(easy, repeat);
+export const playingNote = (easy: string, repeat: string, words: string) => {
+  const all = [
+    easy && 'Keys are easier',
+    repeat && 'hold to repeat is on',
+    words && 'next word is on',
+  ].filter(Boolean);
+  return all.length > 1 ? all.join(', ') : playingText(easy, repeat, words);
+};

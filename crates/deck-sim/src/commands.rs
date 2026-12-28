@@ -11,7 +11,6 @@ use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
-use crate::recorder::Recorder;
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds, switches};
 use crate::shows::List;
@@ -56,6 +55,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         stop,
         click,
         repeat,
+        next_words,
         pull_recorded,
         play_once,
         volume,
@@ -246,6 +246,12 @@ pub fn repeat(app: State<App>, grid: Option<Grid>) {
     app.wires.order(Order::Repeat(grid));
 }
 
+/// Lets a robot voice say the next word of its list with every key, or the same one.
+#[tauri::command]
+pub fn next_words(app: State<App>, on: bool) {
+    app.wires.order(Order::NextWords(on));
+}
+
 /// Pulls every note that is recorded from now on into time, or none.
 #[tauri::command]
 pub fn pull_recorded(app: State<App>, pull: Option<Pull>) {
@@ -313,7 +319,7 @@ pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
     app.check_lock()?;
     // A part or a song that waits would take the recording into another one.
     app.stay_here()?;
-    Ok(app.step(Order::Song, Recorder::started))
+    Ok(app.begin_recording())
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.

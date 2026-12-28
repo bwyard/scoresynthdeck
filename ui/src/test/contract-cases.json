@@ -740,6 +740,8 @@
         ["play_once", { "event": { "kind": "noteOn", "part": 3, "note": 35, "velocity": 0.8 } }],
         ["play_once", { "event": { "kind": "noteOff", "part": 3, "note": 35 } }],
         ["repeat", { "grid": null }],
+        ["next_words", { "on": true }],
+        ["next_words", { "on": false }],
         [
           "pull_recorded",
           { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": 50 } }
