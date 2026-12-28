@@ -279,3 +279,108 @@ fn a_key_that_is_held_goes_on_with_its_echoes() {
         }
     }
 }
+
+/// A hit that is over long before a level could open. It is the only note, so all that comes after it is echo.
+fn hit(effects: Effects) -> Song {
+    let part = first_parts()[usize::from(KEYS)];
+    let voice = Part {
+        shape: Shape {
+            attack: 0.0,
+            release: 0.0,
+            cutoff: 1.0,
+            ..part.shape
+        },
+        ..part
+    };
+    let note = Note {
+        at: 0,
+        length: BEAT / 24,
+        part: KEYS,
+        note: 60,
+        velocity: 0.9,
+        voice,
+    };
+    let layer = Layer {
+        notes: vec![note],
+        ..Layer::default()
+    };
+    Song {
+        bars: 1,
+        tempo: TEMPO,
+        effects,
+        layers: vec![layer],
+        ..Song::default()
+    }
+}
+
+#[test]
+fn a_hit_on_the_first_beat_has_all_of_its_echo_from_the_start() {
+    let echo = Effects {
+        echo: 0.6,
+        echo_time: 0.5,
+        reverb: 0.0,
+        room: 0.5,
+    };
+    let reverb = Effects {
+        echo: 0.0,
+        reverb: 0.7,
+        room: 0.0,
+        ..echo
+    };
+    for effects in [echo, reverb] {
+        let new = Arc::new(hit(effects));
+        let dry = Song {
+            effects: Effects::default(),
+            ..hit(effects)
+        };
+        let played = |mut stage: Stage, orders: Vec<Order>| stage.play(orders, BAR_FRAMES * 2);
+        let next = [
+            Order::Ready(Some((1, Arc::clone(&new)))),
+            Order::NextSong(true),
+        ];
+        let rounds = [
+            ("the file", render_sides(&new, RATE, 2)),
+            ("Play", played(Stage::new(hit(effects)), vec![RUN])),
+            ("the next song", played(Stage::new(dry), next.to_vec())),
+        ];
+        for (what, sound) in rounds {
+            // From the end of the hit until before the next one.
+            let (from, to) = (BAR_FRAMES / 10, BAR_FRAMES * 9 / 10);
+            let [first, second] = [0, BAR_FRAMES]
+                .map(|round| loudest(&sound[(round + from) * SIDES..(round + to) * SIDES]));
+            assert!(second > 0.005, "{what} has no echo at all: {second}");
+            assert!(
+                (first / second - 1.0).abs() < 0.15,
+                "{what}: {first} and then {second} with {effects:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_song_before_does_not_go_on_while_a_key_is_held() {
+    let empty = Arc::new(Song {
+        tempo: TEMPO,
+        ..Song::default()
+    });
+    let [with, without] = [song([1, 17, 20], Effects::default()), Song::clone(&empty)].map(|old| {
+        let mut stage = Stage::new(old);
+        stage.play([RUN, key(true)], BAR_FRAMES / 3);
+        stage.play([Order::Open(Arc::clone(&empty)), RUN], BAR_FRAMES)
+    });
+    assert!(with != without, "nothing was heard of the song");
+    assert_eq!(differs(&with, &without, FADED), None);
+}
+
+#[test]
+fn a_held_key_has_no_click_in_its_echoes_when_the_song_begins() {
+    let mut stage = Stage::new(Song {
+        tempo: TEMPO,
+        effects: WET,
+        ..Song::default()
+    });
+    let before = stage.play([key(true)], RATE as usize);
+    let after = stage.play([RUN], RATE as usize);
+    let settled = &before[before.len() / 2..];
+    assert!(steepest(&after) <= steepest(settled) * 1.1);
+}
