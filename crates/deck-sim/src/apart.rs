@@ -143,7 +143,7 @@ mod tests {
     use super::*;
     use crate::files::{Saved, names};
     use deck_core::{
-        Arrange, BAR, Change, Event, Extra, GROUPS, Layer, Note, SOUNDS, SoundGroup, Source,
+        Extra, Arrange, BAR, Change, Event, GROUPS, Group, Layer, Note, SOUNDS, SoundGroup, Source,
         Speakers, Take, first_parts, name_of,
     };
     use proptest::prelude::*;
@@ -376,9 +376,7 @@ mod tests {
 
     #[test]
     fn every_name_of_a_sound_can_be_a_file() {
-        let presets = GROUPS
-            .iter()
-            .flat_map(|group| group.presets.iter().map(|it| it.name));
+        let presets = GROUPS.iter().flat_map(Group::presets).map(|it| it.name);
         for name in presets.chain(SOUNDS.iter().map(|sound| sound.name)) {
             assert_eq!(file_name(name), format!("{name}.wav"));
         }

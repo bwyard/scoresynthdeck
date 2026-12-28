@@ -246,6 +246,27 @@ fn settings_that_can_not_be_kept_are_told_and_tried_again() {
     }
 }
 
+#[test]
+fn whoever_plays_does_not_wait_until_the_settings_are_written() {
+    let disk = Pretend::empty();
+    let app = App::quiet();
+    app.set_volume(0.2);
+    let waiting = disk.keep_waiting();
+    let is_free = std::thread::scope(|threads| {
+        threads.spawn(|| app.keep_gear_in(songs(&disk)));
+        while app.gear_changed.load(Ordering::Relaxed) {
+            sleep(Duration::from_millis(1));
+        }
+        // It waits for the disk by now.
+        sleep(Duration::from_millis(100));
+        let is_free = app.chosen.try_lock().is_ok();
+        drop(waiting);
+        is_free
+    });
+    assert!(is_free);
+    assert_eq!(gear::read(songs(&disk)).volume, 0.2);
+}
+
 fn read(disk: &Pretend, name: &str) -> Vec<u8> {
     songs(disk).read(name).unwrap()
 }
@@ -571,7 +592,7 @@ impl Plugs {
                 return Err("it is not plugged in".into());
             }
             let deck = deck_core::Deck::new(RATE, begin.song, Alone::default());
-            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), 2);
+            let speakers = audio::Speakers::new(deck.at_volume(begin.volume), RATE, 2);
             *locked(&playing) = Some((name, speakers));
             Ok(())
         });

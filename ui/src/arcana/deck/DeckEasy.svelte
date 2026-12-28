@@ -35,7 +35,7 @@
     {/each}
   </section>
   <Repeat {session} />
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <p>{now ? `Now: ${now}` : 'Every key plays its own note.'}</p>
     <Button onclick={turnOff} disabled={!now}>Turn all off</Button>
   </footer>

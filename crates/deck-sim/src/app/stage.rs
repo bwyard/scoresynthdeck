@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 type Answer<T> = Result<T, String>;
 
 /// Why something is not done while the deck is locked.
-const LOCKED: &str = "it is locked. Turn the lock off in Settings, Playing live";
+pub(super) const LOCKED: &str = "it is locked. Turn the lock off in Settings, Playing live";
 const RECORDING: &str = "finish the recording first";
 /// Why another song can't come yet.
 const CHANGED: &str =
@@ -53,9 +53,10 @@ impl App {
         }
     }
 
-    /// It is not remembered, so after a start nothing is locked.
+    /// It stays so after a restart, because nobody can know why the deck went off.
     pub fn lock(&self, on: bool) {
         self.is_locked.store(on, Ordering::Relaxed);
+        self.remember_gear(|chosen| chosen.is_locked = on);
     }
 
     /// Whatever takes something away or puts something else in its place asks this first.
@@ -73,7 +74,7 @@ impl App {
         Ok(())
     }
 
-    fn check_recording(&self) -> Answer<()> {
+    pub(super) fn check_recording(&self) -> Answer<()> {
         if self.is_listening() || self.look(Recorder::is_recording) {
             return Err(RECORDING.into());
         }
@@ -90,6 +91,7 @@ impl App {
     /// Whether another song can take the place of this one now.
     pub fn check_leaving(&self) -> Answer<()> {
         self.check_lock()?;
+        self.check_no_show()?;
         if locked(&self.keeper).has_live_changes() {
             return Err(CHANGED.into());
         }
@@ -117,6 +119,7 @@ impl App {
         window: &impl Window,
     ) -> Answer<Dressed> {
         self.check_lock()?;
+        self.check_no_show()?;
         self.check_recording()?;
         self.wires.order(Order::Next(None));
         // Nobody writes the song down in between.

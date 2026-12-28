@@ -1,6 +1,7 @@
 <script lang="ts">
   import { handleName } from '../midi.svelte';
   import SettingsHead from './SettingsHead.svelte';
+  import ShareBeat from './ShareBeat.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
   import Scroll from '../sparks/Scroll.svelte';
@@ -23,6 +24,7 @@
   <SettingsHead {session} page="midi" {next} />
   <section aria-label="Jobs">
     <Scroll>
+      <ShareBeat {session} />
       {#each midi.jobs as { id, name, isPress, doneBy } (id)}
         {const isLearning = $derived(midi.learning?.id === id)}
         <div class="job" role="group" aria-label={name}>
@@ -68,7 +70,7 @@
       {/each}
     </Scroll>
   </section>
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <p>
       A knob starts to work when it passes where the slider is now. A key with a job plays no sound.
     </p>

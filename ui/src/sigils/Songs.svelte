@@ -12,7 +12,7 @@
 
 <div class="songs">
   <Where news={session.news} path={['Songs']} next="Pick a song to open it" />
-  <Scroll>
+  <Scroll name="Other songs">
     {#each session.tape.saved as name (name)}
       <Button onclick={() => session.open(name)}>{savedAt(name)}</Button>
     {:else}

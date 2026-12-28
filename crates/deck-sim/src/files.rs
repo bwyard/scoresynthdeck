@@ -1,6 +1,6 @@
 use crate::disk::{NewFile, Place};
 use crate::samples;
-use deck_core::{Layer, Song, Take, render, render_sides};
+use deck_core::{Layer, Sample, Song, Take, render, render_sides};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -104,6 +104,11 @@ impl Saved {
         name.starts_with(self.start())
             && Path::new(name).file_name().is_some_and(|file| file == name)
     }
+}
+
+/// Whether something in a list of names can be the name of one of these.
+pub fn is_name(kind: Saved, name: &str) -> bool {
+    kind.has(name)
 }
 
 #[derive(Serialize)]
@@ -288,7 +293,8 @@ fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
     Ok((head, song))
 }
 
-fn with_sounds(place: Place, song: Song) -> Song {
+/// The samples in `known` are not read again.
+fn with_sounds(place: Place, song: Song, known: &[Sample]) -> Song {
     let sounds = take_sounds(place, &song);
     let song = song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| Take {
@@ -297,13 +303,13 @@ fn with_sounds(place: Place, song: Song) -> Song {
         }),
         ..layer
     });
-    samples::bring(place, song)
+    samples::bring_beside(place, song, known)
 }
 
-fn read(place: Place, name: &str) -> Result<(Song, Option<String>)> {
+fn read(place: Place, name: &str, known: &[Sample]) -> Result<(Song, Option<String>)> {
     let (head, song) = read_notes(place, name)?;
     let saved_as = head.saved_as.filter(|name| Saved::Song.has(name));
-    Ok((with_sounds(place, song), saved_as))
+    Ok((with_sounds(place, song, known), saved_as))
 }
 
 fn belonging_to(saved_as: Option<&str>) -> Head {
@@ -338,7 +344,7 @@ pub fn has_kept<'a>(place: impl Into<Place<'a>>) -> bool {
 
 /// The song that was being made the last time, and where it is saved.
 pub fn kept<'a>(place: impl Into<Place<'a>>) -> Result<(Song, Option<String>)> {
-    read(place.into(), CURRENT)
+    read(place.into(), CURRENT, &[])
 }
 
 /// Puts a song in the list of saved ones.
@@ -401,7 +407,7 @@ pub fn throw(place: Place, kind: Saved, name: &str) -> Result<()> {
 pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     let place = place.into();
     check(place, Saved::Loop, name)?;
-    let song = with_sounds(place, look_at_loop(place, name)?.1);
+    let song = with_sounds(place, look_at_loop(place, name)?.1, &[]);
     let is_gone = |take: &Take| take.sound.is_empty();
     if song
         .all_layers()
@@ -464,10 +470,21 @@ pub fn names<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Vec<String> {
     names
 }
 
+#[cfg(test)]
 pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
-    let place = place.into();
+    open_beside(place.into(), name, &[])
+}
+
+/// Opens a song while another one is still there. Samples that both have are in the memory once.
+pub fn open_beside(place: Place, name: &str, known: &[Sample]) -> Result<Song> {
     check(place, Saved::Song, name)?;
-    Ok(read(place, name)?.0)
+    Ok(read(place, name, known)?.0)
+}
+
+/// A saved song without what the microphone heard and without its samples.
+pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
+    check(place, Saved::Song, name)?;
+    Ok(read_notes(place, name)?.1)
 }
 
 #[cfg(test)]

@@ -8,11 +8,12 @@
 
 #![allow(
     clippy::disallowed_macros,
-    reason = "a test may write. Only the sound thread may not"
+    clippy::indexing_slicing,
+    reason = "a test may write and may fail. Only the sound thread may not"
 )]
 
 use deck_core::{
-    Alone, Change, Deck, Event, Extra, KEYS, Layer, Note, Order, STEP, Song, first_parts,
+    Extra, Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts,
 };
 use std::collections::VecDeque;
 use std::hint::black_box;
@@ -74,6 +75,57 @@ fn play(song: &Arc<Song>, keys: u8) {
     black_box(sound);
 }
 
+/// Two seconds, with another song in the second one while everything of the first still rings.
+fn change(song: &Arc<Song>) {
+    let run = Order::Run {
+        count_in: false,
+        whole: false,
+    };
+    let ready = Order::Ready(Some((1, Arc::clone(song))));
+    let mut orders: VecDeque<_> = (0..12)
+        .map(|key| {
+            Order::Play(Event::NoteOn {
+                part: KEYS,
+                note: 40 + key,
+                velocity: 0.8,
+            })
+        })
+        .chain([run, ready])
+        .collect();
+    let mut deck = Deck::new(RATE, Arc::clone(song), Alone::default());
+    let mut sound = [0.0; 960];
+    let mut longest = [Duration::ZERO; 2];
+    for at in 0..200 {
+        if at == 50 {
+            orders.push_back(Order::NextSong(true));
+        }
+        let took = time(|| deck.fill(&mut sound, 2, || orders.pop_front(), |_| {}));
+        longest[at / 100] = longest[at / 100].max(took);
+    }
+    let [before, after] = longest;
+    println!("the longest hundredth of a second took {before:?}, and with the change {after:?}");
+    black_box(sound);
+}
+
+/// It begins at a bar, and this one has the shortest there is.
+fn with_long_echoes(song: &Song) -> Arc<Song> {
+    let sounds = (0..17).fold(song.clone(), |mut song, part| {
+        song.parts[part].sound = ORGAN;
+        song.parts[part].shape.release = 1.0;
+        song
+    });
+    Arc::new(Song {
+        tempo: 240.0,
+        effects: Effects {
+            echo: 1.0,
+            reverb: 1.0,
+            room: 1.0,
+            ..Effects::default()
+        },
+        ..sounds
+    })
+}
+
 /// Every part at once, over and over.
 fn busy() -> Arc<Song> {
     let step = |at: u8| Change::Step {
@@ -132,4 +184,8 @@ fn the_sound_is_not_slower_than_it_was() {
         println!("{name}: {took:.3} times the sum");
         assert!(took < most, "{name}: {took:.3} times the sum");
     }
+    let song = with_long_echoes(&busy());
+    let took = compared(|| change(&song));
+    println!("a change of songs: {took:.3} times the sum");
+    assert!(took < 150.0, "a change of songs: {took:.3} times the sum");
 }

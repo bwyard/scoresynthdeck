@@ -3,41 +3,82 @@ import { inRange } from './notes';
 /** The arrows and OK of the deck, which move over its screen without touching it. */
 export const ARROWS = ['up', 'left', 'ok', 'right', 'down'] as const;
 export type Arrow = (typeof ARROWS)[number];
+/** Moves over a screen, by one step or to another group. Says the name of the group it jumped to. */
+export type Steering = {
+  step: (arrow: Arrow) => void;
+  jump: (arrow: 'up' | 'down' | 'ok') => string | undefined;
+};
 export const isArrow = (name: string): name is Arrow => ARROWS.some((arrow) => arrow === name);
 
+type Way = Exclude<Arrow, 'ok'>;
 type Place = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
-type Way = readonly [x: number, y: number];
+type Span = readonly [from: number, to: number];
+/** A place, with the way somebody goes as `along`. It always goes up there, also for left and up. */
+type Seen = { readonly along: Span; readonly across: Span };
 
-const WAYS: Readonly<Record<Exclude<Arrow, 'ok'>, Way>> = {
-  up: [0, -1],
-  down: [0, 1],
-  left: [-1, 0],
-  right: [1, 0],
-};
-/** Something straight ahead is better than something closer to the side. */
-const ASIDE = 3;
-
-const middle = ({ left, top, width, height }: Place) =>
-  [left + width / 2, top + height / 2] as const;
-
-const effort = (from: Place, to: Place, [x, y]: Way) => {
-  const [fromX, fromY] = middle(from);
-  const [toX, toY] = middle(to);
-  const ahead = (toX - fromX) * x + (toY - fromY) * y;
-  const aside = Math.abs((toX - fromX) * y) + Math.abs((toY - fromY) * x);
-  return ahead > 1 ? ahead + aside * ASIDE : Infinity;
+const seenBy = ({ left, top, width, height }: Place, way: Way): Seen => {
+  const x: Span = [left, left + width];
+  const y: Span = [top, top + height];
+  const back = ([from, to]: Span): Span => [-to, -from];
+  return {
+    up: { along: back(y), across: x },
+    down: { along: y, across: x },
+    left: { along: back(x), across: y },
+    right: { along: x, across: y },
+  }[way];
 };
 
-/** Which place is next in a direction, if there is one. */
-export const nextPlace = (from: Place, places: readonly Place[], way: Way) => {
-  const efforts = places.map((place) => effort(from, place, way));
-  const least = Math.min(...efforts);
-  return least < Infinity ? efforts.indexOf(least) : undefined;
+const middle = ([from, to]: Span) => (from + to) / 2;
+/** How far they are apart. Less than nothing when they lie beside each other. */
+const gap = (one: Span, other: Span) => Math.max(one[0], other[0]) - Math.min(one[1], other[1]);
+/** Things in one row are seldom equally high, and those of the next row can begin a bit too soon. */
+const SHARED = 0.25;
+const isLevel = (one: Span, other: Span) =>
+  -gap(one, other) > SHARED * Math.min(one[1] - one[0], other[1] - other[0]);
+
+const compare = (one: readonly number[], other: readonly number[]) =>
+  one.map((value, at) => value - (other[at] ?? 0)).find((difference) => difference !== 0) ?? 0;
+
+/**
+ * Which place is next. Up and down go to the next row, and never over one. Left and right stay in the row.
+ * `near` is where somebody is in a list, when `from` is all of that list.
+ */
+export const nextPlace = (from: Place, places: readonly Place[], way: Way, near = from) => {
+  const start = seenBy(from, way);
+  const { across } = seenBy(near, way);
+  const isSideways = way === 'left' || way === 'right';
+  const ahead = places
+    .map((place, at) => ({ ...seenBy(place, way), at }))
+    .filter(
+      ({ along, across: beside }) =>
+        middle(along) > middle(start.along) &&
+        (isSideways ? isLevel(start.across, beside) : !isLevel(start.along, along)),
+    );
+  /** Up and down stop at every row, wherever it is. To the side only what is right behind something waits. */
+  const isBehind = (one: Seen, other: Seen) =>
+    middle(other.along) < middle(one.along) &&
+    !isLevel(one.along, other.along) &&
+    (!isSideways || isLevel(one.across, other.across));
+  return ahead
+    .filter((one) => !ahead.some((other) => isBehind(one, other)))
+    .map((one) => ({
+      at: one.at,
+      far: [
+        Math.max(0, gap(one.across, across)),
+        Math.abs(middle(one.across) - middle(across)),
+        one.along[0],
+      ],
+    }))
+    .toSorted((one, other) => compare(one.far, other.far))[0]?.at;
 };
 
 const changed = (element: HTMLElement, event: 'input' | 'change') => {
   element.dispatchEvent(new Event(event, { bubbles: true }));
 };
+
+const isTurned = (element: Element) =>
+  element instanceof HTMLSelectElement ||
+  (element instanceof HTMLInputElement && element.type === 'range');
 
 /** Changes a slider or a list by one place. Says whether it was one. */
 const adjust = (element: Element | null, by: number) => {
@@ -73,39 +114,194 @@ export const comeIntoView = (element: HTMLElement) => {
   element.scrollIntoView({ block: 'nearest' });
 };
 
-/** Whether it can be seen, or is in the list somebody already moves through. */
-const isInReach = (element: HTMLElement, current: HTMLElement) => {
-  const list = element.closest('[data-scrolls]');
-  if (!list || list.contains(current)) return true;
-  // Coming back to such a list never chooses something else in it.
-  const chosen = list.querySelector('[data-chosen]');
-  if (chosen) return element === chosen;
-  const { top, bottom } = list.getBoundingClientRect();
-  const [, y] = middle(element.getBoundingClientRect());
-  return top <= y && y <= bottom;
+const listOf = (element: Element) => element.closest<HTMLElement>('[data-scrolls]');
+const placeOf = (element: Element) => element.getBoundingClientRect();
+
+/** What somebody comes to in a list from outside: what is chosen in it, or else what can be seen. */
+const inSight = (list: HTMLElement, elements: readonly HTMLElement[]) => {
+  const chosen = elements.filter((element) => element.matches('[data-chosen]'));
+  if (chosen.length > 0) return chosen;
+  const { top, bottom } = placeOf(list);
+  return elements.filter((element) => {
+    const { top: from, height } = placeOf(element);
+    return top <= from + height / 2 && from + height / 2 <= bottom;
+  });
+};
+
+const go = (
+  from: Element,
+  elements: readonly HTMLElement[],
+  way: Way,
+  near: Element = from,
+): HTMLElement | undefined => {
+  const next = nextPlace(placeOf(from), elements.map(placeOf), way, placeOf(near));
+  return next === undefined ? undefined : elements[next];
+};
+
+/** Goes into a list, where nothing may be right ahead. */
+const enter = (current: HTMLElement, elements: readonly HTMLElement[], way: Way) =>
+  go(current, elements, way) ??
+  elements
+    .map((element) => {
+      const [one, other] = [seenBy(placeOf(element), way), seenBy(placeOf(current), way)];
+      return { element, far: Math.abs(middle(one.across) - middle(other.across)) };
+    })
+    .toSorted((one, other) => one.far - other.far)[0]?.element;
+
+/**
+ * Left and right change a slider or a choice. In a row that has nothing else, up and down go from one to the next,
+ * because nothing else does.
+ */
+const nextTurned = (current: HTMLElement, others: readonly HTMLElement[], way: Way) => {
+  if ((way !== 'up' && way !== 'down') || !isTurned(current)) return undefined;
+  const row = others.filter((element) =>
+    isLevel(seenBy(placeOf(element), way).along, seenBy(placeOf(current), way).along),
+  );
+  return row.every(isTurned) ? go(current, row, way === 'down' ? 'right' : 'left') : undefined;
+};
+
+/** A list is one thing for whoever is outside of it, and has rows of its own for whoever is in it. */
+const findNext = (all: readonly HTMLElement[], current: HTMLElement, way: Way) => {
+  const own = listOf(current);
+  const others = all.filter((element) => element !== current);
+  const turned = nextTurned(current, others, way);
+  if (turned) return turned;
+  const inside =
+    own &&
+    go(
+      current,
+      others.filter((element) => own.contains(element)),
+      way,
+    );
+  if (inside) return inside;
+  const outside = others.filter((element) => !own?.contains(element));
+  const lists = [...new Set(outside.flatMap((element) => listOf(element) ?? []))]
+    .map((list) => ({
+      list,
+      seen: inSight(
+        list,
+        outside.filter((it) => list.contains(it)),
+      ),
+    }))
+    .filter(({ seen }) => seen.length > 0);
+  const things = [
+    ...outside.filter((element) => !listOf(element)),
+    ...lists.map(({ list }) => list),
+  ];
+  const next = go(own ?? current, things, way, current);
+  const entered = lists.find(({ list }) => list === next);
+  return entered ? enter(current, entered.seen, way) : next;
 };
 
 const TOUCHED = 'button:not(:disabled), input, select';
+/** On what the arrows go on from while something around the screen has the focus. */
+const AT = 'data-at';
+
+/** Remembers where somebody is on the screen, also when they touched it. */
+export const stayAt = (screen: HTMLElement, element: EventTarget | null) => {
+  if (!(element instanceof HTMLElement)) return;
+  screen.querySelectorAll(`[${AT}]`).forEach((before) => {
+    before.removeAttribute(AT);
+  });
+  element.setAttribute(AT, '');
+};
+
+/** The button of the page that is open, or Main for a page that has none. */
+const firstPlace = (screen: HTMLElement) =>
+  screen.querySelector<HTMLElement>('nav > [aria-current]') ??
+  screen.querySelector<HTMLElement>(TOUCHED);
+
+/** Where the frame is. The window can be behind another one, so `:focus` says too little. */
+const placeNow = (screen: HTMLElement) =>
+  [...screen.querySelectorAll<HTMLElement>(TOUCHED)].find((it) => it === document.activeElement) ??
+  screen.querySelector<HTMLElement>(`[${AT}]`) ??
+  firstPlace(screen);
+
+/** When something else opens the page of this tab, nobody stays on the tab of the page before. */
+export const openTab = (tab: HTMLElement) => {
+  const tabs = [...(tab.parentElement?.children ?? [])].filter((other) => other !== tab);
+  tabs.forEach((other) => {
+    other.removeAttribute(AT);
+  });
+  if (tabs.some((other) => other === document.activeElement)) tab.focus();
+};
+
+/** What belongs together on a page, and has a name for who can't see it. */
+const NAMED = ':is(nav, header, section, footer, [role=group])[aria-label]';
+
+/** A long list can have blocks. The first thing in each of them has its name. */
+const blockOf = (list: HTMLElement, element: HTMLElement) =>
+  [...list.querySelectorAll<HTMLElement>('[data-block]')].findLast(
+    (first) =>
+      first === element ||
+      (first.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+
+/** The largest part of the screen around it. A list is one of its own, and so is what stands alone. */
+const groupOf = (screen: HTMLElement, element: HTMLElement) => {
+  const list = listOf(element);
+  if (list) return blockOf(list, element) ?? list;
+  const around = [...screen.querySelectorAll<HTMLElement>(NAMED)];
+  return around.find((part) => part.contains(element)) ?? element;
+};
+
+const nameOfGroup = (group: HTMLElement) =>
+  group.dataset.block ?? group.closest('[aria-label]')?.getAttribute('aria-label') ?? undefined;
+
+/** Where somebody comes into a group: what is open or chosen in it, or else its first place. */
+const wayIn = (screen: HTMLElement, group: HTMLElement, elements: readonly HTMLElement[]) => {
+  const first = firstPlace(screen);
+  if (first && group.contains(first)) return first;
+  if (group.matches('[data-scrolls]')) return inSight(group, elements)[0] ?? elements[0];
+  return (
+    elements.find(
+      (element) => group.matches('[data-block]') && element.matches('[aria-pressed=true]'),
+    ) ?? elements[0]
+  );
+};
+
+const nextGroup = (screen: HTMLElement, current: HTMLElement, by: number) => {
+  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
+  const groups = [...new Set(all.map((element) => groupOf(screen, element)))];
+  const group = groups[groups.indexOf(groupOf(screen, current)) + by];
+  return (
+    group &&
+    wayIn(
+      screen,
+      group,
+      all.filter((element) => groupOf(screen, element) === group),
+    )
+  );
+};
+
+/**
+ * Goes to the next group on the page, or to the one before, or with OK back to the bar at the top.
+ * Says the name of the group.
+ */
+export const jump = (screen: HTMLElement, arrow: 'up' | 'down' | 'ok') => {
+  const current = placeNow(screen);
+  if (!current) return undefined;
+  const next =
+    arrow === 'ok' ? firstPlace(screen) : nextGroup(screen, current, arrow === 'up' ? -1 : 1);
+  if (!next) return undefined;
+  next.focus();
+  stayAt(screen, next);
+  return nameOfGroup(groupOf(screen, next));
+};
 
 /** Moves over everything in `screen` that can be touched, or presses it. */
 export const steer = (screen: HTMLElement, arrow: Arrow) => {
-  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
-  const current = all.find((element) => element === document.activeElement);
-  if (!current) {
-    screen.querySelector<HTMLElement>('[aria-current]')?.focus();
-    return;
-  }
+  const current = placeNow(screen);
+  if (!current) return;
   if (arrow === 'ok') {
+    current.focus();
     current.click();
     return;
   }
-  const way = WAYS[arrow];
-  if (way[0] !== 0 && (adjust(current, way[0]) || read(screen, current, way[0]))) return;
-  const others = all.filter((element) => element !== current && isInReach(element, current));
-  const next = nextPlace(
-    current.getBoundingClientRect(),
-    others.map((element) => element.getBoundingClientRect()),
-    way,
-  );
-  if (next !== undefined) others[next]?.focus();
+  const by = { left: -1, right: 1, up: 0, down: 0 }[arrow];
+  if (by !== 0 && (adjust(current, by) || read(screen, current, by))) return;
+  const next = findNext([...screen.querySelectorAll<HTMLElement>(TOUCHED)], current, arrow);
+  if (!next) return;
+  next.focus();
+  stayAt(screen, next);
 };

@@ -197,6 +197,31 @@ impl Rack {
         [sound[0] + added[0], sound[1] + added[1]]
     }
 
+    /// Begins with a song at its levels, as if it had been there for a while. They have to be silent.
+    pub fn begin(&mut self, wanted: &Wanted) {
+        self.echo.jump_to(wanted.echoes);
+        self.reverb.jump_to(wanted.room);
+        self.open = f32::from(u8::from(wanted.is_on));
+        self.echo_level = wanted.echo;
+        self.reverb_level = wanted.reverb;
+        self.quiet = 0;
+        self.draining = 0;
+    }
+
+    /// Whether anything was heard of them in this moment.
+    pub fn is_heard(&self) -> bool {
+        self.quiet == 0
+    }
+
+    /// For how many frames they can be silent before they sound again.
+    pub fn gap(&self, wanted: &Wanted) -> usize {
+        if wanted.is_on {
+            ((wanted.echoes.time + REVERB_GAP) * self.sample_rate) as usize
+        } else {
+            0
+        }
+    }
+
     /// Forgets all sound that is still in them. That clicks while they are heard.
     pub fn silence(&mut self) {
         self.echo.silence();

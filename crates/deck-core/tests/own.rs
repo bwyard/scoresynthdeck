@@ -17,7 +17,7 @@ const OURS: u8 = 49;
 const SECOND: usize = RATE as usize;
 
 fn presets() -> impl Iterator<Item = (&'static str, &'static Preset)> {
-    let of = |group: &'static deck_core::Group| group.presets.iter().map(|one| (group.name, one));
+    let of = |group: &'static deck_core::Group| group.presets().map(|one| (group.name, one));
     GROUPS.iter().flat_map(of)
 }
 

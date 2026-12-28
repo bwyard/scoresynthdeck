@@ -12,6 +12,7 @@ use std::sync::Arc;
 const RATE: u32 = 48_000;
 /// With this one nothing falls exactly between two blocks.
 const TEMPO: f32 = 97.3;
+const FASTEST: f32 = 240.0;
 const PAD: u8 = 3;
 const OTHER: u8 = 4;
 const LENGTHS: [NoteLength; 4] = [
@@ -624,76 +625,138 @@ fn act() -> impl Strategy<Value = Act> {
         3 => prop::option::weighted(0.9, grids).prop_map(Act::Every),
         1 => Just(Act::Run),
         1 => Just(Act::Stop),
-        1 => (40.0..240.0_f32).prop_map(Act::Tempo),
+        1 => (40.0..FASTEST).prop_map(Act::Tempo),
     ]
+}
+
+/// How many ticks have gone by at the begin of each block, also when the speed changes.
+struct Ticks(Vec<f64>);
+
+impl Ticks {
+    fn go_on(&mut self, until: usize, tempo: f32) {
+        while self.0.len() <= until {
+            let last = self.0.last().copied().unwrap_or(-ticks_per_block(tempo));
+            self.0.push(last + ticks_per_block(tempo));
+        }
+    }
+
+    fn between(&self, one: usize, other: usize) -> f64 {
+        self.0[other] - self.0[one]
+    }
+}
+
+/// No hit comes too soon after the last one, none is missing, and nothing goes on after the hands are gone. The time
+/// between two hits is counted in ticks, because a beat takes longer when the song gets slower in the middle of it.
+fn check_rolls(acts: Vec<(Act, usize)>, amount: f32) -> Result<(), TestCaseError> {
+    let what = [(PAD, 60), (OTHER, 0), (KEYS, 64)];
+    let press = |at: u8, force| match what[usize::from(at)] {
+        (KEYS, note) => key(note, force),
+        (part, _) => hit(part, force),
+    };
+    let mut now = song().changed(Change::Swing { amount });
+    let mut rig = Rig::new(now.clone());
+    rig.after([Order::Click(false)], 1);
+    let mut ticks = Ticks(Vec::new());
+    ticks.go_on(rig.block, now.tempo);
+    // Until here everything was as it is now, but for the speed.
+    let mut began = rig.block;
+    let mut grid = None;
+    let mut is_held = [false; 3];
+    for (act, wait) in acts {
+        if !matches!(act, Act::Tempo(_)) {
+            began = rig.block;
+        }
+        let order = match act {
+            Act::Press(at) => {
+                is_held[usize::from(at)] = true;
+                press(at, 0.7)
+            }
+            Act::Lift(at) => {
+                is_held[usize::from(at)] = false;
+                press(at, 0.0)
+            }
+            Act::Every(next) => {
+                grid = next;
+                Order::Repeat(next)
+            }
+            Act::Run => RUN,
+            Act::Stop => Order::Stop,
+            Act::Tempo(tempo) => {
+                now = now.changed(Change::Tempo { tempo });
+                Order::Song(Arc::new(now.clone()))
+            }
+        };
+        rig.after([order], wait);
+        ticks.go_on(rig.block, now.tempo);
+        let Some(grid) = grid else { continue };
+        let every = grid.ticks() as f64;
+        // A hit is told with its block, and not where in it.
+        let near = 2.0 * ticks_per_block(FASTEST);
+        // The swing makes some shorter and some longer, by up to a third.
+        let (least, most) = (every / 2.0 * 0.66 - near, every * 1.5 * 1.34 + near);
+        for ((part, _), is_held) in what.into_iter().zip(is_held) {
+            let hits: Vec<_> = rig.hits(part).iter().map(|(at, ..)| *at).collect();
+            for pair in hits.windows(2).filter(|pair| pair[1] > began) {
+                let apart = ticks.between(pair[0], pair[1]);
+                prop_assert!(apart >= least, "{apart} of {every}");
+                prop_assert!(pair[0] < began || apart <= most, "{apart} of {every}");
+            }
+            if let Some(last) = hits.last().filter(|_| is_held) {
+                let silent = ticks.between(began.max(*last), rig.block);
+                prop_assert!(silent <= most, "nothing for {silent} of {every}");
+            }
+        }
+    }
+    let hands_up = (0..3).map(|at| press(at, 0.0));
+    rig.after(hands_up.chain([Order::Stop]), 1);
+    prop_assert_eq!(rig.left(), 0);
+    let count = rig.told.len();
+    rig.after([], blocks(BAR));
+    prop_assert_eq!(rig.told.len(), count);
+    prop_assert!(loudest(&rig.after([], 40)) < 1e-3);
+    Ok(())
 }
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
-    /// Whatever is done meanwhile, no hit comes too soon after the last one, none is missing, and nothing goes on
-    /// after the hands are gone.
     #[test]
     fn there_is_never_a_gap_a_double_or_a_note_that_stays(
         acts in prop::collection::vec((act(), 1..2_500_usize), 1..14),
         amount in 0.0..1.0_f32,
     ) {
-        let what = [(PAD, 60), (OTHER, 0), (KEYS, 64)];
-        let press = |at: u8, force| match what[usize::from(at)] {
-            (KEYS, note) => key(note, force),
-            (part, _) => hit(part, force),
-        };
-        let mut now = song().changed(Change::Swing { amount });
-        let mut rig = Rig::new(now.clone());
-        rig.after([Order::Click(false)], 1);
-        let mut grid = None;
-        let mut is_held = [false; 3];
-        for (act, wait) in acts {
-            let began = rig.block;
-            let order = match act {
-                Act::Press(at) => {
-                    is_held[usize::from(at)] = true;
-                    press(at, 0.7)
-                }
-                Act::Lift(at) => {
-                    is_held[usize::from(at)] = false;
-                    press(at, 0.0)
-                }
-                Act::Every(next) => {
-                    grid = next;
-                    Order::Repeat(next)
-                }
-                Act::Run => RUN,
-                Act::Stop => Order::Stop,
-                Act::Tempo(tempo) => {
-                    now = now.changed(Change::Tempo { tempo });
-                    Order::Song(Arc::new(now.clone()))
-                }
-            };
-            rig.after([order], wait);
-            let Some(grid) = grid else { continue };
-            let every = grid.ticks() as f64 / ticks_per_block(now.tempo);
-            // The swing makes some shorter and some longer, by up to a third.
-            let (least, most) = (every / 2.0 * 0.66 - 2.0, every * 1.5 * 1.34 + 2.0);
-            for ((part, _), is_held) in what.into_iter().zip(is_held) {
-                let hits: Vec<_> = rig.hits(part).iter().map(|(at, ..)| *at).collect();
-                for pair in hits.windows(2).filter(|pair| pair[1] > began) {
-                    let apart = (pair[1] - pair[0]) as f64;
-                    prop_assert!(apart >= least, "{apart} of {every}");
-                    prop_assert!(pair[0] < began || apart <= most, "{apart} of {every}");
-                }
-                if let Some(last) = hits.last().filter(|_| is_held) {
-                    let silent = (rig.block - began.max(*last)) as f64;
-                    prop_assert!(silent <= most, "nothing for {silent} of {every}");
-                }
-            }
-        }
-        let hands_up = (0..3).map(|at| press(at, 0.0));
-        rig.after(hands_up.chain([Order::Stop]), 1);
-        prop_assert_eq!(rig.left(), 0);
-        let count = rig.told.len();
-        rig.after([], blocks(BAR));
-        prop_assert_eq!(rig.told.len(), count);
-        prop_assert!(loudest(&rig.after([], 40)) < 1e-3);
+        check_rolls(acts, amount)?;
+    }
+}
+
+/// The song gets much slower just before a hit. That one is still on its beat, however soon it seems at the new speed.
+#[test]
+fn a_roll_stays_on_the_beat_when_the_speed_changes() {
+    let quarter = grid(NoteLength::Quarter, false);
+    let acts = vec![
+        (Act::Tempo(69.70046), 1),
+        (Act::Press(0), 592),
+        (Act::Tempo(236.447_74), 2_236),
+        (Act::Every(None), 1_562),
+        (Act::Every(Some(quarter)), 2_037),
+        (Act::Tempo(40.0), 477),
+    ];
+    check_rolls(acts, 0.0).unwrap();
+
+    let mut rig = Rig::new(song());
+    let mut ticks = Ticks(Vec::new());
+    let mut now = song();
+    let mut order = vec![Order::Repeat(Some(quarter)), hit(PAD, 0.8)];
+    for tempo in [240.0, 40.0, 171.0, 63.0, 240.0, 40.0] {
+        now = now.changed(Change::Tempo { tempo });
+        order.push(Order::Song(Arc::new(now.clone())));
+        rig.after(order.drain(..), 1_300);
+        ticks.go_on(rig.block, tempo);
+    }
+    let hits: Vec<_> = rig.hits(PAD).iter().map(|(at, ..)| *at).collect();
+    assert!(hits.len() > 4, "{hits:?}");
+    for (beat, at) in hits.iter().enumerate() {
+        let late = ticks.between(0, *at) - beat as f64 * BEAT as f64;
+        assert!(late.abs() <= 2.0, "{late} ticks late at beat {beat}");
     }
 }

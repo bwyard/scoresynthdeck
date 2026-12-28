@@ -158,6 +158,77 @@ fn a_pad_that_goes_on_is_told_as_one_long_note() {
     assert_eq!(hands.heard.iter().filter(|what| is_off(what)).count(), 1);
 }
 
+/// Whether each note of this part began or ended, in the order it was told.
+fn told(hands: &Hands, part: u8) -> Vec<bool> {
+    let of = |what: &Heard| match what {
+        Heard::Live { event, .. } => match event {
+            Event::NoteOn { part, .. } => Some((*part, true)),
+            Event::NoteOff { part, .. } => Some((*part, false)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let all = hands.heard.iter().filter_map(of);
+    all.filter(|(of, _)| *of == part)
+        .map(|(_, on)| on)
+        .collect()
+}
+
+fn press(note: u8) -> Order {
+    Order::Play(Event::NoteOn {
+        part: KEYS,
+        note,
+        velocity: 0.8,
+    })
+}
+
+#[test]
+fn whatever_ends_a_pad_or_key_that_goes_round_the_next_hit_plays_it_again() {
+    const OTHER: u8 = PAD + 1;
+    let round = plays(1, Play::Toggle, ALL);
+    let stopping = Part {
+        stops: 1 << (PAD - 1),
+        ..plays(2, Play::Once, ALL)
+    };
+    let tuned = |part| Order::Play(Event::Tune { part, note: 62 });
+    let many = || (5..17).map(hit).collect::<Vec<_>>();
+    let ways = [
+        (vec![], hit(PAD), PAD, vec![hit(OTHER)]),
+        (vec![], hit(PAD), PAD, vec![tuned(PAD)]),
+        (vec![], hit(PAD), PAD, many()),
+        (vec![], press(64), KEYS, vec![tuned(KEYS)]),
+        (vec![], press(64), KEYS, many()),
+        (vec![Order::KeysPlay(PAD)], press(64), PAD, vec![hit(OTHER)]),
+    ];
+    for (at, (before, begins, part, ends)) in ways.into_iter().enumerate() {
+        let samples = vec![sample(1, tone(200.0, 1.0)), sample(2, vec![0.0; 100])];
+        let parts = [(KEYS, round), (PAD, round), (OTHER, stopping)];
+        let mut hands = Hands::new(song(samples, parts));
+        hands.after(before, 0.1);
+        assert!(end(&hands.after([begins.clone()], 0.3)) > 0.05, "{at}");
+        hands.after(ends, 0.3);
+        assert_eq!(told(&hands, part), [true, false], "{at}");
+        assert!(end(&hands.after([begins], 0.3)) > 0.05, "{at}");
+        assert_eq!(told(&hands, part), [true, false, true], "{at}");
+    }
+}
+
+#[test]
+fn two_pads_that_stop_each_other_take_turns_within_one_moment() {
+    let round = |stops| Part {
+        stops,
+        ..plays(1, Play::Toggle, ALL)
+    };
+    let (one, two) = (PAD, PAD + 1);
+    let bit = |pad: u8| 1 << (pad - 1);
+    let parts = [(one, round(bit(two))), (two, round(bit(one)))];
+    let mut hands = Hands::new(song(vec![sample(1, tone(200.0, 1.0))], parts));
+    hands.after([hit(one), hit(two), hit(one)], 0.3);
+    assert_eq!(told(&hands, one), [true, false, true]);
+    assert_eq!(told(&hands, two), [true, false]);
+    assert!(end(&hands.after([hit(one)], 0.5)) < 1e-3);
+}
+
 #[test]
 fn stop_and_a_new_way_to_play_end_what_goes_round() {
     let ends = [

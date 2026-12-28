@@ -12,7 +12,7 @@
 </script>
 
 <div class="page">
-  <div class="asked">
+  <div class="asked" role="group" aria-label="Type to find">
     <div class="line">
       <Button size="tight" onclick={onback}>◀ Groups</Button>
       <TextBox
@@ -26,10 +26,12 @@
       />
     </div>
     <Letters text={browsing.text} onchange={browsing.find} />
+    <small>Looks through every sound, also the ones that are switched off.</small>
   </div>
   <!-- Other letters begin at the top again. -->
   {#key browsing.text}
     <SoundList
+      shelf={session.shelf}
       entries={browsing.entries}
       place={session.place}
       columns={1}
@@ -43,13 +45,13 @@
 <style>
   .page {
     display: grid;
-    grid-template-columns: 12fr 7fr;
+    grid-template-columns: 11fr 8fr;
     gap: 0.7rem;
     min-height: 0;
   }
   .asked {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 0.3rem;
     min-height: 0;
   }
@@ -57,5 +59,9 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.3rem;
+  }
+  small {
+    font-size: 0.8rem;
+    opacity: 0.85;
   }
 </style>

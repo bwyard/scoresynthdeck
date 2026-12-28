@@ -26,7 +26,7 @@
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
-    <Scroll>
+    <Scroll name="All layers">
       {#each layering.rows as one, at (at)}
         {const { name, muted, volume } = $derived(one)}
         {const about = $derived(aboutRow(one))}
@@ -50,7 +50,7 @@
         </div>
       {/each}
     </Scroll>
-    <div class="change">
+    <div class="change" role="group" aria-label="Change this layer">
       {#if row}
         <Turner
           name="How loud"
