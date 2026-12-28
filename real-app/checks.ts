@@ -240,12 +240,12 @@ export const textThatDoesNotFit = async (app: App) => {
   const inSlowMove = await lookBehind('Slow move', async () =>
     (await app.text('.device .knobs')).includes('What moves'),
   );
-  const inMoved = await lookBehind('Make it', async () =>
-    (await app.text('.device')).includes('Filter move: Beat'),
-  );
+  // The layer that was chosen last can be a voice, which has no filter.
+  const hasMove = async () => /(Filter|Echo) move/.test(await app.text('.device'));
+  const inMoved = await lookBehind('Make it', hasMove);
   await app.press('Undo');
   await until(
-    async () => !(await app.text('.device')).includes('Filter move: Beat'),
+    async () => !(await hasMove()),
     () => 'Undo does not take the slow move away',
   );
   const inLoops = await lookBehind('Kept loops', async () =>
