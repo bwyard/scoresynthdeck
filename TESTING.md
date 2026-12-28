@@ -149,6 +149,9 @@ Some tests compare with what was before. Look at what changed before you keep it
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
 
+On GitHub the Rust tests run in two parts and the app's tests in two, side by side. **Rust and the app** is green when
+all four are.
+
 `gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
 more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need
 to start one by hand: a push to a pull request does that.

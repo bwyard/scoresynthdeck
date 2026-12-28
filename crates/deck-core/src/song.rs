@@ -115,6 +115,27 @@ impl Default for Layer {
 }
 
 impl Layer {
+    /// Gets ready for a note of this sound, which a hand plays from these speakers, and says how the note is written.
+    /// A layer has one side for all of its notes. As soon as one of them has a place of its own, every note says where
+    /// it is, because both would add up. What the theremin plays can't say it, so its layer stays as it is.
+    #[must_use]
+    pub fn placed_for(mut self, mut voice: Part, speakers: Speakers) -> (Self, Part) {
+        let is_placed = voice.strip.is_placed();
+        let has_placed = self.notes.iter().any(|note| note.voice.strip.is_placed());
+        let says_places = self.lines.is_empty() && (is_placed || has_placed);
+        if !says_places {
+            return (self, voice);
+        }
+        let side = std::mem::take(&mut self.output.speakers);
+        for note in &mut self.notes {
+            note.voice.strip = note.voice.strip.heard_from(side);
+        }
+        if !is_placed {
+            voice.strip = voice.strip.heard_from(speakers);
+        }
+        (self, voice)
+    }
+
     pub(crate) fn level(&self) -> Level {
         Level {
             muted: self.muted,

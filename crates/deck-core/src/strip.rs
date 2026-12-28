@@ -1,6 +1,6 @@
 //! What the mixer does to one sound: where it is, and how much of it goes to echo and reverb.
 
-use crate::mix::is_first;
+use crate::mix::{Speakers, is_first};
 use crate::rig::RIGS;
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +112,12 @@ impl Strip {
     /// Whether somebody put it anywhere but in the middle.
     pub(crate) fn is_placed(self) -> bool {
         self.side().abs() > 0.0
+    }
+
+    /// As it is heard from these speakers, but without them.
+    #[must_use]
+    pub(crate) fn heard_from(self, speakers: Speakers) -> Self {
+        self.with(StripDial::Place, self.place + speakers.side() / 2.0)
     }
 
     pub(crate) fn sends(self) -> [f32; 2] {
