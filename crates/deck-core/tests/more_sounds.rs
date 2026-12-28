@@ -220,18 +220,46 @@ fn twelve_hard_notes_of_any_of_them_stay_within_full_level() {
     }
 }
 
+/// What the deck rounds one voice off at.
+const LOUDEST: f32 = 2.4;
+/// Those that fade while their key is held: what is hit or plucked.
+const FADES: [&str; 11] = [
+    "Stab",
+    "Quick synth",
+    "Round guitar",
+    "Bright guitar",
+    "Soft bass guitar",
+    "Plucked keys",
+    "Hollow string",
+    "Short pluck",
+    "Warm electric piano",
+    "Barking electric piano",
+    "Struck bar",
+];
+/// Their fourth knob is not for how they fade, but they go on for as long as somebody blows.
+const BLOWN: [&str; 2] = ["Referee whistle", "Saxophone"];
+
+fn fades(sound: &Sound) -> bool {
+    let is_struck = is_drum(sound) && !BLOWN.contains(&sound.name);
+    is_struck || FADES.contains(&sound.name)
+}
+
 #[test]
 fn a_note_that_is_held_for_long_goes_on_or_fades_and_ends_after_its_key() {
     let mut bad = vec![];
     for (number, sound) in sounds() {
         let mut synth = synth_with(number, sound.knobs);
         press(&mut synth, 48, 0.8);
-        // One drop of rain is louder than another, so not the loudest moment.
-        let [begins, later] = [5.0, 15.0].map(|seconds| loudness(&listen(&mut synth, seconds)));
+        let [first, rest] = [5.0, 15.0].map(|seconds| listen(&mut synth, seconds));
+        // One drop of rain is louder than another, so not by the loudest moment.
+        let [begins, later] = [&first, &rest].map(|sound| loudness(sound));
+        let most = loudest(&first).max(loudest(&rest));
+        let dies = later <= begins * 0.5;
         synth.apply(Event::AllOff);
         listen(&mut synth, 12.0);
-        if later > begins * 1.3 || !synth.is_silent() {
-            bad.push(format!("{} {begins} {later}", sound.name));
+        let is_right = later <= begins * 1.3 && dies == fades(sound) && most <= LOUDEST;
+        if !is_right || !synth.is_silent() {
+            bad.push(format!("{} {begins} {later} {most}", sound.name));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
