@@ -21,7 +21,9 @@ use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
-use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Song, Take, Taps};
+use deck_core::{
+    BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps,
+};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
@@ -839,11 +841,24 @@ impl App {
         locked(&self.listening).is_some()
     }
 
+    /// Lets only this be heard of the song, or everything again. It changes nothing that is saved.
+    pub fn solo(&self, solo: Option<Solo>) {
+        self.end_trying();
+        let mut keeper = locked(&self.keeper);
+        if let Some(song) = keeper.solo(solo) {
+            self.wires.order(Order::Song(song));
+        }
+    }
+
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
         self.end_trying();
+        let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
         let is_new = self.change(Order::Song, |recorder| recorder.edited(change));
+        for event in back {
+            self.wires.order(Order::Play(event));
+        }
         if is_new && let Change::Note { how } = change {
             self.hear(how);
         }
@@ -967,6 +982,7 @@ impl App {
         let mut listening = locked(&self.listening);
         *listening = None;
         locked(&self.trouble).recording = None;
+        self.solo(None);
         self.step(Order::Open, |recorder| recorder.opened(song));
         let mut keeper = locked(&self.keeper);
         if keeper.is_live() {
@@ -1325,6 +1341,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
+    use deck_core::{Output, Source, Speakers, StripDial};
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::path::PathBuf;
@@ -2105,6 +2122,38 @@ pub(crate) mod tests {
     fn undo_without_a_change_sends_nothing() {
         let app = quiet();
         app.step(Order::Song, Recorder::undone);
+        assert!(app.wires.orders.is_empty());
+    }
+
+    #[test]
+    fn another_side_in_groups_puts_a_pad_back_in_the_middle_for_the_deck_and_the_window() {
+        let app = quiet();
+        let place = |value| Event::Strip {
+            part: 3,
+            dial: StripDial::Place,
+            value,
+        };
+        let live = |event| Heard::Live { at: None, event };
+        told(&app, [live(place(0.9))]);
+        let output = Output {
+            speakers: Speakers::Left,
+            ..Song::default().mix.beat
+        };
+        let left = Change::Output {
+            source: Source::Beat,
+            output,
+        };
+        app.edit(left).unwrap();
+        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let [Order::Song(_), Order::Play(event)] = &orders[..] else {
+            panic!("{orders:?}");
+        };
+        assert_eq!(*event, place(0.5));
+        // The deck says what it did, as always, and that is what the window and the song get.
+        let told = told(&app, [live(*event)]);
+        assert!(told.iter().any(|(what, _)| what == "parts"));
+        app.look(|recorder| assert_eq!(recorder.parts()[3], Song::default().parts[3]));
+        app.edit(left).unwrap();
         assert!(app.wires.orders.is_empty());
     }
 

@@ -287,6 +287,7 @@ const lookBehindButtons = async (app: App) => {
   const inPads = await lookInSettings('Pads', 'Its note');
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
+  const inLicences = await lookInSettings('Licences', 'Thank you all');
   const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
   const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
@@ -340,6 +341,7 @@ const lookBehindButtons = async (app: App) => {
     ...inPads,
     ...inButtons,
     ...inNews,
+    ...inLicences,
     ...inMidi,
     ...inShows,
     ...inEffects,

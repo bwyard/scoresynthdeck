@@ -5,10 +5,10 @@ use crate::easy::NOTES;
 use crate::ending::{Closing, Ending};
 use crate::hits::{Hit, are_sound};
 use crate::line::{Line, Point};
-use crate::mix::{Frame, Level, Output, Route, is_as_made, is_first, is_volume};
+use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
-use crate::synth::PARTS;
+use crate::synth::{BLOCK, PARTS};
 use crate::take::{Cut, Take, Window};
 use crate::when::When;
 use serde::{Deserialize, Serialize};
@@ -214,16 +214,74 @@ impl<'a> Round<'a> {
     /// Where the beat goes, and how loud it is.
     pub fn beat_route(self, output: Output) -> Route {
         Route {
-            output,
             volume: self.beat.volume,
+            ..output.into()
         }
     }
 
-    /// Where the layer goes in this version of the song, if it has as many notes as in an older one.
-    pub fn route_since(self, old: Self, layer: usize) -> Option<Route> {
-        let [old, new] = [old, self].map(|round| round.layers.get(layer));
-        let (old, new) = old.zip(new)?;
-        (old.notes.len() == new.notes.len()).then_some(new.route())
+    /// Which layer of this version of the song this one of an older version is. When it was split, it is the one
+    /// with this note.
+    pub fn layer_since(
+        self,
+        old: Self,
+        layer: usize,
+        is_it: impl Fn(&Note) -> bool,
+    ) -> Option<usize> {
+        let was = old.layers.get(layer)?;
+        let has_same = |at: &usize| self.layers.get(*at).is_some_and(|it| it.notes == was.notes);
+        if self.layers.len() == old.layers.len() {
+            let now = self.layers.get(layer)?;
+            return (was.notes.len() == now.notes.len()).then_some(layer);
+        }
+        let moved = (layer + self.layers.len()).checked_sub(old.layers.len());
+        let is_new = |now: &Layer| old.layers.iter().all(|it| it.notes != now.notes);
+        let has_note = |now: &Layer| is_new(now) && now.notes.iter().any(&is_it);
+        let whole = [Some(layer), moved].into_iter().flatten().find(has_same);
+        whole.or_else(|| self.layers.iter().position(has_note))
+    }
+
+    pub fn route(self, layer: usize) -> Option<Route> {
+        self.layers.get(layer).map(Layer::route)
+    }
+
+    /// The first of the layers that were one with this before it was split, or itself. A synth that plays one
+    /// note at a time does so in all of them.
+    pub fn line(self, layer: usize) -> usize {
+        let of = self.layers.get(layer);
+        let is_together = |it: &Layer| of.is_some_and(|of| it.is_together_with(of));
+        self.layers.iter().position(is_together).unwrap_or(layer)
+    }
+
+    /// The notes of a layer that begin so many ticks after it began to go round. The first of those that were one
+    /// layer has those of all of them, and the others none.
+    fn played(
+        self,
+        first: usize,
+        passed: i64,
+    ) -> impl Iterator<Item = (usize, &'a Layer, &'a Note)> {
+        let part = self.length();
+        let tick = passed % part;
+        let of = self.layers.get(first);
+        let is_one = move |(at, layer): &(usize, &Layer)| {
+            let is_member = *at == first || of.is_some_and(|of| layer.is_together_with(of));
+            is_member && self.is_time_for(layer.when, passed)
+        };
+        let all = move || self.heard().filter(is_one);
+        let is_first = all().next().is_some_and(|(at, _)| at == first);
+        // Only once for all of them, because it looks at every turn that they have.
+        let last = if is_first {
+            let turns = all().map(|(_, layer)| layer.last_turn(layer.moment(tick, part)));
+            turns.max()
+        } else {
+            None
+        };
+        let turns = last.into_iter().flat_map(|last| 0..=last);
+        turns.flat_map(move |turn| {
+            all().flat_map(move |(at, layer)| {
+                let notes = layer.notes_at(layer.moment(tick, part), turn);
+                notes.map(move |note| (at, layer, note))
+            })
+        })
     }
 
     /// The notes that begin so many ticks after it began to go round. The beat goes to `output`.
@@ -239,6 +297,7 @@ impl<'a> Round<'a> {
             length,
             route: self.beat_route(output),
             layer: None,
+            line: None,
         };
         let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
             let step = step.filter(|_| is_time && self.has_beat_of(part));
@@ -250,37 +309,33 @@ impl<'a> Round<'a> {
             .map(move |it| hit(it.part, it.note, it.length()));
         let part = self.length();
         let heard = self.heard();
-        let heard = heard.filter(move |(_, layer)| self.is_time_for(layer.when, passed));
-        let played = heard.flat_map(move |(at, layer)| {
-            let when = self.when(layer.when);
-            let now = layer.moment(tick, part);
-            let notes = layer.notes.iter().filter(move |note| note.at == now);
-            notes.map(move |note| Due {
-                part: note.part,
-                note: note.note,
-                velocity: note.velocity,
-                own: Some(note.voice),
-                length: when.heard_length(
-                    layer.heard_length(note.length, part),
-                    passed % whole,
-                    whole,
-                ),
-                route: layer.route(),
-                layer: Some(at),
-            })
+        let played = heard.flat_map(move |(first, _)| self.played(first, passed));
+        let played = played.map(move |(at, layer, note)| Due {
+            part: note.part,
+            note: note.note,
+            velocity: note.velocity,
+            own: Some(note.voice),
+            length: self.when(layer.when).heard_length(
+                layer.heard_length(note.length, part),
+                passed % whole,
+                whole,
+            ),
+            route: layer.route(),
+            layer: Some(at),
+            line: Some(self.line(at)),
         });
         steps.chain(between).chain(played)
     }
 
-    /// Adds what the microphone recorded, from this moment on. `gain` says how loud on both sides.
-    pub fn add_takes(
+    /// What the microphone recorded, from this moment on. `each` gets it layer by layer, with its place among the
+    /// recordings of this part.
+    pub fn each_take(
         self,
         (now, ticks_per_frame): (f64, f64),
-        gain: impl Fn(Route, usize) -> Frame,
-        mix: &mut [Frame],
+        mut each: impl FnMut(usize, Route, [f32; BLOCK]),
     ) {
         let length = self.length() as f64;
-        for (_, layer) in self.heard() {
+        for (at, layer) in self.heard() {
             let Some(take) = &layer.take else {
                 continue;
             };
@@ -292,16 +347,18 @@ impl<'a> Round<'a> {
                 ticks_per_frame,
             });
             let window = Window::of(self.when(layer.when), self.whole(), ticks_per_frame);
-            for (frame, out) in mix.iter_mut().enumerate() {
+            let sound = std::array::from_fn(|frame| {
                 let passed = now + frame as f64 * ticks_per_frame;
-                if passed >= 0.0 {
-                    let tick = passed % length;
-                    let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
-                    let x = take.at(tick % round) * open;
-                    let [left, right] = gain(layer.route(), frame);
-                    *out = [out[0] + x * left, out[1] + x * right];
+                if passed < 0.0 {
+                    return 0.0;
                 }
-            }
+                let tick = passed % length;
+                let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
+                take.at(tick % round) * open
+            });
+            let before = self.layers.iter().take(at);
+            let place = before.filter(|it| it.take.is_some()).count();
+            each(place, layer.route(), sound);
         }
     }
 
@@ -315,6 +372,7 @@ impl<'a> Round<'a> {
             && are_sound(self.between)
             && layers.all(|layer| {
                 is_volume(layer.volume)
+                    && layer.strip.is_sound()
                     && layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars))
                     && layer.notes.iter().all(Note::is_sound)
                     && layer.take.iter().all(Take::is_sound)
