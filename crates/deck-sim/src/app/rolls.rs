@@ -3,7 +3,7 @@
 use super::faults::{Plugs, RATE, USUAL, told};
 use super::*;
 use crate::midi::Device;
-use deck_core::{BEAT, Grid, NoteLength, STEP};
+use deck_core::{BEAT, Grid, NoteLength, SOUNDS, STEP, Shape};
 use serde_json::Value;
 
 /// A quarter of a second at 120 beats per minute.
@@ -86,6 +86,56 @@ fn a_pad_that_is_held_on_a_midi_device_is_recorded_hit_by_hit() {
     );
 
     // One hold is one undo, also while it still records.
+    app.step(Order::Song, Recorder::undone);
+    assert_eq!(notes(&app), []);
+}
+
+#[test]
+fn a_robot_that_says_the_next_word_is_recorded_word_by_word_and_says_the_same_again() {
+    let plugs = Plugs::default();
+    plugs.are(&[USUAL]);
+    let app = plugs.app();
+    app.first_sound();
+    let robot = SOUNDS.iter().position(|sound| sound.name == "Robot voice");
+    // "zero" of the numbers.
+    app.wires.order(Order::Play(Event::Ready {
+        part: 3,
+        sound: robot.unwrap() as u8,
+        knobs: [0.585, 0.5, 0.04, 0.4],
+        shape: Shape::default(),
+    }));
+    app.wires.order(Order::NextWords(true));
+    app.wires.order(Order::Run {
+        count_in: false,
+        whole: false,
+    });
+    app.step(Order::Song, Recorder::started);
+    for velocity in [0.9, 0.0, 0.8, 0.0, 0.7, 0.0] {
+        app.wires.order(Order::Hit { part: 3, velocity });
+        wait(&plugs, &app, EIGHTH / 2);
+    }
+    let words = |app: &App| {
+        app.look(|recorder| {
+            let notes = recorder.song().layers.iter().flat_map(|it| &it.notes);
+            let word = |knob: f32| (knob * 11.0) as u8;
+            notes
+                .map(|note| word(note.voice.knobs[2]))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(words(&app), [0, 1, 2]);
+    // Whatever is said now changes nothing that was said then.
+    app.step(Order::Song, |recorder| recorder.finished(Some(4 * STEP)));
+    app.wires.order(Order::Hit {
+        part: 3,
+        velocity: 0.9,
+    });
+    wait(&plugs, &app, EIGHTH);
+    app.wires.order(Order::NextWords(false));
+    wait(&plugs, &app, EIGHTH);
+    assert_eq!(words(&app), [0, 1, 2]);
+    let knob = app.look(|recorder| recorder.parts()[3].knobs[2]);
+    assert_eq!(knob.to_bits(), 0.04_f32.to_bits());
     app.step(Order::Song, Recorder::undone);
     assert_eq!(notes(&app), []);
 }

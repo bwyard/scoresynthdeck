@@ -688,6 +688,10 @@ impl Synth {
         })
     }
 
+    pub(crate) fn part(&self, part: u8) -> Option<&Part> {
+        self.parts.get(usize::from(part))
+    }
+
     /// Whether a note of this part is a recording.
     pub(crate) fn plays_sample(&self, part: u8, own: Option<Part>) -> bool {
         let part = own.or_else(|| self.parts.get(usize::from(part)).copied());

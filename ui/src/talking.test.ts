@@ -1,0 +1,63 @@
+import { screen, within } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import { openKnobs } from './test/open-knobs';
+
+const openPage = async () => {
+  const opened = await openKnobs(true);
+  const page = within(screen.getByRole('region', { name: 'Screen' }));
+  const button = (name: string) => page.getByRole('button', { name });
+  const press = (name: string) => opened.user.click(button(name));
+  await press('Settings');
+  await press('Easier playing');
+  return { ...opened, page, button, press };
+};
+
+describe('what a robot voice says', () => {
+  it('is the chosen word, until somebody wants the next one with every key', async () => {
+    const { deck, button, press, page } = await openPage();
+    expect(button('The chosen word')).toHaveAttribute('aria-pressed', 'true');
+    expect(deck.nextWords).not.toHaveBeenCalled();
+    await press('The next word');
+    expect(deck.nextWords).toHaveBeenLastCalledWith(true);
+    expect(button('The next word')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('The chosen word')).toHaveAttribute('aria-pressed', 'false');
+    expect(page.getByText('Now: robot voice says the next word')).toBeVisible();
+    await press('The chosen word');
+    expect(deck.nextWords).toHaveBeenLastCalledWith(false);
+    expect(button('Turn all off')).toBeDisabled();
+  });
+
+  it('is in Settings with the rest, and Turn all off ends it', async () => {
+    const { deck, page, press } = await openPage();
+    await press('The next word');
+    await press('All settings');
+    expect(page.getByText('robot voice says the next word')).toBeVisible();
+    await press('Easier playing');
+    await press('16th');
+    await press('All settings');
+    expect(page.getByText('hold to repeat is on, next word is on')).toBeVisible();
+    await press('Easier playing');
+    await press('Turn all off');
+    expect(deck.nextWords).toHaveBeenLastCalledWith(false);
+    expect(deck.repeat).toHaveBeenLastCalledWith(null);
+  });
+
+  it('is told to a speaker that comes back', async () => {
+    const { deck, press } = await openPage();
+    await press('The next word');
+    deck.nextWords.mockClear();
+    deck.tell('lost', null);
+    expect(deck.nextWords).toHaveBeenCalledWith(true);
+  });
+
+  it('does not go on with a sound that is only tried', async () => {
+    const { deck, session, press } = await openPage();
+    session.commands.nextSound();
+    expect(deck.playOnce).not.toHaveBeenCalled();
+    await press('The next word');
+    session.commands.nextSound();
+    expect(deck.playOnce).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'noteOn' }));
+    session.hitPad('finger', 3);
+    expect(deck.play).toHaveBeenLastCalledWith(expect.objectContaining({ part: 3 }));
+  });
+});

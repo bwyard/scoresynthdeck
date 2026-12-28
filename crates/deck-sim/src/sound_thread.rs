@@ -8,8 +8,8 @@ use crate::second_core::SecondCore;
 use deck_core::{
     Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid,
     HowFar, KEYS, KNOBS, Layer, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part,
-    Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum,
-    Take, Track, Wave, first_parts,
+    Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, Shape, ShapeDial, Song, SoundGroup, Source,
+    Strum, Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -421,6 +421,18 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         at: 0,
     };
     playing.order((0..40).map(|note| Order::Ahead(ahead(note))));
+    // The keys and a pad say words.
+    let robot = SOUNDS.iter().position(|sound| sound.name == "Robot voice");
+    let robot = u8::try_from(robot.unwrap()).unwrap();
+    for part in [KEYS, 2] {
+        let says = Event::Ready {
+            part,
+            sound: robot,
+            knobs: [0.585, 0.5, 0.3, 0.4],
+            shape: Shape::default(),
+        };
+        playing.play([says]);
+    }
     let ways = [
         (Chord::Off, Strum::Off, Arpeggio::Off),
         (Chord::Rich, Strum::Slow, Arpeggio::Off),
@@ -438,6 +450,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         for hold in [true, false] {
             playing.order([Order::Hold(hold)]);
             playing.order([Order::Repeat(hold.then(Grid::default))]);
+            playing.order([Order::NextWords(hold)]);
             playing.order([Order::Hit {
                 part: 2,
                 velocity: 0.7,

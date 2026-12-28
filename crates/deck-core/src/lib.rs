@@ -46,6 +46,7 @@ mod take;
 mod theremin;
 mod toggle;
 mod when;
+mod words;
 
 pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};

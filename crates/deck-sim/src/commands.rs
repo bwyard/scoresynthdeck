@@ -46,6 +46,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         stop,
         click,
         repeat,
+        next_words,
         pull_recorded,
         play_once,
         volume,
@@ -188,6 +189,12 @@ pub fn play_once(app: State<App>, event: Event) {
 #[tauri::command]
 pub fn repeat(app: State<App>, grid: Option<Grid>) {
     app.wires.order(Order::Repeat(grid));
+}
+
+/// Lets a robot voice say the next word of its list with every key, or the same one.
+#[tauri::command]
+pub fn next_words(app: State<App>, on: bool) {
+    app.wires.order(Order::NextWords(on));
 }
 
 /// Pulls every note that is recorded from now on into time, or none.
