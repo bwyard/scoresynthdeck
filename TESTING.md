@@ -147,8 +147,9 @@ Some tests compare with what was before. Look at what changed before you keep it
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
 
-`gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
-more times.
+`gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
+more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need
+to start one by hand: a push to a pull request does that.
 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:
