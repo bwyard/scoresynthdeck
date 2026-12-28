@@ -647,6 +647,8 @@ proptest! {
         rig.after([Order::Click(false)], 1);
         let mut grid = None;
         let mut is_held = [false; 3];
+        // How fast it was, and from when on.
+        let mut tempos = vec![(0, now.tempo)];
         for (act, wait) in acts {
             let began = rig.block;
             let order = match act {
@@ -666,19 +668,27 @@ proptest! {
                 Act::Stop => Order::Stop,
                 Act::Tempo(tempo) => {
                     now = now.changed(Change::Tempo { tempo });
+                    tempos.push((began, now.tempo));
                     Order::Song(Arc::new(now.clone()))
                 }
             };
             rig.after([order], wait);
             let Some(grid) = grid else { continue };
-            let every = grid.ticks() as f64 / ticks_per_block(now.tempo);
+            let every_at = |tempo| grid.ticks() as f64 / ticks_per_block(tempo);
+            let every = every_at(now.tempo);
             // The swing makes some shorter and some longer, by up to a third.
-            let (least, most) = (every / 2.0 * 0.66 - 2.0, every * 1.5 * 1.34 + 2.0);
+            let most = every * 1.5 * 1.34 + 2.0;
+            // What was fast when the first of two hits came has less than a whole wait left when it gets slow.
+            let least_since = |from: usize| {
+                let first = tempos.iter().rposition(|(at, _)| *at <= from).unwrap_or(0);
+                let fastest = tempos[first..].iter().map(|(_, tempo)| *tempo).fold(0.0, f32::max);
+                every_at(fastest) / 2.0 * 0.66 - 2.0
+            };
             for ((part, _), is_held) in what.into_iter().zip(is_held) {
                 let hits: Vec<_> = rig.hits(part).iter().map(|(at, ..)| *at).collect();
                 for pair in hits.windows(2).filter(|pair| pair[1] > began) {
                     let apart = (pair[1] - pair[0]) as f64;
-                    prop_assert!(apart >= least, "{apart} of {every}");
+                    prop_assert!(apart >= least_since(pair[0]), "{apart} of {every}");
                     prop_assert!(pair[0] < began || apart <= most, "{apart} of {every}");
                 }
                 if let Some(last) = hits.last().filter(|_| is_held) {

@@ -568,6 +568,29 @@ fn where_the_part_is_different_it_is_split_too_and_nothing_is_heard_twice() {
 }
 
 #[test]
+fn a_change_somewhere_else_does_not_take_the_order_from_a_place_that_is_different() {
+    let bass = |at, name, key| Note {
+        length: BEAT,
+        ..note(at, (KEYS, voice(name)), key)
+    };
+    // Two sounds of a synth that has one voice. After the split they still take turns.
+    let layer = vec![
+        bass(0, "Sliding bass", 36),
+        bass(3 * STEP, "Singing solo", 48),
+        bass(6 * STEP, "Sliding bass", 40),
+    ];
+    let level = |layer, volume| Change::Loudness {
+        layer: Some(layer),
+        volume,
+    };
+    let before = in_two_places(layer, level(1, 0.3));
+    let edited = |song: &Song| edit(song, level(0, 0.9));
+    let (whole, parts) = (edited(&before), edited(&split(&before, 1)));
+    assert_eq!(ids(&parts, 1).len(), 3);
+    assert_eq!(differ(&bits(&whole, 1), &bits(&parts, 1)), None);
+}
+
+#[test]
 fn where_the_part_is_different_in_many_places_each_of_them_is_split_once() {
     let quiet = |volume| Change::Loudness {
         layer: Some(1),

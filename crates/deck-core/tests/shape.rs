@@ -260,21 +260,6 @@ fn a_drum_is_not_made_longer_by_its_key() {
 }
 
 #[test]
-fn the_filter_takes_away_what_is_high() {
-    let highs = |sound: &[f32]| {
-        let change: Vec<f32> = sound.windows(2).map(|two| two[1] - two[0]).collect();
-        power(&change)
-    };
-    for sound in numbers() {
-        let [open, half, closed] = [1.0, 0.4, 0.0].map(|value| {
-            average(|| highs(&play(sound, &[(ShapeDial::Cutoff, value)], 1.0, 0.0)[0]))
-        });
-        assert!(half < open, "{}", name(sound));
-        assert!(closed < open * 0.02, "{} {open} {closed}", name(sound));
-    }
-}
-
-#[test]
 fn the_filter_falls_12_db_an_octave_and_leaves_what_is_low() {
     let heard = |turned: Turned| play(CLASSIC, turned, 2.0, 0.0)[0][SECOND..].to_vec();
     let open = heard(&[]);

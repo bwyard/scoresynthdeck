@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 02270a5323773252573cad27fdefe3d1bae01d8d7ba283787ce2a4f7f7562b65 # a quarter at 203 beats a minute, and then at 40
