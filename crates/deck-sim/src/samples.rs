@@ -230,8 +230,9 @@ pub fn rename(place: Place, id: u64, name: &str) -> Result<Kept> {
     })
 }
 
-/// Looks for the files of samples. Reading all of them takes a while, so that is only done when it has to be.
-struct Search<'a> {
+/// Looks for the files of samples. Reading all of them takes a while, so that is only done when it has to be, and
+/// once for everything that is looked up with the same one.
+pub struct Search<'a> {
     place: Place<'a>,
     names: Vec<String>,
     by_number: OnceCell<BTreeMap<u64, String>>,
@@ -286,6 +287,11 @@ impl<'a> Search<'a> {
     }
 }
 
+/// Looks up something for one song, or for a whole list of them.
+pub fn searching<T>(place: Place, then: impl FnOnce(&Search) -> T) -> T {
+    place.with_folder(FOLDER, |place| then(&Search::new(place)))
+}
+
 /// Gives a song its sound for every sample, as far as it is there and fits.
 pub fn bring(place: Place, song: Song) -> Song {
     bring_beside(place, song, &[])
@@ -333,15 +339,9 @@ pub fn is_missing(name: &str) -> String {
 }
 
 /// The same for the first sample of a song whose file is not there. It reads no sound unless it has to look for it.
-pub fn first_missing(place: Place, song: &Song) -> Option<String> {
-    if song.samples.is_empty() {
-        return None;
-    }
-    place.with_folder(FOLDER, |place| {
-        let search = Search::new(place);
-        let gone = song.samples.iter().find(|sample| !search.has(sample.id));
-        gone.map(|sample| is_missing(&sample.name))
-    })
+pub fn first_missing(search: &Search, song: &Song) -> Option<String> {
+    let gone = song.samples.iter().find(|sample| !search.has(sample.id));
+    gone.map(|sample| is_missing(&sample.name))
 }
 
 /// One sample of the list, with its sound.
@@ -349,7 +349,7 @@ pub fn open(place: Place, id: u64) -> Result<(Kept, Sample)> {
     let kept = place.with_folder(FOLDER, all);
     let kept = kept.into_iter().find(|kept| kept.id == id);
     let kept = kept.ok_or("that sample is not there any more")?;
-    let found = place.with_folder(FOLDER, |place| Search::new(place).find(id));
+    let found = searching(place, |search| search.find(id));
     let (wave, is_changed) = found.ok_or("its file is not there any more")?;
     let sample = Sample {
         id,
@@ -676,6 +676,41 @@ pub mod tests {
         }
     }
 
+    /// A song that plays a sample whose file is nowhere.
+    pub fn with_a_missing_sample() -> Song {
+        let mut parts = first_parts();
+        let cut = serde_json::from_str(r#"{"id":5,"root":60}"#).unwrap();
+        parts[1] = Part {
+            sound: SAMPLE,
+            sample: Some(cut),
+            ..parts[1]
+        };
+        Song {
+            parts: parts.to_vec(),
+            samples: vec![Sample {
+                id: 5,
+                name: "Gone".into(),
+                ..Sample::default()
+            }],
+            ..Song::default()
+        }
+    }
+
+    /// How many more steps of the disk it takes when there are five samples more.
+    pub fn steps_for_five_more(disk: &Pretend, folder: &Path, look: impl Fn(Place)) -> usize {
+        let steps = |disk: &Pretend| {
+            disk.goes(Goes::Well);
+            look(Place::on(disk, folder));
+            disk.steps()
+        };
+        let before = steps(disk);
+        for pitch in 1_u8..=5 {
+            let file = tone(100, f32::from(pitch) / 10.0);
+            keep(Place::on(disk, folder), "More", &file).unwrap();
+        }
+        steps(disk) - before
+    }
+
     /// Its copy is the same file, so it is as small as it was, and another program can open it too.
     #[test]
     fn an_mp3_and_a_flac_are_kept_as_they_are_and_found_again() {
@@ -690,7 +725,8 @@ pub mod tests {
                 let is_there = |place| {
                     let song = bring(place, song_with(&kept));
                     let wave = &song.samples[0].wave;
-                    (wave.frames(), first_missing(place, &song), news(&song))
+                    let missing = searching(place, |search| first_missing(search, &song));
+                    (wave.frames(), missing, news(&song))
                 };
                 assert_eq!(is_there(place), (22_050, None, None));
                 place.with_folder(FOLDER, |place| {

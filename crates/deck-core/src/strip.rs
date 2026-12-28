@@ -72,6 +72,11 @@ impl Strip {
         (self.place - MIDDLE) * 2.0
     }
 
+    /// Whether somebody put it anywhere but in the middle.
+    pub(crate) fn is_placed(self) -> bool {
+        self.side().abs() > 0.0
+    }
+
     pub(crate) fn sends(self) -> [f32; 2] {
         [self.echo, self.reverb]
     }

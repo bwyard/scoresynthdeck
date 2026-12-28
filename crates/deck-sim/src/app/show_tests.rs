@@ -270,6 +270,28 @@ fn a_song_that_can_not_be_opened_is_told_before_the_show_and_left_out_with_a_wor
 }
 
 #[test]
+fn nobody_waits_while_the_songs_of_the_list_are_looked_at() {
+    let stage = on_stage();
+    let wrong = |why: &str| Wrong {
+        is_out: false,
+        why: why.into(),
+    };
+    let looked = stage.app.show_with(|songs| {
+        assert_eq!(songs, stage.names);
+        assert!(stage.app.show.try_lock().is_ok());
+        BTreeMap::from([(songs[0].clone(), wrong("a sample is gone"))])
+    });
+    let told = |show: &Show| show.songs[0].wrong.clone();
+    assert_eq!(told(&looked.unwrap()), Some("a sample is gone".into()));
+    // What was found in an older list says nothing about the new one.
+    let late = stage.app.show_with(|songs| {
+        stage.arrange(&[0], true);
+        BTreeMap::from([(songs[0].clone(), wrong("late"))])
+    });
+    assert_eq!(told(&late.unwrap()), None);
+}
+
+#[test]
 fn the_file_of_a_song_that_goes_away_in_the_show_does_not_stop_it() {
     let stage = on_stage();
     stage.begin();
