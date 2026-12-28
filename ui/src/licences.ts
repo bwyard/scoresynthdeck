@@ -9,11 +9,14 @@ export type Entry = { readonly title: string; readonly group: string; readonly t
 
 /** Between two licences. Some have shorter lines of their own. */
 const LINE = /^={64}\n/m;
+/** Stands before every work, each on a line of its own. */
 const USED_BY = 'Used by: ';
 
 const readLicence = (piece: string): Licence => {
-  const [kind = '', users = '', ...text] = piece.split('\n');
-  return { kind, works: users.replace(USED_BY, '').split(', '), text: text.join('\n').trim() };
+  const [kind = '', ...rest] = piece.split('\n');
+  const end = rest.findIndex((line) => !line.startsWith(USED_BY));
+  const works = rest.slice(0, end).map((line) => line.slice(USED_BY.length));
+  return { kind, works, text: rest.slice(end).join('\n').trim() };
 };
 
 const { compare } = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
