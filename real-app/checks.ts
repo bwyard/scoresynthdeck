@@ -192,6 +192,46 @@ export const showSound = async (app: App, sound: string) => {
   await until(isShown, () => `no family has ${sound}`);
 };
 
+const ALL_SOUNDS = 'Show all sounds';
+const ONE_SOUND = 'Show one sound';
+
+/** Beat with short steps, which take the most room, and its box More. Leaves the page as it was. */
+const lookInBeat = async (app: App, mistakesOn: (name: string) => Promise<readonly string[]>) => {
+  const shows = (words: string) =>
+    until(
+      async () => (await app.text('.device')).includes(words),
+      () => `Beat does not show "${words}"`,
+    );
+  const twice = async (button: string) => {
+    await app.pressOnScreen(button);
+    await app.pressOnScreen(button);
+  };
+  // Only "More controls" has room for all sounds at once. There the length of a step has its own buttons.
+  const hasAll = (await app.text('.device')).includes(ONE_SOUND);
+  const lookAtAll = async () => {
+    await twice('Shorter steps');
+    await shows('Beats 1');
+    const found = await mistakesOn('Beat, all sounds');
+    await twice('Longer steps');
+    await app.pressOnScreen(ONE_SOUND);
+    await shows(ALL_SOUNDS);
+    return found;
+  };
+  const withAll = hasAll ? await lookAtAll() : [];
+  await app.pressOnScreen('More');
+  await shows('Other sounds');
+  await twice('Shorter steps');
+  const inMore = await mistakesOn('Beat, More');
+  await app.pressOnScreen('Close');
+  await shows('Beats 1');
+  const withOne = await mistakesOn('Beat, one sound');
+  await app.pressOnScreen('More');
+  await twice('Longer steps');
+  await app.pressOnScreen('Close');
+  if (hasAll) await app.pressOnScreen(ALL_SOUNDS);
+  return [...withAll, ...inMore, ...withOne];
+};
+
 /** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
 export const textThatDoesNotFit = async (app: App) => {
   const mistakesOn = async (name: string) =>
@@ -277,11 +317,6 @@ export const textThatDoesNotFit = async (app: App) => {
   const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
   const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
-  await app.pressOnScreen('Beat');
-  const inBeatMore = await lookBehind('More', async () =>
-    (await app.text('.device')).includes('Other sounds'),
-  );
-  await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
   );
@@ -326,16 +361,10 @@ export const textThatDoesNotFit = async (app: App) => {
     (await app.text('.device')).includes('A sound file of every layer'),
   );
   await app.pressOnScreen('Beat');
-  await app.pressOnScreen('Shorter steps');
-  const inShortSteps = await lookBehind('Shorter steps', async () =>
-    (await app.text('.device')).includes('Beats 1'),
-  );
-  await app.pressOnScreen('Longer steps');
-  await app.pressOnScreen('Longer steps');
+  const inBeat = await lookInBeat(app, mistakesOn);
   await app.pressOnScreen('Main');
   return [
     ...onPages,
-    ...inShortSteps,
     ...inGroups,
     ...inFamilies,
     ...inFind,
@@ -353,7 +382,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inNews,
     ...inMidi,
     ...inShows,
-    ...inBeatMore,
+    ...inBeat,
     ...inEffects,
     ...inParts,
     ...inNotes,

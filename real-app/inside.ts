@@ -246,7 +246,11 @@ export const buttonsOnOthers = () => {
     const isWhole = getComputedStyle(around).overflowY === 'visible';
     return seen(around, isWhole ? box : both(box, around.getBoundingClientRect()));
   };
-  const buttons = [...document.querySelectorAll('.device button')].map((button) => ({
+  // What is under an open box is meant to be covered, and can not be touched.
+  const free = [...document.querySelectorAll('.device button')].filter(
+    (button) => !button.closest('[inert]'),
+  );
+  const buttons = free.map((button) => ({
     name: button.textContent.trim(),
     box: seen(button, button.getBoundingClientRect()),
   }));
