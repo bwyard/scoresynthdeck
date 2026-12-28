@@ -16,12 +16,17 @@
 - `feat:` and `fix:` end up in What's new, so write them for somebody who plays, not for a programmer
 - `docs:`, `test:`, `ci:`, `build:`, `refactor:` and `chore:` do not
 
-## Releases
-1. `dev` goes into `main` by a pull request, only when a release is wanted
-2. Somebody starts the workflow **Release** on `main`. It opens a pull request with the next version and its notes
-3. Merging that pull request makes the release
+## Version numbers
+- The deck is in development, and many features are still to come. No feature raises the number by itself
+- The number goes up when the owner of the project says that it is worth it
+- A build to try something is made from `dev` and is not a release. It keeps the number of now, with its date behind it, such as `0.1.12-20261228`
 
-Nothing else makes a release or a version number. A build to try something is made from `dev`, is named by its date, and is not a release.
+## Releases
+1. The owner picks the number. It goes into [release-please-config.json](release-please-config.json), as `"release-as"` beside `"release-type"`
+2. `dev` goes into `main` by a pull request, only when a release is wanted
+3. Somebody starts the workflow **Release** on `main`. It opens a pull request with that version and its notes, and stops when nobody picked a new number
+4. The checks of that pull request only count after somebody closes it and opens it again
+5. Merging it makes the release
 
 ## Checks on your own computer
 [TESTING.md](TESTING.md) says what is tested and how.
