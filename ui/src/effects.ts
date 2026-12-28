@@ -1,4 +1,5 @@
 import { listSlider, type Slider, sliderOf } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { inRange } from './notes';
 import { TURN } from './parts';
 import type { Change } from './types/Change';
@@ -9,14 +10,9 @@ import type { Effects } from './types/Effects';
 export const NO_EFFECTS: Effects = { echo: 0, echoTime: 7 / 12, reverb: 0, room: 0.5 };
 
 /** How far apart the echoes are. The engine has the same six, in the same order. */
-export const ECHO_TIMES = [
-  '1/4 beat',
-  '1/3 beat',
-  '1/2 beat',
-  '3/4 beat',
-  '1 beat',
-  '2 beats',
-] as const;
+export const ECHO_TIMES: readonly string[] = [1 / 4, 1 / 3, 1 / 2, 3 / 4, 1, 2].map((beats) =>
+  lengthName(beats * BEAT),
+);
 
 type Job = {
   readonly dial: EffectDial;

@@ -139,7 +139,7 @@ impl Hands {
         }
     }
 
-    fn walks(&self) -> bool {
+    pub fn walks(&self) -> bool {
         self.easy.arpeggio != Arpeggio::Off
     }
 
@@ -213,6 +213,14 @@ impl Hands {
     pub fn let_all_go(&mut self, tell: &mut impl FnMut(Event)) {
         self.silence(tell);
         self.held = Notes::NONE;
+    }
+
+    /// Whether anything of a key is still heard, or comes later.
+    pub fn plays(&self, key: u8, is_heard: impl Fn(u8) -> bool) -> bool {
+        let is_its = |waiting: &Waiting| waiting.key == key;
+        self.walks()
+            || self.waiting.iter().flatten().any(is_its)
+            || self.sounding_for(key).each().any(is_heard)
     }
 
     /// Plays what comes in this piece of time.

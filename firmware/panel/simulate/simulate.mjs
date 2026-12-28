@@ -144,14 +144,26 @@ try {
     [...(await messages(hold(40))), ...(await messages(release(40)))],
     ['99 33 64', '89 33 00'],
   );
-  check('Play', [...(await messages(hold(41))), ...(await messages(release(41)))], ['b0 1e 7f']);
+  check(
+    'Play',
+    [...(await messages(hold(41))), ...(await messages(release(41)))],
+    ['b0 1e 7f', 'b0 1e 00'],
+  );
   check(
     'Octave up',
     [...(await messages(hold(47))), ...(await messages(release(47)))],
     ['b0 32 3c'],
   );
-  check('OK', [...(await messages(hold(50))), ...(await messages(release(50)))], ['b0 27 7f']);
-  check('Down', [...(await messages(hold(52))), ...(await messages(release(52)))], ['b0 29 7f']);
+  check(
+    'OK',
+    [...(await messages(hold(50))), ...(await messages(release(50)))],
+    ['b0 27 7f', 'b0 27 00'],
+  );
+  check(
+    'Down',
+    [...(await messages(hold(52))), ...(await messages(release(52)))],
+    ['b0 29 7f', 'b0 29 00'],
+  );
   check('a chord of ten', (await messages(hold(0, 2, 4, 5, 7, 9, 11, 12, 14, 16))).length, 10);
   check('all let go', (await messages(release(0, 2, 4, 5, 7, 9, 11, 12, 14, 16))).length, 10);
   for (const [knob, pin] of KNOBS.entries()) {

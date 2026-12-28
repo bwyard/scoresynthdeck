@@ -90,7 +90,7 @@
     </p>
     <Button onclick={() => session.show('files')}>Open a sample</Button>
   {:else if cut && sample}
-    <section>
+    <section aria-label="The sample">
       <Waveform
         label="Drag Start and End of this sample"
         outline={viewing.outline}

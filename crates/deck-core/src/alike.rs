@@ -70,15 +70,17 @@ impl Song {
         self.with_same_layers(layer, |layer| layer.set_level(level))
     }
 
-    /// The same, with the sliders of the mixer too.
+    /// The same, with the sliders of the mixer too, and on the same side. Its group stays its own.
     #[must_use]
     pub(crate) fn with_strip_everywhere(self, layer: usize) -> Self {
-        let Some((level, strip)) = self.layers.get(layer).map(|it| (it.level(), it.strip)) else {
+        let Some(open) = self.layers.get(layer) else {
             return self;
         };
+        let (level, strip, speakers) = (open.level(), open.strip, open.output.speakers);
         self.with_same_layers(layer, |layer| {
             layer.set_level(level);
             layer.strip = strip;
+            layer.output.speakers = speakers;
         })
     }
 

@@ -23,9 +23,9 @@
   const tune = (by: number) => {
     if (isPad) session.tunePad(session.selected, by);
     else
-      void sampling.changeCut({
-        root: inRange(cut.root + by, PIANO_KEYS.least, PIANO_KEYS.most),
-      });
+      void sampling.changeCut(({ root }) => ({
+        root: inRange(root + by, PIANO_KEYS.least, PIANO_KEYS.most),
+      }));
   };
   const tunes = $derived([
     {
@@ -37,7 +37,7 @@
       name: 'Fine',
       now: signed(Math.round(cut.fine * HUNDRED)),
       by: (by: number) => {
-        void sampling.changeCut({ fine: inRange(cut.fine + by * FINEST, -1, 1) });
+        void sampling.changeCut(({ fine }) => ({ fine: inRange(fine + by * FINEST, -1, 1) }));
       },
     },
   ]);
@@ -72,7 +72,7 @@
       {/each}
     </section>
   {/if}
-  <section class="second">
+  <section class="second" aria-label="Its key and more">
     {#each tunes as { name, now, by } (name)}
       <span role="group" aria-label={name}>
         <Button
@@ -96,7 +96,8 @@
       size="tight"
       isOn={cut.backwards}
       aria-pressed={cut.backwards}
-      onclick={() => sampling.changeCut({ backwards: !cut.backwards })}>Backwards</Button
+      onclick={() => sampling.changeCut(({ backwards }) => ({ backwards: !backwards }))}
+      >Backwards</Button
     >
     <Button size="tight" disabled={!isPad} onclick={() => session.show('stops')}
       >Pads it stops</Button

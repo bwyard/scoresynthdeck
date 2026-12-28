@@ -1,4 +1,5 @@
 import { timesText } from './arranging';
+import { beatOf } from './hits';
 import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
 import { type Listed, noteSliders, turnedBy, turnedTo } from './listing';
@@ -52,7 +53,7 @@ export const createPicking = (cursor: Cursor) => {
     const shown = cursor.shown();
     return shown.kind === 'layer'
       ? (tape.song.layers[shown.layer]?.notes.length ?? 0)
-      : (tape.song.steps[shown.part] ?? []).filter((note) => note !== null).length;
+      : beatOf(tape.song, shown.part).length;
   };
   /** Does it, and says how many notes there are more than before. */
   const more = async (act: () => Promise<unknown>) => {

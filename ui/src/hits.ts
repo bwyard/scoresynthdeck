@@ -1,0 +1,101 @@
+import { ALL_GRIDS, gridText, ticksIn } from './lengths';
+import { isPlaying } from './listing';
+import { stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
+import type { Grid } from './types/Grid';
+import type { Song } from './types/Song';
+
+/** A note of the beat, and when it begins in its bar. */
+export type Beaten = { readonly at: number; readonly note: number };
+
+/** All that a part plays in the beat, on the 16 steps and between them, in the order of time. */
+export const beatOf = ({ steps, between }: Pick<Song, 'steps' | 'between'>, part: number) => {
+  const onSteps = (steps[part] ?? []).flatMap((note, step): readonly Beaten[] =>
+    note === null ? [] : [{ at: step * STEP_TICKS, note }],
+  );
+  const others = between.filter((hit) => hit.part === part).map(({ at, note }) => ({ at, note }));
+  return [...onSteps, ...others].toSorted((one, other) => one.at - other.at);
+};
+export const notesIn = (beat: readonly Beaten[]) => beat.map(({ note }) => note);
+
+/** Puts a note in the beat at this moment, or takes it away. The 16 steps have a change of their own. */
+export const hitAt = <Note extends number | null>(part: number, at: number, note: Note) =>
+  at % STEP_TICKS === 0
+    ? ({ kind: 'step', part, step: at / STEP_TICKS, note } as const)
+    : ({ kind: 'hit', part, at, note } as const);
+export const moveHit = (part: number, from: number, to: number) =>
+  [from, to].every((at) => at % STEP_TICKS === 0)
+    ? ({ kind: 'moveStep', part, from: from / STEP_TICKS, to: to / STEP_TICKS } as const)
+    : ({ kind: 'moveHit', part, from, to } as const);
+
+export type BeatStep = {
+  /** Which one of the bar it is, from 0 on. */
+  readonly step: number;
+  readonly at: number;
+  readonly note: number | null;
+  /** How many notes come after it and before the next step. */
+  readonly after: number;
+};
+
+/** The steps of one bar. A note that is on none of them is counted at the step before it. */
+export const beatSteps = (beat: readonly Beaten[], ticks: number): readonly BeatStep[] =>
+  Array.from({ length: TICKS_IN_BAR / ticks }, (_, step) => {
+    const at = step * ticks;
+    return {
+      step,
+      at,
+      note: beat.find((one) => one.at === at)?.note ?? null,
+      after: beat.filter((one) => one.at > at && one.at < at + ticks).length,
+    };
+  });
+export const afterText = (after: number) => {
+  if (after === 0) return '';
+  return `, ${String(after)} ${after === 1 ? 'note' : 'notes'} after it`;
+};
+
+const BEATS = 4;
+/** No more fit on one page, in two rows that a finger can hit. */
+const MOST = 16;
+const MOST_IN_A_ROW = 8;
+
+export type BeatPage = {
+  readonly name: string;
+  /** In ticks. */
+  readonly from: number;
+  readonly to: number;
+  readonly columns: number;
+};
+const beatsText = (first: number, count: number) =>
+  count === 1
+    ? `Beat ${String(first)}`
+    : `Beats ${String(first)} ${count === 2 ? 'and' : 'to'} ${String(first + count - 1)}`;
+
+/** One bar on as many pages as it needs, each with whole beats. */
+export const pagesOf = (grid: Grid): readonly BeatPage[] => {
+  const ticks = ticksIn(grid);
+  const count = TICKS_IN_BAR / ticks;
+  const pages = [1, 2, BEATS].find((pages) => count / pages <= MOST) ?? BEATS;
+  const size = count / pages;
+  const beats = BEATS / pages;
+  return Array.from({ length: pages }, (_, page) => ({
+    name: beatsText(page * beats + 1, beats),
+    from: page * size * ticks,
+    to: (page + 1) * size * ticks,
+    columns: size > MOST_IN_A_ROW ? size / 2 : size,
+  }));
+};
+
+const isOn = (beat: readonly Beaten[], grid: Grid) =>
+  beat.every(({ at }) => at % ticksIn(grid) === 0);
+
+/** Says how many notes are on none of the steps that are shown, and which steps have all. */
+export const showing = (beat: readonly Beaten[], grid: Grid) => {
+  const missed = beat.filter(({ at }) => at % ticksIn(grid) !== 0).length;
+  if (missed === 0) return undefined;
+  const all = ALL_GRIDS.find((one) => isOn(beat, one));
+  const count = missed === 1 ? '1 note' : `${String(missed)} notes`;
+  return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Build'}`;
+};
+
+/** Whether this step plays now. */
+export const isStepNow = ({ step }: BeatStep, ticks: number, now: number | null) =>
+  isPlaying({ step, ticks }, stepInBar(now));

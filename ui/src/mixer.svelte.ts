@@ -9,6 +9,7 @@ import {
   DIALS,
   isPartOff,
   isSameLine,
+  NO_STRIP,
   stripOf,
   textOf,
   turnedTo,
@@ -106,10 +107,19 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
         dial === 'volume' ? { kind: 'volume', part, value } : { kind: 'strip', part, dial, value },
       );
     });
-  const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) =>
-    which.kind === 'layer' && dial === 'volume'
+  /** Pads and keys in the middle go where Groups says, and that can be another side. */
+  const isByGroups = (which: Which, dial: Dial, value: number) => {
+    const { beat, keys } = song.mix;
+    const { speakers } = which.kind === 'part' && which.part === PIANO ? keys : beat;
+    const isMiddle = value === NO_STRIP.place && speakers !== 'both';
+    return which.kind === 'part' && dial === 'place' && isMiddle;
+  };
+  const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) => {
+    if (isByGroups(which, dial, value)) return 'Groups';
+    return which.kind === 'layer' && dial === 'volume'
       ? String(Math.round(value * LAYER_MOST * 100))
       : textOf(dialNamed(dial) ?? { dial, name: '', ends: ['', ''] }, value);
+  };
 
   const sliderFor = (dial: Dial, knob: number): Slider[] => {
     const named = dialNamed(dial);
@@ -207,7 +217,7 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
     },
     everywhere: async () => {
       if (chosen.kind !== 'layer') return;
-      await tape.edit({ kind: 'stripEverywhere', layer: chosen.layer });
+      if (!(await tape.edit({ kind: 'stripEverywhere', layer: chosen.layer }))) return;
       say('This layer is the same in all parts');
     },
     /** What is done to the whole song. */

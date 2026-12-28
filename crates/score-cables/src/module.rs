@@ -92,6 +92,35 @@ pub enum Dial {
     Place,
 }
 
+impl Dial {
+    pub const ALL: [Self; 24] = [
+        Self::Amount,
+        Self::Time,
+        Self::Repeats,
+        Self::Length,
+        Self::Brightness,
+        Self::Size,
+        Self::Wait,
+        Self::Density,
+        Self::Pitch,
+        Self::Scatter,
+        Self::Spread,
+        Self::Structure,
+        Self::Position,
+        Self::Boost,
+        Self::Speed,
+        Self::Rate,
+        Self::Depth,
+        Self::Voices,
+        Self::Stages,
+        Self::Feedback,
+        Self::Drive,
+        Self::Ring,
+        Self::Level,
+        Self::Place,
+    ];
+}
+
 /// How far a setting goes, and whether halfway is in the middle or in octaves.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Range {
@@ -203,6 +232,20 @@ impl Module {
             && !to.is_nan()
         {
             *value = to.clamp(range.least, range.most);
+        }
+        self
+    }
+
+    /// With every setting where it can be. What is not a number becomes the least.
+    pub(crate) fn in_range(mut self) -> Self {
+        for dial in Dial::ALL {
+            if let Some((value, range)) = self.place(dial) {
+                *value = if value.is_nan() {
+                    range.least
+                } else {
+                    value.clamp(range.least, range.most)
+                };
+            }
         }
         self
     }

@@ -7,9 +7,11 @@
 
 use crate::app::{App, Window, locked};
 use crate::commands;
+use crate::shown::{groups, sounds, switches};
 use deck_core::Alone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -48,8 +50,8 @@ struct Answered {
 /// The name that every saved song has in the files, whenever it was made.
 const SAVED: &str = "song-1766000000";
 /// The pretend deck has a few sounds and jobs of its own.
-const OWN: [&str; 7] = [
-    "sounds", "sound", "groups", "rack", "parts", "jobs", "device",
+const OWN: [&str; 8] = [
+    "sounds", "sound", "groups", "switches", "rack", "parts", "jobs", "device",
 ];
 /// What the song does by itself while it plays.
 const BY_ITSELF: [&str; 4] = ["step", "loop", "place", "end"];
@@ -185,6 +187,47 @@ fn answers(case: &Case) -> Vec<Answered> {
     case.does.iter().map(answer).collect()
 }
 
+/// What is in a file, after it was written again if somebody asked for that.
+fn kept(name: &str, now: &str) -> String {
+    if std::env::var_os("CONTRACT_ANSWERS").is_some_and(|how| how == "write") {
+        std::fs::write(file(name), now).unwrap();
+    }
+    std::fs::read_to_string(file(name)).unwrap()
+}
+
+/// The window tests go through all the real sounds. A new one can come without a change to the file.
+#[test]
+fn the_sounds_that_the_window_tests_have_are_real() {
+    // One sound in a line, so that a change can be read.
+    let lines = |all: &Value| {
+        let all = all.as_array().unwrap().iter();
+        all.map(Value::to_string).collect::<Vec<_>>().join(",@")
+    };
+    let group = |group: &Value| {
+        let name = &group["name"];
+        format!(
+            r#"{{"name":{name},"presets":[@{}@]}}"#,
+            lines(&group["presets"])
+        )
+    };
+    let groups = json!(groups());
+    let groups: Vec<_> = groups.as_array().unwrap().iter().map(group).collect();
+    let text = [
+        format!(r#"{{"switches":[@{}@],"#, lines(&json!(switches()))),
+        format!(r#""sounds":[@{}@],"#, lines(&json!(sounds()))),
+        format!(r#""groups":[@{}@]}}@"#, groups.join(",@")),
+    ];
+    let text = text.join("@").replace('@', "\n");
+    let kept = kept("real-sounds.json", &text);
+    let plain = |line: &str| line.trim_end_matches(',').to_owned();
+    let now: BTreeSet<_> = text.lines().map(plain).collect();
+    let gone: Vec<_> = kept
+        .lines()
+        .filter(|line| !now.contains(&plain(line)))
+        .collect();
+    assert!(gone.is_empty(), "{gone:#?}");
+}
+
 #[test]
 fn the_real_deck_gives_the_answers_that_the_pretend_one_is_held_to() {
     // One answer in a line, so that a change can be read.
@@ -195,11 +238,7 @@ fn the_real_deck_gives_the_answers_that_the_pretend_one_is_held_to() {
     };
     let all: Vec<_> = cases().same.iter().map(of).collect();
     let text = format!("{{\n{}\n}}\n", all.join(",\n"));
-    let answers = file("contract-answers.json");
-    if std::env::var_os("CONTRACT_ANSWERS").is_some_and(|how| how == "write") {
-        std::fs::write(&answers, &text).unwrap();
-    }
-    let kept = std::fs::read_to_string(&answers).unwrap();
+    let kept = kept("contract-answers.json", &text);
     let kept: Vec<_> = kept.lines().collect();
     let now: Vec<_> = text.lines().collect();
     let first = (0..kept.len().max(now.len())).find(|at| kept.get(*at) != now.get(*at));

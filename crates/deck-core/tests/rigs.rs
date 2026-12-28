@@ -272,6 +272,41 @@ fn a_held_loop_goes_on_and_ends_after_it() {
     assert!(loudest(&played.next(1.0, [])) < 0.001);
 }
 
+fn follow_with(song: &Song) -> [Order; 2] {
+    let next = Arc::new(song.clone());
+    [Order::Ready(Some((1, next))), Order::NextSong(true)]
+}
+
+#[test]
+fn an_effect_rings_out_after_its_song_and_what_was_held_is_let_go() {
+    let song = through(with_ready(lead(), 0, "Dub echo"));
+    let hold = Order::HoldEffect {
+        rig: 0,
+        throw: false,
+        freeze: true,
+    };
+    let mut played = Played::new(&song);
+    played.next(4.0, [RUN, hold]);
+    played.next(0.5, [Order::Stop]);
+    let rings = loudest(&played.next(0.5, follow_with(&Song::default())));
+    assert!(rings > 0.01, "{rings}");
+    played.next(21.0, []);
+    assert!(loudest(&played.next(1.0, [])) < 1e-4);
+}
+
+#[test]
+fn the_effects_of_the_next_song_are_there_at_once() {
+    let next = through(with_ready(lead(), 0, "Dub echo"));
+    let mut alone = Played::new(&next);
+    let alone = alone.next(3.0, [RUN]);
+    let mut after = Played::new(&through(with_ready(Song::default(), 0, "Slow swirl")));
+    after.next(1.0, []);
+    let after = after.next(3.0, follow_with(&next));
+    let other = alone.iter().zip(&after).map(|(a, b)| a - b);
+    let other = loudest(&other.collect::<Vec<_>>());
+    assert!(loudest(&alone) > 0.1 && other < 0.01, "{other}");
+}
+
 /// How much louder each ready one makes each of the three, as they are at first.
 fn levels() -> Vec<(&'static str, [f32; 3])> {
     let songs = [pad(), drums(), lead()];

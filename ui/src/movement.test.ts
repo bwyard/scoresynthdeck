@@ -35,7 +35,7 @@ describe('a sound that moves by itself', () => {
   it('works with the slider and the lists of the computer', async () => {
     const { deck, user } = await open(false);
     expect(screen.getByRole('slider', { name: 'How much' })).toHaveValue('0');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'How fast' }), '1 beat');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'How fast' }), 'Quarter');
     expect(deck.play).toHaveBeenLastCalledWith({
       kind: 'movement',
       part: 0,
@@ -73,7 +73,7 @@ describe('a sound that moves by itself', () => {
     };
     const dial = (name: string): Dial => ({ name, ends: ['', ''], choices: [] });
     const dials = [list, dial('Bright'), dial('Long'), dial('Fades out')];
-    const sound: Sound = { name: 'FM', about: '', dials };
+    const sound: Sound = { name: 'FM', about: '', dials, switchId: null };
     expect(targetsOf(sound)).toEqual(['Pitch', 'Filter', 'Loudness', 'Bright', 'Long']);
     const at = (what: number) =>
       movementSliders({ ...PART, movement: { ...STILL, what } }, sound)[0]?.text;

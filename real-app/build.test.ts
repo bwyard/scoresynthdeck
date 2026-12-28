@@ -8,6 +8,7 @@ import {
   PLACES,
   SAVED,
   saveSong,
+  showSound,
   STATUS,
   STEPS_ON,
   waitForRecording,
@@ -311,6 +312,7 @@ describe('a whole song with only Build and what it opens', () => {
     const pick = async (group: string, sound: string) => {
       await app.press('Sounds');
       await app.pressOnScreen(group);
+      await showSound(app, sound);
       await app.pressOnScreen(sound);
       await app.press('Sounds');
       await expect.poll(() => app.text('.screen strong')).toBe(sound);

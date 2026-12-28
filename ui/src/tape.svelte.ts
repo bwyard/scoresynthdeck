@@ -19,10 +19,12 @@ type Around = {
   readonly say: (message: string) => void;
   /** The place in the order that is chosen. */
   readonly chosen: () => number;
+  /** Another song was begun, with nothing of the old one. */
+  readonly begun: () => void;
 };
 
 /** The song: playing, recording and changing it. */
-export const createTape = (deck: Deck, { say, chosen }: Around) => {
+export const createTape = (deck: Deck, { say, chosen, begun }: Around) => {
   let song = $state.raw<Song>(EMPTY);
   /** What was begun with Play or a recording. */
   let running = $state<Playing | null>(null);
@@ -335,6 +337,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
       const message = await deck.begin().then(
         (old) => {
           if (microphone === 'open') microphone = 'closed';
+          begun();
           return old ? 'A new song. The other one is in Songs' : 'A new song';
         },
         (problem: unknown) => `No new song: ${String(problem)}`,
@@ -370,8 +373,18 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     show: (next: Song) => {
       song = next;
     },
+    /** What was begun is this song. */
+    settle: () => {
+      if (running === 'whole' && song.order.length === 0) running = 'part';
+    },
     moveTo: (next: number) => {
       if (playing) step = next;
+    },
+    /** Another song goes on by itself. It may be one part that goes round, but nobody knows that yet. */
+    goOn: () => {
+      hasStopped();
+      running = 'whole';
+      wanted = 'whole';
     },
     reach: (next: number) => {
       if (running !== 'part') place = next;

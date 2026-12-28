@@ -87,12 +87,15 @@ pub struct Reach {
 }
 
 impl Reach {
-    /// Changes the jobs, and holds the notes or lets them go when that made a pedal go up or down.
+    /// Changes the jobs, and holds the notes or pushes the speed, or lets go, when that made a pedal go up or down.
     pub fn with_jobs<T>(&self, change: impl FnOnce(&mut Jobs) -> T) -> T {
         let mut jobs = locked(&self.jobs);
         let answer = change(&mut jobs);
         if let Some(on) = jobs.new_hold() {
             self.wires.order(Order::Hold(on));
+        }
+        if let Some(how) = jobs.new_push() {
+            self.wires.order(Order::Push(how));
         }
         answer
     }

@@ -1,6 +1,6 @@
 # Effects that can be built
 
-The page is not built yet, and the numbers marked "to measure" are plans.
+The page is not built yet.
 
 An effect is a **chain**: some boxes, and cables between them. A beginner picks a ready one by its name and turns four
 sliders. **Open it up** shows the boxes and cables, and everything in them can be changed.
@@ -129,10 +129,10 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | Cables in a chain | 24, of which 4 close loops |
 | Movers in a chain | 8 |
 | Chains in a song | 8 |
-| Echoes, reverbs and grains in a song | 12, 8 and 4, because they take memory: about 30 MB, taken at the start |
+| Echoes, reverbs and grains in a song | 12, 8 and 4, because they take memory: about 30 MB, taken at the start. The song before rings out with its own, so it is twice that |
 | Resonators in a song | 4 |
 | Echo time | 4 seconds |
-| Work of all chains together | 100 points. A box takes as many as was measured for it. 100 points are no more than 10% of a PC core (to measure) |
+| Work of all chains together | 100 points. A box takes as many as was measured for it. 100 points are no more than 10% of a PC core, measured on one PC |
 
 - The page always shows how full it is. A box or cable that doesn't fit is refused with a sentence that says why. Nothing is
   left out without a word
@@ -140,7 +140,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
   can always play
 - What gives way first on a small computer: modes of the resonator, then grains at once, then the number of points. A song
   made on a PC keeps its boxes there, and the page says that it is too full. A Pi 5 is guessed to be four to six times
-  slower than a PC core, so 100 points may be half a core of it. Nobody has measured it
+  slower than a PC core, so 100 points may be half a core of it. Nobody has measured that
 
 ## Changes while it plays
 
@@ -166,7 +166,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | What | The test |
 |---|---|
 | A loop blows up or never ends | Every ready one and the worst loops at their loudest for 60 seconds: never above the limiter, silent afterward |
-| A strange patch breaks it | Some hundred random patches with fixed seeds: only numbers, never above the limiter, silent afterward |
+| A strange patch breaks it | 40 random patches that change while they play, with fixed seeds: only numbers, never above the limiter, silent afterward |
 | It clicks | The steepest step while cables, boxes, sliders and holds change |
 | The sound thread takes memory | Counted, while everything changes at random |
 | It jumps in loudness | Each ready one on a pad, drums and a lead: within 3 dB of the sound without it |

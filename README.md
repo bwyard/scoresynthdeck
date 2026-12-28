@@ -8,11 +8,12 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 - Linux needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libasound2-dev` and `librsvg2-dev`
 - **Help** in the app, or F1, explains every part and shows it step by step on the deck. How a sound gets from a key to the speakers is in [the mixer](docs/mixer.md)
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
-- `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, and the sounds you kept. Otherwise that is `Music/Synth Deck`
+- `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, the sounds you kept, and the list of songs for a show (`show.json`). Otherwise that is `Music/Synth Deck`
 - `SYNTH_DECK_PANEL` is a file or device whose bytes are heard as MIDI from the deck's own buttons, for tests on Linux
 
 ## Versions
-- Every change in `main` goes into one open pull request with the next version and its notes. Merging it makes the release
+- Finished work goes into `dev` by a pull request of its own. That releases nothing
+- For a release, `dev` goes into `main`. Then somebody starts the workflow Release, which opens a pull request with the next version and its notes. Merging that one makes the release
 - The notes come from the commit messages (`feat:` and `fix:`), so write those for somebody who plays, not for a programmer
 - The app shows them under **Settings, What's new**
 

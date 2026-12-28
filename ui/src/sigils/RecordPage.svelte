@@ -57,7 +57,7 @@
       }}
     />
   {:else}
-    <section>
+    <section aria-label="The sample">
       {#if made}
         <Waveform
           label="How {made.name} looks"
@@ -81,7 +81,7 @@
         {/if}
       </p>
     </section>
-    <footer>
+    <footer role="group" aria-label="Bottom bar">
       {#if capture.isOpen}
         <Button isRecording onclick={capture.finish}>End recording</Button>
       {:else if capture.isUnkept}

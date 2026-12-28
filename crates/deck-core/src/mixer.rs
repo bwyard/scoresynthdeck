@@ -2,13 +2,13 @@
 //! for the kick.
 
 use crate::alike::{kinds, named_in};
-use crate::mix::{Route, SoundGroup, Speakers, is_first};
+use crate::mix::{Route, SoundGroup, Source, Speakers, is_first};
 use crate::presets::name_of;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Change, Layer, Song};
 use crate::strip::{Strip, StripDial, Through};
-use crate::synth::{KEYS, PARTS, Part};
+use crate::synth::{Event, KEYS, PARTS, Part};
 use serde::{Deserialize, Serialize};
 
 /// How far everything steps back when nobody turned that yet.
@@ -93,6 +93,11 @@ impl Mixer {
         let bit = 1 << part;
         let off = if off { self.off | bit } else { self.off & !bit };
         Self { off, ..self }
+    }
+
+    /// Whether a pad or the keys are silent by hand and in the beat.
+    pub fn is_off(self, part: u8) -> bool {
+        has(self.off, part)
     }
 
     /// This one, with the same pads off as in another, and its ways through the effects.
@@ -188,6 +193,30 @@ impl Song {
         self
     }
 
+    /// What puts pads or keys back in the middle, when this change gives all of them another side in Groups. Whichever
+    /// was changed last says where they are.
+    pub fn placed_anew(&self, parts: &[Part], change: Change) -> Vec<Event> {
+        let Change::Output { source, output } = change else {
+            return Vec::new();
+        };
+        let is_theirs = |part: u8| match source {
+            Source::Beat => part != KEYS,
+            Source::Keys => part == KEYS,
+            Source::Theremin | Source::Layer { .. } => false,
+        };
+        let moves = |part: u8| self.mix.played(part).speakers != output.speakers;
+        let middle = Strip::default().place;
+        let placed = (0..)
+            .zip(parts)
+            .filter(|(part, sound)| is_theirs(*part) && moves(*part) && sound.strip.is_placed());
+        let back = placed.map(|(part, _)| Event::Strip {
+            part,
+            dial: StripDial::Place,
+            value: middle,
+        });
+        back.collect()
+    }
+
     /// The pad that is the kick: the one somebody chose, or the first that is called so. One that plays in the
     /// beat goes before one that does not.
     pub fn kick(&self) -> u8 {
@@ -198,7 +227,9 @@ impl Song {
     pub fn kick_among(&self, parts: &[Part]) -> u8 {
         let pads = || (1_u8..).zip(parts.iter().zip(&self.steps).skip(1));
         let kicks = || pads().filter(|(_, (part, _))| is_kick(part, &self.samples));
-        let played = kicks().find(|(_, (_, steps))| steps.iter().any(Option::is_some));
+        let is_between = |pad| self.between.iter().any(|hit| hit.part == pad);
+        let played =
+            kicks().find(|(pad, (_, steps))| steps.iter().any(Option::is_some) || is_between(*pad));
         let guess = || played.or_else(|| kicks().next()).map_or(1, |(pad, _)| pad);
         self.mixer.kick.unwrap_or_else(guess)
     }

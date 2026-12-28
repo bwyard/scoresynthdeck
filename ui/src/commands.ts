@@ -15,6 +15,7 @@ export const COMMANDS = {
   back: 'Main',
   theremin: 'Theremin',
   easy: 'Easier playing',
+  repeat: 'Hold to repeat',
   previousSound: 'Sound −',
   nextSound: 'Sound +',
   slower: 'Slower',
@@ -23,6 +24,7 @@ export const COMMANDS = {
   octaveUp: 'Octave +',
   save: 'Save',
   nextPart: 'Next part',
+  nextSong: 'Next song',
   panic: 'Panic',
 } as const;
 

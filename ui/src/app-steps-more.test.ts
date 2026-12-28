@@ -22,8 +22,8 @@ const chosen = () =>
     .getAllByRole('button')
     .find((one) => one.getAttribute('aria-pressed') === 'true');
 
-const openMore = async (layers: Layer[] = [TUNE]) => {
-  const all = await openKnobs(true);
+const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
+  const all = await openKnobs(isDeck);
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
   await all.user.click(line('Build'));
@@ -36,7 +36,7 @@ const openMore = async (layers: Layer[] = [TUNE]) => {
     ...all,
     status: () => screen.getAllByRole('status')[0],
     press: (arrow: Arrow) => {
-      deck.tell('control', { kind: 'press', button: arrow });
+      deck.tapButton(arrow);
     },
     /** Presses a key or a pad, some time after the last one. */
     play: async (note: number, { part = 0, after = 500, velocity = 0.7 } = {}) => {
@@ -277,6 +277,18 @@ describe('playing from the list', () => {
     });
   });
 
+  it.each([
+    ['Record', /^Record/],
+    ['Microphone', /^Microphone/],
+  ])('lets everything be heard again when %s below the screen is clicked', async (_, name) => {
+    const { deck, user } = await openMore([TUNE], false);
+    await user.click(line('Only this layer'));
+    await user.click(line(name));
+    await waitFor(() => {
+      expect(deck.playOnly).toHaveBeenLastCalledWith(null);
+    });
+  });
+
   it('plays only the part when only one layer of it is heard', async () => {
     const { user, session } = await openMore();
     await session.tape.arrange({ kind: 'copy' });
@@ -490,15 +502,15 @@ describe('finer and coarser steps', () => {
     const { deck, user, status, session } = await openMore();
     const { song } = session.tape;
     await user.click(line(/^Bar 1, step 3, E4/));
-    await user.click(line('Fewer steps'));
+    await user.click(line('Longer steps'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 2, E4, loudness 50, length 1.3, very late');
     expect(status()).toHaveTextContent('Every note stays where it is');
     expect(
       within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('button'),
     ).toHaveLength(24);
-    await user.click(line('Fewer steps'));
-    await user.click(line('Fewer steps'));
-    await user.click(line('Fewer steps'));
+    await user.click(line('Longer steps'));
+    await user.click(line('Longer steps'));
+    await user.click(line('Longer steps'));
     expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, E4, .*very late$/);
     expect(screen.getAllByRole('button', { name: /^Bar \d, step/ })).toHaveLength(9);
     expect(deck.edit).not.toHaveBeenCalled();
@@ -530,20 +542,20 @@ describe('finer and coarser steps', () => {
     const { turn, session, names } = await openMore();
     expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
     turn(2, 99);
-    expect(session.listing.gridText).toBe('16 in a beat');
+    expect(session.listing.gridText).toBe('64th');
     expect(session.listing.rows).toHaveLength(128);
     session.turnTo(2, 0);
     session.turnTo(1, 1);
-    expect(session.listing.gridText).toBe('1 in a beat');
+    expect(session.listing.gridText).toBe('Quarter');
     expect(session.listing.writing.by).toBe(16);
   });
 
-  it('stays the same in the beat, and says so', async () => {
-    const { user, session, status, names } = await openMore([]);
+  it('is the same in the beat, which has one bar', async () => {
+    const { user, session, names } = await openMore([]);
     session.listing.show({ kind: 'beat', part: 3 });
-    await user.click(await screen.findByRole('button', { name: 'More steps' }));
-    expect(session.listing.gridText).toBe('4 in a beat');
-    expect(status()).toHaveTextContent('The beat stays like this');
-    expect(names()).toEqual(['Line', 'Go on by', 'This sound']);
+    await user.click(await screen.findByRole('button', { name: 'Shorter steps' }));
+    expect(session.listing.gridText).toBe('16th Triplet');
+    expect(session.listing.rows).toHaveLength(24);
+    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
   });
 });

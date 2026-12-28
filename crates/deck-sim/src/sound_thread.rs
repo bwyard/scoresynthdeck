@@ -7,11 +7,11 @@ use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, BoxKind, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS,
-    KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note, NoteChange, Order, Output,
-    PADS, Part, Play, Point, RigCause, RigChange, RigFrom, RigTarget, SAMPLE, SOUNDS, STEP, Sample,
-    Sent, ShapeDial, Solo, Song, SoundGroup, Source, StripDial, Strum, Take, Through, Track, Wave,
-    first_parts,
+    Ahead, Arpeggio, Arrange, BAR, BEAT, BoxKind, Change, Chord, Cut, Easy, EffectDial, Event,
+    GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note,
+    NoteChange, Order, Output, PADS, Part, Play, Point, Pull, RigCause, RigChange, RigFrom,
+    RigTarget, SAMPLE, SOUNDS, STEP, Sample, Sent, ShapeDial, Solo, Song, SoundGroup, Source,
+    StripDial, Strum, Take, Through, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -44,9 +44,12 @@ struct Playing {
 
 impl Playing {
     fn new(song: Song) -> Self {
+        Self::with(App::quiet(), song)
+    }
+
+    fn with(app: App, song: Song) -> Self {
         let tally = || -> &'static Tally { Box::leak(Box::default()) };
         let (sound, helper) = (tally(), tally());
-        let app = App::quiet();
         app.step(Order::Open, |recorder| recorder.opened(song));
         let speakers = app.speakers((RATE, 2), SecondCore::after(move || watch(Some(helper))));
         let mut playing = Self {
@@ -153,7 +156,7 @@ fn it_asks_for_no_memory_for_any_sound_or_knob() {
 #[test]
 fn it_asks_for_no_memory_for_any_ready_made_sound_on_the_pads() {
     let mut playing = Playing::new(Song::default());
-    let all = GROUPS.iter().flat_map(|group| group.presets);
+    let all = GROUPS.iter().flat_map(Group::presets);
     for (at, preset) in all.enumerate() {
         let part = (at % PADS) as u8 + 1;
         playing.play([Event::Ready {
@@ -276,7 +279,13 @@ fn full() -> Song {
             note: Some(40 + part),
         })
     });
-    beat.fold(Song { layers, ..song }, Song::changed)
+    let between = [120, 160, 320, 80].map(|at| Change::Hit {
+        part: 3,
+        at,
+        note: Some(45),
+    });
+    beat.chain(between)
+        .fold(Song { layers, ..song }, Song::changed)
         .drawn(&[0, 1].map(|beat| Point {
             at: beat * BEAT * 6,
             pitch: 60.0 + beat as f32 * 12.0,
@@ -517,6 +526,18 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     playing
         .app
         .step(Order::Song, crate::recorder::Recorder::started);
+    let pull = Pull {
+        grid: Grid::default(),
+        how_far: HowFar::Fully,
+    };
+    playing.app.step(Order::Song, |it| it.pulling(Some(pull)));
+    // More than there is room for, so that some are forgotten.
+    let ahead = |note| Ahead {
+        part: KEYS,
+        note,
+        at: 0,
+    };
+    playing.order((0..40).map(|note| Order::Ahead(ahead(note))));
     let ways = [
         (Chord::Off, Strum::Off, Arpeggio::Off),
         (Chord::Rich, Strum::Slow, Arpeggio::Off),
@@ -533,6 +554,11 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         playing.app.edit(Change::Easy { easy }).unwrap();
         for hold in [true, false] {
             playing.order([Order::Hold(hold)]);
+            playing.order([Order::Repeat(hold.then(Grid::default))]);
+            playing.order([Order::Hit {
+                part: 2,
+                velocity: 0.7,
+            }]);
             playing.play((40..80).map(|note| on(KEYS, note)));
             playing.play([Event::Theremin {
                 pitch: 65.5,
@@ -551,6 +577,55 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     playing.pass(20, "what was recorded");
     let layers = playing.app.look(|recorder| recorder.song().layers.len());
     assert!(layers > full().layers.len(), "nothing was recorded");
+}
+
+/// The next song comes in while keys are down and the echo of the one before is long. Its memory is given back later,
+/// on another thread.
+#[test]
+fn it_asks_for_no_memory_when_one_song_of_a_show_follows_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut playing = Playing::with(App::quiet_in(folder.path()), song());
+    let loud =
+        [EffectDial::Echo, EffectDial::Reverb].map(|dial| Change::Effect { dial, value: 0.8 });
+    let songs = [240.0, 180.0, 200.0].map(|tempo| {
+        let of = loud.into_iter().chain([Change::Tempo { tempo }]);
+        let song = of.fold(song(), Song::changed);
+        playing.app.begin_in(folder.path()).unwrap();
+        playing
+            .app
+            .step(Order::Open, |recorder| recorder.opened(song));
+        playing.app.save_in(folder.path()).unwrap().0
+    });
+    let list = crate::shows::List {
+        songs: songs.to_vec(),
+        by_itself: false,
+    };
+    playing.app.arrange_show(list).unwrap();
+    playing.app.begin_show(0).unwrap();
+    // It goes round, because here a whole song would be over before the next one is read.
+    playing.order([Order::Run {
+        count_in: false,
+        whole: false,
+    }]);
+    let at = |playing: &Playing| playing.app.show().unwrap().at;
+    for next in 1..3 {
+        playing.app.push(1.0);
+        playing.play((40..60).map(|note| on(KEYS, note)));
+        playing.pass(5, "keys and a push");
+        playing.app.push(0.0);
+        let since = Instant::now();
+        while !playing.app.show().unwrap().is_ready {
+            assert!(since.elapsed() < Duration::from_secs(60), "never ready");
+            std::thread::sleep(Duration::from_millis(5));
+            playing.pass(1, "the next song arrives");
+        }
+        playing.app.next_song(true).unwrap();
+        playing.pass(30, "the next song begins");
+        assert_eq!(at(&playing), Some(next));
+    }
+    playing.pass(210, "the last echo is over");
+    playing.app.end_show(false, &Nobody).unwrap();
+    playing.pass(10, "the show is over");
 }
 
 #[test]

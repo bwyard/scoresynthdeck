@@ -5,6 +5,7 @@
   import { findPath, soundPath } from '../paths';
   import { FIND } from '../ready';
   import type { Session } from '../session.svelte';
+  import Button from '../sparks/Button.svelte';
   import FindSound from './FindSound.svelte';
   import SoundGroups from './SoundGroups.svelte';
 
@@ -12,7 +13,12 @@
   const { session }: Props = $props();
 
   const isFinding = $derived(session.browsing.open === FIND);
-  const { mine } = $derived(session);
+  const { mine, returning } = $derived(session);
+  const hint = $derived(
+    returning.name === undefined
+      ? 'Touch a sound to hear it'
+      : 'You hear it now. It stays when you leave this page',
+  );
   /** Whether somebody pressed the button to come back, so that the arrows go on in the groups. */
   let isBack = $state(false);
 </script>
@@ -21,8 +27,11 @@
   <Where
     news={session.news}
     path={isFinding ? findPath(session) : soundPath(session)}
-    next={mine.naming ? NAME_IT : ''}
+    next={mine.naming ? NAME_IT : hint}
   >
+    {#if returning.name !== undefined && !mine.naming}
+      <Button size="tight" onclick={returning.goBack}>Back to {returning.name}</Button>
+    {/if}
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
   </Where>
   {#if mine.naming}

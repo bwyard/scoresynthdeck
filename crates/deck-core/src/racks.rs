@@ -93,8 +93,20 @@ impl Racks {
         }
     }
 
-    pub fn silence(&mut self) {
+    pub fn let_go(&mut self) {
         self.held = [Held::default(); RIGS];
+    }
+
+    /// Begins with a song, as if its effects had been there for a while. They have to be silent.
+    pub fn begin(&mut self, asked: &Rigged) {
+        self.silence();
+        self.is_playing = false;
+        self.whole = asked.whole.rig;
+        self.open = asked.whole.share;
+    }
+
+    pub fn silence(&mut self) {
+        self.let_go();
         self.chains.iter_mut().for_each(Chain::silence);
     }
 

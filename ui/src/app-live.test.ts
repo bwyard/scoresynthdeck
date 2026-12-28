@@ -125,7 +125,7 @@ describe('the lock', () => {
     await user.click(press(lock(), 'Lock'));
     await user.click(press(live(), 'Play live'));
     await user.click(button('All settings'));
-    expect(button('Playing live')).toHaveTextContent('Live and Locked');
+    expect(button('Playing live')).toHaveTextContent('Live and locked');
   });
 });
 

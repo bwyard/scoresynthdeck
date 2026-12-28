@@ -26,7 +26,7 @@
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
-    <Scroll>
+    <Scroll name="All layers">
       {#each layering.rows as one, at (at)}
         {const { name, muted, volume } = $derived(one)}
         {const about = $derived(aboutRow(one))}
@@ -50,7 +50,7 @@
         </div>
       {/each}
     </Scroll>
-    <div class="change">
+    <div class="change" role="group" aria-label="Change this layer">
       {#if row}
         <Turner
           name="How loud"
@@ -71,6 +71,7 @@
             onturn={layering.longerBy}
           />
         {/if}
+        <Button onclick={() => session.show('pull')}>Pull into time</Button>
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>
         {/if}
@@ -111,5 +112,11 @@
     display: grid;
     align-content: start;
     gap: 0.4em;
+    /* The small screens that are only there to compare have less room. */
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for the line around the button that the arrows are at. */
+    padding: 0.3em;
+    margin: -0.3em;
   }
 </style>

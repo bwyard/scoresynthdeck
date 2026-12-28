@@ -90,6 +90,18 @@ impl Clock {
     }
 }
 
+impl Cause {
+    /// With a time that is not a number it would never arrive anywhere.
+    pub(crate) fn is_broken(self) -> bool {
+        let has_nan = |times: &[f32]| times.iter().any(|time| time.is_nan());
+        match self {
+            Self::Wave { .. } | Self::Chance { .. } => false,
+            Self::Hit { up, stay, down, .. } => has_nan(&[up, stay, down]),
+            Self::Loudness { up, down } => has_nan(&[up, down]),
+        }
+    }
+}
+
 /// The last hit: when it was, how hard, and where the level was then.
 #[derive(Clone, Copy, Debug)]
 struct Last {
@@ -100,7 +112,7 @@ struct Last {
 
 impl Last {
     fn level(&self, [up, stay, down]: [f32; 3], sample: u64, rate: f64) -> f32 {
-        let seconds = (since(self.at, sample) / rate).max(0.0) as f32;
+        let seconds = (since(self.at, sample) / rate) as f32;
         if seconds < up {
             return self.from + (self.hard - self.from) * seconds / up;
         }
@@ -145,6 +157,12 @@ impl Memory {
         }
     }
 
+    /// A hit that is still to come, because somebody went back in the song, is over.
+    fn last(&mut self, sample: u64) -> Option<Last> {
+        self.hit = self.hit.filter(|hit| hit.at <= sample);
+        self.hit
+    }
+
     pub fn hit(&mut self, cause: Cause, now: &Now<'_>, rate: f64) {
         let Cause::Hit {
             from: own,
@@ -157,9 +175,8 @@ impl Memory {
         };
         let times = [up, stay, down];
         if let Some(&Hit { hard, .. }) = now.hits.iter().find(|hit| hit.from == own) {
-            let from = self
-                .hit
-                .map_or(0.0, |hit| hit.level(times, now.sample, rate));
+            let last = self.last(now.sample);
+            let from = last.map_or(0.0, |hit| hit.level(times, now.sample, rate));
             self.hit = Some(Last {
                 at: now.sample,
                 hard: hard.clamp(0.0, 1.0),
@@ -191,7 +208,7 @@ impl Memory {
                 from + (to - from) * part * part * (3.0 - 2.0 * part)
             }
             Cause::Hit { up, stay, down, .. } => self
-                .hit
+                .last(sample)
                 .map_or(0.0, |hit| hit.level([up, stay, down], sample, rate)),
             Cause::Loudness { .. } => {
                 let wanted = heard.peak.min(1.0);

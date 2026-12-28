@@ -5,6 +5,7 @@ import type { Rack } from "./Rack";
 import type { Song } from "./Song";
 import type { Sound } from "./Sound";
 import type { Stage } from "./Stage";
+import type { Switch } from "./Switch";
 
 export type Everything = { sounds: Array<Sound>, 
 /**
@@ -14,7 +15,7 @@ sampler: Sound | null, groups: Array<Group>,
 /**
  * What the page for effects made of boxes can offer.
  */
-rack: Rack, parts: Array<Part>, song: Song, problem: string | null, 
+rack: Rack, switches: Array<Switch>, parts: Array<Part>, song: Song, problem: string | null, 
 /**
  * Why the song or the settings can't be kept now, or the last song could not be opened.
  */

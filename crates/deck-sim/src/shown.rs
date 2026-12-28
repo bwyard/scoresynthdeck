@@ -2,10 +2,10 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, MOST_POINTS,
-    Mix, Mixer, Note, Output, PARTS, Part, Place, Preset, READY, Ready, SAMPLE, SOUNDS, STEPS,
-    Sample, SavedRig, SectionName, Shape, Song, Sound, Strip, When, box_specs, named_in, points,
-    sound_at,
+    BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line,
+    MOST_POINTS, Mix, Mixer, Note, Output, PARTS, Part, Place, Placed, READY, Ready, SAMPLE,
+    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Song, Sound, Starts, Strip,
+    Switch, When, box_specs, named_in, points, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -50,20 +50,40 @@ impl From<Dial> for ShownDial {
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Sound")]
+#[serde(rename_all = "camelCase")]
 pub struct ShownSound {
     name: &'static str,
     about: &'static str,
     dials: Vec<ShownDial>,
+    /// The switch that hides it and what is made with it. A sample has none.
+    switch_id: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Preset")]
+#[serde(rename_all = "camelCase")]
 struct ShownPreset {
     name: &'static str,
     sound: u8,
     #[ts(type = "number[]")]
     knobs: [f32; KNOBS],
     shape: Shape,
+    /// The sounds of the group that are near to it.
+    family: &'static str,
+    /// Whether it shows as soon as somebody opens the group.
+    is_starter: bool,
+}
+
+/// Synths that somebody turns on or off together.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, rename = "Switch")]
+#[serde(rename_all = "camelCase")]
+pub struct ShownSwitch {
+    id: &'static str,
+    name: &'static str,
+    about: &'static str,
+    /// Whether it is on for somebody who begins now.
+    starts_on: bool,
 }
 
 /// Ready-made sounds that belong together.
@@ -83,6 +103,7 @@ pub struct Everything {
     pub groups: Vec<ShownGroup>,
     /// What the page for effects made of boxes can offer.
     pub rack: ShownRack,
+    pub switches: Vec<ShownSwitch>,
     #[ts(as = "Vec<Part>")]
     pub parts: [Part; PARTS],
     pub song: ShownSong,
@@ -137,6 +158,47 @@ pub struct Stage {
     pub is_live: bool,
     /// Nothing can be taken away or replaced.
     pub is_locked: bool,
+}
+
+/// A song in the list of the show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowSong {
+    pub name: String,
+    /// What is wrong with it.
+    pub wrong: Option<String>,
+    /// It can't be played, so the show leaves it out.
+    pub is_out: bool,
+}
+
+/// The songs of a show, and how far it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Show {
+    pub songs: Vec<ShowSong>,
+    /// The next song begins by itself where one ends.
+    pub by_itself: bool,
+    /// Which song of the list plays now. Nothing while there is no show.
+    pub at: Option<usize>,
+    /// The one that comes after it. After the last one there is none.
+    pub next: Option<usize>,
+    /// Whether that is all there already.
+    pub is_ready: bool,
+    /// It begins at the next bar.
+    pub is_waiting: bool,
+    /// Why the list can't be read or kept.
+    pub problem: Option<String>,
+}
+
+/// How far somebody is with tapping the speed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Tapped {
+    pub count: usize,
+    /// Nothing until there are enough taps.
+    pub tempo: Option<f32>,
 }
 
 /// The song and its sounds after both could change in one step.
@@ -205,6 +267,8 @@ pub struct ShownSong {
     bars: u8,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
+    /// The notes of the beat that are not on one of these steps.
+    between: Vec<Hit>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -371,6 +435,7 @@ impl From<&Recorder> for ShownSong {
             swing: song.swing.amount(),
             bars: song.bars,
             steps: song.steps.clone(),
+            between: song.between.clone(),
             layers: song
                 .layers
                 .iter()
@@ -399,38 +464,56 @@ impl From<&Recorder> for ShownSong {
 }
 
 pub fn groups() -> Vec<ShownGroup> {
-    let shown = |preset: &Preset| ShownPreset {
+    let shown = |Placed {
+                     preset,
+                     family,
+                     is_starter,
+                 }: Placed| ShownPreset {
         name: preset.name,
         sound: preset.sound,
         knobs: preset.knobs,
         shape: preset.shape,
+        family,
+        is_starter,
     };
     GROUPS
         .iter()
         .map(|group| ShownGroup {
             name: group.name,
-            presets: group.presets.iter().map(shown).collect(),
+            presets: group.placed().map(shown).collect(),
         })
         .collect()
 }
 
-impl From<&Sound> for ShownSound {
-    fn from(sound: &Sound) -> Self {
-        Self {
-            name: sound.name,
-            about: sound.about,
-            dials: sound.dials().map(ShownDial::from).collect(),
-        }
+pub fn switches() -> Vec<ShownSwitch> {
+    let shown = |switch: &Switch| ShownSwitch {
+        id: switch.id,
+        name: switch.name,
+        about: switch.about,
+        starts_on: switch.starts == Starts::On,
+    };
+    SWITCHES.iter().map(shown).collect()
+}
+
+fn shown_sound(sound: &Sound, number: u8) -> ShownSound {
+    ShownSound {
+        name: sound.name,
+        about: sound.about,
+        dials: sound.dials().map(ShownDial::from).collect(),
+        switch_id: switch_of(number).map(|switch| switch.id),
     }
 }
 
 pub fn sounds() -> Vec<ShownSound> {
-    SOUNDS.iter().map(ShownSound::from).collect()
+    let numbered = SOUNDS.iter().zip(0..);
+    numbered
+        .map(|(sound, number)| shown_sound(sound, number))
+        .collect()
 }
 
 /// The sound of every sample.
 pub fn sampler() -> Option<ShownSound> {
-    sound_at(SAMPLE).map(ShownSound::from)
+    sound_at(SAMPLE).map(|sound| shown_sound(sound, SAMPLE))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -445,6 +528,10 @@ pub enum Touched {
         note: u8,
     },
     Press {
+        button: &'static str,
+    },
+    /// A button was let go, so that holding it can mean something else.
+    Release {
         button: &'static str,
     },
     /// Something on another device that has this as its job.
@@ -493,6 +580,9 @@ impl From<Control> for Touched {
             Control::Turn { knob, by } => Self::Turn { knob, by },
             Control::Lowest(note) => Self::Lowest { note },
             Control::Press(button) => Self::Press {
+                button: button_name(button),
+            },
+            Control::Release(button) => Self::Release {
                 button: button_name(button),
             },
         }
@@ -607,7 +697,7 @@ mod tests {
     #[test]
     fn the_window_is_told_what_was_touched() -> Result<(), serde_json::Error> {
         let shown = |control| to_value(Touched::from(control));
-        let expected: [(Control, Value); 3] = [
+        let expected: [(Control, Value); 4] = [
             (
                 Control::Turn { knob: 2, by: -1 },
                 json!({ "kind": "turn", "knob": 2, "by": -1 }),
@@ -616,6 +706,10 @@ mod tests {
             (
                 Control::Press(Button::OctaveUp),
                 json!({ "kind": "press", "button": "octaveUp" }),
+            ),
+            (
+                Control::Release(Button::Ok),
+                json!({ "kind": "release", "button": "ok" }),
             ),
         ];
         for (control, wanted) in expected {

@@ -83,8 +83,29 @@ impl Keeper {
         self.lend_this(self.as_heard(Arc::new(self.recorder.to_save())))
     }
 
-    fn lend_this(&mut self, song: Arc<Song>) -> Arc<Song> {
+    /// Frees every song that the sound thread has let go of.
+    pub fn sweep(&mut self) {
         self.lent.retain(|lent| Arc::strong_count(lent) > 1);
+    }
+
+    /// Goes on live with another song, which the sound thread has already.
+    pub fn go_on_live(&mut self, song: Song) {
+        self.is_trying = false;
+        self.ended += 1;
+        // It was about the song before.
+        self.solo = None;
+        self.recorder = self.recorder.clone().opened(song);
+        self.begin_live();
+        self.sweep();
+    }
+
+    /// The song from before somebody changed it live.
+    pub fn before_live(&self) -> Option<&Recorder> {
+        self.before_live.as_ref()
+    }
+
+    pub fn lend_this(&mut self, song: Arc<Song>) -> Arc<Song> {
+        self.sweep();
         self.lent.push(Arc::clone(&song));
         song
     }
@@ -178,6 +199,10 @@ mod tests {
         let gone = keeper.update(|it| it.edited(Change::RemoveLayer { layer: 0 }));
         assert_eq!(*gone.unwrap(), **keeper.recorder().song());
         assert!(keeper.solo(None).is_none());
+        // The next song of a show is heard with all its sounds.
+        keeper.solo(solo);
+        keeper.go_on_live(Song::default());
+        assert_eq!(*keeper.lend(), Song::default());
     }
 
     #[test]

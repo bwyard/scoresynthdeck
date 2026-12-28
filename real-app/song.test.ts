@@ -96,15 +96,15 @@ describe('a whole song with only the page Notes', () => {
   });
 
   it('puts notes between the steps, three in a beat', async () => {
-    await pressTimes('Fewer steps', 1);
-    await expect.poll(() => app.text('.device')).toContain('3 in a beat');
+    await pressTimes('Longer steps', 1);
+    await expect.poll(() => app.text('.device')).toContain('Eighth Triplet');
     await app.set('Line', 'Bar 1, step 11');
     await app.pressOnScreen('Close');
     await app.press('Note 72');
     await app.pressOnScreen('Add C5');
     await shows(['C4', 'E4', 'G4', 'C5']);
     await app.pressOnScreen('More');
-    await pressTimes('More steps', 1);
+    await pressTimes('Shorter steps', 1);
     await app.pressOnScreen('Close');
     await shows(['C4', 'E4', 'G4', 'C5']);
   });
