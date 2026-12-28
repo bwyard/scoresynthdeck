@@ -114,6 +114,33 @@ describe('the way back to the sound somebody came with', () => {
     expect(session.tape.song.samples.map(({ id }) => id)).toEqual([7]);
   });
 
+  it('comes after a sound that is still on its way', async () => {
+    const { deck, session } = await openSounds({ ...REAL, parts: playing(TURNED) });
+    await press('Bass');
+    await press('Slap bass');
+    await press('My samples');
+    await waitFor(() => {
+      expect(soundsShown()).toContain('Door');
+    });
+    const use = deck.useSample.getMockImplementation();
+    let arrive: () => void = () => undefined;
+    const arrived = new Promise<void>((done) => {
+      arrive = done;
+    });
+    deck.useSample.mockImplementationOnce(async (...of) => {
+      await arrived;
+      if (!use) throw new Error('there is no deck');
+      return use(...of);
+    });
+    await press('Door');
+    await press(/^Back to/);
+    arrive();
+    await waitFor(() => {
+      expect(session.sampling.isBusy).toBe(false);
+    });
+    expect(session.parts[0]).toEqual(TURNED);
+  });
+
   it('says why when the old sound can not come back', async () => {
     const { deck, session } = await withSample();
     deck.dress.mockRejectedValueOnce(new Error('there is no room'));
