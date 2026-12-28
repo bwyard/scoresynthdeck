@@ -22,7 +22,7 @@ use data::{
 pub use levels::LEVELS;
 pub(crate) use names::NAMES;
 use prime_osc::{AdsrParams, lfo_cosine, lfo_sine};
-use prime_signal::{SvfState, svf_step};
+use prime_signal::{SvfState, high_pass, svf_step};
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 /// The speed a song of `BeepBox` begins with, in beats and in ticks a second. The sounds were made at it.
@@ -65,6 +65,14 @@ const FADES_FROM: f32 = 0.4;
 const CHORUS: f32 = 0.5;
 /// `BeepBox` has three copies that are as loud as the sound itself, and the chorus here has two.
 const COPIES: f32 = 3.0;
+
+/// Waves of the same pitch that bend each other also move the whole sound up and down, some times a second. Nobody
+/// hears that, but it takes the room of what is heard. What is below 10 Hz is taken out.
+const RUMBLE_SECONDS: f32 = 0.016;
+/// A filter that rings at the pitch of the note can make it far louder than on every other key. It bends from here
+/// on, and never gets above the most. The voice makes about half of this.
+const BENDS_FROM: f32 = 3.0;
+const MOST: f32 = 4.0;
 
 const FOUR: usize = 4;
 type Four = [f32; FOUR];
@@ -327,6 +335,7 @@ pub(crate) struct BeepBox {
     filters: [SvfState; FOUR],
     chorus: ChorusState,
     kept: f32,
+    rumble: f32,
 }
 
 const NONE: Operator = Operator {
@@ -334,6 +343,16 @@ const NONE: Operator = Operator {
     offset_hz: 0.0,
     level: 0,
 };
+
+fn held_down(x: f32) -> f32 {
+    let room = MOST - BENDS_FROM;
+    let over = x.abs() - BENDS_FROM;
+    if over > 0.0 {
+        (BENDS_FROM + room * (over / room).tanh()).copysign(x)
+    } else {
+        x
+    }
+}
 
 fn dot(a: Four, b: Four) -> f32 {
     let ([a1, a2, a3, a4], [b1, b2, b3, b4]) = (a, b);
@@ -379,6 +398,7 @@ impl Source<SETTINGS> for BeepBox {
             filters: [SvfState::REST; FOUR],
             chorus: ChorusState::START,
             kept: 0.0,
+            rumble: 0.0,
         }
     }
 
@@ -442,6 +462,7 @@ impl Source<SETTINGS> for BeepBox {
             (sound, after) = pass_step(state, sound, *passes.next().unwrap_or(&OPEN), rate);
             after
         });
+        let (sound, rumble) = high_pass(self.rumble, sound, RUMBLE_SECONDS, 1.0 / rate);
         let mut speeds = hz.into_iter();
         let phases = self
             .phases
@@ -450,10 +471,11 @@ impl Source<SETTINGS> for BeepBox {
             phases,
             last,
             filters,
+            rumble,
             ..self
         };
         if wet == 0.0 {
-            return (sound, after);
+            return (held_down(sound), after);
         }
         let tuning = [wet, onward, soonest, latest, share];
         let (output, chorus) = chorus_step(self.chorus, sound, tuning, |far| past.read(far));
@@ -464,7 +486,7 @@ impl Source<SETTINGS> for BeepBox {
             kept: output.kept,
             ..after
         };
-        (sound + left - right, after)
+        (held_down(sound + left - right), after)
     }
 
     fn kept(&self, _: f32) -> f32 {
