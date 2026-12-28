@@ -56,7 +56,7 @@
   }
   /* As wide as it gets, so that the buttons stay under the finger. */
   b {
-    width: 6.2em;
+    width: 7.8em;
     text-align: center;
     white-space: nowrap;
   }

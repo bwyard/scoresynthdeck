@@ -33,7 +33,7 @@
   );
 </script>
 
-<div>
+<div class="page">
   <span class="loop"><LoopButton looping={session.looping} /></span>
   <Where
     news={session.news}
@@ -50,23 +50,25 @@
       >{session.padName(session.selected)}</strong
     >
     <Button size="tight" aria-label="Sound after" onclick={session.commands.nextSound}>▶</Button>
-    <span class="length"><StepLength beating={session.beating} /></span>
     {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
   </header>
   <Steps {session} />
-  <p class="others">
-    {#if missed}<b>{missed}</b>{/if}
-    {#if others.length}
-      Also playing:
-      {#each others as part (part)}
-        <span style:--colour={colourOf(part)} class={{ playing: session.lights.isPlaying(part) }}
-          >{session.padName(part)}</span
-        >
-      {/each}
-    {:else if !missed}
-      No other sound has a beat yet
-    {/if}
-  </p>
+  <div class="under">
+    <p class="others">
+      {#if missed}<b>{missed}</b>{/if}
+      {#if others.length}
+        Also playing:
+        {#each others as part (part)}
+          <span style:--colour={colourOf(part)} class={{ playing: session.lights.isPlaying(part) }}
+            >{session.padName(part)}</span
+          >
+        {/each}
+      {:else if !missed}
+        No other sound has a beat yet
+      {/if}
+    </p>
+    <StepLength beating={session.beating} />
+  </div>
   <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />
     <Swing tape={session.tape} />
@@ -74,7 +76,7 @@
 </div>
 
 <style>
-  div {
+  .page {
     position: relative;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
@@ -86,7 +88,7 @@
     position: absolute;
     padding: 0;
   }
-  div > :global(header) {
+  .page > :global(header) {
     padding-left: 9em;
   }
   header {
@@ -98,6 +100,9 @@
   /* Wide enough for a finger. */
   header > :global(button) {
     min-width: 44px;
+  }
+  header > :global(button:nth-of-type(3)) {
+    margin-left: auto;
   }
   /* A long name makes room for the buttons. */
   strong {
@@ -114,20 +119,25 @@
     font-size: 1rem;
     line-height: 1.25;
   }
-  .length {
+  .under {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
-    margin-left: auto;
   }
   b {
     margin-right: 0.6em;
     color: var(--accent);
   }
+  /* Two lines are as high as the buttons beside it. */
   .others {
+    flex: 1;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     padding: 2px 0;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   .others span {
     padding: 0 0.3rem;
