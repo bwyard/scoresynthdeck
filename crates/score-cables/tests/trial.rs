@@ -335,10 +335,10 @@ fn a_host_chooses_how_loud_how_long_and_how_large() {
     assert!(loudest(&sound[8 * SECOND + SECOND / 2..]) < 1e-3);
 }
 
-/// What a box or a cable is turned to by a hit that stays for ever, long after it.
-fn hit_level() -> Patch {
-    let patch = Patch::default().join(End::In, End::Out, 1.0).unwrap();
-    let ducked = patch.moving(Mover {
+/// A hit makes it silent for a minute.
+fn silenced() -> Result<Patch, Refused> {
+    let patch = Patch::default().join(End::In, End::Out, 1.0)?;
+    patch.moving(Mover {
         cause: Cause::Hit {
             from: 7,
             up: 0.0,
@@ -347,13 +347,12 @@ fn hit_level() -> Patch {
         },
         to: Target::Cable(End::In, End::Out),
         toward: 0.0,
-    });
-    ducked.unwrap()
+    })
 }
 
 #[test]
 fn a_hit_is_over_when_somebody_goes_back_to_before_it() {
-    let (patch, hit) = (hit_level(), [Hit { from: 7, hard: 1.0 }]);
+    let (patch, hit) = (silenced().unwrap(), [Hit { from: 7, hard: 1.0 }]);
     let (mut shelf, mut chain) = (small(), Chain::new(RATE, Host::default()));
     let mut play = |samples: std::ops::Range<u64>, hits: &[Hit]| {
         let step = |n: u64| {
@@ -375,7 +374,7 @@ fn a_hit_is_over_when_somebody_goes_back_to_before_it() {
 
 #[test]
 fn a_hit_in_the_same_moment_as_its_patch_counts() {
-    let (patch, hit) = (hit_level(), [Hit { from: 7, hard: 1.0 }]);
+    let (patch, hit) = (silenced().unwrap(), [Hit { from: 7, hard: 1.0 }]);
     let still = Patch::default().join(End::In, End::Out, 1.0).unwrap();
     let (mut shelf, mut chain) = (small(), Chain::new(RATE, Host::default()));
     let sound: Vec<_> = (0..48_000)
