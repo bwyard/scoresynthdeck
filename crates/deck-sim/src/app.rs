@@ -19,7 +19,7 @@ use crate::pulse::Nurse;
 use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
-use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Song, Take, Taps};
+use deck_core::{BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Song, Take, Taps};
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
@@ -876,10 +876,27 @@ impl App {
     /// Goes on with a saved song. The one that was being made is saved first, and stays when that fails.
     pub fn open_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<(), String> {
         let place = place.into();
+        self.open_with(place, name, |known| files::open_beside(place, name, known))
+    }
+
+    /// With what reads the song. It gets the samples that need not be read again.
+    fn open_with(
+        &self,
+        place: Place,
+        name: &str,
+        read: impl Fn(&[Sample]) -> files::Result<Song>,
+    ) -> Result<(), String> {
+        let read = |known: &[Sample]| read(known).map_err(|error| error.to_string());
         self.check_leaving()?;
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
-        let song = files::open(place, name).map_err(|error| error.to_string())?;
+        let mut song = read(&[])?;
+        // Reading can take seconds, and what was changed meanwhile belongs to the old song.
+        let before = kept.song.clone();
+        self.put_away(&mut kept, place)?;
+        if kept.name.as_deref() == Some(name) && kept.song != before {
+            song = read(&song.samples)?;
+        }
         let silent = not_heard(place, &song);
         self.go_on_with(song);
         locked(&self.trouble).recording = silent;
@@ -1522,6 +1539,36 @@ pub(crate) mod tests {
             .iter()
             .map(|name| files::open(place.path(), name).unwrap().bars);
         assert_eq!(bars.collect::<Vec<_>>(), [8, 4]);
+    }
+
+    #[test]
+    fn what_is_changed_while_a_song_opens_is_not_lost() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        let open = |name: &str| {
+            let is_first = AtomicBool::new(true);
+            let read = |known: &[Sample]| {
+                let song = files::open_beside(place.path().into(), name, known);
+                if is_first.swap(false, Ordering::Relaxed) {
+                    with_bars(&app, 8);
+                }
+                song
+            };
+            app.open_with(place.path().into(), name, read).unwrap();
+        };
+        let bars = |name: &str| files::open(place.path(), name).unwrap().bars;
+        with_beat(&app);
+        with_bars(&app, 4);
+        let first = app.begin_in(place.path()).unwrap().unwrap();
+        with_beat(&app);
+        let (second, _) = app.save_in(place.path()).unwrap();
+        open(&first);
+        assert_eq!((bars(&first), bars(&second)), (4, 8));
+        assert_eq!(app.look(|recorder| recorder.song().bars), 4);
+        // The same song again, as it is by then.
+        open(&first);
+        assert_eq!(bars(&first), 8);
+        assert_eq!(app.look(|recorder| recorder.song().bars), 8);
     }
 
     #[test]
