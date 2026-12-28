@@ -27,6 +27,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | What goes wrong | Likely | Bad | A test on the PC can show | Only the real deck can show |
 |---|---|---|---|---|
 | The power goes off at any moment | 3 | 3 | After a cut between any two steps of saving, the old song or the new one opens, whole. With a pretend disk that forgets what was not made safe | Whether the card keeps its word: pull the plug a hundred times while it saves |
+| Somebody records and the power goes off right after | 3 | 2 | A recording is written down as soon as it ends, and not only every two seconds, without anybody waiting for the disk: inside `crates/deck-sim/src/app.rs` | |
 | The card is full, worn out or can only be read | 2 | 3 | Every step of saving fails once: it is said, the last good song stays, and it is tried again | How a dying card behaves: slow, or wrong without an error |
 | The app stops, or the sound does | 2 | 3 | A sound helper that dies gives silence and a message, no endless wait. After the app is killed the song is there again | That something starts the app again, within seconds, and that it does not go round for ever. That belongs to its Linux and not to this app, see [hardware](docs/hardware.md). Nothing does it yet |
 | Nobody can get out of a problem | 2 | 3 | Every message about a problem says so on the screen, and everything can be reached with the buttons beside it | A person with only the deck in their hands |
@@ -65,6 +66,9 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Play from the start is the same as the sound file, sample by sample, for every sound, also when other notes, another song, echo or reverb were still ringing. Those end within a moment and without a click. A key that is held goes on. | `crates/deck-core/tests/again.rs` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
+| Hold to repeat: every hit is where the song has it, sample by sample, also with swing, on two pads at once and when the length changes. The last one ends, none is lost or doubled, and one Undo takes back what came from one hold | `crates/deck-core/tests/repeat.rs`, `ui/src/repeating.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/rolls.rs` |
+| Pull into time: a note goes to the nearest step and stays as long as it was. None is lost, not at the end of the loop either, and no two equal ones are on top of each other. An early hit is heard once, and then in the next round. One Undo brings a layer back. A voice and the theremin never move | `crates/deck-core/tests/pull.rs`, `ui/src/pulling.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/pulls.rs` |
+| Triplets and 32nds in the beat: they sound as the same notes in a layer, in every bar and with swing. A beat without them is written and sounds as before. Whatever the page shows, no note is left out without a word | `crates/deck-core/tests/hits.rs`, `ui/src/hits.test.ts`, `ui/src/beating.test.ts` |
 | Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
 | The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
 | The 91 sounds of BeepBox FM: overtones as BeepBox itself makes them, pitch, envelopes and loops as its formulas say, in tune, as loud as each other on every octave, no click, and heard at every end of their sliders | `crates/deck-synths/tests/beepbox.rs`, inside `crates/deck-synths/src/beepbox/mod.rs` |
@@ -104,6 +108,8 @@ screen. It listens to what is played:
 - what Fade, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
+- whether a pad that is held repeats and ends, and whether every hit of a roll is in the file of the song
+- whether what a hand plays while it is pulled into time is right on its steps in that file
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether a note that is changed follows the group of its layer and the volume
 - whether echo and reverb are heard and end, and whether Move moves the pitch
@@ -141,6 +147,9 @@ Some tests compare with what was before. Look at what changed before you keep it
   Listen to them first
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
+
+On GitHub the Rust tests run in two parts and the app's tests in two, side by side. **Rust and the app** is green when
+all four are.
 
 `gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
 more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need

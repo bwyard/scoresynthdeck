@@ -2,7 +2,7 @@
 
 use crate::easy::NOTES;
 use crate::sections::STEP_VELOCITY;
-use crate::song::{Change, Note, STEP, STEPS, Song};
+use crate::song::{Note, STEP, Song};
 use serde::{Deserialize, Serialize};
 
 /// The shortest time between two notes of a fill, which is a quarter of a step.
@@ -101,9 +101,7 @@ impl Song {
                 .layers
                 .get(layer)
                 .map_or_default(|layer| layer.notes.clone()),
-            Track::Beat { part } => (0..STEPS as u8)
-                .filter_map(|step| self.note_of_step(part, step))
-                .collect(),
+            Track::Beat { part } => self.beat_of(part),
         }
     }
 
@@ -160,17 +158,10 @@ impl Song {
                 self
             }
             Track::Beat { part } => {
-                let step = u8::try_from(note.at / STEP).ok();
-                let is_free = |step: &u8| {
-                    has_place && note.at % STEP == 0 && self.step(part, *step).is_none()
-                };
-                match step.filter(is_free) {
-                    Some(step) => self.changed(Change::Step {
-                        part,
-                        step,
-                        note: Some(note.note),
-                    }),
-                    None => self,
+                if has_place && self.is_free_at(part, note.at) {
+                    self.with_hit(part, note.at, Some(note.note))
+                } else {
+                    self
                 }
             }
         }
@@ -199,11 +190,7 @@ impl Song {
                 notes
                     .filter(|note| span.has(note.at))
                     .fold(self, |song, note| {
-                        song.changed(Change::Step {
-                            part,
-                            step: (note.at / STEP) as u8,
-                            note: change(note).map(|note| note.note),
-                        })
+                        song.with_hit(part, note.at, change(note).map(|note| note.note))
                     })
             }
         }
