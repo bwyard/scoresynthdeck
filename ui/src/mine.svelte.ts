@@ -34,8 +34,10 @@ export const createMine = (around: Around) => {
   const isAsking = $derived(asked !== undefined && asked === chosen?.id);
 
   const look = async () => {
-    list = await deck.keptSounds().catch(() => list);
+    list = await deck.keptSounds();
   };
+  /** After something that worked. That the list can't be read is said when a page opens. */
+  const lookAgain = () => look().catch(() => undefined);
   const forget = () => {
     pointed = undefined;
     naming = undefined;
@@ -85,7 +87,7 @@ export const createMine = (around: Around) => {
       if (isNew)
         await doing('Not kept', async () => {
           const kept = await deck.keepSound(selected(), next);
-          await look();
+          await lookAgain();
           pointed = undefined;
           onkept(kept);
           say(`Kept as ${kept.name}. It is in My sounds in every song`);
@@ -93,7 +95,7 @@ export const createMine = (around: Around) => {
       else if (old)
         await doing('Not renamed', async () => {
           const { name: now } = await deck.nameSound(old.id, next);
-          await look();
+          await lookAgain();
           say(`It is called ${now} now`);
         });
     },
@@ -107,7 +109,7 @@ export const createMine = (around: Around) => {
       asked = undefined;
       await doing('Not thrown away', async () => {
         await deck.throwSound(old.id);
-        await look();
+        await lookAgain();
         pointed = undefined;
         say(`${keptName(old)} is thrown away. Songs that have it keep it`);
       });

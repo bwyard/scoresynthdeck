@@ -268,8 +268,13 @@ impl<'a> Round<'a> {
         };
         let all = move || self.heard().filter(is_one);
         let is_first = all().next().is_some_and(|(at, _)| at == first);
-        let last = all().map(|(_, layer)| layer.last_turn(layer.moment(tick, part)));
-        let last = last.max().filter(|_| is_first);
+        // Only once for all of them, because it looks at every turn that they have.
+        let last = if is_first {
+            let turns = all().map(|(_, layer)| layer.last_turn(layer.moment(tick, part)));
+            turns.max()
+        } else {
+            None
+        };
         let turns = last.into_iter().flat_map(|last| 0..=last);
         turns.flat_map(move |turn| {
             all().flat_map(move |(at, layer)| {
@@ -322,7 +327,8 @@ impl<'a> Round<'a> {
         steps.chain(between).chain(played)
     }
 
-    /// What the microphone recorded, from this moment on. `each` gets it layer by layer.
+    /// What the microphone recorded, from this moment on. `each` gets it layer by layer, with its place among the
+    /// recordings of this part.
     pub fn each_take(
         self,
         (now, ticks_per_frame): (f64, f64),
@@ -350,7 +356,9 @@ impl<'a> Round<'a> {
                 let open = cut.map_or(1.0, |cut| cut.level(tick)) * window.level(passed);
                 take.at(tick % round) * open
             });
-            each(at, layer.route(), sound);
+            let before = self.layers.iter().take(at);
+            let place = before.filter(|it| it.take.is_some()).count();
+            each(place, layer.route(), sound);
         }
     }
 

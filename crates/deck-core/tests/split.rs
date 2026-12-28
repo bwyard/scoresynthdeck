@@ -372,6 +372,59 @@ fn a_synth_that_plays_one_note_at_a_time_still_does_when_two_of_its_sounds_are_s
     assert_ne!(differ(&bits(&two, 2), &bits(&after, 2)), None);
 }
 
+#[test]
+fn the_files_of_the_layers_are_still_the_whole_song_when_they_end_each_others_notes() {
+    let solo = |at, name, key| Note {
+        length: BAR - at,
+        ..note(at, (KEYS, voice(name)), key)
+    };
+    let mut before = song(vec![
+        solo(0, "Sliding bass", 36),
+        solo(3 * STEP, "Singing solo", 48),
+        solo(6 * STEP, "Sliding bass", 40),
+        solo(9 * STEP, "Singing solo", 52),
+    ]);
+    before.layers[0].volume = 0.2;
+    let after = split(&before, 0);
+    let stems = after.stems();
+    assert_eq!(stems.len(), 2);
+    let whole = render_sides(&Arc::new(after), RATE, 1);
+    let files: Vec<_> = stems
+        .into_iter()
+        .map(|stem| render_sides(&Arc::new(stem.song), RATE, 1))
+        .collect();
+    assert!(files.iter().all(|file| file.len() == whole.len()));
+    let strength = |sound: &[f32]| sound.iter().map(|x| x * x).sum::<f32>().sqrt();
+    let apart: Vec<_> = (0..whole.len())
+        .map(|at| files.iter().map(|file| file[at]).sum::<f32>() - whole[at])
+        .collect();
+    assert!(files.iter().all(|file| strength(file) > 0.0));
+    assert!(strength(&apart) < strength(&whole) * 0.01);
+}
+
+#[test]
+fn a_recording_behind_many_sounds_is_heard_as_before_too() {
+    let mut many = clicked();
+    let sung = Layer {
+        take: Some(take()),
+        volume: 0.3,
+        strip: Strip {
+            place: 0.7,
+            echo: 0.3,
+            reverb: 0.8,
+        },
+        ..Layer::default()
+    };
+    let mut layer = many.layers[0].clone();
+    layer.volume = 0.2;
+    many.layers = vec![layer.clone(), layer.clone(), layer, sung];
+    let after = [2, 1, 0]
+        .iter()
+        .fold(many.clone(), |song, at| split(&song, *at));
+    assert_eq!(after.layers.len(), 40);
+    assert_eq!(differ(&bits(&many, 1), &bits(&after, 1)), None);
+}
+
 /// What a deck plays that gets these songs at these ticks.
 fn live(first: &Song, songs: &[(i64, &Song)], until: i64) -> Vec<u32> {
     let mut deck = Deck::new(RATE, Arc::new(first.clone()), Alone::default());

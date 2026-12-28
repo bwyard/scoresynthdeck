@@ -64,7 +64,7 @@ import { createReturning } from './returning.svelte';
 import { createRuler } from './ruler.svelte';
 import { createShowing } from './showing.svelte';
 import { TEMPO } from './song';
-import type { News } from './news';
+import { type News, newsText, type Said } from './news';
 import { createTrying } from './trying.svelte';
 import { createShow } from './show.svelte';
 import { createStage } from './stage.svelte';
@@ -167,7 +167,7 @@ export const createSession = (given: Deck, store: Store) => {
   /** The last note that was heard of a part. That is what goes on a step of the beat. */
   let heardNotes = $state.raw<Readonly<Record<number, number>>>({ [PIANO]: MIDDLE_C });
   let side = $state<Side>('pads');
-  let news = $state.raw<News>({ text: BEGIN });
+  let said = $state.raw<Said>({ text: BEGIN });
   /** What somebody has to know until it is over, whatever else happens. */
   let trouble = $state<string | null>(null);
   let keyboards = $state.raw<readonly string[]>([]);
@@ -182,11 +182,25 @@ export const createSession = (given: Deck, store: Store) => {
   );
 
   const say = (next: string) => {
-    news = { text: next };
+    said = { text: next, during: lasting };
+  };
+  /** Does it, and says in words why it could not. */
+  const orSay = async (what: string, act: () => unknown) => {
+    try {
+      await act();
+    } catch (problem) {
+      say(`${what}: ${String(problem)}`);
+    }
   };
   /** The place in the order that was chosen last. */
   let workingAt = $state(0);
-  const tape = createTape(deck, { say, chosen: () => placeAt(tape.song, workingAt) });
+  const tape = createTape(deck, {
+    say,
+    chosen: () => placeAt(tape.song, workingAt),
+    begun: () => {
+      mixer.leave();
+    },
+  });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
@@ -204,9 +218,9 @@ export const createSession = (given: Deck, store: Store) => {
       stage.show({ isLive: false });
     },
   });
-  /** What goes on now is said before what was said last. */
+  /** What goes on now. It is said until it is over, before what was said last. */
   const lasting = $derived(trouble ?? tape.waitingText ?? concert.waitingText);
-  const shownNews: News = $derived(lasting === undefined ? news : { text: lasting });
+  const news: News = $derived({ said, lasting });
   const sampling = createSampling({
     deck,
     song: () => tape.song,
@@ -629,10 +643,7 @@ export const createSession = (given: Deck, store: Store) => {
   };
   /** What is looked up when a page opens, because it can be different every time. */
   const LOOKS: Partial<Record<Side, () => Promise<unknown>>> = {
-    sounds: () => {
-      browsing.goHome();
-      return mine.look();
-    },
+    sounds: () => Promise.all([mine.look(), sampling.look()]),
     songs: () => tape.look(),
     show: () => concert.look(),
     loops: () => keeping.look(),
@@ -645,7 +656,8 @@ export const createSession = (given: Deck, store: Store) => {
   };
   const show = async (next: Side) => {
     turnTheScreenTo(side === next ? 'pads' : next);
-    await LOOKS[side]?.();
+    if (side === 'sounds') browsing.goHome();
+    await orSay("The list can't be read", () => LOOKS[side]?.());
   };
   const speedUp = (by: number) =>
     tape.edit({
@@ -668,6 +680,7 @@ export const createSession = (given: Deck, store: Store) => {
     ({ sounds, sampler, groups, switches, parts } = all);
     returning.forget();
     recent.renew();
+    mixer.leave();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
@@ -747,10 +760,11 @@ export const createSession = (given: Deck, store: Store) => {
     if (arrow === 'left' || arrow === 'right') step(arrow);
     else arrows.press(arrow);
   };
+  const run = (command: Command) => orSay('That did not work', commands[command]);
   const pressButton = (button: string) => {
     if (isArrow(button)) step(button);
     const job = buttons.jobOf(button);
-    if (job) commands[job]();
+    if (job) void run(job);
   };
   /** What begins with these when it is not going on yet. */
   const GOING: Partial<Record<Command, () => boolean>> = {
@@ -770,7 +784,7 @@ export const createSession = (given: Deck, store: Store) => {
       say('The screen was too slow for that. Press it again');
       return;
     }
-    commands[command]();
+    void run(command);
   };
   /** On the panel, which also says when a button is let go. */
   const pressed = (button: string, at?: number) => {
@@ -1041,10 +1055,10 @@ export const createSession = (given: Deck, store: Store) => {
       return side;
     },
     get news() {
-      return shownNews;
+      return news;
     },
     get message() {
-      return shownNews.text;
+      return newsText(news);
     },
     get keyboards() {
       return keyboards;
@@ -1085,7 +1099,7 @@ export const createSession = (given: Deck, store: Store) => {
     act: (by: string, action: Action) => {
       if (action.kind === 'key') hitKey(by, lowest + action.above);
       if (action.kind === 'pad') hitPad(by, action.pad);
-      if (action.kind === 'command') commands[action.command]();
+      if (action.kind === 'command') void run(action.command);
     },
     /** Begins to follow the deck, until the function it gives back is called. */
     start: () => {
@@ -1104,8 +1118,8 @@ export const createSession = (given: Deck, store: Store) => {
       buttons.tellAgain();
       void midi.look();
       void sharing.look();
-      void sampling.look();
-      void mine.look().then(callAfterMine);
+      void orSay("My samples can't be read", sampling.look);
+      void orSay("My sounds can't be read", () => mine.look().then(callAfterMine));
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);
