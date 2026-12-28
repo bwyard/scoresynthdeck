@@ -4,6 +4,7 @@ import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
 import { type Listed, noteSliders, turnedBy, turnedTo } from './listing';
 import { inRange, noteName } from './notes';
+import type { Span } from './types/Span';
 import type { SpanChange } from './types/SpanChange';
 
 const NO_NOTES = 'There are no notes in these lines';
@@ -15,6 +16,8 @@ const LOUDEST_KNOB = 2;
 const EVERY_KNOB = 3;
 const TURNS = { [LOWEST_KNOB]: 'note', [LOUDEST_KNOB]: 'loudness' } as const;
 type Turn = (typeof TURNS)[keyof typeof TURNS];
+
+type Picked = Span & { readonly isHere: () => boolean };
 
 const notesText = (count: number) => `${String(count)} ${count === 1 ? 'note' : 'notes'}`;
 
@@ -69,33 +72,32 @@ export const createPicking = (cursor: Cursor) => {
     began = null;
   };
   /** Keeps the notes to put them somewhere else. Says whether there were any. */
-  const keep = async () => {
-    const mine = span();
+  const keep = async (mine: Span) => {
     const count = await tape.copy(mine);
     if (count === 0) {
       say(NO_NOTES);
-      return undefined;
+      return false;
     }
     clip = { count, ticks: mine.to - mine.from };
-    return mine;
+    return true;
   };
-  const finish = (message: string) => {
-    const { first } = ends;
+  /** Goes back to the first line, unless somebody went to another one before the deck was done. */
+  const finish = ({ from, isHere }: Picked, message: string) => {
     close();
-    cursor.place(first);
+    if (isHere()) cursor.place(from / cursor.ticks());
     say(message);
     return true;
   };
-  const copy = async () => {
-    const mine = await keep();
-    if (!mine) return false;
-    return finish(`Copied ${notesText(clip.count)}. Paste puts them in`);
+  /** What is picked at this moment, however long the deck needs for it. */
+  const now = (): Picked => ({ ...span(), isHere: cursor.mark() });
+  const copy = async ({ isHere, ...mine }: Picked) => {
+    if (!(await keep(mine))) return false;
+    return finish({ ...mine, isHere }, `Copied ${notesText(clip.count)}. Paste puts them in`);
   };
-  const cut = async () => {
-    const mine = await keep();
-    if (!mine) return false;
+  const cut = async ({ isHere, ...mine }: Picked) => {
+    if (!(await keep(mine))) return false;
     if (!(await change({ kind: 'takeAway', span: mine }))) return false;
-    return finish(`Cut ${notesText(clip.count)}. Paste puts them in`);
+    return finish({ ...mine, isHere }, `Cut ${notesText(clip.count)}. Paste puts them in`);
   };
   const pastedText = (count: number) => {
     if (count === 0) return NOTHING_NEW;
@@ -103,16 +105,17 @@ export const createPicking = (cursor: Cursor) => {
       ? `Pasted ${notesText(count)}. Undo takes them away`
       : `Pasted ${String(count)} of ${String(clip.count)}. The rest does not fit`;
   };
-  /** Goes on behind what was pasted, so that it can be pasted again. */
+  /** Goes on behind what was pasted, so that it can be pasted again, unless somebody went elsewhere meanwhile. */
   const paste = async () => {
     if (clip.count === 0) {
       say('Copy some lines first, with Pick lines');
       return;
     }
     const at = cursor.spot().step * cursor.ticks();
+    const isHere = cursor.mark();
     const count = await more(() => tape.paste(cursor.shown(), at));
     const next = Math.ceil((at + clip.ticks) / cursor.ticks());
-    if (count > 0 && next < cursor.count()) cursor.place(next);
+    if (count > 0 && next < cursor.count() && isHere()) cursor.place(next);
     say(pastedText(count));
   };
   const fill = async () => {
@@ -170,8 +173,14 @@ export const createPicking = (cursor: Cursor) => {
       cursor.place(cursor.count() - 1);
     },
     /** Give whether there was something to copy. */
-    copy: () => whenFree(copy),
-    cut: () => whenFree(cut),
+    copy: () => {
+      const mine = now();
+      return whenFree(() => copy(mine));
+    },
+    cut: () => {
+      const mine = now();
+      return whenFree(() => cut(mine));
+    },
     paste: () => whenFree(paste),
     get every() {
       return every;
