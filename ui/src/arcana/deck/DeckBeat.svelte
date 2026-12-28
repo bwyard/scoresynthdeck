@@ -104,11 +104,12 @@
     font-size: 1rem;
     line-height: 1.25;
   }
+  /* Beside the buttons there is not always room for one line, but there is for two. */
   header p {
     flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: min-content;
+    white-space: normal;
+    text-wrap: balance;
   }
   b {
     margin-right: 0.6em;
