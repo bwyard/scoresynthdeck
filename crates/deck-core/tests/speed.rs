@@ -13,7 +13,8 @@
 )]
 
 use deck_core::{
-    Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts,
+    Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, StripDial, changed,
+    first_parts,
 };
 use std::collections::VecDeque;
 use std::hint::black_box;
@@ -136,6 +137,22 @@ fn busy() -> Arc<Song> {
     Arc::new((0..17 * 8).map(step).fold(Song::default(), Song::changed))
 }
 
+/// The same, with everything that the mixer can do.
+fn mixed() -> Arc<Song> {
+    let part = |part, dial| Event::Strip {
+        part,
+        dial,
+        value: 0.7,
+    };
+    let dials = [StripDial::Place, StripDial::Echo, StripDial::Reverb];
+    let strips = (0..17).flat_map(|at| dials.map(|dial| part(at, dial)));
+    let song = Song::clone(&busy()).changed(Change::MakeRoom { on: true });
+    Arc::new(Song {
+        parts: strips.fold(first_parts(), changed).to_vec(),
+        ..song
+    })
+}
+
 fn with_notes(count: i64) -> Arc<Song> {
     let song = Song::default();
     let voice = first_parts()[0];
@@ -176,6 +193,7 @@ fn the_sound_is_not_slower_than_it_was() {
     // About twice what the slowest turn took on Windows and Linux, also while the computer was busy.
     let all = [
         ("the heaviest song", busy(), 12, 90.0),
+        ("the heaviest song in the mixer", mixed(), 12, 100.0),
         ("10 000 notes", with_notes(10_000), 0, 7.0),
     ];
     for (name, song, keys, most) in all {

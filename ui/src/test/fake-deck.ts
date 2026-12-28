@@ -9,6 +9,7 @@ import { beatOf } from '../hits';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { layerName } from '../layers';
+import { isPartOff, NO_STRIP } from '../strip';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
@@ -71,7 +72,9 @@ const takesAway = (change: Change) => {
   if (change.kind === 'note') return change.how.kind === 'remove';
   if (change.kind === 'notes') return change.how.kind === 'takeAway';
   if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
-  return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull'].includes(change.kind);
+  return ['erase', 'clearLines', 'removeLayer', 'clear', 'pull', 'stripEverywhere'].includes(
+    change.kind,
+  );
 };
 /** A ready-made sound that shows at once. */
 export const starter = (name: string, sound: number, knob: number, family: string): Preset => ({
@@ -335,6 +338,7 @@ export const NEW_LAYER: Layer = {
   notes: [],
   lines: [],
   output: NO_MIX.keys,
+  strip: NO_STRIP,
   bars: null,
   different: false,
 };
@@ -344,7 +348,17 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
     ? {
         ...song,
         layers: song.layers.map((layer, at) =>
-          at === source.layer ? { ...layer, output } : layer,
+          at === source.layer
+            ? {
+                ...layer,
+                output,
+                // One of the two says where it is.
+                strip:
+                  layer.output.speakers === output.speakers
+                    ? layer.strip
+                    : { ...layer.strip, place: NO_STRIP.place },
+              }
+            : layer,
         ),
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
@@ -380,10 +394,39 @@ const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => 
       };
 };
 
-type Setting = Extract<Change, { kind: 'mix' | 'effect' | 'easy' | 'tempo' }>;
+type StripChange = Extract<Change, { kind: 'strip' | 'stripEverywhere' | 'off' }>;
+const isStripChange = (change: Change): change is StripChange =>
+  ['strip', 'stripEverywhere', 'off'].includes(change.kind);
+/** The mixer, for one layer or one pad. */
+const stripped = (song: Song, change: StripChange): Song => {
+  switch (change.kind) {
+    case 'stripEverywhere':
+      return song;
+    case 'off': {
+      const bit = 2 ** change.part;
+      const rest = song.mixer.off - (isPartOff(song.mixer, change.part) ? bit : 0);
+      return { ...song, mixer: { ...song.mixer, off: rest + (change.off ? bit : 0) } };
+    }
+    case 'strip': {
+      const layers = song.layers.map((layer, at) => {
+        if (at !== change.layer) return layer;
+        const strip = { ...layer.strip, [change.dial]: within(change.value, 0, 1) };
+        const isPlaced = change.dial === 'place';
+        const output = isPlaced ? { ...layer.output, speakers: 'both' as const } : layer.output;
+        return { ...layer, strip, output };
+      });
+      return { ...song, layers };
+    }
+  }
+};
+
+type Setting = Extract<
+  Change,
+  { kind: 'mix' | 'effect' | 'easy' | 'tempo' | 'mixer' | 'makeRoom' | 'kick' }
+>;
 /** These are not in undo. */
 const isSetting = (change: Change): change is Setting =>
-  ['mix', 'effect', 'easy', 'tempo'].includes(change.kind);
+  ['mix', 'effect', 'easy', 'tempo', 'mixer', 'makeRoom', 'kick'].includes(change.kind);
 const withSetting = (song: Song, change: Setting): Song => {
   switch (change.kind) {
     case 'mix': {
@@ -392,20 +435,35 @@ const withSetting = (song: Song, change: Setting): Song => {
     }
     case 'effect':
       return { ...song, effects: { ...song.effects, [change.dial]: within(change.value, 0, 1) } };
+    case 'mixer':
+      return { ...song, mixer: { ...song.mixer, [change.dial]: within(change.value, 0, 1) } };
+    case 'makeRoom':
+      return { ...song, mixer: { ...song.mixer, isMakingRoom: change.on, kick: song.kick } };
+    case 'kick':
+      return { ...song, kick: change.part, mixer: { ...song.mixer, kick: change.part } };
     case 'easy':
       return { ...song, easy: change.easy };
     case 'tempo':
       return { ...song, tempo: within(change.tempo, 40, 240) };
   }
 };
+/** The pads of a new deck that have a kick. */
+const KICKS = [1, 2];
+/** The kick that somebody chose, or else the first that plays in the beat. */
+const withKick = (song: Song): Song => {
+  const played = KICKS.find((pad) => song.steps[pad]?.some((note) => note !== null));
+  return { ...song, kick: song.mixer.kick ?? played ?? 1 };
+};
 /** An older song with the settings of now. */
-const withSettingsOf = (song: Song, { tempo, effects, easy, mix }: Song): Song => ({
-  ...song,
-  tempo,
-  effects,
-  easy,
-  mix: { ...song.mix, levels: mix.levels },
-});
+const withSettingsOf = (song: Song, { tempo, effects, easy, mix, mixer }: Song): Song =>
+  withKick({
+    ...song,
+    tempo,
+    effects,
+    easy,
+    mix: { ...song.mix, levels: mix.levels },
+    mixer: { ...mixer, off: song.mixer.off },
+  });
 /** What stays as it is leaves nothing to undo. */
 const isSame = (song: Song, next: Song) => JSON.stringify(song) === JSON.stringify(next);
 const isForUndo = (song: Song, next: Song, change: Change) =>
@@ -434,7 +492,7 @@ const written = (
   song: Song,
   change: Exclude<
     Change,
-    Setting | LayerChange | LevelChange | { kind: 'swing' | 'pull' | 'step' | 'hit' }
+    Setting | LayerChange | LevelChange | StripChange | { kind: 'swing' | 'pull' | 'step' | 'hit' }
   >,
 ): Song => {
   switch (change.kind) {
@@ -465,6 +523,7 @@ const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
   if (change.kind === 'pull') return pulled(song, change);
   if (change.kind === 'step' || change.kind === 'hit') return withNote(song, change);
+  if (isStripChange(change)) return stripped(song, change);
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
 };
 
@@ -579,12 +638,13 @@ export const createFakeDeck = (
   const change = (next: Song) => {
     if (isSame(song, next)) return Promise.resolve(song);
     before = [...before, song];
-    song = { ...next, canUndo: true };
+    song = { ...withKick(next), canUndo: true };
     return Promise.resolve(song);
   };
   const {
     calls: sampler,
     parts: partsNow,
+    setPart,
     setKept,
   } = createFakeSampler({
     parts: start.parts ?? PARTS,
@@ -598,6 +658,27 @@ export const createFakeDeck = (
     const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
     tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
     if (event.kind === 'noteOn' && isKey) tell('key', event.note);
+    if (event.kind === 'strip') {
+      const { dial, value } = event;
+      setPart(event.part, (part) => ({
+        ...part,
+        strip: { ...NO_STRIP, ...part.strip, [dial]: within(value, 0, 1) },
+      }));
+      tell('parts', [...partsNow()]);
+    }
+  };
+  /** Another side in Groups puts pads and keys back in the middle. */
+  const placeAnew = (how: Change) => {
+    if (how.kind !== 'output' || how.source.kind === 'layer' || how.source.kind === 'theremin')
+      return;
+    const { kind } = how.source;
+    if (song.mix[kind].speakers === how.output.speakers) return;
+    const { place } = NO_STRIP;
+    [...partsNow()].forEach(({ strip }, part) => {
+      const isTheirs = (part === PIANO) === (kind === 'keys');
+      if (!isTheirs || !strip || strip.place === place) return;
+      play({ kind: 'strip', part, dial: 'place', value: place });
+    });
   };
   const save = () => {
     saved = new Map([...saved, [SAVED, song]]);
@@ -724,11 +805,13 @@ export const createFakeDeck = (
     edit: vi.fn((how: Change) =>
       unless(takesAway(how) ? whyLocked() : undefined, () => {
         const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
+        placeAnew(how);
         if (isForUndo(song, next, how)) return change(next);
-        song = next;
+        song = withKick(next);
         return song;
       }),
     ),
+    solo: vi.fn<Deck['solo']>(),
     hear: vi.fn<Deck['hear']>(),
     copy: vi.fn((span: Span) => {
       const copied = notesOf(song, span.track).filter((note) => isIn(span, note));
