@@ -55,6 +55,7 @@ mod tapping;
 mod theremin;
 mod toggle;
 mod used;
+mod wheels;
 mod when;
 mod words;
 

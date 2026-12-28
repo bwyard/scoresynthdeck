@@ -328,7 +328,7 @@ fn settings_work(bytes: &[u8], messages: &[Vec<u8>]) -> Result<(), TestCaseError
     put(&disk, "settings.json", bytes);
     let chosen = gear::read(songs(&disk));
     prop_assert!((0.0..=1.0).contains(&chosen.volume), "{}", chosen.volume);
-    let mut jobs = Jobs::new(chosen.jobs);
+    let mut jobs = Jobs::new(chosen.jobs, chosen.bend);
     for message in messages {
         jobs.hear("Keys", message);
     }
@@ -342,9 +342,11 @@ fn settings_work(bytes: &[u8], messages: &[Vec<u8>]) -> Result<(), TestCaseError
 fn message() -> impl Strategy<Value = Vec<u8>> {
     let notes = (0x80_u8..0xA0, 30_u8..70, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
     let knobs = (0xB0_u8..0xC0, 0_u8..=127, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
+    let wheels = (0xE0_u8..0xF0, 0_u8..=127, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
     prop_oneof![
         4 => notes,
         2 => knobs,
+        1 => wheels,
         1 => prop::collection::vec(any::<u8>(), 0..6),
     ]
 }

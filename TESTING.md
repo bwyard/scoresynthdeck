@@ -103,6 +103,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
+| Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-sim/src/jobs.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
 | Click notes: only while they are on, and never a name that somebody made up, on every page | `ui/src/clicks.test.ts`, `ui/src/click-names.test.ts`, `crates/deck-sim/src/clicks.rs` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers

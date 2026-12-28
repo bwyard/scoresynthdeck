@@ -88,6 +88,7 @@ pub struct Reach {
 
 impl Reach {
     /// Changes the jobs, and holds the notes or pushes the speed, or lets go, when that made a pedal go up or down.
+    /// The pitch and Mod go to the sound in the same way.
     pub fn with_jobs<T>(&self, change: impl FnOnce(&mut Jobs) -> T) -> T {
         let mut jobs = locked(&self.jobs);
         let answer = change(&mut jobs);
@@ -96,6 +97,12 @@ impl Reach {
         }
         if let Some(how) = jobs.new_push() {
             self.wires.order(Order::Push(how));
+        }
+        if let Some(notes) = jobs.new_bend() {
+            self.wires.order(Order::Bend(notes));
+        }
+        if let Some(how) = jobs.new_mod() {
+            self.wires.order(Order::Mod(how));
         }
         answer
     }
@@ -291,6 +298,7 @@ pub fn listen_to(path: PathBuf, reach: Reach) {
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
     use crate::beat::ChosenBeat;
@@ -415,6 +423,26 @@ mod tests {
             orders[..],
             [Order::Hold(true), Order::Hold(false)]
         ));
+    }
+
+    #[test]
+    fn the_pitch_and_mod_reach_the_sound_and_go_back_when_it_is_pulled_out() {
+        let (reach, device) = (reach(), Device::new("Keys".into(), false));
+        for message in [[0xE0, 0, 0], [0xE0, 0, 0], [0xB0, 1, 127]] {
+            device.hear(&reach, &message);
+        }
+        device.unplug(&reach);
+        let orders: Vec<_> = std::iter::from_fn(|| reach.wires.orders.pop()).collect();
+        let [
+            Order::Bend(down),
+            Order::Mod(up),
+            Order::Bend(middle),
+            Order::Mod(none),
+        ] = orders[..]
+        else {
+            panic!("{orders:?}");
+        };
+        assert_eq!([down, up, middle, none], [-2.0, 1.0, 0.0, 0.0]);
     }
 
     /// Its next release belongs to the job, so nobody else would end the note.

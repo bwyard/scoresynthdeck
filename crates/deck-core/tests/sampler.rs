@@ -147,6 +147,25 @@ fn a_key_that_is_held_goes_round_for_as_long_as_that() {
     assert!(end(&hands.after([off], 0.5)) < 1e-3);
 }
 
+/// How often it goes up through the middle.
+fn ups(sound: &[f32]) -> usize {
+    let two = sound.windows(2);
+    two.filter(|two| two[0] < 0.0 && two[1] >= 0.0).count()
+}
+
+#[test]
+fn a_keyboard_bends_a_sample_that_the_keys_play_and_lets_it_go_back() {
+    let part = plays(1, Play::Held, ALL);
+    let mut hands = Hands::new(song(vec![sample(1, tone(400.0, 4.0))], [(KEYS, part)]));
+    let as_it_is = ups(&hands.after([press(60)], 0.25));
+    assert!(as_it_is.abs_diff(100) <= 1, "{as_it_is}");
+    for (notes, wanted) in [(12.0, 200), (-12.0, 50), (0.0, 100)] {
+        hands.after([Order::Bend(notes)], 0.1);
+        let found = ups(&hands.after([], 0.25));
+        assert!(found.abs_diff(wanted) <= 1, "{notes} {found}");
+    }
+}
+
 #[test]
 fn a_pad_that_goes_on_is_told_as_one_long_note() {
     let part = plays(1, Play::Toggle, ALL);
