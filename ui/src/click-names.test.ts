@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { CONTROLS, isSide, nameFor, UNKNOWN } from './click-names';
 import { noteName } from './clicks.svelte';
@@ -12,10 +12,18 @@ const PAGES = [...SCREEN_PAGES.map((page) => ({ page, way: [page] })), ...FURTHE
 /** What the pretend deck has sounds, samples, songs and files of. A real one has names from its owner there. */
 const THEIRS = /Kick|kick|Organ|organ|Rain|Door|First kit|2025|KB|samples ▸/;
 
+const ALL_SIDES = Object.keys(CONTROLS).filter(isSide);
+
 describe.each([
   { front: 'the deck', device: true },
   { front: 'the computer', device: false },
 ])('on the front for $front', ({ device }) => {
+  const seen = new Set<string>();
+  afterAll(() => {
+    // A new page has to be in the list too, or nobody sees that it writes a name of somebody.
+    expect(ALL_SIDES.filter((side) => !seen.has(side))).toEqual([]);
+  });
+
   it.each(PAGES)('everything on $page has a name for the notes', async ({ way }) => {
     const deck = createFakeDeck({ device });
     const store = { getItem: () => null, setItem: () => undefined };
@@ -31,6 +39,7 @@ describe.each([
       await before;
       await user.click(await shown.findByRole('button', { name: step }));
     }, Promise.resolve());
+    seen.add(session.side);
     const all = [...document.querySelectorAll('button:not(.arrow), input, select, [role=slider]')];
     const names = all.map((thing) => noteName(session.side, thing));
     expect(all.filter((_, at) => names[at] === UNKNOWN).map((it) => it.outerHTML)).toEqual([]);
@@ -41,9 +50,8 @@ describe.each([
 describe('a name that somebody made up', () => {
   const secret = 'Song for Robin';
   const thing = { name: secret, around: [], isOnScreen: true, isTurned: false };
-  const sides = Object.keys(CONTROLS).filter(isSide);
 
-  it.each(sides)('is never written on the page %s', (side) => {
+  it.each(ALL_SIDES)('is never written on the page %s', (side) => {
     const names = [
       nameFor(side, thing),
       nameFor(side, { ...thing, isTurned: true }),

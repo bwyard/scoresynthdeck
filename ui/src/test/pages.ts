@@ -1,3 +1,6 @@
+import { savedAt } from '../song';
+import { SAVED } from './fake-deck';
+
 /** The pages with a button in the top bar. */
 export const SCREEN_PAGES = [
   'Main',
@@ -11,6 +14,9 @@ export const SCREEN_PAGES = [
 const OWN = ['Sounds', 'My samples'] as const;
 const MINE = ['Sounds', 'My sounds'] as const;
 const CHANGE = [...OWN, 'Door', 'Change this sample'] as const;
+const SHOW = ['Settings', 'Songs for a show'] as const;
+const ADDING = [...SHOW, 'Add songs'] as const;
+const PLAYING = [...ADDING, savedAt(SAVED), 'That is all', 'Start with this song'] as const;
 /** What is one or more buttons further than Main, and the name of what is there then. */
 export const FURTHER = [
   { page: 'Shape', way: ['Shape'], there: 'Start' },
@@ -54,6 +60,11 @@ export const FURTHER = [
     label: 'Device that follows',
   },
   { page: 'Click notes', way: ['Settings', 'Click notes'], label: 'Click notes' },
+  { page: 'Playing live', way: ['Settings', 'Playing live'], label: 'Lock' },
+  { page: 'Songs for a show', way: SHOW, label: 'Songs of the show' },
+  { page: 'Songs to put in a show', way: ADDING, label: 'All songs' },
+  { page: 'A show that goes on', way: PLAYING, label: 'The show' },
+  { page: 'Speed by hand', way: ['Settings', 'Speed by hand'], label: 'Push the speed' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
