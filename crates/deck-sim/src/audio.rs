@@ -127,14 +127,15 @@ impl Wires {
         while self.orders.pop().is_some() {}
     }
 
-    /// Asks the sound thread for something. It is lost when far too much is waiting.
+    /// Asks the sound thread for something. When far too much is waiting, the oldest is lost, so that the end of a
+    /// note or a wheel that goes back is still heard of.
     pub fn order(&self, order: Order) {
         match order {
             Order::Run { .. } | Order::RunFrom { .. } | Order::Around { .. } => self.want(true),
             Order::Stop | Order::Open(_) => self.want(false),
             _ => {}
         }
-        let _ = self.orders.push(order);
+        let _ = self.orders.force_push(order);
     }
 
     /// Says whether something should play now.
@@ -329,6 +330,18 @@ mod tests {
         }
         let one = output.iter().step_by(usize::from(channels)).copied();
         (one.collect(), wires)
+    }
+
+    #[test]
+    fn the_last_that_was_asked_for_is_never_lost() {
+        let wires = Wires::new();
+        for _ in 0..WAITING {
+            press(&wires);
+        }
+        wires.order(Order::Bend(0.0));
+        assert_eq!(wires.orders.len(), WAITING);
+        let last = std::iter::from_fn(|| wires.orders.pop()).last();
+        assert!(matches!(last, Some(Order::Bend(_))));
     }
 
     #[test]
