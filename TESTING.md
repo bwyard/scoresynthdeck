@@ -68,7 +68,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
 | Robot voice, the next word with every key: from the chosen word on and round, one word for a chord, a new one for every note of an arpeggio or a repeat, as if a hand had turned the knob, and recorded word by word | `crates/deck-core/tests/words.rs`, `crates/deck-sim/src/app/rolls.rs`, `ui/src/talking.test.ts` |
 | Hold to repeat: every hit is where the song has it, sample by sample, also with swing, on two pads at once and when the length changes. The last one ends, none is lost or doubled, and one Undo takes back what came from one hold | `crates/deck-core/tests/repeat.rs`, `ui/src/repeating.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/rolls.rs` |
-| Pull into time: a note goes to the nearest step and stays as long as it was. None is lost, not at the end of the loop either, and no two equal ones are on top of each other. An early hit is heard once, and then in the next round. One Undo brings a layer back. A voice and the theremin never move | `crates/deck-core/tests/pull.rs`, `ui/src/pulling.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/pulls.rs` |
+| Pull into time: a note goes to the nearest step, or as much of the way as somebody wants, and stays as long as it was. None is lost, not at the end of the loop either, and no two equal ones are on top of each other. An early hit is heard once, and then in the next round. One Undo brings a layer back. A voice and the theremin never move | `crates/deck-core/tests/pull.rs`, `ui/src/pulling.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/pulls.rs` |
 | Triplets and 32nds in the beat: they sound as the same notes in a layer, in every bar and with swing. A beat without them is written and sounds as before. Whatever the page shows, no note is left out without a word | `crates/deck-core/tests/hits.rs`, `ui/src/hits.test.ts`, `ui/src/beating.test.ts` |
 | Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |
 | The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
@@ -100,6 +100,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
+| Click notes: only while they are on, and never a name that somebody made up, on every page | `ui/src/clicks.test.ts`, `ui/src/click-names.test.ts`, `crates/deck-sim/src/clicks.rs` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
 in `ui/vite.config.ts`. Axe does not look at colours.
@@ -166,3 +167,21 @@ to start one by hand: a push to a pull request does that.
 - `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
 
 Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard, drum machine or any other MIDI device, MIDI in Windows with a device, a real Pi, Pico or screen.
+
+## Trying the deck out with somebody
+
+Click notes, in Settings, writes down which buttons somebody presses while it is on. It is off until you turn it on, and
+again after the app was closed. Everything stays in one file on that computer, and the page says where. The file has no
+sounds, songs, names, files or typed text in it, only names of controls from `ui/src/click-names.ts`. A control that is
+not in that list is only written as the list that it is in, or as "Something else".
+
+`pnpm clicks <file>` (needs Bun) makes a short report of it:
+
+- how many arrows it took to reach each thing
+- pages that somebody opened and left again within 15 seconds
+- presses where nothing happened
+- what was taken back with Undo within 5 seconds
+- controls that nobody used, and pages that nobody opened
+
+Notes and volume from a MIDI keyboard are not in the file. While a song plays, a press that only changes a number on the
+screen can count as one where nothing happened.

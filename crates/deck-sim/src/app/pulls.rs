@@ -45,7 +45,7 @@ fn early_hit(pull: Option<Pull>) -> (App, [usize; 2]) {
 fn an_early_hit_is_written_on_its_step_and_heard_again_only_in_the_next_round() {
     let (app, heard) = early_hit(Some(Pull {
         grid: Grid::default(),
-        how_far: HowFar::Fully,
+        how_far: HowFar::FULLY,
     }));
     let [(at, length, _)] = notes(&app)[..] else {
         panic!("not one note")

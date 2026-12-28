@@ -13,6 +13,7 @@ import { isPartOff, NO_STRIP } from '../strip';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
+import type { ClickNote } from '../types/ClickNote';
 import type { DeckEvent } from '../types/DeckEvent';
 import type { Everything } from '../types/Everything';
 import type { Gear } from '../types/Gear';
@@ -502,7 +503,7 @@ const pulled = (song: Song, { layer, pull }: Extract<Change, { kind: 'pull' }>):
   const step = (TICKS_IN_BAR / 4 / beats) * (pull.grid.triplet ? 2 / 3 : 1);
   const moved = (at: number) => {
     const nearest = Math.floor((at + step / 2) / step) * step;
-    const to = pull.howFar === 'fully' ? nearest : at + Math.trunc((nearest - at) / 2);
+    const to = at + Math.trunc(((nearest - at) * pull.howFar) / 100);
     return to % (song.bars * TICKS_IN_BAR);
   };
   const layers = song.layers.map((one, at) =>
@@ -592,6 +593,7 @@ export const createFakeDeck = (
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
   let clip: readonly Note[] = [];
+  let noted: readonly ClickNote[] = [];
   let loops: readonly KeptLoop[] = [
     {
       name: 'loop-1766000000',
@@ -759,6 +761,8 @@ export const createFakeDeck = (
     showIs: concert.become,
     nextSongBegins: concert.nextSongBegins,
     tell,
+    /** Everything that was written down about what somebody used. */
+    noted: () => noted,
     /** What the panel says when one of its buttons is only tapped. */
     tapButton: (button: string) => {
       tell('control', { kind: 'press', button });
@@ -964,6 +968,19 @@ export const createFakeDeck = (
       loops = [kept, ...loops];
       return Promise.resolve(kept);
     }),
+    noteClicks: vi.fn<Deck['noteClicks']>((notes) => {
+      noted = [...noted, ...notes];
+      return Promise.resolve(true);
+    }),
+    clickNotes: vi.fn(() =>
+      Promise.resolve({ path: '/music/click-notes.jsonl', bytes: noted.length * 100 }),
+    ),
+    throwClickNotes: vi.fn(() =>
+      unless(whyLocked(), () => {
+        noted = [];
+        return null;
+      }),
+    ),
     keptLoops: vi.fn(() => Promise.resolve(loops)),
     putLoop: vi.fn<Deck['putLoop']>((name) => {
       const sounds = loops.filter((kept) => kept.name === name).map(({ title }) => title);

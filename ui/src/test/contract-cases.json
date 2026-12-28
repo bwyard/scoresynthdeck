@@ -394,7 +394,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "little"
+                "howFar": 50
               }
             }
           }
@@ -407,7 +407,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "eighth", "triplet": true },
-                "howFar": "fully"
+                "howFar": 75
               }
             }
           }
@@ -423,7 +423,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "fully"
+                "howFar": 100
               }
             }
           }
@@ -437,7 +437,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "fully"
+                "howFar": 100
               }
             }
           }
@@ -744,7 +744,7 @@
         ["next_words", { "on": false }],
         [
           "pull_recorded",
-          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": "little" } }
+          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": 50 } }
         ],
         ["pull_recorded", { "pull": null }],
         ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
@@ -782,6 +782,7 @@
         ["record", { "on": true }],
         ["forget", { "handle": null }],
         ["end_live", { "keeps": false }],
+        ["throw_click_notes", {}],
         ["lock", { "on": false }],
         ["check_leaving", {}],
         ["forget", { "handle": null }],
@@ -902,6 +903,24 @@
     ["kept_sounds", {}],
     ["use_sound", { "id": 1766000000, "part": 1 }],
     ["name_sound", { "id": 1766000000, "name": "Other" }],
-    ["throw_sound", { "id": 1766000000 }]
+    ["throw_sound", { "id": 1766000000 }],
+    [
+      "note_clicks",
+      {
+        "notes": [
+          {
+            "at": 1766000000000,
+            "page": "Main",
+            "name": "Shape",
+            "by": "arrows",
+            "arrow": "ok",
+            "did": true,
+            "times": 1
+          }
+        ]
+      }
+    ],
+    ["click_notes", {}],
+    ["throw_click_notes", {}]
   ]
 }

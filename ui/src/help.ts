@@ -170,6 +170,16 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'On a computer, the page More controls can also be made larger or smaller.',
     ],
   },
+  {
+    title: 'Write down which buttons you use',
+    steps: [
+      'This is only for trying the deck out together, to find what is hard to use. It is off until you turn it on.',
+      'Press [Settings], then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
+      'The deck now writes down when you press which button, on which page, and whether anything happened. It never writes sounds, songs, names, files or what you type.',
+      'It is all in one file on this computer or deck, and is never sent anywhere. Show where the file is says where. Throw the notes away asks first.',
+      'It stops when you turn it off, when you close the app, or when the file is full.',
+    ],
+  },
 ];
 
 /** Own samples. The same on the computer and on the deck. */
@@ -557,7 +567,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then Layers, then Pull into time. It is for notes that you played a little early or late.',
       'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
-      'Choose a layer with − and +. Pull it a little goes half of the way, so it still sounds like you. Pull it fully goes all the way. [Undo] brings it back.',
+      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the step. 50% goes half of the way, so it still sounds like you. Then press Pull this layer, and all of it moves at once. [Undo] brings it back.',
       'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
       'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
       'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',

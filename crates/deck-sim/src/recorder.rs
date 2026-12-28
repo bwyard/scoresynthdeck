@@ -1145,9 +1145,9 @@ mod tests {
             (2 * BAR - 30, on(64)),
             (2 * BAR + 100, off(64)),
         ];
-        let full = played(pulling(HowFar::Fully), &events);
+        let full = played(pulling(HowFar::FULLY), &events);
         assert_eq!(times(&full), [[(0, 110), (240, 470), (0, 130)]]);
-        let little = played(pulling(HowFar::Little), &events);
+        let little = played(pulling(HowFar::LITTLE), &events);
         assert_eq!(
             times(&little),
             [[(10, 110), (235, 470), (2 * BAR - 15, 130)]]
@@ -1159,7 +1159,7 @@ mod tests {
     #[test]
     fn a_note_that_comes_early_is_told_once_so_that_it_is_not_heard_twice() {
         let next = |recorder: Recorder, at, event| recorder.heard(Some(at), event);
-        let early = next(next(pulling(HowFar::Fully), 230, on(60)), 236, off(60));
+        let early = next(next(pulling(HowFar::FULLY), 230, on(60)), 236, off(60));
         assert_eq!(ahead(&early), [240]);
         assert_eq!(ahead(&next(early.clone(), 300, on(62))), [] as [i64; 0]);
         assert_eq!(ahead(&early.clone().let_go(Some(300))), [] as [i64; 0]);
@@ -1170,7 +1170,7 @@ mod tests {
         let later = next(next(early, 2 * BAR + 230, on(60)), 2 * BAR + 239, off(60));
         assert_eq!(ahead(&later), [2 * BAR + 240]);
         // Two keys that are down when it ends.
-        let both = next(next(pulling(HowFar::Fully), 230, on(60)), 231, on(62));
+        let both = next(next(pulling(HowFar::FULLY), 230, on(60)), 231, on(62));
         assert_eq!(ahead(&both.finished(Some(235))), [240, 240]);
         // A tap before the first beat is written there, also when nothing is pulled.
         let tap = next(
@@ -1183,7 +1183,7 @@ mod tests {
 
     #[test]
     fn the_same_note_on_the_same_step_is_there_once_and_one_undo_takes_back_one_press() {
-        let one = played(pulling(HowFar::Fully), &[(10, on(60)), (60, off(60))]);
+        let one = played(pulling(HowFar::FULLY), &[(10, on(60)), (60, off(60))]);
         let two = played(one, &[(2 * BAR + 5, on(60)), (2 * BAR + 205, off(60))]);
         assert_eq!(times(&two), [[(0, 200)]]);
         let undone = two.undone();
@@ -1204,7 +1204,7 @@ mod tests {
 
     #[test]
     fn only_the_first_hit_of_a_roll_is_pulled_because_the_others_are_in_time() {
-        let recorder = pulling(HowFar::Fully)
+        let recorder = pulling(HowFar::FULLY)
             .heard(Some(37), on(60))
             .heard_again(Some(110), off(60))
             .heard_again(Some(120), on(60))
@@ -1227,7 +1227,7 @@ mod tests {
                 .heard_again(Some(360), on(60))
                 .heard(Some(400), off(60))
         };
-        let once = roll(pulling(HowFar::Fully));
+        let once = roll(pulling(HowFar::FULLY));
         assert_eq!(times(&once), [[(240, 96), (360, 40)]]);
         // The same roll once more, over the notes of the round before.
         assert_eq!(times(&roll(once)), [[(240, 96), (360, 40)]]);
@@ -1255,7 +1255,7 @@ mod tests {
 
     #[test]
     fn with_swing_a_note_is_pulled_to_the_step_that_is_heard_late() {
-        let swung = pulling(HowFar::Fully).edited(Change::Swing { amount: 1.0 });
+        let swung = pulling(HowFar::FULLY).edited(Change::Swing { amount: 1.0 });
         // The second step is heard at 320, so 270 is nearer to it than to the first one.
         let recorder = played(swung, &[(270, on(60)), (290, off(60))]);
         assert_eq!(times(&recorder)[0][0].0, STEP);
@@ -1272,7 +1272,7 @@ mod tests {
                 .finished(Some(130));
             lines(&done)
         };
-        let pulled = lines(pulling(HowFar::Fully));
+        let pulled = lines(pulling(HowFar::FULLY));
         assert_eq!(pulled.len(), 1);
         assert_eq!(pulled, lines(Recorder::default().started()));
     }
@@ -1280,9 +1280,9 @@ mod tests {
     #[test]
     fn pulling_goes_on_in_another_song_and_after_a_show() {
         let keys = [(10, on(60)), (60, off(60))];
-        let opened = pulling(HowFar::Fully).opened(Song::default());
+        let opened = pulling(HowFar::FULLY).opened(Song::default());
         assert_eq!(times(&played(opened.started(), &keys))[0][0].0, 0);
-        let back = pulling(HowFar::Fully).back_to(Recorder::default());
+        let back = pulling(HowFar::FULLY).back_to(Recorder::default());
         assert_eq!(times(&played(back.started(), &keys))[0][0].0, 0);
     }
 
@@ -1290,7 +1290,7 @@ mod tests {
     fn a_layer_is_pulled_afterwards_as_one_change_but_not_while_it_records() {
         let change = Change::Pull {
             layer: 0,
-            pull: pull(HowFar::Fully),
+            pull: pull(HowFar::FULLY),
         };
         let recorder = recording(&[(20, on(60)), (90, off(60)), (250, on(62)), (300, off(62))]);
         assert!(Arc::ptr_eq(
