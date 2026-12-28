@@ -29,8 +29,31 @@ const TENTH: usize = RATE as usize / 10 / BLOCK;
 /// Tenths of a second that the key is down, and those after it.
 const HELD: usize = 4;
 const AFTER: usize = 2;
-/// How far a number may be from what is in the file. Computers differ in the last digits.
+/// How far a number may be from what is in the file. Windows and Linux are 0.0001 apart at most, except in
+/// the ones below.
 const NEAR: f32 = 0.000_5;
+
+/// These four feed so much of themselves back that the last digits grow until they count.
+const FED_BACK: [&str; 4] = [
+    "BeepBox FM, knobs up",
+    "BeepBox FM, Sound 34 ",
+    "BeepBox FM, Sound 46 ",
+    "BeepBox FM, Sound 75 ",
+];
+/// Twice as much as Windows and Linux are apart there.
+const NEAR_FED_BACK: f32 = 0.01;
+/// Its pea flies about, and after a while it is at another place on another computer. So only how loud it is is kept.
+/// `more_sounds.rs` measures its pitch.
+const BOUNCES: &str = "Referee whistle";
+
+/// How far this one may be from what is in the file.
+fn near(name: &str) -> f32 {
+    if name.starts_with(BOUNCES) || FED_BACK.iter().any(|begin| name.starts_with(begin)) {
+        NEAR_FED_BACK
+    } else {
+        NEAR
+    }
+}
 
 const MIDDLE: u8 = 60;
 /// A key, and where all the knobs are when they are not where the sound has them.
@@ -83,14 +106,32 @@ fn numbers(sound: &[f32]) -> Numbers {
     })
 }
 
-/// The noise of Plaits goes on from one sound to the next, so they are always played in this order, and by no other
-/// test in this file.
+/// How loud each tenth of a second is.
+fn loudness(sound: &[f32]) -> Numbers {
+    let tenth = TENTH * BLOCK;
+    std::array::from_fn(|at| {
+        let squares = sound[at * tenth..][..tenth].iter().map(|x| x * x);
+        (squares.sum::<f32>() / tenth as f32).sqrt()
+    })
+}
+
+/// What is kept of a sound.
+fn kept_of(name: &str, sound: &[f32]) -> Numbers {
+    if name.starts_with(BOUNCES) {
+        loudness(sound)
+    } else {
+        numbers(sound)
+    }
+}
+
+/// Every note has its own noise that is the same each time, so the order does not matter.
 fn all() -> Vec<(String, Numbers)> {
     let plays = (0_u8..).zip(&SOUNDS).flat_map(|(at, sound)| {
         PLAYS.map(|(how, note, knobs)| {
             let name = format!("{}, {how}", sound.name);
             let knobs = (0..KNOBS as u8).zip(knobs.into_iter().cycle());
-            (name, numbers(&play(at, note, knobs)))
+            let kept = kept_of(&name, &play(at, note, knobs));
+            (name, kept)
         })
     });
     plays.chain(choices()).collect()
@@ -109,7 +150,8 @@ fn choices() -> impl Iterator<Item = (String, Numbers)> {
         let plays = (1..).zip(&choices).zip(ends).map(|((count, one), end)| {
             let name = format!("{}, {} {count} {}", sound.name, dial.name, one.name);
             let place = f32::midpoint(one.from, end);
-            (name, numbers(&play(at, MIDDLE, [(knob, place)])))
+            let kept = kept_of(&name, &play(at, MIDDLE, [(knob, place)]));
+            (name, kept)
         });
         plays.collect::<Vec<_>>()
     })
@@ -163,7 +205,7 @@ fn every_sound_is_as_it_was() {
             None => Some(format!("{name}: not in the file")),
             Some(before) => {
                 let apart = apart(numbers, before);
-                let is_near = apart <= NEAR && before.len() == numbers.len();
+                let is_near = apart <= near(name) && before.len() == numbers.len();
                 (!is_near).then(|| format!("{name}: {apart} from what is kept"))
             }
         })
@@ -173,6 +215,8 @@ fn every_sound_is_as_it_was() {
     }
     assert!(changed.is_empty(), "\n{}", changed.join("\n"));
     assert_eq!(before.len(), now.len(), "a sound in the file is gone");
+    let is_there = |begin: &str| now.iter().any(|(name, _)| name.starts_with(begin));
+    assert!(is_there(BOUNCES) && FED_BACK.into_iter().all(is_there));
 }
 
 #[test]
