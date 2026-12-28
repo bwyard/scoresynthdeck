@@ -298,6 +298,8 @@ struct ShownLayer {
     when: When,
     /// Whether it is different only here. That can only be in a part that follows another one.
     different: bool,
+    /// Whether it has more than one sound that can get a layer of its own.
+    splits: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -385,6 +387,7 @@ impl ShownLayer {
             bars: layer.bars,
             when: layer.when,
             different: false,
+            splits: layer.can_split(),
         }
     }
 }

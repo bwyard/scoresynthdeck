@@ -12,6 +12,7 @@ use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::sounds::is_from_before;
 use crate::span::SpanChange;
+use crate::split::Together;
 use crate::strip::{Strip, StripDial};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -64,6 +65,8 @@ pub(crate) struct Due {
     pub route: Route,
     /// Which layer it is from. A step of the beat has none.
     pub layer: Option<usize>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -94,6 +97,9 @@ pub struct Layer {
     /// What the mixer does to it, beside what it does to its sounds.
     #[serde(default, skip_serializing_if = "is_first")]
     pub strip: Strip,
+    /// Which other layers it was one with before that was split, when they need it to be heard as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Together>,
 }
 
 impl Default for Layer {
@@ -109,11 +115,33 @@ impl Default for Layer {
             bars: None,
             when: When::default(),
             strip: Strip::default(),
+            together: None,
         }
     }
 }
 
 impl Layer {
+    /// Gets ready for a note of this sound, which a hand plays from these speakers, and says how the note is written.
+    /// A layer has one side for all of its notes. As soon as one of them has a place of its own, every note says where
+    /// it is, because both would add up. What the theremin plays can't say it, so its layer stays as it is.
+    #[must_use]
+    pub fn placed_for(mut self, mut voice: Part, speakers: Speakers) -> (Self, Part) {
+        let is_placed = voice.strip.is_placed();
+        let has_placed = self.notes.iter().any(|note| note.voice.strip.is_placed());
+        let says_places = self.lines.is_empty() && (is_placed || has_placed);
+        if !says_places {
+            return (self, voice);
+        }
+        let side = std::mem::take(&mut self.output.speakers);
+        for note in &mut self.notes {
+            note.voice.strip = note.voice.strip.heard_from(side);
+        }
+        if !is_placed {
+            voice.strip = voice.strip.heard_from(speakers);
+        }
+        (self, voice)
+    }
+
     pub(crate) fn level(&self) -> Level {
         Level {
             muted: self.muted,
@@ -376,6 +404,10 @@ pub enum Change {
         layer: usize,
         pull: Pull,
     },
+    /// Gives every sound in a layer of the open part a layer of its own.
+    Split {
+        layer: usize,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -637,6 +669,7 @@ impl Song {
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Pull { layer, pull } => return self.pulled(layer, pull),
+            Change::Split { layer } => return self.split(layer),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {

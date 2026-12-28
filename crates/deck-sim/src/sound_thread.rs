@@ -414,6 +414,46 @@ fn it_asks_for_no_memory_whatever_the_mixer_does() {
 }
 
 #[test]
+fn it_asks_for_no_memory_while_a_layer_is_split_and_plays_in_turns() {
+    let sounds = GROUPS.iter().flat_map(Group::presets).step_by(15);
+    let voices: Vec<_> = sounds
+        .map(|preset| Part {
+            sound: preset.sound,
+            knobs: preset.knobs,
+            ..first_parts()[0]
+        })
+        .collect();
+    let note = |(nth, voice): (u8, &Part)| Note {
+        at: i64::from(nth % 7) * STEP,
+        length: BEAT,
+        part: KEYS,
+        note: 40 + nth,
+        velocity: 0.7,
+        voice: *voice,
+    };
+    let layer = Layer {
+        notes: (0..60).zip(voices.iter().cycle()).map(note).collect(),
+        ..Layer::default()
+    };
+    let layers = vec![layer];
+    let mut playing = Playing::new(Song {
+        layers,
+        ..Song::default()
+    });
+    playing.order([Order::Run {
+        count_in: false,
+        whole: false,
+    }]);
+    playing.pass(3, "all in one layer");
+    playing.app.edit(Change::Split { layer: 0 }).unwrap();
+    let count = playing.app.look(|recorder| recorder.song().layers.len());
+    assert!(count > 9, "{count}");
+    playing.pass(50, "every sound has a layer");
+    playing.app.undo(&Nobody);
+    playing.pass(10, "one layer again");
+}
+
+#[test]
 fn it_asks_for_no_memory_when_it_begins_anywhere_or_gets_another_song() {
     let mut playing = Playing::new(song());
     let only = |track| [Order::Only(track)];

@@ -5,7 +5,7 @@ use crate::strip::Strip;
 use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
 
-/// In layers after these a recording is heard without echo and reverb of its own.
+/// Recordings after these, in the layers of one part, are heard without echo and reverb of their own.
 pub(crate) const MOST_RECORDINGS: usize = 32;
 /// How much of a jump is left after every sample. It is gone within about 15 ms.
 const JUMP_LEFT: f32 = 0.99;

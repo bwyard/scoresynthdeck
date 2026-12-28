@@ -285,6 +285,7 @@ impl Recorder {
                 | Change::RemoveLayer { .. }
                 | Change::Round { .. }
                 | Change::Pull { .. }
+                | Change::Split { .. }
         );
         if waits && self.recording.is_some() {
             return self;
@@ -302,7 +303,12 @@ impl Recorder {
             // The guess is made from the pads as they sound now.
             before.mixer.kick = Some(before.kick_among(&self.parts));
         }
-        let song = self.next(before.changed(change));
+        let next = before.changed(change);
+        let song = match change {
+            // It splits the same part in other places too.
+            Change::Split { .. } => Arc::new(next),
+            _ => self.next(next),
+        };
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
             _ => song == self.song,
@@ -841,13 +847,17 @@ impl Recorder {
             self.ahead.push(Ahead { part, note, at });
         }
         let output = self.song.mix.played(note.part);
-        self.written(output, by, |layer| Layer {
-            notes: if is_once {
-                with_once(layer.notes, played)
-            } else {
-                layer.notes.into_iter().chain([played]).collect()
-            },
-            ..layer
+        self.written(output, by, |layer| {
+            let (layer, voice) = layer.placed_for(played.voice, output.speakers);
+            let played = Note { voice, ..played };
+            Layer {
+                notes: if is_once {
+                    with_once(layer.notes, played)
+                } else {
+                    layer.notes.into_iter().chain([played]).collect()
+                },
+                ..layer
+            }
         })
     }
 
@@ -868,8 +878,9 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, MixerDial, NoteChange,
-        ShapeDial, SoundGroup, Source, SpanChange, Speakers, StripDial, When,
+        Alone, BAR, Deck, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, MixerDial,
+        NoteChange, Order, ShapeDial, SoundGroup, Source, SpanChange, Speakers, Strip, StripDial,
+        When, render_sides,
     };
     use proptest::prelude::*;
 
@@ -1256,6 +1267,53 @@ mod tests {
         let again = pulled.clone().edited(change);
         assert!(Arc::ptr_eq(again.song(), pulled.song()));
         assert_eq!(again.undone().song(), done.song());
+    }
+
+    #[test]
+    fn a_layer_is_split_as_one_change_but_not_while_it_records() {
+        let change = Change::Split { layer: 0 };
+        let begin = Event::Sound { part: 0, sound: 21 };
+        let recorder = recording(&[(20, on(60)), (90, off(60)), (100, begin), (250, on(62))]);
+        let recorder = recorder.heard(Some(300), off(62));
+        assert!(recorder.song().layers[0].can_split());
+        assert!(Arc::ptr_eq(
+            recorder.clone().edited(change).song(),
+            recorder.song()
+        ));
+        let done = recorder.finished(Some(300));
+        let split = done.clone().edited(change);
+        assert_eq!(times(&split), [[(20, 70)], [(250, 50)]]);
+        // One sound leaves nothing to split, and nothing to undo.
+        let again = split.clone().edited(change);
+        assert!(Arc::ptr_eq(again.song(), split.song()));
+        assert_eq!(again.undone().song().layers, done.song().layers);
+    }
+
+    #[test]
+    fn where_a_part_is_different_a_split_layer_is_not_followed_a_second_time() {
+        let add = |part, at| {
+            let how = NoteChange::Add {
+                layer: 0,
+                at,
+                length: STEP,
+                part,
+                note: 60,
+            };
+            Change::Note { how }
+        };
+        let song = [Change::NewLayer, add(0, 0), add(1, STEP)]
+            .into_iter()
+            .fold(Recorder::default(), Recorder::edited);
+        let again = arrange(song, Arrange::Again { section: 0 });
+        let here = arrange(again, Arrange::Here { place: 1 });
+        let only_first = here.edited(Change::Note {
+            how: NoteChange::Remove { layer: 0, index: 1 },
+        });
+        let open = arrange(only_first, Arrange::Open { section: 0 });
+        let split = open.edited(Change::Split { layer: 0 });
+        let there = arrange(split.clone(), Arrange::Open { section: 1 });
+        assert_eq!(times(&split), [[(0, STEP)], [(STEP, STEP)]]);
+        assert_eq!(times(&there), [[(0, STEP)]]);
     }
 
     #[test]
@@ -1926,6 +1984,93 @@ mod tests {
         assert_eq!(sung.song().layers[0].output, Output::default());
     }
 
+    /// How far to the right it is, from -1 to 1.
+    fn side_of(sound: &[f32]) -> f32 {
+        let [left, right] = [0, 1].map(|side| {
+            let one = sound.iter().skip(side).step_by(2);
+            one.fold(0.0_f32, |top, x| top.max(x.abs()))
+        });
+        assert!(left.max(right) > 0.01, "{left} {right}");
+        (right - left) / left.max(right)
+    }
+
+    /// Where it is while a hand plays it, before anything is recorded.
+    fn side_by_hand(recorder: &Recorder, event: Event) -> f32 {
+        // Only the song that is saved says where its pads are.
+        let song = Arc::new(recorder.to_save());
+        let mut deck = Deck::new(48_000, song, Alone::default());
+        let mut orders = vec![Order::Play(event), Order::Click(false)];
+        let mut sound = vec![0.0; 28_800];
+        deck.fill(&mut sound, 2, || orders.pop(), |_| {});
+        side_of(&sound)
+    }
+
+    #[test]
+    fn what_is_recorded_is_where_it_was_heard() {
+        const KICK: (u8, u8) = (1, 33);
+        const HAT: (u8, u8) = (6, 72);
+        const PIANO: (u8, u8) = (0, 60);
+        let place = |recorder: Recorder, part, value| {
+            let dial = StripDial::Place;
+            recorder.heard(None, Event::Strip { part, dial, value })
+        };
+        let ready = Recorder::default()
+            .edited(to(Source::Beat, SoundGroup::Two, Speakers::Left))
+            .edited(to(Source::Keys, SoundGroup::Two, Speakers::Right));
+        // The hat follows Groups, and the others have a place of their own.
+        let ready = place(place(ready, KICK.0, 1.0), PIANO.0, 0.2);
+        let press = |(part, note)| Event::NoteOn {
+            part,
+            note,
+            velocity: 0.8,
+        };
+        let by_hand = |key| side_by_hand(&ready, press(key));
+        assert!(by_hand(KICK) > 0.99 && by_hand(HAT) < -0.99);
+        for keys in [
+            vec![KICK],
+            vec![PIANO],
+            vec![KICK, HAT, PIANO],
+            vec![HAT, KICK, PIANO],
+            vec![HAT, PIANO, HAT],
+            vec![PIANO, HAT, KICK],
+        ] {
+            let recorded = (0..)
+                .zip(&keys)
+                .fold(ready.clone().started(), |it, (at, key)| {
+                    let (part, note) = *key;
+                    let end = Event::NoteOff { part, note };
+                    played(it, &[(at * 480, press(*key)), (at * 480 + 200, end)])
+                });
+            let song = recorded.song();
+            assert_eq!(song.layers[0].notes.len(), keys.len());
+            for (note, key) in song.layers[0].notes.iter().zip(&keys) {
+                let layer = Layer {
+                    notes: vec![Note { at: 0, ..*note }],
+                    ..song.layers[0].clone()
+                };
+                let alone = Song {
+                    layers: vec![layer],
+                    ..Song::clone(song)
+                };
+                let side = side_of(&render_sides(&Arc::new(alone), 48_000, 1));
+                let hand = by_hand(*key);
+                assert!(
+                    (side - hand).abs() < 0.01,
+                    "{key:?} of {keys:?}: {side} {hand}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_layer_keeps_the_side_of_groups_while_no_sound_has_a_place_of_its_own() {
+        let ready = Recorder::default().edited(to(Source::Keys, SoundGroup::Two, Speakers::Left));
+        let recorder = played(ready.started(), &[(0, on(60)), (90, off(60))]);
+        let song = recorder.song();
+        assert_eq!(song.layers[0].output.speakers, Speakers::Left);
+        assert_eq!(song.layers[0].notes[0].voice.strip, Strip::default());
+    }
+
     #[test]
     fn undo_takes_back_another_group_and_leaves_the_sliders() {
         let layer = Source::Layer { layer: 0 };
@@ -2278,6 +2423,7 @@ mod tests {
             }),
             (0_usize..4).prop_map(|layer| Change::StripEverywhere { layer }),
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
+            (0_usize..4).prop_map(|layer| Change::Split { layer }),
             (0_usize..4, proptest::option::of(any::<u8>()))
                 .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         ]

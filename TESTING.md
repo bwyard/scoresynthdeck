@@ -50,6 +50,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The list of steps, and changing one note | `ui/src/app-steps.test.ts`, `ui/src/listing.test.ts`, `crates/deck-core/tests/notes.rs` |
 | Writing with the keys, playing from a step, many lines at once, finer steps | `ui/src/app-steps-more.test.ts`, `crates/deck-core/tests/spans.rs` |
 | How loud each layer and the beat are, and taking a layer out | `ui/src/layering.test.ts`, `crates/deck-core/tests/levels.rs` |
+| Splitting a layer by sound: the song is heard as before to the last bit, also while it plays, with too few voices, pads that end each other and synths that play one note at a time. No note is lost, a part that is different in one place is split there too, and one Undo makes it one layer again | `crates/deck-core/tests/split.rs`, `ui/src/layering.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `files.rs` |
 | A part that is different in one place: what is changed here stays here, the rest goes along, and the way back | `ui/src/only-here.test.ts`, `crates/deck-core/tests/only_here.rs`, inside `crates/deck-sim/src/recorder.rs` |
 | Layers of different length: a round sounds as if it were written out, nothing is lost and a voice does not click | `ui/src/rounds.test.ts`, `crates/deck-core/tests/rounds.rs` |
 | A loop that is kept for other songs: its own sounds, its length, the speed, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
@@ -148,6 +149,9 @@ Some tests compare with what was before. Look at what changed before you keep it
   Listen to them first
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
+
+On GitHub the Rust tests run in two parts and the app's tests in two, side by side. **Rust and the app** is green when
+all four are.
 
 `gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
 more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need
