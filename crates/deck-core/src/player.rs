@@ -353,6 +353,7 @@ impl Player {
 
     /// This is where it is written, and not where it is heard.
     fn begin_at(&mut self, tick: i64) {
+        self.synth.begin_song();
         self.due = tick;
         self.now = Some(self.song.swing.heard(tick as f64));
     }

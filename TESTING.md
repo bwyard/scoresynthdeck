@@ -58,7 +58,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Everything fits on the case, and words and buttons on the 8 inch screen are large enough | `ui/src/device/*.test.ts`, `ui/src/size.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
-| Noise like wind and rain sounds the same whatever plays beside it, and is never far too loud. Every sound at every end of Shape. Tests of noise in the same file wait for each other: `crates/deck-core/tests/one_by_one` | `crates/deck-core/tests/own_noise.rs`, `crates/deck-core/tests/corners.rs` |
+| Noise like wind and rain sounds the same whatever plays beside it, also on another thread, and a sound file has the noise that Play had. It is never far too loud. Every sound at every end of Shape. | `crates/deck-core/tests/own_noise.rs`, `crates/deck-core/tests/corners.rs` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
 | Our own synths are in tune within 2 cents, without false tones, as loud on every octave, and hold for a minute at every end of their sliders | `crates/deck-synths/tests/proof.rs` |

@@ -1,13 +1,10 @@
 //! A loop that is kept, and put in another song.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-mod one_by_one;
-
 use deck_core::{
     Arrange, BAR, Change, Event, Layer, Note, PARTS, Part, Point, STEP, STEPS, Song, Take, changed,
     first_parts, render,
 };
-use one_by_one::my_turn;
 use proptest::prelude::*;
 use std::sync::Arc;
 
@@ -87,7 +84,6 @@ fn beat(steps: &[(usize, usize, u8)], sounds: &[u8]) -> Song {
 
 #[test]
 fn a_layer_is_kept_alone_and_sounds_the_same_in_an_empty_song() {
-    let _turn = my_turn();
     let old = song(
         2,
         160.0,
@@ -103,7 +99,6 @@ fn a_layer_is_kept_alone_and_sounds_the_same_in_an_empty_song() {
 
 #[test]
 fn a_beat_brings_its_own_sounds_and_leaves_the_pads_as_they_are() {
-    let _turn = my_turn();
     let old = beat(&[(1, 0, 40), (2, 4, 45)], &[9, 11]);
     let new = put(beat(&[], &[3, 4]), &old, None);
     assert_eq!(new.parts, beat(&[], &[3, 4]).parts);
@@ -114,7 +109,6 @@ fn a_beat_brings_its_own_sounds_and_leaves_the_pads_as_they_are() {
 
 #[test]
 fn a_short_loop_goes_round_under_a_longer_part_and_a_long_one_is_kept_whole() {
-    let _turn = my_turn();
     let old = song(2, 160.0, vec![noted(vec![note(BAR, 60, 3)])]);
     let round = |bars| put(song(bars, 160.0, vec![]), &old, Some(0));
     assert_eq!(round(2).layers[0].bars, None);
@@ -130,7 +124,6 @@ fn a_short_loop_goes_round_under_a_longer_part_and_a_long_one_is_kept_whole() {
 
 #[test]
 fn a_layer_that_went_round_by_itself_is_as_long_as_its_round() {
-    let _turn = my_turn();
     let mut old = song(4, 160.0, vec![noted(vec![note(0, 60, 3)])]);
     old.layers[0].bars = Some(1);
     assert_eq!(old.kept(Some(0)).unwrap().1.bars, 1);
@@ -138,7 +131,6 @@ fn a_layer_that_went_round_by_itself_is_as_long_as_its_round() {
 
 #[test]
 fn a_voice_follows_the_speed_and_gets_higher_with_it() {
-    let _turn = my_turn();
     let old = song(1, 100.0, vec![sung(100.0, 200.0)]);
     let crossings = |tempo: f32| {
         let new = put(song(1, tempo, vec![]), &old, Some(0));
@@ -157,7 +149,6 @@ fn a_voice_follows_the_speed_and_gets_higher_with_it() {
 
 #[test]
 fn nothing_is_kept_of_what_is_empty_or_not_there() {
-    let _turn = my_turn();
     let empty = song(1, 160.0, vec![Layer::default()]);
     assert_eq!(empty.kept(Some(0)), None);
     assert_eq!(empty.kept(Some(1)), None);
@@ -167,7 +158,6 @@ fn nothing_is_kept_of_what_is_empty_or_not_there() {
 
 #[test]
 fn a_layer_that_is_off_is_on_again_as_loud_as_before() {
-    let _turn = my_turn();
     let mut old = song(1, 160.0, vec![noted(vec![note(0, 60, 3)])]);
     old.layers[0].muted = true;
     old.layers[0].volume = 0.4;
@@ -177,7 +167,6 @@ fn a_layer_that_is_off_is_on_again_as_loud_as_before() {
 
 #[test]
 fn a_loop_from_one_place_has_no_ties_to_its_old_song() {
-    let _turn = my_turn();
     let arrange = |song: Song, how| {
         let next = song.clone().changed(Change::Arrange { how });
         next.followed_from(&song)
@@ -221,7 +210,6 @@ fn has_every_step(old: &Song, new: &Song) -> bool {
 
 #[test]
 fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
-    let _turn = my_turn();
     let steps = [
         (14, 4, 45),
         (2, 9, 45),
@@ -239,7 +227,6 @@ fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
 
 #[test]
 fn a_loop_by_itself_sounds_as_it_will_in_the_song_and_without_the_rest_of_it() {
-    let _turn = my_turn();
     let old = song(2, 90.0, vec![noted(vec![note(0, 60, 0), note(BAR, 64, 0)])]);
     let kept = old.kept(Some(0)).unwrap().1;
     let now = beat(&[(1, 0, 40)], &[]).changed(Change::Tempo { tempo: 130.0 });
@@ -261,7 +248,6 @@ proptest! {
         round in proptest::option::of(1_u8..=8),
         tempo in 40.0_f32..240.0,
     ) {
-        let _turn = my_turn();
         let mut layer = noted(notes.into_iter().map(|(at, key, sound)| note(at, key, sound)).collect());
         layer.bars = round;
         let kept = song(from, 90.0, vec![layer]).kept(Some(0)).unwrap().1;
@@ -284,7 +270,6 @@ proptest! {
         sounds in proptest::collection::vec(0_u8..24, 16),
         volume in 0.2_f32..2.0,
     ) {
-        let _turn = my_turn();
         let [old, new] = both(&steps, &sounds, volume);
         prop_assert!(sound(&new) == sound(&old));
     }
@@ -296,7 +281,6 @@ proptest! {
         sounds in proptest::collection::vec(0_u8..24, 16),
         volume in 0.2_f32..2.0,
     ) {
-        let _turn = my_turn();
         let [old, new] = both(&steps, &sounds, volume);
         prop_assert!(has_every_step(&old, &new));
     }
@@ -310,7 +294,6 @@ proptest! {
         tempo in 40.0_f32..240.0,
         has_line in any::<bool>(),
     ) {
-        let _turn = my_turn();
         let mut layer = noted(notes.into_iter().map(|(at, key, sound)| note(at, key, sound)).collect());
         layer.bars = round;
         let mut old = song(from, tempo, vec![layer]);

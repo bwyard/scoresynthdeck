@@ -1,8 +1,4 @@
 //! Every sound with every knob of its shape at one of its ends.
-//!
-//! Plaits keeps its random numbers in one place for the whole program. Another test at the same moment could change them
-//! in the middle of a block, and then a sound with noise has another highest peak. So this test is alone in its file:
-//! what it finds is there again the next time.
 
 use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts};
 

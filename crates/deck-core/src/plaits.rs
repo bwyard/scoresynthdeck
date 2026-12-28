@@ -83,8 +83,8 @@ pub(crate) struct PlaitsBody {
     voice: Box<Voice<'static>>,
     /// Whether the trigger was on in the last block. It stays on when a held voice goes quiet.
     triggered: bool,
-    /// Where its own row of random numbers is. Plaits has one row for all voices, so without this the noise of a voice
-    /// would depend on what else plays.
+    /// Where its own row of random numbers is. Plaits has only one for all voices of a thread, so it is put there before
+    /// every block and taken back after it.
     noise: u32,
 }
 
