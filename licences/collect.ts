@@ -13,7 +13,7 @@ const LINE = '='.repeat(64);
 const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
 The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments,
-and from Score (github.com/bwyard/score-studio, Apache License 2.0).
+and from Score (github.com/bwyard/score-engine, Apache License 2.0).
 MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Public License 2.0).
 It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
 The settings of some of the sounds were worked out from BeepBox by John Nesky,
