@@ -8,8 +8,8 @@
 mod later_noise;
 
 use deck_core::{
-    BLOCK, Event, GROUPS, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, changed,
-    first_parts, name_of, render,
+    BLOCK, Event, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth,
+    changed, first_parts, name_of, render,
 };
 use later_noise::after_notes;
 use std::sync::Arc;
@@ -223,7 +223,7 @@ fn a_sound_fades_as_slowly_as_the_release_says() {
 #[test]
 fn a_ready_made_fm_sound_never_ends_sooner_with_a_longer_release() {
     let mut bad = vec![];
-    let presets = GROUPS.iter().flat_map(|group| group.presets);
+    let presets = GROUPS.iter().flat_map(Group::presets);
     for preset in presets.filter(|preset| preset.sound <= FM_PADS) {
         let lengths = [0.1, 0.5, 0.75, 1.0].map(|release| {
             let mut synth = Synth::new(RATE, first_parts());
@@ -414,7 +414,7 @@ fn a_voice_that_is_taken_over_does_not_click() {
 
 #[test]
 fn no_ready_made_sound_gets_too_loud_with_the_filter() {
-    for preset in GROUPS.iter().flat_map(|group| group.presets) {
+    for preset in GROUPS.iter().flat_map(Group::presets) {
         for cutoff in [0.3, 0.4, 0.5, 0.6, 0.8, 1.0] {
             let mut synth = Synth::new(RATE, first_parts());
             synth.apply(Event::Ready {

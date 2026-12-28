@@ -53,8 +53,11 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Layers of different length: a round sounds as if it were written out, nothing is lost and a voice does not click | `ui/src/rounds.test.ts`, `crates/deck-core/tests/rounds.rs` |
 | A loop that is kept for other songs: its own sounds, its length, the speed, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
 | A sound that is kept for every song: the same sample by sample for every synth, its own copy in each song, names, undo, a full disk or a power cut at every step, a file that is damaged, newer or gone | inside `crates/deck-sim/src/sounds.rs`, `ui/src/app-mine.test.ts`, `real-app/sounds.test.ts` |
+| Choosing sounds: every sound is in one family, as it was in the version before, and is found by touch, arrows and letters. Which kinds show, also after a damaged setting or when a version starts with fewer. Recent, favorites and the way back to the sound before | `crates/deck-core/tests/choosing.rs`, `ui/src/choosing.test.ts`, `ui/src/showing.test.ts`, `ui/src/returning.test.ts`, inside `crates/deck-sim/src/used.rs` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
+| An arrow or OK that is held, and the groups of a page | `ui/src/holding.test.ts`, `ui/src/jump.test.ts` |
+| The arrows reach everything on every page, and go over no row | `real-app/arrows.test.ts` |
 | Everything fits on the case, and words and buttons on the 8 inch screen are large enough | `ui/src/device/*.test.ts`, `ui/src/size.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
@@ -139,8 +142,9 @@ Some tests compare with what was before. Look at what changed before you keep it
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
 
-`gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
-more times.
+`gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
+more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need
+to start one by hand: a push to a pull request does that.
 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:

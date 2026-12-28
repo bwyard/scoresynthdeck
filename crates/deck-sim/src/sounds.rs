@@ -49,7 +49,7 @@ pub struct KeptSound {
     /// Empty when its file does not say.
     name: String,
     /// What it plays, as far as the file can be read.
-    part: Option<Part>,
+    pub(crate) part: Option<Part>,
     /// Why it can't be used, in words.
     problem: Option<String>,
 }

@@ -4,6 +4,7 @@ gen
 dist
 ui/src/types
 ui/src/test/contract-answers.json
+ui/src/test/real-sounds.json
 pnpm-lock.yaml
 *.md
 case/out

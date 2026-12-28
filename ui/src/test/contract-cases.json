@@ -549,6 +549,7 @@
     }
   ],
   "understood": [
+    ["synths_used", {}],
     ["gear", {}],
     ["use_speaker", { "id": "no such speaker" }],
     ["use_microphone", { "id": null }],

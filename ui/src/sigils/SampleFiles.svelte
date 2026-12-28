@@ -79,7 +79,7 @@
   <!-- Below the list and not in it, so that it is always whole. -->
   {#if left}<p class="left">{left}</p>{/if}
   {#if tried}
-    <footer>
+    <footer role="group" aria-label="Bottom bar">
       <Waveform label="How the file looks" outline={tried.outline} />
       <span>{secondsText(tried.seconds)}</span>
       <Button
