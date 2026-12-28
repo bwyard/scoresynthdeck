@@ -5,6 +5,7 @@
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import LicenceSettings from '../../sigils/LicenceSettings.svelte';
   import LiveSettings from '../../sigils/LiveSettings.svelte';
   import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
@@ -91,6 +92,7 @@
     pad: PadSettings,
     buttons: ButtonSettings,
     news: NewsSettings,
+    licences: LicenceSettings,
     midi: MidiSettings,
     live: LiveSettings,
     show: ShowSettings,

@@ -77,7 +77,7 @@ describe.each([
       await user.click(await shown.findByRole('button', { name: step }));
     }, Promise.resolve());
     if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
-    else expect(shown.getByLabelText(found.label)).toBeVisible();
+    else expect(await shown.findByLabelText(found.label)).toBeVisible();
     expect(await mistakes()).toEqual([]);
     expectNamedGroups();
   });

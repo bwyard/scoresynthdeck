@@ -6,6 +6,7 @@ export const PAGES = [
   { side: 'buttons', name: 'Buttons' },
   { side: 'easy', name: 'Easier playing' },
   { side: 'news', name: "What's new" },
+  { side: 'licences', name: 'Licences' },
   { side: 'midi', name: 'MIDI knobs and pedals' },
   { side: 'live', name: 'Playing live' },
   { side: 'show', name: 'Songs for a show' },

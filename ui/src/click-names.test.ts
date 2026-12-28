@@ -70,6 +70,16 @@ describe('a name that somebody made up', () => {
   });
 });
 
+it('says on both fronts that somebody looked at the licences, and not which one', () => {
+  const work = { name: 'Thank you', around: ['All licences'], isTurned: false };
+  const order = { name: 'By licence', around: ['Order of the list'], isTurned: false };
+  [true, false].forEach((isOnScreen) => {
+    const side = isOnScreen ? 'licences' : 'pads';
+    expect(nameFor(side, { ...work, isOnScreen })).toBe('One of: All licences');
+    expect(nameFor(side, { ...order, isOnScreen })).toBe('By licence');
+  });
+});
+
 it('does not say which letter, key, pad or step it was', () => {
   const on = { isTurned: false, isOnScreen: true, around: [] };
   const around = { ...on, isOnScreen: false };

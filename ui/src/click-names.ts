@@ -32,6 +32,7 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   pad: 'Pads',
   buttons: 'Buttons',
   news: "What's new",
+  licences: 'Licences',
   midi: 'MIDI knobs and pedals',
   live: 'Playing live',
   show: 'Songs for a show',
@@ -51,6 +52,7 @@ const OF_SETTINGS = list('All settings | Next');
 const SEEN = list('Closer | Further away | Earlier | Later');
 const namesOf = (all: readonly { readonly name: string }[]) => all.map(({ name }) => name);
 const STEP_LENGTHS = [...namesOf(LENGTHS), TRIPLET];
+const LICENCE_ORDERS = list('By name | By licence');
 const A_NAME = list('Back | Take this name');
 
 export const TABS = list('Main | Beat | Sounds | Songs | Build | Settings | Help');
@@ -111,6 +113,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pad: [...OF_SETTINGS, ...list('Pick another sound | Pads it stops | Lower note | Higher note')],
   buttons: [...OF_SETTINGS, 'Put all back'],
   news: OF_SETTINGS,
+  licences: [...OF_SETTINGS, ...LICENCE_ORDERS],
   midi: [
     ...OF_SETTINGS,
     ...namesOf(WAYS),
@@ -169,6 +172,7 @@ export const AROUND = list(
   'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
 const ELSEWHERE = [
+  ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
     'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Sound − | Sound + | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons A | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
@@ -199,6 +203,7 @@ const PLAYED = {
 const LISTS = [
   'All kept loops',
   'All layers',
+  'All licences',
   'All parts',
   'All songs',
   'Jobs',
