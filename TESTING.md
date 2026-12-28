@@ -98,6 +98,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Known songs sound as before, and how long the sound takes | `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
 | Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. The clock stays with the song through a long push, after a tapped speed and from one song of a show to the next, and no note is ever sent. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` and `in_time/shows.rs` (their first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
+| Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -149,6 +150,9 @@ Some tests compare with what was before. Look at what changed before you keep it
   Listen to them first
 - `speed.rs` compares with a sum, and only for a normal release build. A debug build leaves it out, and with other
   release settings it fails and says why
+
+On GitHub the Rust tests run in two parts and the app's tests in two, side by side. **Rust and the app** is green when
+all four are.
 
 `gh workflow run ci.yml --ref <branch> -f again=true` runs only the tests with threads, chance and time in them, five
 more times. It stands apart from the check of a pull request and does not count for it. Without `again` there is no need

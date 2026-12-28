@@ -25,6 +25,7 @@
     buttons: 'What each of them does',
     easy: playingNote(session.easy.text, session.repeating.text, session.talking.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    licences: 'Whose work is in here',
     midi: sharing.way === 'off' ? jobs : sharing.text,
     live: stage.text || 'Save nothing, lock, and Panic',
     show: concert.text,

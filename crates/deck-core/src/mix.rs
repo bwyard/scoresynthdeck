@@ -38,7 +38,7 @@ pub enum Speakers {
 
 impl Speakers {
     /// From -1 for left to 1 for right.
-    fn side(self) -> f32 {
+    pub(crate) fn side(self) -> f32 {
         match self {
             Self::Left => -1.0,
             Self::Both => 0.0,
