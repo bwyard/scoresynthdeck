@@ -704,7 +704,7 @@ export const createFakeDeck = (
     /** Goes on with this song. */
     start: (next: Song) => {
       before = [];
-      isPicked = next.bars !== EMPTY.bars;
+      isPicked = !hasMusic(next) && next.bars !== EMPTY.bars;
       first = null;
       song = next;
       tell('song', song);
@@ -921,7 +921,7 @@ export const createFakeDeck = (
     open: vi.fn<Deck['open']>((name) => {
       song = { ...(saved.get(name) ?? song), canUndo: false };
       before = [];
-      isPicked = song.bars !== EMPTY.bars;
+      isPicked = !hasMusic(song) && song.bars !== EMPTY.bars;
       return Promise.resolve(everything());
     }),
     begin: vi.fn<Deck['begin']>(() =>
