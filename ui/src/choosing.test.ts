@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/svelte';
+import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OWN } from './ready';
 import { createStore } from './test/app';
@@ -146,6 +146,51 @@ describe('a group', () => {
     await press('Bass');
     await press('Keys');
     expect(soundsShown()).toContain('Rock organ');
+  });
+
+  /** Rows of three on the smallest screen, where only a few of them fit. */
+  const [ROW, HIGH, FITS] = [49, 44, 218];
+  const layOut = () => {
+    const topOf = (element: HTMLElement) =>
+      element.parentElement === list()
+        ? Math.floor((laidOut().get(element)?.top ?? 0) / 20) * ROW
+        : 0;
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return topOf(this);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HIGH);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(FITS);
+  };
+  const isInView = (element: HTMLElement) => {
+    const top = element.offsetTop - list().scrollTop;
+    return top >= 0 && top + HIGH <= FITS;
+  };
+
+  it.each(['One string', 'Reeds'])(
+    'shows the first sounds of %s when that is opened',
+    async (family) => {
+      layOut();
+      await openSounds();
+      await press('Strings, brass');
+      await press(new RegExp(`^${family},`));
+      await waitFor(() => {
+        expect(list().scrollTop).toBeGreaterThan(0);
+      });
+      const first = PRESETS.find((one) => one.family === family && !one.isStarter)?.name ?? '';
+      expect(isInView(shown().getByRole('button', { name: first }))).toBe(true);
+      expect(isInView(shown().getByRole('heading', { name: family }))).toBe(true);
+    },
+  );
+
+  it.each(['Contrabass', 'Shehnai', 'Hills'])('shows %s when that plays', async (name) => {
+    layOut();
+    await openSounds({ ...REAL, parts: playing(part(name)) });
+    await waitFor(() => {
+      expect(list().scrollTop).toBeGreaterThan(0);
+    });
+    expect(isInView(shown().getByRole('button', { name }))).toBe(true);
   });
 
   it('has the synths under the names of their switches', async () => {

@@ -198,6 +198,26 @@ const TOUCHED = ':is(button:not(:disabled), input, select):not([inert] *)';
 /** On what the arrows go on from while something around the screen has the focus. */
 const AT = 'data-at';
 
+/** What the frame was at, for when that is replaced by something else. */
+type Spot = {
+  readonly element: HTMLElement;
+  readonly page: string | undefined;
+  readonly name: string;
+  readonly place: Place;
+  readonly groupPlace: Place;
+  /** Its group and everything around that, up to the screen. */
+  readonly around: readonly HTMLElement[];
+};
+const spots = new WeakMap<HTMLElement, Spot>();
+
+const nameOf = (element: HTMLElement) =>
+  element.getAttribute('aria-label') ?? element.textContent.trim();
+
+const partsAround = (screen: HTMLElement, element: HTMLElement): readonly HTMLElement[] =>
+  element === screen || !element.parentElement
+    ? [element]
+    : [element, ...partsAround(screen, element.parentElement)];
+
 /** Remembers where somebody is on the screen, also when they touched it. */
 export const stayAt = (screen: HTMLElement, element: EventTarget | null) => {
   if (!(element instanceof HTMLElement)) return;
@@ -205,6 +225,15 @@ export const stayAt = (screen: HTMLElement, element: EventTarget | null) => {
     before.removeAttribute(AT);
   });
   element.setAttribute(AT, '');
+  const group = groupOf(screen, element);
+  spots.set(screen, {
+    element,
+    page: screen.dataset.page,
+    name: nameOf(element),
+    place: placeOf(element),
+    groupPlace: placeOf(group),
+    around: partsAround(screen, group),
+  });
 };
 
 /** The button of the page that is open, or Main for a page that has none. */
@@ -212,11 +241,88 @@ const firstPlace = (screen: HTMLElement) =>
   screen.querySelector<HTMLElement>('nav > [aria-current]') ??
   screen.querySelector<HTMLElement>(TOUCHED);
 
+const nearest = (elements: readonly HTMLElement[], to: Place) => {
+  const there = seenBy(to, 'down');
+  return elements
+    .map((element) => {
+      const { along, across } = seenBy(placeOf(element), 'down');
+      const far = [
+        Math.max(0, gap(along, there.along)) + Math.max(0, gap(across, there.across)),
+        Math.abs(middle(along) - middle(there.along)) +
+          Math.abs(middle(across) - middle(there.across)),
+      ];
+      return { element, far };
+    })
+    .toSorted((one, other) => compare(one.far, other.far))[0]?.element;
+};
+
+/** These lead to other pages, so nobody comes to them by accident. */
+const WAYS_OUT = '[aria-label="Top bar"], [aria-label="Where you are"]';
+
+/** What is left in a part of the page. What can't be pressed now only counts when there is nothing else. */
+const leftIn = (part: HTMLElement) => {
+  const all = [...part.querySelectorAll<HTMLElement>('button, input, select')].filter(
+    (element) => part.closest(WAYS_OUT) ?? !element.closest(WAYS_OUT),
+  );
+  const usable = all.filter((element) => element.matches(TOUCHED));
+  return usable.length > 0 ? usable : all;
+};
+
+/** The first answer to a question changes nothing, so a second press by accident does no harm. */
+const firstAnswer = (part: HTMLElement, elements: readonly HTMLElement[]) => {
+  const question = part.querySelector('[role=alert]');
+  return elements.find(
+    (element) =>
+      question && question.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+};
+
+/** The same button in another place, or else the nearest thing in what is left of its group. */
+const instead = (screen: HTMLElement, { name, place, groupPlace, around }: Spot) => {
+  const same = leftIn(screen).filter((element) => name !== '' && nameOf(element) === name);
+  if (same.length === 1) return same[0];
+  const part = around.find((one) => screen.contains(one) && leftIn(one).length > 0);
+  if (!part) return undefined;
+  const left = leftIn(part);
+  const answer = firstAnswer(part, left);
+  if (answer) return answer;
+  const group = nearest([...new Set(left.map((element) => groupOf(screen, element)))], groupPlace);
+  return nearest(
+    left.filter((element) => groupOf(screen, element) === group),
+    place,
+  );
+};
+
+/** Puts the frame at what came instead of what it was at. On another page it begins again. */
+const settle = (screen: HTMLElement) => {
+  const spot = spots.get(screen);
+  if (!spot || screen.contains(spot.element)) return;
+  spots.delete(screen);
+  if (spot.page === screen.dataset.page) stayAt(screen, instead(screen, spot) ?? null);
+};
+
+/** Keeps the frame on the page while buttons come and go. */
+export const keepPlace = (screen: HTMLElement) => {
+  const watching = new MutationObserver(() => {
+    settle(screen);
+  });
+  watching.observe(screen, { childList: true, subtree: true });
+  return () => {
+    watching.disconnect();
+  };
+};
+
 /** Where the frame is. The window can be behind another one, so `:focus` says too little. */
-const placeNow = (screen: HTMLElement) =>
-  [...screen.querySelectorAll<HTMLElement>(TOUCHED)].find((it) => it === document.activeElement) ??
-  screen.querySelector<HTMLElement>(`[${AT}]`) ??
-  firstPlace(screen);
+const placeNow = (screen: HTMLElement) => {
+  settle(screen);
+  return (
+    [...screen.querySelectorAll<HTMLElement>(TOUCHED)].find(
+      (it) => it === document.activeElement,
+    ) ??
+    screen.querySelector<HTMLElement>(`[${AT}]`) ??
+    firstPlace(screen)
+  );
+};
 
 /** When something else opens the page of this tab, nobody stays on the tab of the page before. */
 export const openTab = (tab: HTMLElement) => {
@@ -296,6 +402,8 @@ export const steer = (screen: HTMLElement, arrow: Arrow) => {
   if (!current) return;
   if (arrow === 'ok') {
     current.focus();
+    // It can be somewhere else by now than when somebody came to it.
+    stayAt(screen, current);
     current.click();
     return;
   }

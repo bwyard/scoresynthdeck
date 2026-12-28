@@ -13,7 +13,8 @@
   };
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { tape } = $derived(session);
+  /** The same as the keys and the real buttons do. */
+  const { tape, commands } = $derived(session);
 </script>
 
 <section>
@@ -21,7 +22,7 @@
     title={TITLES[tape.plays]}
     note={tape.playing ? 'playing now' : 'the song'}
     isOn={tape.playing}
-    onclick={tape.togglePlay}
+    onclick={commands.play}
   >
     {tape.playing ? 'Stop' : 'Play'} <kbd>Space</kbd>
   </Button>
@@ -29,7 +30,7 @@
     title="Records what you play"
     note={tape.recording ? 'and keep it' : 'what you play'}
     isRecording={tape.recording}
-    onclick={tape.toggleRecord}
+    onclick={commands.record}
   >
     {tape.recording ? 'Finish' : 'Record'} <kbd>R</kbd>
   </Button>
@@ -37,7 +38,7 @@
     title="Records what the microphone hears"
     note={tape.listening ? 'and keep it' : 'your voice'}
     isRecording={tape.listening}
-    onclick={tape.toggleMicrophone}
+    onclick={commands.microphone}
   >
     {tape.listening ? 'Finish' : 'Microphone'} <kbd>M</kbd>
   </Button>
@@ -46,7 +47,7 @@
     note={tape.clicking ? 'on' : 'off'}
     isOn={tape.clicking}
     aria-pressed={tape.clicking}
-    onclick={tape.toggleClick}
+    onclick={commands.click}
   >
     Click
   </Button>
@@ -56,7 +57,7 @@
     title="Takes back the last change"
     note="last change"
     disabled={!session.canUndo}
-    onclick={session.commands.undo}>Undo</Button
+    onclick={commands.undo}>Undo</Button
   >
   <SongFiles {session} />
 </section>

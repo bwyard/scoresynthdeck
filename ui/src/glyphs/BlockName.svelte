@@ -3,21 +3,30 @@
 
   type Props = {
     name: string;
-    /** Set when this and what is under it should get all the room. */
-    isAtTop?: boolean;
+    /** Set for a block that somebody opens. */
+    isOpened?: boolean;
   };
   /** The name above a block of sounds. */
-  const { name, isAtTop = false }: Props = $props();
+  const { name, isOpened = false }: Props = $props();
 
-  const comeToTop = (heading: HTMLElement) => {
+  /** The block above it comes to the top, but never so that nothing of this one shows. */
+  const comeIntoSight = (heading: HTMLElement) => {
     void tick().then(() => {
       const list = heading.parentElement;
-      if (list) list.scrollTop = heading.offsetTop - list.offsetTop;
+      if (!list) return;
+      const above = [...list.querySelectorAll('h3')].findLast(
+        (other) => other.offsetTop < heading.offsetTop,
+      );
+      const chosen = list.querySelector<HTMLElement>('h3:last-of-type ~ [aria-pressed=true]');
+      const shown = chosen ?? heading.nextElementSibling;
+      const bottom = shown instanceof HTMLElement ? shown.offsetTop + shown.offsetHeight : 0;
+      const top = (above ?? heading).offsetTop;
+      list.scrollTop = Math.max(top, bottom - list.clientHeight) - list.offsetTop;
     });
   };
 </script>
 
-<h3 {@attach isAtTop && comeToTop}>{name}</h3>
+<h3 {@attach isOpened && comeIntoSight}>{name}</h3>
 
 <style>
   h3 {
