@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
-  import type { News } from '../news';
+  import { type News, newsText } from '../news';
 
   type Props = {
     news: News;
@@ -12,12 +12,10 @@
     /** Something to press at the end of the line. */
     children?: Snippet;
   };
-  /** Where somebody is and how they got there. News takes the place of what comes next. */
+  /** Where somebody is and how they got there. News takes the place of what comes next, but a trouble never does. */
   const { news, path, next = '', before, children }: Props = $props();
   const BETWEEN = ' › ';
-  const old = untrack(() => news);
-  /** The same words can be news again, such as when a song is saved twice. */
-  const isNews = $derived(news !== old);
+  const old = untrack(() => news.said);
 </script>
 
 <header role="group" aria-label="Where you are">
@@ -28,7 +26,7 @@
         {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
       {/each}
     </h2>
-    <p role="status">{isNews ? news.text : next}</p>
+    <p role="status" class={{ both: news.lasting }}>{newsText(news, { before: old, next })}</p>
   </div>
   {@render children?.()}
 </header>
@@ -56,6 +54,9 @@
   .above p {
     padding-bottom: 0.15em;
     line-height: 1.1;
+    white-space: normal;
+  }
+  .both {
     white-space: normal;
   }
   h2 {

@@ -409,8 +409,8 @@ pub async fn keep_loop(app: State<'_, App>, layer: Option<usize>) -> Answer<Kept
 }
 
 #[tauri::command]
-pub fn kept_loops(app: State<App>) -> Vec<KeptLoop> {
-    app.folder().map_or_default(loops::list)
+pub async fn kept_loops(app: State<'_, App>) -> Answer<Vec<KeptLoop>> {
+    Ok(app.folder().map_or_default(loops::list))
 }
 
 /// Puts a kept loop in the open part, as one more layer.

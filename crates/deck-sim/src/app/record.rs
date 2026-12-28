@@ -95,7 +95,7 @@ impl App {
             return Err("it is recording a layer now".into());
         }
         self.end_trying();
-        *locked(&self.trying) = None;
+        locked(&self.trying).end();
         let microphone = self.microphone()?;
         self.sample_with(microphone, part);
         Ok(())
