@@ -32,6 +32,10 @@
       onchange={(next) => {
         text = next;
       }}
+      {@attach (box: HTMLInputElement) => {
+        // Typing plays keys and pads until this has it.
+        box.focus();
+      }}
     />
     <Button
       size="tight"

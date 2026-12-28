@@ -25,11 +25,15 @@
       : 'To change a pad or the piano, play it first. Then pick a sound, or press Beat.',
   );
 
+  const cover = (next: 'help' | 'licences') => {
+    session.endUnseen();
+    view = next;
+  };
   const openHelp = () => {
-    view = 'help';
+    cover('help');
   };
   const openLicences = () => {
-    view = 'licences';
+    cover('licences');
   };
   /** Help and Back are about this window. All other keys are for the deck. */
   const act = (by: string, action: Action) => {

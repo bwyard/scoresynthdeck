@@ -105,12 +105,17 @@ export const createLayering = ({ tape, say }: Around) => {
   const choose = (next: number) => {
     wanted = inRange(next, 0, rows.length - 1);
   };
-  /** One after the other, so that quick turns all count. */
-  const change = (how: (row: Row) => Change | undefined) =>
-    inTurn(() => {
-      const next = row && how(row);
+  /** One after the other, so that quick turns all count, each for the layer that was chosen when it was made. */
+  const change = (how: (row: Row) => Change | undefined) => {
+    const [mine, count, part] = [at, rows.length, tape.song.open];
+    return inTurn(() => {
+      // With a layer less, or in another part, that number can be another layer.
+      if (rows.length < count || tape.song.open !== part) return undefined;
+      const now = rows[mine];
+      const next = now && how(now);
       return next && tape.edit(next);
     });
+  };
   const setVolume = (next: (volume: number) => number) =>
     change(({ layer, volume }) => {
       const value = next(volume);
@@ -204,8 +209,9 @@ export const createLayering = ({ tape, say }: Around) => {
     louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
     /** Does the same with this layer in all other parts. */
     everywhere: async () => {
-      await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
-      say(`${row?.layer === null ? 'Every beat' : 'This layer'} is as loud in all parts`);
+      const name = row?.layer === null ? 'Every beat' : 'This layer';
+      const isDone = await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
+      if (isDone) say(`${name} is as loud in all parts`);
     },
     remove: () => {
       if (isBusy()) return undefined;

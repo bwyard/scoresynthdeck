@@ -35,7 +35,7 @@
   import SampleFiles from '../../sigils/SampleFiles.svelte';
   import SamplePage from '../../sigils/SamplePage.svelte';
   import StopsPage from '../../sigils/StopsPage.svelte';
-  import { jump, openTab, stayAt, steer } from '../../steer';
+  import { jump, keepPlace, openTab, stayAt, steer } from '../../steer';
   import { COMMANDS } from '../../commands';
   import { dialsOf } from '../../dials';
 
@@ -140,11 +140,13 @@
 <section
   class={['device', { roomy: height >= ROOMY }]}
   aria-label="Screen"
+  data-page={session.side}
   style:width="{width}px"
   style:height="{height}px"
   onfocusin={({ currentTarget, target }) => {
     stayAt(currentTarget, target);
   }}
+  {@attach keepPlace}
   {@attach (screen) =>
     session.steerWith({
       step: (arrow) => {
