@@ -172,16 +172,25 @@ impl App {
 
     /// The list, with what is wrong in it. That is looked up again unless a show is on.
     pub fn show(&self) -> Answer<Show> {
+        let place = Place::from(self.folder()?);
+        self.show_with(|songs| shows::wrong_in(place, songs))
+    }
+
+    /// Looking can take long. Nobody else has to wait for it, least of all what follows the deck.
+    fn show_with(&self, look: impl FnOnce(&[String]) -> BTreeMap<String, Wrong>) -> Answer<Show> {
+        let songs = {
+            let mut show = locked(&self.show);
+            self.read_show(&mut show)?;
+            if show.on.is_some() {
+                return Ok(show.shown());
+            }
+            show.names().to_vec()
+        };
+        let wrong = look(&songs);
         let mut show = locked(&self.show);
-        self.read_show(&mut show)?;
-        if show.on.is_none() {
-            let place = Place::from(self.folder()?);
-            let names: BTreeSet<_> = show.names().iter().cloned().collect();
-            let wrong = names.into_iter().filter_map(|name| {
-                let wrong = shows::wrong_with(place, &name)?;
-                Some((name, wrong))
-            });
-            show.wrong = wrong.collect();
+        // Whoever changed the list meanwhile looked again.
+        if show.on.is_none() && show.names() == songs {
+            show.wrong = wrong;
         }
         Ok(show.shown())
     }

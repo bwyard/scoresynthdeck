@@ -1,5 +1,6 @@
 import type { Deck } from './deck';
 import type { LayerApart } from './types/LayerApart';
+import { createNewest } from './turns';
 import type { SavedApart } from './types/SavedApart';
 import type { Song } from './types/Song';
 
@@ -25,15 +26,14 @@ export const createApart = ({ deck, say, look }: Around) => {
   /** Which file is made now, of how many. */
   let progress = $state.raw<readonly [at: number, of: number] | null>(null);
   let result = $state('');
-  let asked = 0;
+  const ask = createNewest();
 
   /** `_song` is the one that is shown, so that whoever asks does it again when that changes. */
   const refresh = async (_song?: Song) => {
-    asked += 1;
-    const mine = asked;
+    const isWanted = ask();
     const next = await deck.layersApart(isWhole);
     // Somebody may have asked for something else meanwhile.
-    if (mine === asked) layers = next;
+    if (isWanted()) layers = next;
   };
   const make = async () => {
     progress = [0, layers.filter(({ isOff }) => !isOff).length];
