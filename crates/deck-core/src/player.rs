@@ -680,6 +680,7 @@ fn rendered<const CHANNELS: usize>(
     let mut player = Player::new(sample_rate, Arc::clone(song));
     let mut rack = Rack::new(sample_rate);
     let wanted = player.effects();
+    rack.begin(&wanted);
     let is_whole = song.is_arranged();
     let end = if is_whole {
         song.whole_length()
@@ -691,7 +692,7 @@ fn rendered<const CHANNELS: usize>(
         let mut mix = [SILENCE; BLOCK];
         player.render(&mut mix, &mut |_| {});
         for frame in mix {
-            sound.extend(channels(rack.after(frame, 0.0, &wanted).map(finish)));
+            sound.extend(channels(rack.after(frame, SILENCE, &wanted).map(finish)));
         }
     };
     player.end = end;

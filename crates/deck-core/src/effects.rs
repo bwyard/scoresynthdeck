@@ -177,14 +177,14 @@ impl Rack {
         }
     }
 
-    /// The sound with its effects. `click` is the part of it that gets none. An echo comes from the side of
+    /// The sound with its effects. `dry` is the part of it that gets none. An echo comes from the side of
     /// its sound, and the room from both.
-    pub fn after(&mut self, sound: Frame, click: f32, wanted: &Wanted) -> Frame {
+    pub fn after(&mut self, sound: Frame, dry: Frame, wanted: &Wanted) -> Frame {
         if !wanted.is_on && self.draining == 0 {
             return sound;
         }
         self.follow(wanted);
-        let entering = sound.map(|x| (x - click) * self.open);
+        let entering = [sound[0] - dry[0], sound[1] - dry[1]].map(|x| x * self.open);
         let echo = self.echo.step(entering, wanted.echoes);
         let echo = echo.map(|x| x * self.echo_level);
         let heard = [entering[0] + echo[0], entering[1] + echo[1]];
@@ -199,18 +199,23 @@ impl Rack {
         [sound[0] + added[0], sound[1] + added[1]]
     }
 
-    /// Makes them as good as new. That clicks while they are heard.
-    pub fn clear(&mut self) {
-        let off = Wanted::of(Effects::default(), FIRST_TEMPO);
-        self.silence();
-        self.echo.jump_to(off.echoes);
-        self.reverb.jump_to(off.room);
-        self.limiters.iter_mut().for_each(Limiter::clear);
-        self.open = 0.0;
-        self.echo_level = 0.0;
-        self.reverb_level = 0.0;
+    /// Begins with a song at its levels, as if it had been there for a while. Else a short hit on the first beat would
+    /// have no echo. They have to be silent.
+    pub fn begin(&mut self, wanted: &Wanted) {
+        self.echo.jump_to(wanted.echoes);
+        self.reverb.jump_to(wanted.room);
+        self.open = f32::from(u8::from(wanted.is_on));
+        self.echo_level = wanted.echo;
+        self.reverb_level = wanted.reverb;
         self.quiet = 0;
         self.draining = 0;
+    }
+
+    /// Makes them as good as new. That clicks while they are heard.
+    pub fn clear(&mut self) {
+        self.silence();
+        self.limiters.iter_mut().for_each(Limiter::clear);
+        self.begin(&Wanted::of(Effects::default(), FIRST_TEMPO));
     }
 
     /// Whether anything was heard of them in this moment.
@@ -348,7 +353,7 @@ mod tests {
     fn added(sound: &[f32], wanted: &Wanted) -> Vec<f32> {
         let mut rack = Rack::new(RATE);
         let after = sound.iter().map(|x| {
-            let [left, right] = rack.after([*x; 2], 0.0, wanted);
+            let [left, right] = rack.after([*x; 2], SILENCE, wanted);
             assert_eq!(left.to_bits(), right.to_bits());
             left - x
         });
@@ -361,7 +366,7 @@ mod tests {
             let mut rack = Rack::new(RATE);
             (0..RATE).fold([0.0_f32; 2], |top, n| {
                 let x = if n < 4_800 { 0.5 } else { 0.0 };
-                let [left, right] = rack.after([x, 0.0], 0.0, wanted);
+                let [left, right] = rack.after([x, 0.0], SILENCE, wanted);
                 [top[0].max((left - x).abs()), top[1].max(right.abs())]
             })
         };
@@ -421,11 +426,11 @@ mod tests {
         let mut rack = Rack::new(RATE);
         let on = wanted(1.0, 0.0);
         for _ in 0..4_800 {
-            rack.after(SILENCE, 0.0, &on);
+            rack.after(SILENCE, SILENCE, &on);
         }
         assert_eq!(rack.quiet, 4_800);
         for _ in 0..RATE {
-            rack.after([0.5; 2], 0.0, &on);
+            rack.after([0.5; 2], SILENCE, &on);
         }
         assert!(rack.quiet < 480, "{}", rack.quiet);
     }
@@ -436,15 +441,15 @@ mod tests {
         let on = wanted(1.0, 0.5);
         let levels = |rack: &Rack| [rack.open, rack.echo_level, rack.reverb_level];
         for _ in 0..720 {
-            rack.after(SILENCE, 0.0, &on);
+            rack.after(SILENCE, SILENCE, &on);
         }
         assert!(levels(&rack).iter().all(|x| (x - 0.5).abs() < 1e-3));
         for _ in 0..730 {
-            rack.after(SILENCE, 0.0, &on);
+            rack.after(SILENCE, SILENCE, &on);
         }
         assert_eq!(levels(&rack), [1.0, 1.0, 0.75]);
         for _ in 0..1_450 {
-            rack.after(SILENCE, 0.0, &wanted(0.0, 0.0));
+            rack.after(SILENCE, SILENCE, &wanted(0.0, 0.0));
         }
         assert_eq!(levels(&rack), [0.0; 3]);
     }
@@ -453,15 +458,15 @@ mod tests {
     fn it_works_on_until_its_memory_is_empty_and_then_rests() {
         const FRAMES: usize = 6_002;
         let mut rack = Rack::new(1_000);
-        rack.after(SILENCE, 0.0, &wanted(1.0, 1.0));
+        rack.after(SILENCE, SILENCE, &wanted(1.0, 1.0));
         assert_eq!(rack.draining, FRAMES);
         let off = wanted(0.0, 0.0);
         for left in (0..FRAMES).rev() {
-            rack.after(SILENCE, 0.0, &off);
+            rack.after(SILENCE, SILENCE, &off);
             assert_eq!(rack.draining, left);
         }
         let quiet = rack.quiet;
-        assert_eq!(rack.after([0.5; 2], 0.0, &off), [0.5; 2]);
+        assert_eq!(rack.after([0.5; 2], SILENCE, &off), [0.5; 2]);
         assert_eq!(rack.quiet, quiet, "it still works");
     }
 }

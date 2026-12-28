@@ -18,6 +18,12 @@ const SHORT_FADE_SECONDS: f32 = 0.03;
 const JUMP_LEFT: f32 = 0.99;
 const NOTHING: f32 = 1e-6;
 
+/// What is left of a jump after one more sample.
+pub(crate) fn fading(jump: Frame) -> Frame {
+    let left = jump.map(|x| x * JUMP_LEFT);
+    left.map(|x| if x.abs() < NOTHING { 0.0 } else { x })
+}
+
 /// Everything that makes the sound of a song.
 pub(crate) struct Voices<'a> {
     pub player: &'a mut Player,
@@ -43,6 +49,11 @@ pub(crate) struct Ringing {
     left: usize,
     /// How many of them it fades.
     fade: usize,
+    /// How loud what the song plays still is, and how much of that goes in every frame. The echoes are not in it.
+    song: (f32, f32),
+    /// What the hand played when its sound went to other effects. It goes away here, and only in the
+    /// echoes, so that these have no click.
+    hand: Frame,
     /// Frames since anything of it was heard.
     quiet: usize,
     last: Frame,
@@ -66,6 +77,8 @@ impl Ringing {
             sample_rate: sample_rate as usize,
             left: 0,
             fade: 0,
+            song: (1.0, 0.0),
+            hand: SILENCE,
             quiet: 0,
             last: SILENCE,
             jump: SILENCE,
@@ -103,20 +116,26 @@ impl Ringing {
         player.set_push(push);
         player.follow(led);
         player.run(false, is_whole);
+        rack.begin(&player.effects());
     }
 
     /// Lets the same song begin again with voices and effects in which nothing is left, so that it sounds as in a file.
-    /// The old sound fades quickly. While somebody plays along it rings out, because the echoes of their notes are in
-    /// it too.
-    pub fn begin_again(&mut self, player: &mut Player, rack: &mut Rack, is_alone: bool) {
+    /// The old sound fades quickly. `hand` is the last that was heard of somebody who plays along. Then the echoes ring
+    /// out, because those of their notes are in them too.
+    pub fn begin_again(&mut self, player: &mut Player, rack: &mut Rack, hand: Option<Frame>) {
         self.make_room();
         player.stop();
         self.player.play_as(player);
         std::mem::swap(player, &mut self.player);
         std::mem::swap(rack, &mut self.rack);
+        rack.begin(&player.effects());
         self.ring_out();
-        if is_alone {
-            self.fade = (SHORT_FADE_SECONDS * self.sample_rate as f32) as usize;
+        let short = SHORT_FADE_SECONDS * self.sample_rate as f32;
+        if let Some(hand) = hand {
+            self.song.1 = 1.0 / short;
+            self.hand = hand;
+        } else {
+            self.fade = short as usize;
             self.left = self.fade;
         }
     }
@@ -133,6 +152,8 @@ impl Ringing {
         self.left = LONGEST_SECONDS * self.sample_rate;
         self.fade = LAST_FADE_SECONDS * self.sample_rate;
         self.quiet = 0;
+        self.song = (1.0, 0.0);
+        self.hand = SILENCE;
     }
 
     /// Ends all of it at once, and lets go of its song. The voices and effects are as good as new after it. It clicks
@@ -164,8 +185,7 @@ impl Ringing {
         for frame in &mut mix {
             *frame = [frame[0] + self.jump[0], frame[1] + self.jump[1]];
             self.last = *frame;
-            let left = self.jump.map(|jump| jump * JUMP_LEFT);
-            self.jump = left.map(|jump| if jump.abs() < NOTHING { 0.0 } else { jump });
+            self.jump = fading(self.jump);
         }
         mix
     }
@@ -174,6 +194,11 @@ impl Ringing {
         let seconds = BLOCK as f32 / self.sample_rate as f32;
         let levels = self.mix.levels;
         self.player.render(mix, &mut |_| {});
+        for frame in mix.iter_mut() {
+            let (gain, step) = self.song;
+            *frame = frame.map(|x| x * gain);
+            self.song.0 = (gain - step).max(0.0);
+        }
         self.live.render_at(Some(self.player.clock()), levels, mix);
         let gains = self
             .theremin_gain
@@ -184,10 +209,13 @@ impl Ringing {
         let fade = self.fade.max(1) as f32;
         for frame in mix {
             let gain = (self.left as f32 / fade).min(1.0);
-            *frame = self.rack.after(*frame, 0.0, &wanted).map(|x| x * gain);
+            // Added only to what the effects get.
+            let dry = self.hand.map(|x| -x);
+            self.hand = fading(self.hand);
+            *frame = self.rack.after(*frame, dry, &wanted).map(|x| x * gain);
             self.left = self.left.saturating_sub(1);
         }
-        let sounds = !self.player.is_silent()
+        let sounds = (!self.player.is_silent() && self.song.0 > 0.0)
             || !self.live.is_silent()
             || !self.theremin.is_silent()
             || self.rack.is_heard();

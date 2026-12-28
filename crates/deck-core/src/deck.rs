@@ -5,7 +5,7 @@ use crate::leaving::Leaving;
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Led, Player};
-use crate::ringing::{Ringing, Voices};
+use crate::ringing::{Ringing, Voices, fading};
 use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::swing::Swing;
@@ -398,6 +398,10 @@ pub struct Deck<H> {
     song: Option<Box<SongHalf>>,
     helper: H,
     rack: Rack,
+    /// The last that was heard of what is played by hand.
+    hand: Frame,
+    /// What of that is still in the effects of the song before, after the song began again. It goes away.
+    moved: Frame,
     hush: Hush,
     told_waiting: Option<usize>,
     leaving: Leaving,
@@ -492,6 +496,8 @@ impl<H: Helper> Deck<H> {
             })),
             helper,
             rack: Rack::new(sample_rate),
+            hand: SILENCE,
+            moved: SILENCE,
             hush: Hush::new(sample_rate),
             told_waiting: None,
             leaving: Leaving::default(),
@@ -756,11 +762,13 @@ impl<H: Helper> Deck<H> {
 
     fn conduct(&mut self, order: &Order, heard: &mut impl FnMut(Heard)) {
         let is_alone = self.live.is_silent() && self.theremin.is_silent();
+        let hand = (!is_alone).then_some(self.hand);
         let Some(SongHalf { player, before, .. }) = self.song.as_deref_mut() else {
             return;
         };
         if is_from_the_start(order) {
-            before.begin_again(player, &mut self.rack, is_alone);
+            before.begin_again(player, &mut self.rack, hand);
+            self.moved = hand.unwrap_or(SILENCE);
         }
         conduct(player, order, heard);
     }
@@ -852,6 +860,7 @@ impl<H: Helper> Deck<H> {
             let gains = self.theremin_gain.next(wanted, self.block_seconds);
             let hand = std::iter::repeat_with(|| self.theremin.next());
             add(&mut mix, hand, gains);
+            self.hand = mix[BLOCK - 1];
             block.copy_from_slice(&mix);
         }
         self.song = self.helper.finish();
@@ -865,7 +874,9 @@ impl<H: Helper> Deck<H> {
                 let frames = block.iter_mut().zip(sound).zip(clicks).zip(rung);
                 for ((((out, song), click), rung), gain) in frames.zip(gains) {
                     let both = [out[0] + song[0], out[1] + song[1]];
-                    let [left, right] = self.rack.after(both, *click, &wanted);
+                    let dry = self.moved.map(|x| x + click);
+                    self.moved = fading(self.moved);
+                    let [left, right] = self.rack.after(both, dry, &wanted);
                     let open = self.hush.next();
                     *out = [
                         finish((left + rung[0]) * gain[0]) * open,
