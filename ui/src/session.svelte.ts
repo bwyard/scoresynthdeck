@@ -53,6 +53,7 @@ import { createHolding } from './holding';
 import { type Arrow, isArrow, type Steering } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
+import { createClickNotes } from './clicks.svelte';
 import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
@@ -123,6 +124,7 @@ export type Side =
   | 'show'
   | 'tapping'
   | 'shows'
+  | 'clicks'
   | 'files'
   | 'record'
   | 'sample'
@@ -145,7 +147,14 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
 type Front = 'deck' | 'computer';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
-export const createSession = (deck: Deck, store: Store) => {
+export const createSession = (given: Deck, store: Store) => {
+  /** What somebody uses, for test sessions. It also sees whether a press asks anything of the deck. */
+  const clicks = createClickNotes(
+    given,
+    () => side,
+    () => tape.playing || tape.recording || tape.listening,
+  );
+  const deck = clicks.watched;
   let sounds = $state.raw<readonly Sound[]>([]);
   /** What the knobs do while a sample plays. */
   let sampler = $state.raw<Sound | null>(null);
@@ -683,6 +692,7 @@ export const createSession = (deck: Deck, store: Store) => {
     gear: () => gear.look(),
     settings: () => Promise.all([gear.look(), concert.look()]),
     midi: () => Promise.all([midi.look(), sharing.look()]),
+    clicks: () => clicks.look(),
     files: () => sampling.openFiles(),
     kits: () => sampling.lookAtKits(),
   };
@@ -778,14 +788,16 @@ export const createSession = (deck: Deck, store: Store) => {
     nextSong: concert.next,
     panic: stage.panic,
   };
-  const arrows = createHolding<Arrow>(
-    (arrow) => steering?.step(arrow),
-    (arrow) => {
-      if (arrow === 'left' || arrow === 'right') return;
+  const step = (arrow: Arrow) => {
+    clicks.steering(arrow, false, () => steering?.step(arrow));
+  };
+  const arrows = createHolding<Arrow>(step, (arrow) => {
+    if (arrow === 'left' || arrow === 'right') return;
+    clicks.steering(arrow, true, () => {
       const group = steering?.jump(arrow);
       if (group !== undefined) say(group);
-    },
-  );
+    });
+  });
   /** Left and right have nothing to wait for, but never go before what is still down. */
   const pressArrow = (arrow: Arrow) => {
     if (arrow !== 'left' && arrow !== 'right') {
@@ -793,11 +805,11 @@ export const createSession = (deck: Deck, store: Store) => {
       return;
     }
     arrows.finish();
-    steering?.step(arrow);
+    step(arrow);
   };
   const run = (command: Command) => orSay('That did not work', commands[command]);
   const pressButton = (button: string) => {
-    if (isArrow(button)) steering?.step(button);
+    if (isArrow(button)) step(button);
     const job = buttons.jobOf(button);
     if (job) void run(job);
   };
@@ -827,6 +839,7 @@ export const createSession = (deck: Deck, store: Store) => {
     const job = buttons.jobOf(button);
     if (!job) return;
     arrows.finish();
+    clicks.fromMidi(job);
     obey(job, at);
   };
 
@@ -850,8 +863,14 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressed(control.button, control.at);
     if (control.kind === 'release' && isArrow(control.button)) arrows.letGo(control.button);
-    if (control.kind === 'turn') turnBy(control.knob, control.by);
-    if (control.kind === 'do' && isCommand(control.command)) obey(control.command, control.at);
+    if (control.kind === 'turn') {
+      clicks.fromMidi('Knobs');
+      turnBy(control.knob, control.by);
+    }
+    if (control.kind === 'do' && isCommand(control.command)) {
+      clicks.fromMidi(control.command);
+      obey(control.command, control.at);
+    }
   };
 
   /** Nothing plays any more, and nobody asked for that. */
@@ -967,6 +986,8 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Which layout and size of the deck are shown. */
     trying,
     coach,
+    /** What somebody uses, for test sessions. */
+    clicks,
     commands,
     pressButton,
     get sounds() {

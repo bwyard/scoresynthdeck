@@ -196,8 +196,11 @@ const findNext = (all: readonly HTMLElement[], current: HTMLElement, way: Way) =
   return entered ? enter(current, entered.seen, way) : next;
 };
 
+const TOUCHED = 'button:not(:disabled), input, select';
 /** What is under a box that is open can't be touched until that is closed. */
-const TOUCHED = ':is(button:not(:disabled), input, select):not([inert] *)';
+const isFree = (element: Element) => element.closest('[inert]') === null;
+const touchedIn = (screen: HTMLElement) =>
+  [...screen.querySelectorAll<HTMLElement>(TOUCHED)].filter(isFree);
 /** On what the arrows go on from while something around the screen has the focus. */
 const AT = 'data-at';
 
@@ -241,8 +244,7 @@ export const stayAt = (screen: HTMLElement, element: EventTarget | null) => {
 
 /** The button of the page that is open, or Main for a page that has none. */
 const firstPlace = (screen: HTMLElement) =>
-  screen.querySelector<HTMLElement>('nav > [aria-current]') ??
-  screen.querySelector<HTMLElement>(TOUCHED);
+  screen.querySelector<HTMLElement>('nav > [aria-current]') ?? touchedIn(screen)[0];
 
 const nearest = (elements: readonly HTMLElement[], to: Place) => {
   const there = seenBy(to, 'down');
@@ -267,7 +269,7 @@ const leftIn = (part: HTMLElement) => {
   const all = [...part.querySelectorAll<HTMLElement>('button, input, select')].filter(
     (element) => part.closest(WAYS_OUT) ?? !element.closest(WAYS_OUT),
   );
-  const usable = all.filter((element) => element.matches(TOUCHED));
+  const usable = all.filter((element) => element.matches(TOUCHED) && isFree(element));
   return usable.length > 0 ? usable : all;
 };
 
@@ -319,7 +321,7 @@ export const keepPlace = (screen: HTMLElement) => {
 const placeNow = (screen: HTMLElement) => {
   settle(screen);
   return (
-    [...screen.querySelectorAll<HTMLElement>(TOUCHED)].find(
+    touchedIn(screen).find(
       (it) => it === document.activeElement,
     ) ??
     screen.querySelector<HTMLElement>(`[${AT}]`) ??
@@ -371,7 +373,7 @@ const wayIn = (screen: HTMLElement, group: HTMLElement, elements: readonly HTMLE
 };
 
 const nextGroup = (screen: HTMLElement, current: HTMLElement, by: number) => {
-  const all = [...screen.querySelectorAll<HTMLElement>(TOUCHED)];
+  const all = touchedIn(screen);
   const groups = [...new Set(all.map((element) => groupOf(screen, element)))];
   const group = groups[groups.indexOf(groupOf(screen, current)) + by];
   return (
@@ -412,7 +414,7 @@ export const steer = (screen: HTMLElement, arrow: Arrow) => {
   }
   const by = { left: -1, right: 1, up: 0, down: 0 }[arrow];
   if (by !== 0 && (adjust(current, by) || read(screen, current, by))) return;
-  const next = findNext([...screen.querySelectorAll<HTMLElement>(TOUCHED)], current, arrow);
+  const next = findNext(touchedIn(screen), current, arrow);
   if (!next) return;
   next.focus();
   stayAt(screen, next);

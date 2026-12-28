@@ -132,6 +132,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Settings', 'Songs for a show'],
   ['Settings', 'Speed by hand'],
   ['Settings', 'Which sounds show'],
+  ['Settings', 'Click notes'],
   ['Help'],
 ];
 

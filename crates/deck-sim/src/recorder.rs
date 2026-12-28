@@ -1248,7 +1248,7 @@ mod tests {
 
     #[test]
     fn a_song_that_is_saved_during_the_first_recording_is_as_long_as_it_is_by_then() {
-        let begun = recording(&taps(&[0, BAR + 50]));
+        let begun = recording(&taps(&[0, BAR + BAR / 2]));
         assert_eq!(begun.to_save().bars, 2);
         for (now, bars) in [(None, 2), (Some(4 * BAR), 4), (Some(30 * BAR), 8)] {
             let saved = begun.to_save_at(now);
