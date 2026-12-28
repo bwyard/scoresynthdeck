@@ -2,6 +2,7 @@
 import type { Cut } from "./Cut";
 import type { Movement } from "./Movement";
 import type { Shape } from "./Shape";
+import type { Strip } from "./Strip";
 
 /**
  * What the keys or one pad play.
@@ -26,4 +27,8 @@ sample?: Cut,
 /**
  * The pads that end when this one is hit. The first one is the lowest bit.
  */
-stops?: number, };
+stops?: number, 
+/**
+ * What the mixer does to it. It stays when another sound is picked, as the volume does.
+ */
+strip?: Strip, };

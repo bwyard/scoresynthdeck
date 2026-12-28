@@ -109,6 +109,18 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Bend notes on a keyboard',
+    steps: [
+      'Plug in a MIDI keyboard that has Pitch and Mod, as two buttons, wheels or a stick. They work at once, for all that you hold and play on the keys.',
+      'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Settings], then MIDI knobs and pedals, and Pitch bend.',
+      'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble.',
+      'Noise, such as a hi-hat, has no pitch, so there you hear only little of it.',
+      'When you pick another sound or pad, open or begin another song, or press Panic, both are set back. Let go of Pitch before you bend again, and move Mod a little.',
+      'Both are only for playing. A song does not remember them yet, so what you record sounds without them.',
+      'You can also give Mod a job, as a knob. Then it does that instead.',
+    ],
+  },
+  {
     title: 'Play in time with other devices',
     steps: [
       'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
@@ -169,6 +181,16 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
       'On a computer, the page More controls can also be made larger or smaller.',
+    ],
+  },
+  {
+    title: 'Write down which buttons you use',
+    steps: [
+      'This is only for trying the deck out together, to find what is hard to use. It is off until you turn it on.',
+      'Press [Settings], then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
+      'The deck now writes down when you press which button, on which page, and whether anything happened. It never writes sounds, songs, names, files or what you type.',
+      'It is all in one file on this computer or deck, and is never sent anywhere. Show where the file is says where. Throw the notes away asks first.',
+      'It stops when you turn it off, when you close the app, or when the file is full.',
     ],
   },
 ];
@@ -317,6 +339,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
+      'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
@@ -354,7 +387,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Easier playing on the screen. All but Hold to repeat is only for the piano keys.',
+      'Press [Settings], then Easier playing on the screen. All but Hold to repeat and Robot voice is only for the piano keys.',
       'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
       'Home is the note where a tune feels finished.',
       'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
@@ -395,6 +428,17 @@ export const GUIDES: readonly Guide[] = [
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
       'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
+    ],
+  },
+  {
+    title: 'Change only one sound of a layer',
+    steps: [
+      'Did you play many sounds into one layer? Then each of them can get a layer of its own.',
+      'Press Layers on [Main] or on [Build] and pick the layer. Split by sound is there when it has more than one sound.',
+      'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
+      'Now turn one off, make it softer or louder, give it another length, or take it out.',
+      'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
+      'What the microphone recorded and what the theremin plays can not be split.',
     ],
   },
   {
@@ -542,11 +586,23 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Let a robot count or spell',
+    steps: [
+      'Press [Sounds] and pick Robot voice, or Counting robot. On Main, Says picks a list, such as Numbers or Letters, and Word picks a word of it.',
+      'Every key and pad says that one word, high or low, so you can play a tune with it.',
+      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again. The list Vowels has no words, so it stays the same.',
+      'It begins with the word that you picked. It goes back to that one when you press [Play] or [Record], or pick The chosen word.',
+      'A chord says one word. An Arpeggio and Hold to repeat say a new word with every note.',
+      '[Record] keeps the word of every note. The song says them again the same way, also when this is off.',
+      'It is off when you start the app, and it is not in the song.',
+    ],
+  },
+  {
     title: 'Pull what you played into time',
     steps: [
       'Press [Build], then Layers, then Pull into time. It is for notes that you played a little early or late.',
       'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
-      'Choose a layer with − and +. Pull it a little goes half of the way, so it still sounds like you. Pull it fully goes all the way. [Undo] brings it back.',
+      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the step. 50% goes half of the way, so it still sounds like you. Then press Pull this layer, and all of it moves at once. [Undo] brings it back.',
       'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
       'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
       'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',
@@ -683,6 +739,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
       'Echo time goes with the beat. Room size goes from a small room to a hall.',
       'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+    ],
+  },
+  {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
+      'Solo lets you hear only one, until you leave the page. It is never saved.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit.',
     ],
   },
   {

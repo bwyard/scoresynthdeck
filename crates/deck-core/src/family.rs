@@ -143,6 +143,14 @@ impl Bodies {
         }
     }
 
+    /// Makes all of them as good as new.
+    pub fn clear(&mut self) {
+        self.plaits.clear();
+        self.score.stop();
+        self.sampler.stop();
+        self.own.clear();
+    }
+
     /// Whether it has to be without a trigger for a block before it can start again.
     pub fn is_triggered(&self) -> bool {
         self.plaits.is_triggered()

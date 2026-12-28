@@ -7,8 +7,9 @@
 )]
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Heard, Layer, Note, NoteChange, Order, Part,
-    STEP, Song, Span, SpanChange, Special, Track, When, first_parts, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Heard, KEYS, Layer, Note, NoteChange, Order,
+    Part, SOUNDS, STEP, Song, Span, SpanChange, Speakers, Special, Track, When, first_parts,
+    render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -513,6 +514,114 @@ fn a_note_of_a_layer_gets_the_sound_that_a_pad_has_now() {
         let how = NoteChange::Sound { layer, index, part };
         assert_eq!(after(song.clone(), [Change::Note { how }]), song);
     }
+}
+
+fn with_sound(song: &Song, index: usize, part: u8) -> Song {
+    let how = NoteChange::Sound {
+        layer: 0,
+        index,
+        part,
+    };
+    after(song.clone(), [Change::Note { how }])
+}
+
+fn places(song: &Song) -> Vec<f32> {
+    let notes = song.layers[0].notes.iter();
+    notes.map(|note| note.voice.strip.place).collect()
+}
+
+/// A pad with a place of its own is heard from there, and the other notes of the layer from where they were.
+#[test]
+fn a_note_that_gets_the_sound_of_a_pad_is_heard_from_the_place_of_that_pad() {
+    let mut song = layer(&[note(0, 60, 100), note(STEP, 62, 100)]);
+    song.layers[0].output.speakers = Speakers::Left;
+    song.parts[3].strip.place = 0.8;
+    let changed = with_sound(&song, 0, 3);
+    assert!(changed.is_sound());
+    assert_eq!(places(&changed), [0.8, 0.0]);
+    assert_eq!(changed.layers[0].output.speakers, Speakers::Both);
+    // The keys have no place of their own, so it is that of their speakers.
+    song.mix.keys.speakers = Speakers::Right;
+    let keys = after(with_sound(&song, 0, 3), []);
+    assert_eq!(places(&with_sound(&keys, 0, KEYS)), [1.0, 0.0]);
+    // Without any place of its own, a layer stays on its side.
+    let plain = with_sound(&song, 0, 4);
+    assert_eq!(places(&plain), [0.5, 0.5]);
+    assert_eq!(plain.layers[0].output.speakers, Speakers::Left);
+    // A note that is not there changes nothing.
+    assert_eq!(with_sound(&song, 9, 3), song);
+}
+
+/// Notes of split layers take turns. One that does not play now must not change the turn of another.
+#[test]
+fn a_layer_with_chances_sounds_the_same_after_it_was_split() {
+    let chord = |at: i64| {
+        let of = move |part: u8, key, chance| Note {
+            part,
+            voice: first_parts()[usize::from(part)],
+            ..note(at, key, chance)
+        };
+        [of(0, 60, 50), of(3, 40, 30), of(0, 64, 70), of(4, 42, 60)]
+    };
+    let song = layer(&[chord(0), chord(STEP * 3)].concat());
+    let split = after(song.clone(), [Change::Split { layer: 0 }]);
+    assert!(split.has_layers_together() && split.layers.len() == 3);
+    let played = heard(&song, run(false), 24);
+    assert!(
+        played.len() > 40 && played.len() < 24 * 7,
+        "{}",
+        played.len()
+    );
+    assert_eq!(heard(&split, run(false), 24), played);
+    assert!(sound(&split, 6) == sound(&song, 6), "it sounds different");
+}
+
+/// The next word of a robot voice and the pitch wheel are for what a hand plays, and not for a note that has the
+/// same sound as its own.
+#[test]
+fn a_note_with_the_sound_of_a_pad_keeps_its_word_and_its_pitch() {
+    let robot = SOUNDS.iter().position(|sound| sound.name == "Robot voice");
+    let robot = robot.unwrap();
+    let mut song = layer(&[note(0, 60, 100)]);
+    let voice = Part {
+        sound: u8::try_from(robot).unwrap(),
+        knobs: [0.7, 0.5, 0.1, 0.4],
+        ..song.parts[3]
+    };
+    song.parts[3] = voice;
+    let mut song = with_sound(&song, 0, 3);
+    assert_eq!(song.layers[0].notes[0].voice, voice);
+    // Only the note is heard, and not the hits that choose the next word.
+    song.parts[3].volume = 0.0;
+    let song = Arc::new(song);
+    let played = |orders: Vec<Order>| {
+        let mut deck = Deck::new(RATE, Arc::clone(&song), Alone::default());
+        let mut words = 0;
+        let mut orders = orders.into_iter();
+        let mut all = vec![0.0; RATE as usize * 3];
+        deck.fill(
+            &mut all,
+            1,
+            || orders.next(),
+            |what| {
+                words += usize::from(matches!(what, Heard::Turned { .. }));
+            },
+        );
+        (all, words)
+    };
+    let hit = Order::Hit {
+        part: 3,
+        velocity: 0.9,
+    };
+    let start = [Order::Click(false), Order::KeysPlay(3)];
+    let hits = [hit.clone(), hit.clone(), hit];
+    let with =
+        |more: Vec<Order>| played([&start[..], &more[..], &hits[..], &[run(false)]].concat());
+    let (calm, _) = with(vec![]);
+    let (turned, words) = with(vec![Order::NextWords(true), Order::Bend(2.0)]);
+    assert!(calm.iter().any(|x| x.abs() > 0.01));
+    assert!(words > 1, "it always says the same word");
+    assert!(turned == calm, "the note changes");
 }
 
 /// The pitch of the first note after it got the sound of these parts, one after the other.

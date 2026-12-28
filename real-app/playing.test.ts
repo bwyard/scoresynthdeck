@@ -543,3 +543,33 @@ describe('groups and the volume, while notes are changed', () => {
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D#4');
   });
 });
+
+describe('a robot that says the next word', () => {
+  const isAt = async (word: string) => {
+    await expect.poll(() => app.text(KNOBS), { timeout: 5000 }).toContain(`Word ${word}`);
+  };
+
+  it('goes on with every key, and back to the chosen word when it is turned off', async () => {
+    await app.press('Sounds');
+    await app.pressOnScreen('Effects');
+    await app.pressOnScreen('Counting robot');
+    await app.pressOnScreen('Main');
+    await isAt('three');
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Easier playing');
+    await app.pressOnScreen('The next word');
+    await expect.poll(() => app.text('.device')).toContain('robot voice says the next word');
+    await app.pressOnScreen('Main');
+    await hear(app, () => app.press('Note 60'));
+    await isAt('three');
+    await app.press('Note 64');
+    await isAt('four');
+    await app.press('Note 60');
+    await isAt('five');
+    await app.pressOnScreen('Settings');
+    await app.pressOnScreen('Easier playing');
+    await app.pressOnScreen('Turn all off');
+    await app.pressOnScreen('Main');
+    await isAt('three');
+  });
+});

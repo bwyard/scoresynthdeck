@@ -9,14 +9,18 @@ import type { Grid } from './types/Grid';
 import type { HowFar } from './types/HowFar';
 import type { Layer } from './types/Layer';
 import type { NoteLength } from './types/NoteLength';
+import type { Pull } from './types/Pull';
 
 /** How far a note goes while it is recorded. */
 export type Recorded = 'off' | HowFar;
 export const RECORDED: readonly { readonly how: Recorded; readonly name: string }[] = [
   { how: 'off', name: 'Off' },
-  { how: 'little', name: 'A little' },
-  { how: 'fully', name: 'Fully' },
+  { how: 50, name: 'A little' },
+  { how: 100, name: 'Fully' },
 ];
+/** How much of the way a layer goes at once, in percent. */
+const STRENGTHS: readonly HowFar[] = [25, 50, 75, 100];
+const strengthText = (howFar: HowFar) => `${String(howFar)}%`;
 
 type Around = {
   readonly deck: Pick<Deck, 'pullRecorded'>;
@@ -28,6 +32,7 @@ type Around = {
 const LAYER_KNOB = 0;
 const LENGTH_KNOB = 1;
 const RECORDED_KNOB = 2;
+const STRENGTH_KNOB = 3;
 
 /** Why a layer has nothing to pull, if it has not. */
 export const stays = (layer: Layer | undefined) => {
@@ -42,14 +47,20 @@ export const stays = (layer: Layer | undefined) => {
 /** When its notes begin, to see whether any of them moved. */
 const beginsOf = (layer: Layer | undefined) => layer?.notes.map(({ at }) => at).join() ?? '';
 
+const pulledText = ({ grid, howFar }: Pull) => {
+  const way = howFar === 100 ? '' : `${strengthText(howFar)} of the way `;
+  return `Pulled ${way}to the nearest ${gridText(grid)}. Undo brings it back`;
+};
+
 /** Pull into time. It is for playing, so no song has it, and it is off when the app begins. */
 export const createPulling = ({ deck, tape, layering, say }: Around) => {
   let grid = $state.raw<Grid>({ length: 'sixteenth', triplet: false });
   let recorded = $state<Recorded>('off');
+  let strengthAt = $state(STRENGTHS.length - 1);
+  const strength = $derived(STRENGTHS[strengthAt] ?? 100);
   const inTurn = createTurns();
   const at = $derived(layering.row?.layer ?? null);
-  const layerNow = () => (at === null ? undefined : tape.song.layers[at]);
-  const layer = $derived(layerNow());
+  const layer = $derived(at === null ? undefined : tape.song.layers[at]);
 
   const tell = () => {
     deck.pullRecorded(recorded === 'off' ? null : { grid, howFar: recorded });
@@ -62,22 +73,31 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
     recorded = next;
     tell();
   };
-  const pull = (howFar: HowFar) =>
-    inTurn(async () => {
-      if (at === null) return;
+  const setStrength = (next: number) => {
+    strengthAt = inRange(next, 0, STRENGTHS.length - 1);
+  };
+  /** The layer, the length and how far are those of the press, whatever is chosen before its turn. */
+  const pull = () => {
+    const [mine, how, count, part] = [
+      at,
+      { grid, howFar: strength },
+      tape.song.layers.length,
+      tape.song.open,
+    ];
+    return inTurn(async () => {
+      // With a layer less, or in another part, that number can be another layer.
+      const isGone = tape.song.layers.length < count || tape.song.open !== part;
+      if (mine === null || isGone) return;
       if (tape.recording || tape.listening) {
         say('Finish the recording first');
         return;
       }
-      const before = beginsOf(layerNow());
-      if (!(await tape.edit({ kind: 'pull', layer: at, pull: { grid, howFar } }))) return;
-      const hasMoved = beginsOf(layerNow()) !== before;
-      say(
-        hasMoved
-          ? `Pulled to the nearest ${gridText(grid)}. Undo brings it back`
-          : 'It is in time already',
-      );
+      const before = beginsOf(tape.song.layers[mine]);
+      if (!(await tape.edit({ kind: 'pull', layer: mine, pull: how }))) return;
+      const hasMoved = beginsOf(tape.song.layers[mine]) !== before;
+      say(hasMoved ? pulledText(how) : 'It is in time already');
     });
+  };
 
   const gridAt = $derived(ALL_GRIDS.findIndex((one) => isSameGrid(one, grid)));
   const recordedAt = $derived(RECORDED.findIndex(({ how }) => how === recorded));
@@ -96,6 +116,7 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
       RECORDED.map(({ name }) => name),
       recordedAt,
     ),
+    listSlider({ name: 'How far', knob: STRENGTH_KNOB }, STRENGTHS.map(strengthText), strengthAt),
   ]);
   const chooseAt: Readonly<Record<number, (at: number) => void>> = {
     [LAYER_KNOB]: layering.choose,
@@ -105,8 +126,9 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
     [RECORDED_KNOB]: (at) => {
       setRecorded(RECORDED[inRange(at, 0, RECORDED.length - 1)]?.how ?? recorded);
     },
+    [STRENGTH_KNOB]: setStrength,
   };
-  const placeOf = (knob: number) => [layering.at, gridAt, recordedAt][knob] ?? 0;
+  const placeOf = (knob: number) => [layering.at, gridAt, recordedAt, strengthAt][knob] ?? 0;
 
   return {
     get grid() {
@@ -114,6 +136,12 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
     },
     get recorded() {
       return recorded;
+    },
+    get strengthText() {
+      return strengthText(strength);
+    },
+    turnStrength: (by: number) => {
+      setStrength(strengthAt + by);
     },
     /** Why the chosen layer has nothing to pull, if it has not. */
     get stays() {

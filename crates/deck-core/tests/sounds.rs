@@ -5,14 +5,17 @@
     clippy::cast_precision_loss
 )]
 
+mod later_noise;
+
 use deck_core::{
     BLOCK, Event, GROUPS, Group, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts,
     name_of,
 };
+use later_noise::after_notes;
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
-/// Noise and plucks differ every time, so they are played more than once.
+/// Every note of noise or of a plucked string is a little different, so more than one is played.
 const TIMES: usize = 6;
 /// Made of noise or of clashing tones, so they have no note to measure.
 const NO_NOTE: [&str; 17] = [
@@ -41,17 +44,26 @@ const DIES_AWAY: &str = "Donk";
 /// The first one that Score makes. Before it are those of Plaits.
 const SCORE: u8 = 24;
 
-fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+fn turned(sound: u8, dials: &[(u8, f32)]) -> impl Iterator<Item = Event> {
     let knobs = dials.iter().map(|(knob, value)| Event::Knob {
         part: KEYS,
         knob: *knob,
         value: *value,
     });
     let chosen = [Event::Sound { part: KEYS, sound }];
-    heard(chosen.into_iter().chain(knobs), note)
+    chosen.into_iter().chain(knobs)
+}
+
+fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+    heard(turned(sound, dials), note)
 }
 
 fn ready(preset: &Preset, note: u8) -> Vec<f32> {
+    ready_after(0, preset, note)
+}
+
+/// With the noise that it has after this many other notes.
+fn ready_after(before: usize, preset: &Preset, note: u8) -> Vec<f32> {
     let Preset {
         sound,
         knobs,
@@ -64,7 +76,7 @@ fn ready(preset: &Preset, note: u8) -> Vec<f32> {
         knobs,
         shape,
     };
-    heard_for(3, [chosen], note)
+    heard_for(3, after_notes(before).chain([chosen]), note)
 }
 
 fn chosen(sound: u8, dials: &[(u8, f32)]) -> Synth {
@@ -190,7 +202,7 @@ fn repeats(sound: &[f32], hz: f32) -> f32 {
 
 fn average(sound: u8, dials: &[(u8, f32)], measure: impl Fn(&[f32]) -> f32) -> f32 {
     (0..TIMES)
-        .map(|_| measure(&play(sound, 60, dials)))
+        .map(|before| measure(&heard(after_notes(before).chain(turned(sound, dials)), 60)))
         .sum::<f32>()
         / TIMES as f32
 }
@@ -725,7 +737,7 @@ fn every_key_of_the_organ_is_heard_however_bright_it_is() {
 fn ready_made_sounds_are_about_as_loud_as_each_other() {
     const NEAR: f32 = 17.0;
     let level = |preset: &Preset| {
-        let all = (0..TIMES).map(|_| loudness(&ready(preset, 60)));
+        let all = (0..TIMES).map(|before| loudness(&ready_after(before, preset, 60)));
         all.sum::<f32>() / TIMES as f32
     };
     let all: Vec<_> = ready_made()
@@ -797,10 +809,12 @@ fn a_ready_made_sound_is_in_tune() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The middle of a few plays, because a plucked string begins with other noise every time. One play in
+/// The middle of a few plays, because every note of a plucked string begins with other noise. One play in
 /// twenty of the muted string seems far off, which with five plays was sometimes the middle one.
 fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
-    let mut all = [(); 9].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    let mut all: [i16; 9] = std::array::from_fn(|before| {
+        cents_off(&ready_after(before, preset, 60)[SECOND / 10..], hz)
+    });
     all.sort_unstable();
     all[4]
 }
@@ -899,10 +913,26 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
     assert_eq!(ready(2, f32::NAN), before);
 }
 
+/// The knob says the same as the list of sounds.
+#[test]
+fn an_fm_sound_has_one_name_everywhere() {
+    let named = |preset: &Preset| {
+        let list = SOUNDS[usize::from(preset.sound)].dials().next().unwrap();
+        let choices = list.choices();
+        let before = choices.iter().rev().find(|one| one.from <= preset.knobs[0]);
+        before.map(|one| one.name.clone())
+    };
+    let all: Vec<_> = ready_made().filter(|preset| preset.sound < 3).collect();
+    assert!(all.len() > 50);
+    for preset in all {
+        assert_eq!(named(preset).as_deref(), Some(preset.name));
+    }
+}
+
 #[test]
 fn a_ready_made_sound_is_in_the_middle_of_its_place_in_a_list() {
     for (name, wanted) in [
-        ("Grand piano", "GRD PIANO1"),
+        ("Grand piano", "Grand piano"),
         ("Happy chord", "Major"),
         ("Sad strings", "Minor"),
         ("Dreamy chord", "Major 7"),

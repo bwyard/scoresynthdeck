@@ -33,7 +33,11 @@ fn layer(first: u8) -> Layer {
 
 /// As the deck does it: after every change, what is different in one place goes with the rest.
 fn edit(song: &Song, change: Change) -> Song {
-    song.clone().changed(change).followed_from(song)
+    let next = song.clone().changed(change);
+    match change {
+        Change::Split { .. } => next,
+        _ => next.followed_from(song),
+    }
 }
 
 fn arrange(song: &Song, how: Arrange) -> Song {
@@ -460,6 +464,7 @@ fn change() -> impl Strategy<Value = Change> {
         1 => (proptest::option::of(layer.clone()), 0.0_f32..2.0)
             .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
         1 => layer.clone().prop_map(|layer| Change::RemoveLayer { layer }),
+        2 => layer.clone().prop_map(|layer| Change::Split { layer }),
         1 => (layer.clone(), proptest::option::of(1_u8..4))
             .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         1 => layer.clone().prop_map(move |layer| Change::Output { source: Source::Layer { layer }, output }),

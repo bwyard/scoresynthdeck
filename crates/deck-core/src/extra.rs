@@ -179,6 +179,22 @@ impl Song {
         self
     }
 
+    /// With the sound of this part for a note, which is heard from where that part plays.
+    fn with_sound(mut self, layer: usize, index: usize, part: u8) -> Self {
+        let voice = self.parts.get(usize::from(part)).copied();
+        let speakers = self.mix.played(part).speakers;
+        let place = self.layers.get_mut(layer);
+        let place = place.filter(|layer| layer.notes.get(index).is_some());
+        if let Some((place, voice)) = place.zip(voice) {
+            let (mut placed, voice) = std::mem::take(place).placed_for(voice, speakers);
+            if let Some(note) = placed.notes.get_mut(index) {
+                *note = note.with_sound_of(part, voice);
+            }
+            *place = placed;
+        }
+        self
+    }
+
     /// The song after something beyond the note itself was changed.
     #[must_use]
     pub(crate) fn with_extra(self, change: NoteChange) -> Self {
@@ -202,14 +218,7 @@ impl Song {
                     ..Extra::default()
                 },
             ),
-            NoteChange::Sound { layer, index, part } => {
-                match self.parts.get(usize::from(part)).copied() {
-                    Some(voice) => {
-                        self.with_changed(layer, index, |note| note.with_sound_of(part, voice))
-                    }
-                    None => self,
-                }
-            }
+            NoteChange::Sound { layer, index, part } => self.with_sound(layer, index, part),
             _ => self,
         }
     }

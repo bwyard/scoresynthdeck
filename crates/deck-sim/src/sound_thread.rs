@@ -8,9 +8,9 @@ use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
     Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, Extra,
-    GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MovementDial, Note, NoteChange,
-    Order, Output, PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song,
-    SoundGroup, Source, Strum, Take, Track, Wave, first_parts,
+    GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note,
+    NoteChange, Order, Output, PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, Shape,
+    ShapeDial, Solo, Song, SoundGroup, Source, StripDial, Strum, Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -130,7 +130,10 @@ fn turns(part: u8, value: f32) -> impl Iterator<Item = Event> {
         .chain(shapes.map(|dial| Event::Shape { part, dial, value }))
         .chain(moves.map(|dial| Event::Movement { part, dial, value }))
         .chain([Event::Volume { part, value }])
+        .chain(STRIP.map(|dial| Event::Strip { part, dial, value }))
 }
+
+const STRIP: [StripDial; 3] = [StripDial::Place, StripDial::Echo, StripDial::Reverb];
 
 #[test]
 fn it_asks_for_no_memory_for_any_sound_or_knob() {
@@ -383,6 +386,87 @@ fn it_asks_for_no_memory_while_a_whole_song_plays_and_is_changed() {
 }
 
 #[test]
+fn it_asks_for_no_memory_whatever_the_mixer_does() {
+    let mut playing = Playing::new(song());
+    playing.order([Order::Run {
+        count_in: false,
+        whole: true,
+    }]);
+    let mixer = |dial| Change::Mixer { dial, value: 0.9 };
+    let strips = [0, 1, 2].map(|layer| {
+        STRIP.map(|dial| Change::Strip {
+            layer,
+            dial,
+            value: 0.8,
+        })
+    });
+    let whole = [
+        Change::MakeRoom { on: true },
+        mixer(MixerDial::Room),
+        Change::Kick { part: 2 },
+        Change::Off { part: 3, off: true },
+        Change::StripEverywhere { layer: 1 },
+        Change::MakeRoom { on: false },
+    ];
+    for change in strips.into_iter().flatten().chain(whole) {
+        playing.app.edit(change).unwrap();
+        playing.pass(2, &format!("{change:?}"));
+    }
+    for solo in [
+        Some(Solo::Part { part: 1 }),
+        Some(Solo::Layer { layer: 1 }),
+        None,
+    ] {
+        playing.app.solo(solo);
+        playing.pass(3, "only one is heard");
+    }
+    playing.order([Order::Panic]);
+    playing.pass(5, "panic");
+    playing.pass(100, "it rings out");
+}
+
+#[test]
+fn it_asks_for_no_memory_while_a_layer_is_split_and_plays_in_turns() {
+    let sounds = GROUPS.iter().flat_map(Group::presets).step_by(15);
+    let voices: Vec<_> = sounds
+        .map(|preset| Part {
+            sound: preset.sound,
+            knobs: preset.knobs,
+            ..first_parts()[0]
+        })
+        .collect();
+    let note = |(nth, voice): (u8, &Part)| Note {
+        at: i64::from(nth % 7) * STEP,
+        length: BEAT,
+        part: KEYS,
+        note: 40 + nth,
+        velocity: 0.7,
+        voice: *voice,
+        extra: Extra::default(),
+    };
+    let layer = Layer {
+        notes: (0..60).zip(voices.iter().cycle()).map(note).collect(),
+        ..Layer::default()
+    };
+    let layers = vec![layer];
+    let mut playing = Playing::new(Song {
+        layers,
+        ..Song::default()
+    });
+    playing.order([Order::Run {
+        count_in: false,
+        whole: false,
+    }]);
+    playing.pass(3, "all in one layer");
+    playing.app.edit(Change::Split { layer: 0 }).unwrap();
+    let count = playing.app.look(|recorder| recorder.song().layers.len());
+    assert!(count > 9, "{count}");
+    playing.pass(50, "every sound has a layer");
+    playing.app.undo(&Nobody);
+    playing.pass(10, "one layer again");
+}
+
+#[test]
 fn it_asks_for_no_memory_when_it_begins_anywhere_or_gets_another_song() {
     let mut playing = Playing::new(song());
     let only = |track| [Order::Only(track)];
@@ -413,6 +497,14 @@ fn it_asks_for_no_memory_when_it_begins_anywhere_or_gets_another_song() {
     playing.pass(30, "all quiet, and then another part");
     playing.order([Order::Stop]);
     playing.pass(10, "after it stopped");
+    let (count_in, whole) = (false, false);
+    for held in [true, false] {
+        playing.play([if held { on(KEYS, 60) } else { off(KEYS, 60) }]);
+        playing.order([Order::Run { count_in, whole }]);
+        playing.pass(5, "from its start again");
+        playing.order([Order::Stop, Order::Run { count_in, whole }]);
+        playing.pass(5, "and again, while it still rings");
+    }
 }
 
 #[test]
@@ -427,7 +519,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         .step(Order::Song, crate::recorder::Recorder::started);
     let pull = Pull {
         grid: Grid::default(),
-        how_far: HowFar::Fully,
+        how_far: HowFar::FULLY,
     };
     playing.app.step(Order::Song, |it| it.pulling(Some(pull)));
     // More than there is room for, so that some are forgotten.
@@ -437,6 +529,18 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         at: 0,
     };
     playing.order((0..40).map(|note| Order::Ahead(ahead(note))));
+    // The keys and a pad say words.
+    let robot = SOUNDS.iter().position(|sound| sound.name == "Robot voice");
+    let robot = u8::try_from(robot.unwrap()).unwrap();
+    for part in [KEYS, 2] {
+        let says = Event::Ready {
+            part,
+            sound: robot,
+            knobs: [0.585, 0.5, 0.3, 0.4],
+            shape: Shape::default(),
+        };
+        playing.play([says]);
+    }
     let ways = [
         (Chord::Off, Strum::Off, Arpeggio::Off),
         (Chord::Rich, Strum::Slow, Arpeggio::Off),
@@ -452,13 +556,15 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         };
         playing.app.edit(Change::Easy { easy }).unwrap();
         for hold in [true, false] {
-            playing.order([Order::Hold(hold)]);
+            playing.order([Order::Hold(hold), Order::Bend(2.0), Order::Mod(1.0)]);
             playing.order([Order::Repeat(hold.then(Grid::default))]);
+            playing.order([Order::NextWords(hold), Order::ChosenWords]);
             playing.order([Order::Hit {
                 part: 2,
                 velocity: 0.7,
             }]);
             playing.play((40..80).map(|note| on(KEYS, note)));
+            playing.order([Order::Bend(-2.0), Order::Mod(0.5)]);
             playing.play([Event::Theremin {
                 pitch: 65.5,
                 volume: 0.7,

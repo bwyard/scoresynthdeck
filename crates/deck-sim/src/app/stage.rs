@@ -30,6 +30,8 @@ fn takes_away(change: Change) -> bool {
             | Change::RemoveLayer { .. }
             | Change::Clear
             | Change::Pull { .. }
+            | Change::StripEverywhere { .. }
+            | Change::Split { .. }
             | Change::Note {
                 how: NoteChange::Remove { .. }
                     | NoteChange::Chance { .. }
@@ -496,7 +498,7 @@ mod tests {
         };
         let pull = Pull {
             grid: Grid::default(),
-            how_far: HowFar::Fully,
+            how_far: HowFar::FULLY,
         };
         for how in [
             Change::Clear,
@@ -525,6 +527,8 @@ mod tests {
                     part: 3,
                 },
             },
+            Change::StripEverywhere { layer: 0 },
+            Change::Split { layer: 0 },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },
             },

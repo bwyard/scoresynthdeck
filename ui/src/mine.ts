@@ -1,10 +1,12 @@
 import { isExactly, isSame, type Place, placeOf, presetAt, type Shelf } from './ready';
 import { cutOf } from './samples';
 import { isSameShape } from './shape';
+import { stripOf } from './strip';
 import type { Cut } from './types/Cut';
 import type { KeptSound } from './types/KeptSound';
 import type { Movement } from './types/Movement';
 import type { Part } from './types/Part';
+import type { Strip } from './types/Strip';
 
 /** How far a knob may be from its place and still be the same sound. */
 const CLOSE = 0.002;
@@ -12,6 +14,9 @@ const CLOSE = 0.002;
 const MOVEMENT: readonly (keyof Movement)[] = ['what', 'amount', 'speed', 'kind'];
 const CUT: readonly (keyof Cut)[] = ['id', 'root', 'fine', 'play', 'backwards'];
 
+const STRIP: readonly (keyof Strip)[] = ['place', 'echo', 'reverb'];
+
+const isSameStrip = (a: Strip, b: Strip) => STRIP.every((dial) => a[dial] === b[dial]);
 const isSameMovement = (a: Movement, b: Movement) => MOVEMENT.every((dial) => a[dial] === b[dial]);
 const isSameCut = (a: Cut | undefined, b: Cut | undefined) =>
   CUT.every((setting) => a?.[setting] === b?.[setting]);
@@ -22,6 +27,7 @@ export const isSameSound = (a: Part, b: Part) =>
   a.knobs.every((value, at) => Math.abs(value - (b.knobs[at] ?? 0)) < CLOSE) &&
   isSameShape(a.shape, b.shape) &&
   isSameMovement(a.movement, b.movement) &&
+  isSameStrip(stripOf(a), stripOf(b)) &&
   isSameCut(cutOf(a), cutOf(b));
 
 /** The kept sound in a place, as far as it is there and can be used. */

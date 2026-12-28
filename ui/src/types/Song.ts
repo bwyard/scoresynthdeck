@@ -5,6 +5,7 @@ import type { Hit } from "./Hit";
 import type { Layer } from "./Layer";
 import type { Level } from "./Level";
 import type { Mix } from "./Mix";
+import type { Mixer } from "./Mixer";
 import type { Place } from "./Place";
 import type { Sample } from "./Sample";
 import type { Section } from "./Section";
@@ -34,4 +35,8 @@ sections: Array<Section>, open: number,
 /**
  * How the whole song goes. Empty while it is only one loop.
  */
-order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, canUndo: boolean, samples: Array<Sample>, };
+order: Array<Place>, effects: Effects, easy: Easy, mix: Mix, mixer: Mixer, 
+/**
+ * The pad that is the kick, or would be the first guess.
+ */
+kick: number, canUndo: boolean, samples: Array<Sample>, };

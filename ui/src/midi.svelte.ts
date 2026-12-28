@@ -4,7 +4,7 @@ import type { Assigned } from './types/Assigned';
 import type { Handle } from './types/Handle';
 import type { Midi } from './types/Midi';
 
-const NOTHING: Midi = { jobs: [], assigned: [], learning: null };
+const NOTHING: Midi = { jobs: [], assigned: [], learning: null, bend: 2 };
 
 /** Such as "Launchkey, number 21" or "Launchkey, key C2". Most devices only use the first channel. */
 export const handleName = ({ device, kind, channel, number }: Handle) =>
@@ -14,9 +14,15 @@ export const handleName = ({ device, kind, channel, number }: Handle) =>
     kind === 'note' ? `key ${noteName(number)}` : `number ${String(number)}`,
   ].join(', ');
 
+/** How far the pitch of a keyboard can go. */
+export const BENDS = Array.from({ length: 12 }, (_, before) => ({
+  at: before + 1,
+  name: before === 0 ? '1 half step up and down' : `${String(before + 1)} half steps up and down`,
+}));
+
 /** What the knobs, buttons and pedals of MIDI devices do. The deck keeps it, and it is not in the song. */
 export const createMidi = (
-  deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnRound'>,
+  deck: Pick<Deck, 'midi' | 'learn' | 'forget' | 'turnRound' | 'bend'>,
   say: (message: string) => void,
 ) => {
   const forget = (handle: Handle | null) =>
@@ -47,6 +53,13 @@ export const createMidi = (
     /** For a pedal that is wired the other way round. */
     turnRound: (handle: Handle) => {
       deck.turnRound(handle);
+    },
+    /** How many half steps the pitch goes up and down. */
+    get bend() {
+      return midi.bend;
+    },
+    setBend: (notes: number) => {
+      deck.bend(notes);
     },
     /** Nothing gets a job by accident once the page is left. */
     close: () => {

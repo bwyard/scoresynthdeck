@@ -1991,7 +1991,6 @@ dependencies = [
 [[package]]
 name = "mi-plaits-dsp"
 version = "0.1.0"
-source = "git+https://github.com/sourcebox/mi-plaits-dsp-rs?rev=d615458aab7239eee544811de8d76ae7ac6b07db#d615458aab7239eee544811de8d76ae7ac6b07db"
 dependencies = [
  "dyn-clone",
  "num-traits",
@@ -2919,6 +2918,16 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "score-cables"
+version = "0.1.0"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "score-effects",
+]
 
 [[package]]
 name = "score-effects"
