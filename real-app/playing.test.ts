@@ -485,8 +485,9 @@ describe('groups and the volume, while notes are changed', () => {
 });
 
 describe('a robot that says the next word', () => {
-  const isAt = (word: string) =>
-    expect.poll(() => app.text(KNOBS), { timeout: 5000 }).toContain(`Word ${word}`);
+  const isAt = async (word: string) => {
+    await expect.poll(() => app.text(KNOBS), { timeout: 5000 }).toContain(`Word ${word}`);
+  };
 
   it('goes on with every key, and back to the chosen word when it is turned off', async () => {
     await app.press('Sounds');
