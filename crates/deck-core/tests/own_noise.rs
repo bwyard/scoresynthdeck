@@ -1,7 +1,13 @@
-//! Every voice has its own row of random numbers. Plaits keeps them in one place for the whole program, so this test is
-//! alone in its file.
+//! Every voice has its own row of random numbers, and nothing else can touch it.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts};
+use deck_core::{
+    Alone, BEAT, BLOCK, Deck, Event, KEYS, Layer, Note, Order, SOUNDS, ShapeDial, Song, Synth,
+    changed, first_parts, render,
+};
+use std::hint::spin_loop;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const RATES: [u32; 2] = [48_000, 96_000];
 /// Nothing is softened, so noise is at its loudest.
@@ -110,4 +116,95 @@ fn the_noise_of_a_sound_is_its_own_and_never_far_too_loud() {
         "not the same beside another one: {changed:?}"
     );
     assert!(loud.is_empty(), "too loud: {loud:?}");
+}
+
+fn number(name: &str) -> u8 {
+    SOUNDS.iter().position(|sound| sound.name == name).unwrap() as u8
+}
+
+#[test]
+fn two_threads_at_the_same_moment_do_not_change_each_others_noise() {
+    let [rate, _] = RATES;
+    for names in [
+        ["Wind", "Rain"],
+        ["Swarm", "Plucked string"],
+        ["Snare", "Hi-hat"],
+    ] {
+        let sounds = names.map(number);
+        let alone = sounds.map(|sound| play(rate, sound, NOTES, || {}));
+        let ready = AtomicUsize::new(0);
+        let together = std::thread::scope(|threads| {
+            let both = sounds.map(|sound| {
+                let ready = &ready;
+                threads.spawn(move || {
+                    ready.fetch_add(1, Ordering::AcqRel);
+                    while ready.load(Ordering::Acquire) < sounds.len() {
+                        spin_loop();
+                    }
+                    play(rate, sound, NOTES, || {})
+                })
+            });
+            both.map(|one| one.join().unwrap())
+        });
+        for (name, (alone, together)) in names.iter().zip(alone.iter().zip(&together)) {
+            assert!(alone == together, "{name} is not the same in {names:?}");
+        }
+    }
+}
+
+/// Few notes, so that every one of them has a voice that was not used before.
+fn noisy_song() -> Song {
+    let notes = (0..).zip(["Wind", "Rain", "Plucked string"]);
+    let note = |(at, name): (i64, &str)| Note {
+        at: at * BEAT,
+        length: BEAT,
+        part: KEYS,
+        note: 60,
+        velocity: 0.8,
+        voice: changed(
+            first_parts(),
+            Event::Sound {
+                part: KEYS,
+                sound: number(name),
+            },
+        )[usize::from(KEYS)],
+    };
+    let layer = Layer {
+        notes: notes.map(note).collect(),
+        ..Layer::default()
+    };
+    Song {
+        bars: 1,
+        tempo: 120.0,
+        layers: vec![layer],
+        ..Song::default()
+    }
+}
+
+#[test]
+fn a_sound_file_has_the_noise_of_every_play_from_the_start() {
+    let [rate, _] = RATES;
+    let second = rate as usize;
+    let song = Arc::new(noisy_song());
+    let file = render(&song, rate, 1);
+    let mut deck = Deck::new(rate, song, Alone::default());
+    let mut heard = |orders: Vec<Order>, seconds: usize| {
+        let mut orders = orders.into_iter();
+        let mut sound = vec![0.0; seconds * second];
+        deck.fill(&mut sound, 1, || orders.next(), |_| {});
+        sound
+    };
+    let run = Order::Run {
+        count_in: false,
+        whole: false,
+    };
+    heard(vec![Order::Click(false)], 1);
+    for turn in 0..2 {
+        let played = heard(vec![run.clone()], 1);
+        let apart = played.iter().zip(&file).map(|(one, other)| one - other);
+        let most = apart.fold(0.0, |top: f32, x| top.max(x.abs()));
+        assert!(loudest(&played) > 0.02);
+        assert!(most < 1e-4, "{most} apart in turn {turn}");
+        heard(vec![Order::Stop], 20);
+    }
 }
