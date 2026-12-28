@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
 use deck_core::{
-    Alone, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, SOUNDS, STEP, Song,
-    first_parts,
+    Alone, Change, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, Output, Part,
+    SOUNDS, STEP, Song, Strip, StripDial, first_parts,
 };
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -348,4 +348,110 @@ fn mod_makes_the_movement_of_a_sound_more() {
         listen(&mut deck, [amount, Order::Mod(how), key(60)], 0.5)
     };
     assert_ne!(play(1.0), play(0.0));
+}
+
+/// The keys as the mixer can have them: to the right, softer, and with echo and reverb of their own.
+fn mixed(deck: &mut Deck<Alone>) {
+    let part = KEYS;
+    let strip = |dial, value| Order::Play(Event::Strip { part, dial, value });
+    let orders = [
+        strip(StripDial::Place, 0.9),
+        strip(StripDial::Echo, 0.5),
+        strip(StripDial::Reverb, 0.5),
+        Order::Play(Event::Volume { part, value: 0.3 }),
+    ];
+    listen(deck, orders, 0.05);
+}
+
+#[test]
+fn a_sound_with_its_own_place_level_echo_and_reverb_bends_and_stays_there() {
+    let play = |note: u8, bend: f32| {
+        let mut deck = deck(ORGAN);
+        // What the mixer does while it is bent does not let go of it.
+        listen(&mut deck, [Order::Bend(bend)], 0.01);
+        mixed(&mut deck);
+        let mut orders = VecDeque::from([key(note)]);
+        let mut both = vec![0.0; 2 * RATE as usize / 5];
+        deck.fill(&mut both, 2, || orders.pop_front(), |_| {});
+        [0, 1].map(|side| {
+            both.iter()
+                .skip(side)
+                .step_by(2)
+                .copied()
+                .collect::<Vec<f32>>()
+        })
+    };
+    let strength = |sound: &[f32]| sound.iter().map(|x| x * x).sum::<f32>().sqrt();
+    let [_, low] = play(60, 0.0);
+    let [_, high] = play(64, 0.0);
+    let [left, right] = play(60, 4.0);
+    let (near, far) = (
+        alike(&pitches(&right, 160), &pitches(&high, 160)),
+        alike(&pitches(&right, 160), &pitches(&low, 160)),
+    );
+    assert!(near > 0.95 && near > far + 0.2, "{near} {far}");
+    assert!(strength(&left) < strength(&right) * 0.6);
+    let louder = strength(&right) / strength(&high);
+    assert!((0.9..1.1).contains(&louder), "{louder}");
+}
+
+#[test]
+fn a_layer_with_its_own_mix_stays_as_it_was_played_also_when_it_is_split() {
+    let mut song = Song::clone(&recorded());
+    let organ = Part {
+        sound: ORGAN,
+        knobs: SOUNDS[usize::from(ORGAN)].knobs,
+        ..first_parts()[usize::from(KEYS)]
+    };
+    let first = song.layers[0].notes.clone();
+    let others = first.iter().map(|note| Note {
+        at: note.at + STEP * 2,
+        voice: organ,
+        ..*note
+    });
+    song.layers[0].notes.extend(others);
+    song.layers[0].volume = 0.4;
+    song.layers[0].strip = Strip {
+        place: 0.8,
+        echo: 0.4,
+        reverb: 0.4,
+    };
+    let split = song.clone().changed(Change::Split { layer: 0 });
+    assert_eq!(split.layers.len(), 2);
+    for song in [song, split].map(Arc::new) {
+        let play = |bend: f32, note: Option<u8>| {
+            let mut deck = Deck::new(RATE, Arc::clone(&song), Alone::default());
+            let run = Order::Run {
+                count_in: false,
+                whole: false,
+            };
+            listen(
+                &mut deck,
+                [run, Order::Bend(bend), Order::Mod(bend / 2.0)],
+                0.1,
+            );
+            let first = note.map_or(Order::Click(true), key);
+            listen(&mut deck, [first], 1.5)
+        };
+        assert_eq!(play(2.0, None), play(0.0, None));
+        // What somebody plays to it does bend.
+        assert_ne!(play(2.0, Some(67)), play(0.0, Some(67)));
+    }
+}
+
+#[test]
+fn a_note_of_the_song_that_is_tried_does_not_bend() {
+    let play = |bend: f32| {
+        let mut deck = Deck::new(RATE, recorded(), Alone::default());
+        let note = recorded().layers[0].notes[0];
+        listen(&mut deck, [Order::Bend(bend)], 0.01);
+        listen(
+            &mut deck,
+            [Order::Hear(note, Output::default().into())],
+            0.3,
+        )
+    };
+    let still = play(0.0);
+    assert!(still.iter().any(|x| x.abs() > 0.01));
+    assert_eq!(play(2.0), still);
 }

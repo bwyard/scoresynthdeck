@@ -39,6 +39,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['click', 'click'],
   ['volume', 'volume'],
   ['edit', 'edit'],
+  ['solo', 'solo'],
   ['hear', 'hear'],
   ['copy', 'copy'],
   ['paste', 'paste'],
@@ -132,6 +133,18 @@ const compared = (value: unknown): unknown =>
     }),
   );
 
+/** It has sounds of its own on its pads. What the mixer does to them has to be the same. */
+const stripsOf = (parts: unknown) =>
+  (Array.isArray(parts) ? parts : []).map((part: { strip?: unknown }) => compared(part.strip));
+type Answer = { readonly told?: readonly (readonly [what: string, how: unknown])[] };
+const withoutSounds = (answer: unknown) => {
+  const { told = [], ...rest } = (answer ?? {}) as Answer;
+  return {
+    ...rest,
+    told: told.map(([what, how]) => [what, what === 'parts' ? stripsOf(how) : how]),
+  };
+};
+
 const answerOf = async (fake: Deck, asked: Asked) => {
   const tell = vi.fn<(what: string, how: unknown) => void>();
   const hear = (what: string) => (how: unknown) => {
@@ -189,7 +202,8 @@ describe('the pretend deck answers as the real one', () => {
     const fake = createFakeDeck({}, []);
     await does.reduce(async (before, asked, at) => {
       await before;
-      expect([asked, await answerOf(fake, asked)]).toEqual([asked, wanted.get(name)?.[at]]);
+      const is = withoutSounds(await answerOf(fake, asked));
+      expect([asked, is]).toEqual([asked, withoutSounds(wanted.get(name)?.[at])]);
     }, Promise.resolve());
   });
 });

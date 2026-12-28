@@ -2,15 +2,19 @@ use crate::alone::{Under, Waiting};
 use crate::easy::NOTES;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
-use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, add};
+use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, is_first};
+use crate::mixer::{Mixer, has};
 use crate::movement::{Clock, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::sample::{Cut, Play, SAMPLE, Sample};
 use crate::sampler;
 use crate::score::Instruments;
+use crate::sections::STEP_VELOCITY;
 use crate::shape::{Shape, ShapeDial, Shaper, glide, left};
 use crate::song::{Note, Song};
 use crate::sounds::{SOUNDS, Sound, sound_at};
+use crate::strip::{Strip, StripDial};
+use crate::table::{Lane, Lanes};
 use crate::wheels::Wheels;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
@@ -72,6 +76,10 @@ pub struct Part {
     #[serde(default, skip_serializing_if = "is_nothing")]
     #[cfg_attr(feature = "types", ts(optional, as = "Option<u16>"))]
     pub stops: u16,
+    /// What the mixer does to it. It stays when another sound is picked, as the volume does.
+    #[serde(default, skip_serializing_if = "is_first")]
+    #[cfg_attr(feature = "types", ts(optional, as = "Option<Strip>"))]
+    pub strip: Strip,
 }
 
 // Serde gives it by reference.
@@ -136,6 +144,12 @@ pub enum Event {
         dial: MovementDial,
         value: f32,
     },
+    /// What the mixer does to it.
+    Strip {
+        part: u8,
+        dial: StripDial,
+        value: f32,
+    },
     /// Where a hand is on the theremin. The pitch is a note, with everything between two notes too.
     Theremin {
         pitch: f32,
@@ -156,6 +170,7 @@ impl Part {
             && (self.sound == SAMPLE) == self.sample.is_some()
             && self.sample.is_none_or(|cut| cut.is_sound())
             && self.note < NOTES
+            && self.strip.is_sound()
             && self
                 .knobs
                 .iter()
@@ -195,6 +210,7 @@ impl Event {
                 | Self::Tune { .. }
                 | Self::Shape { .. }
                 | Self::Movement { .. }
+                | Self::Strip { .. }
         )
     }
 }
@@ -212,6 +228,7 @@ pub fn first_parts() -> [Part; PARTS] {
         movement: Movement::default(),
         sample: None,
         stops: 0,
+        strip: Strip::default(),
     };
     [
         part(1, 60, None),
@@ -307,6 +324,11 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
                 part.movement = part.movement.with(dial, value);
             }
         }
+        Event::Strip { part, dial, value } => {
+            if let Some(part) = parts.get_mut(usize::from(part)) {
+                part.strip = part.strip.with(dial, value);
+            }
+        }
         Event::NoteOn { .. }
         | Event::NoteOff { .. }
         | Event::Theremin { .. }
@@ -334,6 +356,25 @@ pub(crate) struct Press {
     pub route: Route,
     /// The part of the song that a recorded note is from, and the layer. A step of the beat has none.
     pub from: Option<(usize, Option<usize>)>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
+}
+
+impl Press {
+    /// Where the notes come from that it can take the place of.
+    fn source(&self) -> Option<(usize, Option<usize>)> {
+        self.from.map(|(section, _)| (section, self.line))
+    }
+}
+
+impl Press {
+    /// Whether the mixer has it off. What is in a layer goes by the layer.
+    fn is_quiet(&self, mixer: Mixer) -> bool {
+        let is_step = matches!(self.from, Some((_, None)));
+        let is_played = self.from.is_none() && self.own.is_none();
+        (is_step || is_played) && has(mixer.off, self.part)
+            || is_step && has(mixer.quiet, self.part)
+    }
 }
 
 /// Times that depend on the sample rate.
@@ -386,6 +427,9 @@ struct Slot {
     volume: Option<f32>,
     /// Follows the sliders of its group.
     gain: Gain,
+    /// How much goes to the echo, and how much to the reverb.
+    sends: Gain,
+    lane: Lane,
     /// What is too low to hear.
     rumble: f32,
     shaper: Shaper,
@@ -415,6 +459,8 @@ impl Slot {
             quiet: 0,
             volume: None,
             gain: Gain::default(),
+            sends: Gain::default(),
+            lane: Lane::default(),
             rumble: 0.0,
             shaper: Shaper::new(),
             mover: Mover::default(),
@@ -437,7 +483,7 @@ impl Slot {
         let is_recorded = |press: &Press| press.own.is_some();
         self.sounding
             && self.press.part == press.part
-            && self.press.from == press.from
+            && self.press.source() == press.source()
             && is_recorded(&self.press) == is_recorded(press)
     }
 
@@ -496,6 +542,7 @@ impl Slot {
         self.last = self.last.filter(|_| self.sounding);
         if !self.sounding {
             self.gain.restart();
+            self.sends.restart();
         }
         self.press = press;
         self.follows = false;
@@ -561,6 +608,20 @@ impl Slot {
             self.sounding &= self.leaves > SILENT;
         }
         self.joined(out, replaces, pace.sample_rate)
+    }
+
+    /// Adds a block of it where it goes.
+    fn send(
+        &mut self,
+        sound: [f32; BLOCK],
+        gains: Frame,
+        strip: Strip,
+        block_seconds: f32,
+        lanes: &mut Lanes,
+    ) {
+        let gains = self.gain.next(gains, block_seconds);
+        let sends = self.sends.next_or_rest(strip.sends(), block_seconds);
+        lanes.add(sound, gains, sends, self.lane);
     }
 
     fn ask(&self, part: Part, notes: f32, sound: &'static Sound) -> Ask {
@@ -651,6 +712,7 @@ pub struct Synth {
     mix: Mix,
     /// The part that the keys play, and how their wheels change it.
     wheels: (u8, Wheels),
+    mixer: Mixer,
     notes: u64,
     rings: Rings,
     /// The song that the samples are in. Whoever sent it keeps it too, so it is never freed here.
@@ -678,6 +740,7 @@ impl Synth {
             parts,
             mix: Mix::default(),
             wheels: (KEYS, Wheels::default()),
+            mixer: Mixer::default(),
             notes: 0,
             rings: Rings::new(),
             song: None,
@@ -755,13 +818,32 @@ impl Synth {
     /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
-        self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
+        self.send(|press| Press {
+            route: if press.own.is_none() {
+                mix.played(press.part).into()
+            } else {
+                press.route
+            },
+            ..press
+        });
     }
 
-    /// Gives every note that sounds another place in the mix, unless it stays where it is.
-    pub(crate) fn send(&mut self, route: impl Fn(&Press) -> Option<Route>) {
+    /// Plays with the samples, the groups and the mixer of this song from now on.
+    pub(crate) fn take_song(&mut self, song: &Arc<Song>) {
+        self.set_mix(song.mix);
+        self.follow(song);
+        self.set_mixer(song.mixer);
+    }
+
+    /// Which pads are off, and which one is the kick, from now on.
+    pub(crate) fn set_mixer(&mut self, mixer: Mixer) {
+        self.mixer = mixer;
+    }
+
+    /// Gives every note that sounds its place in the mix and in the song.
+    pub(crate) fn send(&mut self, to: impl Fn(Press) -> Press) {
         for slot in &mut self.slots {
-            slot.press.route = route(&slot.press).unwrap_or(slot.press.route);
+            slot.press = to(slot.press);
         }
     }
 
@@ -786,6 +868,9 @@ impl Synth {
                 velocity,
             } if usize::from(part) < PARTS && velocity > 0.0 => {
                 self.let_go(part, note);
+                if has(self.mixer.off, part) {
+                    return;
+                }
                 self.start(Press {
                     part,
                     note,
@@ -813,6 +898,7 @@ impl Synth {
             | Event::Volume { .. }
             | Event::Shape { .. }
             | Event::Movement { .. }
+            | Event::Strip { .. }
             | Event::Theremin { .. }
             | Event::Drawing { .. } => {}
         }
@@ -894,8 +980,14 @@ impl Synth {
             self.leave(STOP_SECONDS, |slot| part.stops(slot.press.part));
         }
         let started = self.notes;
+        let lane = if self.mixer.kick_now() == Some(press.part) {
+            Lane::Kick
+        } else {
+            Lane::Main
+        };
         if let Some((slot, slides)) = self.line_of(&press) {
             slot.follow(press, started, slides);
+            slot.lane = lane;
             return;
         }
         if let Some(slot) = self
@@ -905,25 +997,21 @@ impl Synth {
         {
             slot.under = Under::default();
             slot.begin(press, started);
+            slot.lane = lane;
         }
     }
 
     /// Adds the next block to `mix`, without a song to keep time with, and without a mix of its own.
     pub fn render(&mut self, mix: &mut [f32; BLOCK]) {
-        let mut both = [SILENCE; BLOCK];
-        self.render_at(None, Levels::default(), &mut both);
-        for (out, [x, _]) in mix.iter_mut().zip(both) {
-            *out += x;
+        let mut lanes = Lanes::default();
+        self.render_at(None, Levels::default(), &mut lanes);
+        for ((out, [x, _]), [kick, _]) in mix.iter_mut().zip(lanes.main).zip(lanes.kick) {
+            *out += x + kick;
         }
     }
 
-    /// Adds the next block to `mix`, while the song is here, if there is one.
-    pub(crate) fn render_at(
-        &mut self,
-        clock: Option<Clock>,
-        levels: Levels,
-        mix: &mut [Frame; BLOCK],
-    ) {
+    /// Adds the next block to its lanes, while the song is here, if there is one.
+    pub(crate) fn render_at(&mut self, clock: Option<Clock>, levels: Levels, lanes: &mut Lanes) {
         let clock = clock.unwrap_or(Clock {
             beat: None,
             beats_per_block: f64::from(self.pace.block_seconds) * STANDING_BEATS,
@@ -935,6 +1023,7 @@ impl Synth {
             clock,
             pace: self.pace,
         };
+        let mixer = self.mixer;
         for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
             let part = slot
                 .press
@@ -951,9 +1040,23 @@ impl Synth {
             } else {
                 Wheels::default()
             };
+            let begins = slot.age == 0;
             let played = slot.render(part, sound, wheels, stage);
-            let wanted = levels.gains(slot.press.route);
-            add(mix, played, slot.gain.next(wanted, self.pace.block_seconds));
+            let route = if slot.press.own.is_none() {
+                slot.press.route.of_part(part.strip)
+            } else {
+                slot.press.route.of_sound(part.strip)
+            };
+            let wanted = if slot.press.is_quiet(mixer) {
+                SILENCE
+            } else {
+                levels.gains(route)
+            };
+            if slot.lane == Lane::Kick && begins && part.volume > 0.0 && wanted != SILENCE {
+                let hit = (slot.press.velocity / STEP_VELOCITY).min(1.0);
+                lanes.hit = Some(lanes.hit.map_or(hit, |other| other.max(hit)));
+            }
+            slot.send(played, wanted, route.strip, self.pace.block_seconds, lanes);
         }
     }
 }

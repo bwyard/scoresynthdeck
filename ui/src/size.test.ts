@@ -41,6 +41,8 @@ it.each([
   'Which sounds show',
   'Help',
   'Groups',
+  'Mixer',
+  'Whole song',
   'Theremin',
   'Draw',
   'Open a sample',
@@ -67,6 +69,8 @@ it.each([
   const change = ['Sounds', 'My samples', 'Door', 'Change this sample'];
   const ways: Readonly<Record<string, readonly string[]>> = {
     'Find a sound': ['Sounds', page],
+    Mixer: ['Effects', page],
+    'Whole song': ['Effects', 'Mixer', page],
     Draw: ['Theremin', page],
     'Open a sample': ['Sounds', 'My samples', page],
     'Record a sample': ['Sounds', 'My samples', page],

@@ -2921,6 +2921,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "score-cables"
+version = "0.1.0"
+dependencies = [
+ "prime-osc",
+ "prime-random",
+ "prime-signal",
+ "score-effects",
+]
+
+[[package]]
 name = "score-effects"
 version = "0.2.0"
 source = "git+https://github.com/bwyard/score-engine?tag=v0.2.0#7797c0bfca2a80a4c1a8d884ac365b389de4576d"
