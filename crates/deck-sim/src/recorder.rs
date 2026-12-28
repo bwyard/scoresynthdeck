@@ -1943,7 +1943,9 @@ mod tests {
 
     /// Where it is while a hand plays it, before anything is recorded.
     fn side_by_hand(recorder: &Recorder, event: Event) -> f32 {
-        let mut deck = Deck::new(48_000, Arc::clone(recorder.song()), Alone::default());
+        // Only the song that is saved says where its pads are.
+        let song = Arc::new(recorder.to_save());
+        let mut deck = Deck::new(48_000, song, Alone::default());
         let mut orders = vec![Order::Play(event), Order::Click(false)];
         let mut sound = vec![0.0; 28_800];
         deck.fill(&mut sound, 2, || orders.pop(), |_| {});
