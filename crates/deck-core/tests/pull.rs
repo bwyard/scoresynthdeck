@@ -186,6 +186,13 @@ fn equal_notes_on_one_step_become_one_and_different_ones_stay() {
 }
 
 #[test]
+fn equal_notes_at_both_ends_of_the_loop_become_one() {
+    let played = song(vec![note(0, 1, 42), note(7200, 1, 42)]);
+    let quarter = pull(NoteLength::Quarter, false, HowFar::FULLY);
+    assert_eq!(times(&pulled(&played, quarter)), [(0, 1, 42)]);
+}
+
+#[test]
 fn voices_lines_other_layers_and_the_beat_stay_as_they_are() {
     let points = [30, 700].map(|at| Point {
         at,
