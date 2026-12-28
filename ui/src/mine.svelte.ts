@@ -69,10 +69,9 @@ export const createMine = (around: Around) => {
       forget();
       pointed = id;
     },
-    use: (id: number, part: number) =>
-      doing('Not used', async () => {
-        wear(await deck.useSound(id, part));
-      }),
+    use: async (id: number, part: number) => {
+      wear(await deck.useSound(id, part));
+    },
     beginKeeping: () => {
       naming = { isNew: true, part: selected(), name: name() ?? '' };
     },
