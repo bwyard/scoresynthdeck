@@ -8,7 +8,9 @@ import { barsText, TICKS_IN_BAR } from './song';
 import { straightMove } from './slope';
 import { isSameDial } from './sweep';
 import type { Tape } from './tape.svelte';
+import type { Layer } from './types/Layer';
 import type { SlowKnob } from './types/SlowKnob';
+import type { Sweep } from './types/Sweep';
 import type { SweepDial } from './types/SweepDial';
 
 type Knob = { readonly name: string; readonly dial: SweepDial };
@@ -37,6 +39,19 @@ const knobsFor = (hasSound: boolean, own: readonly SlowKnob[]): readonly Knob[] 
   ...own.map(({ knob, name }): Knob => ({ name, dial: { kind: 'knob', knob } })),
   ...EFFECTS,
 ];
+
+/** The layer of the move that was just made. The same move again changes nothing, so then its knob and sound tell. */
+const madeAt = (
+  before: readonly Layer[],
+  after: readonly Layer[],
+  isIt: (one: Sweep) => boolean,
+) => {
+  const isMove = ({ sweep }: Layer) => sweep !== null && isIt(sweep);
+  const isNew = (one: Layer, at: number) =>
+    isMove(one) && JSON.stringify(one) !== JSON.stringify(before[at]);
+  const changed = after.findLastIndex(isNew);
+  return changed >= 0 ? changed : after.findLastIndex(isMove);
+};
 
 type Around = {
   readonly tape: Pick<Tape, 'song' | 'edit' | 'recording' | 'listening'>;
@@ -105,7 +120,7 @@ export const createSweeping = ({ tape, layering, say, leave }: Around) => {
 
   const whose = $derived.by(() => {
     if (knob?.dial.kind === 'effect') return 'everything you hear';
-    return layer === null ? 'the whole beat' : `layer ${String(layer + 1)}`;
+    return chosen ? `${chosen.sounds.join(' and ')} everywhere in this part` : 'the whole beat';
   });
   const about = $derived.by(() => {
     const [name, waits] = [knob?.name ?? '', longest - over];
@@ -123,11 +138,12 @@ export const createSweeping = ({ tape, layering, say, leave }: Around) => {
     }
     const { dial } = knob;
     const ends = { from: from / 100, to: to / 100 };
+    const before = tape.song.layers;
+    const sounds = chosen?.sounds ?? ['Beat'];
     if (!(await tape.edit({ kind: 'sweep', layer, dial, ...ends, bars: over }))) return;
-    const made = tape.song.layers.findLastIndex(
-      ({ sweep }) => sweep && isSameDial(sweep.dial, dial),
-    );
-    layering.choose(made + 1);
+    const isIt = (one: Sweep) =>
+      isSameDial(one.dial, dial) && (one.sound === null || sounds.includes(one.sound));
+    layering.choose(madeAt(before, tape.song.layers, isIt) + 1);
     leave();
     // Only what is said after a page opened is news there.
     await tick();
@@ -154,6 +170,11 @@ export const createSweeping = ({ tape, layering, say, leave }: Around) => {
     },
     get about() {
       return about;
+    },
+    get longer() {
+      return tape.song.order.length > 0
+        ? 'For a longer one, press More often on Build first.'
+        : 'For a longer one, give the loop more bars, or copy it on Build first.';
     },
     make,
   };

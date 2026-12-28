@@ -17,7 +17,7 @@
   <Where
     news={session.news}
     path={['Layers', layering.row?.name, 'Slow move']}
-    next="The song turns this knob for you"
+    next="Over counts back from the end of the part"
   >
     <Button onclick={() => session.show('layers')}>All layers</Button>
   </Where>
@@ -48,7 +48,7 @@
       <Slope {...sweeping.slope} />
       <p>{sweeping.about}</p>
       <Button onclick={sweeping.make}>Make it</Button>
-      <small>For a longer one, let this part play more often on Build.</small>
+      <small>{sweeping.longer}</small>
     </div>
   </section>
 </div>

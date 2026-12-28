@@ -103,6 +103,9 @@ describe('a slow move between the other layers', () => {
     await user.click(button('Layers'));
     const row = screen.getByRole('group', { name: '2 Filter move: Organ' });
     await user.click(within(row).getByRole('button', { name: /16 bars/ }));
+    expect(
+      screen.getByText('To change it, make it again: pick Organ, then Slow move.'),
+    ).toBeVisible();
     expect(names().slice(0, 3)).toEqual(['Layer', 'Length', 'Heard']);
     expect(screen.queryByRole('button', { name: 'Louder' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Slow move' })).toBeNull();
@@ -177,7 +180,7 @@ describe('the page Slow move', () => {
     await user.click(button('Over: less'));
     expect(
       within(page).getByText(
-        'Brightness stays at 15 for 8 bars, and then goes to 100 in 8 bars, for layer 1.',
+        'Brightness stays at 15 for 8 bars, and then goes to 100 in 8 bars, for Organ everywhere in this part.',
       ),
     ).toBeVisible();
     await user.click(button('Make it'));
@@ -189,6 +192,44 @@ describe('the page Slow move', () => {
       to: 1,
       bars: 8,
     });
+  });
+
+  it('chooses the move it changed, and not another one of the same knob', async () => {
+    const bass = { ...ORGAN, sounds: ['Bass'] };
+    const bassMove = { ...MOVE, sweep: { ...FILTER, sound: 'Bass' } };
+    const layers = [ORGAN, bass, MOVE, bassMove];
+    const { deck, session, user } = await openPage({ bars: 4, longestMove: 4, layers }, '1 Organ');
+    const again = async () => {
+      await user.click(button('Make it'));
+      expect(session.layering.row?.name).toBe('3 Filter move: Organ');
+    };
+    await again();
+    // The same once more changes nothing.
+    session.layering.choose(1);
+    await session.show('sweep');
+    await again();
+    await user.click(button('Take this layer out'));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'removeLayer', layer: 2 });
+  });
+
+  it('chooses the move of the beat when the same one is made again', async () => {
+    const beatMove = {
+      ...MOVE,
+      bars: 2,
+      sweep: { ...FILTER, sound: 'Beat', ticks: 2 * TICKS_IN_BAR },
+    };
+    const sweep = { ...beatMove.sweep, points: straightMove({ from: 0.2, to: 1, over: 2 }, 2) };
+    const { session, user } = await openPage({ layers: [{ ...beatMove, sweep }, MOVE] });
+    await user.click(button('Make it'));
+    expect(session.layering.row?.name).toBe('1 Filter move: Beat');
+  });
+
+  it.each([
+    { order: [], text: /give the loop more bars/ },
+    { order: [{ id: 0, section: 0, times: 1 }], text: /press More often on Build first/ },
+  ])('says how to get a longer one with $order.length parts', async ({ order, text }) => {
+    const { page } = await openPage({ order });
+    expect(within(page).getByText(text)).toBeVisible();
   });
 
   it('is set with the four knobs too', async () => {

@@ -408,14 +408,14 @@ export const GUIDES: readonly Guide[] = [
     title: 'Turn a knob slowly before a drop',
     steps: [
       'A filter that opens slowly tells everybody that something big comes. The song can turn a knob like that by itself.',
-      'Press [Build] and touch the part before the drop. Press Layers, pick the layer that should change, or the beat, and press Slow move.',
+      'Press [Build] and touch the part before the drop. Press Layers, pick a layer with the sound that should change, or the beat, and press Slow move. Every layer of this part with that sound changes too.',
       'What moves says which knob. Choose From, To, and Over how many bars. Then press Make it, and [Play].',
-      'It gets there right at the end of the part. For 16 bars in a part of 8, first press More often on [Build], so that the part plays two times.',
+      'It gets there right at the end of the part, and Over counts back from there. For 16 bars in a part of 8, first press More often on [Build], so that the part plays two times. With only one loop, press Copy this part and go on before that.',
       'You can turn it by hand too. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Effects all work, also from a MIDI knob.',
       'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
-      'Every knob gets a layer of its own, such as Filter move. Turn it off or take it out under Layers. Turn the same knob again to change it.',
+      'Every knob of a sound gets a layer of its own, such as Filter move. Turn it off or take it out under Layers. To change it, make it again with Slow move, or turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
-      'A filter changes most on a bright sound. A list to pick from and the slider This sound can not be recorded.',
+      'A filter changes most on a bright sound. Echo time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
     ],
   },
   {
@@ -720,11 +720,11 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Turn a knob slowly before a drop',
     steps: [
-      'Press [Build], then Layers. Pick a layer or the beat with knob 1, and press Slow move.',
+      'Press [Build], then Layers. Pick a layer or the beat with knob 1, and press Slow move. Every layer of this part with the same sound changes too.',
       'Knob 1 says what moves, knobs 2 and 3 from where to where, and knob 4 over how many bars. Then press Make it.',
-      'It gets there right at the end of the part. For 16 bars in a part of 8, let the part play two times on [Build] first.',
+      'It gets there right at the end of the part, and knob 4 counts back from there. For 16 bars in a part of 8, first press More often on [Build]. With only one loop, press Copy this part and go on before that.',
       'By hand: press [Record], and turn a knob of a sound that plays already, or one of Shape or Effects.',
-      'It is a layer of its own. Turn it off or take it out under Layers. Turn the same knob again to change it.',
+      'It is a layer of its own. Turn it off or take it out under Layers. To change it, make it again, or turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins until the move begins again.',
     ],
   },

@@ -23,7 +23,6 @@ type Around = {
   readonly chosen: () => number;
 };
 
-/** The song: playing, recording and changing it. */
 /** A knob that was turned again changes the layer it had. */
 const addedText = (before: readonly Layer[], after: readonly Layer[]) => {
   if (after.length === before.length + 1) return 'Undo takes the last layer away';
@@ -32,6 +31,7 @@ const addedText = (before: readonly Layer[], after: readonly Layer[]) => {
     : 'Undo takes away what you recorded';
 };
 
+/** The song: playing, recording and changing it. */
 export const createTape = (deck: Deck, { say, chosen }: Around) => {
   let song = $state.raw<Song>(EMPTY);
   const inOrder = createInOrder();

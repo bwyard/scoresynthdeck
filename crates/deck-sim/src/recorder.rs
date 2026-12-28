@@ -1,7 +1,7 @@
 use deck_core::{
-    Arrange, BAR, Change, Clip, Effects, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note,
-    Output, PARTS, Part, Point, STEP, Sample, Song, Span, SweepDial, SweepPoint, Take, Track, Turn,
-    Whose, changed, first_parts,
+    Arrange, BAR, Change, Clip, EffectDial, Effects, Event, Layer, Line, MOST_FRAMES_IN_A_SONG,
+    Mix, Note, Output, PARTS, Part, Point, STEP, Sample, Song, Span, SweepDial, SweepPoint, Take,
+    Track, Turn, Whose, changed, first_parts,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -105,6 +105,22 @@ fn turn_in(event: Event, parts: &Parts, effects: Effects) -> Option<(Whose, Swee
     };
     let whose = Whose::Sound { part, voice };
     Some((whose, dial, from, value.clamp(0.0, 1.0)))
+}
+
+/// Where the effects are when this knob is back where it was before it was turned.
+fn put_back(effects: Effects, knob: &Turning) -> Effects {
+    match knob.dial {
+        SweepDial::Effect { dial } => with_dial(effects, dial, knob.before),
+        _ => effects,
+    }
+}
+
+fn with_dial(effects: Effects, dial: EffectDial, value: f32) -> Effects {
+    let song = Song {
+        effects,
+        ..Song::default()
+    };
+    song.changed(Change::Effect { dial, value }).effects
 }
 
 #[derive(Clone, Debug, Default)]
@@ -553,6 +569,7 @@ impl Recorder {
         let played = self.recording.as_mut().and_then(|now| now.steps.pop());
         self.recording = self.recording.map(Recording::without_turns);
         if let Some(last) = played {
+            self = self.without_lost_moves(&last);
             return Self {
                 song: self.as_now(&last),
                 ..self
@@ -564,6 +581,7 @@ impl Recorder {
         };
         self.before.pop();
         self.parts = last.parts.map_or(self.parts, |parts| *parts);
+        self = self.without_lost_moves(&last.song);
         Self {
             song: self.as_now(&last.song),
             recording: self.recording.map(Recording::interrupted),
@@ -626,15 +644,11 @@ impl Recorder {
         if moved.is_empty() {
             return self;
         }
-        let back = |song: Song, knob: &&Turning| match knob.dial {
-            SweepDial::Effect { dial } => song.changed(Change::Effect {
-                dial,
-                value: knob.before,
-            }),
-            _ => song,
-        };
         let song = Song::clone(&self.song).with_thin_sweeps();
-        let song = moved.iter().fold(song, back);
+        let song = Song {
+            effects: moved.into_iter().fold(song.effects, put_back),
+            ..song
+        };
         Self {
             song: self.next(song),
             ..self
@@ -720,12 +734,26 @@ impl Recorder {
 
     fn with_effect(mut self, event: Event) -> Self {
         if let (Some(recording), Event::Effect { dial, value }) = (&mut self.recording, event) {
-            let song = Song {
-                effects: recording.effects,
-                ..Song::default()
-            };
-            recording.effects = song.changed(Change::Effect { dial, value }).effects;
+            recording.effects = with_dial(recording.effects, dial, value);
         }
+        self
+    }
+
+    /// With an effect where it was before, when going back to this song takes away its move that is recorded now.
+    fn without_lost_moves(mut self, before: &Song) -> Self {
+        let Some(recording) = &mut self.recording else {
+            return self;
+        };
+        let has = |song: &Song, knob: &Turning| song.sweeps(&knob.whose, knob.dial);
+        let is_lost = |knob: &&Turning| has(&self.song, knob) && !has(before, knob);
+        let gone: Vec<_> = recording.turning.iter().filter(is_lost).copied().collect();
+        let back = |effects| gone.iter().fold(effects, put_back);
+        recording.effects = back(recording.effects);
+        let effects = back(self.song.effects);
+        self.song = Arc::new(Song {
+            effects,
+            ..Song::clone(&self.song)
+        });
         self
     }
 
@@ -960,8 +988,8 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, MixDial, NoteChange, ShapeDial, SoundGroup, Source,
-        SpanChange, Speakers, When,
+        BAR, Ending, EndingKind, MixDial, NoteChange, ShapeDial, SoundGroup, Source, SpanChange,
+        Speakers, When,
     };
     use proptest::prelude::*;
 
@@ -2186,6 +2214,36 @@ mod tests {
             (undone.song().layers.len(), undone.song().effects.echo),
             (0, 0.1)
         );
+    }
+
+    #[test]
+    fn undo_while_recording_puts_an_effect_back_when_its_move_is_gone() {
+        let edit = |value| Change::Effect {
+            dial: EffectDial::Echo,
+            value,
+        };
+        let turned = |recorder: Recorder, turn: &[(i64, f32)]| {
+            turn.iter().fold(recorder, |recorder, &(at, value)| {
+                recorder.edited(edit(value)).heard(Some(at), echo(value))
+            })
+        };
+        let echo_of = |recorder: &Recorder| recorder.song().effects.echo;
+        let start = || Recorder::default().edited(edit(0.1)).started();
+        let first = [(200, 0.2), (240, 0.4), (280, 0.6)];
+        // As the first thing that is recorded, and after a note.
+        for recorder in [start(), played(start(), &[(0, on(60)), (100, off(60))])] {
+            let undone = turned(recorder, &first).undone();
+            assert_eq!((moves(&undone).len(), echo_of(&undone)), (0, 0.1));
+            assert_eq!(echo_of(&undone.clone().finished(Some(1_000))), 0.1);
+            // The next turn begins there again.
+            let again = turned(undone, &first).finished(Some(1_000));
+            assert_eq!((moves(&again).len(), echo_of(&again)), (1, 0.1));
+        }
+        // Its first turn is still there after one undo.
+        let twice = turned(turned(start(), &first), &[(4_000, 0.9), (4_040, 1.0)]);
+        let once = twice.undone();
+        assert_eq!((moves(&once).len(), echo_of(&once)), (1, 1.0));
+        assert_eq!(echo_of(&once.undone()), 0.1);
     }
 
     #[test]

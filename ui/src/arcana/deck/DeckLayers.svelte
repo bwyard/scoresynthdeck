@@ -14,6 +14,8 @@
   const { layering, tape } = $derived(session);
   const row = $derived(layering.row);
   const sweep = $derived(tape.song.layers[row?.layer ?? -1]?.sweep);
+  /** Where a move like this one is made. */
+  const remade = $derived(sweep?.sound ? `pick ${sweep.sound}` : 'pick any layer');
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -56,6 +58,7 @@
       {#if row}
         {#if sweep}
           <Slope {...sweep} />
+          <small>To change it, make it again: {remade}, then Slow move.</small>
         {:else}
           <Turner
             name="How loud"
