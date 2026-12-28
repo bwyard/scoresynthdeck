@@ -1165,7 +1165,7 @@ mod tests {
                 .heard_again(Some(360), on(60))
                 .heard(Some(400), off(60))
         };
-        let once = roll(pulling(HowFar::Fully));
+        let once = roll(pulling(HowFar::FULLY));
         assert_eq!(times(&once), [[(240, 96), (360, 40)]]);
         // The same roll once more, over the notes of the round before.
         assert_eq!(times(&roll(once)), [[(240, 96), (360, 40)]]);
