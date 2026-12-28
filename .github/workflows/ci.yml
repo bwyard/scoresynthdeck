@@ -47,33 +47,79 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  app:
-    name: Rust and the app
+  # Two parts side by side, about as long as each other. Every mistake shows in one run, not only the first.
+  rust:
+    name: Rust, ${{ matrix.part }}
     if: ${{ !inputs.again }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: the sound, tests: -p deck-core }
+          - { part: the rest, tests: --workspace --exclude deck-core }
     steps:
       - *checkout
       - &system
         name: Install what the app and its test need
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev \
-            webkit2gtk-driver xvfb pulseaudio pulseaudio-utils libasound2-plugins fonts-dejavu-core
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev             webkit2gtk-driver xvfb pulseaudio pulseaudio-utils libasound2-plugins fonts-dejavu-core
       - &rust
         run: rustup toolchain install
+      - *pnpm
+      - *node
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.part }}
+      - *install
+      - run: pnpm vite build ui
+      - run: cargo test --release --locked --no-fail-fast ${{ matrix.tests }}
+      - name: The types in ui/src/types match the Rust code
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code
+      - if: ${{ !cancelled() && matrix.part == 'the rest' }}
+        run: cargo fmt --all --check
+      - if: ${{ !cancelled() && matrix.part == 'the rest' }}
+        run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
+
+  app:
+    name: The app, part ${{ matrix.part }} of 2
+    if: ${{ !inputs.again }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - *checkout
+      - *system
+      - *rust
       - *pnpm
       - *node
       - &cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - *install
-      - run: pnpm vite build ui
-      - run: pnpm test:rust
-      - name: The types in ui/src/types match the Rust code
-        run: git diff --exit-code
       - run: cargo install tauri-driver --version 2.2.0 --locked
       - name: Build the app, and press its buttons
-        run: pnpm test:app
+        run: pnpm test:app --shard=${{ matrix.part }}/2
+
+  # The name that dev and main ask for. It is green only when all parts above are.
+  rust-and-app:
+    name: Rust and the app
+    if: ${{ always() && !inputs.again }}
+    needs: [rust, app]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RUST: ${{ needs.rust.result }}
+          APP: ${{ needs.app.result }}
+        run: |
+          echo "Rust: $RUST, the app: $APP"
+          test "$RUST" = success && test "$APP" = success
 
   # Only by hand. A test that sometimes fails shows here, and not in somebody's pull request.
   again:
