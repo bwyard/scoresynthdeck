@@ -21,7 +21,9 @@ const open = async (way: readonly string[]) => {
   // The button of a page that is open already leads back to Main.
   await ['Main', ...way].reduce(async (before, name) => {
     await before;
-    await app.pressOnScreen(name);
+    // Effects stays on from the last page, and would be turned off.
+    const on = await app.texts('.device [aria-pressed="true"]');
+    if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
   }, Promise.resolve());
 };
 
