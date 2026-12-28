@@ -3,6 +3,7 @@
 use crate::effects::{Effects, Own, Rack, Wanted};
 use crate::mix::{Frame, SILENCE, add};
 use crate::mixer::Mixer;
+use crate::ringing::fading;
 use crate::shape::glide;
 use crate::synth::BLOCK;
 use prime_signal::low_pass;
@@ -52,6 +53,33 @@ impl Default for Lanes {
             has_own: false,
             hit: None,
         }
+    }
+}
+
+/// What goes to the effects besides all that is heard, and is gone a moment later.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Carried {
+    all: Frame,
+    echo: Frame,
+    reverb: Frame,
+}
+
+impl Carried {
+    fn each(self, change: impl Fn(Frame) -> Frame) -> Self {
+        Self {
+            all: change(self.all),
+            echo: change(self.echo),
+            reverb: change(self.reverb),
+        }
+    }
+
+    /// Takes away what this one adds.
+    pub fn turned(self) -> Self {
+        self.each(|frame| frame.map(|x| -x))
+    }
+
+    fn is_over(self) -> bool {
+        self == Self::default()
     }
 }
 
@@ -114,6 +142,16 @@ impl Lanes {
             *out = plus(*out, x);
             *echo = plus(*echo, x.map(|x| x * to_echo));
             *reverb = plus(*reverb, x.map(|x| x * to_reverb));
+        }
+    }
+
+    /// What of its last frame goes to the effects.
+    pub fn last(&self) -> Carried {
+        const LAST: usize = BLOCK - 1;
+        Carried {
+            all: plus(self.main[LAST], self.kick[LAST]),
+            echo: self.echo[LAST],
+            reverb: self.reverb[LAST],
         }
     }
 
@@ -214,6 +252,7 @@ pub(crate) struct Table {
     rack: Rack,
     own: Own,
     duck: Duck,
+    carried: Carried,
     block_seconds: f32,
 }
 
@@ -225,6 +264,7 @@ impl Table {
             rack: Rack::new(sample_rate),
             own: Own::new(sample_rate),
             duck: Duck::default(),
+            carried: Carried::default(),
             block_seconds: BLOCK as f32 / rate,
         }
     }
@@ -234,6 +274,25 @@ impl Table {
         self.rack.begin(&asked.effects);
         self.own.rest();
         self.duck = Duck::default();
+        self.carried = Carried::default();
+    }
+
+    /// Makes it as good as new. That clicks while it is heard.
+    pub fn clear(&mut self) {
+        self.rack.clear();
+        self.own.clear();
+        self.duck = Duck::default();
+        self.carried = Carried::default();
+    }
+
+    /// Goes on with the room that another one makes for a kick, so that what is heard in both stays as loud.
+    pub fn make_room_as(&mut self, other: &Self) {
+        self.duck = other.duck;
+    }
+
+    /// Gives the effects this too, until it has faded.
+    pub fn carry(&mut self, carried: Carried) {
+        self.carried = carried;
     }
 
     /// Whether anything was heard of the effects in this moment.
@@ -259,7 +318,7 @@ impl Table {
     }
 
     fn rests(&self, lanes: &Lanes) -> bool {
-        !lanes.is_split() && self.own.is_silent() && self.duck.rests()
+        !lanes.is_split() && self.own.is_silent() && self.duck.rests() && self.carried.is_over()
     }
 
     /// What the speakers get. `clicks` is the part of the sound that nothing is done to.
@@ -294,13 +353,18 @@ impl Table {
         let played = out.iter_mut().zip(clicks).zip(glide(before, after));
         for (((out, click), room), ((kick, echo), reverb)) in played.zip(sounds) {
             let sound = out.map(|x| x - click);
+            let carried = self.carried;
+            self.carried = carried.each(fading);
             let rest = if self.rack.rests(&asked.effects) {
                 sound
             } else {
-                let added = self.rack.added(plus(sound, *kick), &asked.effects);
+                let added = self
+                    .rack
+                    .added(plus(plus(sound, *kick), carried.all), &asked.effects);
                 plus(sound, added)
             };
-            let rest = plus(rest, self.own.next([*echo, *reverb], &asked.own));
+            let sent = [plus(*echo, carried.echo), plus(*reverb, carried.reverb)];
+            let rest = plus(rest, self.own.next(sent, &asked.own));
             *out = plus(rest.map(|x| x * room), *kick);
         }
     }

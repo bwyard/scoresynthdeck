@@ -73,6 +73,12 @@ impl OwnBody {
         }
     }
 
+    /// Makes it as good as new. A new note does not slide from the last one.
+    pub fn clear(&mut self) {
+        self.stop();
+        self.note = 0;
+    }
+
     /// The next block, and whether another note began in it.
     pub fn block(&mut self, kind: Kind, ask: &Ask) -> ([f32; BLOCK], bool) {
         let mut out = [0.0; BLOCK];

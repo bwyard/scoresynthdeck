@@ -203,17 +203,34 @@ impl Player {
             .position(|now| self.song.swing.written(now + ticks).ceil() as i64 > tick)
     }
 
-    /// Forgets the song and all that sounds of it.
+    /// Forgets the song and all that sounds of it, and is as good as new.
     pub fn rest(&mut self, nobody: &Arc<Song>) {
         self.stop();
-        self.cut();
+        self.synth.clear();
+        self.theremin.clear();
+        self.riser.clear();
         self.door.open();
+        self.line = Route::default();
+        self.line_gain = Gain::default();
+        self.riser_gain = Gain::default();
+        self.takes = GroupGains::default();
         self.stopped_at = None;
         self.only = None;
         self.push = 1.0;
         self.led = None;
         self.seams = Seams::default();
+        self.line_strand = Strand::default();
+        self.strands.clear();
         self.set_song(Arc::clone(nobody));
+    }
+
+    /// Takes the song of another one, and how that is played. It takes nothing that sounds.
+    pub fn play_as(&mut self, other: &Self) {
+        self.synth.play_parts_of(&other.synth);
+        self.set_song(Arc::clone(&other.song));
+        self.only = other.only;
+        self.push = other.push;
+        self.led = other.led;
     }
 
     /// Lets this place begin at the next bar, or takes that back. While nothing plays it is there at once, and
@@ -343,6 +360,7 @@ impl Player {
 
     /// This is where it is written, and not where it is heard.
     fn begin_at(&mut self, tick: i64) {
+        self.synth.begin_song();
         self.due = tick;
         self.now = Some(self.song.swing.heard(tick as f64));
     }
@@ -689,6 +707,7 @@ fn rendered<const CHANNELS: usize>(
     let mut player = Player::new(sample_rate, Arc::clone(song));
     let mut table = Table::new(sample_rate);
     let asked = player.asked();
+    table.begin(&asked);
     let is_whole = song.is_arranged();
     let end = if is_whole {
         song.whole_length()

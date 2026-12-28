@@ -64,6 +64,8 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Everything fits on the case, and words and buttons on the 8 inch screen are large enough | `ui/src/device/*.test.ts`, `ui/src/size.test.ts` |
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
+| Noise like wind and rain sounds the same whatever plays beside it, also on another thread. It is never far too loud. Every sound at every end of Shape. | `crates/deck-core/tests/own_noise.rs`, `crates/deck-core/tests/corners.rs` |
+| Play from the start is the same as the sound file, sample by sample, for every sound, also when other notes, another song, echo or reverb were still ringing. Those end within a moment and without a click. A key that is held goes on. | `crates/deck-core/tests/again.rs` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-sim/src/recorder.rs` |
 | Hold to repeat: every hit is where the song has it, sample by sample, also with swing, on two pads at once and when the length changes. The last one ends, none is lost or doubled, and one Undo takes back what came from one hold | `crates/deck-core/tests/repeat.rs`, `ui/src/repeating.test.ts`, inside `crates/deck-sim/src/recorder.rs` and `app/rolls.rs` |

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# By others. See vendor/README.md.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -20,7 +22,7 @@ cpal = "0.18"
 crossbeam-queue = "0.3"
 thread-priority = "3"
 hound = "3.5"
-mi-plaits-dsp = { git = "https://github.com/sourcebox/mi-plaits-dsp-rs", rev = "d615458aab7239eee544811de8d76ae7ac6b07db" }
+mi-plaits-dsp = { path = "vendor/mi-plaits-dsp" }
 midir = "0.11"
 prime-tempo = "1.2.0"
 prime-osc = "1.3"
