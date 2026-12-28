@@ -28,4 +28,8 @@ when: When,
 /**
  * Whether it is different only here. That can only be in a part that follows another one.
  */
-different: boolean, };
+different: boolean, 
+/**
+ * Whether it has more than one sound that can get a layer of its own.
+ */
+splits: boolean, };

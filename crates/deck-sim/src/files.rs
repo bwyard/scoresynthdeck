@@ -653,6 +653,51 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_that_was_split_is_saved_in_the_format_it_had_and_an_older_version_can_play_it()
+    -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let read = || std::fs::read_to_string(place.path().join("song-1.json"));
+        let add = |part, at| {
+            let how = NoteChange::Add {
+                layer: 0,
+                at,
+                length: 240,
+                part,
+                note: 64,
+            };
+            Change::Note { how }
+        };
+        // At the start of the second bar the two sounds begin the other way round.
+        let notes = [add(0, 0), add(1, 240), add(1, 3840), add(0, 3840)];
+        let edits = [Change::NewLayer].into_iter().chain(notes);
+        let song = edits.fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let before = read()?;
+        assert!(!before.contains("together"));
+        let split = song.changed(Change::Split { layer: 0 });
+        assert_eq!(split.layers.len(), 2);
+        save(place.path(), "song-1", &split)?;
+        assert_eq!(open(place.path(), "song-1")?, split);
+        let mut saved: serde_json::Value = serde_json::from_str(&read()?)?;
+        let old: serde_json::Value = serde_json::from_str(&before)?;
+        assert_eq!(saved["format"], old["format"]);
+        // An older version does not see this, and has everything else.
+        for layer in saved["layers"].as_array_mut().unwrap() {
+            assert!(layer.as_object_mut().unwrap().remove("together").is_some());
+        }
+        std::fs::write(place.path().join("song-1.json"), saved.to_string())?;
+        let older = open(place.path(), "song-1")?;
+        let notes = |song: &Song| {
+            song.layers
+                .iter()
+                .map(|it| it.notes.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(notes(&older), notes(&split));
+        Ok(())
+    }
+
+    #[test]
     fn a_new_layer_beside_the_first_group_is_saved_with_its_group_and_its_notes() -> Result<()> {
         let place = tempfile::tempdir()?;
         let add = NoteChange::Add {

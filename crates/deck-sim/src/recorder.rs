@@ -283,6 +283,7 @@ impl Recorder {
                 | Change::RemoveLayer { .. }
                 | Change::Round { .. }
                 | Change::Pull { .. }
+                | Change::Split { .. }
         );
         if waits && self.recording.is_some() {
             return self;
@@ -295,7 +296,12 @@ impl Recorder {
             let next = Song::clone(&self.song).changed(change);
             return self.redrawn(next);
         }
-        let song = self.next(Song::clone(&self.song).changed(change));
+        let next = Song::clone(&self.song).changed(change);
+        let song = match change {
+            // It splits the same part in other places too.
+            Change::Split { .. } => Arc::new(next),
+            _ => self.next(next),
+        };
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
             _ => song == self.song,
@@ -1196,6 +1202,53 @@ mod tests {
         let again = pulled.clone().edited(change);
         assert!(Arc::ptr_eq(again.song(), pulled.song()));
         assert_eq!(again.undone().song(), done.song());
+    }
+
+    #[test]
+    fn a_layer_is_split_as_one_change_but_not_while_it_records() {
+        let change = Change::Split { layer: 0 };
+        let begin = Event::Sound { part: 0, sound: 21 };
+        let recorder = recording(&[(20, on(60)), (90, off(60)), (100, begin), (250, on(62))]);
+        let recorder = recorder.heard(Some(300), off(62));
+        assert!(recorder.song().layers[0].can_split());
+        assert!(Arc::ptr_eq(
+            recorder.clone().edited(change).song(),
+            recorder.song()
+        ));
+        let done = recorder.finished(Some(300));
+        let split = done.clone().edited(change);
+        assert_eq!(times(&split), [[(20, 70)], [(250, 50)]]);
+        // One sound leaves nothing to split, and nothing to undo.
+        let again = split.clone().edited(change);
+        assert!(Arc::ptr_eq(again.song(), split.song()));
+        assert_eq!(again.undone().song().layers, done.song().layers);
+    }
+
+    #[test]
+    fn where_a_part_is_different_a_split_layer_is_not_followed_a_second_time() {
+        let add = |part, at| {
+            let how = NoteChange::Add {
+                layer: 0,
+                at,
+                length: STEP,
+                part,
+                note: 60,
+            };
+            Change::Note { how }
+        };
+        let song = [Change::NewLayer, add(0, 0), add(1, STEP)]
+            .into_iter()
+            .fold(Recorder::default(), Recorder::edited);
+        let again = arrange(song, Arrange::Again { section: 0 });
+        let here = arrange(again, Arrange::Here { place: 1 });
+        let only_first = here.edited(Change::Note {
+            how: NoteChange::Remove { layer: 0, index: 1 },
+        });
+        let open = arrange(only_first, Arrange::Open { section: 0 });
+        let split = open.edited(Change::Split { layer: 0 });
+        let there = arrange(split.clone(), Arrange::Open { section: 1 });
+        assert_eq!(times(&split), [[(0, STEP)], [(STEP, STEP)]]);
+        assert_eq!(times(&there), [[(0, STEP)]]);
     }
 
     #[test]
@@ -2162,6 +2215,7 @@ mod tests {
                 .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
             layer.prop_map(|layer| Change::LevelEverywhere { layer }),
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
+            (0_usize..4).prop_map(|layer| Change::Split { layer }),
             (0_usize..4, proptest::option::of(any::<u8>()))
                 .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         ]

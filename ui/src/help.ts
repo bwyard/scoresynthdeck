@@ -350,6 +350,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Change only one sound of a layer',
+    steps: [
+      'Did you play many sounds into one layer? Then each of them can get a layer of its own.',
+      'Press Layers on [Main] or on [Build] and pick the layer. Split by sound is there when it has more than one sound.',
+      'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
+      'Now turn one off, make it softer or louder, give it another length, or take it out.',
+      'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
+      'What the microphone recorded and what the theremin plays can not be split.',
+    ],
+  },
+  {
     title: 'Let a short layer go round under a long one',
     steps: [
       'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
