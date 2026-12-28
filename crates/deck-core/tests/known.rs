@@ -243,11 +243,7 @@ fn known_songs_sound_as_they_did() {
         let (first, most) = difference(&now, &before);
         let second = first.map(|at| (at * EVERY) as f32 / RATE as f32);
         if second.is_some() {
-            println!(
-                "What {name} is now:
-{}",
-                written(&now)
-            );
+            println!("What {name} is now:\n{}", written(&now));
         }
         assert!(
             second.is_none(),
