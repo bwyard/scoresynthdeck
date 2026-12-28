@@ -39,5 +39,6 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
     "https://github.com/bwyard/prime",
     "https://github.com/bwyard/score-studio",
+    "https://github.com/bwyard/score-engine",
     "https://github.com/sourcebox/mi-plaits-dsp-rs",
 ]

@@ -677,11 +677,11 @@ dependencies = [
  "deck-synths",
  "hound",
  "mi-plaits-dsp",
- "prime-osc",
- "prime-random",
- "prime-signal",
+ "prime-osc 1.1.1",
+ "prime-random 1.1.1",
+ "prime-signal 1.1.1",
  "proptest",
- "score-effects",
+ "score-effects 0.0.1",
  "score-voices",
  "serde",
  "ts-rs",
@@ -692,9 +692,9 @@ name = "deck-models"
 version = "0.1.0"
 dependencies = [
  "hound",
- "prime-osc",
- "prime-random",
- "prime-signal",
+ "prime-osc 1.1.1",
+ "prime-random 1.1.1",
+ "prime-signal 1.1.1",
  "proptest",
 ]
 
@@ -730,9 +730,9 @@ dependencies = [
 name = "deck-synths"
 version = "0.1.0"
 dependencies = [
- "prime-osc",
- "prime-random",
- "prime-signal",
+ "prime-osc 1.1.1",
+ "prime-random 1.1.1",
+ "prime-signal 1.1.1",
  "proptest",
 ]
 
@@ -1297,6 +1297,12 @@ name = "glam"
 version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f70749695b063ecbf6b62949ccccde2e733ec3ecbbd71d467dca4e5c6c97cca0"
+
+[[package]]
+name = "glam"
+version = "0.34.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
 
 [[package]]
 name = "glib"
@@ -2609,16 +2615,37 @@ version = "1.1.1"
 source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
 
 [[package]]
+name = "prime-osc"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c402ff498af5f6569a63503907f1963a02d1c84cd0b21503f71f162cff299fa"
+
+[[package]]
 name = "prime-random"
 version = "1.1.1"
 source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
+
+[[package]]
+name = "prime-random"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ff8203d3d174475e39debd1e0afe47a55e95f74fbab769aa6da640f6ec42c6f"
 
 [[package]]
 name = "prime-signal"
 version = "1.1.1"
 source = "git+https://github.com/bwyard/prime?branch=dev#450f0602d709fdf4b5fc1f90e8df803f22e7ee3e"
 dependencies = [
- "glam",
+ "glam 0.32.1",
+]
+
+[[package]]
+name = "prime-signal"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "97a767c5b67f01ae47dad00fb1d0f5b8f39ae43312d44979e7e444e954b53d18"
+dependencies = [
+ "glam 0.34.4",
 ]
 
 [[package]]
@@ -2918,12 +2945,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "score-cables"
+version = "0.1.0"
+dependencies = [
+ "prime-osc 1.3.0",
+ "prime-random 1.3.0",
+ "prime-signal 1.3.0",
+ "score-effects 0.1.0",
+]
+
+[[package]]
 name = "score-effects"
 version = "0.0.1"
 source = "git+https://github.com/bwyard/score-studio?rev=850833fdc31f7c23129086d535fcf129c0b60dbe#850833fdc31f7c23129086d535fcf129c0b60dbe"
 dependencies = [
- "prime-osc",
- "prime-random",
+ "prime-osc 1.1.1",
+ "prime-random 1.1.1",
+]
+
+[[package]]
+name = "score-effects"
+version = "0.1.0"
+source = "git+https://github.com/bwyard/score-engine?rev=5006e55c73a34088012313e2356fdad96a029ced#5006e55c73a34088012313e2356fdad96a029ced"
+dependencies = [
+ "prime-osc 1.3.0",
+ "prime-random 1.3.0",
 ]
 
 [[package]]
@@ -2931,9 +2977,9 @@ name = "score-voices"
 version = "0.0.1"
 source = "git+https://github.com/bwyard/score-studio?rev=850833fdc31f7c23129086d535fcf129c0b60dbe#850833fdc31f7c23129086d535fcf129c0b60dbe"
 dependencies = [
- "prime-osc",
- "prime-random",
- "prime-signal",
+ "prime-osc 1.1.1",
+ "prime-random 1.1.1",
+ "prime-signal 1.1.1",
  "serde_json",
 ]
 

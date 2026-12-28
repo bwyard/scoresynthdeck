@@ -1,0 +1,169 @@
+# Effects that can be built
+
+A design. The page is not built, and the numbers marked "to measure" are plans.
+
+An effect is a **chain**: some boxes, and cables between them. A beginner picks a ready one by its name and turns four
+sliders. **Open it up** shows the boxes and cables, and everything in them can be changed.
+
+## The parts
+
+```text
+crates/score-cables   boxes, cables, loops, movers, limits. Only score-effects and Prime below it.
+                     It knows no deck, no file and no names for the screen, so it can move to Score as it is
+crates/deck-core     which sound goes to which chain, the ready ones, Hold, Undo
+crates/deck-sim      saving
+ui                   the page
+```
+
+### Boxes
+
+| Box | From | Its settings |
+|---|---|---|
+| Echo | `score-effects` | amount, time (free or in beats), repeats |
+| Reverb | `score-effects` | amount, length, brightness, size, wait |
+| Grains | `score-effects` | amount, time, size, density, pitch, chance, width, freeze |
+| Resonator | `score-effects` | amount, pitch, structure, brightness, length, position, boost |
+| Rotary | `score-effects` | amount, speed, depth |
+| Chorus, flanger, phaser | `score-effects` | all of them |
+| Distortion | `score-effects` | amount, drive, curve |
+| Filter | Prime's `svf_step` | low, middle or high; pitch, ring |
+| Volume and place | a multiplication | volume, place |
+
+- Every box adds up all cables that come in, and any number of cables can go out. So mixing and splitting need no box of
+  their own. Every cable has a volume
+- Rotary is not in the version of Score that the instrument uses. The newer one, `score-engine` 5006e55, has it, and the
+  files of all other effects are the same there, letter for letter. Only the new crate uses the newer one. The deck's own
+  echo, reverb and sounds stay with the old one, so old songs can't change
+- Bass, middle and treble, compressor, gate, crusher, autopan and widener are not written here a second time. Each becomes
+  a box when Score lets others use it
+
+### Cables and loops
+
+- A patch says in which order its boxes are worked out. A cable to a later box arrives in the same sample. A cable to an
+  earlier box, or to the same one, closes a **loop** and arrives one sample later
+- In a loop the echo has its own repeats at 0, and the cable back is the repeat. So a filter, a distortion or a change
+  of pitch can be in it, and every repeat goes through them again
+- Every cable that closes a loop has a guard: what is too low to be heard is taken out, then a limiter. It holds even
+  if everything in the loop is at its loudest
+- After 10 seconds without a new sound, the loops of a chain fade out. A loop that howls by itself ends too. While
+  **Freeze** is held, that waits
+- Every chain ends in a limiter of its own
+
+### Movers
+
+A mover turns one setting of one box, by a depth up or down. It is one of
+
+- a slow wave: smooth, zigzag or jump, in beats or free
+- chance: from one random place to the next, or in jumps, always the same for the same seed
+- a shape that a note starts: up, stay, down
+- how loud the sound is that comes in
+- the kick
+
+A setting is turned whenever the time of the song, in samples, is a multiple of 16, and the effects glide in between. So it
+does not matter how the sound was cut into blocks.
+
+### Where a chain can be
+
+```text
+a sound ----- its own chain ---- volume, place --+
+   |                                             |
+   +-- how much goes to each shared chain        |
+                 shared chains ------------------+-- chain of the whole song -- speakers
+```
+
+- A sound, a group and the whole song can each have one chain that all of it goes through. Volume and place come after
+  the chain, so a softer sound is not less bent
+- **Shared** chains get as much of every sound as its slider says, beside the sound itself
+- Sounds come first, then groups, then shared chains, then the whole song. So chains can never run in a circle
+
+### Hold
+
+- **Throw**: while it is held, the sound also goes to the chain at full level. For one note or one beat
+- **Freeze**: while it is held, nothing new comes in, grains play on from what they heard, and echo loops go around without
+  getting softer. Both are plain on and off, and only live for now: a song does not record them
+- **Clear** empties one chain. **Panic** empties all of them
+
+### Ready ones
+
+Each has four main sliders, and each slider turns one to four settings together.
+
+| Name | How it is made |
+|---|---|
+| Dub echo | echo, filter and warm distortion in a loop |
+| Clean echo | echo |
+| Wide ping-pong | two echoes that feed each other, left and right |
+| Dark tape | echo, chorus and filter in a loop |
+| Tape wobble | chorus alone, moved by chance |
+| Small room, Big hall | reverb |
+| Short bright room | reverb, short and bright |
+| Metal room | resonator and reverb |
+| Shimmer hall | reverb and grains an octave up in a loop |
+| Falling hall | the same, an octave down |
+| Slow swell | reverb, and a volume that a note starts from 0 |
+| Gated snare room | reverb, and a volume that closes after a note |
+| Frozen pad | grains with much chance, reverb |
+| Cloud | grains, a fifth and an octave side by side |
+| Bell body | resonator |
+| Organ speaker | distortion, rotary |
+| Slow swirl | phaser, moved in 8 beats |
+| Jet | flanger, echo |
+| Pumping room | reverb that steps back for the kick |
+| Broken radio | filter, distortion, volume moved in jumps |
+
+Plate, spring and reverse are names for the real thing. They come when Score has it.
+
+## Limits
+
+| What | At most |
+|---|---|
+| Boxes in a chain | 12 |
+| Cables in a chain | 24, of which 4 close loops |
+| Movers in a chain | 8 |
+| Chains in a song | 8 |
+| Echoes, reverbs and grains in a song | 12, 8 and 4, because they take memory: about 30 MB, taken at the start |
+| Resonators in a song | 4 |
+| Echo time | 4 seconds |
+| Work of all chains together | 100 points. A box takes as many as was measured for it. 100 points are no more than 10% of a PC core (to measure) |
+
+- The page always shows how full it is. A box or cable that doesn't fit is refused with a sentence that says why. Nothing is
+  left out without a word
+- A chain that hears nothing and gives nothing sleeps and takes no work. It still counts in the points, so a song that fits
+  can always play
+- What gives way first on a small computer: modes of the resonator, then grains at once, then the number of points. A song
+  made on a PC keeps its boxes there, and the page says that it is too full. A Pi 5 is guessed to be four to six times
+  slower than a PC core, so 100 points may be half a core of it. Nobody has measured it
+
+## Changes while it plays
+
+- A cable never appears at once: it fades in and out over 20 ms. A box that is taken out goes silent first
+- If a change turns the order of two boxes around, the chain goes down for 10 ms and comes back
+- All memory is taken at the start. A change is a small fixed value that is copied, so the sound thread never asks for any
+- Movement goes by the time of the song. The same song gives the same bits, and so does every layer file
+
+## Saving
+
+- Song format 10. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
+- All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
+  changing old songs
+- The chain of a sound goes along with kept sounds, kits and loops. Shared chains stay with the song
+- A layer file has the layer through its own chain, and its share of each shared one. A chain that bends or loops sounds
+  different for the sum than for each alone, so then the files together are close to the song, but not the same. The page where they are made says so
+- **Undo** takes back changes to the chain of a layer. While **Playing live** is on, chains can be turned but nothing is saved
+
+## What could go wrong
+
+| What | The test |
+|---|---|
+| A loop blows up or never ends | Every ready one and the worst loops at their loudest for 60 seconds: never above the limiter, silent afterward |
+| A strange patch breaks it | Some hundred random patches with fixed seeds: only numbers, never above the limiter, silent afterward |
+| It clicks | The steepest step while cables, boxes, sliders and holds change |
+| The sound thread takes memory | Counted, while everything changes at random |
+| It jumps in loudness | Each ready one on a pad, drums and a lead: within 3 dB of the sound without it |
+| Old songs change | Fingerprints of old songs before and after, to the last bit |
+| The same song sounds different | Two renders to the last bit, and one that begins later |
+| A file that is broken or too full | Rubbish and patches above every limit: refused or cut to what fits, never a crash |
+| Undo, copies, kits, layer files or the lock forget it | One test for each |
+| Too slow | The cost of each box, and of 16 pads, 4 keys and 8 layers with all 100 points |
+
+The largest risk is not the sound but the page: cables are hard to use with a finger and four arrows. So cables are made
+by touching one box, then **Cable to**, then the other box. Nothing has to be dragged.
