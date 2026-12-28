@@ -143,6 +143,10 @@ impl<'a> Round<'a> {
         Self { only, ..self }
     }
 
+    pub fn bars(self, bars: u8) -> Self {
+        Self { bars, ..self }
+    }
+
     /// In a place that plays it so often.
     pub fn times(self, times: u8) -> Self {
         Self { times, ..self }

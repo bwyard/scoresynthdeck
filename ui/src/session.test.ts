@@ -387,10 +387,21 @@ describe('the lights', () => {
 describe('the tape', () => {
   it('records into a song that plays without starting it again', async () => {
     const { deck, session } = await begin();
+    deck.addLayer();
     await session.commands.play();
     await session.commands.record();
     expect(deck.run.mock.calls).toEqual([[false, false]]);
     expect(session.tape.recording).toBe(true);
+  });
+
+  it('counts in for the first recording, also when it plays already', async () => {
+    const { deck, session } = await begin();
+    await session.commands.play();
+    await session.commands.record();
+    expect(deck.run.mock.calls).toEqual([
+      [false, false],
+      [true, false],
+    ]);
   });
 
   it('shows the step only while it plays', async () => {

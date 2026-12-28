@@ -17,7 +17,11 @@ sounds: Array<string>, notes: Array<Note>,
 /**
  * What the theremin plays in it.
  */
-lines: Array<Line>, output: Output, 
+lines: Array<Line>, 
+/**
+ * How long the microphone recorded into it, in ticks.
+ */
+sung: number | null, output: Output, 
 /**
  * After how many bars it begins again, if it does not go round with its part.
  */

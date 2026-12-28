@@ -1,5 +1,7 @@
+import { waitFor } from '@testing-library/svelte';
 import { savedAt } from '../song';
-import { SAVED } from './fake-deck';
+import type { Session } from '../session.svelte';
+import { type FakeDeck, SAVED } from './fake-deck';
 
 /** The pages with a button in the top bar. */
 export const SCREEN_PAGES = [
@@ -17,8 +19,11 @@ const CHANGE = [...OWN, 'Door', 'Change this sample'] as const;
 const SHOW = ['Settings', 'Songs for a show'] as const;
 const ADDING = [...SHOW, 'Add songs'] as const;
 const PLAYING = [...ADDING, savedAt(SAVED), 'That is all', 'Start with this song'] as const;
+/** The row for how long the loop is comes after the first recording, and goes with the next page. */
+const AFTER_FIRST = 'Main right after the first recording';
 /** What is one or more buttons further than Main, and the name of what is there then. */
 export const FURTHER = [
+  { page: AFTER_FIRST, way: [], label: /^Loop / },
   { page: 'Shape', way: ['Shape'], there: 'Start' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
@@ -49,6 +54,7 @@ export const FURTHER = [
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
+  { page: 'Length of the loop', way: ['Beat', /^Loop /], label: 'Loop' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
@@ -69,3 +75,21 @@ export const FURTHER = [
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
+
+/** Something is recorded by now. For the page that needs it, that was the first recording, just now. */
+export const recordFor = async (page: string, deck: FakeDeck, session: Session) => {
+  const { tape, looping, commands } = session;
+  if (page !== AFTER_FIRST) {
+    deck.addLayer();
+    return;
+  }
+  commands.record();
+  await waitFor(() => {
+    if (!tape.recording || !tape.song.grows) throw new Error('it does not record');
+  });
+  deck.addLayer();
+  commands.record();
+  await waitFor(() => {
+    if (!looping.isNew) throw new Error('the row does not come');
+  });
+};

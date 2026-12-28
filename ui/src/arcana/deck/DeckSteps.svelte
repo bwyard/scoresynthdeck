@@ -4,6 +4,7 @@
   import StepRow from '../../glyphs/StepRow.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import StepLines from '../../sigils/StepLines.svelte';
   import StepNote from '../../sigils/StepNote.svelte';
   import StepTools from '../../sigils/StepTools.svelte';
@@ -44,6 +45,7 @@
     path={['Build', whereText(tape.song), 'Notes']}
     next={listing.closed ? '' : listing.about}
   >
+    {#snippet before()}<LoopButton looping={session.looping} />{/snippet}
     <div class="layer">
       <ChoiceBox
         label="What to show"

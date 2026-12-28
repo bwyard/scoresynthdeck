@@ -75,6 +75,7 @@ impl Leaving {
 fn is_about_a_song(order: &Order) -> bool {
     match order {
         Order::Song(_)
+        | Order::Closed(_)
         | Order::Ahead(_)
         | Order::Open(_)
         | Order::RunFrom { .. }

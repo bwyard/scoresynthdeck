@@ -246,9 +246,10 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen(await app.text(PUT));
     await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
     const { file } = await saveSong(app);
-    // Four times four bars of two seconds, and the loop has one bar.
-    expect(file.seconds).toBeGreaterThanOrEqual(32);
-    const strengths = Array.from({ length: 16 }, (_, bar) =>
+    // A new song after an opened one has two bars again, whatever that one had. That is four times two bars of two
+    // seconds, and the loop has one bar.
+    expect(file.seconds).toBeGreaterThanOrEqual(16);
+    const strengths = Array.from({ length: 8 }, (_, bar) =>
       Math.max(...[0, 0.2, 0.4].map((at) => file.strength(bar * 2 + at, 60))),
     );
     expect(Math.min(...strengths)).toBeGreaterThan(Math.max(...strengths) / 3);

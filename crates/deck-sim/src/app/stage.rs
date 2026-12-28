@@ -67,7 +67,11 @@ impl App {
     }
 
     pub fn check_change(&self, change: Change) -> Answer<()> {
-        if takes_away(change) {
+        let is_cut = || match change {
+            Change::Bars { bars } => self.look(|recorder| recorder.song().is_cut_by(bars)),
+            _ => false,
+        };
+        if takes_away(change) || is_cut() {
             self.check_lock()?;
         }
         Ok(())
