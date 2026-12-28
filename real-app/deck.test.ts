@@ -5,7 +5,7 @@ import {
   hearNothing,
   SAVED,
   showsEmptyBeat,
-  SOUNDS,
+  NAMES,
   STATUS,
   STEPS_ON,
   textThatDoesNotFit,
@@ -38,7 +38,7 @@ describe('the deck itself', () => {
     await hearNothing(app);
     await app.pressOnScreen('Sounds');
     await app.pressOnScreen('Bass');
-    const sound = (await app.texts(SOUNDS))[0] ?? '';
+    const sound = (await app.texts(NAMES))[0] ?? '';
     await hear(app, () => app.pressOnScreen(sound));
     await app.pressOnScreen('Main');
     await expect.poll(() => app.text('.screen strong')).toBe(sound);

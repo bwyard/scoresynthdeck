@@ -150,7 +150,7 @@ fn drums_and_effects_are_about_as_loud_as_those_that_were_there() {
     let near = |name| if CRACKS.contains(&name) { 16.0 } else { NEAR };
     for name in ["Drums", "Effects"] {
         let group = GROUPS.iter().find(|group| group.name == name).unwrap();
-        let levels = group.presets.iter().map(|one| (one, level(one)));
+        let levels = group.presets().map(|one| (one, level(one)));
         let (new, old): (Vec<_>, Vec<_>) = levels.partition(|(one, _)| one.sound >= FIRST);
         let mut old: Vec<f64> = old.into_iter().map(|(_, level)| level).collect();
         old.sort_by(f64::total_cmp);

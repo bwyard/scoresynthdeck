@@ -38,7 +38,7 @@
 
 <div class="page">
   <SettingsHead {session} page="gear" next="Automatic follows the computer" />
-  <section>
+  <section aria-label="Speaker and microphone">
     {#each kinds as kind (kind.name)}
       {const choices = $derived(choicesFor(kind))}
       <div class="row">

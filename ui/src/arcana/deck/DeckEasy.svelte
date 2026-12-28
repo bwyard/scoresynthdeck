@@ -27,7 +27,7 @@
       </div>
     {/each}
   </section>
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <p>{easy.text ? `Now: ${easy.text}` : 'Every key plays its own note.'}</p>
     <Button onclick={easy.turnOff} disabled={!easy.text}>Turn all off</Button>
   </footer>
