@@ -1,5 +1,6 @@
 //! A loop that is kept apart from its song, to go on with it in another one.
 
+use crate::mixer::has;
 use crate::song::{BAR, Layer, Song};
 use crate::synth::PARTS;
 use crate::when::When;
@@ -42,6 +43,7 @@ impl Song {
     fn beat_as_layer(&self) -> Layer {
         Layer {
             notes: (0..PARTS as u8)
+                .filter(|part| !has(self.mixer.off, *part))
                 .flat_map(|part| self.beat_of(part))
                 .collect(),
             volume: self.beat.volume,
@@ -72,6 +74,7 @@ impl Song {
             effects: self.effects,
             easy: self.easy,
             mix: self.mix,
+            mixer: self.mixer,
             ..Self::default()
         };
         empty.with_kept(kept)

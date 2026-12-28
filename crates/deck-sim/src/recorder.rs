@@ -295,7 +295,12 @@ impl Recorder {
             let next = Song::clone(&self.song).changed(change);
             return self.redrawn(next);
         }
-        let song = self.next(Song::clone(&self.song).changed(change));
+        let mut before = Song::clone(&self.song);
+        if let Change::MakeRoom { .. } = change {
+            // The guess is made from the pads as they sound now.
+            before.mixer.kick = Some(before.kick_among(&self.parts));
+        }
+        let song = self.next(before.changed(change));
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
             _ => song == self.song,
@@ -309,6 +314,9 @@ impl Recorder {
                 | Change::Effect { .. }
                 | Change::Easy { .. }
                 | Change::Mix { .. }
+                | Change::Mixer { .. }
+                | Change::MakeRoom { .. }
+                | Change::Kick { .. }
                 | Change::Arrange {
                     how: Arrange::Open { .. }
                 }
@@ -492,6 +500,7 @@ impl Recorder {
                     levels: self.song.mix.levels,
                     ..song.mix
                 },
+                mixer: self.song.mixer.off_as(song.mixer),
                 parts: self.parts.to_vec(),
                 samples: self.song.samples.clone(),
                 ..song.clone()
@@ -845,8 +854,8 @@ impl Recorder {
 mod tests {
     use super::*;
     use deck_core::{
-        BAR, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, NoteChange, ShapeDial,
-        SoundGroup, Source, SpanChange, Speakers, When,
+        BAR, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, MixerDial, NoteChange,
+        ShapeDial, SoundGroup, Source, SpanChange, Speakers, StripDial, When,
     };
     use proptest::prelude::*;
 
@@ -1887,6 +1896,57 @@ mod tests {
     }
 
     #[test]
+    fn undo_takes_back_a_strip_and_what_is_off_and_leaves_the_mixer_of_the_song() {
+        let strip = |dial, value| Change::Strip {
+            layer: 0,
+            dial,
+            value,
+        };
+        let recorded = recording(&[(0, on(60)), (10, off(60))]).finished(None);
+        let turned = recorded
+            .clone()
+            .edited(strip(StripDial::Reverb, 0.6))
+            .edited(strip(StripDial::Reverb, 0.8))
+            .edited(strip(StripDial::Echo, 0.3))
+            .edited(Change::Off { part: 1, off: true })
+            .edited(Change::MakeRoom { on: true })
+            .edited(Change::Mixer {
+                dial: MixerDial::Room,
+                value: 0.4,
+            });
+        let now = |recorder: &Recorder| {
+            let song = recorder.song();
+            assert!((song.mixer.room - 0.4).abs() < f32::EPSILON && song.mixer.is_making_room);
+            let strip = song.layers[0].strip;
+            (song.mixer.off, strip.echo > 0.0, strip.reverb > 0.5)
+        };
+        let undone = std::iter::successors(Some(turned), |now| Some(now.clone().undone()));
+        let steps: Vec<_> = undone.take(4).map(|it| now(&it)).collect();
+        let all = [
+            (2, true, true),
+            (0, true, true),
+            (0, false, true),
+            (0, false, false),
+        ];
+        assert_eq!(steps, all);
+    }
+
+    #[test]
+    fn the_kick_is_guessed_from_the_pads_as_they_sound_now() {
+        let mut parts = first_parts();
+        parts.swap(1, 7);
+        parts.swap(2, 8);
+        let set: Vec<_> = (0..).zip(parts).collect();
+        let events = set.iter().map(|(part, to)| Event::Part {
+            part: *part,
+            to: *to,
+        });
+        let recorder = events.fold(Recorder::default(), |it, event| it.heard(None, event));
+        let on = recorder.edited(Change::MakeRoom { on: true });
+        assert_eq!(on.song().mixer.kick, Some(7));
+    }
+
+    #[test]
     fn a_change_of_a_note_and_of_its_group_are_undone_one_by_one() {
         let layer = Source::Layer { layer: 0 };
         let changed = two_notes()
@@ -2161,6 +2221,11 @@ mod tests {
             (layer.clone(), prop_oneof![any::<f32>(), 0.0_f32..2.0])
                 .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
             layer.prop_map(|layer| Change::LevelEverywhere { layer }),
+            (0_usize..4, prop_oneof![any::<f32>(), 0.0_f32..1.0]).prop_map(|(layer, value)| {
+                let dial = StripDial::Reverb;
+                Change::Strip { layer, dial, value }
+            }),
+            (0_usize..4).prop_map(|layer| Change::StripEverywhere { layer }),
             (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
             (0_usize..4, proptest::option::of(any::<u8>()))
                 .prop_map(|(layer, bars)| Change::Round { layer, bars }),

@@ -103,6 +103,8 @@ describe('the arrows and OK', () => {
 const PAGES: readonly (readonly string[])[] = [
   [],
   ['Groups'],
+  ['Effects', 'Mixer'],
+  ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
   ['Beat'],
   ['Sounds', 'Keys'],
