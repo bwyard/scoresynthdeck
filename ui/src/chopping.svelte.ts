@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Deck } from './deck';
 import { listKnobs } from './dials';
 import { inRange } from './notes';
@@ -6,11 +7,26 @@ import { PIANO } from './parts';
 import { equalParts, moved, padsFor, piecesOf, withLine, withoutLine } from './cuts';
 import type { Sampling } from './sampling.svelte';
 import { PLAIN } from './shape';
+import { createNewest } from './turns';
+import type { Cut } from './types/Cut';
 import type { Part } from './types/Part';
 
 /** Who says where the lines are: the hits in the sample, equal parts, or only a finger. */
 type Way = 'hits' | 'equal' | 'hand';
 type Cuts = { readonly starts: readonly number[]; readonly chosen: number };
+/** How far somebody is with a sample. */
+type Work = {
+  readonly way: Way;
+  readonly find: number;
+  readonly count: number;
+  readonly cuts: Cuts;
+  /** How the lines were before each change. */
+  readonly before: readonly Cuts[];
+  /** Between which places it is cut. */
+  readonly range: readonly [from: number, to: number];
+  /** Not before the first answer. After one that failed, it is asked again. */
+  readonly isCut: boolean;
+};
 
 type Around = {
   readonly deck: Pick<Deck, 'hearAs' | 'hits'>;
@@ -38,6 +54,16 @@ const FIRST_COUNT = COUNTS.indexOf(8);
 const START = 0;
 const END = 1;
 const PADS = 16;
+/** All in one piece, until the hits are found. */
+const freshFor = (range: Work['range']): Work => ({
+  way: 'hits',
+  find: FIRST_FIND,
+  count: FIRST_COUNT,
+  cuts: { starts: [range[0]], chosen: 0 },
+  before: [],
+  range,
+  isCut: false,
+});
 
 /** Cuts a sample into pieces for the pads. The sample never changes: a piece is only two places in it. */
 export const createChopping = ({ deck, sampling, parts, selected, say }: Around) => {
@@ -45,12 +71,13 @@ export const createChopping = ({ deck, sampling, parts, selected, say }: Around)
   let find = $state(FIRST_FIND);
   let count = $state(FIRST_COUNT);
   let cuts = $state.raw<Cuts>({ starts: [], chosen: 0 });
-  /** How they were before each change. */
-  let before = $state.raw<readonly Cuts[]>([]);
-  /** Between which places it is cut. */
-  let range = $state.raw<readonly [from: number, to: number]>([0, 1]);
-  /** Which sample that was, so that coming back finds the same lines. */
+  let before = $state.raw<Work['before']>([]);
+  let range = $state.raw<Work['range']>([0, 1]);
+  let isCut = false;
+  /** Which sample that is, and the lines of the others. Coming back to one finds them again. */
   let of = '';
+  let others: Readonly<Record<string, Work>> = {};
+  const ask = createNewest();
   let isAlone = $state(true);
   /** The line that a finger holds, and how the lines were before that. */
   let held: { readonly line: number; readonly cuts: Cuts } | undefined;
@@ -58,19 +85,47 @@ export const createChopping = ({ deck, sampling, parts, selected, say }: Around)
   const pieces = $derived(piecesOf(cuts.starts, range[1]));
   const bank = $derived(Math.floor(cuts.chosen / PADS));
 
+  /** Hits that are found after this do not count any more. */
   const goOn = (next: Cuts) => {
+    ask();
     before = [...before, cuts];
     cuts = next;
+    isCut = true;
   };
-  const cutAgain = async () => {
-    const { cut } = sampling;
-    if (!cut || way === 'hand') return;
+  const hitsOf = async ({ id }: Cut) => {
+    const isWanted = ask();
     const [from, to] = range;
-    const starts =
-      way === 'equal'
-        ? equalParts(range, COUNTS[count] ?? PADS)
-        : await deck.hits(cut.id, from, to, find / (FINDS.length - 1));
-    goOn({ starts, chosen: 0 });
+    const answer = await deck.hits(id, from, to, find / (FINDS.length - 1)).catch(String);
+    if (!isWanted()) return undefined;
+    if (typeof answer !== 'string') return answer;
+    say(`Its hits can't be found: ${answer}`);
+    return undefined;
+  };
+  /** Says whether there are other lines now. */
+  const cutAgain = async () => {
+    ask();
+    const { cut } = sampling;
+    if (!cut || way === 'hand') return false;
+    const starts = way === 'equal' ? equalParts(range, COUNTS[count] ?? PADS) : await hitsOf(cut);
+    if (starts) goOn({ starts, chosen: 0 });
+    return starts !== undefined;
+  };
+  const goTo = (next: string, work: Work) => {
+    ask();
+    held = undefined;
+    if (of) others = { ...others, [of]: { way, find, count, cuts, before, range, isCut } };
+    of = next;
+    ({ way, find, count, cuts, before, range, isCut } = work);
+  };
+  const begin = async (cut: Cut, places: readonly number[]) => {
+    const isPiece = cut.piece > 0;
+    const [from, to] = isPiece ? [0, 1] : [places[START] ?? 0, places[END] ?? 1];
+    const isOfIt = (key: string) => key.startsWith(`${String(cut.id)} `);
+    // A pad that got a piece of it goes on with the lines that the piece is from.
+    const known = isPiece ? [...Object.keys(others), of].findLast(isOfIt) : undefined;
+    const now = known ?? [cut.id, from, to].join(' ');
+    if (now !== of) goTo(now, others[now] ?? freshFor([from, to]));
+    if (!isCut && (await cutAgain())) before = [];
   };
   const hear = (at: number) => {
     const part = parts()[selected()];
@@ -140,21 +195,12 @@ export const createChopping = ({ deck, sampling, parts, selected, say }: Around)
     toggleAlone: () => {
       isAlone = !isAlone;
     },
-    /** Begins with the hits, unless the same sample is still cut from the last time. */
+    /** Begins with the hits, unless this sample was cut before. */
     begin: async () => {
       const { cut } = sampling;
-      const { knobs: places = [] } = parts()[selected()] ?? {};
-      if (!cut) return;
-      const isPiece = cut.piece > 0;
-      const next = isPiece ? ([0, 1] as const) : ([places[START] ?? 0, places[END] ?? 1] as const);
-      const now = [cut.id, ...next].join(' ');
-      // A pad that got a piece of it does not begin all over again.
-      if (now === of || (isPiece && of.startsWith(`${String(cut.id)} `))) return;
-      of = now;
-      range = next;
-      way = 'hits';
-      await cutAgain();
-      before = [];
+      const { knobs = [] } = parts()[selected()] ?? {};
+      // Only another pad or sample begins again, and not every new line.
+      if (cut) await untrack(() => begin(cut, knobs));
     },
     setWay: (next: Way) => {
       way = next;
@@ -164,6 +210,7 @@ export const createChopping = ({ deck, sampling, parts, selected, say }: Around)
     choose,
     /** Takes hold of a line, which can be moved then. The first one stays where the sample begins. */
     hold: (line: number) => {
+      if (line > 0) ask();
       held = { line, cuts };
       cuts = { ...cuts, chosen: line };
     },
@@ -196,6 +243,7 @@ export const createChopping = ({ deck, sampling, parts, selected, say }: Around)
     undo: () => {
       const last = before.at(-1);
       if (!last) return;
+      ask();
       cuts = last;
       before = before.slice(0, -1);
       say('Undone');

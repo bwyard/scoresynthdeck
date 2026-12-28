@@ -286,6 +286,67 @@ describe('cutting a sample up', () => {
     expect(deck.undo).toHaveBeenCalled();
   });
 
+  /** The keys play one sample, and pad 2 another one that is cut now. */
+  const openTwo = async () => {
+    const opened = await openChop();
+    await opened.user.click(press('Sounds'));
+    await opened.user.click(press('Open a sample'));
+    await opened.user.click(await page().findByRole('button', { name: 'Music' }));
+    await opened.pick(2);
+    await opened.user.click(await page().findByRole('button', { name: /^Rain drop/ }));
+    await opened.user.click(await page().findByRole('button', { name: 'Use it for pad 2' }));
+    await opened.user.click(await page().findByRole('button', { name: 'Cut it up' }));
+    await page().findByText('1 of 3');
+    return opened;
+  };
+
+  it('keeps the lines and the steps back of every sample', async () => {
+    const { deck, user, pick } = await openTwo();
+    await user.click(press('By hand'));
+    touch(WAVE, 0.8);
+    touch(WAVE, 0.8, 'pointerup');
+    await page().findByText('4 of 4');
+    deck.tell('key', 60);
+    await user.click(await page().findByRole('button', { name: 'Equal parts' }));
+    await page().findByText('1 of 8');
+    await pick(2);
+    expect(await page().findByText('4 of 4')).toBeVisible();
+    expect(press('By hand')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(press('Undo line'));
+    expect(page().getByText('1 of 3')).toBeVisible();
+    expect(press('Undo line')).toBeDisabled();
+  });
+
+  it('leaves the lines alone when hits are found too late', async () => {
+    const { deck, user } = await openChop();
+    let answer: (hits: readonly number[]) => void = () => undefined;
+    const slow = new Promise<readonly number[]>((resolve) => {
+      answer = resolve;
+    });
+    deck.hits.mockReturnValueOnce(slow);
+    await user.click(press('Hits: more'));
+    await user.click(press('Equal parts'));
+    answer([0, 0.5]);
+    await slow;
+    await user.click(press('Next piece'));
+    expect(page().getByText('2 of 8')).toBeVisible();
+  });
+
+  it('says why no hits are found, and tries again when the page opens again', async () => {
+    const { deck, user } = await openOwn();
+    await user.click(press('Door'));
+    await user.click(await page().findByRole('button', { name: 'Change this sample' }));
+    deck.hits.mockRejectedValueOnce('it is gone');
+    await user.click(press('Cut it up'));
+    await waitFor(() => {
+      expect(status()).toHaveTextContent("Its hits can't be found: it is gone");
+    });
+    expect(page().getByText('1 of 1')).toBeVisible();
+    await user.click(press('Back to it'));
+    await user.click(press('Cut it up'));
+    expect(await page().findByText('1 of 3')).toBeVisible();
+  });
+
   it('finds more or fewer hits, and looks closer', async () => {
     const { deck, user } = await openChop();
     const sensitivity = () => deck.hits.mock.lastCall?.[3] ?? 0;

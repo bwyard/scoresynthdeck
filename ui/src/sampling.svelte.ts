@@ -19,6 +19,8 @@ type Around = {
   readonly say: (message: string) => void;
   /** Goes on with other sounds and the song that has their samples. */
   readonly wear: (dressed: Dressed) => void;
+  /** The same for a whole kit. Gives what else the deck says about it. */
+  readonly wearKit: (open: () => ReturnType<Deck['openKit']>) => Promise<string | null>;
 };
 
 /** A file that somebody touched, and how it sounds. */
@@ -27,7 +29,7 @@ type Trying = Tried & { readonly path: string; readonly name: string };
 const NO_PAD = -1;
 
 /** Own samples: picking a file, how it plays, and the drum kits. */
-export const createSampling = ({ deck, song, parts, selected, say, wear }: Around) => {
+export const createSampling = ({ deck, song, parts, selected, say, wear, wearKit }: Around) => {
   let own = $state.raw<readonly OwnSample[]>([]);
   let begins = $state.raw<readonly Begin[]>([]);
   let folder = $state.raw<Folder | undefined>();
@@ -160,8 +162,7 @@ export const createSampling = ({ deck, song, parts, selected, say, wear }: Aroun
     },
     openKit: (name: string) =>
       doing('Not opened', async () => {
-        const [dressed, news] = await deck.openKit(name);
-        wear(dressed);
+        const news = await wearKit(() => deck.openKit(name));
         say(news ?? `${name}. Undo brings the old one back`);
       }),
     keepKit: (name: string, replaces: boolean) =>
