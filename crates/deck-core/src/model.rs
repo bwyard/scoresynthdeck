@@ -205,7 +205,7 @@ impl ModelBody {
 mod tests {
     use super::*;
 
-    fn begun(instrument: &Instrument) -> ModelBody {
+    fn begun(instrument: &Instrument, knobs: [f32; KNOBS]) -> ModelBody {
         let mut body = ModelBody::new(48_000.0);
         let note = Note {
             hz: 220.0,
@@ -213,24 +213,25 @@ mod tests {
             seed: 1,
             sample_rate: 48_000.0,
         };
-        body.player.start(instrument, note, instrument.knobs);
+        body.player.start(instrument, note, knobs);
         body
     }
 
     #[test]
     fn a_note_that_is_not_bent_is_the_model_sample_by_sample() {
         for instrument in &INSTRUMENTS {
-            let (mut body, mut plain) = (begun(instrument), [0.0; BLOCK * 100]);
-            begun(instrument).player.fill(&mut plain);
+            let (mut body, mut plain) = (begun(instrument, instrument.knobs), [0.0; BLOCK * 100]);
+            begun(instrument, instrument.knobs).player.fill(&mut plain);
             let read: Vec<f32> = (0..100).flat_map(|_| body.read(1.0)).collect();
             assert_eq!(read[1..], plain[..plain.len() - 1], "{}", instrument.name);
         }
     }
 
-    /// How often it goes up through zero in the last half of a second.
+    /// How often it goes up through zero in the last half of a second. Without air in it, because that hisses and
+    /// goes through zero far more often than the note.
     fn waves(times: f32) -> usize {
         let [_, _, _, bottle, ..] = &INSTRUMENTS;
-        let mut body = begun(bottle);
+        let mut body = begun(bottle, [0.4, 0.0, 0.0, 0.5]);
         let sound: Vec<f32> = (0..4_000).flat_map(|_| body.read(times)).collect();
         let ups = sound[24_000..]
             .windows(2)
@@ -249,7 +250,7 @@ mod tests {
     fn bending_never_asks_for_more_than_there_is_room_for() {
         let [sitar, ..] = &INSTRUMENTS;
         for times in [0.01, 0.5, 0.999, 1.001, 2.7, HIGHEST] {
-            let mut body = begun(sitar);
+            let mut body = begun(sitar, sitar.knobs);
             for _ in 0..2_000 {
                 assert!(body.read(times).iter().all(|x| x.is_finite()));
                 assert!((1.0..2.0).contains(&body.behind), "{times}");
