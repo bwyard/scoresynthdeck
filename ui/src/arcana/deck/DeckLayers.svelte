@@ -70,7 +70,8 @@
         {/if}
         {#if layering.canBeShorter}
           <Turner
-            name="Length"
+            name={row.isMove ? '' : 'Length'}
+            label="Length"
             text={barsText(row.bars)}
             less="Shorter"
             more="Longer"

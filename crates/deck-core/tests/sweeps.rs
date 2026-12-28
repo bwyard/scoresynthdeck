@@ -240,6 +240,38 @@ fn a_knob_that_moves_fast_does_not_click() {
     }
 }
 
+/// A jump would be heard at once, whatever the sound does with it.
+#[test]
+fn a_knob_glides_to_the_hand_that_grabs_it() {
+    let dial = SweepDial::Knob { knob: 1 };
+    let mut parts = first_parts().to_vec();
+    parts[0] = voice(1);
+    let still = Song {
+        parts,
+        ..swept(song(1, 1), dial, (0.1, 0.1), 1)
+    };
+    let of = |hand: Option<f32>| {
+        let mut stage = Stage::new(&still, []);
+        stage.pass(BAR_FRAMES / 2, []);
+        let turn = |value| Event::Knob {
+            part: 0,
+            knob: 1,
+            value,
+        };
+        let orders = hand.map(|value| Order::Play(turn(value)));
+        stage.pass(BAR_FRAMES / 4, orders)
+    };
+    let (stays, grabbed) = (of(None), of(Some(1.0)));
+    let apart = |from: usize| {
+        let pairs = stays.iter().zip(&grabbed).skip(from).take(480);
+        power(&pairs.map(|(one, other)| one - other).collect::<Vec<_>>()).sqrt()
+    };
+    // The first hundredth of a second, and one when the knob is there.
+    let (first, there) = (apart(0), apart(BAR_FRAMES / 8));
+    assert!(there > 0.01, "the hand does nothing: {there}");
+    assert!(first < there * 0.4, "it jumps: {first} {there}");
+}
+
 #[test]
 fn heard_only_in_the_last_bar_it_leaves_the_others_alone() {
     let plain = song(2, 1);
@@ -347,6 +379,33 @@ fn it_opens_the_filter_of_the_whole_beat() {
     });
     assert_eq!(dark.layers.len(), 1);
     assert!(brightness(&sound(&dark)) < brightness(&sound(&beat)) * 0.6);
+}
+
+#[test]
+fn a_move_of_the_beat_is_in_its_file_and_not_in_a_layer() {
+    let beat = Change::Step {
+        part: 1,
+        step: 0,
+        note: Some(60),
+    };
+    let both = song(1, SUPERSAW).changed(beat);
+    let moved = both.clone().changed(Change::Sweep {
+        layer: None,
+        dial: CUTOFF,
+        from: 0.2,
+        to: 0.2,
+        bars: 1,
+    });
+    let files = |song: &Song| {
+        song.stems()
+            .iter()
+            .map(|it| sound(&it.song))
+            .collect::<Vec<_>>()
+    };
+    let (plain, dark) = (files(&both), files(&moved));
+    assert_eq!([plain.len(), dark.len()], [2, 2]);
+    assert_eq!(bits(&plain[0]), bits(&dark[0]));
+    assert!(brightness(&dark[1]) < brightness(&plain[1]) * 0.8);
 }
 
 #[test]
