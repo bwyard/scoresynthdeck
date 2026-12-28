@@ -366,6 +366,40 @@ fn no_sound_is_too_loud_where_it_rings_or_swings() {
     }
 }
 
+/// A key that is held while another sound is chosen, and then let go. Also whether it is over at the end.
+fn held_and_changed(
+    [at, next]: [u8; 2],
+    [brightness, settles, fades]: [f32; 3],
+    (key, velocity): (u8, f32),
+    rate: f32,
+) -> (Vec<f32>, bool) {
+    let knobs = |at| [pick(at, COUNT), brightness, settles, fades];
+    let begin = Note {
+        velocity,
+        ..note(hz_of(key))
+    };
+    let (first, voice) = go_on(Voice::new(rate).play(FM, begin), knobs(at), 6000);
+    let (second, voice) = go_on(voice, knobs(next), 6000);
+    let (last, voice) = go_on(voice.release(), knobs(next), samples(3.2, rate));
+    ([first, second, last].concat(), voice.is_over())
+}
+
+/// Found by chance once, so they are always tried. One of the two sounds was too loud by itself on that key, so each is
+/// also played without the change.
+#[test]
+fn keys_that_were_too_loud_while_the_sound_changed_are_not() {
+    for (sounds, others, press) in [
+        ([0, 78], [0.0; 3], (100, 0.781_668_3)),
+        ([23, 0], [0.369_335_9, 0.0, 0.0], (82, 0.902_483_64)),
+    ] {
+        let [at, next] = sounds;
+        for both in [[at, next], [at, at], [next, next]] {
+            let top = loudest(&held_and_changed(both, others, press, 44_100.0).0);
+            assert!(top <= 2.0, "{both:?} on key {}: {top}", press.0);
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
@@ -378,16 +412,7 @@ proptest! {
         velocity in 0.0_f32..=1.0,
         rate in prop::sample::select(vec![44_100.0_f32, RATE, 96_000.0]),
     ) {
-        let [brightness, settles, fades] = others;
-        let knobs = |at| [pick(at, COUNT), brightness, settles, fades];
-        let begin = Note { velocity, ..note(hz_of(key)) };
-        let once = || {
-            let (first, voice) = go_on(Voice::new(rate).play(FM, begin), knobs(at), 6000);
-            // Another sound while the key is held.
-            let (second, voice) = go_on(voice, knobs(next), 6000);
-            let (last, voice) = go_on(voice.release(), knobs(next), samples(3.2, rate));
-            ([first, second, last].concat(), voice.is_over())
-        };
+        let once = || held_and_changed([at, next], others, (key, velocity), rate);
         let (sound, is_over) = once();
         prop_assert!(sound.iter().all(|x| x.is_finite()));
         prop_assert!(loudest(&sound) <= 2.0, "{}", loudest(&sound));
