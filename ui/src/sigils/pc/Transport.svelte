@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Session } from '../../session.svelte';
+  import LoopChoice from './LoopChoice.svelte';
   import SongFiles from './SongFiles.svelte';
   import SongSettings from '../SongSettings.svelte';
 
@@ -50,6 +51,7 @@
     Click
   </Button>
   <SongSettings {tape} />
+  <LoopChoice {tape} />
   <Button
     title="Takes back the last change"
     note="last change"

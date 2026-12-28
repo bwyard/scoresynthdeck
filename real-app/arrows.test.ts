@@ -105,6 +105,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Groups'],
   ['Theremin'],
   ['Beat'],
+  ['Beat', 'Loop 4.8 s'],
   ['Sounds', 'Keys'],
   ['Sounds', 'Keys', 'Organs'],
   ['Sounds', 'Make your own'],

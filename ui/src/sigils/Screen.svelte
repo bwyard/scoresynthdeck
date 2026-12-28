@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../arranging';
+  import Boxes from '../glyphs/Boxes.svelte';
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
   import { soundPath } from '../paths';
@@ -22,6 +23,9 @@
 
   const recordingKeys = $derived(tape.paused ? 'PAUSED ' : '● REC ');
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
+  /** Nobody knows yet how many bars the first recording gets. */
+  const isCounting = $derived(tape.song.grows && session.looping.boxes.at !== null);
+  const where = $derived(isCounting ? `${session.looping.boxes.seconds} s` : tape.where);
 </script>
 
 <div
@@ -31,7 +35,10 @@
 >
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
-    <span class={{ hot: recording }}>{recording}{tape.where}</span>
+    <span class={{ hot: recording }}
+      >{#if recording}<Boxes boxes={session.looping.boxes} />
+      {/if}{recording && ' '}{recording}{where}</span
+    >
   </div>
   <div class="names">
     <strong>{session.nameFor(session.selected) ?? '...'}</strong>
@@ -145,6 +152,7 @@
     line-height: 1.1;
   }
   .hot {
+    --box: #ff8080;
     color: #ff8080;
   }
 </style>

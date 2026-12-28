@@ -366,7 +366,8 @@ export const GUIDES: readonly Guide[] = [
     title: 'Record what you play',
     steps: [
       'Press [Record]. You hear four clicks, and then it records.',
-      'Play the piano or the pads. When the loop is over it starts again, and you hear what you played.',
+      'Play the piano or the pads. The first recording says how long the loop is: press [Record] again when you are done, and it goes round.',
+      'After that, record again. When the loop is over it starts again, and you hear what you played.',
       'A wrong note? [Undo] takes away the last one. Press it again for the one before.',
       'Want another sound first? Press Pause on the screen. Try anything, nothing is recorded. Then press Go on.',
       'Keep playing to add more, or press the same button again to finish.',
@@ -490,7 +491,8 @@ export const GUIDES: readonly Guide[] = [
     title: 'Speed, loop and click',
     steps: [
       'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
-      '[Loop] is how long the open part is before it starts again. A bar is 16 steps.',
+      '[Loop] is how long the open part is before it starts again, from 1 to 8 bars. A bar is 16 steps.',
+      'You can change it while it plays. Notes after the end of a shorter loop are silent and not gone. [Undo] brings them back, and so does a longer loop.',
       '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
     ],
   },
@@ -699,9 +701,19 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Record what you play',
     steps: [
       'Press [Record]. After four clicks it records what you play.',
+      'The first recording says how long the loop is. Every box on the screen is one bar. Press [Record] again, and it goes round.',
+      'Then − and + make the loop shorter or longer. They leave when you go on.',
       '[Undo] takes away the last note. Pause on [Main] lets you try things first, and Go on records again.',
       'Press [Record] again to finish. Then [Undo] takes all of it away.',
       'What you recorded is on [Main]. Touch it there to turn it off and on.',
+    ],
+  },
+  {
+    title: 'Make a loop longer or shorter',
+    steps: [
+      'Press [Beat] or [Build]. The button with the boxes says how long the loop is. Every box is one bar.',
+      'Touch it, and pick from 1 to 8. You hear it at once, also while it plays.',
+      'Notes after the end of a shorter loop are silent and not gone. [Undo] brings them back, and so does a longer loop.',
     ],
   },
   {

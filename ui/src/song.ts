@@ -19,6 +19,7 @@ export const EMPTY: Song = {
   tempo: 100,
   swing: 0,
   bars: 2,
+  grows: false,
   steps: [],
   between: [],
   layers: [],
@@ -46,7 +47,9 @@ export const placeText = (step: number | null, bars: number) => {
   if (step < 0) return `Get ready ${String(Math.floor((step + STEPS) / STEPS_IN_BEAT) + 1)}`;
   const bar = Math.floor(step / STEPS) + 1;
   const beat = Math.floor((step % STEPS) / STEPS_IN_BEAT) + 1;
-  return `Bar ${String(bar)} of ${String(bars)}  Beat ${String(beat)}`;
+  // A loop that was made shorter just now still plays the bar it is in.
+  const all = bar > bars ? '' : ` of ${String(bars)}`;
+  return `Bar ${String(bar)}${all}  Beat ${String(beat)}`;
 };
 
 /** The step that plays now of something that begins again after some bars. */

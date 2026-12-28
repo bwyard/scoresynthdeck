@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Session } from '../../session.svelte';
+  import LoopRow from '../../sigils/LoopRow.svelte';
   import Screen from '../../sigils/Screen.svelte';
   import Button from '../../sparks/Button.svelte';
 
@@ -13,10 +14,11 @@
 <div>
   <Screen {session} />
   <footer role="group" aria-label="Bottom bar">
-    <p role="status" class={{ state: session.stage.text }}>
+    <p role="status" class={{ state: session.stage.text || session.looping.isNew }}>
       {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
       {session.stage.after(session.message)}
     </p>
+    {#if session.looping.isNew}<LoopRow {session} />{/if}
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
       >{isMoving ? 'Move' : 'Shape'}</Button
@@ -43,7 +45,9 @@
   }
   footer {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     align-items: center;
     gap: 0.6rem;
   }

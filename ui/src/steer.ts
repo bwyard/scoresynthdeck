@@ -193,7 +193,8 @@ const findNext = (all: readonly HTMLElement[], current: HTMLElement, way: Way) =
   return entered ? enter(current, entered.seen, way) : next;
 };
 
-const TOUCHED = 'button:not(:disabled), input, select';
+/** What is under a box that is open can't be touched until that is closed. */
+const TOUCHED = ':is(button:not(:disabled), input, select):not([inert] *)';
 /** On what the arrows go on from while something around the screen has the focus. */
 const AT = 'data-at';
 

@@ -7,18 +7,21 @@
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
+    /** Something to press at the begin of the line. */
+    before?: Snippet;
     /** Something to press at the end of the line. */
     children?: Snippet;
   };
   /** Where somebody is and how they got there. News takes the place of what comes next. */
-  const { news, path, next = '', children }: Props = $props();
+  const { news, path, next = '', before, children }: Props = $props();
   const BETWEEN = ' › ';
-  const before = untrack(() => news);
+  const old = untrack(() => news);
   /** The same words can be news again, such as when a song is saved twice. */
-  const isNews = $derived(news !== before);
+  const isNews = $derived(news !== old);
 </script>
 
 <header role="group" aria-label="Where you are">
+  {@render before?.()}
   <div class={{ above: children }}>
     <h2>
       {#each path.filter(Boolean) as step, at (at)}

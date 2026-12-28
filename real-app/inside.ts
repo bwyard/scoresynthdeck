@@ -102,7 +102,7 @@ export const walkWithArrows = () => {
   };
   const all = [
     ...(screen?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select') ?? []),
-  ].filter((it) => it.getClientRects().length > 0);
+  ].filter((it) => it.getClientRects().length > 0 && !it.closest('[inert]'));
   const nameOf = (it: Element) => it.getAttribute('aria-label') ?? it.textContent.trim();
   const isTurned = (it?: Element) => it?.matches('select, input[type=range]') ?? false;
   const known = new Map<number, Map<Way, number>>();
