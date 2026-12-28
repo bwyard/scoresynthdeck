@@ -75,7 +75,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pull: [
     ...STEP_LENGTHS,
     ...namesOf(RECORDED),
-    ...list('Layers | Layer before | Next layer | Pull it a little | Pull it fully'),
+    ...list('Layers | Layer before | Next layer | Less far | Further | Pull this layer'),
   ],
   sounds: [
     ...A_NAME,
