@@ -81,7 +81,7 @@ describe('pull a layer into time', () => {
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'pull', layer: 0, pull });
     expect(begins()).toEqual([[235, 710], [10]]);
     expect(page.getByRole('status')).toHaveTextContent(
-      'Pulled to the nearest 16th. Undo brings it back',
+      'Pulled 50% of the way to the nearest 16th. Undo brings it back',
     );
     deck.tell('control', { kind: 'press', button: 'undo' });
     await waitFor(() => {
@@ -92,6 +92,9 @@ describe('pull a layer into time', () => {
     await press('Further');
     await press('Pull this layer');
     expect(begins()).toEqual([[240, 720], [10]]);
+    expect(page.getByRole('status')).toHaveTextContent(
+      'Pulled to the nearest 16th. Undo brings it back',
+    );
     await press('Pull this layer');
     expect(page.getByRole('status')).toHaveTextContent('It is in time already');
   });
@@ -102,6 +105,30 @@ describe('pull a layer into time', () => {
     session.pulling.turnStrength(-2);
     await Promise.all([session.pulling.pull(), session.pulling.pull()]);
     expect(begins()[0]).toEqual([237, 715]);
+  });
+
+  it('pulls the layer of the press as far as was chosen then, also when its turn comes later', async () => {
+    const { session, begins } = await open();
+    session.layering.choose(1);
+    session.pulling.turnStrength(-2);
+    const presses = [session.pulling.pull(), session.pulling.pull()];
+    session.pulling.turnStrength(2);
+    session.pulling.chooseLength('quarter');
+    session.layering.choose(2);
+    await Promise.all(presses);
+    expect(begins()).toEqual([[237, 715], [10]]);
+  });
+
+  it('leaves another layer alone when its own is gone before its turn', async () => {
+    const { deck, session } = await open();
+    const { song } = await deck.everything();
+    session.layering.choose(1);
+    deck.edit.mockClear();
+    const left = { ...song, layers: song.layers.slice(1) };
+    deck.edit.mockImplementationOnce(() => Promise.resolve(left));
+    const presses = [session.pulling.pull(), session.pulling.pull()];
+    await Promise.all(presses);
+    expect(deck.edit).toHaveBeenCalledOnce();
   });
 
   it('says what stays as it is', () => {

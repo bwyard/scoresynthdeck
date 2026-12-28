@@ -9,6 +9,7 @@ import type { Grid } from './types/Grid';
 import type { HowFar } from './types/HowFar';
 import type { Layer } from './types/Layer';
 import type { NoteLength } from './types/NoteLength';
+import type { Pull } from './types/Pull';
 
 /** How far a note goes while it is recorded. */
 export type Recorded = 'off' | HowFar;
@@ -46,6 +47,11 @@ export const stays = (layer: Layer | undefined) => {
 /** When its notes begin, to see whether any of them moved. */
 const beginsOf = (layer: Layer | undefined) => layer?.notes.map(({ at }) => at).join() ?? '';
 
+const pulledText = ({ grid, howFar }: Pull) => {
+  const way = howFar === 100 ? '' : `${strengthText(howFar)} of the way `;
+  return `Pulled ${way}to the nearest ${gridText(grid)}. Undo brings it back`;
+};
+
 /** Pull into time. It is for playing, so no song has it, and it is off when the app begins. */
 export const createPulling = ({ deck, tape, layering, say }: Around) => {
   let grid = $state.raw<Grid>({ length: 'sixteenth', triplet: false });
@@ -54,8 +60,7 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
   const strength = $derived(STRENGTHS[strengthAt] ?? 100);
   const inTurn = createTurns();
   const at = $derived(layering.row?.layer ?? null);
-  const layerNow = () => (at === null ? undefined : tape.song.layers[at]);
-  const layer = $derived(layerNow());
+  const layer = $derived(at === null ? undefined : tape.song.layers[at]);
 
   const tell = () => {
     deck.pullRecorded(recorded === 'off' ? null : { grid, howFar: recorded });
@@ -71,22 +76,28 @@ export const createPulling = ({ deck, tape, layering, say }: Around) => {
   const setStrength = (next: number) => {
     strengthAt = inRange(next, 0, STRENGTHS.length - 1);
   };
-  const pull = () =>
-    inTurn(async () => {
-      if (at === null) return;
+  /** The layer, the length and how far are those of the press, whatever is chosen before its turn. */
+  const pull = () => {
+    const [mine, how, count, part] = [
+      at,
+      { grid, howFar: strength },
+      tape.song.layers.length,
+      tape.song.open,
+    ];
+    return inTurn(async () => {
+      // With a layer less, or in another part, that number can be another layer.
+      const isGone = tape.song.layers.length < count || tape.song.open !== part;
+      if (mine === null || isGone) return;
       if (tape.recording || tape.listening) {
         say('Finish the recording first');
         return;
       }
-      const before = beginsOf(layerNow());
-      if (!(await tape.edit({ kind: 'pull', layer: at, pull: { grid, howFar: strength } }))) return;
-      const hasMoved = beginsOf(layerNow()) !== before;
-      say(
-        hasMoved
-          ? `Pulled to the nearest ${gridText(grid)}. Undo brings it back`
-          : 'It is in time already',
-      );
+      const before = beginsOf(tape.song.layers[mine]);
+      if (!(await tape.edit({ kind: 'pull', layer: mine, pull: how }))) return;
+      const hasMoved = beginsOf(tape.song.layers[mine]) !== before;
+      say(hasMoved ? pulledText(how) : 'It is in time already');
     });
+  };
 
   const gridAt = $derived(ALL_GRIDS.findIndex((one) => isSameGrid(one, grid)));
   const recordedAt = $derived(RECORDED.findIndex(({ how }) => how === recorded));
