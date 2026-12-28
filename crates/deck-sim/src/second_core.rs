@@ -8,6 +8,7 @@ use crossbeam_queue::ArrayQueue;
 use deck_core::{Helper, SongHalf};
 use std::hint::spin_loop;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{JoinHandle, park, spawn, yield_now};
 use thread_priority::{ThreadPriority, set_current_thread_priority};
 
@@ -20,6 +21,8 @@ type Place = Arc<ArrayQueue<Box<SongHalf>>>;
 pub struct SecondCore {
     todo: Place,
     done: Place,
+    /// Nobody plays with it any more, so its thread ends.
+    is_over: Arc<AtomicBool>,
     thread: JoinHandle<()>,
 }
 
@@ -41,10 +44,11 @@ impl SecondCore {
             Place::new(ArrayQueue::new(1)),
             Place::new(ArrayQueue::new(1)),
         );
-        let (from, to) = (Arc::clone(&todo), Arc::clone(&done));
+        let is_over = Arc::<AtomicBool>::default();
+        let (from, to, ends) = (Arc::clone(&todo), Arc::clone(&done), Arc::clone(&is_over));
         let worker = spawn(move || {
             begin();
-            loop {
+            while !ends.load(Ordering::Acquire) {
                 if let Some(mut half) = from.pop() {
                     half.work();
                     let _ = to.push(half);
@@ -56,8 +60,16 @@ impl SecondCore {
         Self {
             todo,
             done,
+            is_over,
             thread: worker,
         }
+    }
+}
+
+impl Drop for SecondCore {
+    fn drop(&mut self) {
+        self.is_over.store(true, Ordering::Release);
+        self.thread.thread().unpark();
     }
 }
 
@@ -91,6 +103,7 @@ mod tests {
     use super::*;
     use deck_core::{Alone, Change, Deck, Event, Order, Song};
     use std::collections::VecDeque;
+    use std::sync::Weak;
     use std::time::Instant;
 
     const RATE: u32 = 48_000;
@@ -130,6 +143,29 @@ mod tests {
             deck.fill(piece, 1, || orders.pop_front(), |_| {});
         }
         (sound, begun.elapsed().as_secs_f32() / 4.0)
+    }
+
+    /// Looking for a speaker makes a new one every two seconds.
+    #[test]
+    fn its_thread_ends_with_it() {
+        let ends = |todo: &Weak<_>| {
+            let since = Instant::now();
+            while todo.strong_count() > 0 {
+                assert!(since.elapsed().as_secs() < 20, "it is still there");
+                yield_now();
+            }
+        };
+        let unused = SecondCore::start();
+        let todo = Arc::downgrade(&unused.todo);
+        drop(unused);
+        ends(&todo);
+
+        let used = SecondCore::start();
+        let todo = Arc::downgrade(&used.todo);
+        let mut deck = Deck::new(RATE, Arc::default(), used);
+        deck.fill(&mut [0.0; 256], 1, || None, |_| {});
+        drop(deck);
+        ends(&todo);
     }
 
     #[allow(clippy::disallowed_macros, reason = "it tells how fast it was")]
