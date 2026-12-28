@@ -701,10 +701,14 @@ export const createSession = (deck: Deck, store: Store) => {
       if (group !== undefined) say(group);
     },
   );
-  /** Left and right have nothing to wait for. */
+  /** Left and right have nothing to wait for, but never go before what is still down. */
   const pressArrow = (arrow: Arrow) => {
-    if (arrow === 'left' || arrow === 'right') steering?.step(arrow);
-    else arrows.press(arrow);
+    if (arrow !== 'left' && arrow !== 'right') {
+      arrows.press(arrow);
+      return;
+    }
+    arrows.finish();
+    steering?.step(arrow);
   };
   const pressButton = (button: string) => {
     if (isArrow(button)) steering?.step(button);
@@ -735,7 +739,9 @@ export const createSession = (deck: Deck, store: Store) => {
   const pressed = (button: string, at?: number) => {
     if (isArrow(button)) pressArrow(button);
     const job = buttons.jobOf(button);
-    if (job) obey(job, at);
+    if (!job) return;
+    arrows.finish();
+    obey(job, at);
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */

@@ -114,6 +114,29 @@ describe('an arrow of the deck that is held', () => {
     expect(step).toHaveBeenCalledOnce();
     expect(jump).not.toHaveBeenCalled();
   });
+
+  it.each(['left', 'right'])('goes before %s, which is pressed while it is down', async (side) => {
+    const { press, letGo, step, jump } = await steered();
+    press('down');
+    press(side);
+    letGo('down');
+    letGo(side);
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4);
+    expect(step.mock.calls).toEqual([['down'], [side]]);
+    expect(jump).not.toHaveBeenCalled();
+  });
+
+  it('goes before another button too', async () => {
+    const { deck, press, letGo, step } = await steered();
+    step.mockImplementation(() => {
+      expect(deck.run).not.toHaveBeenCalled();
+    });
+    press('ok');
+    press('play');
+    letGo('ok');
+    expect(step.mock.calls).toEqual([['ok']]);
+    expect(deck.run).toHaveBeenCalledOnce();
+  });
 });
 
 describe('hearing what was chosen', () => {
