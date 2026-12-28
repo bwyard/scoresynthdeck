@@ -8,9 +8,9 @@ use crate::presets::name_of;
 use crate::sample::{Cut, Play, SAMPLE, Sample};
 use crate::sampler;
 use crate::score::Instruments;
-use crate::shape::{Shape, ShapeDial, Shaper, glide, left};
+use crate::shape::{Shape, ShapeDial, Shaper, glide, left, soften};
 use crate::song::{Note, Song};
-use crate::sounds::{SOUNDS, Sound, sound_at};
+use crate::sounds::{SOUNDS, Sound, is_of_the_second_lot, sound_at};
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -531,7 +531,13 @@ impl Slot {
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
-        let volume = sound.level_at(part.knobs, self.press.note) * now / FIRST_VOLUME;
+        let level = sound.level_at(part.knobs, self.press.note);
+        // Those from before keep every sample.
+        let (filtered, volume) = if is_of_the_second_lot(part.sound) {
+            (filtered.map(|x| soften(x * level)), now / FIRST_VOLUME)
+        } else {
+            (filtered, level * now / FIRST_VOLUME)
+        };
         let gains = self.shaper.gains(part.shape, pace.block_seconds);
         let moving = glide(gain_before, moved.gain());
         out.iter_mut()
