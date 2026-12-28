@@ -9,6 +9,7 @@ use deck_core::{
 use deck_panel::{Button, Control};
 use serde::Serialize;
 use std::collections::BTreeSet;
+use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
@@ -89,6 +90,59 @@ pub struct Everything {
     pub volume: f32,
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
     pub device: bool,
+    pub stage: Stage,
+}
+
+/// How the deck is while somebody plays for others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Stage {
+    /// What is changed now sounds, but it is not saved.
+    pub is_live: bool,
+    /// Nothing can be taken away or replaced.
+    pub is_locked: bool,
+}
+
+/// A song in the list of the show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowSong {
+    pub name: String,
+    /// What is wrong with it.
+    pub wrong: Option<String>,
+    /// It can't be played, so the show leaves it out.
+    pub is_out: bool,
+}
+
+/// The songs of a show, and how far it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct Show {
+    pub songs: Vec<ShowSong>,
+    /// The next song begins by itself where one ends.
+    pub by_itself: bool,
+    /// Which song of the list plays now. Nothing while there is no show.
+    pub at: Option<usize>,
+    /// The one that comes after it. After the last one there is none.
+    pub next: Option<usize>,
+    /// Whether that is all there already.
+    pub is_ready: bool,
+    /// It begins at the next bar.
+    pub is_waiting: bool,
+    /// Why the list can't be read or kept.
+    pub problem: Option<String>,
+}
+
+/// How far somebody is with tapping the speed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct Tapped {
+    pub count: usize,
+    /// Nothing until there are enough taps.
+    pub tempo: Option<f32>,
 }
 
 /// The song and its sounds after both could change in one step.
@@ -392,6 +446,23 @@ pub enum Touched {
     Do {
         command: &'static str,
     },
+}
+
+/// The same with the time, because the window can hang and hear of it much later.
+#[derive(Clone, Debug, Serialize)]
+pub struct Touch {
+    #[serde(flatten)]
+    touched: Touched,
+    /// In milliseconds, as the window counts them.
+    at: u64,
+}
+
+impl Touch {
+    pub fn now(touched: Touched) -> Self {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        let at = since.map_or(0, |since| since.as_millis() as u64);
+        Self { touched, at }
+    }
 }
 
 fn button_name(button: Button) -> &'static str {

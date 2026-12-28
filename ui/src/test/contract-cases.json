@@ -1,6 +1,22 @@
 {
   "same": [
     {
+      "name": "the beat is shared with another device",
+      "does": [
+        ["shared_beat", {}],
+        ["share_beat", { "way": "leads" }],
+        ["shared_beat", {}],
+        ["use_output", { "name": "Drums" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "follows" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "off" }],
+        ["use_output", { "name": null }],
+        ["shared_beat", {}],
+        ["plays_whole", { "on": true }]
+      ]
+    },
+    {
       "name": "a new deck",
       "does": [
         ["everything", {}],
@@ -453,6 +469,82 @@
         ["knobs_turn", { "part": 2 }],
         ["volume", { "value": 0.5 }],
         ["stop", {}]
+      ]
+    },
+    {
+      "name": "nothing is saved while somebody plays live, until that is wanted",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["play_live", {}],
+        ["everything", {}],
+        ["check_leaving", {}],
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["check_leaving", {}],
+        ["begin", {}],
+        ["edit", { "change": { "kind": "bars", "bars": 8 } }],
+        ["end_live", { "keeps": true }],
+        ["begin", {}]
+      ]
+    },
+    {
+      "name": "a lock stops what takes something away, and nothing that is played",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["lock", { "on": true }],
+        ["everything", {}],
+        ["edit", { "change": { "kind": "clear" } }],
+        ["edit", { "change": { "kind": "mute", "layer": null, "muted": true } }],
+        ["check_leaving", {}],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["forget", { "handle": null }],
+        ["end_live", { "keeps": false }],
+        ["lock", { "on": false }],
+        ["check_leaving", {}],
+        ["forget", { "handle": null }],
+        ["edit", { "change": { "kind": "mute", "layer": null, "muted": false } }],
+        ["edit", { "change": { "kind": "clear" } }]
+      ]
+    },
+    {
+      "name": "a show needs songs, and the speed four taps",
+      "does": [
+        ["show", {}],
+        ["arrange_show", { "songs": [], "byItself": false }],
+        ["begin_show", { "at": 0 }],
+        ["show_next", { "at": 0 }],
+        ["next_song", { "on": true }],
+        ["changed_in_show", {}],
+        ["end_show", { "keeps": false }],
+        ["tap", { "at": 1 }],
+        ["tap", { "at": 1.5 }],
+        ["tap", { "at": 2 }],
+        ["tap", { "at": 2.5 }],
+        ["push", { "how": 1 }],
+        ["push", { "how": 0 }]
+      ]
+    },
+    {
+      "name": "the next part waits for the next bar, and can be taken back",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["edit", { "change": { "kind": "arrange", "how": { "kind": "copy" } } }],
+        [
+          "buttons_do",
+          {
+            "jobs": [
+              ["play", "play"],
+              ["click", "panic"]
+            ]
+          }
+        ],
+        ["run", { "countIn": false, "whole": false }],
+        ["next", { "place": 0 }],
+        ["next", { "place": null }],
+        ["next", { "place": 0 }],
+        ["panic", {}],
+        ["stop", {}],
+        ["next", { "place": null }]
       ]
     }
   ],

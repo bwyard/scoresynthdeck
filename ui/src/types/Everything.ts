@@ -3,6 +3,7 @@ import type { Group } from "./Group";
 import type { Part } from "./Part";
 import type { Song } from "./Song";
 import type { Sound } from "./Sound";
+import type { Stage } from "./Stage";
 
 export type Everything = { sounds: Array<Sound>, 
 /**
@@ -20,4 +21,4 @@ volume: number,
 /**
  * Whether this is the screen of the deck itself, which has real keys, pads and knobs.
  */
-device: boolean, };
+device: boolean, stage: Stage, };

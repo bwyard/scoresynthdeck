@@ -107,6 +107,52 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Play in time with other devices',
+    steps: [
+      'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
+      'This deck leads: pick the device that follows. It gets the speed, also a tapped or pushed one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
+      'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
+      'If you press Play yourself while the other device plays, the song begins at its next bar.',
+      'When the clock is lost, the song goes on at the same speed. After Stop it has its own speed again. The speed you saved never changes.',
+      'Off, and everybody keeps their own time. This computer or deck remembers what you picked. It is not in the song.',
+    ],
+  },
+  {
+    title: 'Play for others',
+    steps: [
+      'Press [Settings], then Playing live.',
+      'Press Play live before you begin. From then on you hear everything you change, and nothing of it is saved. If the power goes, the song is there as it was before.',
+      'Press Stop playing live when it is over. Keep the changes saves them, and Back to the saved song leaves them out. When you close the app instead, the saved song stays, and what you changed is beside it in Songs.',
+      'Press Lock, and nothing can be lost by accident: New song, opening a song, recording and throwing away do nothing, and the screen says why. Playing always works. Unlock asks once more, at another place.',
+      'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
+      'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
+      'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
+      'The lock stays on when the deck is switched off and on again. Playing live does not. The first page says in small words whether they are on.',
+    ],
+  },
+  {
+    title: 'Play several songs, one after the other',
+    steps: [
+      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take it out are for the song you touched last.',
+      'A song with something wrong says so here, before the show. One that can not be opened is left out when its turn comes, and the screen says which.',
+      'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
+      'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
+      'Next song lets it begin at the next bar. Press it again and it does not come. Touch another song in the list, and that one is next.',
+      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own speed, swing and effects.',
+      'Press End the show when it is over. All songs are as they were saved, and those that you changed can go beside them in Songs.',
+      'A button of the deck or a pedal can do Next song too. You give it that in Buttons, or in MIDI knobs and pedals.',
+    ],
+  },
+  {
+    title: 'Play along with a record',
+    steps: [
+      'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
+      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
+      'The push is never saved, and the tapped speed not while you play live. While this deck follows another device, that device says the speed and a push does nothing.',
+      'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
+    ],
+  },
+  {
     title: 'Change the colours',
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',

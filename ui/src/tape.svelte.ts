@@ -3,6 +3,7 @@ import { orderOf, titleOf } from './arranging';
 import { EMPTY, placeText, savedAt } from './song';
 import type { Arrange } from './types/Arrange';
 import type { Change } from './types/Change';
+import type { Led } from './types/Led';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 import type { Track } from './types/Track';
@@ -34,6 +35,8 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
   const isWhole = $derived(plays === 'whole');
   /** Where the whole song is in its order. */
   let place = $state<number | null>(null);
+  /** The place that begins at the next bar. */
+  let waiting = $state<number | null>(null);
   /** The part that plays now. */
   const sectionNow = $derived(place === null ? song.open : (orderOf(song)[place]?.section ?? 0));
   /** How many layers there were when the recording began. */
@@ -46,8 +49,15 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     saved = await deck.songs();
   };
 
+  /** Says whether it could. */
   const edit = async (change: Change) => {
-    song = await deck.edit(change);
+    try {
+      song = await deck.edit(change);
+      return true;
+    } catch (problem) {
+      say(`Not done: ${String(problem)}`);
+      return false;
+    }
   };
 
   /** Plays from the beginning. What is recorded always goes into the part that is open. */
@@ -85,7 +95,13 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
   };
   const startRecording = async () => {
     layersBefore = song.layers.length;
-    await deck.record(true);
+    try {
+      await deck.record(true);
+    } catch (problem) {
+      layersBefore = null;
+      say(`Not recording: ${String(problem)}`);
+      return;
+    }
     await runOpenPart();
     // Without any sound it is over already.
     if (isRecording()) say('What you play goes round in the loop');
@@ -152,14 +168,28 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     running = null;
     step = null;
     place = null;
+    waiting = null;
   };
-  const stop = async () => {
+  const finish = async () => {
     await stopListening();
     if (layersBefore !== null) await finishRecording(layersBefore);
+  };
+  const stop = async () => {
+    await finish();
     await deck.stop();
     hasStopped();
   };
   const start = () => run(false, plays);
+  /** The song only stops for another one when that can come. */
+  const canLeave = async (failed: string) => {
+    try {
+      await deck.checkLeaving();
+      return true;
+    } catch (problem) {
+      say(`${failed}: ${String(problem)}`);
+      return false;
+    }
+  };
 
   return {
     get song() {
@@ -204,6 +234,27 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     get saved() {
       return saved;
     },
+    /** The place that begins at the next bar. */
+    get waiting() {
+      return waiting;
+    },
+    /** What waits, in words. */
+    get waitingText() {
+      if (waiting === null) return undefined;
+      const title = titleOf(song, orderOf(song)[waiting]?.section ?? 0);
+      return `${title} begins at the next bar. Next part again takes it back`;
+    },
+    /** Lets a place begin at the next bar, or takes that back. */
+    next: async (to: number | null) => {
+      try {
+        await deck.next(to);
+      } catch (problem) {
+        say(`Not now: ${String(problem)}`);
+      }
+    },
+    wait: (to: number | null) => {
+      waiting = playing ? to : null;
+    },
     edit,
     /** Changes the parts or their order, and says whether it could. */
     arrange: async (how: Arrange) => {
@@ -211,7 +262,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
         say('Finish the recording first');
         return false;
       }
-      await edit({ kind: 'arrange', how });
+      if (!(await edit({ kind: 'arrange', how }))) return false;
       // One loop that is left has no change to hear.
       if (running === 'change' && plays === 'part') await start();
       return true;
@@ -240,14 +291,18 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
       say('Undo takes the last line away');
     },
     erase: async (from: number, to: number) => {
-      await edit({ kind: 'erase', from, to });
-      say('Undo brings it back');
+      if (await edit({ kind: 'erase', from, to })) say('Undo brings it back');
     },
     clearLines: async () => {
-      await edit({ kind: 'clearLines' });
-      say('No lines. Undo brings them back');
+      if (await edit({ kind: 'clearLines' })) say('No lines. Undo brings them back');
     },
     stop,
+    /** Another device plays the song or stops it. The deck did that already. */
+    led: async (how: Led) => {
+      hasStopped();
+      if (how === 'stop') await finish();
+      else running = how;
+    },
     togglePlay: () => (playing ? stop() : start()),
     toggleRecord,
     togglePause,
@@ -274,6 +329,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     },
     /** Begins another song. The old one is kept in the list. */
     begin: async () => {
+      if (!(await canLeave('No new song'))) return;
       await stop();
       wanted = 'part';
       const message = await deck.begin().then(
@@ -297,6 +353,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     look,
     /** Gives everything about the song that was opened, or nothing if it could not be. */
     open: async (name: string) => {
+      if (!(await canLeave('Not opened'))) return null;
       await stop();
       return deck.open(name).then(
         (all) => {
@@ -313,8 +370,18 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     show: (next: Song) => {
       song = next;
     },
+    /** What was begun is this song. */
+    settle: () => {
+      if (running === 'whole' && song.order.length === 0) running = 'part';
+    },
     moveTo: (next: number) => {
       if (playing) step = next;
+    },
+    /** Another song goes on by itself. It may be one part that goes round, but nobody knows that yet. */
+    goOn: () => {
+      hasStopped();
+      running = 'whole';
+      wanted = 'whole';
     },
     reach: (next: number) => {
       if (running !== 'part') place = next;

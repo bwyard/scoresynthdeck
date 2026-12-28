@@ -16,6 +16,7 @@
     order.map((place, at) => ({
       ...placeWords(tape.song, place, at),
       isChosen: at === arranging.at,
+      isNext: at === tape.waiting,
     })),
   );
   const plays = [
@@ -42,13 +43,13 @@
     {/if}
   </Where>
   <Scroll columns={4}>
-    {#each places as { title, note, name, isChosen }, at (at)}
+    {#each places as { title, note, name, isChosen, isNext }, at (at)}
       <Button
         isOn={isChosen}
-        hasMark={at === tape.place}
+        hasMark={isNext || at === tape.place}
         aria-pressed={isChosen}
         aria-label={name}
-        {note}
+        note={isNext ? 'at the next bar' : note}
         onclick={() => arranging.pick(at)}>{at + 1} {title}</Button
       >
     {/each}

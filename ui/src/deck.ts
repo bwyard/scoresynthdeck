@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { BeatWay } from './types/BeatWay';
 import type { Begin } from './types/Begin';
 import type { Change } from './types/Change';
 import type { Control } from './types/Control';
@@ -12,6 +13,7 @@ import type { Handle } from './types/Handle';
 import type { KeptLoop } from './types/KeptLoop';
 import type { KeptSound } from './types/KeptSound';
 import type { LayerApart } from './types/LayerApart';
+import type { Led } from './types/Led';
 import type { Midi } from './types/Midi';
 import type { NoteChange } from './types/NoteChange';
 import type { OwnSample } from './types/OwnSample';
@@ -19,10 +21,13 @@ import type { Part } from './types/Part';
 import type { Point } from './types/Point';
 import type { Recorded } from './types/Recorded';
 import type { SavedApart } from './types/SavedApart';
+import type { SharedBeat } from './types/SharedBeat';
 import type { SoFar } from './types/SoFar';
+import type { Show } from './types/Show';
 import type { Song } from './types/Song';
 import type { Span } from './types/Span';
 import type { Track } from './types/Track';
+import type { Tapped } from './types/Tapped';
 import type { Tried } from './types/Tried';
 
 /** What the deck tells about, by name. */
@@ -33,14 +38,26 @@ export type News = {
   key: number;
   parts: readonly Part[];
   song: Song;
-  control: Control;
+  /** With when it was touched, because the window can hang and hear of it much later. */
+  control: Control & { readonly at?: number };
   /** A part and the note that the loop plays on it. */
   loop: readonly [part: number, note: number];
   step: number;
   /** The whole song came to this place in its order. */
   place: number;
+  /** This place of the song begins at the next bar. Nothing when none waits. */
+  waiting: number | null;
+  /** The place that waited has begun. Its part is the open one now. */
+  arrived: number;
   /** The whole song is over. */
   end: null;
+  /** The songs of the show, and how far it is. */
+  show: Show;
+  /** The next song of the show has begun. This is its name. */
+  changed: string;
+  /** A song of the show that can't be opened, and why. */
+  skipped: readonly [name: string, why: string];
+  tapped: Tapped;
   /** Which sound file of the layers is made now, and of how many. */
   apart: readonly [at: number, of: number];
   drawing: readonly number[];
@@ -54,6 +71,10 @@ export type News = {
   volume: number;
   /** What the knobs and pedals of MIDI devices do, after that changed. */
   midi: Midi;
+  /** How the beat is shared with another MIDI device, after that changed. */
+  beat: SharedBeat;
+  /** What another MIDI device did: it began the open part or the whole song, or it stopped. */
+  led: Led;
   /** Why the song or the settings can't be kept now. Nothing once they are. */
   trouble: string | null;
   /** Why there is no sound any more. The song has stopped. Nothing when the sound is back. */
@@ -74,7 +95,13 @@ const NAMES = [
   'loop',
   'step',
   'place',
+  'waiting',
+  'arrived',
   'end',
+  'show',
+  'changed',
+  'skipped',
+  'tapped',
   'apart',
   'drawing',
   'microphone',
@@ -82,6 +109,8 @@ const NAMES = [
   'sampling',
   'volume',
   'midi',
+  'beat',
+  'led',
   'trouble',
   'lost',
   'stopped',
@@ -118,12 +147,19 @@ export const deck = {
     send('learn', { job });
   },
   /** Takes the job of one of them away, or of all. */
-  forget: (handle: Handle | null) => {
-    send('forget', { handle });
-  },
+  forget: (handle: Handle | null) => invoke<null>('forget', { handle }),
   /** Changes which way round a pedal works. */
   turnRound: (handle: Handle) => {
     send('reverse', { handle });
+  },
+  sharedBeat: () => invoke<SharedBeat>('shared_beat'),
+  /** Leads other MIDI devices from now on, follows one, or does neither. */
+  shareBeat: (way: BeatWay) => invoke<null>('share_beat', { way }),
+  /** Which MIDI device gets the beat. */
+  useOutput: (name: string | null) => invoke<null>('use_output', { name }),
+  /** Whether Play is for the whole song, because another device can press it too. */
+  playsWhole: (on: boolean) => {
+    send('plays_whole', { on });
   },
   click: (on: boolean) => {
     send('click', { on });
@@ -167,6 +203,46 @@ export const deck = {
     send('play_only', { track });
   },
   stop: () => invoke<null>('stop'),
+  /** Lets a place of the song begin at the next bar, or nothing. */
+  next: (place: number | null) => invoke<null>('next', { place }),
+  show: () => invoke<Show>('show'),
+  /** Changes which songs are in the show, and whether each begins by itself. */
+  arrangeShow: (songs: readonly string[], byItself: boolean) =>
+    invoke<Show>('arrange_show', { songs, byItself }),
+  /** Opens this song of the list. From now on nothing that is changed is saved. */
+  beginShow: (at: number) => invoke<Everything>('begin_show', { at }),
+  /** Lets this song of the list come next. */
+  showNext: (at: number) => invoke<null>('show_next', { at }),
+  /** Lets the next song begin at the next bar, or takes that back. */
+  nextSong: (on: boolean) => invoke<null>('next_song', { on }),
+  /** How many songs are not as they were saved. */
+  changedInShow: () => invoke<number>('changed_in_show'),
+  /** Ends the show. What was changed is put in the list of songs when somebody wants that. */
+  endShow: (keeps: boolean) => invoke<Dressed>('end_show', { keeps }),
+  /** One tap of the speed, with its second. */
+  tap: (at: number) => {
+    send('tap', { at });
+  },
+  /** Goes a little faster or slower, from 1 to -1, until this comes again with 0. */
+  pushSpeed: (how: number) => {
+    send('push', { how });
+  },
+  /** Ends all that sounds. The song goes on. */
+  panic: () => {
+    send('panic');
+  },
+  /** What the buttons of the deck do, so that some of them also work while the window hangs. */
+  buttonsDo: (jobs: readonly (readonly [button: string, command: string])[]) => {
+    send('buttons_do', { jobs });
+  },
+  /** Fails with the reason when another song can't come now. */
+  checkLeaving: () => invoke<null>('check_leaving'),
+  /** From now on nothing that is changed is saved. */
+  playLive: () => invoke<null>('play_live'),
+  /** Saves again from now on: what was changed meanwhile, or the song as it was before. */
+  endLive: (keeps: boolean) => invoke<Dressed>('end_live', { keeps }),
+  /** While it is locked, nothing can be taken away or replaced. */
+  lock: (on: boolean) => invoke<null>('lock', { on }),
   save: () => invoke<string>('save'),
   /** Every layer of the song or of the open part, and whether it would get a sound file. */
   layersApart: (whole: boolean) => invoke<readonly LayerApart[]>('layers_apart', { whole }),
