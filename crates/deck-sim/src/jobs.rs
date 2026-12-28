@@ -11,6 +11,8 @@ const SUSTAIN: u8 = 64;
 const MOD: u8 = 1;
 /// The pads have this channel, and nothing there bends the keys.
 const DRUM_CHANNEL: u8 = 9;
+/// A keyboard says with this that Pitch and Mod are as at the start.
+const ALL_BACK: u8 = 121;
 /// The middle of the pitch, which goes from 0 to 16383.
 const MIDDLE: i32 = 8_192;
 /// A spring does not always come back to the exact middle.
@@ -183,29 +185,32 @@ fn bent(low: u8, high: u8) -> f32 {
     }
 }
 
-/// The same thing on every channel of every keyboard, where it is moved. The last one that was moved counts.
+/// Pitch or Mod of whatever moved it last. Some keyboards bend each note on a channel of its own, and leave it bent
+/// when the note ends. So the last message counts, also when it is the middle, and older ones are forgotten.
 #[derive(Debug, Default)]
 struct Wheel {
-    moved: Vec<(String, u8, f32)>,
+    last: Option<(String, u8, f32)>,
     was: f32,
 }
 
 impl Wheel {
     fn turn(&mut self, device: &str, channel: u8, to: f32) {
-        self.moved
-            .retain(|(name, at, _)| (name.as_str(), *at) != (device, channel));
-        if to != 0.0 {
-            self.moved.push((device.to_owned(), channel, to));
-        }
+        self.last = Some((device.to_owned(), channel, to));
+    }
+
+    /// Back to the middle, if this channel moved it last.
+    fn let_go(&mut self, device: &str, channel: u8) {
+        self.last
+            .take_if(|(name, at, _)| (name.as_str(), *at) == (device, channel));
     }
 
     fn unplug(&mut self, device: &str) {
-        self.moved.retain(|(name, ..)| name != device);
+        self.last.take_if(|(name, ..)| name == device);
     }
 
     /// Where it is now, if that is new. It goes this far.
     fn news(&mut self, far: f32) -> Option<f32> {
-        let now = self.moved.last().map_or(0.0, |(.., to)| to * far);
+        let now = self.last.as_ref().map_or(0.0, |(.., to)| to * far);
         let before = std::mem::replace(&mut self.was, now);
         (now.to_bits() != before.to_bits()).then_some(now)
     }
@@ -449,6 +454,11 @@ impl Jobs {
             }
             return true;
         }
+        if let [status @ 0xB0..=0xBF, ALL_BACK, _] = *message {
+            self.pitch.let_go(device, status & 0x0F);
+            self.modulation.let_go(device, status & 0x0F);
+            return true;
+        }
         let Some(touch) = touch(device, message) else {
             return false;
         };
@@ -533,7 +543,7 @@ impl Jobs {
         };
         self.forget(Some(handle));
         if handle.kind == HandleKind::Control && handle.number == MOD {
-            self.modulation.turn(&handle.device, handle.channel, 0.0);
+            self.modulation.let_go(&handle.device, handle.channel);
         }
         self.workers.push(Worker {
             is_down: true,
@@ -673,10 +683,39 @@ mod tests {
             jobs.hear(device, &turn(MOD, 127));
         }
         assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(-2.0), Some(1.0)));
-        jobs.unplug("Other");
-        // The first one still holds them.
-        assert_eq!((jobs.new_bend(), jobs.new_mod()), (None, None));
+        // The other one moved them last.
         jobs.unplug("Keys");
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (None, None));
+        jobs.unplug("Other");
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(0.0), Some(0.0)));
+    }
+
+    #[test]
+    fn a_note_that_ends_bent_on_its_own_channel_leaves_the_next_one_in_tune() {
+        let mut jobs = Jobs::default();
+        for channel in 1..6 {
+            jobs.hear("Keys", &[0x90 | channel, 60, 100]);
+            jobs.hear("Keys", &pitch(channel, 16_383));
+            assert_eq!(jobs.new_bend(), Some(2.0));
+            jobs.hear("Keys", &[0x80 | channel, 60, 0]);
+            // The next note begins on another channel, in the middle.
+            jobs.hear("Keys", &pitch(channel + 1, 8_192));
+            jobs.hear("Keys", &[0x91 + channel, 62, 100]);
+            assert_eq!(jobs.new_bend(), Some(0.0));
+        }
+    }
+
+    #[test]
+    fn a_keyboard_can_say_that_all_is_as_at_the_start() {
+        let mut jobs = Jobs::default();
+        jobs.hear("Keys", &pitch(2, 0));
+        jobs.hear("Keys", &[0xB2, MOD, 127]);
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(-2.0), Some(1.0)));
+        // Another channel and another keyboard have no say in it.
+        jobs.hear("Keys", &[0xB3, ALL_BACK, 0]);
+        jobs.hear("Other", &[0xB2, ALL_BACK, 0]);
+        assert_eq!((jobs.new_bend(), jobs.new_mod()), (None, None));
+        assert!(jobs.hear("Keys", &[0xB2, ALL_BACK, 0]));
         assert_eq!((jobs.new_bend(), jobs.new_mod()), (Some(0.0), Some(0.0)));
     }
 

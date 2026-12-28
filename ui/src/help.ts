@@ -113,7 +113,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Settings], then MIDI knobs and pedals, and Pitch bend.',
       'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble.',
       'Noise, such as a hi-hat, has no pitch, so there you hear only little of it.',
-      'When you pick another sound or press Panic, everything is as usual again. Let go of Pitch before you bend again.',
+      'When you pick another sound or pad, open or begin another song, or press Panic, both are set back. Let go of Pitch before you bend again, and move Mod a little.',
       'Both are only for playing. A song does not remember them yet, so what you record sounds without them.',
       'You can also give Mod a job, as a knob. Then it does that instead.',
     ],
