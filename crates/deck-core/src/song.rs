@@ -12,6 +12,7 @@ use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
 use crate::sounds::is_from_before;
 use crate::span::SpanChange;
+use crate::split::Together;
 use crate::strip::{Strip, StripDial};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -64,6 +65,8 @@ pub(crate) struct Due {
     pub route: Route,
     /// Which layer it is from. A step of the beat has none.
     pub layer: Option<usize>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -94,6 +97,9 @@ pub struct Layer {
     /// What the mixer does to it, beside what it does to its sounds.
     #[serde(default, skip_serializing_if = "is_first")]
     pub strip: Strip,
+    /// Which other layers it was one with before that was split, when they need it to be heard as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Together>,
 }
 
 impl Default for Layer {
@@ -109,6 +115,7 @@ impl Default for Layer {
             bars: None,
             when: When::default(),
             strip: Strip::default(),
+            together: None,
         }
     }
 }
@@ -376,6 +383,10 @@ pub enum Change {
         layer: usize,
         pull: Pull,
     },
+    /// Gives every sound in a layer of the open part a layer of its own.
+    Split {
+        layer: usize,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -637,6 +648,7 @@ impl Song {
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Pull { layer, pull } => return self.pulled(layer, pull),
+            Change::Split { layer } => return self.split(layer),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {

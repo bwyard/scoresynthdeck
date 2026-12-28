@@ -1,6 +1,6 @@
 use crate::fm::STRETCH;
 use crate::shape::Shape;
-use crate::sounds::{SOUNDS, sound_at};
+use crate::sounds::{SOUNDS, Sound, sound_at};
 use crate::synth::{KNOBS, Part};
 
 /// A sound that is ready to play: one of the synths, with its knobs and its shape set.
@@ -1019,18 +1019,29 @@ pub const GROUPS: [Group; 10] = [
     ),
 ];
 
+/// Whether the knobs that do something are at these places.
+fn is_at(part: &Part, sound: &Sound, knobs: [f32; KNOBS]) -> bool {
+    let dials = sound.dials().count();
+    let mut knobs = knobs.iter().zip(&part.knobs).take(dials);
+    knobs.all(|(a, b)| (a - b).abs() < CLOSE)
+}
+
+fn preset_of(part: &Part) -> Option<&'static Preset> {
+    let sound = sound_at(part.sound)?;
+    let mut presets = GROUPS.iter().flat_map(Group::presets);
+    presets.find(|preset| preset.sound == part.sound && is_at(part, sound, preset.knobs))
+}
+
+/// The name of the ready-made sound it plays, or of its synth when no knob was turned.
+pub(crate) fn ready_made(part: &Part) -> Option<&'static str> {
+    let as_it_comes = || sound_at(part.sound).filter(|sound| is_at(part, sound, sound.knobs));
+    let ready = preset_of(part).map(|preset| preset.name);
+    ready.or_else(|| as_it_comes().map(|sound| sound.name))
+}
+
 /// What a part is called: the ready-made sound it plays, or else its synth.
 pub fn name_of(part: &Part) -> &'static str {
-    let synth = sound_at(part.sound);
-    // A knob that does nothing does not change the name either.
-    let dials = synth.map_or(0, |sound| sound.dials().count());
-    let is_it = |preset: &&Preset| {
-        let mut knobs = preset.knobs.iter().zip(&part.knobs).take(dials);
-        preset.sound == part.sound && knobs.all(|(a, b)| (a - b).abs() < CLOSE)
-    };
-    let ready = GROUPS.iter().flat_map(Group::presets).find(is_it);
-    ready
-        .map(|preset| preset.name)
-        .or_else(|| synth.map(|sound| sound.name))
-        .unwrap_or_default()
+    let synth = || sound_at(part.sound).map(|sound| sound.name);
+    let ready = preset_of(part).map(|preset| preset.name);
+    ready.or_else(synth).unwrap_or_default()
 }

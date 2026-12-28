@@ -24,7 +24,8 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 6;
-/// A song in which the mixer does nothing, and in which every note of the beat is on one of the 16 steps.
+/// A song in which the mixer does nothing, every note of the beat is on one of the 16 steps, and no layers belong
+/// together.
 const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
@@ -149,7 +150,7 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_mixer() || song.has_hits_between() {
+    if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
         FORMAT
     } else if !song.has_no_samples() {
         SAMPLES
@@ -487,9 +488,10 @@ pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Levels, Mix, MixDial,
-        MixerDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape, Solo,
-        SoundGroup, Source, Speakers, Strip, StripDial, Strum, When, first_parts,
+        Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, KEYS, Levels, Mix,
+        MixDial, MixerDial, Movement, Note, NoteChange, Output, Pace, Part, STEP, Scale,
+        SectionName, Shape, Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, When,
+        first_parts,
     };
 
     fn beat() -> Song {
@@ -668,6 +670,51 @@ mod tests {
             serde_json::json!([{ "muted": false, "notes": [] }])
         );
         assert_ne!(saved["format"], 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_layer_that_was_split_is_saved_in_the_format_it_had_and_an_older_version_can_play_it()
+    -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let read = || std::fs::read_to_string(place.path().join("song-1.json"));
+        let add = |part, at| {
+            let how = NoteChange::Add {
+                layer: 0,
+                at,
+                length: 240,
+                part,
+                note: 64,
+            };
+            Change::Note { how }
+        };
+        // At the start of the second bar the two sounds begin the other way round.
+        let notes = [add(0, 0), add(1, 240), add(1, 3840), add(0, 3840)];
+        let edits = [Change::NewLayer].into_iter().chain(notes);
+        let song = edits.fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let before = read()?;
+        assert!(!before.contains("together"));
+        let split = song.changed(Change::Split { layer: 0 });
+        assert_eq!(split.layers.len(), 2);
+        save(place.path(), "song-1", &split)?;
+        assert_eq!(open(place.path(), "song-1")?, split);
+        let mut saved: serde_json::Value = serde_json::from_str(&read()?)?;
+        let old: serde_json::Value = serde_json::from_str(&before)?;
+        assert_eq!(saved["format"], old["format"]);
+        // An older version does not see this, and has everything else.
+        for layer in saved["layers"].as_array_mut().unwrap() {
+            assert!(layer.as_object_mut().unwrap().remove("together").is_some());
+        }
+        std::fs::write(place.path().join("song-1.json"), saved.to_string())?;
+        let older = open(place.path(), "song-1")?;
+        let notes = |song: &Song| {
+            song.layers
+                .iter()
+                .map(|it| it.notes.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(notes(&older), notes(&split));
         Ok(())
     }
 
@@ -1204,6 +1251,49 @@ mod tests {
         let wrong = std::fs::read_to_string(&file)?.replace("\"at\":160", "\"at\":161");
         std::fs::write(&file, wrong)?;
         assert!(open(place.path(), "song-1").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn layers_that_belong_together_are_saved_and_only_then_an_older_app_can_not_open_them()
+    -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let saved = |name: &str, sounds: [u8; 2]| -> Result<String> {
+            let [first, second] = sounds.map(|sound| Part {
+                sound,
+                ..first_parts()[0]
+            });
+            let note = |(at, voice)| Note {
+                at,
+                length: STEP,
+                part: KEYS,
+                note: 40,
+                velocity: 0.8,
+                voice,
+            };
+            // The two sounds do not begin in the order in which they were played.
+            let notes = [(STEP, second), (0, first), (STEP, first)].map(note);
+            let layer = Layer {
+                notes: notes.to_vec(),
+                ..Layer::default()
+            };
+            let song = Song {
+                layers: vec![layer],
+                ..Song::default()
+            };
+            let song = song.changed(Change::Split { layer: 0 });
+            assert_eq!(song.layers.len(), 2);
+            save(place.path(), name, &song)?;
+            assert_eq!(open(place.path(), name)?, song);
+            Ok(std::fs::read_to_string(
+                place.path().join(format!("{name}.json")),
+            )?)
+        };
+        let text = saved("song-1", [0, 4])?;
+        assert!(
+            text.contains("\"format\":6") && text.contains("together"),
+            "{text}"
+        );
         Ok(())
     }
 
