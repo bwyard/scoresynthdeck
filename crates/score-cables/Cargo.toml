@@ -8,10 +8,10 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-prime-osc = "1.3"
-prime-random = "1.3"
-prime-signal = "1.3"
-score-effects = { git = "https://github.com/bwyard/score-engine", rev = "5006e55c73a34088012313e2356fdad96a029ced" }
+prime-osc.workspace = true
+prime-random.workspace = true
+prime-signal.workspace = true
+score-effects.workspace = true
 
 [lints]
 workspace = true

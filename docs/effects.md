@@ -31,9 +31,7 @@ ui                   the page
 
 - Every box adds up all cables that come in, and any number of cables can go out. So mixing and splitting need no box of
   their own. Every cable has a volume
-- Rotary is not in the version of Score that the instrument uses. The newer one, `score-engine` 5006e55, has it, and the
-  files of all other effects are the same there, letter for letter. Only the new crate uses the newer one. The deck's own
-  echo, reverb and sounds stay with the old one, so old songs can't change
+- The boxes come from the same version of Score as the sounds of the instrument
 - Bass, middle and treble, compressor, gate, crusher, autopan and widener are not written here a second time. Each becomes
   a box when Score lets others use it
 
