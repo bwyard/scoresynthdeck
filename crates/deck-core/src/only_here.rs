@@ -29,6 +29,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
     let mut layer = Layer {
         id: here.id,
         notes: followed(&before.notes, now.notes.clone(), here.notes),
+        together: here.together,
         take: followed(&before.take, now.take.clone(), here.take),
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),
@@ -118,8 +119,14 @@ fn section_followed(before: &Section, now: &Section, here: Section) -> Section {
     }
 }
 
+/// The highest number of any layer.
+pub(crate) fn newest_number(sections: &[Section]) -> u32 {
+    let layers = sections.iter().flat_map(|section| &section.layers);
+    layers.map(|layer| layer.id).max().unwrap_or_default()
+}
+
 /// Gives every layer of these parts that has no number a new one.
-fn with_numbers(sections: &mut [Section], usual: usize) {
+pub(crate) fn with_numbers(sections: &mut [Section], usual: usize) {
     let mut family: Vec<&mut Layer> = (0..)
         .zip(sections)
         .filter(|(at, section)| *at == usual || section.of == Some(usual))

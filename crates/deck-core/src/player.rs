@@ -6,7 +6,7 @@ use crate::mixer::has;
 use crate::movement::Clock;
 use crate::pull::Ahead;
 use crate::sections::{Place, Round};
-use crate::song::{BAR, BEAT, STEP, Song};
+use crate::song::{BAR, BEAT, Note, STEP, Song};
 use crate::span::Track;
 use crate::strand::{Seams, Strand, Strands};
 use crate::swing::Swing;
@@ -293,14 +293,8 @@ impl Player {
         self.around = self
             .around
             .map(|place| song.place_from(&old, place).0.min(last));
-        self.synth.send(|press| {
-            let (section, layer) = press.from?;
-            let new = song.round(section)?;
-            match layer {
-                Some(layer) => new.route_since(old.round(section)?, layer),
-                None => Some(new.beat_route(song.mix.beat)),
-            }
-        });
+        self.synth
+            .send(|press| moved(press, &old, song).unwrap_or(press));
         let (now, spot) = self.now.zip(self.spot)?;
         let (place, is_same) = self.song.place_from(&old, spot.place);
         let bar = (now as i64).div_euclid(BAR) * BAR;
@@ -617,6 +611,7 @@ impl Player {
                 blocks: Some(blocks.max(1.0) as u32),
                 route: due.route,
                 from: Some((section, due.layer)),
+                line: due.line,
             });
             // A note that keeps an older sound would light a key that sounds different now.
             if due
@@ -630,6 +625,24 @@ impl Player {
             }
         }
     }
+}
+
+/// A note that sounds, after the song was changed. Without a layer it stays where it is.
+fn moved(press: Press, old: &Song, song: &Song) -> Option<Press> {
+    let (section, layer) = press.from?;
+    let round = song.round(section)?;
+    let Some(layer) = layer else {
+        let route = round.beat_route(song.mix.beat);
+        return Some(Press { route, ..press });
+    };
+    let is_it = |note: &Note| note.part == press.part && Some(note.voice) == press.own;
+    let layer = round.layer_since(old.round(section)?, layer, is_it)?;
+    Some(Press {
+        route: round.route(layer)?,
+        from: Some((section, Some(layer))),
+        line: Some(round.line(layer)),
+        ..press
+    })
 }
 
 fn round_at(

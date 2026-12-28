@@ -7,6 +7,7 @@ use crate::mixer::Mixer;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Layer, Song};
+use crate::strip::Strip;
 use std::collections::BTreeSet;
 
 const BEAT: &str = "Beat";
@@ -48,11 +49,13 @@ fn named((sounds, before): &Kind) -> String {
     format!("{}{more}{number}", names.join(", "))
 }
 
-/// Lines of the theremin are never heard together, so what covers a line here stays there, without sound.
-fn covering(layer: Layer) -> Option<Layer> {
-    (!layer.lines.is_empty()).then(|| Layer {
+/// What takes the place of a sound of the wanted layer stays there, without being heard. Lines of the theremin are
+/// never heard together, and layers that were one before can end each other's notes.
+fn covering(layer: Layer, is_together: bool) -> Option<Layer> {
+    (is_together || !layer.lines.is_empty()).then(|| Layer {
         volume: 0.0,
-        notes: Vec::new(),
+        strip: Strip::default(),
+        notes: if is_together { layer.notes } else { Vec::new() },
         take: None,
         ..layer
     })
@@ -60,6 +63,10 @@ fn covering(layer: Layer) -> Option<Layer> {
 
 fn only_layer(section: Section, wanted: &Kind, samples: &[Sample]) -> Section {
     let known = kinds(&section.layers, samples);
+    let is_wanted = |kind: &Option<Kind>| kind.as_ref() == Some(wanted);
+    let at = known.iter().position(is_wanted);
+    let mine = at.and_then(|at| section.layers.get(at)).cloned();
+    let is_together = |layer: &Layer| mine.as_ref().is_some_and(|it| layer.is_together_with(it));
     let layers = section.layers.into_iter().zip(known);
     Section {
         beat: Level {
@@ -68,11 +75,11 @@ fn only_layer(section: Section, wanted: &Kind, samples: &[Sample]) -> Section {
         },
         layers: layers
             .filter_map(|(layer, kind)| {
-                if kind.as_ref() == Some(wanted) {
-                    Some(layer)
-                } else {
-                    covering(layer)
+                if is_wanted(&kind) {
+                    return Some(layer);
                 }
+                let is_together = is_together(&layer);
+                covering(layer, is_together)
             })
             .collect(),
         ..section

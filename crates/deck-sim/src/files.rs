@@ -24,7 +24,8 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 6;
-/// A song in which the mixer does nothing, and in which every note of the beat is on one of the 16 steps.
+/// A song in which the mixer does nothing, every note of the beat is on one of the 16 steps, and no layers belong
+/// together.
 const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
@@ -149,7 +150,7 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_mixer() || song.has_hits_between() {
+    if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
         FORMAT
     } else if !song.has_no_samples() {
         SAMPLES
@@ -669,6 +670,61 @@ mod tests {
             serde_json::json!([{ "muted": false, "notes": [] }])
         );
         assert_ne!(saved["format"], 2);
+        Ok(())
+    }
+
+    #[test]
+    fn a_split_that_needs_to_be_known_gets_a_new_format_and_any_other_keeps_its_own() -> Result<()>
+    {
+        let place = tempfile::tempdir()?;
+        let read = || std::fs::read_to_string(place.path().join("song-1.json"));
+        let add = |part, at| {
+            let how = NoteChange::Add {
+                layer: 0,
+                at,
+                length: 240,
+                part,
+                note: 64,
+            };
+            Change::Note { how }
+        };
+        // At the start of the second bar the two sounds begin the other way round.
+        let notes = [add(0, 0), add(1, 240), add(1, 3840), add(0, 3840)];
+        let edits = [Change::NewLayer].into_iter().chain(notes);
+        let song = edits.fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let format = |text: &str| -> Result<Option<u64>> {
+            let saved: serde_json::Value = serde_json::from_str(text)?;
+            Ok(saved["format"].as_u64())
+        };
+        let before = read()?;
+        assert!(!before.contains("together") && format(&before)? < Some(6));
+        // Two sounds after each other need nothing of each other.
+        let easy = [Change::NewLayer, add(0, 0), add(1, 240)];
+        let easy = easy.into_iter().fold(beat(), Song::changed);
+        let easy = easy.changed(Change::Split { layer: 0 });
+        assert_eq!(easy.layers.len(), 2);
+        save(place.path(), "song-1", &easy)?;
+        assert_eq!(format(&read()?)?, format(&before)?);
+        let split = song.changed(Change::Split { layer: 0 });
+        assert_eq!(split.layers.len(), 2);
+        save(place.path(), "song-1", &split)?;
+        assert_eq!(open(place.path(), "song-1")?, split);
+        let mut saved: serde_json::Value = serde_json::from_str(&read()?)?;
+        assert_eq!(saved["format"], 6);
+        // Without it every note is still there.
+        for layer in saved["layers"].as_array_mut().unwrap() {
+            assert!(layer.as_object_mut().unwrap().remove("together").is_some());
+        }
+        std::fs::write(place.path().join("song-1.json"), saved.to_string())?;
+        let without = open(place.path(), "song-1")?;
+        let notes = |song: &Song| {
+            song.layers
+                .iter()
+                .map(|it| it.notes.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(notes(&without), notes(&split));
         Ok(())
     }
 
