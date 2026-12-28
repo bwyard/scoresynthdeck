@@ -428,3 +428,25 @@ describe('the names of the pads', () => {
     expect(session.isChanged).toBe(true);
   });
 });
+
+describe('a new song', () => {
+  it('keeps what is changed before all of it is there', async () => {
+    const { deck, session } = await begin();
+    let goOn: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => {
+      goOn = resolve;
+    });
+    const all = await deck.everything();
+    deck.everything.mockImplementationOnce(async () => {
+      await late;
+      return all;
+    });
+    const begins = session.tape.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deck.everything).toHaveBeenCalledTimes(3);
+    await session.tape.edit({ kind: 'bars', bars: 4 });
+    goOn();
+    await begins;
+    expect(session.tape.song.bars).toBe(4);
+  });
+});
