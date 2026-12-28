@@ -242,6 +242,13 @@ fn known_songs_sound_as_they_did() {
         assert_eq!(now.len(), before.len(), "{name} is longer or shorter");
         let (first, most) = difference(&now, &before);
         let second = first.map(|at| (at * EVERY) as f32 / RATE as f32);
+        if second.is_some() {
+            println!(
+                "What {name} is now:
+{}",
+                written(&now)
+            );
+        }
         assert!(
             second.is_none(),
             "{name} differs from {second:?} s on, by {most}"
