@@ -3,11 +3,12 @@
 //! Nothing here is really random. The same place of the same song always gives the same answer, so a song sounds
 //! the same every time it begins, and in its sound file too.
 
+use crate::easy::NOTES;
 use crate::hits::is_in_beat;
 use crate::notes::NoteChange;
 use crate::sections::Round;
 use crate::song::{Note, Song};
-use crate::synth::{PARTS, Part};
+use crate::synth::{KEYS, PARTS, Part};
 use prime_random::prng_bool;
 use serde::{Deserialize, Serialize};
 
@@ -24,11 +25,24 @@ pub struct Extra {
     /// How often it plays, in percent, from 1 to 100.
     #[serde(default = "always")]
     pub chance: u8,
+    /// How many half steps another sound moved it, as a pad plays its own note. The first sound takes it back.
+    #[serde(default, skip_serializing_if = "is_nothing")]
+    #[cfg_attr(feature = "types", ts(optional, as = "Option<i8>"))]
+    pub moved: i8,
+}
+
+// Serde gives it by reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_nothing(moved: &i8) -> bool {
+    *moved == 0
 }
 
 impl Default for Extra {
     fn default() -> Self {
-        Self { chance: ALWAYS }
+        Self {
+            chance: ALWAYS,
+            moved: 0,
+        }
     }
 }
 
@@ -73,6 +87,33 @@ impl Extra {
     }
 }
 
+impl Note {
+    /// As if this part had played it. A pad plays its own note, and what was a tune on a pad stays one.
+    fn with_sound_of(self, part: u8, voice: Part) -> Self {
+        let [now, pad] = [self.note, voice.note].map(i16::from);
+        let first = now - i16::from(self.extra.moved);
+        let is_tune = self.part != KEYS && self.extra.moved == 0 && self.note != self.voice.note;
+        let to = match part {
+            _ if part == self.part => now,
+            KEYS => first,
+            _ if is_tune => now,
+            _ => pad,
+        };
+        let to = to.clamp(0, i16::from(NOTES) - 1);
+        let moved = if part == KEYS { 0 } else { to - first };
+        Self {
+            part,
+            voice,
+            note: u8::try_from(to).unwrap_or(self.note),
+            extra: Extra {
+                moved: i8::try_from(moved).unwrap_or_default(),
+                ..self.extra
+            },
+            ..self
+        }
+    }
+}
+
 /// The numbers of the FNV-1a hash, which makes one number out of many.
 const FIRST: u32 = 0x811C_9DC5;
 const STIR: u32 = 0x0100_0193;
@@ -85,6 +126,7 @@ impl Special {
     fn is_sound(self) -> bool {
         self.extra.is_sound()
             && self.extra != Extra::default()
+            && self.extra.moved == 0
             && usize::from(self.part) < PARTS
             && is_in_beat(self.at)
     }
@@ -120,6 +162,8 @@ impl Song {
     pub(crate) fn with_special(mut self, part: u8, at: i64, extra: Extra) -> Self {
         let is_there = self.beat_at(part, at).is_some();
         self.special.retain(|it| (it.part, it.at) != (part, at));
+        // A step has the sound of its pad, so nothing moved it.
+        let extra = Extra { moved: 0, ..extra };
         let new = Special { part, at, extra };
         self.special
             .extend(Some(new).filter(|it| is_there && it.is_sound()));
@@ -146,6 +190,7 @@ impl Song {
             } => self.with_changed(layer, index, |note| Note {
                 extra: Extra {
                     chance: chance.clamp(1, ALWAYS),
+                    ..note.extra
                 },
                 ..note
             }),
@@ -154,15 +199,14 @@ impl Song {
                 at,
                 Extra {
                     chance: chance.clamp(1, ALWAYS),
+                    ..Extra::default()
                 },
             ),
             NoteChange::Sound { layer, index, part } => {
                 match self.parts.get(usize::from(part)).copied() {
-                    Some(voice) => self.with_changed(layer, index, |note| Note {
-                        part,
-                        voice,
-                        ..note
-                    }),
+                    Some(voice) => {
+                        self.with_changed(layer, index, |note| note.with_sound_of(part, voice))
+                    }
                     None => self,
                 }
             }

@@ -1302,6 +1302,7 @@ mod tests {
             (note.part, note.extra.chance)
         };
         let before = two_notes();
+        let pitch = before.song().layers[0].notes[0].note;
         let (part, always) = of(&before);
         let turned = (1..5).map(sound).chain([90, 75, 50].map(chance));
         let both = turned.fold(before, Recorder::edited);
@@ -1310,6 +1311,7 @@ mod tests {
         assert_eq!(of(&one), (4, always));
         let first = one.undone();
         assert_eq!(of(&first), (part, always));
+        assert_eq!(first.song().layers[0].notes[0].note, pitch);
         assert!(first.undone().song().is_empty());
     }
 

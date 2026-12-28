@@ -817,7 +817,7 @@
           {
             "change": {
               "kind": "note",
-              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 3 }
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 1 }
             }
           }
         ],
@@ -856,7 +856,7 @@
           {
             "change": {
               "kind": "note",
-              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 3 }
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 1 }
             }
           }
         ],

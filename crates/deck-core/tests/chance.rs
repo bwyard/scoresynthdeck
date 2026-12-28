@@ -7,8 +7,8 @@
 )]
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Heard, Layer, Note, NoteChange, Order, STEP,
-    Song, Span, SpanChange, Special, Track, When, first_parts, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Heard, Layer, Note, NoteChange, Order, Part,
+    STEP, Song, Span, SpanChange, Special, Track, When, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -27,7 +27,10 @@ fn note(at: i64, note: u8, chance: u8) -> Note {
         note,
         velocity: 0.8,
         voice: first_parts()[0],
-        extra: Extra { chance },
+        extra: Extra {
+            chance,
+            ..Extra::default()
+        },
     }
 }
 
@@ -449,7 +452,10 @@ fn a_file_with_a_chance_that_can_not_be_is_not_opened() {
             .map(|(part, at, chance)| Special {
                 part: *part,
                 at: *at,
-                extra: Extra { chance: *chance },
+                extra: Extra {
+                    chance: *chance,
+                    ..Extra::default()
+                },
             })
             .collect(),
         ..good.clone()
@@ -485,26 +491,114 @@ fn a_note_of_a_layer_gets_the_sound_that_a_pad_has_now() {
     };
     let pad = song.parts[3];
     assert_eq!((first.part, first.voice), (3, pad));
-    assert_eq!((first.at, first.note, first.extra.chance), (0, 60, 50));
+    assert_eq!((first.at, first.extra.chance), (0, 50));
     assert_eq!(second, song.layers[0].notes[1]);
     assert_eq!(changed.changed_note(how), Some(first));
     assert!(changed.is_sound());
     assert_ne!(pad.sound, song.parts[0].sound);
     // It sounds as if the pad had played it, and stays that way when the pad gets another sound.
-    let mut played = song.clone();
-    played.layers[0].notes[0] = Note {
+    let hit = Note {
         part: 3,
         voice: pad,
+        note: pad.note,
         ..song.layers[0].notes[0]
     };
-    assert_eq!(changed, played);
+    let played = |note| Note {
+        extra: Extra::default(),
+        ..note
+    };
+    assert_ne!(pad.note, 60);
+    assert_eq!(played(first), played(hit));
     for (layer, index, part) in [(0, 9, 3), (9, 0, 3), (0, 0, 17)] {
         let how = NoteChange::Sound { layer, index, part };
         assert_eq!(after(song.clone(), [Change::Note { how }]), song);
     }
 }
 
+/// The pitch of the first note after it got the sound of these parts, one after the other.
+fn pitch_after(song: &Song, parts: &[u8]) -> u8 {
+    let sounds = parts.iter().map(|part| Change::Note {
+        how: NoteChange::Sound {
+            layer: 0,
+            index: 0,
+            part: *part,
+        },
+    });
+    let changed = after(song.clone(), sounds);
+    assert!(changed.is_sound());
+    changed.layers[0].notes[0].note
+}
+
+#[test]
+fn a_note_of_the_piano_plays_the_note_of_the_pad_and_gets_its_own_back() {
+    let song = layer(&[note(0, 60, 50)]);
+    let own = |pad: usize| song.parts[pad].note;
+    assert_eq!(pitch_after(&song, &[3]), own(3));
+    assert_eq!(pitch_after(&song, &[3, 5]), own(5));
+    assert_eq!(pitch_after(&song, &[3, 5, 0]), 60);
+    let all: Vec<u8> = (1..17).chain([0]).collect();
+    assert_eq!(pitch_after(&song, &all), 60);
+    // What a hand turns in between stays turned.
+    let how = NoteChange::Sound {
+        layer: 0,
+        index: 0,
+        part: 3,
+    };
+    let higher = NoteChange::Pitch {
+        layer: 0,
+        index: 0,
+        note: own(3) + 2,
+    };
+    let rarer = NoteChange::Chance {
+        layer: 0,
+        index: 0,
+        chance: 25,
+    };
+    let changes = [how, higher, rarer].map(|how| Change::Note { how });
+    let turned = after(song.clone(), changes);
+    assert_eq!(pitch_after(&turned, &[3]), own(3) + 2);
+    assert_eq!(pitch_after(&turned, &[0]), 62);
+}
+
+#[test]
+fn a_hit_of_a_pad_goes_to_the_note_of_another_pad_and_a_tune_stays() {
+    let mut song = layer(&[note(0, 60, 100)]);
+    let voice = Part {
+        note: 40,
+        ..song.parts[3]
+    };
+    let play = |at, song: &mut Song| {
+        song.layers[0].notes[0] = Note {
+            part: 3,
+            voice,
+            note: at,
+            ..note(0, 60, 100)
+        };
+    };
+    play(40, &mut song);
+    let other = song.parts[5].note;
+    assert_eq!(pitch_after(&song, &[5]), other);
+    assert_eq!(pitch_after(&song, &[5, 0]), 40);
+    play(52, &mut song);
+    assert_eq!(pitch_after(&song, &[5]), 52);
+    assert_eq!(pitch_after(&song, &[5, 0]), 52);
+}
+
 proptest! {
+    /// Whatever sounds a note gets, the song can be opened again, and the piano has the old pitch.
+    #[test]
+    fn a_note_can_always_go_back_to_the_piano(
+        key in 0_u8..128,
+        parts in prop::collection::vec(0_u8..17, 0..12),
+        own in 0_u8..128,
+    ) {
+        let mut song = layer(&[note(0, key, 100)]);
+        song.parts[4].note = own;
+        let back: Vec<_> = parts.iter().copied().chain([0]).collect();
+        pitch_after(&song, &parts);
+        prop_assert_eq!(pitch_after(&song, &back), key);
+    }
+
     /// Whatever is done, the song can be opened again, and nothing is special where nothing is.
     #[test]
     fn whatever_is_touched_the_song_can_be_opened_again(

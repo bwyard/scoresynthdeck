@@ -179,7 +179,12 @@ const withBeaten = (song: Song, how: InBeat): Song => {
 /** What is turned about a note of a layer. */
 const turnedIn = (how: Exclude<NoteChange, InBeat | { kind: 'remove' | 'add' | 'write' }>) => {
   const { kind, layer: _layer, index: _index, ...rest } = how;
-  if (kind === 'sound') return { ...rest, sound: SOUNDS[PARTS[how.part]?.sound ?? -1]?.name ?? '' };
+  if (kind === 'sound') {
+    const to = PARTS[how.part];
+    // Only the real deck knows the old pitch, for when it goes back to the piano.
+    const own = how.part === 0 || !to ? {} : { note: to.note };
+    return { ...rest, ...own, sound: SOUNDS[to?.sound ?? -1]?.name ?? '' };
+  }
   return kind === 'chance' ? { chance: within(how.chance, 1, ALWAYS) } : rest;
 };
 /** The same for one note. */

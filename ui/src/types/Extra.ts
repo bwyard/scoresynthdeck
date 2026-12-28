@@ -4,4 +4,8 @@ export type Extra = {
 /**
  * How often it plays, in percent, from 1 to 100.
  */
-chance: number, };
+chance: number, 
+/**
+ * How many half steps another sound moved it, as a pad plays its own note. The first sound takes it back.
+ */
+moved?: number, };

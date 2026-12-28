@@ -249,7 +249,10 @@ fn full() -> Song {
         note: 48 + (at % 24) as u8,
         velocity: 0.7,
         voice,
-        extra: Extra { chance: 60 },
+        extra: Extra {
+            chance: 60,
+            ..Extra::default()
+        },
     };
     let take = Take {
         id: 1,

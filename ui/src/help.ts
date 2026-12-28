@@ -522,6 +522,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then Notes, and go to a note of a layer. Then press More and Extras.',
       'Pick a pad or the piano at Sound. This note now has the sound that it has, and the rest of the layer stays as it is.',
+      'A note of the piano then plays the note of the pad, as when you hit it. You can still change it with Higher note and Lower note. Pick the piano again, and the old note is back. A tune that you played on a pad keeps its notes.',
       'Is the sound you want on no pad? Put it on one first, in [Sounds].',
       'When you change the pad later, the note keeps the sound it got. Then its name is first in the list.',
       'The steps of a beat have the sound of their pad. [Undo] takes it back.',

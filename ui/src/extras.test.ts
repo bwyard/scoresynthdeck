@@ -150,7 +150,8 @@ describe('the sound of a note', () => {
     expect(sound()).toHaveDisplayValue(/^pad 3, Kick/);
     expect(within(sound()).getAllByRole('option')).toHaveLength(17);
     expect(notes().map(({ sound: name }) => name)).toEqual(['Kick', 'Organ']);
-    expect(line(/^Bar 1, step 1, C4, .*, Kick$/)).toBeVisible();
+    // A pad plays its own note.
+    expect(line(/^Bar 1, step 1, B1, .*, Kick$/)).toBeVisible();
     expect(line(/^Bar 1, step 3, C4, .*, Organ$/)).toBeVisible();
   });
 
