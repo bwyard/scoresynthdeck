@@ -5,6 +5,7 @@ use crate::files::Result;
 use crate::samples::{bring, clean, free};
 use deck_core::{Part, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
+use std::sync::{Mutex, PoisonError};
 
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
@@ -14,6 +15,9 @@ const FORMAT: u32 = 2;
 const FIRST_STRIPS: u32 = 1;
 /// A larger file is no kit.
 const MOST: u64 = 1 << 20;
+
+/// Two at the same moment would write into the same file.
+static WRITING: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Kit {
@@ -99,6 +103,7 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
         return Err(format!("{FIRST} is always the one of a new song. Take another name").into());
     }
     let text = serde_json::to_string_pretty(kit)?;
+    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     place.make()?;
     place.with_folder(FOLDER, |place| -> Result<()> {
         place.make()?;
@@ -107,7 +112,8 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
             if !replaces {
                 return Err("There is a kit with this name already".into());
             }
-            away(place, &name)?;
+            // A copy, so that the old one is in the list until the new one is whole.
+            place.copy(&file, &name_away(place, &name)?)?;
         }
         place.write(
             &file,
@@ -118,18 +124,20 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
     Ok(name)
 }
 
-/// The name begins with a letter that no kit can have, so it is not in the list any more.
-fn away(place: Place, name: &str) -> Result<()> {
-    let old = free(place, &format!("~{name}"))?;
-    Ok(place.rename(&file_of(name), &old)?)
+/// For a kit that is not in the list any more. It begins with a letter that no name can have.
+fn name_away(place: Place, name: &str) -> Result<String> {
+    free(place, &format!("~{name}"))
 }
 
 /// Takes a kit off the list. Its file stays.
 pub fn hide(place: Place, name: &str) -> Result<()> {
+    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     if !names(place).iter().skip(1).any(|known| known == name) {
         return Err("that kit is not there any more".into());
     }
-    place.with_folder(FOLDER, |place| away(place, name))
+    place.with_folder(FOLDER, |place| {
+        Ok(place.rename(&file_of(name), &name_away(place, name)?)?)
+    })
 }
 
 /// A kit with the sound of its samples, as far as they are there.
@@ -155,8 +163,11 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pretend_disk::{Goes, Pretend};
     use crate::samples::{keep as keep_sample, tests::tone};
     use deck_core::{Cut, PADS, Play, SAMPLE};
+    use std::io::ErrorKind;
+    use std::path::Path;
 
     fn song(place: Place) -> Song {
         let kept = keep_sample(place, "Kick", &tone(300, 0.05)).unwrap();
@@ -239,6 +250,39 @@ mod tests {
         assert_eq!(format(&song), [true, false]);
         song.parts[5].strip.place = 0.2;
         assert_eq!(format(&song), [false, true]);
+    }
+
+    #[test]
+    fn a_kit_that_is_replaced_is_the_old_or_the_new_one_whatever_goes_wrong() {
+        fn place(disk: &Pretend) -> Place<'_> {
+            Place::on(disk, Path::new("songs"))
+        }
+        let old = Kit::first();
+        let mut new = Kit::first();
+        new.pads[0].volume = 0.25;
+        let disk = Pretend::empty();
+        keep(place(&disk), "One", &old, false).unwrap();
+        let replace = |disk: &Pretend| keep(place(disk), "One", &new, true);
+        let steps = {
+            let disk = disk.copy();
+            disk.goes(Goes::Well);
+            replace(&disk).unwrap();
+            disk.steps()
+        };
+        for step in 0..=steps {
+            let disk = disk.copy();
+            disk.goes(Goes::WrongFrom(step, ErrorKind::StorageFull));
+            assert_eq!(replace(&disk).is_ok(), step == steps);
+            disk.goes(Goes::Well);
+            for later in disk.after_a_power_cut().into_iter().chain([disk]) {
+                assert_eq!(names(place(&later)), [FIRST, "One"], "step {step}");
+                let found = open(place(&later), "One").unwrap();
+                assert!(
+                    found == new || (step < steps && found == old),
+                    "step {step}"
+                );
+            }
+        }
     }
 
     #[test]
