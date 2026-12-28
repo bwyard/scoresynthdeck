@@ -441,10 +441,11 @@ describe('the list of steps', () => {
     const again = await saveAgain(app, name);
     expect(roundsIn(again)).toEqual(rounds);
 
-    // The page is still at the extras.
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Build');
     await app.pressOnScreen('Notes');
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Extras');
     const [first = 0] = rounds;
     const isC4 = (file: File) => file.notes(first * 2 * BAR + 0.1).includes(60);
     expect(isC4(again)).toBe(true);

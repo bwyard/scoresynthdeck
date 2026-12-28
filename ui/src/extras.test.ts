@@ -183,6 +183,20 @@ describe('the page of the extras', () => {
     expect(screen.queryByRole('group', { name: 'Chance' })).toBeNull();
   });
 
+  it('makes way for the note in a new layer, and when somebody comes back', async () => {
+    const { user } = await openExtras();
+    await user.click(line('New layer'));
+    expect(await screen.findByRole('button', { name: /^Add / })).toBeVisible();
+    await user.click(line(/^Add /));
+    await user.click(line('More'));
+    await user.click(line('Extras'));
+    await user.click(line('Main'));
+    await user.click(line('Build'));
+    await user.click(line('Notes'));
+    expect(line('Take away')).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Chance' })).toBeNull();
+  });
+
   it('is only there for a line with a note', async () => {
     const { turn, user } = await openExtras();
     await user.click(line('Close'));

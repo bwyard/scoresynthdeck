@@ -208,8 +208,13 @@ export const createListing = (around: Around) => {
     if (added && spot === before) spot = { step, nth: added.nth };
     say(`Added ${noteName(note)}. Undo takes it away`);
   };
+  /** So that a note can be added where there is none. */
+  const closeExtras = () => {
+    if (open === 'extra') open = 'note';
+  };
   const newLayer = async () => {
     if (isBusy()) return;
+    closeExtras();
     await tape.edit({ kind: 'newLayer' });
     wanted = { kind: 'layer', layer: tape.song.layers.findIndex(isWaiting) };
     spot = { step: 0, nth: 0 };
@@ -400,6 +405,7 @@ export const createListing = (around: Around) => {
     leave: () => {
       writing.stop();
       picking.close();
+      closeExtras();
       hearing.hearAll();
     },
     playFrom: async () => {
