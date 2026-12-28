@@ -449,7 +449,7 @@ describe('the list of steps', () => {
     const isC4 = (file: File) => file.notes(first * 2 * BAR + 0.1).includes(60);
     expect(isC4(again)).toBe(true);
     const sound = () => app.text('[aria-label="Sound of this note"] option:checked');
-    await app.setOnScreen('Sound of this note', 'Pad 1');
+    await app.setOnScreen('Sound of this note', 'pad 1');
     await expect.poll(sound).toMatch(/^pad 1, /);
     const other = await saveAgain(app, name);
     expect(roundsIn(other).length).toBeGreaterThan(0);
