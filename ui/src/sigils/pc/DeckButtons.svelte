@@ -51,8 +51,21 @@
       // The place on the screen stays chosen.
       event.preventDefault();
     }}
-    onclick={() => {
-      session.pressButton(ARROWS[at] ?? 'ok');
+    onpointerdown={({ button }) => {
+      if (button === 0) session.arrows.press(ARROWS[at] ?? 'ok');
+    }}
+    onpointerup={() => {
+      session.arrows.letGo(ARROWS[at] ?? 'ok');
+    }}
+    onpointerleave={session.arrows.forget}
+    onpointercancel={session.arrows.forget}
+    oncontextmenu={(event) => {
+      // A finger that stays would open it.
+      event.preventDefault();
+    }}
+    onclick={({ detail }) => {
+      // A finger or the mouse was heard above. This is for a key and for a screen reader.
+      if (detail === 0) session.pressButton(ARROWS[at] ?? 'ok');
     }}>{arrow.name}</button
   >
 {/each}
@@ -73,6 +86,7 @@
     filter: brightness(1.3);
   }
   .arrow {
+    touch-action: none;
     font-size: max(calc(var(--words) * 1.5), 9px);
   }
 </style>

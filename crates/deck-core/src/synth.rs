@@ -718,6 +718,15 @@ impl Synth {
         part.is_some_and(Part::toggles)
     }
 
+    /// Whether somebody still holds this note, and nothing has ended it.
+    pub(crate) fn holds(&self, part: u8, note: u8) -> bool {
+        self.slots.iter().any(|slot| {
+            let press = &slot.press;
+            let is_it = press.own.is_none() && (press.part, press.note) == (part, note);
+            is_it && slot.sounding && slot.held
+        })
+    }
+
     pub fn set_parts(&mut self, parts: [Part; PARTS]) {
         self.parts = parts;
     }

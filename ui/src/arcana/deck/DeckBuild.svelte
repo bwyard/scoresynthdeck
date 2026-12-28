@@ -42,7 +42,7 @@
       </section>
     {/if}
   </Where>
-  <Scroll columns={4}>
+  <Scroll columns={4} name="All parts">
     {#each places as { title, note, name, isChosen, isNext }, at (at)}
       <Button
         isOn={isChosen}
@@ -56,7 +56,7 @@
   </Scroll>
   {#if arranging.hasOthers}<OnlyHere {session} />{/if}
   {#if isArranged}
-    <section>
+    <section aria-label="This part">
       <ChoiceBox
         label="Name of this part"
         choices={NAME_CHOICES}
@@ -79,7 +79,7 @@
       This loop is your first part. Copy it, change the copy, and you have a verse and a chorus.
     </p>
   {/if}
-  <section>
+  <section aria-label="Copy, layers and notes">
     <Button disabled={!arranging.canCopy} onclick={arranging.copy}>Copy this part and go on</Button>
     {#if isArranged}
       <Button disabled={!arranging.canRepeat} onclick={arranging.again}>Play it again later</Button>

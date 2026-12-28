@@ -130,12 +130,12 @@ describe('using a kept sound', () => {
   it('is found by its letters and can be a favourite, also under another name', async () => {
     const { deck, user, type } = await openMine([keptAs(5, 'Rust')]);
     await user.click(press('Rust'));
-    await user.click(press('Favourite'));
+    await user.click(press('Favorite'));
     await user.click(press('Rename'));
     await type('GLOW');
     await user.click(press('Take this name'));
     expect(deck.nameSound).toHaveBeenCalledWith(5, 'Glow');
-    await user.click(await page().findByRole('button', { name: 'Favourites' }));
+    await user.click(await page().findByRole('button', { name: 'Favorites' }));
     expect(press('Glow, My sounds')).toHaveAttribute('aria-pressed', 'true');
     await user.click(press('Find a sound'));
     await user.click(press('G'));

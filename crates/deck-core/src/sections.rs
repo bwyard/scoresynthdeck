@@ -119,8 +119,8 @@ pub enum Arrange {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Round<'a> {
     bars: u8,
-    steps: &'a [[Option<u8>; STEPS]],
-    between: &'a [Hit],
+    pub(crate) steps: &'a [[Option<u8>; STEPS]],
+    pub(crate) between: &'a [Hit],
     layers: &'a [Layer],
     beat: Level,
     /// The only thing that is heard, if not everything is.
@@ -149,7 +149,7 @@ impl<'a> Round<'a> {
     }
 
     /// All of its place, in ticks.
-    fn whole(self) -> i64 {
+    pub fn whole(self) -> i64 {
         self.length() * i64::from(self.times.max(1))
     }
 
@@ -531,6 +531,39 @@ impl Song {
     /// Whether both have the same parts in the same order. What is in the parts can be different.
     pub fn is_arranged_as(&self, other: &Self) -> bool {
         self.has_parts_of(other) && self.name == other.name && self.order == other.order
+    }
+
+    /// What `Order::RunFrom` needs to begin where another device is, that has played for so many ticks. Without a
+    /// place it is the open part. Gives nothing when the whole song is over by then.
+    ///
+    /// The last number is the tick at which that place or round began.
+    pub fn begin_at(&self, heard: f64, is_whole: bool) -> Option<(i64, Option<usize>, i64)> {
+        let heard = heard.max(0.0);
+        let (place, began) = if is_whole {
+            let place = self.place_at(heard)?;
+            (Some(place), self.began(place))
+        } else {
+            (None, heard as i64 / self.length() * self.length())
+        };
+        let from = self.swing.written(heard - began as f64).round() as i64;
+        Some((from, place, began))
+    }
+
+    /// The place of the whole song that plays after so many ticks.
+    fn place_at(&self, heard: f64) -> Option<usize> {
+        let mut places = (0..).take_while(|at| self.place(*at).is_some());
+        places.find(|at| heard < self.began(at + 1) as f64)
+    }
+
+    /// Where `Order::RunFrom` begins with this, in ticks as they are heard since the whole song or the loop began.
+    pub fn begins_at(&self, from: i64, place: Option<usize>) -> f64 {
+        place.map_or(0, |place| self.began(place)) as f64 + self.swing.heard(from as f64)
+    }
+
+    /// The tick at which a place of the whole song begins.
+    pub(crate) fn began(&self, place: usize) -> i64 {
+        let before = (0..place).map_while(|at| self.place(at));
+        before.map(|place| self.span(place)).sum()
     }
 
     /// How long a place takes, in ticks.

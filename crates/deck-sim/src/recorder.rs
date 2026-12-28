@@ -45,6 +45,8 @@ struct Held {
     note: Note,
     /// Where it will be written, when it is pulled into time.
     pulled: Option<i64>,
+    /// Whether an equal note on the same step takes it in.
+    is_once: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -652,9 +654,7 @@ impl Recorder {
             ) if at >= -EARLY => {
                 let (key, at) = ((part, note), at.max(0));
                 let next = next.released(key, at).holding(key, is_again);
-                // What plays by itself is in time already, maybe on finer steps than these.
-                let pull = next.pull.filter(|_| !is_again);
-                next.pressed(key, (velocity, at), pull)
+                next.pressed(key, (velocity, at), is_again)
             }
             (Some(at), Event::NoteOff { part, note }) => next.released((part, note), at),
             (Some(at), Event::Theremin { pitch, volume }) if at >= -EARLY && volume > 0.0 => next
@@ -777,7 +777,7 @@ impl Recorder {
         Self { recording, ..self }
     }
 
-    fn pressed(self, key: Key, (velocity, at): (f32, i64), pull: Option<Pull>) -> Self {
+    fn pressed(self, key: Key, (velocity, at): (f32, i64), is_again: bool) -> Self {
         let (part, note) = key;
         let Some(voice) = self.parts.get(usize::from(part)).copied() else {
             return self;
@@ -790,9 +790,12 @@ impl Recorder {
             velocity: velocity.clamp(0.0, 1.0),
             voice,
         };
+        // What plays by itself is in time already, maybe on finer steps than these.
+        let pull = self.pull.filter(|_| !is_again);
         let held = Held {
             note: begun,
             pulled: pull.map(|pull| pull.moved(begun.at)),
+            is_once: self.pull.is_some(),
         };
         Self {
             recording: self.recording.map(|recording| Recording {
@@ -809,9 +812,14 @@ impl Recorder {
             return self;
         };
         let by = recording.holds.get(&key).copied();
-        let Some(Held { note, pulled }) = recording.held.remove(&key) else {
+        let Some(held) = recording.held.remove(&key) else {
             return self;
         };
+        let Held {
+            note,
+            pulled,
+            is_once,
+        } = held;
         let length = self.song.length();
         let end = self.song.swing.written_tick(end);
         let at = pulled.unwrap_or(note.at);
@@ -826,9 +834,10 @@ impl Recorder {
         }
         let output = self.song.mix.played(note.part);
         self.written(output, by, |layer| Layer {
-            notes: match pulled {
-                Some(_) => with_once(layer.notes, played),
-                None => layer.notes.into_iter().chain([played]).collect(),
+            notes: if is_once {
+                with_once(layer.notes, played)
+            } else {
+                layer.notes.into_iter().chain([played]).collect()
             },
             ..layer
         })
@@ -1149,6 +1158,26 @@ mod tests {
         // Every 32nd, though it pulls to 16ths.
         assert_eq!(times(&recorder), [[(0, 73), (120, 100), (240, 60)]]);
         assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn a_first_hit_that_is_pulled_onto_the_next_one_of_its_roll_is_one_note_with_it() {
+        let roll = |recorder: Recorder| {
+            recorder
+                .heard(Some(170), on(60))
+                .heard_again(Some(216), off(60))
+                .heard_again(Some(240), on(60))
+                .heard_again(Some(336), off(60))
+                .heard_again(Some(360), on(60))
+                .heard(Some(400), off(60))
+        };
+        let once = roll(pulling(HowFar::Fully));
+        assert_eq!(times(&once), [[(240, 96), (360, 40)]]);
+        // The same roll once more, over the notes of the round before.
+        assert_eq!(times(&roll(once)), [[(240, 96), (360, 40)]]);
+        // Without pulling, all that was played is written.
+        let free = Recorder::default().started();
+        assert_eq!(times(&roll(free)), [[(170, 46), (240, 96), (360, 40)]]);
     }
 
     #[test]

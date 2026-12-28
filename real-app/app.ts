@@ -17,6 +17,8 @@ import {
   countNotes,
   findCap,
   findSpot,
+  fingerRoom,
+  framed,
   keepNews,
   layoutOf,
   type Place,
@@ -25,6 +27,7 @@ import {
   sizes,
   textOf,
   textThatDoesNotFit,
+  walkWithArrows,
 } from './inside';
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
@@ -34,6 +37,8 @@ import { whatStillWorks } from './still';
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
+/** Of the picture on the 8 inch screen, in millimetres. */
+const SCREEN_WIDTH = 172.8;
 
 /** Keeps the window so busy that it does nothing else for a while. */
 const beBusy = (milliseconds: number) => {
@@ -78,7 +83,7 @@ export const createApp = (options: Options) => {
     execFileSync('mkfifo', [panel]);
     const line = openSync(panel, 'r+');
     const { settings, ear, taken, players } = await startSoundCard(processes, folder);
-    const browser = await openBrowser(processes, BUILT, {
+    const environment = {
       ...process.env,
       ...settings,
       DISPLAY: await startScreen(processes, options),
@@ -92,7 +97,8 @@ export const createApp = (options: Options) => {
       SYNTH_DECK_FOLDER: songs,
       SYNTH_DECK_PANEL: panel,
       SYNTH_DECK_DEVICE: options.device ? '1' : undefined,
-    });
+    };
+    const browser = await openBrowser(processes, BUILT, environment);
 
     const text = async (selector: string) => (await browser.run(textOf, selector)).join(' ');
     // Until the sounds are there, it does not know yet whether it is on the deck.
@@ -163,6 +169,22 @@ export const createApp = (options: Options) => {
           players,
         }),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
+      framed: async () => (await browser.run(framed)).join(' and '),
+      walkWithArrows: () => browser.run(walkWithArrows),
+      /** Of a button on the 8 inch screen: how wide and how high, in millimetres. */
+      fingerRoom: (name: string) => browser.run(fingerRoom, name, SCREEN_WIDTH),
+      /** What a second copy of the app says when somebody starts it now. */
+      startAgain: async () => {
+        const second = await openBrowser(processes, BUILT, environment);
+        const said = async () => (await second.run(textOf, 'body')).join(' ');
+        await until(
+          async () => (await said()) !== '',
+          () => 'the second copy says nothing',
+        );
+        const all = await said();
+        await second.close();
+        return all;
+      },
       closeWindow: async () => {
         closeSync(line);
         await browser.close();

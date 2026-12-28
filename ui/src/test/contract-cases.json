@@ -1,6 +1,22 @@
 {
   "same": [
     {
+      "name": "the beat is shared with another device",
+      "does": [
+        ["shared_beat", {}],
+        ["share_beat", { "way": "leads" }],
+        ["shared_beat", {}],
+        ["use_output", { "name": "Drums" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "follows" }],
+        ["shared_beat", {}],
+        ["share_beat", { "way": "off" }],
+        ["use_output", { "name": null }],
+        ["shared_beat", {}],
+        ["plays_whole", { "on": true }]
+      ]
+    },
+    {
       "name": "a new deck",
       "does": [
         ["everything", {}],
@@ -742,6 +758,24 @@
       ]
     },
     {
+      "name": "a show needs songs, and the speed four taps",
+      "does": [
+        ["show", {}],
+        ["arrange_show", { "songs": [], "byItself": false }],
+        ["begin_show", { "at": 0 }],
+        ["show_next", { "at": 0 }],
+        ["next_song", { "on": true }],
+        ["changed_in_show", {}],
+        ["end_show", { "keeps": false }],
+        ["tap", { "at": 1 }],
+        ["tap", { "at": 1.5 }],
+        ["tap", { "at": 2 }],
+        ["tap", { "at": 2.5 }],
+        ["push", { "how": 1 }],
+        ["push", { "how": 0 }]
+      ]
+    },
+    {
       "name": "the next part waits for the next bar, and can be taken back",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
@@ -766,6 +800,7 @@
     }
   ],
   "understood": [
+    ["synths_used", {}],
     ["gear", {}],
     ["use_speaker", { "id": "no such speaker" }],
     ["use_microphone", { "id": null }],

@@ -10,7 +10,7 @@
 
 <div>
   <Songs {session} />
-  <section>
+  <section aria-label="This song">
     <Button onclick={session.tape.begin}>New song</Button>
     <Button onclick={session.commands.save}>Save this song</Button>
     <Button onclick={() => session.show('apart')}>Save its layers apart</Button>
