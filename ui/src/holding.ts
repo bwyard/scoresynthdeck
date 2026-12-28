@@ -29,6 +29,8 @@ export const createHolding = <Name>(onTap: (name: Name) => void, onHold: (name: 
     letGo: (name: Name) => {
       if (down?.name === name) tapped();
     },
+    /** Something else is pressed that does not wait, so what is still down goes first. */
+    finish: tapped,
     /** The finger went off the button, so it was neither. */
     forget,
   };
