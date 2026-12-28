@@ -4,6 +4,9 @@ use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result, Seek, Write};
 use std::path::{Path, PathBuf};
 
+/// Only small files are copied: settings and lists.
+const MOST_COPIED: u64 = 64 << 20;
+
 /// A file that is being written.
 pub trait NewFile: Write + Seek {
     /// Waits until a power cut can't take away what is in it.
@@ -171,6 +174,12 @@ impl Place<'_> {
         self.disk.settle_folder(self.folder)
     }
 
+    /// Keeps what is in a file under another name too, before something else takes its place.
+    pub fn copy(self, from: &str, to: &str) -> Result<()> {
+        let bytes = self.read_up_to(from, MOST_COPIED)?;
+        self.write(to, &format!("{to}.new"), |file| file.write_all(&bytes))
+    }
+
     /// Takes a file away for good.
     pub fn remove(self, name: &str) -> Result<()> {
         self.disk.remove(&self.folder.join(name))?;
@@ -269,6 +278,20 @@ mod tests {
             assert_eq!(place.read("b").unwrap(), b"one");
             let missing = place.rename("a", "c").map_err(|error| error.kind());
             assert_eq!(missing, Err(ErrorKind::NotFound));
+        });
+    }
+
+    #[test]
+    fn a_copy_is_there_beside_the_first_one() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            place.copy("a", "b").unwrap();
+            text(place, "a", "two").unwrap();
+            assert_eq!(place.read("a").unwrap(), b"two");
+            assert_eq!(place.read("b").unwrap(), b"one");
+            assert!(place.copy("c", "d").is_err());
         });
     }
 
