@@ -6,7 +6,8 @@
 )]
 
 use deck_core::{
-    BLOCK, Event, GROUPS, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts, name_of,
+    BLOCK, Event, GROUPS, Group, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts,
+    name_of,
 };
 
 const RATE: u32 = 48_000;
@@ -169,7 +170,7 @@ fn cents_off(sound: &[f32], hz: f32) -> i16 {
 }
 
 fn ready_made() -> impl Iterator<Item = &'static Preset> {
-    GROUPS.iter().flat_map(|group| group.presets)
+    GROUPS.iter().flat_map(Group::presets)
 }
 
 /// How alike the sound is to itself one wave of this many Hz later. 1 is the same.
@@ -771,7 +772,7 @@ fn a_ready_made_sound_is_in_tune() {
     for preset in GROUPS
         .iter()
         .filter(|group| !NOT_ONE_NOTE.contains(&group.name))
-        .flat_map(|group| group.presets)
+        .flat_map(Group::presets)
         .filter(|preset| !METAL.contains(&preset.name))
     {
         let played = ready(preset, 60);

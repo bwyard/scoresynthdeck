@@ -64,7 +64,7 @@ describe('the page the computer opens with', () => {
     await user.click(button('Licences'));
     await user.click(button('Back'));
     await user.keyboard('[F1]');
-    expect(screen.getByText(/The arrows move over the screen/)).toBeVisible();
+    expect(screen.getByText(/The arrows move the white frame/)).toBeVisible();
     await user.click(button('Keys on your keyboard'));
     await user.keyboard('{Escape}');
     expect(slider('Fade')).toBeVisible();

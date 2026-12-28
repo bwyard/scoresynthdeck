@@ -35,7 +35,7 @@ describe('the picture of the real deck', () => {
   it('can be steered with the arrows, and so can the window after going back', async () => {
     const { deck, user } = await openDrawn();
     const steer = () => {
-      deck.tell('control', { kind: 'press', button: 'ok' });
+      deck.tapButton('ok');
     };
     steer();
     expect(button('Main')).toHaveFocus();
@@ -125,7 +125,7 @@ describe('choosing what a button does', () => {
 it('is steered with the arrows and OK, without touching the screen', async () => {
   const { deck } = await open({ device: true });
   const press = (name: string) => {
-    deck.tell('control', { kind: 'press', button: name });
+    deck.tapButton(name);
   };
   press('ok');
   expect(button('Main')).toHaveFocus();

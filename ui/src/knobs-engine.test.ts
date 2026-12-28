@@ -94,7 +94,7 @@ describe('the window names what the engine does', () => {
       ends: ['', ''] as [string, string],
       choices: [],
     }));
-    expect(targetsOf({ name: '', about: '', dials })).toHaveLength(3 + moving);
+    expect(targetsOf({ name: '', about: '', dials, switchId: null })).toHaveLength(3 + moving);
   });
 
   it('for every key a scale can begin at', () => {

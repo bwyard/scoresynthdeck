@@ -25,14 +25,29 @@ import type { Note } from '../types/Note';
 import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
+import type { Preset } from '../types/Preset';
 import type { Song } from '../types/Song';
 import type { Stage } from '../types/Stage';
 import type { Span } from '../types/Span';
 import type { SpanChange } from '../types/SpanChange';
+import type { Switch } from '../types/Switch';
 import type { Track } from '../types/Track';
 
-const SOUNDS = ['Classic synth', 'Organ', 'Rain', 'Kick'].map((name) => ({
+const SWITCHES: readonly Switch[] = [
+  { id: 'waves', name: 'Old waves', about: 'Leads and chords', startsOn: true },
+  { id: 'weather', name: 'Weather', about: 'Wind and rain', startsOn: true },
+  { id: 'drums', name: 'Drum machines', about: 'Kicks', startsOn: true },
+];
+const SOUNDS = (
+  [
+    ['Classic synth', 'waves'],
+    ['Organ', 'waves'],
+    ['Rain', 'weather'],
+    ['Kick', 'drums'],
+  ] as const
+).map(([name, switchId]) => ({
   name,
+  switchId,
   about: `About ${name}`,
   dials: [
     {
@@ -57,18 +72,21 @@ const takesAway = (change: Change) => {
   if (change.kind === 'arrange') return ['remove', 'asElsewhere'].includes(change.how.kind);
   return ['erase', 'clearLines', 'removeLayer', 'clear'].includes(change.kind);
 };
+/** A ready-made sound that shows at once. */
+export const starter = (name: string, sound: number, knob: number, family: string): Preset => ({
+  name,
+  sound,
+  knobs: [knob, 0.5, 0.5, 0.5],
+  shape: PLAIN,
+  family,
+  isStarter: true,
+});
 const GROUPS = [
   {
     name: 'Keys',
-    presets: [
-      { name: 'Grand piano', sound: 1, knobs: [0.3, 0.5, 0.5, 0.5], shape: PLAIN },
-      { name: 'Church organ', sound: 1, knobs: [0.9, 0.5, 0.5, 0.5], shape: PLAIN },
-    ],
+    presets: [starter('Grand piano', 1, 0.3, 'Pianos'), starter('Church organ', 1, 0.9, 'Organs')],
   },
-  {
-    name: 'Drums',
-    presets: [{ name: 'Big kick', sound: 3, knobs: [0.9, 0.5, 0.5, 0.5], shape: PLAIN }],
-  },
+  { name: 'Drums', presets: [starter('Big kick', 3, 0.9, 'Kicks')] },
 ];
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   sound: part === 0 ? 0 : 3,
@@ -420,6 +438,7 @@ const isSameHandle = (a: Handle, b: Handle | null) =>
 const SAMPLER = {
   name: 'Sample',
   about: 'A recording, or a piece of one.',
+  switchId: null,
   dials: (
     [
       ['Start', 'At its beginning', 'At its end'],
@@ -537,6 +556,7 @@ export const createFakeDeck = (
     sounds: SOUNDS,
     sampler: SAMPLER,
     groups: GROUPS,
+    switches: [...SWITCHES],
     parts: [...partsNow()],
     song,
     problem: null,
@@ -577,6 +597,11 @@ export const createFakeDeck = (
     showIs: concert.become,
     nextSongBegins: concert.nextSongBegins,
     tell,
+    /** What the panel says when one of its buttons is only tapped. */
+    tapButton: (button: string) => {
+      tell('control', { kind: 'press', button });
+      tell('control', { kind: 'release', button });
+    },
     /** What is on the list of kept sounds. */
     setKept,
     /** Goes on with this song. */
@@ -636,6 +661,7 @@ export const createFakeDeck = (
     useOutput: vi.fn((output: string | null) => Promise.resolve(changeBeat({ output }))),
     playsWhole: vi.fn<Deck['playsWhole']>(),
     everything: vi.fn(() => Promise.resolve(everything())),
+    synthsUsed: vi.fn<Deck['synthsUsed']>(() => Promise.resolve([])),
     keyboards: vi.fn(() => Promise.resolve<readonly string[]>([])),
     play: vi.fn((event: DeckEvent) => {
       const isKey = 'part' in event && event.part === PIANO;

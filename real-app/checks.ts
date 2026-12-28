@@ -10,6 +10,11 @@ const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
+/** Only the names, without what is under them. */
+export const NAMES = `${SOUNDS}[aria-pressed] > span`;
+/** The buttons that open the rest of a group. */
+const FAMILIES = `${SOUNDS}[aria-expanded] .line > span`;
+const COUNTS = `${SOUNDS}[aria-expanded] .line > i`;
 export const SAVED = '.songs [data-scrolls] button';
 /** The parts of a song, in the order they play. */
 export const PLACES = '.device [aria-label*=", place "]';
@@ -152,6 +157,28 @@ export const showsEmptyBeat = async (app: App) => {
   );
 };
 
+type Family = { readonly button: string; readonly isOpen: boolean };
+/** The families of the group that is open. A sound can have the same name, but not the same number. */
+const familiesOf = async (app: App): Promise<readonly Family[]> => {
+  const counts = await app.texts(COUNTS);
+  return (await app.texts(FAMILIES)).map((text, at) => ({
+    button: `${text.slice(2)}, ${counts[at] ?? ''} more`,
+    isOpen: text.startsWith('▾'),
+  }));
+};
+
+/** Opens the family of a sound, unless the group shows it already. */
+export const showSound = async (app: App, sound: string) => {
+  const isShown = async () => (await app.texts(NAMES)).includes(sound);
+  await (
+    await familiesOf(app)
+  ).reduce(async (before, { button }) => {
+    await before;
+    if (!(await isShown())) await app.pressOnScreen(button);
+  }, Promise.resolve());
+  await until(isShown, () => `no family has ${sound}`);
+};
+
 /** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
 export const textThatDoesNotFit = async (app: App) => {
   const mistakesOn = async (name: string) =>
@@ -180,6 +207,23 @@ export const textThatDoesNotFit = async (app: App) => {
     await until(isOpen, () => `${name} does not open`);
     return mistakesOn(name);
   };
+  const openFamily = async (group: string, { button, isOpen }: Family) => {
+    if (!isOpen) await app.pressOnScreen(button);
+    await until(
+      async () => (await familiesOf(app)).some((one) => one.isOpen && one.button === button),
+      () => `${button} does not open`,
+    );
+    return mistakesOn(`${group}, ${button}`);
+  };
+  const inFamilies = await groups.reduce<Promise<readonly string[]>>(async (before, group) => {
+    const found = await before;
+    await app.pressOnScreen(group);
+    const families = await familiesOf(app);
+    return families.reduce<Promise<readonly string[]>>(
+      async (others, family) => [...(await others), ...(await openFamily(group, family))],
+      Promise.resolve(found),
+    );
+  }, Promise.resolve([]));
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
@@ -218,6 +262,7 @@ export const textThatDoesNotFit = async (app: App) => {
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
   const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
+  const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
@@ -258,6 +303,7 @@ export const textThatDoesNotFit = async (app: App) => {
   return [
     ...onPages,
     ...inGroups,
+    ...inFamilies,
     ...inFind,
     ...inShape,
     ...inMove,
@@ -272,6 +318,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inButtons,
     ...inNews,
     ...inMidi,
+    ...inShows,
     ...inEffects,
     ...inParts,
     ...inNotes,

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, saveSong, SOUNDS, STATUS } from './checks';
+import { hear, hearNothing, saveSong, showSound, SOUNDS, STATUS } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -39,6 +39,7 @@ describe('a sound that somebody changed', () => {
   it('is kept under a name', async () => {
     await app.press('Note 60');
     await openGroup('Leads');
+    await showSound(app, 'Big mono');
     await app.pressOnScreen('Big mono');
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Shape');

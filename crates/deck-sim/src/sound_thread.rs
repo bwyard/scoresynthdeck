@@ -7,10 +7,10 @@ use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, KEYS, KNOBS,
-    Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play, Point,
-    SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track, Wave,
-    first_parts,
+    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Group, KEYS,
+    KNOBS, Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play,
+    Point, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track,
+    Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -152,7 +152,7 @@ fn it_asks_for_no_memory_for_any_sound_or_knob() {
 #[test]
 fn it_asks_for_no_memory_for_any_ready_made_sound_on_the_pads() {
     let mut playing = Playing::new(Song::default());
-    let all = GROUPS.iter().flat_map(|group| group.presets);
+    let all = GROUPS.iter().flat_map(Group::presets);
     for (at, preset) in all.enumerate() {
         let part = (at % PADS) as u8 + 1;
         playing.play([Event::Ready {

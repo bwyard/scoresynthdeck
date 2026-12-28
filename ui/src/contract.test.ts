@@ -63,6 +63,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['hear_loop', 'hearLoop'],
   ['throw_loop', 'throwLoop'],
   ['songs', 'songs'],
+  ['synths_used', 'synthsUsed'],
   ['open', 'open'],
   ['begin', 'begin'],
   ['check_leaving', 'checkLeaving'],
@@ -117,7 +118,7 @@ const stepsIn = (steps: unknown) =>
     ),
   );
 /** The pretend deck has a few sounds and jobs of its own, so those are not compared. */
-const OWN = ['sounds', 'sound', 'groups', 'parts', 'jobs', 'device'];
+const OWN = ['sounds', 'sound', 'groups', 'switches', 'parts', 'jobs', 'device'];
 const compared = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (name, inner: unknown) => {

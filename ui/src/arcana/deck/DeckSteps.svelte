@@ -95,7 +95,7 @@
           {/each}
         </Scroll>
       </div>
-      <div class="ways">
+      <div class="ways" role="group" aria-label="Go to another line">
         <Button
           aria-label="Bar before"
           note="bar"
@@ -133,7 +133,7 @@
           onclick={listing.togglePanel}>{isNote ? '•••' : '✕'}</Button
         >
       </div>
-      <div class="change">
+      <div class="change" role="group" aria-label="Change it">
         <Panel {session} />
       </div>
     </section>
