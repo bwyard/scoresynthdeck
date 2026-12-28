@@ -1,7 +1,8 @@
 name: Release
 
-# Keeps one pull request open with the next version and its notes. Merging that one makes the release.
+# Started by hand, it opens a pull request with the next version and its notes. Merging that one makes the release.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -14,6 +15,10 @@ concurrency:
 jobs:
   release:
     name: Release notes
+    # A push only counts when it merged the release pull request: then the release is made.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'release-please--branches--main'))
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
