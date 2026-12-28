@@ -14,7 +14,7 @@ const SECOND: usize = 48_000;
 /// Noise and plucks differ every time, so they are played more than once.
 const TIMES: usize = 6;
 /// Made of noise or of clashing tones, so they have no note to measure.
-const NO_NOTE: [&str; 17] = [
+const NO_NOTE: [&str; 31] = [
     "Swarm",
     "Wind",
     "Rain",
@@ -32,13 +32,29 @@ const NO_NOTE: [&str; 17] = [
     "Rim shot",
     "Shaker",
     "Tambourine",
+    "Clanging lead",
+    "Drifting saws",
+    "Noise",
+    "Tuned rain",
+    "Gusty wind",
+    "Deep snare",
+    "Crisp snare",
+    "Dusty clap",
+    "Wooden rim",
+    "Dry maracas",
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Whispering hat",
 ];
 /// Too short to measure as it comes.
-const SHORT: &str = "Conga";
+const SHORT: [&str; 4] = ["Conga", "Tall conga", "Claves", "Round kick"];
 /// Over before its key is let go here. Another test measures how it fades.
-const DIES_AWAY: &str = "Donk";
+const DIES_AWAY: [&str; 4] = ["Donk", "Stab", "Quick synth", "Short pluck"];
 /// The first one that Score makes. Before it are those of Plaits.
 const SCORE: u8 = 24;
+/// The first one of the second lot, whose knobs are measured in `more_sounds.rs`.
+const SECOND_LOT: u8 = 55;
 
 fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
     let knobs = dials.iter().map(|(knob, value)| Event::Knob {
@@ -208,66 +224,114 @@ fn dials(sound: &Sound, name: &str) -> Vec<u8> {
 }
 
 /// A song has the number of a sound and not its name, so this list may only get longer.
+const NAMES: [&str; 102] = [
+    "FM basses",
+    "FM keys",
+    "FM pads",
+    "Simple FM",
+    "Classic synth",
+    "Two waves",
+    "Swarm",
+    "Strings",
+    "Chords",
+    "Organ",
+    "Wavetable",
+    "Terrain",
+    "Phase",
+    "Folded wave",
+    "Game chip",
+    "Robot voice",
+    "Grains",
+    "Wind",
+    "Rain",
+    "Plucked string",
+    "Bells",
+    "Kick",
+    "Snare",
+    "Hi-hat",
+    "Supersaw",
+    "Growling bass",
+    "Booming bass",
+    "Donk",
+    "Hoover",
+    "Screaming lead",
+    "House piano",
+    "Six waves",
+    "Bowed string",
+    "Blown pipe",
+    "Machine kick",
+    "Booming kick",
+    "Distorted kick",
+    "Machine snare",
+    "Clap",
+    "Cowbell",
+    "Machine hat",
+    "Open machine hat",
+    "Crash cymbal",
+    "Ride cymbal",
+    "Round tom",
+    "Conga",
+    "Rim shot",
+    "Shaker",
+    "Tambourine",
+    "Big mono",
+    "Warm poly",
+    "Pocket chip",
+    "Little mono",
+    "Royal poly",
+    "BeepBox FM",
+    "Stab",
+    "Wobble bass",
+    "Acid bass",
+    "Rubbery acid",
+    "Drifting saws",
+    "Filter synth",
+    "Moving waves",
+    "Drifting pad",
+    "Crunching kick",
+    "Round kick",
+    "Deep snare",
+    "Crisp snare",
+    "Dusty clap",
+    "Humming tom",
+    "Tall conga",
+    "Wooden rim",
+    "Claves",
+    "Dry maracas",
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Whispering hat",
+    "Plain synth",
+    "Quick synth",
+    "Clanging lead",
+    "Growling lead",
+    "Folding wave",
+    "Singing saw",
+    "Noise",
+    "Old strings",
+    "Round guitar",
+    "Bright guitar",
+    "Soft bass guitar",
+    "Plucked keys",
+    "Hollow string",
+    "Short pluck",
+    "Warm electric piano",
+    "Barking electric piano",
+    "Drawbar organ",
+    "Struck bar",
+    "Proud trumpet",
+    "Round trombone",
+    "Dark horn",
+    "Mellow horn",
+    "Buzzing reed",
+    "Tuned rain",
+    "Gusty wind",
+];
+
 #[test]
 fn every_sound_keeps_its_number() {
-    let names = [
-        "FM basses",
-        "FM keys",
-        "FM pads",
-        "Simple FM",
-        "Classic synth",
-        "Two waves",
-        "Swarm",
-        "Strings",
-        "Chords",
-        "Organ",
-        "Wavetable",
-        "Terrain",
-        "Phase",
-        "Folded wave",
-        "Game chip",
-        "Robot voice",
-        "Grains",
-        "Wind",
-        "Rain",
-        "Plucked string",
-        "Bells",
-        "Kick",
-        "Snare",
-        "Hi-hat",
-        "Supersaw",
-        "Growling bass",
-        "Booming bass",
-        "Donk",
-        "Hoover",
-        "Screaming lead",
-        "House piano",
-        "Six waves",
-        "Bowed string",
-        "Blown pipe",
-        "Machine kick",
-        "Booming kick",
-        "Distorted kick",
-        "Machine snare",
-        "Clap",
-        "Cowbell",
-        "Machine hat",
-        "Open machine hat",
-        "Crash cymbal",
-        "Ride cymbal",
-        "Round tom",
-        "Conga",
-        "Rim shot",
-        "Shaker",
-        "Tambourine",
-        "Big mono",
-        "Warm poly",
-        "Pocket chip",
-        "Little mono",
-        "Royal poly",
-        "BeepBox FM",
-    ];
-    assert_eq!(SOUNDS.map(|sound| sound.name), names);
+    assert_eq!(SOUNDS.map(|sound| sound.name), NAMES);
 }
 
 /// A sound without one could not be found among the others.
@@ -295,7 +359,7 @@ fn a_key_plays_its_own_note() {
         let long = dials(sound, "Length").into_iter().map(|dial| (dial, 1.0));
         let turned: Vec<_> = octaves
             .into_iter()
-            .chain(long.filter(|_| sound.name == SHORT))
+            .chain(long.filter(|_| SHORT.contains(&sound.name)))
             .collect();
         for note in [48_u8, 60, 67] {
             let hz = 440.0 * ((f32::from(note) - 69.0) / 12.0).exp2();
@@ -322,7 +386,7 @@ fn dials_do_what_their_words_say() {
             ("Length", length, 1.3),
             ("Fades out", length, 1.1),
         ] {
-            let measured = (sound.name, name) != (DIES_AWAY, "Fades out");
+            let measured = !DIES_AWAY.contains(&sound.name) || name != "Fades out";
             for dial in dials(sound, name).into_iter().filter(|_| measured) {
                 let [low, high] =
                     [0.1, 0.9].map(|value| average(number, &[(dial, value)], measure));
@@ -388,7 +452,8 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Glide",
     ];
     let mut bad = vec![];
-    for (number, sound) in sounds().skip(usize::from(SCORE)) {
+    let first = sounds().take(usize::from(SECOND_LOT));
+    for (number, sound) in first.skip(usize::from(SCORE)) {
         for (knob, dial) in (0..).zip(sound.dials()) {
             let Some((name, note, measure, least)) =
                 meanings.iter().find(|(name, ..)| *name == dial.name)
@@ -811,7 +876,8 @@ fn what_is_left_out_is_still_there() {
     assert!(
         NO_NOTE
             .iter()
-            .chain([&SHORT, &DIES_AWAY])
+            .chain(&SHORT)
+            .chain(&DIES_AWAY)
             .all(|name| synths.contains(name))
     );
     let groups = GROUPS.map(|group| group.name);
@@ -894,7 +960,7 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
     };
     let after = ready(2, 2.0);
     assert_eq!((after[3].sound, after[3].knobs), (2, [1.0; 4]));
-    assert_eq!(ready(99, 0.5), before);
+    assert_eq!(ready(200, 0.5), before);
     assert_eq!(ready(2, f32::NAN), before);
 }
 

@@ -23,7 +23,11 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 5;
+///
+/// The versions in between have other things that the newest one keeps too.
+const FORMAT: u32 = 8;
+/// A song without the second lot of sounds of Score.
+const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
 /// have either.
 ///
@@ -142,8 +146,10 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_no_samples() {
+    if song.has_second_lot() {
         FORMAT
+    } else if !song.has_no_samples() {
+        SAMPLES
     } else if !song.has_first_levels()
         || !song.has_first_sounds()
         || song.has_only_here()
@@ -1200,6 +1206,10 @@ mod tests {
         assert!(has_format(&in_every_part(new - 1), "\"format\":1")?);
         for sound in [new, number_of("BeepBox FM")?] {
             assert!(has_format(&in_every_part(sound), "\"format\":4")?);
+        }
+        let last = u8::try_from(deck_core::SOUNDS.len() - 1)?;
+        for sound in [number_of("Stab")?, last] {
+            assert!(has_format(&in_every_part(sound), "\"format\":8")?);
         }
         let mut played = sung();
         let [first, ..] = first_parts();

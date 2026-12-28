@@ -1,6 +1,6 @@
 use crate::fm::STRETCH;
 use crate::shape::Shape;
-use crate::sounds::{SOUNDS, sound_at};
+use crate::sounds::{SOUNDS, Sound, sound_at};
 use crate::synth::{KNOBS, Part};
 
 /// A sound that is ready to play: one of the synths, with its knobs and its shape set.
@@ -123,6 +123,39 @@ const fn from_beepbox(
     }
 }
 
+/// Where the sound with this name is, or behind the last one when there is none.
+const fn place_of(name: &str) -> u8 {
+    let mut place = 0;
+    let mut rest: &[Sound] = &SOUNDS;
+    while let [sound, others @ ..] = rest {
+        if is_same(sound.name, name) {
+            return place;
+        }
+        place += 1;
+        rest = others;
+    }
+    place
+}
+
+const fn is_same(a: &str, b: &str) -> bool {
+    let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
+    while let ([x, xs @ ..], [y, ys @ ..]) = (a, b) {
+        if *x != *y {
+            return false;
+        }
+        (a, b) = (xs, ys);
+    }
+    a.is_empty() && b.is_empty()
+}
+
+const fn preset_of(sound: &str) -> Preset {
+    as_it_comes(place_of(sound))
+}
+
+const fn more(name: &'static str, sound: &str, knobs: [f32; KNOBS]) -> Preset {
+    preset(name, own(place_of(sound), knobs))
+}
+
 const fn group(name: &'static str, presets: &'static [Preset]) -> Group {
     Group { name, presets }
 }
@@ -158,6 +191,28 @@ pub const GROUPS: [Group; 10] = [
             four(34, "Percussive organ"),
             four(35, "Rock organ"),
             four(36, "Pipe organ"),
+            preset_of("Warm electric piano"),
+            more(
+                "Dark electric piano",
+                "Warm electric piano",
+                [0.2, 0.75, 0.0, 0.35],
+            ),
+            more(
+                "Seasick electric piano",
+                "Warm electric piano",
+                [0.4, 0.8, 0.7, 0.45],
+            ),
+            preset_of("Barking electric piano"),
+            more(
+                "Short electric piano",
+                "Barking electric piano",
+                [0.85, 0.35, 0.0, 0.15],
+            ),
+            preset_of("Plucked keys"),
+            more("Muted keys", "Plucked keys", [0.75, 0.5, 0.0, 0.05]),
+            preset_of("Drawbar organ"),
+            more("Swaying organ", "Drawbar organ", [0.85, 0.5, 0.0, 0.1]),
+            more("Hidden organ", "Drawbar organ", [0.25, 0.3, 0.6, 0.45]),
         ],
     ),
     group(
@@ -192,6 +247,10 @@ pub const GROUPS: [Group; 10] = [
             four(16, "Agogo bell"),
             four(86, "Steel pan"),
             four(87, "Synth steel pan"),
+            preset_of("Struck bar"),
+            more("Soft mallet", "Struck bar", [0.163, 0.15, 0.6, 0.6]),
+            more("Metal bar", "Struck bar", [0.49, 0.45, 0.6, 0.75]),
+            more("Steel bar", "Struck bar", [0.817, 0.6, 0.5, 0.7]),
         ],
     ),
     group(
@@ -219,6 +278,18 @@ pub const GROUPS: [Group; 10] = [
             four(28, "Shamisen"),
             four(25, "FM sitar"),
             four(23, "Pizzicato strings"),
+            preset_of("Round guitar"),
+            more("Sleepy guitar", "Round guitar", [0.45, 0.6, 0.2, 0.4]),
+            preset_of("Bright guitar"),
+            more("Damped guitar", "Bright guitar", [0.65, 0.38, 0.0, 0.15]),
+            preset_of("Hollow string"),
+            more("Dreamy string", "Hollow string", [0.6, 1.0, 0.35, 0.7]),
+            preset_of("Short pluck"),
+            more("Dry pluck", "Short pluck", [0.6, 0.4, 0.0, 0.15]),
+            preset_of("Quick synth"),
+            more("Quick drop", "Quick synth", [0.45, 0.6, 0.7, 0.4]),
+            more("Clean sitar", "Buzzing sitar", [0.1, 0.3, 0.7, 0.5]),
+            more("Old mandolin", "Mandolin", [0.6, 0.75, 0.8, 0.45]),
         ],
     ),
     group(
@@ -255,6 +326,21 @@ pub const GROUPS: [Group; 10] = [
             four(20, "Slap bass"),
             four(21, "Sharp synth bass"),
             four(22, "Round synth bass"),
+            preset_of("Wobble bass"),
+            more("Slow wobble", "Wobble bass", [0.3, 0.55, 0.3, 0.2]),
+            more("Screaming wobble", "Wobble bass", [0.7, 0.6, 0.85, 0.15]),
+            preset_of("Acid bass"),
+            more("Sleepy acid", "Acid bass", [0.38, 0.35, 0.85, 0.2]),
+            more("Screaming acid", "Acid bass", [0.6, 0.9, 0.55, 0.2]),
+            preset_of("Rubbery acid"),
+            more("Deep rubber", "Rubbery acid", [0.25, 0.75, 0.75, 0.2]),
+            more("Filter bass", "Filter synth", [0.15, 0.55, 0.3, 0.2]),
+            preset_of("Soft bass guitar"),
+            more(
+                "Dull bass guitar",
+                "Soft bass guitar",
+                [0.4, 0.35, 0.0, 0.15],
+            ),
         ],
     ),
     group(
@@ -316,6 +402,20 @@ pub const GROUPS: [Group; 10] = [
             four(74, "Shakuhachi"),
             four(75, "Blown bottle"),
             four(71, "Harmonica"),
+            preset_of("Old strings"),
+            more("Heavy old strings", "Old strings", [0.55, 0.8, 0.75, 0.65]),
+            more("Quick old strings", "Old strings", [0.75, 0.0, 0.2, 0.3]),
+            preset_of("Proud trumpet"),
+            more("Lonely trumpet", "Proud trumpet", [0.45, 0.5, 0.45, 0.4]),
+            preset_of("Round trombone"),
+            more("Slow trombone", "Round trombone", [0.35, 0.35, 0.6, 0.4]),
+            preset_of("Dark horn"),
+            more("Hunting horn", "Dark horn", [1.0, 0.0, 0.05, 0.25]),
+            preset_of("Mellow horn"),
+            preset_of("Buzzing reed"),
+            more("Nasal reed", "Buzzing reed", [0.7, 0.35, 0.1, 0.15]),
+            more("Hollow saxophone", "Saxophone", [0.45, 0.4, 0.9, 0.3]),
+            more("Windy bottle", "Empty bottle", [0.6, 0.85, 0.4, 0.4]),
         ],
     ),
     group(
@@ -380,6 +480,23 @@ pub const GROUPS: [Group; 10] = [
             four(90, "Buzz saw"),
             four(48, "Voice lead"),
             four(66, "Synth sax"),
+            preset_of("Filter synth"),
+            more("Sweeping lead", "Filter synth", [0.4, 0.85, 0.5, 0.3]),
+            preset_of("Stab"),
+            more("Short stab", "Stab", [0.5, 0.3, 0.3, 0.1]),
+            more("Bright stab", "Stab", [0.75, 0.5, 0.6, 0.2]),
+            preset_of("Moving waves"),
+            more("Whistling waves", "Moving waves", [0.55, 0.75, 0.3, 0.5]),
+            preset_of("Plain synth"),
+            more("Hollow synth", "Plain synth", [0.735, 0.45, 0.05, 0.3]),
+            more("Whining synth", "Plain synth", [0.245, 0.55, 0.75, 0.3]),
+            preset_of("Clanging lead"),
+            preset_of("Growling lead"),
+            more("Clean lead", "Growling lead", [0.27, 0.1, 0.5, 0.3]),
+            preset_of("Folding wave"),
+            more("Slanted wave", "Folding wave", [0.55, 0.9, 0.3, 0.35]),
+            preset_of("Singing saw"),
+            more("Nervous saw", "Singing saw", [0.45, 0.95, 0.2, 0.3]),
         ],
     ),
     group(
@@ -422,6 +539,11 @@ pub const GROUPS: [Group; 10] = [
             four(81, "Atmosphere"),
             four(84, "Flutter pad"),
             four(85, "Feedback pad"),
+            preset_of("Drifting pad"),
+            more("Bright drifting pad", "Drifting pad", [0.65, 0.6, 0.6, 0.7]),
+            preset_of("Drifting saws"),
+            more("Restless crowd", "Drifting saws", [0.7, 0.55, 0.9, 0.7]),
+            more("Slow waves", "Moving waves", [0.45, 0.2, 0.8, 0.85]),
         ],
     ),
     group(
@@ -470,6 +592,14 @@ pub const GROUPS: [Group; 10] = [
             four(82, "Goblins"),
             four(83, "Sci-fi"),
             four(89, "Telephone ring"),
+            preset_of("Noise"),
+            more("Rising noise", "Noise", [0.75, 0.2, 0.9, 0.3]),
+            more("Whistling noise", "Noise", [0.5, 0.85, 0.4, 0.4]),
+            preset_of("Tuned rain"),
+            more("Ringing drops", "Tuned rain", [0.15, 0.6, 0.95, 0.7]),
+            preset_of("Gusty wind"),
+            more("Whistling wind", "Gusty wind", [0.5, 0.8, 1.0, 0.8]),
+            more("Clear whistle", "Referee whistle", [0.6, 0.1, 0.0, 0.4]),
         ],
     ),
     group(
@@ -513,6 +643,35 @@ pub const GROUPS: [Group; 10] = [
             as_it_comes(47),
             as_it_comes(48),
             four(88, "Synth kick"),
+            preset_of("Crunching kick"),
+            more("Broken kick", "Crunching kick", [1.0, 0.7, 0.9, 0.5]),
+            preset_of("Round kick"),
+            more("Long round kick", "Round kick", [0.75, 0.8, 0.5, 0.5]),
+            preset_of("Deep snare"),
+            more("Loose snare", "Deep snare", [0.95, 0.6, 0.7, 0.5]),
+            preset_of("Crisp snare"),
+            preset_of("Dusty clap"),
+            more("Long clap", "Dusty clap", [0.4, 0.95, 0.5, 0.5]),
+            preset_of("Humming tom"),
+            more("Falling tom", "Humming tom", [0.7, 0.75, 0.5, 0.5]),
+            preset_of("Tall conga"),
+            preset_of("Wooden rim"),
+            preset_of("Claves"),
+            preset_of("Dry maracas"),
+            preset_of("Buzzing cymbal"),
+            more(
+                "Short buzzing cymbal",
+                "Buzzing cymbal",
+                [0.7, 0.15, 0.5, 0.5],
+            ),
+            preset_of("Tin hat"),
+            preset_of("Open tin hat"),
+            preset_of("Whispering hat"),
+            more(
+                "Open whispering hat",
+                "Whispering hat",
+                [0.95, 0.9, 0.5, 0.5],
+            ),
         ],
     ),
 ];

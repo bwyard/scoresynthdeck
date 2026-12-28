@@ -9,7 +9,9 @@ use crate::fm::STRETCH;
 use crate::shape::{glide, left};
 use crate::sounds::SOUNDS;
 use crate::synth::{BLOCK, KNOBS};
+use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
+use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
 /// How many places a knob has whose setting can't change during a note. A step is too small to notice.
@@ -18,6 +20,10 @@ const PLACES: usize = 24;
 const FADES: (f32, f32) = (0.05, 4.0);
 /// What is left of a sound that counts as gone.
 const GONE: f32 = 1e-4;
+/// How often a vibrato goes up and down in a second, and the seconds until it is all there. A hand does about that.
+const VIBRATO: (f32, f32) = (5.5, 0.3);
+/// How far a wobble closes the filter, in octaves.
+const WOBBLE: f32 = 3.0;
 
 /// What a knob moves in a note, also while it sounds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +50,16 @@ pub(crate) enum Turns {
     Pick(&'static str, &'static [&'static str]),
     /// How hard the key seems to be hit. It is as loud as before.
     Hardness(f32, f32),
+    /// The rest is made here, for what an instrument of Score does not have.
+    ///
+    /// A gentle filter behind it, in octaves above the key.
+    Tone(f32, f32),
+    /// How far the pitch goes up and down, in notes. It begins at nothing.
+    Vibrato(f32),
+    /// How often the filter closes in a second.
+    Wobble(f32, f32),
+    /// Seconds until it is as loud as it gets.
+    Swell(f32, f32),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +73,7 @@ pub(crate) struct Knob {
 pub(crate) struct Recipe {
     pub instrument: &'static str,
     /// What differs from the instrument as it comes.
-    pub settings: &'static [(&'static str, f32)],
+    pub settings: &'static [(&'static str, Setting<'static>)],
     /// Three of them for a held sound, so that the fourth is how it fades.
     pub knobs: &'static [Knob],
     /// Makes it about as loud as the other sounds.
@@ -93,7 +109,7 @@ impl Turns {
         match self {
             Self::Setting(..) => PLACES,
             Self::Pick(_, choices) => choices.len(),
-            Self::Live(..) | Self::Hardness(..) => 1,
+            _ => 1,
         }
     }
 
@@ -113,7 +129,7 @@ impl Turns {
                 Some((name, between((low, high), value).into()))
             }
             Self::Pick(name, choices) => choices.get(place).map(|choice| (name, (*choice).into())),
-            Self::Live(..) | Self::Hardness(..) => None,
+            _ => None,
         }
     }
 }
@@ -140,10 +156,7 @@ impl Recipe {
     }
 
     fn set_up(&self, number: usize) -> Option<Instrument> {
-        let usual = self.settings.iter();
-        let mut settings: Vec<(&str, Setting)> = usual
-            .map(|(name, value)| (*name, (*value).into()))
-            .collect();
+        let mut settings: Vec<(&str, Setting)> = self.settings.to_vec();
         self.knobs.iter().fold(number, |rest, Knob { turns, .. }| {
             settings.extend(turns.setting(rest % turns.places()));
             rest / turns.places()
@@ -171,6 +184,77 @@ impl Recipe {
         });
         hardness.unwrap_or(1.0)
     }
+
+    fn hand(&self, knobs: &[f32; KNOBS]) -> Hand {
+        self.turned(knobs)
+            .fold(Hand::default(), |hand, (turns, value)| match turns {
+                Turns::Tone(low, high) => Hand {
+                    tone: Some(low + (high - low) * value),
+                    ..hand
+                },
+                Turns::Vibrato(most) => Hand {
+                    vibrato: most * value * value,
+                    ..hand
+                },
+                Turns::Wobble(slow, fast) => Hand {
+                    wobble: Some(between((slow, fast), value)),
+                    ..hand
+                },
+                Turns::Swell(quick, slow) => Hand {
+                    swell: between((quick, slow), value),
+                    ..hand
+                },
+                _ => hand,
+            })
+    }
+}
+
+/// What the knobs ask for that is made here and not by Score.
+#[derive(Clone, Copy, Debug, Default)]
+struct Hand {
+    tone: Option<f32>,
+    vibrato: f32,
+    wobble: Option<f32>,
+    /// It is there at once when this is 0.
+    swell: f32,
+}
+
+/// Where a note is in all of that.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moving {
+    seconds: f32,
+    /// Of the vibrato or the wobble, in turns.
+    turn: f32,
+    /// How much of its loudness is there.
+    swelled: f32,
+    /// What came out of the gentle filter last.
+    filtered: f32,
+}
+
+impl Moving {
+    fn swayed(self, hand: Hand, live: Knobs) -> Knobs {
+        let there = (self.seconds / VIBRATO.1).min(1.0);
+        let closed = f32::midpoint(1.0, -(TAU * self.turn).cos());
+        Knobs {
+            pitch: live.pitch + hand.vibrato * there * (TAU * self.turn).sin(),
+            filter: live.filter - hand.wobble.map_or(0.0, |_| WOBBLE * closed),
+            ..live
+        }
+    }
+
+    /// One block later.
+    fn next(self, hand: Hand, seconds: f32) -> Self {
+        Self {
+            seconds: self.seconds + seconds,
+            turn: (self.turn + seconds * hand.wobble.unwrap_or(VIBRATO.0)).fract(),
+            swelled: if hand.swell > 0.0 {
+                (self.swelled + seconds / hand.swell).min(1.0)
+            } else {
+                1.0
+            },
+            ..self
+        }
+    }
 }
 
 /// Seconds until a held sound is gone after its key is let go.
@@ -189,7 +273,7 @@ pub(crate) struct Instruments(Vec<Vec<Option<Instrument>>>);
 static INSTRUMENTS: LazyLock<Instruments> = LazyLock::new(|| {
     let of = |engine: &Engine| match engine {
         Engine::Score(recipe) => (0..recipe.count()).map(|at| recipe.set_up(at)).collect(),
-        Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => Vec::new(),
+        _ => Vec::new(),
     };
     Instruments(SOUNDS.iter().map(|sound| of(&sound.engine)).collect())
 });
@@ -231,6 +315,7 @@ pub(crate) struct ScoreNote {
     gain: f32,
     /// What is left of it since its key was let go.
     left: f32,
+    moving: Moving,
 }
 
 impl ScoreNote {
@@ -266,6 +351,7 @@ impl ScoreNote {
             sound: Some(*sound),
             gain: 1.0 / hardness,
             left: 1.0,
+            moving: Moving::default(),
         };
     }
 
@@ -275,14 +361,31 @@ impl ScoreNote {
         let Some(note) = &mut self.note else {
             return out;
         };
-        note.turn(played.recipe.live(&played.knobs, played.notes));
-        let before = self.left;
+        let hand = played.recipe.hand(&played.knobs);
+        let live = played.recipe.live(&played.knobs, played.notes);
+        note.turn(self.moving.swayed(hand, live));
+        let after = self.moving.next(hand, block_seconds);
+        let begins = if hand.swell > 0.0 {
+            self.moving.swelled
+        } else {
+            1.0
+        };
+        let before = self.left * begins;
         if !is_held {
             self.left *= left(block_seconds, played.fade);
         }
-        for (x, faded) in out.iter_mut().zip(glide(before, self.left)) {
+        for (x, faded) in out.iter_mut().zip(glide(before, self.left * after.swelled)) {
             let [left, right] = note.step();
             *x = f32::midpoint(left, right) * faded * self.gain;
+        }
+        self.moving = after;
+        if let Some(octaves) = hand.tone {
+            let cutoff = hz(played.note) * (octaves + played.notes / 12.0).exp2();
+            let share = low_pass_coefficient(1.0 / (TAU * cutoff), block_seconds / BLOCK as f32);
+            for x in &mut out {
+                self.moving.filtered = low_pass_step(self.moving.filtered, *x, share);
+                *x = self.moving.filtered;
+            }
         }
         if self.left < GONE || note.is_over() {
             self.note = None;
@@ -301,7 +404,7 @@ mod tests {
         let numbered = (0_u8..).zip(&SOUNDS);
         numbered.filter_map(|(number, sound)| match sound.engine {
             Engine::Score(recipe) => Some((number, sound.fades, recipe)),
-            Engine::Plaits(..) | Engine::Sample | Engine::Own(_) => None,
+            _ => None,
         })
     }
 

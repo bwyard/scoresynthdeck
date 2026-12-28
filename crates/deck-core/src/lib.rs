@@ -29,6 +29,7 @@ mod sample;
 mod sampler;
 mod samples;
 mod score;
+mod score_more;
 mod score_sounds;
 mod sections;
 mod shape;

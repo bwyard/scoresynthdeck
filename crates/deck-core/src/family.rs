@@ -43,7 +43,7 @@ impl Engine {
     pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
         match self {
             Self::Plaits(engine) => engine.lift(knobs),
-            Self::Score(_) | Self::Sample | Self::Own(_) => [0.0; LIFTED.len()],
+            _ => [0.0; LIFTED.len()],
         }
     }
 
@@ -61,7 +61,7 @@ impl Engine {
     pub fn moving_range(self, knob: usize, value: f32) -> (f32, f32) {
         match self {
             Self::Plaits(engine) => engine.moving_range(knob, value),
-            Self::Score(_) | Self::Sample | Self::Own(_) => (0.0, 1.0),
+            _ => (0.0, 1.0),
         }
     }
 
@@ -155,31 +155,35 @@ impl Bodies {
 
     /// The bare tone, and whether it takes the place of another in a way that would click.
     pub fn block(&mut self, ask: &Ask, tools: Tools) -> ([f32; BLOCK], bool) {
+        let replaces = self.stop_others(ask.sound.engine);
         match ask.sound.engine {
-            Engine::Plaits(engine) => {
-                let replaces =
-                    self.score.is_playing() || self.sampler.is_playing() || self.own.is_playing();
-                self.score.stop();
-                self.sampler.stop();
-                self.own.stop();
-                (self.plaits.block(engine, ask), replaces)
-            }
-            Engine::Score(recipe) => {
-                self.sampler.stop();
-                self.own.stop();
-                self.by_score(recipe, ask, tools)
-            }
-            Engine::Sample => {
-                self.score.stop();
-                self.own.stop();
-                self.sampler.block(ask, &tools)
-            }
-            Engine::Own(kind) => {
-                self.score.stop();
-                self.sampler.stop();
-                self.own.block(kind, ask)
-            }
+            Engine::Plaits(engine) => (self.plaits.block(engine, ask), replaces),
+            Engine::Score(recipe) => self.by_score(recipe, ask, tools),
+            Engine::Sample => self.sampler.block(ask, &tools),
+            Engine::Own(kind) => self.own.block(kind, ask),
         }
+    }
+
+    /// Whether another family than this one played until now.
+    fn stop_others(&mut self, engine: Engine) -> bool {
+        let [score, sampler, own] = [
+            !matches!(engine, Engine::Score(_)),
+            !matches!(engine, Engine::Sample),
+            !matches!(engine, Engine::Own(_)),
+        ];
+        let any = (score && self.score.is_playing())
+            || (sampler && self.sampler.is_playing())
+            || (own && self.own.is_playing());
+        if score {
+            self.score.stop();
+        }
+        if sampler {
+            self.sampler.stop();
+        }
+        if own {
+            self.own.stop();
+        }
+        any
     }
 
     fn by_score(

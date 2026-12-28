@@ -5,15 +5,16 @@ use crate::family::Engine;
 use crate::score::{Knob, Live, Recipe, Turns};
 use crate::sounds::{BRIGHTNESS, LENGTH, Sound};
 use crate::synth::KNOBS;
+use score_voices::Setting;
 
-const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {
+pub(crate) const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {
     Knob {
         dial,
         turns: Turns::Live(what, low, high),
     }
 }
 
-const fn sets(dial: Dial, setting: &'static str, low: f32, high: f32) -> Knob {
+pub(crate) const fn sets(dial: Dial, setting: &'static str, low: f32, high: f32) -> Knob {
     Knob {
         dial,
         turns: Turns::Setting(setting, low, high),
@@ -32,11 +33,11 @@ const fn one_of(
     }
 }
 
-const fn length(setting: &'static str, short: f32, long: f32) -> Knob {
+pub(crate) const fn length(setting: &'static str, short: f32, long: f32) -> Knob {
     sets(LENGTH, setting, short, long)
 }
 
-const fn held(
+pub(crate) const fn held(
     name: &'static str,
     about: &'static str,
     recipe: &'static Recipe,
@@ -51,7 +52,7 @@ const fn held(
     }
 }
 
-const fn drum(
+pub(crate) const fn drum(
     name: &'static str,
     about: &'static str,
     recipe: &'static Recipe,
@@ -63,16 +64,16 @@ const fn drum(
     }
 }
 
-const SPREAD: Knob = live(
+pub(crate) const SPREAD: Knob = live(
     between("Spread", "Together", "Apart"),
     Live::Detune,
     0.0,
     2.5,
 );
-const GRIT: Dial = between("Grit", "Clean", "Rough");
+pub(crate) const GRIT: Dial = between("Grit", "Clean", "Rough");
 /// How much brighter a hard key is than a soft one.
-const TOUCH: Dial = between("Touch", "Even", "Lively");
-const DROP: Dial = between("Drop", "None", "Deep");
+pub(crate) const TOUCH: Dial = between("Touch", "Even", "Lively");
+pub(crate) const DROP: Dial = between("Drop", "None", "Deep");
 
 pub(crate) const BY_SCORE: [Sound; 25] = [
     held(
@@ -80,7 +81,7 @@ pub(crate) const BY_SCORE: [Sound; 25] = [
         "Seven buzzing waves next to each other, wide and bright, for big melodies and chords.",
         &Recipe {
             instrument: "supersaw",
-            settings: &[("filter.Q", 5.0)],
+            settings: &[("filter.Q", Setting::Number(5.0))],
             knobs: &[
                 SPREAD,
                 live(BRIGHTNESS, Live::Filter, -7.0, 0.4),
@@ -262,7 +263,7 @@ pub(crate) const BY_SCORE: [Sound; 25] = [
         "A deep kick that hums on for a long time. Lower keys make it lower.",
         &Recipe {
             instrument: "kick808",
-            settings: &[("drive", 2.0)],
+            settings: &[("drive", Setting::Number(2.0))],
             knobs: &[live(GRIT, Live::Drive, 0.0, 4.0), length("decay", 0.3, 5.0)],
             level: 1.0,
         },
