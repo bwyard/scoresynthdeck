@@ -126,6 +126,13 @@ mod tests {
         };
         let song = Song::default().changed(step);
         assert_eq!(song.synths_used(), BTreeSet::from([kick.sound]));
+        let between = Change::Hit {
+            part: 1,
+            at: 160,
+            note: Some(33),
+        };
+        let song = Song::default().changed(between);
+        assert_eq!(song.synths_used(), BTreeSet::from([kick.sound]));
     }
 
     #[test]

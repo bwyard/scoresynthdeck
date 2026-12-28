@@ -179,8 +179,8 @@ export const showSound = async (app: App, sound: string) => {
   await until(isShown, () => `no family has ${sound}`);
 };
 
-/** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
-export const textThatDoesNotFit = async (app: App) => {
+/** Opens one thing after another on the deck's screen, and gives what does not fit there. */
+const createLook = (app: App) => {
   const mistakesOn = async (name: string) =>
     [...(await app.textThatDoesNotFit()), ...(await app.buttonsOnOthers())].map(
       (mistake) => `${name}: ${mistake}`,
@@ -199,14 +199,34 @@ export const textThatDoesNotFit = async (app: App) => {
       async (before, name) => [...(await before), ...(await lookAt(name))],
       Promise.resolve([]),
     );
-  const onPages = await lookAtAll(PAGES);
-  const groups = (await app.texts(GROUPS)).filter((name) => name !== FIND);
-  const inGroups = await lookAtAll(groups);
   const lookBehind = async (name: string, isOpen: () => Promise<boolean>) => {
     await app.pressOnScreen(name);
     await until(isOpen, () => `${name} does not open`);
     return mistakesOn(name);
   };
+  return { mistakesOn, lookAtAll, lookBehind };
+};
+
+/** Opens the page of the sounds, wherever it was, and gives the names of its groups. */
+const openGroups = async (app: App) => {
+  await app.pressOnScreen('Main');
+  await app.pressOnScreen('Sounds');
+  const find = async () => (await app.texts(GROUPS)).filter((name) => name !== FIND);
+  await until(
+    async () => (await find()).length > 0,
+    () => 'the page Sounds shows no groups',
+  );
+  return find();
+};
+
+const lookAtPages = async (app: App) => {
+  const { lookAtAll } = createLook(app);
+  const onPages = await lookAtAll(PAGES);
+  return [...onPages, ...(await lookAtAll(await openGroups(app)))];
+};
+
+const lookAtFamilies = async (app: App) => {
+  const { mistakesOn } = createLook(app);
   const openFamily = async (group: string, { button, isOpen }: Family) => {
     if (!isOpen) await app.pressOnScreen(button);
     await until(
@@ -215,7 +235,7 @@ export const textThatDoesNotFit = async (app: App) => {
     );
     return mistakesOn(`${group}, ${button}`);
   };
-  const inFamilies = await groups.reduce<Promise<readonly string[]>>(async (before, group) => {
+  return (await openGroups(app)).reduce<Promise<readonly string[]>>(async (before, group) => {
     const found = await before;
     await app.pressOnScreen(group);
     const families = await familiesOf(app);
@@ -224,6 +244,12 @@ export const textThatDoesNotFit = async (app: App) => {
       Promise.resolve(found),
     );
   }, Promise.resolve([]));
+};
+
+/** What only opens behind a button of another page. It ends on Main. */
+const lookBehindButtons = async (app: App) => {
+  const { lookBehind } = createLook(app);
+  await openGroups(app);
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
@@ -301,9 +327,6 @@ export const textThatDoesNotFit = async (app: App) => {
   );
   await app.pressOnScreen('Main');
   return [
-    ...onPages,
-    ...inGroups,
-    ...inFamilies,
     ...inFind,
     ...inShape,
     ...inMove,
@@ -330,3 +353,13 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inApart,
   ];
 };
+
+/**
+ * Everything on the deck's screen, in parts. Each is a test of its own, so that one more page or family of sounds takes
+ * no time from the others.
+ */
+export const TEXTS = [
+  { where: 'every page and every group of sounds', look: lookAtPages },
+  { where: 'every family of sounds', look: lookAtFamilies },
+  { where: 'every page behind another one', look: lookBehindButtons },
+] as const;

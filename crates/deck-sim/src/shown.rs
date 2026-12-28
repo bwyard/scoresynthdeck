@@ -2,8 +2,8 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS, Part,
-    Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song, Sound,
+    Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS,
+    Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song, Sound,
     Starts, Switch, When, named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
@@ -232,6 +232,8 @@ pub struct ShownSong {
     bars: u8,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
+    /// The notes of the beat that are not on one of these steps.
+    between: Vec<Hit>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -391,6 +393,7 @@ impl From<&Recorder> for ShownSong {
             swing: song.swing.amount(),
             bars: song.bars,
             steps: song.steps.clone(),
+            between: song.between.clone(),
             layers: song
                 .layers
                 .iter()

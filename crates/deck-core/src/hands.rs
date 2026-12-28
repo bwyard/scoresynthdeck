@@ -139,7 +139,7 @@ impl Hands {
         }
     }
 
-    fn walks(&self) -> bool {
+    pub fn walks(&self) -> bool {
         self.easy.arpeggio != Arpeggio::Off
     }
 

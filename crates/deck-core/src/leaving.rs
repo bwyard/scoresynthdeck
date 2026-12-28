@@ -75,12 +75,38 @@ impl Leaving {
 fn is_about_a_song(order: &Order) -> bool {
     match order {
         Order::Song(_)
+        | Order::Ahead(_)
         | Order::Open(_)
         | Order::RunFrom { .. }
         | Order::Around { .. }
         | Order::Next(_)
         | Order::Only(_) => true,
-        Order::Play(event) => event.is_setting(),
+        Order::Play(event) | Order::PlayOnce(event) => event.is_setting(),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pull::Ahead;
+
+    #[test]
+    fn a_note_played_ahead_of_the_old_song_is_not_left_out_of_the_new_one() {
+        let ahead = || {
+            Order::Ahead(Ahead {
+                part: 0,
+                note: 60,
+                at: 240,
+            })
+        };
+        let mut leaving = Leaving::default();
+        let song = Arc::new(Song::default());
+        leaving.follow(Order::Ready(Some((7, song))), &mut |_| {});
+        assert!(leaving.follow(ahead(), &mut |_| {}).is_some());
+        leaving.take(&mut |_| {});
+        assert!(leaving.follow(ahead(), &mut |_| {}).is_none());
+        leaving.follow(Order::Settled(7), &mut |_| {});
+        assert!(leaving.follow(ahead(), &mut |_| {}).is_some());
     }
 }

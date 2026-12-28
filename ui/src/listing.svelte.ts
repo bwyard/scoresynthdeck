@@ -1,3 +1,4 @@
+import { beatOf, hitAt, moveHit } from './hits';
 import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
 import { createHearing } from './hearing.svelte';
@@ -64,8 +65,8 @@ type Panel = 'note' | 'more' | 'lines';
 export const createListing = (around: Around) => {
   const { tape, selected, parts, name, noteFor, hear, say } = around;
   let isMore = $state(false);
-  /** How finely a layer is shown. The beat always has the same steps. */
-  let wantedGrid = $state(FIRST_GRID);
+  /** How finely the layers are shown, and the beats. */
+  const grids = $state({ layer: FIRST_GRID, beat: FIRST_GRID });
   let wanted = $state.raw<Shown | undefined>();
   let spot = $state.raw<Spot>({ step: 0, nth: 0 });
   /** Whether the list stays where it is while the song plays. It follows again after the next Play. */
@@ -88,13 +89,13 @@ export const createListing = (around: Around) => {
     return isWaiting(layer) ? `A note here gets ${name(selected())}` : hiddenText(layer, bars);
   });
 
-  const grid = $derived(shown.kind === 'beat' ? FIRST_GRID : wantedGrid);
+  const grid = $derived(grids[shown.kind]);
   const ticks = $derived(ticksOf(grid));
   const inBar = $derived(TICKS_IN_BAR / ticks);
-  /** A layer can be shorter than its part. */
-  const bars = $derived(roundOf(layer, tape.song));
-  const beat = $derived(shown.kind === 'beat' ? (tape.song.steps[shown.part] ?? []) : []);
-  const rows = $derived.by(() => (layer ? layerRows(layer, bars, ticks) : beatRows(beat)));
+  /** A layer can be shorter than its part. The beat goes round every bar. */
+  const bars = $derived(shown.kind === 'beat' ? 1 : roundOf(layer, tape.song));
+  const beat = $derived(shown.kind === 'beat' ? beatOf(tape.song, shown.part) : []);
+  const rows = $derived.by(() => (layer ? layerRows(layer, bars, ticks) : beatRows(beat, ticks)));
   const at = $derived(rowAt(rows, spot));
   const row = $derived<Row>(rows[at] ?? { step: 0, ticks, nth: 0 });
 
@@ -103,7 +104,7 @@ export const createListing = (around: Around) => {
       (part) =>
         part === selected() ||
         (shown.kind === 'beat' && part === shown.part) ||
-        tape.song.steps[part]?.some((note) => note !== null),
+        beatOf(tape.song, part).length > 0,
     );
     return [
       ...tape.song.layers.map((one, index) => ({
@@ -158,6 +159,10 @@ export const createListing = (around: Around) => {
       isHeld = true;
       spot = { step, nth: 0 };
     },
+    mark: () => {
+      const before = spot;
+      return () => spot === before;
+    },
     ticks: () => ticks,
     count: () => lastStepOf(rows) + 1,
     adding: () => ({ part: adding, note: noteFor(adding) }),
@@ -178,7 +183,7 @@ export const createListing = (around: Around) => {
     const before = spot;
     await change(
       shown.kind === 'beat'
-        ? { kind: 'step', part: shown.part, step, note }
+        ? hitAt(shown.part, step * ticks, note)
         : {
             kind: 'add',
             layer: shown.layer,
@@ -200,14 +205,14 @@ export const createListing = (around: Around) => {
     spot = { step: 0, nth: 0 };
     say('Play a key, then press Add');
   };
-  const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
+  const takeAway = async ({ step }: Row, { index = 0, at = step * ticks }: Listed) => {
     const isDone = await (shown.kind === 'beat'
-      ? tape.edit({ kind: 'step', part: shown.part, step, note: null })
+      ? tape.edit(hitAt(shown.part, at, null))
       : change({ kind: 'remove', layer: shown.layer, index }));
     if (isDone) say('Taken away. Undo brings it back');
   };
   const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
-    if (shown.kind === 'beat') return { kind: 'step', part: shown.part, step, note: value };
+    if (shown.kind === 'beat') return hitAt(shown.part, played?.at ?? step * ticks, value);
     const place = { layer: shown.layer, index: played?.index ?? 0 };
     if (what === 'note') return { kind: 'pitch', ...place, note: value };
     return what === 'loudness'
@@ -233,25 +238,23 @@ export const createListing = (around: Around) => {
     moves.set(from, to);
     if (spot === from) spot = to;
   };
-  const moveTo = (from: Spot, at: number, { index = 0 }: Listed) => {
-    if (shown.kind !== 'layer') return undefined;
-    const how = { kind: 'move', layer: shown.layer, index, at } as const;
-    return follow(from, how, (one) => one.played?.index === index);
-  };
-  const moveStep = (part: number, from: Spot, [step, to]: readonly [number, number]) => {
-    if (typeof beat[to] === 'number') {
-      say(`Step ${String(to + 1)} has a note already`);
+  const moveInBeat = (part: number, from: Spot, [at, to]: readonly [number, number]) => {
+    if (beat.some((one) => one.at === to)) {
+      say(`Step ${String(Math.floor(to / ticks) + 1)} has a note already`);
       return undefined;
     }
-    return follow(from, { kind: 'moveStep', part, from: step, to }, (one) => one.step === to);
+    return follow(from, moveHit(part, at, to), ({ played }) => played?.at === to);
+  };
+  const moveTo = (from: Spot, to: number, { index = 0, at = 0 }: Listed) => {
+    if (shown.kind === 'beat') return moveInBeat(shown.part, from, [at, to]);
+    const how = { kind: 'move', layer: shown.layer, index, at: to } as const;
+    return follow(from, how, (one) => one.played?.index === index);
   };
   const move = (by: number) =>
     onLine(({ step, played }, from) => {
       const to = step + by;
       if (!played || to < 0 || to > lastStep) return undefined;
-      return shown.kind === 'beat'
-        ? moveStep(shown.part, from, [step, to])
-        : moveTo(from, (played.at ?? 0) + by * ticks, played);
+      return moveTo(from, (played.at ?? 0) + by * ticks, played);
     });
   const straighten = () =>
     onLine(({ played }, from) => {
@@ -288,14 +291,11 @@ export const createListing = (around: Around) => {
   });
   /** Shows more steps or fewer, and stays at the same moment. No note is changed by it. */
   const setGrid = (next: number) => {
-    if (shown.kind === 'beat') {
-      say('The beat stays like this. A layer can have other steps');
-      return;
-    }
     const { step, played } = row;
     const moment = played?.at ?? step * ticks;
-    wantedGrid = inRange(next, 0, GRIDS.length - 1);
-    const same = rows.find((one) => one.played && one.played.index === played?.index);
+    grids[shown.kind] = inRange(next, 0, GRIDS.length - 1);
+    const isSame = (one?: Listed) => one?.at === played?.at && one?.index === played?.index;
+    const same = played && rows.find((one) => isSame(one.played));
     spot = same ?? { step: Math.floor(moment / ticks), nth: 0 };
     say('Every note stays where it is');
   };
@@ -336,7 +336,7 @@ export const createListing = (around: Around) => {
       },
     },
     more: {
-      dials: () => [writing.slider(GO_ON_KNOB), ...(shown.kind === 'layer' ? [gridSlider] : [])],
+      dials: () => [writing.slider(GO_ON_KNOB), gridSlider],
       turnBy: (knob, clicks) => {
         if (knob === GO_ON_KNOB) writing.goOnFurther(clicks);
         if (knob === GRID_KNOB) setGrid(grid + clicks);
@@ -432,7 +432,7 @@ export const createListing = (around: Around) => {
       return shown.kind === 'layer';
     },
     /** Whether this line plays now. */
-    isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, shown.kind === 'beat' ? 1 : bars)),
+    isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, bars)),
     get isFollowing() {
       return tape.playing && !isHeld;
     },
