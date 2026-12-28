@@ -3,7 +3,7 @@
 
 use deck_core::{
     Alone, Change, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, Output, Part,
-    SOUNDS, STEP, Song, Strip, StripDial, first_parts,
+    SOUNDS, STEP, Song, Strip, StripDial, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -114,8 +114,6 @@ fn mod_can_be_heard_with_every_sound() {
 
 const PAD: u8 = 1;
 const ORGAN: u8 = 9;
-/// Their noise is different every time, so they can't be compared.
-const EVER_NEW: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
 /// Long enough that nothing of a note is left.
 const GONE: f32 = 3.0;
 
@@ -140,8 +138,7 @@ fn both<const N: usize>(orders: &[Order; N]) -> [Vec<f32>; 2] {
 
 #[test]
 fn what_is_held_bends_too_and_a_note_after_it_is_exactly_as_ever() {
-    let all = (0_u8..).zip(&SOUNDS);
-    for (number, sound) in all.filter(|(_, sound)| !EVER_NEW.contains(&sound.name)) {
+    for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let play = |bend: f32, how: f32| {
             let mut deck = deck(number);
             listen(&mut deck, [key(60)], 0.1);
@@ -296,7 +293,7 @@ fn nothing_clicks_however_quickly_they_move() {
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let play = |[first, second, third]: [[f32; 2]; 3]| {
             let mut deck = deck(number);
-            let start = roughest(&listen(&mut deck, [key(60)], 0.2));
+            listen(&mut deck, [key(60)], 0.2);
             let turned = [first, second, third].map(|[bend, how]| {
                 roughest(&listen(
                     &mut deck,
@@ -304,15 +301,11 @@ fn nothing_clicks_however_quickly_they_move() {
                     0.1,
                 ))
             });
-            (start, turned.into_iter().fold(0.0, f32::max))
+            turned.into_iter().fold(0.0, f32::max)
         };
         let still = [[0.0; 2], [2.0, 1.0], [-2.0, 1.0], [0.0, 1.0]].map(|at| play([at; 3]));
-        // No two notes of these are alike, so they are measured against their own start.
-        let is_new = EVER_NEW.contains(&sound.name);
-        let usual = still.into_iter().fold(0.0, |most: f32, (start, turned)| {
-            most.max(turned).max(if is_new { start } else { 0.0 })
-        });
-        let (_, moving) = play([[2.0, 1.0], [-2.0, 0.0], [0.0; 2]]);
+        let usual = still.into_iter().fold(0.0, f32::max);
+        let moving = play([[2.0, 1.0], [-2.0, 0.0], [0.0; 2]]);
         assert!(moving <= usual * 1.4, "{} {moving} {usual}", sound.name);
     }
 }
@@ -454,4 +447,60 @@ fn a_note_of_the_song_that_is_tried_does_not_bend() {
     let still = play(0.0);
     assert!(still.iter().any(|x| x.abs() > 0.01));
     assert_eq!(play(2.0), still);
+}
+
+const RUN: Order = Order::Run {
+    count_in: false,
+    whole: false,
+};
+
+#[test]
+fn play_from_the_start_sounds_as_the_file_while_somebody_bends_and_after() {
+    let file = render(&recorded(), RATE, 1);
+    let play = |before: &[Order]| {
+        let mut deck = Deck::new(RATE, recorded(), Alone::default());
+        listen(&mut deck, [Order::Click(false)], 0.01);
+        for order in before {
+            listen(&mut deck, [order.clone()], 0.4);
+        }
+        listen(&mut deck, [], GONE);
+        listen(&mut deck, [RUN], 2.0)
+    };
+    let (bend, mods) = (Order::Bend(2.0), Order::Mod(1.0));
+    let ways = [
+        vec![bend.clone(), mods.clone()],
+        // The song was bent over by a key, and something of that is left in a voice.
+        vec![bend.clone(), mods.clone(), key(60), up(60)],
+        vec![RUN, bend.clone(), mods, key(60), up(60), Order::Stop],
+        vec![RUN, bend, key(60), up(60), Order::Bend(0.0), Order::Stop],
+    ];
+    for (at, way) in ways.iter().enumerate() {
+        assert_eq!(play(way)[..], file[..RATE as usize * 2], "{at}");
+    }
+}
+
+#[test]
+fn a_key_that_is_held_stays_bent_when_the_song_begins_again() {
+    let play = |note: u8, bend: f32, runs: bool| {
+        let mut deck = deck(ORGAN);
+        let begin = |deck: &mut _| {
+            listen(deck, [if runs { RUN } else { Order::Click(false) }], 0.1);
+            pitches(&listen(deck, [], 0.2), 160)
+        };
+        listen(
+            &mut deck,
+            [Order::Click(false), Order::Bend(bend), key(note)],
+            0.3,
+        );
+        let bent = begin(&mut deck);
+        // The second Play finds the voices that the first one left.
+        begin(&mut deck);
+        listen(&mut deck, [Order::Bend(0.0)], 0.1);
+        (bent, begin(&mut deck))
+    };
+    let (high, low) = (play(64, 0.0, false).0, play(60, 0.0, false).0);
+    let (bent, back) = play(60, 4.0, true);
+    assert!(alike(&bent, &high) > 0.98, "{}", alike(&bent, &high));
+    assert!(alike(&back, &low) > 0.98, "{}", alike(&back, &low));
+    assert!(alike(&bent, &low) < 0.5);
 }

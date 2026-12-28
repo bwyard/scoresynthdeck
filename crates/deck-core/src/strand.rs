@@ -134,6 +134,11 @@ impl Strands {
         }
     }
 
+    /// Makes them as good as new.
+    pub fn clear(&mut self) {
+        self.each.fill((Strand::default(), false));
+    }
+
     /// After a block. What was not heard in it begins anew.
     pub fn end(&mut self) {
         for (strand, is_heard) in &mut self.each {
