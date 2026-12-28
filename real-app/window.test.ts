@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
 import {
@@ -146,6 +147,20 @@ describe('the window on a computer', () => {
     await app.pressOnScreen('Beat');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     await app.pressOnScreen('Main');
+  });
+
+  it('says in a second copy that it is open already, and leaves the songs alone', async () => {
+    const files = () =>
+      readdirSync(app.songs, { withFileTypes: true })
+        .filter((file) => file.isFile())
+        .map(({ name }) => [name, readFileSync(join(app.songs, name)).toString('base64')]);
+    // What was changed last is written down by itself.
+    await wait(2500);
+    const before = files();
+    expect(await app.startAgain()).toContain('Synth Deck is open already');
+    expect(files()).toEqual(before);
+    await hear(app, () => app.press('Pad 1'));
+    await hearNothing(app);
   });
 
   it('shapes a sound', async () => {

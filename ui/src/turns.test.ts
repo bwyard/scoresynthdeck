@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTurns } from './turns';
+import { createNewest, createTurns } from './turns';
+
+describe('an answer that comes late', () => {
+  it('is only wanted while nothing newer has begun', () => {
+    const begin = createNewest();
+    const first = begin();
+    expect(first()).toBe(true);
+    const second = begin();
+    expect([first(), second()]).toEqual([false, true]);
+  });
+});
 
 describe('one thing after the other', () => {
   it('waits for what came before', async () => {
