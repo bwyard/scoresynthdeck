@@ -58,7 +58,7 @@ describe('the list of steps', () => {
     const { user } = await openSteps();
     expect(line('Build')).toHaveAttribute('aria-current', 'page');
     await user.click(line('All parts'));
-    expect(line('Copy this part and go on')).toBeVisible();
+    expect(line('Copy')).toBeVisible();
   });
 
   it('has lines that are thinner than the buttons, so that more of them fit', async () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { secondsOf } from '../length';
+  import { goInto } from '../over';
   import type { Session } from '../session.svelte';
   import { LOOPS } from '../song';
   import Button from '../sparks/Button.svelte';
@@ -9,13 +10,9 @@
   const { session }: Props = $props();
   const { looping, tape } = $derived(session);
   const { bars, tempo } = $derived(tape.song);
-  /** The arrows begin at the length it has. */
-  const begin = (sheet: HTMLElement) => {
-    sheet.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
-  };
 </script>
 
-<section aria-label="Loop" {@attach begin}>
+<section aria-label="Loop" {@attach goInto('[aria-pressed=true]')}>
   <header>
     <h2>Loop {looping.boxes.seconds} seconds</h2>
     <Button onclick={looping.close}>Close</Button>

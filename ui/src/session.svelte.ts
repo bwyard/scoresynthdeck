@@ -33,6 +33,7 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createCalm } from './calm.svelte';
 import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
@@ -40,6 +41,7 @@ import { createLights } from './lights.svelte';
 import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
+import { createMore } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
@@ -221,6 +223,7 @@ export const createSession = (deck: Deck, store: Store) => {
   });
 
   const favourites = createFavourites(store);
+  const calm = createCalm(store);
   const recent = createRecent(store);
   const showing = createShowing({
     store,
@@ -500,6 +503,7 @@ export const createSession = (deck: Deck, store: Store) => {
     place: () => arranging.at,
     say,
   });
+  const more = createMore({ isNotes: () => side === 'steps', listing });
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
@@ -606,6 +610,7 @@ export const createSession = (deck: Deck, store: Store) => {
     if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
     looping.leave();
+    more.close();
     mine.forget();
     returning.forget();
     recent.renew();
@@ -856,6 +861,10 @@ export const createSession = (deck: Deck, store: Store) => {
     tape,
     /** How long the loop is. */
     looping,
+    /** The box over a page with what is needed less often. */
+    more,
+    /** What somebody wants to see on the calm pages, and which hints are not needed any more. */
+    calm,
     /** What makes it safe to play for others. */
     stage,
     /** The songs of a show. */

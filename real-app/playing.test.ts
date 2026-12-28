@@ -178,6 +178,7 @@ describe('hold to repeat', () => {
 describe('pull into time', () => {
   it('writes what a hand plays on the nearest step', async () => {
     await app.pressOnScreen('Build');
+    await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Pull into time');
     await app.pressOnScreen('Eighth');
@@ -199,6 +200,7 @@ describe('pull into time', () => {
     await app.press('Undo');
     await expect.poll(() => written(app)).toEqual([]);
     await app.pressOnScreen('Build');
+    await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Pull into time');
     await app.pressOnScreen('Off');
@@ -361,7 +363,7 @@ describe('a song of two parts', () => {
     await expect.poll(() => app.texts(LINES)).toHaveLength(0);
     await drawAcross(0.5);
     await app.pressOnScreen('Build');
-    await app.pressOnScreen('Copy this part and go on');
+    await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
     await openLines();
     await app.pressOnScreen('Clear');

@@ -368,11 +368,16 @@ export const createListing = (around: Around) => {
       isMore = panel === 'note';
       picking.close();
     },
+    showMore: (isShown: boolean) => {
+      isMore = isShown;
+      if (isShown) picking.close();
+    },
     copy: () => thenPaste(picking.copy()),
     cut: () => thenPaste(picking.cut()),
     /** When another page opens. Nothing goes on there that can't be seen. */
     leave: () => {
       writing.stop();
+      isMore = false;
       picking.close();
       hearing.hearAll();
     },

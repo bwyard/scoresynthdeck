@@ -102,7 +102,7 @@ describe('the lock', () => {
     await user.click(button(/^Record/));
     expect(status()).toHaveTextContent(`Not recording: Error: ${why}`);
     await user.click(button('Build'));
-    await user.click(button('Take it out'));
+    await user.click(button('Take out'));
     expect(status()).toHaveTextContent(`Not done: Error: ${why}`);
     expect(deck.stop).not.toHaveBeenCalled();
     expect((await deck.everything()).song.layers).toEqual([]);

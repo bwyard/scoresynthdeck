@@ -46,9 +46,13 @@ const FURTHER = [
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
-  { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
-  { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },
-  { page: 'Pull into time', way: ['Build', 'Layers', 'Pull into time'], label: 'To the nearest' },
+  { page: 'Layers', way: ['Build', 'More', 'Layers'], label: 'Beat' },
+  { page: 'Kept loops', way: ['Build', 'More', 'Layers', 'Kept loops'], there: 'Kept loop' },
+  {
+    page: 'Pull into time',
+    way: ['Build', 'More', 'Layers', 'Pull into time'],
+    label: 'To the nearest',
+  },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
   {
     page: 'Shared beat',

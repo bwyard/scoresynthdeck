@@ -272,16 +272,16 @@ export const textThatDoesNotFit = async (app: App) => {
   );
   await app.pressOnScreen('Effects');
   await app.pressOnScreen('Build');
-  const inParts = await lookBehind(
-    'Copy this part and go on',
-    async () => (await app.texts(PLACES)).length > 1,
-  );
+  const inParts = await lookBehind('Copy', async () => (await app.texts(PLACES)).length > 1);
   // It opens the first layer, or the beat when there is none.
   const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
   const inNewLayer = await lookBehind('New layer', async () =>
     (await app.text('.device')).includes('then press Add'),
   );
   await app.pressOnScreen('All parts');
+  const inMore = await lookBehind('More', async () =>
+    (await app.text('.device')).includes('Less often'),
+  );
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
@@ -290,14 +290,16 @@ export const textThatDoesNotFit = async (app: App) => {
   );
   await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
+  await app.pressOnScreen('More');
   const inOnlyHere = await lookBehind('Play it again later', async () =>
     (await app.text('.device')).includes('Only here'),
   );
   const inHere = await lookBehind('Only here', async () =>
     (await app.text('.device')).includes('and nowhere else'),
   );
-  await app.pressOnScreen('Take it out');
-  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Close');
+  await app.pressOnScreen('Take out');
+  await app.pressOnScreen('Take out');
   await app.pressOnScreen('Songs');
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
@@ -326,6 +328,7 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inParts,
     ...inNotes,
     ...inNewLayer,
+    ...inMore,
     ...inLayers,
     ...inLoops,
     ...inOnlyHere,

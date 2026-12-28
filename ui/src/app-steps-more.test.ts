@@ -328,8 +328,9 @@ describe('picking lines', () => {
     expect(notes()).toEqual([]);
     expect(status()).toHaveTextContent('Cut 2 notes');
     await user.click(line('All parts'));
-    await user.click(line('Copy this part and go on'));
+    await user.click(line('Copy'));
     await user.click(line('Notes'));
+    await user.click(line('More'));
     await user.click(line('Paste'));
     expect(session.tape.song.open).toBe(1);
     expect(notes()).toHaveLength(2);

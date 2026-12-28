@@ -111,7 +111,7 @@ describe('a whole song with only the page Notes', () => {
 
   it('makes a second part with the same notes higher', async () => {
     await app.pressOnScreen('All parts');
-    await app.pressOnScreen('Copy this part and go on');
+    await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
     await app.pressOnScreen('Notes');
     await app.setOnScreen(SHOW, '1 ');

@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { MOST_TIMES, NAME_CHOICES, orderOf, placeWords, whereText } from '../../arranging';
-  import LoopButton from '../../sigils/LoopButton.svelte';
-  import OnlyHere from '../../sigils/OnlyHere.svelte';
-  import Where from '../../glyphs/Where.svelte';
+  import { orderOf, partNote, placeWords, titleOf } from '../../arranging';
   import type { Session } from '../../session.svelte';
+  import TopLine from '../../sigils/TopLine.svelte';
   import Button from '../../sparks/Button.svelte';
-  import ChoiceBox from '../../sparks/ChoiceBox.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
   type Props = { session: Session };
+  /** Which part, and in what order? */
   const { session }: Props = $props();
   const { tape, arranging } = $derived(session);
   const order = $derived(orderOf(tape.song));
@@ -16,80 +14,62 @@
   const places = $derived(
     order.map((place, at) => ({
       ...placeWords(tape.song, place, at),
+      note: at === tape.waiting ? 'at the next bar' : partNote(tape.song, at),
       isChosen: at === arranging.at,
-      isNext: at === tape.waiting,
+      hasMark: at === tape.waiting || at === tape.place,
     })),
   );
   const plays = [
     { name: 'This part', what: 'part' },
-    { name: 'The change', what: 'change' },
     { name: 'Whole song', what: 'whole' },
   ] as const;
+  const pick = (at: number) => {
+    session.calm.use('build');
+    void arranging.pick(at);
+  };
 </script>
 
 <div>
-  <Where
-    news={session.news}
-    path={['Build', whereText(tape.song)]}
-    next={isArranged ? 'Beat and Main are for this part' : ''}
+  <TopLine
+    {session}
+    hint={isArranged && !session.calm.has('used build') ? 'Touch a part to open it' : undefined}
   >
-    {#snippet before()}<LoopButton looping={session.looping} />{/snippet}
-    {#if isArranged}
-      <section>
-        <span>Play</span>
-        {#each plays as { name, what } (what)}
-          {const isOn = $derived(tape.plays === what)}
-          <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
-        {/each}
-      </section>
-    {/if}
-  </Where>
+    <h2>{titleOf(tape.song, tape.song.open)}</h2>
+  </TopLine>
   <Scroll columns={4} name="All parts">
-    {#each places as { title, note, name, isChosen, isNext }, at (at)}
+    {#each places as { title, note, name, isChosen, hasMark }, at (at)}
       <Button
         isOn={isChosen}
-        hasMark={isNext || at === tape.place}
+        {hasMark}
         aria-pressed={isChosen}
         aria-label={name}
-        note={isNext ? 'at the next bar' : note}
-        onclick={() => arranging.pick(at)}>{at + 1} {title}</Button
+        note={note || undefined}
+        onclick={() => {
+          pick(at);
+        }}><b>{at + 1} {title}</b></Button
       >
     {/each}
   </Scroll>
-  {#if arranging.hasOthers}<OnlyHere {session} />{/if}
-  {#if isArranged}
-    <section aria-label="This part">
-      <ChoiceBox
-        label="Name of this part"
-        choices={NAME_CHOICES}
-        at={arranging.name}
-        onchange={arranging.setName}
-      />
-      <Button disabled={arranging.at === 0} onclick={() => arranging.moveBy(-1)}>◀ Earlier</Button>
-      <Button disabled={arranging.at === order.length - 1} onclick={() => arranging.moveBy(1)}
-        >Later ▶</Button
-      >
-      <Button disabled={arranging.times === 1} onclick={() => arranging.timesBy(-1)}
-        >Less often</Button
-      >
-      <Button disabled={arranging.times === MOST_TIMES} onclick={() => arranging.timesBy(1)}
-        >More often</Button
-      >
-    </section>
-  {:else}
+  {#if !isArranged}
     <p>
       This loop is your first part. Copy it, change the copy, and you have a verse and a chorus.
     </p>
   {/if}
-  <section aria-label="Copy, layers and notes">
-    <Button disabled={!arranging.canCopy} onclick={arranging.copy}>Copy this part and go on</Button>
+  <footer role="group" aria-label="Bottom bar">
     {#if isArranged}
-      <Button disabled={!arranging.canRepeat} onclick={arranging.again}>Play it again later</Button>
-      <Button disabled={order.length === 1} onclick={arranging.remove}>Take it out</Button>
+      <span>Play</span>
+      {#each plays as { name, what } (what)}
+        {const isOn = $derived(tape.plays === what)}
+        <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
+      {/each}
     {/if}
-    <Button onclick={() => session.show('layers')}>Layers</Button>
+    <i></i>
+    <Button disabled={!arranging.canCopy} onclick={arranging.copy}>Copy</Button>
+    {#if isArranged}
+      <Button disabled={order.length === 1} onclick={arranging.remove}>Take out</Button>
+    {/if}
     <Button onclick={() => session.show('steps')}>Notes</Button>
-  </section>
+  </footer>
 </div>
 
 <style>
@@ -97,22 +77,44 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.4em;
+    gap: var(--gap);
     min-height: 0;
   }
-  section {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: auto;
-    gap: 0.3em;
+  /* As large as there is room for. When there are many, the list goes on below. */
+  div > :global([data-scrolls]) {
+    grid-auto-rows: minmax(3.4em, 1fr);
+    align-content: stretch;
+    max-height: 100%;
+    gap: 0.5em;
   }
-  /* This many buttons in a row leave no room for the wide letters of some computers. */
-  section > :global(button) {
-    padding-inline: 0.2em;
+  div > :global([data-scrolls] small) {
+    font-size: 0.85rem;
+  }
+  h2 {
+    margin: 0;
+    overflow: hidden;
+    font-size: 1.4rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  footer > :global(button) {
+    min-height: var(--touch);
   }
   span {
-    align-self: center;
     opacity: 0.7;
+  }
+  i {
+    flex: 1;
   }
   p {
     margin: 0;

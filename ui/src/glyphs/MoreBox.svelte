@@ -1,0 +1,32 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { goInto } from '../over';
+  import Button from '../sparks/Button.svelte';
+  import Scroll from '../sparks/Scroll.svelte';
+
+  type Props = { name: string; columns?: number; onclose: () => void; children: Snippet };
+  /** What a page needs less often, over that page. Close is always at the same place. */
+  const { name, columns = 1, onclose, children }: Props = $props();
+</script>
+
+<section aria-label={name} {@attach goInto('[data-chosen], .close button')}>
+  <Scroll {columns}>{@render children()}</Scroll>
+  <div class="close"><Button onclick={onclose}>Close</Button></div>
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.6em;
+    min-height: 0;
+    max-height: 100%;
+    box-sizing: border-box;
+    padding: 0.6em 0.8em;
+    background: #2b2833;
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    box-shadow: 0 12px 40px #000c;
+  }
+</style>

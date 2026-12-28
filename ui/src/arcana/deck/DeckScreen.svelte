@@ -1,6 +1,7 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
+  import BuildMore from '../../sigils/BuildMore.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
@@ -105,6 +106,13 @@
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
+  const MORE: Partial<Record<Side, typeof DeckMain>> = { build: BuildMore };
+  /** What is open over the page. */
+  const Over = $derived.by(() => {
+    if (session.looping.isOpen) return LoopSheet;
+    return session.more.box === 'more' ? MORE[session.side] : undefined;
+  });
+
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'loops', 'pull'].includes(session.side));
   const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
@@ -154,8 +162,8 @@
       >
     {/each}
   </nav>
-  <div class="page" inert={session.looping.isOpen}><Content {session} /></div>
-  {#if session.looping.isOpen}<div class="sheet"><LoopSheet {session} /></div>{/if}
+  <div class="page" inert={Over !== undefined}><Content {session} /></div>
+  {#if Over}<div class="sheet"><Over {session} /></div>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
       <span style:flex-basis="{share}%"
@@ -199,8 +207,10 @@
   /* Right under the button it belongs to. */
   .sheet {
     position: absolute;
-    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem auto;
+    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem 2.4rem;
     z-index: 1;
+    display: grid;
+    align-items: start;
   }
   .page[inert] > :global(*) {
     opacity: 0.6;
