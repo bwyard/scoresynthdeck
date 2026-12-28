@@ -334,3 +334,107 @@ fn a_host_chooses_how_loud_how_long_and_how_large() {
     assert!(loudest(&sound[2 * SECOND..3 * SECOND]) > 0.05);
     assert!(loudest(&sound[8 * SECOND + SECOND / 2..]) < 1e-3);
 }
+
+/// What a box or a cable is turned to by a hit that stays for ever, long after it.
+fn hit_level() -> Patch {
+    let patch = Patch::default().join(End::In, End::Out, 1.0).unwrap();
+    let ducked = patch.moving(Mover {
+        cause: Cause::Hit {
+            from: 7,
+            up: 0.0,
+            stay: 60.0,
+            down: 0.1,
+        },
+        to: Target::Cable(End::In, End::Out),
+        toward: 0.0,
+    });
+    ducked.unwrap()
+}
+
+#[test]
+fn a_hit_is_over_when_somebody_goes_back_to_before_it() {
+    let (patch, hit) = (hit_level(), [Hit { from: 7, hard: 1.0 }]);
+    let (mut shelf, mut chain) = (small(), Chain::new(RATE, Host::default()));
+    let mut play = |samples: std::ops::Range<u64>, hits: &[Hit]| {
+        let step = |n: u64| {
+            let hits = if n == 500_000 { hits } else { &[] };
+            chain.step(tone(n), &patch, &Now { hits, ..at(n) }, &mut shelf)
+        };
+        loudest(&samples.map(step).collect::<Vec<_>>()[24_000..])
+    };
+    let before = play(460_000..500_000, &[]);
+    let ducked = play(500_000..548_000, &hit);
+    let back = play(0..48_000, &[]);
+    // The old moment comes again, but this time without the hit.
+    let again = play(490_000..548_000, &[]);
+    assert!((before - 0.5).abs() < 0.01, "{before}");
+    assert!(ducked < 1e-3, "{ducked}");
+    assert!((back - 0.5).abs() < 0.01, "{back}");
+    assert!((again - 0.5).abs() < 0.01, "{again}");
+}
+
+#[test]
+fn a_hit_in_the_same_moment_as_its_patch_counts() {
+    let (patch, hit) = (hit_level(), [Hit { from: 7, hard: 1.0 }]);
+    let still = Patch::default().join(End::In, End::Out, 1.0).unwrap();
+    let (mut shelf, mut chain) = (small(), Chain::new(RATE, Host::default()));
+    let sound: Vec<_> = (0..48_000)
+        .map(|n| {
+            let (patch, hits) = match n {
+                0..12_000 => (&still, &hit[..0]),
+                12_000 => (&patch, &hit[..]),
+                _ => (&patch, &hit[..0]),
+            };
+            chain.step(tone(n), patch, &Now { hits, ..at(n) }, &mut shelf)
+        })
+        .collect();
+    assert!(loudest(&sound[36_000..]) < 1e-3);
+}
+
+#[test]
+fn a_setting_that_can_not_be_is_put_into_its_range() {
+    for (wrong, right) in [
+        (f32::NAN, 0.5),
+        (f32::INFINITY, 8.0),
+        (f32::NEG_INFINITY, 0.5),
+        (0.0, 0.5),
+        (2.0, 2.0),
+    ] {
+        let module = |ring| {
+            Module::Svf(SvfSettings {
+                ring,
+                ..SvfSettings::default()
+            })
+        };
+        let (patch, id) = Patch::default().put(module(wrong)).unwrap();
+        let ring = |patch: Patch| patch.boxes().next().unwrap().1.value(Dial::Ring);
+        assert_eq!(ring(patch), Some(right));
+        assert_eq!(ring(patch.set(id, module(3.0))), Some(3.0));
+        assert_eq!(ring(patch.set(id, module(wrong))), Some(right));
+    }
+    let broken = Cause::Hit {
+        from: 0,
+        up: f32::NAN,
+        stay: 0.0,
+        down: 0.0,
+    };
+    let patch = Patch::default().join(End::In, End::Out, 1.0).unwrap();
+    let mover = Mover {
+        cause: broken,
+        to: Target::Cable(End::In, End::Out),
+        toward: 0.0,
+    };
+    assert_eq!(patch.moving(mover), Err(Refused::NotThere));
+}
+
+#[test]
+fn a_chain_tells_when_the_shelf_had_no_box_left() {
+    let hall = Module::Reverb(score_effects::ReverbSettings::default());
+    let (one, _) = Patch::default().put(hall).unwrap();
+    let (two, _) = one.put(hall).unwrap();
+    let (mut shelf, mut chain) = (small(), Chain::new(RATE, Host::default()));
+    chain.step([0.0; 2], &one, &at(0), &mut shelf);
+    assert!(chain.is_wearing(&one));
+    chain.step([0.0; 2], &two, &at(64), &mut shelf);
+    assert!(!chain.is_wearing(&two));
+}

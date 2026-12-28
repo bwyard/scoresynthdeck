@@ -117,6 +117,7 @@ fn many<T>(count: usize, new: impl Fn() -> T) -> Vec<Box<T>> {
 /// Without room for it the box is gone. That never happens to a shelf that is the only one, or that serves one chain.
 #[allow(clippy::vec_box, reason = "as above")]
 fn keep<T>(all: &mut Vec<Box<T>>, own: Box<T>) {
+    debug_assert!(all.len() < all.capacity(), "no room for a box");
     if all.len() < all.capacity() {
         all.push(own);
     }

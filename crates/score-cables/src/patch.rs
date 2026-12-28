@@ -115,7 +115,9 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
     /// # Errors
     /// When there is no place for it.
     pub fn put(self, module: Module) -> Result<(Self, Id), Refused> {
-        let free = (0..BOXES as u8).map(Id).find(|id| self.rank(*id).is_none());
+        const { assert!(BOXES <= 256, "a box has its number in one byte") };
+        let mut ids = (0..=u8::MAX).take(BOXES).map(Id);
+        let free = ids.find(|id| self.rank(*id).is_none());
         let id = free.ok_or(Refused::TooManyBoxes)?;
         Ok((self.put_as(id, module)?, id))
     }
@@ -128,7 +130,7 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
         if usize::from(id.0) >= BOXES || self.rank(id).is_some() {
             return Err(Refused::NotThere);
         }
-        fill(&mut self.boxes, (id, module)).ok_or(Refused::TooManyBoxes)?;
+        fill(&mut self.boxes, (id, module.in_range())).ok_or(Refused::TooManyBoxes)?;
         Ok(self)
     }
 
@@ -213,7 +215,7 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
     #[must_use]
     pub fn set(mut self, id: Id, module: Module) -> Self {
         if let Some((_, own)) = self.boxes.iter_mut().flatten().find(|(own, _)| *own == id) {
-            *own = module;
+            *own = module.in_range();
         }
         self
     }
@@ -229,7 +231,7 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
                 .cables()
                 .any(|cable| (cable.from, cable.to) == (from, to)),
         };
-        if !is_there || mover.toward.is_nan() {
+        if !is_there || mover.toward.is_nan() || mover.cause.is_broken() {
             return Err(Refused::NotThere);
         }
         fill(&mut self.movers, mover).ok_or(Refused::TooManyMovers)?;

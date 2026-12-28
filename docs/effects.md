@@ -156,7 +156,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | What | The test |
 |---|---|
 | A loop blows up or never ends | Every ready one and the worst loops at their loudest for 60 seconds: never above the limiter, silent afterward |
-| A strange patch breaks it | Some hundred random patches with fixed seeds: only numbers, never above the limiter, silent afterward |
+| A strange patch breaks it | 40 random patches that change while they play, with fixed seeds: only numbers, never above the limiter, silent afterward |
 | It clicks | The steepest step while cables, boxes, sliders and holds change |
 | The sound thread takes memory | Counted, while everything changes at random |
 | It jumps in loudness | Each ready one on a pad, drums and a lead: within 3 dB of the sound without it |

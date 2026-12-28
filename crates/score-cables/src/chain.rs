@@ -255,11 +255,19 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
         self.is_asleep
     }
 
-    /// Whether it has arrived at this patch, so that nothing is left to do while it is silent.
+    /// Whether it has arrived at this patch, so that nothing is left to do while it is silent. Not while a box is missing
+    /// because the shelf had none.
     #[must_use]
     pub fn is_wearing(&self, patch: &PatchOf<BOXES, CABLES, MOVERS, LOOPS>) -> bool {
         let is_gone = |seat: &Seat| seat.level.to == 0.0;
-        self.patch == *patch && !self.seats.iter().flatten().any(is_gone)
+        let is_there = |id: Id| {
+            self.seats
+                .get(usize::from(id.0))
+                .is_some_and(Option::is_some)
+        };
+        self.patch == *patch
+            && !self.seats.iter().flatten().any(is_gone)
+            && patch.boxes().all(|(id, _)| is_there(id))
     }
 
     /// Forgets all sound that is in it. While something is heard, that clicks.
@@ -294,22 +302,28 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
         if loud > 0.0 {
             self.awake = self.age;
         }
-        if !now.hits.is_empty() {
-            for (memory, mover) in self.movers.iter_mut().zip(self.patch.mover_places()) {
-                if let Some(mover) = mover {
-                    memory.hit(mover.cause, now, self.rate.into());
-                }
-            }
-        }
         let wakes = self.is_asleep && loud > 0.0;
         if wakes || now.sample.is_multiple_of(TICK) {
             self.tick(patch, now, store, wakes);
+        } else {
+            self.hit(now);
         }
         if self.is_asleep {
             return SILENCE;
         }
         let sample = self.before.unwrap_or(now.sample);
         self.sound(input, sample as f64 / f64::from(self.rate))
+    }
+
+    fn hit(&mut self, now: &Now<'_>) {
+        if now.hits.is_empty() {
+            return;
+        }
+        for (memory, mover) in self.movers.iter_mut().zip(self.patch.mover_places()) {
+            if let Some(mover) = mover {
+                memory.hit(mover.cause, now, self.rate.into());
+            }
+        }
     }
 
     /// What moves would click if it was suddenly at another place in its turn.
@@ -384,6 +398,7 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
         }
         self.tire();
         self.wear(patch, store);
+        self.hit(now);
         if wakes || !self.is_asleep {
             self.turn(now, wakes);
             self.is_asleep = false;

@@ -13,37 +13,10 @@ use score_effects::{
 
 const RATE: f32 = 48_000.0;
 const SECOND: u64 = 48_000;
-/// Twice full level, and what rounding adds.
 /// Seconds. A hall of 30 seconds that is made much louder behind it takes that long until nothing at all is left.
 const LONGEST: u64 = 180;
+/// Twice full level, and what rounding adds.
 const LOUDEST: f32 = 2.000_1;
-
-const DIALS: [Dial; 24] = [
-    Dial::Amount,
-    Dial::Time,
-    Dial::Repeats,
-    Dial::Length,
-    Dial::Brightness,
-    Dial::Size,
-    Dial::Wait,
-    Dial::Density,
-    Dial::Pitch,
-    Dial::Scatter,
-    Dial::Spread,
-    Dial::Structure,
-    Dial::Position,
-    Dial::Boost,
-    Dial::Speed,
-    Dial::Rate,
-    Dial::Depth,
-    Dial::Voices,
-    Dial::Stages,
-    Dial::Feedback,
-    Dial::Drive,
-    Dial::Ring,
-    Dial::Level,
-    Dial::Place,
-];
 
 struct Dice(u32);
 
@@ -80,7 +53,7 @@ impl Dice {
             }),
             Module::Level(LevelSettings::default()),
         ][self.of(11)];
-        DIALS.into_iter().fold(module, |module, dial| {
+        Dial::ALL.into_iter().fold(module, |module, dial| {
             let to = self.value(module, dial);
             to.map_or(module, |to| module.with(dial, to))
         })
@@ -147,7 +120,7 @@ impl Dice {
                 let [from, to] = cable.map_or([End::In, End::Out], |own| [own.from, own.to]);
                 Target::Cable(from, to)
             } else {
-                Target::Dial(ids[self.of(ids.len())], DIALS[self.of(DIALS.len())])
+                Target::Dial(ids[self.of(ids.len())], Dial::ALL[self.of(Dial::ALL.len())])
             };
             let mover = Mover {
                 cause,
