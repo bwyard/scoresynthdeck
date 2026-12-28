@@ -59,7 +59,7 @@ fn alike(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// They have hardly any pitch, so a bend changes little of them.
-const NOISE: [&str; 9] = [
+const NOISE: [&str; 19] = [
     "Wind",
     "Rain",
     "Clap",
@@ -69,15 +69,32 @@ const NOISE: [&str; 9] = [
     "Ride cymbal",
     "Shaker",
     "Tambourine",
+    "Dusty clap",
+    "Dry maracas",
+    "Whispering hat",
+    "Noise",
+    "Cabasa",
+    "Shekere",
+    "Sandpaper",
+    "Breaking sticks",
+    "Step in snow",
+    "Step on gravel",
 ];
+/// It has a pitch, but nearly all of it is over by the time that the others are measured. So it is measured from its start.
+const OVER_SOON: &str = "Wooden rim";
 
 #[test]
 fn every_sound_bends_to_the_note_that_is_meant() {
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let play = |note: u8, first: f32, then: f32| {
             let mut deck = deck(number);
-            listen(&mut deck, [Order::Bend(first), key(note)], 0.03);
-            listen(&mut deck, [Order::Bend(then)], 0.2)
+            let begins = listen(&mut deck, [Order::Bend(first), key(note)], 0.03);
+            let goes_on = listen(&mut deck, [Order::Bend(then)], 0.2);
+            if sound.name == OVER_SOON {
+                begins
+            } else {
+                goes_on
+            }
         };
         let low = play(60, 0.0, 0.0);
         let lasts = low.iter().rev().take(480).any(|x| x.abs() > 0.01);

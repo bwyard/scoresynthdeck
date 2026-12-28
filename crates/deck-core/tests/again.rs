@@ -188,6 +188,25 @@ fn once_all_is_quiet_it_is_as_in_the_file_from_the_very_first_sample() {
     }
 }
 
+/// All models share what they play on, so the one before must leave nothing in it.
+#[test]
+fn a_model_is_as_in_the_file_from_the_very_first_sample_after_a_song_with_another_one() {
+    let first = SOUNDS
+        .iter()
+        .position(|sound| sound.name == "Buzzing sitar");
+    let first = first.unwrap();
+    for (model, sound) in SOUNDS.iter().enumerate().skip(first) {
+        let new = Arc::new(song([model], WET));
+        let file = render_sides(&new, RATE, 1);
+        let before = if model == first { all() } else { model } - 1;
+        let mut stage = Stage::new(song([before], WET));
+        stage.play([RUN], BAR_FRAMES);
+        stage.play([Order::Stop], RATE as usize * 30);
+        let played = stage.play([Order::Open(new), RUN], BAR_FRAMES);
+        assert_eq!(differs(&played, &file, 0), None, "{}", sound.name);
+    }
+}
+
 #[test]
 fn the_next_song_of_a_show_is_as_in_its_file_once_the_one_before_is_over() {
     let dry = song([1, 17, 20], Effects::default());

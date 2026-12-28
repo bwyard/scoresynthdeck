@@ -145,6 +145,19 @@ fn smooth(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+/// Leaves what is quiet as it is, and rounds a loud hit so that it never gets above 2.4. Many keys at once would
+/// distort with more.
+pub(crate) fn soften(x: f32) -> f32 {
+    const LOUD: f32 = 1.5;
+    const ROOM: f32 = 0.9;
+    let above = x.abs() - LOUD;
+    if above > 0.0 {
+        (LOUD + ROOM * (above / ROOM).tanh()).copysign(x)
+    } else {
+        x
+    }
+}
+
 /// From one value to another in the course of a block. Exact when they are the same.
 pub(crate) fn glide(from: f32, to: f32) -> impl Iterator<Item = f32> {
     (1_u8..=BLOCK as u8).map(move |at| from + (to - from) * f32::from(at) / BLOCK as f32)
@@ -379,6 +392,18 @@ mod tests {
     }
 
     const RATE: f32 = 48_000.0;
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn only_what_is_loud_is_softened_and_never_gets_too_loud() {
+        for x in [0.0, 0.3, 1.5] {
+            assert_eq!([x, -x].map(soften), [x, -x]);
+        }
+        let louder: Vec<f32> = (150..400).map(|x| soften(x as f32 / 100.0)).collect();
+        assert!(louder.windows(2).all(|two| two[0] < two[1]));
+        assert!(louder.iter().all(|x| *x < 2.4));
+        assert!(soften(-100.0) >= -2.4);
+    }
 
     fn blocks(seconds: f32) -> usize {
         (seconds / BLOCK_SECONDS).round() as usize

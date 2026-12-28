@@ -11,7 +11,7 @@ use crate::notes::NoteChange;
 use crate::pull::Pull;
 use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section, SectionName};
-use crate::sounds::is_from_before;
+use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
 use crate::split::Together;
 use crate::strip::{Strip, StripDial};
@@ -508,9 +508,18 @@ impl Song {
 
     /// Whether everything is played with a sound that the versions before our own synths have too.
     pub fn has_first_sounds(&self) -> bool {
+        self.sounds().all(is_from_before)
+    }
+
+    /// Whether anything is played with a sound that came after our first synths.
+    pub fn has_second_lot(&self) -> bool {
+        self.sounds().any(is_of_the_second_lot)
+    }
+
+    fn sounds(&self) -> impl Iterator<Item = u8> {
         let notes = self.all_layers().flat_map(|layer| &layer.notes);
         let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
-        parts.map(|part| part.sound).all(is_from_before)
+        parts.map(|part| part.sound)
     }
 
     /// Whether any layer goes round by itself.

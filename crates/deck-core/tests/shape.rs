@@ -152,8 +152,24 @@ fn rings(sound: u8) -> bool {
     !dials.any(|dial| dial.name == "Fades out")
 }
 
-/// These fade while their key is held, so a long release makes them last less long. The first is over too soon to measure.
-const DIE_AWAY: [&str; 4] = ["Donk", "Booming bass", "House piano", "Six waves"];
+/// These are over too soon to measure.
+const OVER_SOON: [&str; 3] = ["Donk", "Stab", "Quick synth"];
+/// These fade while their key is held, so a long release makes them last less long.
+const DIE_AWAY: [&str; 3] = ["Booming bass", "House piano", "Six waves"];
+/// These are struck or plucked, and gone soon whatever the key does.
+const STRUCK: [&str; 9] = [
+    "Round guitar",
+    "Bright guitar",
+    "Soft bass guitar",
+    "Plucked keys",
+    "Hollow string",
+    "Short pluck",
+    "Warm electric piano",
+    "Barking electric piano",
+    "Struck bar",
+];
+/// By themselves they fade for longer than this. A dial that asks for less than that leaves them as they are.
+const LONG: f32 = 0.6;
 
 #[test]
 fn a_sound_that_lasts_starts_as_slowly_as_the_attack_says() {
@@ -194,9 +210,8 @@ fn every_sound_can_be_cut_short() {
 #[test]
 fn a_sound_fades_as_slowly_as_the_release_says() {
     let mut bad = vec![];
-    for sound in
-        numbers().filter(|sound| *sound > FM_PADS && !rings(*sound) && name(*sound) != DIE_AWAY[0])
-    {
+    let left_out = |sound: u8| sound <= FM_PADS || rings(sound) || OVER_SOON.contains(&name(sound));
+    for sound in numbers().filter(|sound| !left_out(*sound)) {
         let lengths = [0.1, 0.5, 0.75, 1.0].map(|value| {
             average(sound, &[(ShapeDial::Release, value)], |synth| {
                 synth.apply(press(60));
@@ -207,12 +222,15 @@ fn a_sound_fades_as_slowly_as_the_release_says() {
             })
         });
         let [shortest, own, longer, longest] = lengths;
-        let least = if DIE_AWAY.contains(&name(sound)) {
-            1.0
+        let (more, least) = if STRUCK.contains(&name(sound)) {
+            (0.1, 0.0)
+        } else if DIE_AWAY.contains(&name(sound)) {
+            (0.5, 1.0)
         } else {
-            2.0
+            (0.5, 2.0)
         };
-        if !(shortest <= 0.2 && own < longer && longer + 0.5 < longest && longest > least) {
+        let is_longer = own < longer || (own > LONG && own <= longer);
+        if !(shortest <= 0.2 && is_longer && longer + more < longest && longest > least) {
             bad.push(format!("{} {lengths:?}", name(sound)));
         }
     }

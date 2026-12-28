@@ -35,6 +35,8 @@ The same is true for these, with the same licence: cssparser and cssparser-macro
 dtoa-short (github.com/upsuper/dtoa-short) and option-ext (github.com/soc/option-ext).
 The settings of some of the sounds were worked out from BeepBox by John Nesky,
 and the synth BeepBox FM was adapted from its code.
+The sitar, mandolin, whistle, bottle, saxophone and shakers were adapted from the
+Synthesis ToolKit by Perry R. Cook and Gary P. Scavone.
 Their licences and all the others are in this list. Synth Deck itself has the Apache License 2.0.
 `;
 
@@ -102,6 +104,11 @@ const byHand = async () => [
     [await read('beepbox.txt')],
   ),
   entry('MIT License', ['Plaits by Emilie Gillet'], [await read('plaits.txt')]),
+  entry(
+    'STK License (MIT)',
+    ['Synthesis ToolKit (STK): the sitar, mandolin, whistle, bottle, saxophone and shakers'],
+    [await read('../crates/deck-models/LICENSE-STK')],
+  ),
 ];
 
 /** All licence files of a package, in the same order on every system. */

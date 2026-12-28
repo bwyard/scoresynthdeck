@@ -5,6 +5,7 @@
 
 use crate::dials::Dial;
 use crate::fm::Rings;
+use crate::model::{Model, ModelBody};
 use crate::own::{self, OwnBody};
 use crate::plaits::{Plaits, PlaitsBody, RAIN};
 use crate::sample::{Play, Sample};
@@ -23,6 +24,8 @@ pub(crate) enum Engine {
     Sample,
     /// One of our own.
     Own(Kind),
+    /// A model of a real instrument.
+    Model(Model),
 }
 
 /// The keys between which `lift` goes up, half an octave apart.
@@ -36,6 +39,7 @@ impl Engine {
             Self::Score(recipe) => recipe.level,
             Self::Sample => sampler::LEVEL,
             Self::Own(_) => own::LEVEL,
+            Self::Model(model) => model.level,
         }
     }
 
@@ -43,7 +47,7 @@ impl Engine {
     pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
         match self {
             Self::Plaits(engine) => engine.lift(knobs),
-            Self::Score(_) | Self::Sample | Self::Own(_) => [0.0; LIFTED.len()],
+            _ => [0.0; LIFTED.len()],
         }
     }
 
@@ -54,6 +58,7 @@ impl Engine {
             Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
             Self::Sample => sampler::dial(knob),
             Self::Own(kind) => own::dial(kind, knob),
+            Self::Model(model) => model.dial(knob),
         }
     }
 
@@ -61,7 +66,7 @@ impl Engine {
     pub fn moving_range(self, knob: usize, value: f32) -> (f32, f32) {
         match self {
             Self::Plaits(engine) => engine.moving_range(knob, value),
-            Self::Score(_) | Self::Sample | Self::Own(_) => (0.0, 1.0),
+            _ => (0.0, 1.0),
         }
     }
 
@@ -79,6 +84,7 @@ impl Engine {
             }
             Self::Score(_) | Self::Sample => Some(sound.fade_seconds(part.knobs)),
             Self::Own(kind) => Some(kind.fade_seconds(part.knobs)),
+            Self::Model(model) => Some(model.ring_seconds(sound, part.knobs)),
         }
     }
 
@@ -131,6 +137,7 @@ pub(crate) struct Bodies {
     score: ScoreNote,
     sampler: SamplerBody,
     own: OwnBody,
+    model: ModelBody,
 }
 
 impl Bodies {
@@ -140,6 +147,7 @@ impl Bodies {
             score: ScoreNote::default(),
             sampler: SamplerBody::default(),
             own: OwnBody::new(rate),
+            model: ModelBody::new(rate),
         }
     }
 
@@ -149,6 +157,7 @@ impl Bodies {
         self.score.stop();
         self.sampler.stop();
         self.own.clear();
+        self.model.stop();
     }
 
     /// Whether it has to be without a trigger for a block before it can start again.
@@ -163,31 +172,41 @@ impl Bodies {
 
     /// The bare tone, and whether it takes the place of another in a way that would click.
     pub fn block(&mut self, ask: &Ask, tools: Tools) -> ([f32; BLOCK], bool) {
+        let replaces = self.stop_others(ask.sound.engine);
         match ask.sound.engine {
-            Engine::Plaits(engine) => {
-                let replaces =
-                    self.score.is_playing() || self.sampler.is_playing() || self.own.is_playing();
-                self.score.stop();
-                self.sampler.stop();
-                self.own.stop();
-                (self.plaits.block(engine, ask), replaces)
-            }
-            Engine::Score(recipe) => {
-                self.sampler.stop();
-                self.own.stop();
-                self.by_score(recipe, ask, tools)
-            }
-            Engine::Sample => {
-                self.score.stop();
-                self.own.stop();
-                self.sampler.block(ask, &tools)
-            }
-            Engine::Own(kind) => {
-                self.score.stop();
-                self.sampler.stop();
-                self.own.block(kind, ask)
-            }
+            Engine::Plaits(engine) => (self.plaits.block(engine, ask), replaces),
+            Engine::Score(recipe) => self.by_score(recipe, ask, tools),
+            Engine::Sample => self.sampler.block(ask, &tools),
+            Engine::Own(kind) => self.own.block(kind, ask),
+            Engine::Model(model) => self.model.block(model, ask, &tools),
         }
+    }
+
+    /// Whether another family than this one played until now.
+    fn stop_others(&mut self, engine: Engine) -> bool {
+        let [score, sampler, own, model] = [
+            !matches!(engine, Engine::Score(_)),
+            !matches!(engine, Engine::Sample),
+            !matches!(engine, Engine::Own(_)),
+            !matches!(engine, Engine::Model(_)),
+        ];
+        let any = (score && self.score.is_playing())
+            || (sampler && self.sampler.is_playing())
+            || (own && self.own.is_playing())
+            || (model && self.model.is_playing());
+        if score {
+            self.score.stop();
+        }
+        if sampler {
+            self.sampler.stop();
+        }
+        if own {
+            self.own.stop();
+        }
+        if model {
+            self.model.stop();
+        }
+        any
     }
 
     fn by_score(
@@ -214,5 +233,47 @@ impl Bodies {
         }
         let out = self.score.next(&played, is_held, tools.block_seconds);
         (out, begins)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sounds::SOUNDS;
+    use crate::synth::first_parts;
+
+    /// One that still counts as playing would bend the first samples of the next note.
+    #[test]
+    fn after_a_clear_nothing_plays_whichever_family_it_was() {
+        let [first, ..] = first_parts();
+        let tools = Tools {
+            instruments: Instruments::ready(),
+            samples: &[],
+            sample_rate: 48_000.0,
+            block_seconds: BLOCK as f32 / 48_000.0,
+        };
+        for (number, sound) in (0_u8..).zip(&SOUNDS) {
+            let mut bodies = Bodies::new(tools.sample_rate);
+            let ask = Ask {
+                sound,
+                part: Part {
+                    sound: number,
+                    knobs: sound.knobs,
+                    ..first
+                },
+                note: 60,
+                notes: 0.0,
+                velocity: 0.8,
+                lasting: 1.0,
+                begins: true,
+                follows: false,
+                restarts: false,
+                seed: 1,
+            };
+            bodies.block(&ask, tools);
+            bodies.clear();
+            // A recording comes next, so a note of any other family would be stopped now.
+            assert!(!bodies.stop_others(Engine::Sample), "{}", sound.name);
+        }
     }
 }

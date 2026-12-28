@@ -23,7 +23,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 7;
+const FORMAT: u32 = 8;
+/// A song without the second lot of sounds of Score.
+const CHANCE: u32 = 7;
 /// A song in which every note always plays, with the pitch it was made with.
 const MIXER: u32 = 6;
 /// A song in which the mixer does nothing, every note of the beat is on one of the 16 steps, and no layers belong
@@ -152,8 +154,10 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_extras() {
+    if song.has_second_lot() {
         FORMAT
+    } else if song.has_extras() {
+        CHANCE
     } else if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {
         MIXER
     } else if !song.has_no_samples() {
@@ -1513,6 +1517,10 @@ mod tests {
         for sound in [new, number_of("BeepBox FM")?] {
             assert!(has_format(&in_every_part(sound), "\"format\":4")?);
         }
+        let last = u8::try_from(deck_core::SOUNDS.len() - 1)?;
+        for sound in [number_of("Stab")?, last] {
+            assert!(has_format(&in_every_part(sound), "\"format\":8")?);
+        }
         let mut played = sung();
         let [first, ..] = first_parts();
         let layer = played.layers.first_mut().ok_or("no layer")?;
@@ -1529,6 +1537,16 @@ mod tests {
             extra: Extra::default(),
         });
         assert!(has_format(&played, "\"format\":4")?);
+        // As the own sound of one note, and next to what a format before it was for.
+        let note = played.layers[0].notes.last_mut().ok_or("no note")?;
+        note.voice.sound = last;
+        assert!(has_format(&played, "\"format\":8")?);
+        let note = played.layers[0].notes.last_mut().ok_or("no note")?;
+        note.extra.chance = 50;
+        assert!(has_format(&played, "\"format\":8")?);
+        let note = played.layers[0].notes.last_mut().ok_or("no note")?;
+        note.voice.sound = new;
+        assert!(has_format(&played, "\"format\":7")?);
         Ok(())
     }
 

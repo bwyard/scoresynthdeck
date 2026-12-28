@@ -1,10 +1,12 @@
 use crate::dials::{Dial, List, between, picks};
 use crate::family::{Engine, LIFTED};
+use crate::model::BY_MODELS;
 use crate::own::BY_US;
 use crate::plaits::{GAME_CHIP, Plaits};
 use crate::sample::SAMPLE;
 use crate::sampler::SAMPLER;
 use crate::score::fade_seconds;
+use crate::score_more::MORE_BY_SCORE;
 use crate::score_sounds::BY_SCORE;
 use crate::synth::KNOBS;
 
@@ -133,15 +135,28 @@ pub(crate) fn is_from_before(sound: u8) -> bool {
     usize::from(sound) < BY_PLAITS.len() + BY_SCORE.len()
 }
 
+/// Whether a sound came after our first synths, with the second lot of Score or the models.
+pub(crate) fn is_of_the_second_lot(sound: u8) -> bool {
+    let before = BY_PLAITS.len() + BY_SCORE.len() + BY_US.len();
+    (before..SOUNDS.len()).contains(&usize::from(sound))
+}
+
+const COUNT: usize =
+    BY_PLAITS.len() + BY_SCORE.len() + BY_US.len() + MORE_BY_SCORE.len() + BY_MODELS.len();
+
 /// A song knows a sound by its place here, so a new one goes at the end and none ever moves.
-pub const SOUNDS: [Sound; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()] = {
+pub const SOUNDS: [Sound; COUNT] = {
     let [first, ..] = BY_PLAITS;
-    let mut all = [first; BY_PLAITS.len() + BY_SCORE.len() + BY_US.len()];
+    let mut all = [first; COUNT];
     let (plaits, others) = all.split_at_mut(BY_PLAITS.len());
-    let (score, us) = others.split_at_mut(BY_SCORE.len());
+    let (score, others) = others.split_at_mut(BY_SCORE.len());
+    let (us, others) = others.split_at_mut(BY_US.len());
+    let (more, models) = others.split_at_mut(MORE_BY_SCORE.len());
     plaits.copy_from_slice(&BY_PLAITS);
     score.copy_from_slice(&BY_SCORE);
     us.copy_from_slice(&BY_US);
+    more.copy_from_slice(&MORE_BY_SCORE);
+    models.copy_from_slice(&BY_MODELS);
     all
 };
 
