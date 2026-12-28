@@ -40,7 +40,7 @@
   <Scroll columns={3} name="Sounds">
     {@render sounds(browsing.open, browsing.starters)}
     {#if browsing.families.length > 0}
-      <BlockName name={more} isAtTop={open !== undefined} />
+      <BlockName name={more} />
       {#each browsing.families as { name, entries }, at (name)}
         {const isOpen = $derived(name === open?.name)}
         <Button
@@ -58,7 +58,7 @@
         >
       {/each}
       {#if open}
-        <BlockName name={open.name} />
+        {#key open.name}<BlockName name={open.name} isOpened />{/key}
         {@render sounds(open.name, open.entries)}
       {/if}
     {/if}

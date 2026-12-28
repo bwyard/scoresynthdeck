@@ -46,6 +46,21 @@ describe('the way back to the sound somebody came with', () => {
     expect(back()).not.toBeInTheDocument();
   });
 
+  it('leaves the frame beside it when OK pressed it, so another OK stays on the page', async () => {
+    const { deck, session } = await openSounds({ ...REAL, parts: playing(TURNED) });
+    await press('Bass');
+    await press('Slap bass');
+    back()?.focus();
+    deck.tapButton('ok');
+    await waitFor(() => {
+      expect(back()).not.toBeInTheDocument();
+    });
+    deck.tapButton('ok');
+    await tick();
+    expect(session.side).toBe('sounds');
+    expect(shown().getByRole('button', { name: 'Favorite' })).toHaveFocus();
+  });
+
   it('is there for every pad by itself', async () => {
     const parts = playing(TURNED, part('Banjo', { note: 40 }), part('Snare', { note: 41 }));
     const { session } = await openSounds({ ...REAL, parts });
