@@ -7,10 +7,10 @@ use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Group, KEYS,
-    KNOBS, Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output, PADS, Part, Play,
-    Point, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup, Source, Strum, Take, Track,
-    Wave, first_parts,
+    Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, GROUPS, Grid,
+    Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MovementDial, Note, NoteChange, Order, Output,
+    PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, ShapeDial, Song, SoundGroup,
+    Source, Strum, Take, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -275,7 +275,13 @@ fn full() -> Song {
             note: Some(40 + part),
         })
     });
-    beat.fold(Song { layers, ..song }, Song::changed)
+    let between = [120, 160, 320, 80].map(|at| Change::Hit {
+        part: 3,
+        at,
+        note: Some(45),
+    });
+    beat.chain(between)
+        .fold(Song { layers, ..song }, Song::changed)
         .drawn(&[0, 1].map(|beat| Point {
             at: beat * BEAT * 6,
             pitch: 60.0 + beat as f32 * 12.0,
@@ -407,6 +413,18 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     playing
         .app
         .step(Order::Song, crate::recorder::Recorder::started);
+    let pull = Pull {
+        grid: Grid::default(),
+        how_far: HowFar::Fully,
+    };
+    playing.app.step(Order::Song, |it| it.pulling(Some(pull)));
+    // More than there is room for, so that some are forgotten.
+    let ahead = |note| Ahead {
+        part: KEYS,
+        note,
+        at: 0,
+    };
+    playing.order((0..40).map(|note| Order::Ahead(ahead(note))));
     let ways = [
         (Chord::Off, Strum::Off, Arpeggio::Off),
         (Chord::Rich, Strum::Slow, Arpeggio::Off),
@@ -423,6 +441,11 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         playing.app.edit(Change::Easy { easy }).unwrap();
         for hold in [true, false] {
             playing.order([Order::Hold(hold), Order::Bend(2.0), Order::Mod(1.0)]);
+            playing.order([Order::Repeat(hold.then(Grid::default))]);
+            playing.order([Order::Hit {
+                part: 2,
+                velocity: 0.7,
+            }]);
             playing.play((40..80).map(|note| on(KEYS, note)));
             playing.order([Order::Bend(-2.0), Order::Mod(0.5)]);
             playing.play([Event::Theremin {

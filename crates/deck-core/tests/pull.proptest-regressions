@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 66bd79d657122fafdf7588e3ac5e47f5b32a1f46f12b1833858c2edf81fc625e # shrinks to played = [(0, 1, 42), (7200, 1, 42)], pull = Pull { grid: Grid { length: Quarter, triplet: false }, how_far: Fully }, amount = 0.0

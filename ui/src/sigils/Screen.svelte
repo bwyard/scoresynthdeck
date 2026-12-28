@@ -11,6 +11,10 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tape } = $derived(session);
+  const ways = $derived([
+    ...(session.easy.text ? [`Keys: ${session.easy.text}`] : []),
+    ...(session.repeating.isOn ? [`Hold to repeat: ${session.repeating.text}`] : []),
+  ]);
 
   /** They have no names until the sounds are there. */
   const [before = '', after = ''] = $derived(session.beside ?? []);
@@ -21,7 +25,7 @@
 </script>
 
 <div
-  class={{ screen: true, helped: session.easy.text }}
+  class={{ screen: true, helped: ways.length }}
   role="group"
   aria-label="The sound and its layers"
 >
@@ -53,8 +57,10 @@
       >
     {/if}
   </div>
-  {#if session.easy.text}
-    <p>Keys: {session.easy.text}</p>
+  {#if ways.length}
+    <div>
+      {#each ways as way (way)}<p>{way}</p>{/each}
+    </div>
   {/if}
   <Wave wave={session.wave} />
   <div class="layers">

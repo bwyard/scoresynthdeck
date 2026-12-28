@@ -6,6 +6,8 @@ import { effectBy, effectSliders, effectTo } from './effects';
 import { createCoach } from './guiding.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
+import { createBeating } from './beating.svelte';
+import { beatOf, hitAt } from './hits';
 import { type Slider, slidersOf, volumeSlider } from './dials';
 import { createDesk } from './desk.svelte';
 import { createEasy } from './easy';
@@ -53,11 +55,13 @@ import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
+import { createPulling } from './pulling.svelte';
 import { createRecent } from './recent.svelte';
+import { createRepeating } from './repeating.svelte';
 import { createReturning } from './returning.svelte';
 import { createRuler } from './ruler.svelte';
 import { createShowing } from './showing.svelte';
-import { stepOf, TEMPO } from './song';
+import { TEMPO } from './song';
 import { type News, newsText, type Said } from './news';
 import { createTrying } from './trying.svelte';
 import { createShow } from './show.svelte';
@@ -76,6 +80,8 @@ import type { Switch } from './types/Switch';
 const MIDDLE_C = 60;
 const POINTS = 512;
 const PREVIEW = 500;
+/** Who plays a sound that is only tried. */
+const PREVIEW_HAND = 'preview';
 /** The deck tells of a sound that is tried within this time. */
 const TRIED = 150;
 const LOOK_EVERY = 2000;
@@ -93,6 +99,7 @@ export type Side =
   | 'steps'
   | 'layers'
   | 'loops'
+  | 'pull'
   | 'sounds'
   | 'songs'
   | 'apart'
@@ -107,6 +114,7 @@ export type Side =
   | 'pad'
   | 'buttons'
   | 'news'
+  | 'licences'
   | 'midi'
   | 'live'
   | 'show'
@@ -356,10 +364,13 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
-  const fingers = createFingers((event) => {
+  const repeating = createRepeating({ deck, say });
+  const beating = createBeating(tape);
+  const fingers = createFingers((event, by) => {
     // A note never goes to the part the keys played before.
     tellKeys();
-    deck.play(event);
+    const isTrying = by === PREVIEW_HAND && repeating.isOn;
+    (isTrying ? deck.playOnce : deck.play)(event);
   });
   const buttons = createButtons(store, (jobs) => {
     deck.buttonsDo(Object.entries(jobs));
@@ -381,6 +392,7 @@ export const createSession = (deck: Deck, store: Store) => {
   /** What a new speaker has to know, because it is not in the song. */
   const tellAgain = () => {
     deck.click(tape.clicking);
+    repeating.tell();
     deck.keysPlay(keysPart);
     toldKeys = keysPart;
   };
@@ -389,11 +401,11 @@ export const createSession = (deck: Deck, store: Store) => {
   const hear = (at: number, note: number) => {
     heardNotes = { ...heardNotes, [at]: note };
   };
-  /** Puts a sound on a step of the beat, or takes it away. The knobs are for that sound then. */
-  const toggleStep = (step: number, of = selected) => {
+  /** Puts a sound in the beat at this moment of the bar, or takes it away. The knobs are for that sound then. */
+  const toggleHit = (at: number, of = selected) => {
     selected = of;
-    const isFilled = stepOf(tape.song, of, step) !== null;
-    return tape.edit({ kind: 'step', part: of, step, note: isFilled ? null : noteFor(of) });
+    const isFilled = beatOf(tape.song, of).some((one) => one.at === at);
+    return tape.edit(hitAt(of, at, isFilled ? null : noteFor(of)));
   };
   const hitPad = (by: string, pad: number) => {
     const note = parts[pad]?.note;
@@ -412,10 +424,10 @@ export const createSession = (deck: Deck, store: Store) => {
   let tried: { readonly part: number; readonly at: number } | undefined;
   const preview = () => {
     tried = { part: selected, at: performance.now() };
-    fingers.press('preview', selected, noteFor(selected));
+    fingers.press(PREVIEW_HAND, selected, noteFor(selected));
     clearTimeout(previewEnd);
     previewEnd = setTimeout(() => {
-      fingers.letGo('preview');
+      fingers.letGo(PREVIEW_HAND);
     }, PREVIEW);
   };
   const tryOut = () => {
@@ -473,7 +485,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const isReadyMade = ({ list }: Place) => list === 'ready' || list === 'own';
   /** Changes the sound, and plays it once unless that would end up in the recording. */
   const choose = (next: Place) => {
-    fingers.letGo('preview');
+    fingers.letGo(PREVIEW_HAND);
     mine.forget();
     const damaged = mine.list.find(({ id }) => next.list === 'mine' && id === next.at);
     if (damaged?.problem) {
@@ -523,6 +535,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
+  const pulling = createPulling({ deck, tape, layering, say });
   const apart = createApart({ deck, say, look: tape.look });
   const master = createMaster(deck);
   const midi = createMidi(deck, say);
@@ -548,6 +561,7 @@ export const createSession = (deck: Deck, store: Store) => {
     layers: layering,
     chop: chopping,
     loops: keeping,
+    pull: pulling,
   } as const;
   const canChoose = (page: Side): page is keyof typeof choosers => Object.hasOwn(choosers, page);
   /** On these pages the knobs choose something. On the others they change the sound. */
@@ -602,7 +616,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** Picks a part and lets it be heard, unless that would end up in the recording. */
   const hearPart = (at: number) => {
-    fingers.letGo('preview');
+    fingers.letGo(PREVIEW_HAND);
     selected = at;
     tryOut();
   };
@@ -712,6 +726,7 @@ export const createSession = (deck: Deck, store: Store) => {
     help: () => show('help'),
     theremin: () => show('theremin'),
     easy: () => show('easy'),
+    repeat: repeating.toggle,
     save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
@@ -936,10 +951,15 @@ export const createSession = (deck: Deck, store: Store) => {
     arranging,
     /** What makes the piano keys easier to play. */
     easy,
+    /** Whether what is held plays again by itself. */
+    repeating,
+    beating,
     /** The list of steps, where every note can be changed. */
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    /** What was played early or late, brought into time. */
+    pulling,
     /** Loops that are kept for other songs. */
     keeping,
     /** Sound files of every layer. */
@@ -1061,7 +1081,7 @@ export const createSession = (deck: Deck, store: Store) => {
     show,
     endUnseen,
     turnTo,
-    toggleStep,
+    toggleHit,
     /** Plays the theremin where a hand is. Without a hand it lets go. */
     theremin: (hand: Hand | undefined) => {
       deck.play(thereminFor(hand));

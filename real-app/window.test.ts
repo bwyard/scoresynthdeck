@@ -12,7 +12,7 @@ import {
   NAMES,
   STATUS,
   STEPS_ON,
-  textThatDoesNotFit,
+  TEXTS,
   waitForRecording,
 } from './checks';
 
@@ -74,6 +74,10 @@ describe('the window on a computer', () => {
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
+    expect(await app.layoutOf('.device [aria-label^="Step "][aria-label$=" of pad 1"]')).toEqual({
+      rows: 1,
+      columns: 16,
+    });
     // The pads are still sounds, and hitting one changes nothing in the beat.
     await hear(app, () => app.press('Pad 3'));
     expect(await app.texts(STEPS_ON)).toHaveLength(2);
@@ -212,8 +216,8 @@ describe('the window on a computer', () => {
     await expect.poll(() => app.texts('[data-pointed]')).toHaveLength(0);
   });
 
-  it('has room for all text on its screen', async () => {
-    expect(await textThatDoesNotFit(app)).toEqual([]);
+  it.each(TEXTS)('has room for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 
   it('shows the real deck in other sizes', async () => {
@@ -249,10 +253,13 @@ describe('the window on a computer', () => {
     await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 600 } });
     const { window, page } = await app.sizes();
     expect(page).toEqual(window);
-    expect(await textThatDoesNotFit(app)).toEqual([]);
     await app.press('Pad 16');
     await expect.poll(() => app.text('.screen .line')).toContain('Pad 16');
     await app.press('Note 48');
     await expect.poll(() => app.text('.screen .line')).toContain('Piano');
+  });
+
+  it.each(TEXTS)('has room in the lowest window for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 });

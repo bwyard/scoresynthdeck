@@ -1,51 +1,118 @@
 // Writes ui/src/licences.txt: the licence of every package that ends up inside the app.
 import { execFile } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'vite';
 
-type Package = { name: string; version: string };
+type RustLicence = {
+  name: string;
+  text: string;
+  used_by: readonly { crate: { name: string; version: string } }[];
+};
+type RustPackage = {
+  name: string;
+  version: string;
+  manifest_path: string;
+  source: string | null;
+  publish: readonly string[] | null;
+};
+type Package = { name: string; version: string; identifier: string };
 
 const path = (from: string) => fileURLToPath(new URL(from, import.meta.url));
 const LIST = 'packages.json';
 const LINE = '='.repeat(64);
 const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
-The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments,
+The sounds come from mi-plaits-dsp by Oliver Rockstedt, a Rust version of Plaits
+by Emilie Gillet of Mutable Instruments,
 and from Score (github.com/bwyard/score-engine, Apache License 2.0).
 MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Public License 2.0).
 It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
+The same is true for these, with the same licence: cssparser and cssparser-macros
+(github.com/servo/rust-cssparser), selectors (github.com/servo/stylo),
+dtoa-short (github.com/upsuper/dtoa-short) and option-ext (github.com/soc/option-ext).
 The settings of some of the sounds were worked out from BeepBox by John Nesky,
 and the synth BeepBox FM was adapted from its code.
-Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
+Their licences and all the others are in this list. Synth Deck itself has the Apache License 2.0.
 `;
 
+/** As they are called for the Rust packages. */
+const NAMES: Readonly<Record<string, string>> = {
+  MIT: 'MIT License',
+  'Apache-2.0 OR MIT': 'Apache License 2.0 or MIT License',
+};
+/** One line for each work, because there are names with a comma. */
+const entry = (licence: string, works: readonly string[], texts: readonly string[]) =>
+  [LINE, licence, ...works.map((work) => `Used by: ${work}`), '', ...texts, ''].join('\n');
+
+const run = async (command: string, ...how: readonly string[]) =>
+  (await promisify(execFile)(command, how, { maxBuffer: 64 * 1024 * 1024 })).stdout;
+const read = (name: string) => readFile(path(name), 'utf8');
+const APP = path('../crates/deck-sim/Cargo.toml');
+
+/** What cargo-about puts in a text when it found no licence file. */
+const EMPTY_FORM = /<(year|owner|copyright holders)>/;
+/** These licences ask to keep the line that says who has the copyright. */
+const NEEDS_NAMES = /^(MIT|BSD|zlib)/;
+const NO_NAMES = '(The licence file of this work does not say who has the copyright.)';
+
+const textOf = ({ name, text }: RustLicence, works: readonly string[]) => {
+  if (EMPTY_FORM.test(text)) {
+    throw new Error(
+      `${works.join(', ')}: no licence file was found. Say in about.toml where it is`,
+    );
+  }
+  return NEEDS_NAMES.test(name) && !/copyright (\(c\)|©|\d)/i.test(text)
+    ? [NO_NAMES, '', text]
+    : [text];
+};
 const ofRust = async () => {
-  const about = ['about', 'generate', '--locked', '-m', path('../crates/deck-sim/Cargo.toml')];
-  const { stdout } = await promisify(execFile)(
-    'cargo',
-    [...about, '-c', path('about.toml'), path('rust.hbs')],
-    { maxBuffer: 64 * 1024 * 1024 },
-  );
-  return stdout;
+  const how = ['--locked', '--format', 'json', '-m', APP, '-c', path('about.toml')];
+  const { licenses } = JSON.parse(await run('cargo', 'about', 'generate', ...how)) as {
+    licenses: readonly RustLicence[];
+  };
+  const entries = licenses.map((licence) => {
+    const works = licence.used_by.map(({ crate }) => `${crate.name} ${crate.version}`);
+    return entry(licence.name, works, textOf(licence, works));
+  });
+  return entries.join('\n');
 };
 
-/** What was taken over by hand, so that no list of packages names it. */
-const ofBeepBox = async () => {
-  const text = await readFile(path('beepbox.txt'), 'utf8');
-  return [LINE, 'Used by: BeepBox FM, and settings of other sounds from BeepBox', '', text].join(
-    '\n',
-  );
+/** Score is not published, and cargo-about leaves out what is not. */
+const ofScore = async () => {
+  const how = ['--locked', '--format-version', '1', '--manifest-path', APP];
+  const { packages } = JSON.parse(await run('cargo', 'metadata', ...how)) as {
+    packages: readonly RustPackage[];
+  };
+  const left = packages.filter(({ source, publish }) => source !== null && publish?.length === 0);
+  const other = left.find(({ name }) => !name.startsWith('score-'));
+  if (other ?? !left[0]) throw new Error(`${other?.name ?? 'Score'} is not in the list`);
+  const works = left.map(({ name, version }) => `Score (${name} ${version})`).sort();
+  const text = await readFile(join(dirname(left[0].manifest_path), '../../LICENSE'), 'utf8');
+  return entry('Apache License 2.0', works, [text]);
 };
+
+/** What was taken over by hand or by another package, so that no list of packages names it. */
+const byHand = async () => [
+  entry(
+    'MIT License',
+    ['BeepBox FM, and settings of other sounds from BeepBox'],
+    [await read('beepbox.txt')],
+  ),
+  entry('MIT License', ['Plaits by Emilie Gillet'], [await read('plaits.txt')]),
+];
 
 /** All licence files of a package, in the same order on every system. */
-const ofPackage = async ({ name, version }: Package) => {
+const ofPackage = async ({ name, version, identifier }: Package) => {
   const folder = path(`../node_modules/${name}/`);
   const files = (await readdir(folder)).filter((it) => /^licen[cs]e/i.test(it)).sort();
   if (!files.length) throw new Error(`${name} has no licence file`);
+  const licence = NAMES[identifier];
+  if (!licence) throw new Error(`${name} has a licence without a name here: ${identifier}`);
   const texts = await Promise.all(files.map((it) => readFile(folder + it, 'utf8')));
-  return [LINE, `Used by: ${name} ${version}`, '', ...texts].join('\n');
+  return entry(licence, [`${name} ${version}`], texts);
 };
 
 /** Vite knows which packages are really in the window. */
@@ -63,7 +130,7 @@ const ofWindow = async () => {
 };
 
 const target = path('../ui/src/licences.txt');
-const text = [HEAD, await ofBeepBox(), await ofRust(), await ofWindow()]
+const text = [HEAD, ...(await byHand()), await ofScore(), await ofRust(), await ofWindow()]
   .join('\n')
   .replaceAll('\r\n', '\n');
 const before = await readFile(target, 'utf8').catch(() => '');

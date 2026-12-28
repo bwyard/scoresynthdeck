@@ -223,8 +223,8 @@ describe('fingers', () => {
     fingers.press('KeyA', 0, 60);
     fingers.press('p1', 3, 48);
     fingers.letAllGo();
-    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 0, note: 60 });
-    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 3, note: 48 });
+    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 0, note: 60 }, 'KeyA');
+    expect(play).toHaveBeenCalledWith({ kind: 'noteOff', part: 3, note: 48 }, 'p1');
     expect(fingers.partOf('p1')).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Where from '../../glyphs/Where.svelte';
   import { RELEASES } from '../../releases';
+  import { playingNote } from '../../repeating.svelte';
   import type { Session } from '../../session.svelte';
   import { PAGES } from '../../settings';
   import Button from '../../sparks/Button.svelte';
@@ -22,8 +23,9 @@
     looks: `${looks.colour} on ${looks.ground}`,
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',
-    easy: session.easy.text || 'Off',
+    easy: playingNote(session.easy.text, session.repeating.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
+    licences: 'Whose work is in here',
     midi: sharing.way === 'off' ? jobs : sharing.text,
     live: stage.text || 'Save nothing, lock, and Panic',
     show: concert.text,

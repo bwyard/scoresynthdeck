@@ -4,6 +4,7 @@
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
+  import LicenceSettings from '../../sigils/LicenceSettings.svelte';
   import LiveSettings from '../../sigils/LiveSettings.svelte';
   import MidiSettings from '../../sigils/MidiSettings.svelte';
   import NewsSettings from '../../sigils/NewsSettings.svelte';
@@ -21,6 +22,7 @@
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
   import DeckMain from './DeckMain.svelte';
+  import DeckPull from './DeckPull.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
@@ -78,6 +80,7 @@
     steps: DeckSteps,
     layers: DeckLayers,
     loops: DeckLoops,
+    pull: DeckPull,
     apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
@@ -86,6 +89,7 @@
     pad: PadSettings,
     buttons: ButtonSettings,
     news: NewsSettings,
+    licences: LicenceSettings,
     midi: MidiSettings,
     live: LiveSettings,
     show: ShowSettings,
@@ -103,7 +107,7 @@
   );
 
   /** The notes and the layers of a part are one step further than Build. */
-  const isInBuild = $derived(['steps', 'layers', 'loops'].includes(session.side));
+  const isInBuild = $derived(['steps', 'layers', 'loops', 'pull'].includes(session.side));
   const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';

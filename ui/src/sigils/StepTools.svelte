@@ -41,9 +41,9 @@
 />
 <Turner
   name=""
-  label="Steps in a beat"
+  label="How long a step is"
   text={listing.gridText}
-  less="Fewer steps"
-  more="More steps"
+  less="Longer steps"
+  more="Shorter steps"
   onturn={listing.gridBy}
 />

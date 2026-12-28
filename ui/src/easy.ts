@@ -1,4 +1,5 @@
 import { listKnobs } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { shortName } from './notes';
 import type { Arpeggio } from './types/Arpeggio';
 import type { Change } from './types/Change';
@@ -54,10 +55,10 @@ const ARPEGGIOS: Readonly<Record<Arpeggio, string>> = {
   random: 'Any order',
 };
 const PACES: Readonly<Record<Pace, string>> = {
-  one: '1 a beat',
-  two: '2 a beat',
-  three: '3 a beat',
-  four: '4 a beat',
+  one: lengthName(BEAT),
+  two: lengthName(BEAT / 2),
+  three: lengthName(BEAT / 3),
+  four: lengthName(BEAT / 4),
 };
 const HOMES = Array.from({ length: 12 }, (_, note) => shortName(note));
 

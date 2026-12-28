@@ -317,6 +317,213 @@
       ]
     },
     {
+      "name": "a layer is pulled into time, a little or fully, and undo brings it back",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 230, "length": 100, "part": 16, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 700, "length": 100, "part": 16, "note": 62 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": {
+                "kind": "add",
+                "layer": 0,
+                "at": 7660,
+                "length": 100,
+                "part": 16,
+                "note": 64
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": "little"
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "eighth", "triplet": true },
+                "howFar": "fully"
+              }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}],
+        ["lock", { "on": true }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": "fully"
+              }
+            }
+          }
+        ],
+        ["lock", { "on": false }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": "fully"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "the beat has notes between its steps",
+      "does": [
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": 35 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 480, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 100, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 3920, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": -80, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 17, "at": 160, "note": 33 } }],
+        [
+          "edit",
+          {
+            "change": { "kind": "note", "how": { "kind": "hit", "part": 1, "at": 160, "note": 40 } }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 160, "to": 320 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 320, "to": 480 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 480, "to": 80 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 80, "to": 3840 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 640, "to": 720 }
+            }
+          }
+        ],
+        ["copy", { "span": { "track": { "kind": "beat", "part": 1 }, "from": 0, "to": 480 } }],
+        ["paste", { "track": { "kind": "beat", "part": 1 }, "at": 960 }],
+        ["paste", { "track": { "kind": "beat", "part": 2 }, "at": 100 }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "fill",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 960 },
+                "every": 320,
+                "length": 320,
+                "part": 4,
+                "note": 36
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "higher",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 320, "to": 960 },
+                "by": 2
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "takeAway",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 640 }
+              }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": null } }],
+        ["undo", {}],
+        ["undo", {}],
+        ["edit", { "change": { "kind": "clear" } }]
+      ]
+    },
+    {
       "name": "parts are copied, named, ordered and taken away",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
@@ -474,6 +681,16 @@
         ["play_only", { "track": { "kind": "beat", "part": 1 } }],
         ["play_only", { "track": null }],
         ["hear", { "how": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["repeat", { "grid": { "length": "thirtySecond", "triplet": true } }],
+        ["play_once", { "event": { "kind": "noteOn", "part": 3, "note": 35, "velocity": 0.8 } }],
+        ["play_once", { "event": { "kind": "noteOff", "part": 3, "note": 35 } }],
+        ["repeat", { "grid": null }],
+        [
+          "pull_recorded",
+          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": "little" } }
+        ],
+        ["pull_recorded", { "pull": null }],
+        ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
         ["click", { "on": false }],
         ["knobs_turn", { "part": 2 }],
         ["volume", { "value": 0.5 }],

@@ -69,6 +69,11 @@ fn full() -> Song {
     let (part, step, note) = (1, 0, Some(33));
     [
         Change::Step { part, step, note },
+        Change::Hit {
+            part,
+            at: 160,
+            note,
+        },
         Change::Arrange { how: Arrange::Copy },
         Change::Arrange {
             how: Arrange::Times { place: 0, times: 2 },
