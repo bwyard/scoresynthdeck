@@ -152,3 +152,34 @@ fn the_next_new_song_has_the_first_length_again_unless_somebody_picked_one() {
     app.begin_in(folder.path()).unwrap();
     assert_eq!(bars(app), 3);
 }
+
+#[test]
+fn after_a_restart_or_another_song_a_first_recording_says_the_length_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path();
+    let first = deck();
+    let (_, app, _) = &first;
+    begin(app);
+    hit(&first, 3.0);
+    app.finish();
+    app.keep_in(place);
+    let (name, _) = app.save_in(place).unwrap();
+
+    let again = deck();
+    let (_, app, _) = &again;
+    let records_first_loop = || {
+        app.begin_in(place).unwrap();
+        assert_eq!(bars(app), 2);
+        begin(app);
+        assert!(app.shown_song().is_first_loop());
+        hit(&again, 5.0);
+        app.finish();
+        assert_eq!(bars(app), 5);
+    };
+    app.bring_back(place);
+    assert_eq!(bars(app), 3);
+    records_first_loop();
+    app.open_in(place, &name).unwrap();
+    assert_eq!(bars(app), 3);
+    records_first_loop();
+}

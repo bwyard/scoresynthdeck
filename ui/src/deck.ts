@@ -146,6 +146,10 @@ export const deck = {
   repeat: (grid: Grid | null) => {
     send('repeat', { grid });
   },
+  /** Whether a robot voice says the next word of its list with every key. */
+  nextWords: (on: boolean) => {
+    send('next_words', { on });
+  },
   /** Pulls every note that is recorded from now on into time, or none. */
   pullRecorded: (pull: Pull | null) => {
     send('pull_recorded', { pull });

@@ -321,9 +321,7 @@ export const keepPlace = (screen: HTMLElement) => {
 const placeNow = (screen: HTMLElement) => {
   settle(screen);
   return (
-    touchedIn(screen).find(
-      (it) => it === document.activeElement,
-    ) ??
+    touchedIn(screen).find((it) => it === document.activeElement) ??
     screen.querySelector<HTMLElement>(`[${AT}]`) ??
     firstPlace(screen)
   );

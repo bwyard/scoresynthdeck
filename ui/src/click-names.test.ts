@@ -6,7 +6,7 @@ import { CONTROLS, isSide, nameFor, UNKNOWN } from './click-names';
 import { noteName } from './clicks.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
-import { FURTHER, SCREEN_PAGES } from './test/pages';
+import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
 
 const PAGES = [...SCREEN_PAGES.map((page) => ({ page, way: [page] })), ...FURTHER];
 /** What the pretend deck has sounds, samples, songs and files of. A real one has names from its owner there. */
@@ -24,7 +24,7 @@ describe.each([
     expect(ALL_SIDES.filter((side) => !seen.has(side))).toEqual([]);
   });
 
-  it.each(PAGES)('everything on $page has a name for the notes', async ({ way }) => {
+  it.each(PAGES)('everything on $page has a name for the notes', async ({ page, way }) => {
     const deck = createFakeDeck({ device });
     const store = { getItem: () => null, setItem: () => undefined };
     const session = createSession(deck, store);
@@ -32,7 +32,7 @@ describe.each([
     await waitFor(() => {
       expect(deck.keyboards).toHaveBeenCalled();
     });
-    deck.addLayer();
+    await recordFor(page, deck, session);
     const shown = within(screen.getByRole('region', { name: 'Screen' }));
     const user = userEvent.setup();
     await way.reduce(async (before, step) => {

@@ -237,17 +237,21 @@ fn presets(bank: usize) -> Vec<Choice> {
 }
 
 /// Plaits blends three ways to sing in the first third, and picks the words from there on.
-fn speech() -> Vec<Choice> {
+fn speech_from(list: u8) -> f32 {
     const PER_LIST: f32 = 0.275 * 6.0;
+    if list == 0 {
+        0.0
+    } else {
+        (2.0 + f32::from(list) / PER_LIST) / 6.0
+    }
+}
+
+fn speech() -> Vec<Choice> {
     (0_u8..)
         .zip(SPEECH)
         .map(|(at, (name, words))| Choice {
             name: name.to_owned(),
-            from: if at == 0 {
-                0.0
-            } else {
-                (2.0 + f32::from(at) / PER_LIST) / 6.0
-            },
+            from: speech_from(at),
             words,
         })
         .collect()
@@ -256,6 +260,16 @@ fn speech() -> Vec<Choice> {
 impl Dial {
     pub(crate) fn is_list(&self) -> bool {
         self.list.is_some()
+    }
+
+    /// The words of the list that it picks here, if that has any.
+    pub(crate) fn words(&self, value: f32) -> &'static [&'static str] {
+        if !matches!(self.list, Some(List::Speech)) {
+            return &[];
+        }
+        let lists = (0_u8..).zip(SPEECH);
+        let begun = lists.take_while(|(at, _)| speech_from(*at) <= value);
+        begun.last().map_or(&[], |(_, (_, words))| words)
     }
 
     /// What it picks from. Empty when it turns smoothly between its ends.
