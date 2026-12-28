@@ -8,6 +8,8 @@ import { button, openDrawn, status } from './test/app';
 describe('jumping from group to group', () => {
   afterEach(() => {
     document.body.replaceChildren();
+    // Every test is another page, so that the frame begins again.
+    document.body.dataset.page = expect.getState().currentTestName ?? '';
   });
   const PAGE = `
     <nav aria-label="Top bar"><button id="main"></button><button id="beat" aria-current="page"></button></nav>
