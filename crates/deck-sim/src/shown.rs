@@ -3,8 +3,8 @@
 use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Note, Output, PARTS,
-    Special, Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song, Sound,
-    Starts, Switch, When, named_in, sound_at, switch_of,
+    Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song, Sound,
+    Special, Starts, Switch, When, named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;

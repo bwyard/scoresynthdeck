@@ -95,6 +95,7 @@ mod tests {
             note: 60,
             velocity: 0.8,
             voice: with(BEEPBOX),
+            extra: deck_core::Extra::default(),
         };
         let layer = Layer {
             notes: vec![note],

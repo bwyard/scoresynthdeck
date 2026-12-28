@@ -42,6 +42,7 @@ const openExtras = async (more: Partial<Song> = {}) => {
     notes: () => session.tape.song.layers[0]?.notes ?? [],
     press: (arrow: Arrow) => {
       deck.tell('control', { kind: 'press', button: arrow });
+      deck.tell('control', { kind: 'release', button: arrow });
     },
   };
 };

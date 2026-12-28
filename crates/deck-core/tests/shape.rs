@@ -6,8 +6,8 @@
 )]
 
 use deck_core::{
-    Extra, BLOCK, Event, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth,
-    changed, first_parts, name_of, render,
+    BLOCK, Event, Extra, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song,
+    Synth, changed, first_parts, name_of, render,
 };
 use std::sync::Arc;
 

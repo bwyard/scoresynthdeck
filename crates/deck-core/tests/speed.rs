@@ -13,7 +13,7 @@
 )]
 
 use deck_core::{
-    Extra, Alone, Change, Deck, Effects, Event, KEYS, Layer, Note, Order, STEP, Song, first_parts,
+    Alone, Change, Deck, Effects, Event, Extra, KEYS, Layer, Note, Order, STEP, Song, first_parts,
 };
 use std::collections::VecDeque;
 use std::hint::black_box;
