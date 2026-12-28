@@ -15,11 +15,14 @@ type Around = {
   readonly doing: Sampling['doing'];
   readonly say: (message: string) => void;
   readonly wear: (dressed: Dressed) => void;
-  /** The chosen part is called after this sound from now on. */
-  readonly onkept: (kept: KeptSound) => void;
+  /** The part that it was kept from is called after this sound from now on. */
+  readonly onkept: (kept: KeptSound, part: number) => void;
 };
-/** A name that somebody gives: to a new sound, or to one that is there. */
-type Naming = { readonly isNew: boolean; readonly name: string };
+/** A name that somebody gives: to what a part plays, or to one that is there. Another pad can be hit meanwhile. */
+type Naming = { readonly name: string } & (
+  | { readonly isNew: true; readonly part: number }
+  | { readonly isNew: false; readonly id: number }
+);
 
 /** Sounds that somebody changed and kept, for every song. */
 export const createMine = (around: Around) => {
@@ -66,35 +69,34 @@ export const createMine = (around: Around) => {
       forget();
       pointed = id;
     },
-    use: (id: number, part: number) =>
-      doing('Not used', async () => {
-        wear(await deck.useSound(id, part));
-      }),
+    use: async (id: number, part: number) => {
+      wear(await deck.useSound(id, part));
+    },
     beginKeeping: () => {
-      naming = { isNew: true, name: name() ?? '' };
+      naming = { isNew: true, part: selected(), name: name() ?? '' };
     },
     beginRenaming: () => {
-      if (chosen) naming = { isNew: false, name: chosen.name };
+      if (chosen) naming = { isNew: false, id: chosen.id, name: chosen.name };
     },
     endNaming: () => {
       naming = undefined;
     },
     /** Takes the name that somebody typed. */
     take: async (next: string) => {
-      const isNew = naming?.isNew;
-      const old = chosen;
+      const given = naming;
       naming = undefined;
-      if (isNew)
+      if (!given) return;
+      if (given.isNew)
         await doing('Not kept', async () => {
-          const kept = await deck.keepSound(selected(), next);
+          const kept = await deck.keepSound(given.part, next);
           await lookAgain();
           pointed = undefined;
-          onkept(kept);
+          onkept(kept, given.part);
           say(`Kept as ${kept.name}. It is in My sounds in every song`);
         });
-      else if (old)
+      else
         await doing('Not renamed', async () => {
-          const { name: now } = await deck.nameSound(old.id, next);
+          const { name: now } = await deck.nameSound(given.id, next);
           await lookAgain();
           say(`It is called ${now} now`);
         });

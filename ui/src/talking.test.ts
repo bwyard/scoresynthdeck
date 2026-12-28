@@ -46,7 +46,7 @@ describe('what a robot voice says', () => {
   });
 
   it('is only there when the keys or a pad have a robot', async () => {
-    const plain = (name: string): Sound => ({ name, about: '', dials: [] });
+    const plain = (name: string): Sound => ({ name, about: '', dials: [], switchId: null });
     const { sounds } = await createFakeDeck({ device: true }).everything();
     const [robot] = sounds;
     if (!robot) throw new Error('No sound');

@@ -212,6 +212,7 @@ export const createSession = (deck: Deck, store: Store) => {
     selected: () => selected,
     say,
     wear,
+    wearKit: (open) => wearKit(open),
   });
   const capture = createCapture({
     deck,
@@ -236,13 +237,13 @@ export const createSession = (deck: Deck, store: Store) => {
     deck,
     selected: () => selected,
     name: () => nameFor(selected),
-    playing: () => keptAt(shelf, place),
+    playing: () => keptAt(shelf, aimed),
     doing: sampling.doing,
     say,
     wear,
-    onkept: ({ id }) => {
-      wasBefore = { ...wasBefore, [selected]: undefined };
-      picked = { ...picked, [selected]: { list: 'mine', at: id } };
+    onkept: ({ id }, at) => {
+      wasBefore = { ...wasBefore, [at]: undefined };
+      picked = { ...picked, [at]: { list: 'mine', at: id } };
     },
   });
   const stock: Shelf = $derived(
@@ -256,9 +257,28 @@ export const createSession = (deck: Deck, store: Store) => {
   });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
-  /** What each part played before it got a kept sound, because Undo brings that back. */
+  /** What each part played before it got a kept sound or one of a kit, because Undo brings that back. */
   let wasBefore = $state.raw<Readonly<Record<number, Before | undefined>>>({});
   const pickedFor = (at: number) => pickedNow(shelf, parts[at], picked[at], wasBefore[at]);
+  const pickAt = (at: number, next: Place) => {
+    const [old, now] = [wasBefore[at], parts[at]];
+    // When both sound the same, it is called after the last one.
+    if (old && now && isSameSound(old.part, now)) wasBefore = without(wasBefore, at);
+    picked = { ...picked, [at]: next };
+    recent.chose(shelf, at, next);
+  };
+  /** Gives many parts other sounds. Nobody picked those, so they are only called after what they are exactly. */
+  const wearKit = async (open: () => ReturnType<Deck['openKit']>) => {
+    const old = parts.map((part, at): Before => ({ part, place: pickedFor(at) }));
+    const [dressed, news] = await open();
+    wear(dressed);
+    const others = old.flatMap((before, at) =>
+      parts[at] && isSameSound(before.part, parts[at]) ? [] : [[at, before] as const],
+    );
+    wasBefore = { ...wasBefore, ...Object.fromEntries(others) };
+    picked = others.reduce((all, [at]) => without(all, at), picked);
+    return news;
+  };
   const placeFor = (at: number): Place | undefined => {
     const settings = parts[at];
     const from = pickedFor(at);
@@ -295,7 +315,7 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   /** Whether somebody changed anything about a sound that was not kept. */
   const isTurned = () => {
-    const isOff = picked[selected] && place?.list === 'ready' && !isAsMade(selected);
+    const isOff = pickedFor(selected) && place?.list === 'ready' && !isAsMade(selected);
     const made = (called && presetAt(shelf, called)?.shape) ?? PLAIN;
     const isShaped = part && !isSameShape(part.shape, made);
     const isMoving = part && !isStill(part.movement);
@@ -311,6 +331,9 @@ export const createSession = (deck: Deck, store: Store) => {
   };
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
+  /** What was chosen last for a part, until the deck has given it that. */
+  let aims = $state.raw<Readonly<Record<number, Place>>>({});
+  const aimed = $derived(aims[selected] ?? place);
 
   /** The way back to what each part had when somebody began to look for another sound. */
   const returning = createReturning({
@@ -411,75 +434,82 @@ export const createSession = (deck: Deck, store: Store) => {
   const tryOut = () => {
     if (!tape.recording || tape.paused) preview();
   };
-  const chooseSample = async (id: number) => {
-    const at = selected;
-    if (!(await sampling.use(id))) return;
-    picked = without(picked, at);
-    recent.chose(shelf, at, { list: 'sample', at: id });
-    tryOut();
+  const useSample = async (at: number, next: Place) => {
+    await sampling.use(next.at, at);
+    pickAt(at, next);
   };
-  const chooseMine = async (next: Place) => {
+  const useMine = async (at: number, next: Place) => {
     const kept = mine.list.find(({ id }) => id === next.at);
-    if (kept?.problem) {
-      mine.pointAt(kept.id);
-      say(`${keptName(kept)} can't be used: ${kept.problem}`);
-      return;
-    }
-    const at = selected;
-    const before = part && { part, place: pickedFor(at) };
-    if (!(await mine.use(next.at, at))) return;
+    const before = parts[at] && { part: parts[at], place: pickedFor(at) };
+    await mine.use(next.at, at);
     const isOther = before && kept?.part && !isSameSound(before.part, kept.part);
     wasBefore = { ...wasBefore, [at]: isOther ? before : undefined };
     picked = { ...picked, [at]: next };
     recent.chose(shelf, at, next);
-    tryOut();
   };
-  /** Changes the sound, and plays it once unless that would end up in the recording. */
-  const choose = (next: Place) => {
-    fingers.letGo(PREVIEW_HAND);
-    mine.forget();
-    returning.remember();
-    if (next.list === 'sample') {
-      void chooseSample(next.at);
-      return;
-    }
-    if (next.list === 'mine') {
-      void chooseMine(next);
-      return;
-    }
+  const useReady = (at: number, next: Place) => {
+    const part = parts[at];
     const preset = presetAt(shelf, next);
-    picked = { ...picked, [selected]: next };
-    recent.chose(shelf, selected, next);
     // The deck says the same a moment later. Until then the screen would call it changed.
-    if (part && preset)
-      parts = parts.with(selected, {
-        ...part,
-        sound: preset.sound,
-        knobs: preset.knobs,
-        shape: preset.shape,
-        movement: STILL,
-      });
+    if (part) {
+      const { sound = next.at, knobs = part.knobs, shape = part.shape } = preset ?? {};
+      const movement = preset ? STILL : part.movement;
+      parts = parts.with(at, { ...part, sound, knobs, shape, movement });
+    }
+    pickAt(at, next);
     deck.play(
       preset
         ? {
             kind: 'ready',
-            part: selected,
+            part: at,
             sound: preset.sound,
             knobs: preset.knobs,
             shape: preset.shape,
           }
-        : { kind: 'sound', part: selected, sound: next.at },
+        : { kind: 'sound', part: at, sound: next.at },
     );
+  };
+  const USES = { ready: useReady, own: useReady, sample: useSample, mine: useMine } as const;
+  /** Gives it to the part after what the deck still does. What somebody passed on the way is left out. */
+  const useInTurn = async (next: Place) => {
+    const at = selected;
+    const aim = { ...next };
+    aims = { ...aims, [at]: aim };
+    const isWanted = () => aims[at] === aim;
+    const isUsed = await sampling.doing('Not used', async () => {
+      if (isWanted()) await USES[next.list](at, next);
+    });
+    if (!isWanted()) return;
+    aims = without(aims, at);
+    if (isUsed && selected === at) tryOut();
+  };
+  const isReadyMade = ({ list }: Place) => list === 'ready' || list === 'own';
+  /** Changes the sound, and plays it once unless that would end up in the recording. */
+  const choose = (next: Place) => {
+    fingers.letGo(PREVIEW_HAND);
+    mine.forget();
+    const damaged = mine.list.find(({ id }) => next.list === 'mine' && id === next.at);
+    if (damaged?.problem) {
+      mine.pointAt(damaged.id);
+      say(`${keptName(damaged)} can't be used: ${damaged.problem}`);
+      return;
+    }
+    returning.remember();
+    if (sampling.isBusy || !isReadyMade(next)) {
+      void useInTurn(next);
+      return;
+    }
+    useReady(selected, next);
     tryOut();
   };
   /** Goes on in the list the sound came from. */
   const pick = (by: number) => {
-    if (place) choose(further(shelf, place, by));
+    if (aimed) choose(further(shelf, aimed, by));
   };
   const browsing = createBrowsing({
     shelf: () => shelf,
     selected: () => selected,
-    place: () => place,
+    place: () => aimed,
     name: () => nameFor(selected),
     choose,
   });
@@ -601,13 +631,17 @@ export const createSession = (deck: Deck, store: Store) => {
     hear(pad, note);
     hearPart(pad);
   };
-  const turnTheScreenTo = (next: Side) => {
+  /** Ends what nobody can see any more once this page opens, or something over the whole screen. */
+  const endUnseen = (next?: Side) => {
     if (next !== 'gear') void gear.close();
     // Nobody is recorded without seeing it.
     if (next !== 'record') void capture.finish();
     if (next !== 'steps') listing.leave();
     if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
+  };
+  const turnTheScreenTo = (next: Side) => {
+    endUnseen(next);
     mine.forget();
     returning.forget();
     recent.renew();
@@ -658,7 +692,7 @@ export const createSession = (deck: Deck, store: Store) => {
     stage.show(all.stage);
     // Such a sound keeps its name when a knob is turned.
     heardNotes = { [PIANO]: MIDDLE_C };
-    [picked, wasBefore] = [{}, {}];
+    [picked, wasBefore, aims] = [{}, {}, {}];
     picked = Object.fromEntries(
       parts.flatMap((settings, at) => (isAsMade(at) ? [[at, placeOf(shelf, settings)]] : [])),
     );
@@ -904,7 +938,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     /** Where the sound of the chosen part came from. */
     get place() {
-      return place;
+      return aimed;
     },
     /** The groups of sounds, and which one is open. */
     browsing,
@@ -991,7 +1025,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     /** The names of the sounds that Previous and Next go to. */
     get beside() {
-      return place && [-1, 1].map((by) => nameAt(shelf, further(shelf, place, by)));
+      return aimed && [-1, 1].map((by) => nameAt(shelf, further(shelf, aimed, by)));
     },
     get parts() {
       return parts;
@@ -1041,6 +1075,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     choose,
     show,
+    endUnseen,
     turnTo,
     toggleHit,
     /** Plays the theremin where a hand is. Without a hand it lets go. */
