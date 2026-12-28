@@ -12,7 +12,7 @@ import {
   NAMES,
   STATUS,
   STEPS_ON,
-  textThatDoesNotFit,
+  TEXTS,
   waitForRecording,
 } from './checks';
 
@@ -216,8 +216,8 @@ describe('the window on a computer', () => {
     await expect.poll(() => app.texts('[data-pointed]')).toHaveLength(0);
   });
 
-  it('has room for all text on its screen', async () => {
-    expect(await textThatDoesNotFit(app)).toEqual([]);
+  it.each(TEXTS)('has room for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 
   it('shows the real deck in other sizes', async () => {
@@ -253,10 +253,13 @@ describe('the window on a computer', () => {
     await expect.poll(app.sizes).toMatchObject({ window: { width: 960, height: 600 } });
     const { window, page } = await app.sizes();
     expect(page).toEqual(window);
-    expect(await textThatDoesNotFit(app)).toEqual([]);
     await app.press('Pad 16');
     await expect.poll(() => app.text('.screen .line')).toContain('Pad 16');
     await app.press('Note 48');
     await expect.poll(() => app.text('.screen .line')).toContain('Piano');
+  });
+
+  it.each(TEXTS)('has room in the lowest window for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 });
