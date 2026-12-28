@@ -1,11 +1,15 @@
 //! The last part of the way of every sound: all that sounds comes together here, and goes to the speakers.
 
-use crate::effects::{Effects, Own, Rack, Wanted};
-use crate::mix::{Frame, SILENCE, add};
+use crate::effects::{Own, Rack, Wanted};
+use crate::mix::{Frame, Route, SILENCE, add};
 use crate::mixer::Mixer;
+use crate::racks::{Racks, Rigged};
+use crate::rig::RIGS;
 use crate::shape::glide;
-use crate::synth::BLOCK;
+use crate::song::Song;
+use crate::synth::{BLOCK, PARTS};
 use prime_signal::low_pass;
+use score_cables::Held;
 
 /// How quickly everything steps back when the kick is hit, how long it waits there, and how it comes back.
 const BACK_SECONDS: f32 = 0.004;
@@ -23,6 +27,8 @@ pub(crate) enum Lane {
     Main,
     /// Everything else makes room for it.
     Kick,
+    /// Through one of the effects of the song, from 0.
+    Rig(u8),
 }
 
 /// One block of sound on its way. A second pair of speakers, such as headphones, would get lanes of its own
@@ -39,6 +45,16 @@ pub(crate) struct Lanes {
     pub has_own: bool,
     /// How hard the kick was hit, in the block where it begins.
     pub hit: Option<f32>,
+    /// What goes to each effect of the song. A bit in `fed` says that something did.
+    pub rigs: [[Frame; BLOCK]; RIGS],
+    pub fed: u8,
+    /// How hard a note was hit that began in this block, for each effect that it goes through, and for each part.
+    pub notes: [Option<f32>; RIGS],
+    pub parts: [Option<f32>; PARTS],
+    /// Whether everything makes room for the kick now.
+    pub has_kick_apart: bool,
+    /// Where the song is, while it plays.
+    pub beat: Option<f64>,
 }
 
 impl Default for Lanes {
@@ -51,6 +67,12 @@ impl Default for Lanes {
             has_kick: false,
             has_own: false,
             hit: None,
+            rigs: [[SILENCE; BLOCK]; RIGS],
+            fed: 0,
+            notes: [None; RIGS],
+            parts: [None; PARTS],
+            has_kick_apart: false,
+            beat: None,
         }
     }
 }
@@ -71,11 +93,32 @@ impl Lanes {
     /// Both together: what the hands play and what the song plays.
     pub fn and(&self, other: &Self) -> Self {
         let main = all_plus(&self.main, &other.main);
+        let mut rigs = self.rigs;
+        if other.fed != 0 {
+            for (own, other) in rigs.iter_mut().zip(&other.rigs) {
+                *own = all_plus(own, other);
+            }
+        }
+        let mut notes = self.notes;
+        for (own, other) in notes.iter_mut().zip(other.notes) {
+            *own = hardest(*own, other);
+        }
+        let mut parts = self.parts;
+        for (own, other) in parts.iter_mut().zip(other.parts) {
+            *own = hardest(*own, other);
+        }
+        let of_rigs = Self {
+            main,
+            rigs,
+            notes,
+            fed: self.fed | other.fed,
+            parts,
+            has_kick_apart: self.has_kick_apart || other.has_kick_apart,
+            beat: self.beat.or(other.beat),
+            ..Self::default()
+        };
         if !(self.is_split() || other.is_split()) {
-            return Self {
-                main,
-                ..Self::default()
-            };
+            return of_rigs;
         }
         Self {
             main,
@@ -84,7 +127,8 @@ impl Lanes {
             reverb: all_plus(&self.reverb, &other.reverb),
             has_kick: self.has_kick || other.has_kick,
             has_own: self.has_own || other.has_own,
-            hit: self.hit.into_iter().chain(other.hit).reduce(f32::max),
+            hit: hardest(self.hit, other.hit),
+            ..of_rigs
         }
     }
 
@@ -96,13 +140,9 @@ impl Lanes {
         sends: Option<impl Iterator<Item = Frame>>,
         lane: Lane,
     ) {
-        let main = match lane {
-            Lane::Main => &mut self.main,
-            Lane::Kick => {
-                self.has_kick = true;
-                &mut self.kick
-            }
-        };
+        let main = Self::wanted(&mut self.main, &mut self.kick, &mut self.rigs, lane);
+        self.has_kick |= lane == Lane::Kick;
+        self.fed |= fed_by(lane);
         let Some(sends) = sends else {
             return add(main, sound, gains);
         };
@@ -117,6 +157,43 @@ impl Lanes {
         }
     }
 
+    fn wanted<'a>(
+        main: &'a mut [Frame; BLOCK],
+        kick: &'a mut [Frame; BLOCK],
+        rigs: &'a mut [[Frame; BLOCK]; RIGS],
+        lane: Lane,
+    ) -> &'a mut [Frame; BLOCK] {
+        match lane {
+            Lane::Main => main,
+            Lane::Kick => kick,
+            Lane::Rig(at) => rigs.get_mut(usize::from(at)).unwrap_or(main),
+        }
+    }
+
+    pub fn lane(&self, lane: Lane) -> &[Frame; BLOCK] {
+        match lane {
+            Lane::Main => &self.main,
+            Lane::Kick => &self.kick,
+            Lane::Rig(at) => self.rigs.get(usize::from(at)).unwrap_or(&self.main),
+        }
+    }
+
+    /// A note begins that goes through this effect, from 1.
+    pub fn hit(&mut self, rig: u8, part: u8, hard: f32) {
+        let own = self.notes.get_mut(usize::from(rig.wrapping_sub(1)));
+        for hit in own.into_iter().chain(self.parts.get_mut(usize::from(part))) {
+            *hit = hardest(*hit, Some(hard));
+        }
+    }
+
+    /// Adds what is on both sides already.
+    pub fn add_frames(&mut self, sound: &[Frame; BLOCK], lane: Lane) {
+        let to = Self::wanted(&mut self.main, &mut self.kick, &mut self.rigs, lane);
+        *to = all_plus(to, sound);
+        self.has_kick |= lane == Lane::Kick;
+        self.fed |= fed_by(lane);
+    }
+
     fn is_split(&self) -> bool {
         self.has_kick || self.has_own
     }
@@ -129,11 +206,26 @@ impl Lanes {
             }
         };
         turn(&mut self.main);
+        if self.fed != 0 {
+            self.rigs.iter_mut().for_each(turn);
+        }
         if self.is_split() {
             [&mut self.kick, &mut self.echo, &mut self.reverb]
                 .into_iter()
                 .for_each(turn);
         }
+    }
+}
+
+/// How hard the harder of two notes was hit.
+fn hardest(a: Option<f32>, b: Option<f32>) -> Option<f32> {
+    a.into_iter().chain(b).reduce(f32::max)
+}
+
+fn fed_by(lane: Lane) -> u8 {
+    match lane {
+        Lane::Rig(at) => 1_u8.checked_shl(at.into()).unwrap_or(0),
+        _ => 0,
     }
 }
 
@@ -191,11 +283,19 @@ pub(crate) struct Asked {
     pub effects: Wanted,
     own: Wanted,
     mixer: Mixer,
+    rigged: Rigged,
 }
 
 impl Asked {
-    pub fn of(effects: Effects, mixer: Mixer, tempo: f32) -> Self {
+    pub fn of(song: &Song, tempo: f32) -> Self {
+        let (effects, mixer) = (song.effects, song.mixer);
+        let kick = song.parts.get(usize::from(song.kick()));
+        let kick = kick.map_or(0, |kick| {
+            let route = Route::from(song.mix.beat).of_sound(kick.strip);
+            mixer.way_of(route).rig
+        });
         Self {
+            rigged: Rigged::of(song, kick, tempo),
             effects: Wanted::of(effects, tempo),
             own: Wanted::of_sounds(effects, tempo),
             mixer,
@@ -213,6 +313,8 @@ impl Asked {
 pub(crate) struct Table {
     rack: Rack,
     own: Own,
+    /// Nothing for a sound file of a song without such effects.
+    racks: Option<Racks>,
     duck: Duck,
     block_seconds: f32,
 }
@@ -224,8 +326,28 @@ impl Table {
         Self {
             rack: Rack::new(sample_rate),
             own: Own::new(sample_rate),
+            racks: Some(Racks::new(rate)),
             duck: Duck::default(),
             block_seconds: BLOCK as f32 / rate,
+        }
+    }
+
+    /// For a song that has no effects made of boxes, which take much memory.
+    pub fn without_racks(sample_rate: u32) -> Self {
+        let rate = sample_rate as f32;
+        Self {
+            rack: Rack::new(sample_rate),
+            own: Own::new(sample_rate),
+            racks: None,
+            duck: Duck::default(),
+            block_seconds: BLOCK as f32 / rate,
+        }
+    }
+
+    /// Somebody holds a button of an effect, or lets go.
+    pub fn hold(&mut self, rig: u8, held: Held) {
+        if let Some(racks) = &mut self.racks {
+            racks.hold(rig, held);
         }
     }
 
@@ -233,12 +355,17 @@ impl Table {
     pub fn silence(&mut self) {
         self.rack.silence();
         self.own.silence();
+        if let Some(racks) = &mut self.racks {
+            racks.silence();
+        }
         self.duck.now = 0.0;
     }
 
     /// Whether nothing more comes from it by itself.
     pub fn is_silent(&self, asked: &Asked) -> bool {
-        self.rack.is_silent(&asked.effects) && self.own.is_silent()
+        self.rack.is_silent(&asked.effects)
+            && self.own.is_silent()
+            && self.racks.as_ref().is_none_or(Racks::is_silent)
     }
 
     fn rests(&self, lanes: &Lanes) -> bool {
@@ -247,6 +374,28 @@ impl Table {
 
     /// What the speakers get. `clicks` is the part of the sound that nothing is done to.
     pub fn next(&mut self, lanes: &Lanes, clicks: &[f32; BLOCK], asked: &Asked) -> [Frame; BLOCK] {
+        let Some(mut racks) = self.racks.take() else {
+            return self.mixed(lanes, clicks, asked);
+        };
+        racks.keep_time(lanes.beat, &asked.rigged);
+        let mut lanes = *lanes;
+        racks.sounds(&mut lanes, &asked.rigged);
+        let mut out = self.mixed(&lanes, clicks, asked);
+        if racks.has_whole(&asked.rigged) {
+            for (out, click) in out.iter_mut().zip(clicks) {
+                *out = out.map(|x| x - click);
+            }
+            racks.whole(&mut out, &lanes, &asked.rigged);
+            for (out, click) in out.iter_mut().zip(clicks) {
+                *out = out.map(|x| x + click);
+            }
+        }
+        racks.passed();
+        self.racks = Some(racks);
+        out
+    }
+
+    fn mixed(&mut self, lanes: &Lanes, clicks: &[f32; BLOCK], asked: &Asked) -> [Frame; BLOCK] {
         let mut out = lanes.main;
         if self.rests(lanes) {
             for (out, click) in out.iter_mut().zip(clicks) {

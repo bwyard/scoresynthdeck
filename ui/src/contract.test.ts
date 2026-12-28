@@ -108,7 +108,7 @@ const stepsIn = (steps: unknown) =>
     ),
   );
 /** The pretend deck has a few sounds and jobs of its own, so those are not compared. */
-const OWN = ['sounds', 'sound', 'groups', 'parts', 'jobs', 'device'];
+const OWN = ['sounds', 'sound', 'groups', 'rack', 'parts', 'jobs', 'device'];
 const compared = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (name, inner: unknown) => {

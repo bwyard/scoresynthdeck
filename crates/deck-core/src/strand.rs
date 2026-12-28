@@ -1,9 +1,11 @@
 //! What the mixer does to a recording, or to a line of the theremin, from one block to the next.
 
 use crate::mix::{Frame, Gain, SILENCE};
-use crate::strip::Strip;
+use crate::rig::RIGS;
+use crate::strip::{Strip, Through};
 use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
+use crate::way::Way;
 
 /// In layers after these a recording is heard without echo and reverb of its own.
 pub(crate) const MOST_RECORDINGS: usize = 32;
@@ -54,12 +56,14 @@ pub(crate) struct Seams {
     main: Seam,
     echo: Seam,
     reverb: Seam,
+    rigs: [Seam; RIGS],
 }
 
 impl Seams {
     fn each(&mut self, change: impl FnMut(&mut Seam)) {
         [&mut self.main, &mut self.echo, &mut self.reverb]
             .into_iter()
+            .chain(&mut self.rigs)
             .for_each(change);
     }
 
@@ -76,17 +80,27 @@ impl Seams {
         takes.has_own |= self.echo.is_open() || self.reverb.is_open();
         self.echo.close(&mut takes.echo);
         self.reverb.close(&mut takes.reverb);
+        for ((at, seam), sound) in (0_u8..).zip(&mut self.rigs).zip(&mut takes.rigs) {
+            if seam.is_open() || takes.fed >> at & 1 == 1 {
+                takes.fed |= 1 << at;
+                seam.close(sound);
+            } else {
+                seam.is_cut = false;
+            }
+        }
     }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Strand {
     sends: Gain,
+    way: Way,
 }
 
 impl Strand {
     /// The next sound begins right with its own.
     pub fn restart(&mut self) {
+        self.way.restart();
         self.sends.restart();
     }
 
@@ -94,12 +108,13 @@ impl Strand {
         &mut self,
         sound: [f32; BLOCK],
         gains: impl Iterator<Item = Frame>,
-        strip: Strip,
+        (strip, through): (Strip, Through),
         block_seconds: f32,
         lanes: &mut Lanes,
     ) {
         let sends = self.sends.next_or_rest(strip.sends(), block_seconds);
-        lanes.add(sound, gains, sends, Lane::Main);
+        let way = (through, Lane::Main);
+        self.way.add(sound, gains, sends, way, block_seconds, lanes);
     }
 }
 
@@ -121,7 +136,7 @@ impl Strands {
         at: usize,
         sound: [f32; BLOCK],
         gains: impl Iterator<Item = Frame>,
-        strip: Strip,
+        strip: (Strip, Through),
         block_seconds: f32,
         lanes: &mut Lanes,
     ) {

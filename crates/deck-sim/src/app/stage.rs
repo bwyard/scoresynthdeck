@@ -6,7 +6,7 @@ use crate::disk::Place;
 use crate::files::{self, Saved};
 use crate::recorder::Recorder;
 use crate::shown::{Dressed, Stage};
-use deck_core::{Arrange, Change, Event, NoteChange, Order, SpanChange};
+use deck_core::{Arrange, Change, Event, NoteChange, Order, RigChange, SpanChange};
 use std::sync::atomic::Ordering;
 
 type Answer<T> = Result<T, String>;
@@ -34,6 +34,13 @@ fn takes_away(change: Change) -> bool {
             }
             | Change::Notes {
                 how: SpanChange::TakeAway { .. }
+            }
+            | Change::Rig {
+                how: RigChange::Ready { .. }
+                    | RigChange::Remove { .. }
+                    | RigChange::Cut { .. }
+                    | RigChange::Still { .. },
+                ..
             }
             | Change::Arrange {
                 how: Arrange::Remove { .. } | Arrange::AsElsewhere

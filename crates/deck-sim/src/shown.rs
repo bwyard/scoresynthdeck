@@ -2,9 +2,10 @@
 
 use crate::recorder::Recorder;
 use deck_core::{
-    Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, Mix, Mixer, Note, Output,
-    PARTS, Part, Place, Preset, SAMPLE, SOUNDS, STEPS, Sample, SectionName, Shape, Song, Sound,
-    Strip, When, named_in, sound_at,
+    BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, KNOBS, Layer, Level, Line, MOST_POINTS,
+    Mix, Mixer, Note, Output, PARTS, Part, Place, Preset, READY, Ready, SAMPLE, SOUNDS, STEPS,
+    Sample, SavedRig, SectionName, Shape, Song, Sound, Strip, When, box_specs, named_in, points,
+    sound_at,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -80,6 +81,8 @@ pub struct Everything {
     /// What the knobs do for a sample. It is not one of the sounds, because there are none until somebody opens one.
     pub sampler: Option<ShownSound>,
     pub groups: Vec<ShownGroup>,
+    /// What the page for effects made of boxes can offer.
+    pub rack: ShownRack,
     #[ts(as = "Vec<Part>")]
     pub parts: [Part; PARTS],
     pub song: ShownSong,
@@ -91,6 +94,38 @@ pub struct Everything {
     /// Whether this is the screen of the deck itself, which has real keys, pads and knobs.
     pub device: bool,
     pub stage: Stage,
+}
+
+/// The effects that are ready, the kinds of boxes, and how many points all of a song can have.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Rack")]
+pub struct ShownRack {
+    ready: Vec<ShownReady>,
+    boxes: Vec<BoxSpec>,
+    /// How far apart echoes can be, in beats.
+    beats: Vec<f32>,
+    most: u16,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Ready")]
+struct ShownReady {
+    name: &'static str,
+    /// The names of its four main sliders, and where each is at first.
+    sliders: Vec<(&'static str, f32)>,
+}
+
+pub fn rack() -> ShownRack {
+    let ready = |ready: &Ready| ShownReady {
+        name: ready.name,
+        sliders: ready.sliders.map(|own| (own.name, own.first)).to_vec(),
+    };
+    ShownRack {
+        ready: READY.iter().map(ready).collect(),
+        boxes: box_specs(),
+        beats: BEATS.to_vec(),
+        most: MOST_POINTS,
+    }
 }
 
 /// How the deck is while somebody plays for others.
@@ -183,6 +218,9 @@ pub struct ShownSong {
     easy: Easy,
     mix: Mix,
     mixer: Mixer,
+    /// The effects made of boxes, and how many points they take.
+    rigs: Vec<SavedRig>,
+    points: u16,
     /// The pad that is the kick, or would be the first guess.
     kick: u8,
     can_undo: bool,
@@ -351,6 +389,8 @@ impl From<&Recorder> for ShownSong {
             easy: song.easy,
             mix: song.mix,
             mixer: song.mixer,
+            rigs: song.rigs.iter().map(|rig| (*rig).into()).collect(),
+            points: points(&song.rigs),
             kick: song.kick_among(recorder.parts()),
             can_undo: recorder.can_undo(),
             samples: song.samples.iter().map(ShownSample::from).collect(),

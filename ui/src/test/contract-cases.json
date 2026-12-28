@@ -563,6 +563,54 @@
     }
   ],
   "understood": [
+    ["edit", { "change": { "kind": "rig", "rig": 0, "how": { "kind": "ready", "ready": 0 } } }],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "rig",
+          "rig": 0,
+          "how": { "kind": "slider", "slider": 0, "value": 0.5 }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "rig",
+          "rig": 0,
+          "how": {
+            "kind": "move",
+            "what": { "kind": "cable", "from": null, "to": 0 },
+            "toward": 1,
+            "cause": {
+              "kind": "hit",
+              "from": { "kind": "part", "part": 1 },
+              "up": 0.01,
+              "stay": 0.1,
+              "down": 0.2
+            }
+          }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "through",
+          "what": { "kind": "part", "part": 2 },
+          "to": { "rig": 1, "share": 0.5 }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": { "kind": "through", "what": { "kind": "song" }, "to": { "rig": 1, "share": 1 } }
+      }
+    ],
     ["gear", {}],
     ["solo", { "solo": { "kind": "layer", "layer": 0 } }],
     ["solo", { "solo": null }],

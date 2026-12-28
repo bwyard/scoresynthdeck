@@ -23,7 +23,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 6;
+const FORMAT: u32 = 10;
+/// A song without effects made of boxes.
+const MIXER: u32 = 6;
 /// A song in which the mixer does nothing.
 const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
@@ -144,8 +146,10 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if !song.has_first_mixer() {
+    if !song.has_no_rigs() {
         FORMAT
+    } else if !song.has_first_mixer() {
+        MIXER
     } else if !song.has_no_samples() {
         SAMPLES
     } else if !song.has_first_levels()

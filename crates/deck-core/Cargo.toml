@@ -13,6 +13,7 @@ types = ["dep:ts-rs"]
 
 [dependencies]
 deck-synths.workspace = true
+score-cables.workspace = true
 mi-plaits-dsp.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true
@@ -25,6 +26,7 @@ ts-rs = { workspace = true, optional = true }
 [dev-dependencies]
 hound.workspace = true
 proptest.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

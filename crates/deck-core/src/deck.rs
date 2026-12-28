@@ -1,16 +1,18 @@
 use crate::easy::{NOTES, Notes};
 use crate::hands::{Hands, Moment};
-use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, Mix, Route, SILENCE, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Led, Player};
 use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
-use crate::table::{Lanes, Table};
+use crate::table::{Lane, Lanes, Table};
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
+use crate::way::Way;
 use prime_osc::{lfo_sine, osc_step};
+use score_cables::Held;
 use std::sync::Arc;
 
 const VOLUME: f32 = 0.5;
@@ -67,6 +69,14 @@ pub enum Order {
     Volume(f32),
     /// While it is on, a key that is let go sounds on, as with the pedal of a piano.
     Hold(bool),
+    /// Somebody holds a button of an effect of the song, or lets go. The first one is 0. No song keeps that.
+    HoldEffect {
+        rig: u8,
+        /// What comes in goes on into its echoes.
+        throw: bool,
+        /// What is in its loops goes round and round.
+        freeze: bool,
+    },
     /// Everything that sounds is quiet at once, and nothing is held any more. The song goes on.
     Panic,
 }
@@ -355,6 +365,7 @@ pub struct Deck<H> {
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
+    theremin_way: Way,
     /// Where everything goes that is played by hand.
     mix: Mix,
     /// Away only while the helper has it.
@@ -426,6 +437,7 @@ impl<H: Helper> Deck<H> {
             block_seconds: BLOCK as f32 / sample_rate as f32,
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
+            theremin_way: Way::default(),
             mix,
             song: Some(Box::new(SongHalf {
                 player: Player::new(sample_rate, song),
@@ -629,6 +641,9 @@ impl<H: Helper> Deck<H> {
                 | Event::NoteOff { part: KEYS, note },
             ) => self.piano.lift(note, &mut tell),
             Order::Hold(on) => self.piano.hold(on, &mut tell),
+            Order::HoldEffect { rig, throw, freeze } => {
+                self.table.hold(rig, Held { throw, freeze });
+            }
             Order::Play(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
@@ -741,8 +756,12 @@ impl<H: Helper> Deck<H> {
             clock = clock.map(Clock::next);
             let wanted = levels.gains(self.mix.theremin.into());
             let gains = self.theremin_gain.next(wanted, self.block_seconds);
-            let hand = std::iter::repeat_with(|| self.theremin.next());
-            add(&mut lanes.main, hand, gains);
+            let hand = std::array::from_fn(|_| self.theremin.next());
+            let route = self.mix.theremin.into();
+            let way = (self.live.way_of(route), Lane::Main);
+            let none = None::<std::iter::Empty<Frame>>;
+            self.theremin_way
+                .add(hand, gains, none, way, self.block_seconds, &mut lanes);
             *block = lanes;
         }
         self.song = self.helper.finish();

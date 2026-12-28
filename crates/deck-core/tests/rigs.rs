@@ -1,0 +1,325 @@
+//! Effects made of boxes, in a song.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
+
+use deck_core::{
+    Alone, BAR, BoxKind, Change, Deck, Event, Layer, Note, Order, PADS, READY, Rig, RigChange,
+    STEP, Sent, Song, SoundGroup, Through, render_sides,
+};
+use std::collections::VecDeque;
+use std::sync::Arc;
+
+const RATE: u32 = 48_000;
+const ORGAN: u8 = 9;
+const RUN: Order = Order::Run {
+    count_in: false,
+    whole: false,
+};
+
+struct Played(Deck<Alone>);
+
+impl Played {
+    fn new(song: &Song) -> Self {
+        let mut played = Self(Deck::new(RATE, Arc::new(song.clone()), Alone::default()));
+        played.next(0.01, [Order::Click(false)]);
+        played
+    }
+
+    fn next(&mut self, seconds: f32, orders: impl IntoIterator<Item = Order>) -> Vec<f32> {
+        let mut orders: VecDeque<_> = orders.into_iter().collect();
+        let mut sound = vec![0.0; (seconds * RATE as f32) as usize * 2];
+        self.0.fill(&mut sound, 2, || orders.pop_front(), |_| {});
+        sound
+    }
+}
+
+fn loudest(sound: &[f32]) -> f32 {
+    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
+}
+
+fn strength(sound: &[f32]) -> f32 {
+    (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
+}
+
+fn decibels(sound: &[f32], than: &[f32]) -> f32 {
+    20.0 * (strength(sound) / strength(than)).log10()
+}
+
+/// The highest step from one sample to the next on one side.
+fn steepest(sound: &[f32]) -> f32 {
+    let steps = sound.windows(3).map(|three| (three[2] - three[0]).abs());
+    steps.fold(0.0, f32::max)
+}
+
+fn send(song: &Song) -> Order {
+    Order::Song(Arc::new(song.clone()))
+}
+
+fn place(name: &str) -> u8 {
+    READY.iter().position(|ready| ready.name == name).unwrap() as u8
+}
+
+fn rigged(song: Song, rig: u8, how: RigChange) -> Song {
+    song.changed(Change::Rig { rig, how })
+}
+
+fn with_ready(song: Song, rig: u8, name: &str) -> Song {
+    let ready = Some(place(name));
+    rigged(song, rig, RigChange::Ready { ready })
+}
+
+fn by(rig: u8) -> Through {
+    Through { rig, share: 1.0 }
+}
+
+fn sent(what: Sent, rig: u8) -> Change {
+    Change::Through { what, to: by(rig) }
+}
+
+fn layer(rig: u8) -> Change {
+    sent(Sent::Layer { layer: 0 }, rig)
+}
+
+fn grouped(group: SoundGroup, rig: u8) -> Change {
+    sent(Sent::Group { group }, rig)
+}
+
+fn whole(rig: u8) -> Change {
+    sent(Sent::Song, rig)
+}
+
+/// An organ that holds a chord all the time.
+fn pad() -> Song {
+    let mut song = Song::default();
+    let voice = deck_core::Part {
+        sound: ORGAN,
+        ..song.parts[0]
+    };
+    let notes = [57, 60, 64].map(|note| Note {
+        at: 0,
+        length: song.length(),
+        part: 0,
+        note,
+        velocity: 0.6,
+        voice,
+    });
+    song.layers = vec![Layer {
+        notes: notes.to_vec(),
+        ..Layer::default()
+    }];
+    song
+}
+
+fn drums() -> Song {
+    let mut song = Song::default();
+    for step in (0..16).step_by(4) {
+        song.steps[1][step] = Some(song.parts[1].note);
+        song.steps[3][(step + 4) % 16] = Some(song.parts[3].note);
+        song.steps[6][step + 2] = Some(song.parts[6].note);
+    }
+    song
+}
+
+fn lead() -> Song {
+    let mut song = pad();
+    let first = song.layers[0].notes[0];
+    song.layers[0].notes = (0..song.length() / (2 * STEP))
+        .zip([69, 72, 76, 74, 81, 79, 76, 72].into_iter().cycle())
+        .map(|(at, note)| Note {
+            at: at * 2 * STEP,
+            length: STEP,
+            note,
+            ..first
+        })
+        .collect();
+    song
+}
+
+/// All of a song through its first effect.
+fn through(song: Song) -> Song {
+    song.changed(whole(1))
+}
+
+#[test]
+fn an_effect_that_nothing_goes_through_changes_no_sample() {
+    for song in [pad(), drums()] {
+        let plain = render_sides(&Arc::new(song.clone()), RATE, 1);
+        let with = with_ready(song, 0, "Big hall");
+        assert_eq!(render_sides(&Arc::new(with), RATE, 1), plain);
+    }
+}
+
+#[test]
+fn every_way_through_an_effect_is_heard() {
+    let song = with_ready(pad(), 0, "Small room");
+    let plain = Played::new(&song).next(2.0, [RUN]);
+    let group = song.mix.keys.group;
+    let ways = [layer(1), grouped(group, 1), whole(1)];
+    for way in ways {
+        let heard = Played::new(&song.clone().changed(way)).next(2.0, [RUN]);
+        assert_ne!(heard, plain, "{way:?}");
+        assert!(loudest(&heard[96_000..]) > 0.01, "{way:?}");
+    }
+}
+
+#[test]
+fn a_sound_with_its_own_effect_leaves_the_one_of_its_group() {
+    let song = with_ready(with_ready(pad(), 0, "Small room"), 1, "Jet");
+    let own = song.clone().changed(layer(1));
+    let both = [SoundGroup::One, SoundGroup::Two].into_iter();
+    let both = both.fold(own.clone(), |song, group| song.changed(grouped(group, 2)));
+    assert_eq!(
+        Played::new(&both).next(1.0, [RUN]),
+        Played::new(&own).next(1.0, [RUN])
+    );
+}
+
+#[test]
+fn what_goes_through_the_one_for_everything_is_not_lost() {
+    let song = through(with_ready(pad(), 0, "Small room"));
+    let own = song.clone().changed(layer(1));
+    let [heard, wanted] = [own, song].map(|song| Played::new(&song).next(1.0, [RUN]));
+    assert!(decibels(&heard, &wanted).abs() < 0.1);
+}
+
+#[test]
+fn changes_while_it_plays_do_not_click() {
+    let song = with_ready(with_ready(pad(), 0, "Small room"), 1, "Slow swirl");
+    let mut played = Played::new(&song);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    let mut steps = Vec::new();
+    let mut now = song;
+    let changes = [
+        layer(1),
+        layer(2),
+        whole(1),
+        layer(0),
+        Change::Rig {
+            rig: 0,
+            how: RigChange::Add {
+                kind_of_box: BoxKind::Chorus,
+                after: Some(0),
+            },
+        },
+        Change::Rig {
+            rig: 0,
+            how: RigChange::Remove { id: 0 },
+        },
+        whole(0),
+    ];
+    for change in changes {
+        now = now.changed(change);
+        steps.push((change, steepest(&played.next(0.3, [send(&now)]))));
+    }
+    for (change, step) in steps {
+        assert!(step < quiet * 1.6, "{change:?}: {step} and {quiet}");
+    }
+}
+
+#[test]
+fn going_elsewhere_in_the_song_does_not_click() {
+    let song = through(with_ready(pad(), 0, "Slow swirl"));
+    let mut played = Played::new(&song);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    // Held by hand, so that only what moves goes elsewhere.
+    let keys = [57, 60, 64].map(|note| {
+        Order::Play(Event::NoteOn {
+            part: deck_core::KEYS,
+            note,
+            velocity: 0.6,
+        })
+    });
+    let mut empty = song;
+    empty.layers.clear();
+    played.next(1.0, [send(&empty)].into_iter().chain(keys));
+    let loud = steepest(&played.next(1.0, []));
+    let from = BAR / 2 + 7;
+    let jumps = played.next(0.5, [Order::RunFrom { from, place: None }]);
+    assert!(steepest(&jumps) < loud.max(quiet) * 1.6);
+}
+
+#[test]
+fn panic_ends_all_of_it_and_what_is_held() {
+    let song = through(with_ready(pad(), 0, "Frozen pad"));
+    let mut played = Played::new(&song);
+    let hold = Order::HoldEffect {
+        rig: 0,
+        throw: false,
+        freeze: true,
+    };
+    played.next(2.0, [RUN]);
+    played.next(0.5, [hold, Order::Stop]);
+    played.next(0.2, [Order::Panic]);
+    assert!(loudest(&played.next(1.0, [])) < 1e-4);
+}
+
+#[test]
+fn a_held_loop_goes_on_and_ends_after_it() {
+    let song = through(with_ready(lead(), 0, "Dub echo"));
+    let hold = |freeze| Order::HoldEffect {
+        rig: 0,
+        throw: false,
+        freeze,
+    };
+    let mut played = Played::new(&song);
+    played.next(2.0, [RUN]);
+    played.next(8.0, [hold(true), Order::Stop]);
+    let held = loudest(&played.next(1.0, []));
+    assert!(held > 0.01, "{held}");
+    played.next(20.0, [hold(false)]);
+    assert!(loudest(&played.next(1.0, [])) < 0.001);
+}
+
+/// How much louder each ready one makes each of the three, as they are at first.
+fn levels() -> Vec<(&'static str, [f32; 3])> {
+    let songs = [pad(), drums(), lead()];
+    let sound = |song: &Song| {
+        let mut played = Played::new(song);
+        played.next(1.0, [RUN]);
+        played.next(4.8, [])
+    };
+    let plain = songs.each_ref().map(sound);
+    let each = READY.iter().map(|ready| {
+        let mut plain = plain.iter();
+        let levels = songs.clone().map(|song| {
+            let with = through(with_ready(song, 0, ready.name));
+            decibels(&sound(&with), plain.next().unwrap())
+        });
+        (ready.name, levels)
+    });
+    each.collect()
+}
+
+#[test]
+fn no_ready_effect_jumps_in_loudness() {
+    let all = levels();
+    let far: Vec<_> = all
+        .iter()
+        .filter(|(_, levels)| levels.iter().any(|x| x.abs() > 3.0))
+        .collect();
+    assert!(far.is_empty(), "{far:#.1?}");
+}
+
+#[test]
+fn a_song_file_waits_for_the_last_echo() {
+    let song = through(with_ready(lead(), 0, "Dub echo"));
+    let plain = render_sides(&Arc::new(lead()), RATE, 1);
+    let sound = render_sides(&Arc::new(song), RATE, 1);
+    assert!(sound.len() > plain.len());
+    assert!(loudest(&sound[sound.len() - 200..]) < 0.001);
+}
+
+#[test]
+fn everything_at_once_with_the_most_boxes_stays_under_full() {
+    let mut song = drums();
+    song.layers = pad().layers;
+    for (rig, name) in (0..).zip(["Dub echo", "Shimmer hall", "Jet", "Organ speaker"]) {
+        song = with_ready(song, rig, name);
+    }
+    for part in 1..=PADS as usize {
+        song.parts[part].strip.through = by(1 + part as u8 % 4);
+    }
+    song = song.changed(layer(2));
+    let sound = Played::new(&song).next(6.0, [RUN]);
+    assert!(sound.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+    assert!(!Rig::ready(0).unwrap().is_empty());
+}

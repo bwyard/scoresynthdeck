@@ -17,6 +17,8 @@ use std::sync::Arc;
 const LONGEST_TAIL_SECONDS: usize = 8;
 /// Echoes of a slow song take longer to die away.
 const LONGEST_EFFECT_SECONDS: usize = 30;
+/// A loop of boxes can hold on for longer still.
+const LONGEST_RIG_SECONDS: usize = 60;
 /// What still sounds at the end of those is faded out.
 const LAST_FADE_SECONDS: usize = 3;
 
@@ -188,7 +190,7 @@ impl Player {
 
     pub fn asked(&self) -> Asked {
         let tempo = self.led.map_or(self.song.tempo, |led| led.tempo);
-        Asked::of(self.song.effects, self.song.mixer, tempo)
+        Asked::of(&self.song, tempo)
     }
 
     /// Where the song is now, how much of it goes by in a block, and how it swings.
@@ -342,7 +344,10 @@ impl Player {
         let now = self.now;
         let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        let mut song = Lanes::default();
+        let mut song = Lanes {
+            beat: now.map(|now| now / BEAT as f64),
+            ..Lanes::default()
+        };
         self.synth.render_at(Some(clock), levels, &mut song);
         let mut lines = self.takes(now);
         self.follow_the_lines(now);
@@ -350,7 +355,8 @@ impl Player {
             .line_gain
             .next(levels.gains(self.line), self.block_seconds);
         let hand = std::array::from_fn(|_| self.theremin.next());
-        let strip = self.line.strip;
+        let mixer = self.song.mixer;
+        let strip = (self.line.strip, mixer.way_of(self.line));
         self.line_strand
             .add(hand, line, strip, self.block_seconds, &mut lines);
         let closing = self.now.and_then(|now| self.closing(now));
@@ -374,9 +380,11 @@ impl Player {
         let round = round_at(&self.song, self.spot, self.only, self.own());
         if let Some((now, (round, began))) = now.zip(round) {
             let strands = &mut self.strands;
+            let mixer = self.song.mixer;
             round.each_take((now - began as f64, ticks_per_frame), |at, route, sound| {
                 let gains = (0..BLOCK).map(|frame| gain(route, frame));
-                strands.add(at, sound, gains, route.strip, seconds, &mut takes);
+                let strip = (route.strip, mixer.way_of(route));
+                strands.add(at, sound, gains, strip, seconds, &mut takes);
             });
         }
         self.strands.end();
@@ -591,7 +599,12 @@ fn rendered<const CHANNELS: usize>(
     channels: impl Fn(Frame) -> [f32; CHANNELS],
 ) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
-    let mut table = Table::new(sample_rate);
+    let has_rigs = !song.rigs.is_empty();
+    let mut table = if has_rigs {
+        Table::new(sample_rate)
+    } else {
+        Table::without_racks(sample_rate)
+    };
     let asked = player.asked();
     let is_whole = song.is_arranged();
     let end = if is_whole {
@@ -616,8 +629,10 @@ fn rendered<const CHANNELS: usize>(
         loops += BLOCK;
     }
     player.stop();
-    let has_effects = song.effects.is_on() || song.has_sends();
-    let longest = if has_effects {
+    let has_effects = song.effects.is_on() || song.has_sends() || has_rigs;
+    let longest = if has_rigs {
+        LONGEST_RIG_SECONDS
+    } else if has_effects {
         LONGEST_EFFECT_SECONDS
     } else {
         LONGEST_TAIL_SECONDS

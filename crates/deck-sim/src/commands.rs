@@ -11,7 +11,7 @@ use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
-use crate::shown::{Dressed, Everything, ShownSong, groups, sampler, sounds};
+use crate::shown::{Dressed, Everything, ShownSong, groups, rack, sampler, sounds};
 use deck_core::{Change, Event, NoteChange, Order, Point, Solo, Span, Track};
 use tauri::{AppHandle, Builder, Runtime, State};
 
@@ -73,6 +73,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         next,
         panic,
         buttons_do,
+        hold_effect,
         sampler_commands::begins,
         sampler_commands::folder,
         sampler_commands::try_file,
@@ -111,6 +112,7 @@ pub fn everything(app: State<App>) -> Everything {
         sounds: sounds(),
         sampler: sampler(),
         groups: groups(),
+        rack: rack(),
         parts: *recorder.parts(),
         song: recorder.into(),
         problem: app.problem(),
@@ -210,6 +212,12 @@ pub fn play(app: State<App>, event: Event) {
 #[tauri::command]
 pub fn keys_play(app: State<App>, part: u8) {
     app.wires.order(Order::KeysPlay(part));
+}
+
+/// Holds a button of one of the effects of the song, or lets go.
+#[tauri::command]
+pub fn hold_effect(app: State<App>, rig: u8, throw: bool, freeze: bool) {
+    app.wires.order(Order::HoldEffect { rig, throw, freeze });
 }
 
 /// Says which part the knobs of MIDI devices change from now on.

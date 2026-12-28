@@ -13,8 +13,9 @@ use crate::sections::STEP_VELOCITY;
 use crate::shape::{Shape, ShapeDial, Shaper, glide, left};
 use crate::song::{Note, Song};
 use crate::sounds::{SOUNDS, Sound, sound_at};
-use crate::strip::{Strip, StripDial};
+use crate::strip::{Strip, StripDial, Through};
 use crate::table::{Lane, Lanes};
+use crate::way::Way;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -420,6 +421,7 @@ struct Slot {
     /// How much goes to the echo, and how much to the reverb.
     sends: Gain,
     lane: Lane,
+    way: Way,
     /// What is too low to hear.
     rumble: f32,
     shaper: Shaper,
@@ -449,6 +451,7 @@ impl Slot {
             gain: Gain::default(),
             sends: Gain::default(),
             lane: Lane::default(),
+            way: Way::default(),
             rumble: 0.0,
             shaper: Shaper::new(),
             mover: Mover::default(),
@@ -530,6 +533,7 @@ impl Slot {
         if !self.sounding {
             self.gain.restart();
             self.sends.restart();
+            self.way.restart();
         }
         self.press = press;
         self.follows = false;
@@ -593,13 +597,14 @@ impl Slot {
         &mut self,
         sound: [f32; BLOCK],
         gains: Frame,
-        strip: Strip,
+        (strip, through): (Strip, Through),
         block_seconds: f32,
         lanes: &mut Lanes,
     ) {
         let gains = self.gain.next(gains, block_seconds);
         let sends = self.sends.next_or_rest(strip.sends(), block_seconds);
-        lanes.add(sound, gains, sends, self.lane);
+        let way = (through, self.lane);
+        self.way.add(sound, gains, sends, way, block_seconds, lanes);
     }
 
     fn ask(&self, part: Part, notes: f32, sound: &'static Sound) -> Ask {
@@ -768,6 +773,11 @@ impl Synth {
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
         self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
+    }
+
+    /// The effect that this goes through.
+    pub(crate) fn way_of(&self, route: Route) -> Through {
+        self.mixer.way_of(route)
     }
 
     /// Which pads are off, and which one is the kick, from now on.
@@ -959,6 +969,7 @@ impl Synth {
             pace: self.pace,
         };
         let mixer = self.mixer;
+        lanes.has_kick_apart = mixer.kick_now().is_some();
         for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
             let part = slot
                 .press
@@ -980,7 +991,17 @@ impl Synth {
                 let hit = (slot.press.velocity / STEP_VELOCITY).min(1.0);
                 lanes.hit = Some(lanes.hit.map_or(hit, |other| other.max(hit)));
             }
-            slot.send(played, wanted, route.strip, self.pace.block_seconds, lanes);
+            let through = mixer.way_of(route);
+            if begins && part.volume > 0.0 && wanted != SILENCE {
+                lanes.hit(through.rig, slot.press.part, slot.press.velocity);
+            }
+            slot.send(
+                played,
+                wanted,
+                (route.strip, through),
+                self.pace.block_seconds,
+                lanes,
+            );
         }
     }
 }

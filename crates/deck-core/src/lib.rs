@@ -26,6 +26,9 @@ mod own;
 mod plaits;
 mod player;
 mod presets;
+mod racks;
+mod ready;
+mod rig;
 mod sample;
 mod sampler;
 mod samples;
@@ -45,6 +48,7 @@ mod table;
 mod take;
 mod theremin;
 mod toggle;
+mod way;
 mod when;
 
 pub use alike::named_in;
@@ -61,6 +65,11 @@ pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;
 pub use player::{Led, render, render_sides};
 pub use presets::{GROUPS, Group, Preset, name_of};
+pub use ready::{BEATS, READY, Ready, Slider, Turn, What};
+pub use rig::{
+    BoxDial, BoxKind, BoxSpec, MOST_POINTS, RIGS, Rig, RigCause, RigChange, RigEvery, RigFrom,
+    RigShape, RigTarget, SavedRig, Sent, box_specs, points,
+};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };
@@ -71,7 +80,7 @@ pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound, sound_at};
 pub use span::{Clip, Span, SpanChange, Track};
 pub use stems::Stem;
-pub use strip::{Strip, StripDial};
+pub use strip::{Strip, StripDial, Through};
 pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;

@@ -427,7 +427,10 @@ const isForUndo = (song: Song, next: Song, change: Change) =>
 
 const written = (
   song: Song,
-  change: Exclude<Change, Setting | LayerChange | LevelChange | StripChange | { kind: 'swing' }>,
+  change: Exclude<
+    Change,
+    Setting | LayerChange | LevelChange | StripChange | { kind: 'swing' | 'rig' | 'through' }
+  >,
 ): Song => {
   switch (change.kind) {
     case 'step':
@@ -456,6 +459,8 @@ const written = (
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
+  // There is no page for the effects made of boxes yet.
+  if (change.kind === 'rig' || change.kind === 'through') return song;
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
   if (isStripChange(change)) return stripped(song, change);
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
@@ -594,6 +599,7 @@ export const createFakeDeck = (
     sounds: SOUNDS,
     sampler: SAMPLER,
     groups: GROUPS,
+    rack: { ready: [], boxes: [], beats: [], most: 100 },
     parts: [...partsNow()],
     song,
     problem: null,

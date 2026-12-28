@@ -1,6 +1,6 @@
 use deck_core::{
     Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS,
-    Part, Point, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
+    Part, Point, Rig, STEP, Sample, Sent, Song, Span, Strip, Take, Track, changed, first_parts,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -183,6 +183,37 @@ impl Recorder {
         .with_needed_samples()
     }
 
+    /// The same with sounds from somewhere else, whose effects come along.
+    pub fn with_parts_and_rigs(self, new: &[(u8, Part)], samples: &[Sample], rigs: &[Rig]) -> Self {
+        let mut song = Song::clone(&self.song);
+        let parts = new.iter().map(|(part, to)| {
+            let through = song.with_rig_of(rigs, to.strip.through);
+            let strip = Strip {
+                through,
+                ..to.strip
+            };
+            (*part, Part { strip, ..*to })
+        });
+        let parts: Vec<_> = parts.collect();
+        let before = Arc::clone(&self.song);
+        let count = self.before.len();
+        let has_changed = parts.iter().any(|(part, to)| {
+            let own = self.parts.get(usize::from(*part));
+            own.is_some_and(|own| own != to)
+        });
+        let mut next = Self {
+            song: Arc::new(song),
+            ..self
+        }
+        .with_parts(&parts, samples);
+        // Undo takes the effects away again too.
+        let last = count.min(MOST_UNDOS - 1);
+        if let Some(last) = next.before.get_mut(last).filter(|_| has_changed) {
+            last.song = before;
+        }
+        next
+    }
+
     /// Goes on with other sounds, and the samples they need. What was played in between stays as it is.
     pub fn with_parts(self, new: &[(u8, Part)], samples: &[Sample]) -> Self {
         let set = |parts, (part, to): &(u8, Part)| {
@@ -232,7 +263,30 @@ impl Recorder {
         Arc::new(song.followed_from(&self.song))
     }
 
+    /// Sends the keys or a pad through an effect. All of one turn is one change.
+    fn sent(self, change: Change) -> Self {
+        let goes_on = self.goes_on(change);
+        let song = self.to_save().changed(change);
+        let is_same = song.parts == self.parts;
+        let new: Vec<_> = (0_u8..).zip(song.parts).collect();
+        let mut next = self.with_parts(&new, &[]);
+        if goes_on && !is_same {
+            next.before.pop();
+        }
+        Self {
+            turned: Some((change, Arc::clone(&next.song))),
+            ..next
+        }
+    }
+
     pub fn edited(self, change: Change) -> Self {
+        if let Change::Through {
+            what: Sent::Part { .. },
+            ..
+        } = change
+        {
+            return self.sent(change);
+        }
         // What is recorded belongs to the part that is open, so that one stays open.
         let waits = matches!(
             change,
