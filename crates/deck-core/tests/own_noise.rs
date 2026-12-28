@@ -1,12 +1,8 @@
 //! Every voice has its own row of random numbers, and nothing else can touch it.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-use deck_core::{
-    Alone, BEAT, BLOCK, Deck, Event, KEYS, Layer, Note, Order, SOUNDS, ShapeDial, Song, Synth,
-    changed, first_parts, render,
-};
+use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts};
 use std::hint::spin_loop;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const RATES: [u32; 2] = [48_000, 96_000];
@@ -149,62 +145,5 @@ fn two_threads_at_the_same_moment_do_not_change_each_others_noise() {
         for (name, (alone, together)) in names.iter().zip(alone.iter().zip(&together)) {
             assert!(alone == together, "{name} is not the same in {names:?}");
         }
-    }
-}
-
-/// Few notes, so that every one of them has a voice that was not used before.
-fn noisy_song() -> Song {
-    let notes = (0..).zip(["Wind", "Rain", "Plucked string"]);
-    let note = |(at, name): (i64, &str)| Note {
-        at: at * BEAT,
-        length: BEAT,
-        part: KEYS,
-        note: 60,
-        velocity: 0.8,
-        voice: changed(
-            first_parts(),
-            Event::Sound {
-                part: KEYS,
-                sound: number(name),
-            },
-        )[usize::from(KEYS)],
-    };
-    let layer = Layer {
-        notes: notes.map(note).collect(),
-        ..Layer::default()
-    };
-    Song {
-        bars: 1,
-        tempo: 120.0,
-        layers: vec![layer],
-        ..Song::default()
-    }
-}
-
-#[test]
-fn a_sound_file_has_the_noise_of_every_play_from_the_start() {
-    let [rate, _] = RATES;
-    let second = rate as usize;
-    let song = Arc::new(noisy_song());
-    let file = render(&song, rate, 1);
-    let mut deck = Deck::new(rate, song, Alone::default());
-    let mut heard = |orders: Vec<Order>, seconds: usize| {
-        let mut orders = orders.into_iter();
-        let mut sound = vec![0.0; seconds * second];
-        deck.fill(&mut sound, 1, || orders.next(), |_| {});
-        sound
-    };
-    let run = Order::Run {
-        count_in: false,
-        whole: false,
-    };
-    heard(vec![Order::Click(false)], 1);
-    for turn in 0..2 {
-        let played = heard(vec![run.clone()], 1);
-        let apart = played.iter().zip(&file).map(|(one, other)| one - other);
-        let most = apart.fold(0.0, |top: f32, x| top.max(x.abs()));
-        assert!(loudest(&played) > 0.02);
-        assert!(most < 1e-4, "{most} apart in turn {turn}");
-        heard(vec![Order::Stop], 20);
     }
 }

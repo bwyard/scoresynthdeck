@@ -395,6 +395,14 @@ fn it_asks_for_no_memory_when_it_begins_anywhere_or_gets_another_song() {
     playing.pass(30, "all quiet, and then another part");
     playing.order([Order::Stop]);
     playing.pass(10, "after it stopped");
+    let (count_in, whole) = (false, false);
+    for held in [true, false] {
+        playing.play([if held { on(KEYS, 60) } else { off(KEYS, 60) }]);
+        playing.order([Order::Run { count_in, whole }]);
+        playing.pass(5, "from its start again");
+        playing.order([Order::Stop, Order::Run { count_in, whole }]);
+        playing.pass(5, "and again, while it still rings");
+    }
 }
 
 #[test]
