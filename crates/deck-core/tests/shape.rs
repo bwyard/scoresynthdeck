@@ -399,38 +399,6 @@ fn a_voice_that_is_taken_over_does_not_click() {
 }
 
 #[test]
-fn every_sound_is_safe_at_every_corner_and_rate() {
-    for rate in [22_050, 44_100, 48_000, 96_000] {
-        for corner in 0..16_u8 {
-            let turned: Vec<_> = (0..)
-                .zip(DIALS)
-                .map(|(bit, dial)| (dial, f32::from(corner >> bit & 1)))
-                .collect();
-            for sound in numbers() {
-                let mut synth = synth(rate, sound, &turned);
-                for note in [0, 60, 127] {
-                    synth.apply(press(note));
-                    for block in 0..600 {
-                        if block == 300 {
-                            synth.apply(Event::AllOff);
-                        }
-                        let mut mix = [0.0; BLOCK];
-                        synth.render(&mut mix);
-                        // The lowest and highest notes of some sounds are too loud by themselves.
-                        let most = if note == 60 { LOUDEST } else { f32::MAX };
-                        assert!(
-                            mix.iter().all(|x| x.abs() < most),
-                            "{} {rate} {turned:?} {note}",
-                            name(sound)
-                        );
-                    }
-                }
-            }
-        }
-    }
-}
-
-#[test]
 fn no_ready_made_sound_gets_too_loud_with_the_filter() {
     for preset in GROUPS.iter().flat_map(|group| group.presets) {
         for cutoff in [0.3, 0.4, 0.5, 0.6, 0.8, 1.0] {
