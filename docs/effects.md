@@ -45,7 +45,8 @@ ui                   the page
   of pitch can be in it, and every repeat goes through them again
 - Every cable that closes a loop has a guard: what is too low to be heard is taken out, then a limiter. It holds even
   if everything in the loop is at its loudest
-- After 10 seconds without a new sound, the loops of a chain fade out. A loop that howls by itself ends too. While
+- After 10 seconds without a new sound, the loops of a chain fade out in 5 seconds, and the own repeats of an echo with
+  them. A loop that howls by itself ends too. A hall rings out by itself, which can take longer than a minute. While
   **Freeze** is held, that waits
 - Every chain ends in a limiter of its own
 

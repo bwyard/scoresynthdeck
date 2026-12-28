@@ -268,11 +268,11 @@ fn a_cable_that_goes_takes_its_movement_along() {
         to: own,
         toward: 1.0,
     };
-    let moved = patch.moving(mover).unwrap();
-    assert_eq!(moved.movers().count(), 2);
-    assert_eq!(moved.cut(End::In, End::Box(echo)).movers().count(), 1);
-    assert_eq!(moved.remove(echo).movers().count(), 1);
-    assert_eq!(moved.still(own), patch);
+    let with = patch.moving(mover).unwrap();
+    assert_eq!(with.movers().count(), 2);
+    assert_eq!(with.cut(End::In, End::Box(echo)).movers().count(), 1);
+    assert_eq!(with.remove(echo).movers().count(), 1);
+    assert_eq!(with.still(own), patch);
     assert_eq!(patch.remove(echo).moving(mover), Err(Refused::NotThere));
 }
 

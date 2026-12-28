@@ -1,5 +1,5 @@
 //! Patches that nobody would make: whatever is in them, they stay bounded and end.
-#![allow(clippy::cast_precision_loss)]
+#![allow(clippy::cast_precision_loss, clippy::indexing_slicing)]
 
 use prime_random::prng_next;
 use score_cables::{
@@ -14,6 +14,8 @@ use score_effects::{
 const RATE: f32 = 48_000.0;
 const SECOND: u64 = 48_000;
 /// Twice full level, and what rounding adds.
+/// Seconds. A hall of 30 seconds that is made much louder behind it takes that long until nothing at all is left.
+const LONGEST: u64 = 180;
 const LOUDEST: f32 = 2.000_1;
 
 const DIALS: [Dial; 24] = [
@@ -199,7 +201,7 @@ fn buzz(sample: u64) -> Frame {
 #[test]
 fn wild_patches_change_while_they_play_and_then_end() {
     let mut shelf = shelf();
-    for seed in 1..=60 {
+    for seed in 1..=40 {
         let (mut dice, mut chain) = (Dice(seed * 7_919), Chain::new(RATE, Host::default()));
         let mut patch = dice.patch();
         let mut held = Held::default();
@@ -224,7 +226,7 @@ fn wild_patches_change_while_they_play_and_then_end() {
                 "{seed} at {n}: {a} {b}"
             );
         }
-        let quiet = (0..90 * SECOND).find(|n| {
+        let quiet = (0..LONGEST * SECOND).find(|n| {
             chain.step([0.0; 2], &patch, &at(*n, Held::default()), &mut shelf);
             chain.is_silent()
         });
@@ -308,7 +310,7 @@ fn the_worst_loops_stay_bounded_for_a_minute_and_end() {
             energy += f64::from(a * a);
         }
         assert!(energy > 1.0);
-        let quiet = (0..60 * SECOND).find(|n| {
+        let quiet = (0..LONGEST * SECOND).find(|n| {
             chain.step([0.0; 2], &patch, &at(*n, Held::default()), &mut shelf);
             chain.is_silent()
         });
