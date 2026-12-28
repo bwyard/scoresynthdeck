@@ -24,6 +24,9 @@ keys follow it while their own Place is in the middle, and then the page says **
 
 A pad or the keys that are off are not recorded either.
 
+What is recorded is where it was heard. Once a sound with a Place of its own is in the layer, every note of it says where
+it is, and the layer itself is in the middle. Before that the layer has the side of **Groups**.
+
 ## The way of a sound
 
 ```text
