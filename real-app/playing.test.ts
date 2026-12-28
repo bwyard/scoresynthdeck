@@ -412,12 +412,6 @@ describe('the list of steps', () => {
     type File = Awaited<ReturnType<typeof saveSong>>['file'];
     const roundsIn = (file: File) =>
       [0, 1, 2, 3].filter((round) => file.most(round * 2 * BAR, round * 2 * BAR + 0.3) > 0.01);
-    const openExtras = async () => {
-      await app.pressOnScreen('Main');
-      await app.pressOnScreen('Build');
-      await app.pressOnScreen('Notes');
-      await app.pressOnScreen('Extras');
-    };
     await app.press('New');
     await app.set('Speed', '100');
     await app.set('Loop', '2 bars');
@@ -431,6 +425,7 @@ describe('the list of steps', () => {
     const always = await savedAfter('');
     expect(roundsIn(always.file)).toEqual([0, 1, 2, 3]);
 
+    await app.pressOnScreen('More');
     await app.pressOnScreen('Extras');
     await app.pressOnScreen('Plays less often');
     await app.pressOnScreen('Plays less often');
@@ -451,19 +446,22 @@ describe('the list of steps', () => {
     const again = await savedAfter(sometimes.name);
     expect(roundsIn(again.file)).toEqual(rounds);
 
-    await openExtras();
+    // The page is still at the extras.
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Build');
+    await app.pressOnScreen('Notes');
     const [first = 0] = rounds;
     const isC4 = (file: File) => file.notes(first * 2 * BAR + 0.1).includes(60);
     expect(isC4(again.file)).toBe(true);
     const sound = () => app.text('[aria-label="Sound of this note"] option:checked');
     await app.setOnScreen('Sound of this note', 'Pad 1');
-    await expect.poll(sound).toMatch(/^Pad 1, /);
+    await expect.poll(sound).toMatch(/^pad 1, /);
     const other = await savedAfter(again.name);
     expect(roundsIn(other.file).length).toBeGreaterThan(0);
     const same = (file: File) => file.most(0, 8 * BAR);
     expect(same(other.file)).not.toBe(same(again.file));
     await app.press('Undo');
-    await expect.poll(sound).not.toMatch(/^Pad 1, /);
+    await expect.poll(sound).not.toMatch(/^pad 1, /);
   });
 });
 

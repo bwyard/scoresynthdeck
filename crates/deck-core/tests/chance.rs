@@ -208,7 +208,7 @@ fn a_chord_plays_whole_or_not_at_all_and_other_steps_and_sounds_go_their_own_way
             how: NoteChange::Remove { layer: 0, index: 1 },
         }],
     );
-    assert!(sound(&with_organ, 8) != sound(&without, 8));
+    assert_ne!(sound(&with_organ, 8), sound(&without, 8));
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn in_the_beat_it_stays_with_its_step_and_goes_with_it() {
     let always = after(song.clone(), [rare(3, 0, 100), rare(3, 160, 200)]);
     assert!(always.special.is_empty() && !always.has_extras());
     assert_eq!(special(&after(song.clone(), [rare(3, 0, 0)]))[0], (3, 0, 1));
-    assert!(after(song, [Change::Clear]).special.is_empty());
+    assert_eq!(after(song, [Change::Clear]).special, []);
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn it_is_copied_pasted_kept_and_changed_together_with_its_note() {
     let less = Change::Notes {
         how: SpanChange::TakeAway { span },
     };
-    assert!(after(song.clone(), [less]).special.is_empty());
+    assert_eq!(after(song.clone(), [less]).special, []);
     let (_, kept) = song.kept(None).unwrap();
     let chances: Vec<_> = kept.layers[0]
         .notes
@@ -394,7 +394,7 @@ fn every_part_has_its_own_and_one_that_is_different_in_one_place_follows_the_oth
     );
     assert!(song.is_different(None) && song.has_extras());
     let usual = after(song, [arrange(Arrange::Open { section: 0 })]);
-    assert!(usual.special.is_empty());
+    assert_eq!(usual.special, []);
     // It is found in a part that is not open too.
     assert!(usual.has_extras());
     let changed = after(usual.clone(), [rare(3, 0, 25), rare(5, 0, 25)]).followed_from(&usual);

@@ -8,6 +8,7 @@ import type { Mix } from "./Mix";
 import type { Place } from "./Place";
 import type { Sample } from "./Sample";
 import type { Section } from "./Section";
+import type { Special } from "./Special";
 
 export type Song = { tempo: number, 
 /**
@@ -17,7 +18,11 @@ swing: number, bars: number, steps: (number | null)[][],
 /**
  * The notes of the beat that are not on one of these steps.
  */
-between: Array<Hit>, layers: Array<Layer>, beat: Level, 
+between: Array<Hit>, 
+/**
+ * Which steps of the beat have more than their note.
+ */
+special: Array<Special>, layers: Array<Layer>, beat: Level, 
 /**
  * Whether the beat is different only here.
  */

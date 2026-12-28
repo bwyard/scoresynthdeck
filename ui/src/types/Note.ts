@@ -8,4 +8,12 @@ at: number, length: number, note: number, loudness: number,
 /**
  * The name of its sound.
  */
-sound: string, };
+sound: string, 
+/**
+ * The pad it is from, or 0 for the piano.
+ */
+part: number, 
+/**
+ * How often it plays, in percent.
+ */
+chance: number, };

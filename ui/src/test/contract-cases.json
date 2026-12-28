@@ -733,6 +733,15 @@
           {
             "change": {
               "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 160, "chance": 30 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
               "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 200 }
             }
           }

@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { beatOf, beatSteps, stepText } from './hits';
 import { beatRows, layerRows, nextIn, rowText } from './listing';
 import type { Arrow } from './steer';
@@ -34,6 +34,7 @@ const openExtras = async (more: Partial<Song> = {}) => {
   await all.user.click(line('Build'));
   await all.user.click(line('Notes'));
   const { deck, session, user } = all;
+  await user.click(line('More'));
   await user.click(line('Extras'));
   return {
     ...all,
@@ -48,10 +49,10 @@ const openExtras = async (more: Partial<Song> = {}) => {
 /** With a step of pad 3 in the beat. */
 const openBeat = async () => {
   const all = await openExtras();
-  await all.deck.edit({ kind: 'step', part: 3, step: 0, note: 35 });
+  await all.session.tape.edit({ kind: 'step', part: 3, step: 0, note: 35 });
   await all.user.selectOptions(
     screen.getByRole('combobox', { name: 'What to show' }),
-    screen.getByRole('option', { name: /^Beat of Pad 3/ }),
+    screen.getByRole('option', { name: /^Beat of pad 3/ }),
   );
   all.deck.edit.mockClear();
   return all;
@@ -107,10 +108,10 @@ describe('how often a note plays', () => {
   });
 
   it('is taken back by undo', async () => {
-    const { deck, user, notes } = await openExtras();
+    const { session, user, notes } = await openExtras();
     await user.click(line('Plays less often'));
     expect(notes()[0]?.chance).toBe(90);
-    await deck.undo();
+    await session.tape.undo();
     expect(notes()[0]?.chance).toBe(100);
   });
 
@@ -125,9 +126,12 @@ describe('how often a note plays', () => {
   });
 
   it('can be seen in the beat, also when nobody can see the edge of a step', async () => {
-    const { deck, session, user } = await openBeat();
-    await deck.edit({ kind: 'note', how: { kind: 'hitChance', part: 3, at: 0, chance: 50 } });
-    session.select(3);
+    const { session, user } = await openBeat();
+    await session.tape.edit({
+      kind: 'note',
+      how: { kind: 'hitChance', part: 3, at: 0, chance: 50 },
+    });
+    session.hearPart(3);
     await user.click(line('Beat'));
     const step = screen.getByRole('button', { name: 'Step 1, plays 50%' });
     expect(step).toHaveTextContent('50%');
@@ -140,9 +144,9 @@ describe('the sound of a note', () => {
     const { changes, user, notes } = await openExtras();
     expect(within(sound()).getAllByRole('option')).toHaveLength(18);
     expect(sound()).toHaveDisplayValue('Organ');
-    await user.selectOptions(sound(), within(sound()).getByRole('option', { name: /^Pad 3, / }));
+    await user.selectOptions(sound(), within(sound()).getByRole('option', { name: /^pad 3, / }));
     expect(changes()).toEqual([hit({ kind: 'sound', layer: 0, index: 0, part: 3 })]);
-    expect(sound()).toHaveDisplayValue(/^Pad 3, Kick/);
+    expect(sound()).toHaveDisplayValue(/^pad 3, Kick/);
     expect(within(sound()).getAllByRole('option')).toHaveLength(17);
     expect(notes().map(({ sound: name }) => name)).toEqual(['Kick', 'Organ']);
     expect(line(/^Bar 1, step 1, C4, .*, Kick$/)).toBeVisible();
@@ -159,7 +163,7 @@ describe('the sound of a note', () => {
     await expect.poll(() => notes()[0]?.part).toBe(16);
     turn(2, -99);
     await expect.poll(() => notes()[0]?.part).toBe(0);
-    expect(sound()).toHaveDisplayValue(/^Piano, /);
+    expect(sound()).toHaveDisplayValue(/^piano, /);
   });
 
   it('stays the same when somebody picks what the note has already', async () => {
@@ -173,20 +177,24 @@ describe('the page of the extras', () => {
   it('goes back to the note with Close', async () => {
     const { user } = await openExtras();
     await user.click(line('Close'));
-    expect(line('Extras')).toBeVisible();
     expect(line('More')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Extras' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Chance' })).toBeNull();
   });
 
   it('is only there for a line with a note', async () => {
     const { turn, user } = await openExtras();
     await user.click(line('Close'));
+    await user.click(line('More'));
+    expect(line('Extras')).toBeVisible();
     turn(0, 1);
     await expect.poll(() => screen.queryByRole('button', { name: 'Extras' })).toBeNull();
   });
 
   it('is reached with arrows and OK', async () => {
     const { changes, press } = await openExtras();
+    // Nothing has a size in these tests.
+    vi.spyOn(sound(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 10, 10));
     line('Plays less often').focus();
     press('ok');
     await expect.poll(changes).toHaveLength(1);

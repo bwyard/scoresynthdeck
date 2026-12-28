@@ -1279,9 +1279,9 @@ mod tests {
         assert_eq!(of(&both), (4, 50));
         let one = both.undone();
         assert_eq!(of(&one), (4, always));
-        let none = one.undone();
-        assert_eq!(of(&none), (part, always));
-        assert!(none.undone().song().is_empty());
+        let first = one.undone();
+        assert_eq!(of(&first), (part, always));
+        assert!(first.undone().song().is_empty());
     }
 
     #[test]
@@ -1311,7 +1311,7 @@ mod tests {
         assert_eq!(of(&both), [(0, 50), (BEAT, 25)]);
         let one = both.undone();
         assert_eq!(of(&one), [(0, 50)]);
-        assert_eq!(of(&one.undone()), []);
+        assert_eq!(of(&one.clone().undone()), []);
         // Taking the note away takes this with it, and undo brings both back.
         let without = one.edited(Change::Step {
             part: 1,

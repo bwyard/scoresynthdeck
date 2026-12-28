@@ -12,6 +12,7 @@ const song = {
     { part: 1, at: 160, note: 34 },
     { part: 1, at: 1040, note: 35 },
   ],
+  special: [],
 };
 const notes = (...at: readonly number[]) => at.map((at) => ({ at, note: 40 }));
 

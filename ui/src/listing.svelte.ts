@@ -172,6 +172,7 @@ export const createListing = (around: Around) => {
     parts,
     name,
     soundOf: around.soundOf,
+    soundAt: (index) => layer?.notes[index]?.sound,
     onLine,
     change,
   });

@@ -23,7 +23,9 @@ const CURRENT: &str = "current";
 const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-const FORMAT: u32 = 6;
+///
+/// 6 belongs to the mixer, so a version with only this one of the two must not be released.
+const FORMAT: u32 = 7;
 /// A song in which every note always plays.
 const SAMPLES: u32 = 5;
 /// A song without samples, and without pads that stop others. It can have new synths, which an older app does not
@@ -473,7 +475,7 @@ mod tests {
     use super::*;
     use deck_core::{
         Arpeggio, Arrange, Change, Chord, Easy, Effects, Ending, EndingKind, Extra, Levels, Mix,
-        MixDial, Movement, Note, NoteChange, Output, Pace, Part, Scale, SectionName, Shape,
+        MixDial, Movement, Note, NoteChange, Output, Pace, Part, STEP, Scale, SectionName, Shape,
         SoundGroup, Source, Speakers, Strum, When, first_parts,
     };
 
@@ -1219,7 +1221,7 @@ mod tests {
         let song = Song { layers, ..beat() };
         let old = text_of(&song)?;
         assert!(!old.contains("extra") && !old.contains("special"));
-        assert!(!old.contains("\"format\":6"));
+        assert!(!old.contains("\"format\":7"));
         let of = |chance| Change::Note {
             how: NoteChange::Chance {
                 layer: 0,
@@ -1229,7 +1231,7 @@ mod tests {
         };
         let in_layer = song.changed(of(50));
         let text = text_of(&in_layer)?;
-        assert!(text.contains("\"format\":6") && text.contains("\"extra\":{\"chance\":50}"));
+        assert!(text.contains("\"format\":7") && text.contains("\"extra\":{\"chance\":50}"));
         // Always is as before, to the last letter.
         let back = in_layer.changed(of(100));
         assert_eq!(text_of(&back)?, old);
@@ -1249,9 +1251,9 @@ mod tests {
             step: 0,
             note: None,
         });
-        assert!(without.special.is_empty());
+        assert_eq!(without.special, []);
         let text = text_of(&without)?;
-        assert!(text.contains("\"format\":6"));
+        assert!(text.contains("\"format\":7"));
         std::fs::write(&file, text.replace("\"chance\":25", "\"chance\":0"))?;
         assert!(open(place.path(), "song-1").is_err());
         Ok(())
