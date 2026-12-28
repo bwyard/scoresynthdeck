@@ -231,6 +231,8 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen(await app.text(KEEP));
     await expect.poll(() => app.text(STATUS)).toContain('It is here in every song');
     await app.press('New');
+    // New shows the whole song again when it is done, with the speed from before.
+    await expect.poll(() => app.text(STATUS)).toContain('A new song');
     await app.set('Speed', '120');
     await openBuild();
     await app.pressOnScreen('Layers');
