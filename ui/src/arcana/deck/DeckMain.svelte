@@ -12,7 +12,7 @@
 
 <div>
   <Screen {session} />
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <p role="status" class={{ state: session.stage.text }}>
       {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
       {session.stage.after(session.message)}

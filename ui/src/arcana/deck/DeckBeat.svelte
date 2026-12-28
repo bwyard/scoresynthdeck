@@ -31,7 +31,7 @@
     path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
     next="Hit a pad to go to its beat"
   />
-  <header>
+  <header role="group" aria-label="Which sound">
     <Button size="tight" aria-label="Sound before" onclick={session.commands.previousSound}
       >◀</Button
     >
@@ -61,7 +61,7 @@
       No other sound has a beat yet
     {/if}
   </p>
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />
     <Swing tape={session.tape} />
   </footer>

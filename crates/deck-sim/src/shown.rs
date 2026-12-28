@@ -442,6 +442,10 @@ pub enum Touched {
     Press {
         button: &'static str,
     },
+    /// A button was let go, so that holding it can mean something else.
+    Release {
+        button: &'static str,
+    },
     /// Something on another device that has this as its job.
     Do {
         command: &'static str,
@@ -488,6 +492,9 @@ impl From<Control> for Touched {
             Control::Turn { knob, by } => Self::Turn { knob, by },
             Control::Lowest(note) => Self::Lowest { note },
             Control::Press(button) => Self::Press {
+                button: button_name(button),
+            },
+            Control::Release(button) => Self::Release {
                 button: button_name(button),
             },
         }
@@ -602,7 +609,7 @@ mod tests {
     #[test]
     fn the_window_is_told_what_was_touched() -> Result<(), serde_json::Error> {
         let shown = |control| to_value(Touched::from(control));
-        let expected: [(Control, Value); 3] = [
+        let expected: [(Control, Value); 4] = [
             (
                 Control::Turn { knob: 2, by: -1 },
                 json!({ "kind": "turn", "knob": 2, "by": -1 }),
@@ -611,6 +618,10 @@ mod tests {
             (
                 Control::Press(Button::OctaveUp),
                 json!({ "kind": "press", "button": "octaveUp" }),
+            ),
+            (
+                Control::Release(Button::Ok),
+                json!({ "kind": "release", "button": "ok" }),
             ),
         ];
         for (control, wanted) in expected {

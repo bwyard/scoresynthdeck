@@ -22,7 +22,7 @@
   const isEmpty = $derived(text.trim() === '');
 </script>
 
-<div>
+<div role="group" aria-label="Type a name">
   <span>
     <TextBox
       {label}

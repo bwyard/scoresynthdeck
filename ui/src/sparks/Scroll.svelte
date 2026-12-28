@@ -1,12 +1,24 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  type Props = { columns?: number; children: Snippet };
+  type Props = {
+    columns?: number;
+    /** What is in it, when nothing around it says so. */
+    name?: string;
+    children: Snippet;
+  };
   /** A list that goes on below. The arrows know it by its `data-scrolls`. */
-  const { columns = 1, children }: Props = $props();
+  const { columns = 1, name, children }: Props = $props();
 </script>
 
-<div data-scrolls style:--columns={columns}>{@render children()}</div>
+<div
+  data-scrolls
+  role={name === undefined ? undefined : 'group'}
+  aria-label={name}
+  style:--columns={columns}
+>
+  {@render children()}
+</div>
 
 <style>
   /* The edge leaves room for the line around what the arrows are at. */
