@@ -44,7 +44,7 @@ The linter stops the deck from using anything that is only for the computer.
 ## Licence
 [Apache License 2.0](LICENSE). The sounds come from
 [mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) by Oliver Rockstedt, a Rust version of
-[Plaits](https://github.com/pichenettes/eurorack) (MIT) by Emilie Gillet of Mutable Instruments, from [Score](https://github.com/bwyard/score-studio) (Apache-2.0), and from our own
+[Plaits](https://github.com/pichenettes/eurorack) (MIT) by Emilie Gillet of Mutable Instruments, from [Score](https://github.com/bwyard/score-engine) (Apache-2.0), and from our own
 `crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
 (MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). BeepBox FM

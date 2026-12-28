@@ -27,7 +27,7 @@ const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
 The sounds come from mi-plaits-dsp by Oliver Rockstedt, a Rust version of Plaits
 by Emilie Gillet of Mutable Instruments,
-and from Score (github.com/bwyard/score-studio, Apache License 2.0).
+and from Score (github.com/bwyard/score-engine, Apache License 2.0).
 MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Public License 2.0).
 It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
 The same is true for these, with the same licence: cssparser and cssparser-macros
@@ -57,13 +57,9 @@ const EMPTY_FORM = /<(year|owner|copyright holders)>/;
 /** These licences ask to keep the line that says who has the copyright. */
 const NEEDS_NAMES = /^(MIT|BSD|zlib)/;
 const NO_NAMES = '(The licence file of this work does not say who has the copyright.)';
-/** The only ones that get the file of Prime. Another package can have a name like these. */
-const PRIME = /^prime-(osc|random|signal) /;
 
-const textOf = async ({ name, text }: RustLicence, works: readonly string[]) => {
+const textOf = ({ name, text }: RustLicence, works: readonly string[]) => {
   if (EMPTY_FORM.test(text)) {
-    // The commit of Prime that is used here has no licence file yet. This is the one it got later.
-    if (works.every((work) => PRIME.test(work))) return [await read('prime.txt')];
     throw new Error(
       `${works.join(', ')}: no licence file was found. Say in about.toml where it is`,
     );
@@ -77,11 +73,11 @@ const ofRust = async () => {
   const { licenses } = JSON.parse(await run('cargo', 'about', 'generate', ...how)) as {
     licenses: readonly RustLicence[];
   };
-  const entries = licenses.map(async (licence) => {
+  const entries = licenses.map((licence) => {
     const works = licence.used_by.map(({ crate }) => `${crate.name} ${crate.version}`);
-    return entry(licence.name, works, await textOf(licence, works));
+    return entry(licence.name, works, textOf(licence, works));
   });
-  return (await Promise.all(entries)).join('\n');
+  return entries.join('\n');
 };
 
 /** Score is not published, and cargo-about leaves out what is not. */
