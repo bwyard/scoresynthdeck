@@ -358,6 +358,62 @@ describe('the names of the pads', () => {
     expect(session.padName(PIANO)).toBe('Classic synth');
   });
 
+  describe('after a kit', () => {
+    const PIANO_KNOBS = [0.3, 0.5, 0.5, 0.5];
+    const ORGAN_KNOBS = [0.9, 0.5, 0.5, 0.5];
+    /** Pad 3 plays the grand piano, and gets this from the kit. The deck says so before it answers. */
+    const openKit = async (sound: number, knobs: number[], turned = PIANO_KNOBS) => {
+      const all = await begin();
+      const { deck, session } = all;
+      const withPad = (part: object) =>
+        session.parts.map((it, at) => (at === 3 ? { ...it, ...part } : it));
+      session.hitPad('finger', 3);
+      session.choose({ list: 'ready', at: 0 });
+      const old = withPad({ knobs: turned });
+      deck.tell('parts', old);
+      const parts = withPad({ sound, knobs });
+      deck.openKit.mockImplementationOnce(() => {
+        deck.tell('parts', parts);
+        return Promise.resolve([{ parts, song: session.tape.song }, null]);
+      });
+      await session.sampling.openKit('Mine');
+      return {
+        ...all,
+        undo: () => {
+          deck.tell('parts', old);
+        },
+      };
+    };
+
+    it.each([
+      ['another synth', 3, ORGAN_KNOBS, 'Big kick'],
+      ['the same synth', 1, ORGAN_KNOBS, 'Church organ'],
+      ['a sound that is not ready-made', 1, [0.1, 0.1, 0.5, 0.5], 'Organ'],
+    ] as const)('are those of the new sounds: %s', async (_, sound, knobs, name) => {
+      const { session } = await openKit(sound, [...knobs]);
+      expect(session.nameFor(3)).toBe(name);
+      expect(session.isChanged).toBe(false);
+    });
+
+    it('go on from the new sound with Sound −', async () => {
+      const { deck, session } = await openKit(3, ORGAN_KNOBS);
+      session.commands.previousSound();
+      expect(session.nameFor(3)).toBe('Church organ');
+      expect(deck.play).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'ready', knobs: ORGAN_KNOBS }),
+      );
+    });
+
+    it('come back with Undo, also when another sound was picked in between', async () => {
+      const { session, undo } = await openKit(3, ORGAN_KNOBS, [0.4, 0.5, 0.5, 0.5]);
+      session.choose({ list: 'ready', at: 1 });
+      expect(session.nameFor(3)).toBe('Church organ');
+      undo();
+      expect(session.nameFor(3)).toBe('Grand piano');
+      expect(session.isChanged).toBe(true);
+    });
+  });
+
   it('stay when a knob is turned on a sound the deck began with', async () => {
     const { deck, session } = await begin();
     const all = await deck.everything();

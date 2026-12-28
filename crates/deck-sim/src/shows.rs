@@ -2,8 +2,9 @@
 
 use crate::disk::Place;
 use crate::files::{self, Result, Saved};
-use crate::samples;
+use crate::samples::{self, Search};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 
 const NAME: &str = "show";
@@ -82,14 +83,29 @@ pub struct Wrong {
     pub why: String,
 }
 
+/// What is wrong with these songs, by their names.
+pub fn wrong_in(place: Place, songs: &[String]) -> BTreeMap<String, Wrong> {
+    samples::searching(place, |search| {
+        let mut wrong = BTreeMap::new();
+        for name in songs {
+            if !wrong.contains_key(name)
+                && let Some(why) = wrong_with(place, search, name)
+            {
+                wrong.insert(name.clone(), why);
+            }
+        }
+        wrong
+    })
+}
+
 /// Looks at a song before the show. It reads its notes, and only whether the files of its recordings and samples are
 /// there.
-pub fn wrong_with(place: Place, name: &str) -> Option<Wrong> {
+fn wrong_with(place: Place, search: &Search, name: &str) -> Option<Wrong> {
     let missing = match files::look_at_song(place, name) {
         Ok(song) if !files::has_recordings(place, &song) => {
             Some("a recording in it is gone".to_owned())
         }
-        Ok(song) => samples::first_missing(place, &song),
+        Ok(song) => samples::first_missing(search, &song),
         Err(problem) => {
             let why = problem.to_string();
             return Some(Wrong { is_out: true, why });
@@ -102,6 +118,7 @@ pub fn wrong_with(place: Place, name: &str) -> Option<Wrong> {
 mod tests {
     use super::*;
     use crate::pretend_disk::{Goes, Pretend};
+    use crate::samples::tests::{steps_for_five_more, with_a_missing_sample};
     use deck_core::{Layer, Song, Take};
     use std::path::Path;
 
@@ -179,6 +196,22 @@ mod tests {
     }
 
     #[test]
+    fn samples_are_looked_for_once_for_the_whole_show() {
+        let folder = Path::new("songs");
+        let more = |songs: u8| {
+            let disk = Pretend::empty();
+            let names: Vec<_> = (0..songs).map(|at| format!("song-{at}")).collect();
+            for name in &names {
+                files::save(Place::on(&disk, folder), name, &with_a_missing_sample()).unwrap();
+            }
+            steps_for_five_more(&disk, folder, |place| {
+                assert_eq!(wrong_in(place, &names).len(), names.len());
+            })
+        };
+        assert_eq!(more(1), more(20));
+    }
+
+    #[test]
     fn a_song_that_is_gone_or_damaged_is_told_and_one_without_its_recording_too() {
         let folder = tempfile::tempdir().unwrap();
         let place: Place = folder.path().into();
@@ -196,6 +229,7 @@ mod tests {
             ..Song::default()
         };
         files::save(place, "song-1", &sung).unwrap();
+        let wrong_with = |place, name: &str| wrong_in(place, &[name.to_owned()]).remove(name);
         assert_eq!(wrong_with(place, "song-1"), None);
         std::fs::remove_file(folder.path().join("microphone-5.wav")).unwrap();
         assert!(!wrong_with(place, "song-1").unwrap().is_out);
