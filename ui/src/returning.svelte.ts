@@ -22,7 +22,9 @@ type Around = {
   /** Whether the list of sounds is open. */
   readonly isLooking: () => boolean;
   readonly now: (part: number) => From;
-  readonly say: (message: string) => void;
+  readonly isBusy: () => boolean;
+  /** Does it after what the deck still does, and says why when it does not work. */
+  readonly doing: (what: string, then: () => Promise<unknown>) => Promise<boolean>;
   readonly wear: (dressed: Dressed) => void;
   readonly onback: (at: number, had: Had) => void;
 };
@@ -32,18 +34,21 @@ type Around = {
  * is on as soon as it is touched, so somebody who only looks around needs one way back, after however many.
  */
 export const createReturning = (around: Around) => {
-  const { deck, song, selected, parts, isLooking, now, say, wear, onback } = around;
+  const { deck, song, selected, parts, isLooking, now, isBusy, doing, wear, onback } = around;
   let had = $state.raw<Readonly<Record<number, Had>>>({});
 
   const old = $derived.by(() => {
     const [before, part] = [had[selected()], parts()[selected()]];
     return before && part && !isSameSound(before.part, part) ? before : undefined;
   });
+  const playAgain = (at: number, part: Part) => {
+    deck.play({ kind: 'part', part: at, to: part });
+  };
   /** The song lets go of a sample that nothing plays, so it may have to get it again. */
   const giveBack = async (at: number, part: Part) => {
     const id = cutOf(part)?.id;
     if (id === undefined) {
-      deck.play({ kind: 'part', part: at, to: part });
+      playAgain(at, part);
       return;
     }
     if (!song().samples.some((sample) => sample.id === id)) wear(await deck.useSample(id, at));
@@ -67,12 +72,12 @@ export const createReturning = (around: Around) => {
     goBack: async () => {
       if (!old) return;
       const [at, from] = [selected(), old];
-      try {
-        await giveBack(at, from.part);
+      if (!isBusy() && !cutOf(from.part)) {
+        playAgain(at, from.part);
         onback(at, from);
-      } catch (problem) {
-        say(`Not back: ${String(problem)}`);
+        return;
       }
+      if (await doing('Not back', () => giveBack(at, from.part))) onback(at, from);
     },
   };
 };
