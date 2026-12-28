@@ -18,6 +18,7 @@ mod kept;
 mod limiter;
 mod line;
 mod mix;
+mod model;
 mod movement;
 mod notes;
 mod only_here;

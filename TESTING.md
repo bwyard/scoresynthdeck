@@ -63,7 +63,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The filters of our own synths follow their formula: within 0.5 dB up to 3 kHz, and how much less exactly up to 10 kHz | inside `crates/deck-synths/src/ladder.rs` and `chip.rs` |
 | The 91 sounds of BeepBox FM: overtones as BeepBox itself makes them, pitch, envelopes and loops as its formulas say, in tune, as loud as each other on every octave, no click, and heard at every end of their sliders | `crates/deck-synths/tests/beepbox.rs`, inside `crates/deck-synths/src/beepbox/mod.rs` |
 | Our own synths are as loud as the others, and one that plays a note at a time slides and goes back to the key below | `crates/deck-core/tests/own.rs` |
-| The sounds that came later: in tune within 2 cents, heard at both ends of every slider on low and high keys, within full level with twelve notes, and every slider does what its words say | `crates/deck-core/tests/more_sounds.rs`, inside `crates/deck-core/src/score.rs` |
+| The sounds that came later: in tune within 2 cents, heard at both ends of every slider on low and high keys, within full level with twelve notes, and every slider does what its words say | `crates/deck-core/tests/more_sounds.rs`, inside `crates/deck-core/src/score.rs` and `model.rs` |
 | How a part ends: silence, rise and fade | `crates/deck-core/tests/endings.rs`, `ui/src/ending.test.ts` |
 | Fills: layers and beats in only the last bar, or in all others | `crates/deck-core/tests/fills.rs` |
 | Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |

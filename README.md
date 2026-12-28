@@ -20,6 +20,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 |---|---|
 | `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
 | `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, BeepBox FM, and four that the instrument does not play yet |
+| `crates/deck-models` | Models of real instruments: sitar, mandolin, whistle, bottle, saxophone and shakers |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, files and the window |
 | `ui` | What is on the screen (Svelte) |
@@ -45,6 +46,8 @@ Instruments, from [Score](https://github.com/bwyard/score-engine) (Apache-2.0), 
 `crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of
 them were worked out from [BeepBox](https://github.com/johnnesky/beepbox)
 (MIT), copyright 2012-2024 John Nesky and contributing authors ([what was taken](docs/beepbox.md)). BeepBox FM
-has 91 of its sounds, and how they are made was adapted from its code. The app
+has 91 of its sounds, and how they are made was adapted from its code. `crates/deck-models` was adapted from the
+[Synthesis ToolKit](https://github.com/thestk/stk), copyright 1995-2023 Perry R. Cook and Gary P. Scavone
+([its licence](crates/deck-models/LICENSE-STK)). The app
 lists the licences under "Licences". After changing a package, run
 `pnpm licences` (needs Bun and `cargo-about`).

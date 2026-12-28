@@ -14,7 +14,7 @@ const SECOND: usize = 48_000;
 /// Noise and plucks differ every time, so they are played more than once.
 const TIMES: usize = 6;
 /// Made of noise or of clashing tones, so they have no note to measure.
-const NO_NOTE: [&str; 31] = [
+const NO_NOTE: [&str; 44] = [
     "Swarm",
     "Wind",
     "Rain",
@@ -46,6 +46,19 @@ const NO_NOTE: [&str; 31] = [
     "Tin hat",
     "Open tin hat",
     "Whispering hat",
+    "Maraca",
+    "Cabasa",
+    "Shekere",
+    "Jingle ring",
+    "Sleigh bells",
+    "Bamboo chimes",
+    "Angklung",
+    "Sandpaper",
+    "Drinks can",
+    "Breaking sticks",
+    "Step in snow",
+    "Step on gravel",
+    "Coin in a mug",
 ];
 /// Too short to measure as it comes.
 const SHORT: [&str; 4] = ["Conga", "Tall conga", "Claves", "Round kick"];
@@ -224,7 +237,7 @@ fn dials(sound: &Sound, name: &str) -> Vec<u8> {
 }
 
 /// A song has the number of a sound and not its name, so this list may only get longer.
-const NAMES: [&str; 102] = [
+const NAMES: [&str; 120] = [
     "FM basses",
     "FM keys",
     "FM pads",
@@ -327,6 +340,24 @@ const NAMES: [&str; 102] = [
     "Buzzing reed",
     "Tuned rain",
     "Gusty wind",
+    "Buzzing sitar",
+    "Mandolin",
+    "Referee whistle",
+    "Empty bottle",
+    "Saxophone",
+    "Maraca",
+    "Cabasa",
+    "Shekere",
+    "Jingle ring",
+    "Sleigh bells",
+    "Bamboo chimes",
+    "Angklung",
+    "Sandpaper",
+    "Drinks can",
+    "Breaking sticks",
+    "Step in snow",
+    "Step on gravel",
+    "Coin in a mug",
 ];
 
 #[test]

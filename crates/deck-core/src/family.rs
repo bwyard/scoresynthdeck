@@ -5,6 +5,7 @@
 
 use crate::dials::Dial;
 use crate::fm::Rings;
+use crate::model::{Model, ModelBody};
 use crate::own::{self, OwnBody};
 use crate::plaits::{Plaits, PlaitsBody, RAIN};
 use crate::sample::{Play, Sample};
@@ -23,6 +24,8 @@ pub(crate) enum Engine {
     Sample,
     /// One of our own.
     Own(Kind),
+    /// A model of a real instrument.
+    Model(Model),
 }
 
 /// The keys between which `lift` goes up, half an octave apart.
@@ -36,6 +39,7 @@ impl Engine {
             Self::Score(recipe) => recipe.level,
             Self::Sample => sampler::LEVEL,
             Self::Own(_) => own::LEVEL,
+            Self::Model(model) => model.level,
         }
     }
 
@@ -54,6 +58,7 @@ impl Engine {
             Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
             Self::Sample => sampler::dial(knob),
             Self::Own(kind) => own::dial(kind, knob),
+            Self::Model(model) => model.dial(knob),
         }
     }
 
@@ -79,6 +84,7 @@ impl Engine {
             }
             Self::Score(_) | Self::Sample => Some(sound.fade_seconds(part.knobs)),
             Self::Own(kind) => Some(kind.fade_seconds(part.knobs)),
+            Self::Model(model) => Some(model.ring_seconds(sound, part.knobs)),
         }
     }
 
@@ -131,6 +137,7 @@ pub(crate) struct Bodies {
     score: ScoreNote,
     sampler: SamplerBody,
     own: OwnBody,
+    model: ModelBody,
 }
 
 impl Bodies {
@@ -140,6 +147,7 @@ impl Bodies {
             score: ScoreNote::default(),
             sampler: SamplerBody::default(),
             own: OwnBody::new(rate),
+            model: ModelBody::new(rate),
         }
     }
 
@@ -161,19 +169,22 @@ impl Bodies {
             Engine::Score(recipe) => self.by_score(recipe, ask, tools),
             Engine::Sample => self.sampler.block(ask, &tools),
             Engine::Own(kind) => self.own.block(kind, ask),
+            Engine::Model(model) => self.model.block(model, ask, &tools),
         }
     }
 
     /// Whether another family than this one played until now.
     fn stop_others(&mut self, engine: Engine) -> bool {
-        let [score, sampler, own] = [
+        let [score, sampler, own, model] = [
             !matches!(engine, Engine::Score(_)),
             !matches!(engine, Engine::Sample),
             !matches!(engine, Engine::Own(_)),
+            !matches!(engine, Engine::Model(_)),
         ];
         let any = (score && self.score.is_playing())
             || (sampler && self.sampler.is_playing())
-            || (own && self.own.is_playing());
+            || (own && self.own.is_playing())
+            || (model && self.model.is_playing());
         if score {
             self.score.stop();
         }
@@ -182,6 +193,9 @@ impl Bodies {
         }
         if own {
             self.own.stop();
+        }
+        if model {
+            self.model.stop();
         }
         any
     }

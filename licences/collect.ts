@@ -18,8 +18,14 @@ MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Publi
 It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
 The settings of some of the sounds were worked out from BeepBox by John Nesky,
 and the synth BeepBox FM was adapted from its code.
+The sitar, mandolin, whistle, bottle, saxophone and shakers were adapted from the
+Synthesis ToolKit by Perry R. Cook and Gary P. Scavone.
 Their licences and all the others are below. Synth Deck itself has the Apache License 2.0.
 `;
+
+/** What was taken over by hand, so that no list of packages names it. */
+const ofHand = async (file: string, users: string) =>
+  [LINE, `Used by: ${users}`, '', await readFile(path(file), 'utf8')].join('\n');
 
 const ofRust = async () => {
   const about = ['about', 'generate', '--locked', '-m', path('../crates/deck-sim/Cargo.toml')];
@@ -29,14 +35,6 @@ const ofRust = async () => {
     { maxBuffer: 64 * 1024 * 1024 },
   );
   return stdout;
-};
-
-/** What was taken over by hand, so that no list of packages names it. */
-const ofBeepBox = async () => {
-  const text = await readFile(path('beepbox.txt'), 'utf8');
-  return [LINE, 'Used by: BeepBox FM, and settings of other sounds from BeepBox', '', text].join(
-    '\n',
-  );
 };
 
 /** All licence files of a package, in the same order on every system. */
@@ -63,7 +61,14 @@ const ofWindow = async () => {
 };
 
 const target = path('../ui/src/licences.txt');
-const text = [HEAD, await ofBeepBox(), await ofRust(), await ofWindow()]
+const byHand = [
+  await ofHand('beepbox.txt', 'BeepBox FM, and settings of other sounds from BeepBox'),
+  await ofHand(
+    '../crates/deck-models/LICENSE-STK',
+    'the sitar, mandolin, whistle, bottle, saxophone and shakers',
+  ),
+];
+const text = [HEAD, ...byHand, await ofRust(), await ofWindow()]
   .join('\n')
   .replaceAll('\r\n', '\n');
 const before = await readFile(target, 'utf8').catch(() => '');
