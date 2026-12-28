@@ -11,8 +11,10 @@ const MOST_NOTES: f32 = 12.0;
 const BEND_SECONDS: f32 = 0.005;
 const MOD_SECONDS: f32 = 0.02;
 const NOTHING: f32 = 1e-4;
-/// A filter or a brightness from here on is as good as open, so Mod moves something else.
+/// A filter from here on is as good as open, so Mod moves something else.
 const OPEN: f32 = 0.9;
+/// From here on more brightness is hardly heard, so Mod moves something else too.
+const BRIGHT: f32 = 0.6;
 /// Just below open, because an open filter is taken out.
 const ALMOST_OPEN: f32 = 0.999;
 /// How much the pitch wobbles at most when Mod begins it: a little more than half a note.
@@ -55,7 +57,7 @@ impl Wheels {
         let has_movement = part.movement.amount > 0.0;
         let bright = sound
             .brightness()
-            .filter(|knob| part.knobs.get(*knob).is_some_and(|now| *now < OPEN));
+            .filter(|knob| part.knobs.get(*knob).is_some_and(|now| *now < BRIGHT));
         if has_movement {
             let most = if part.movement.is_of_pitch(sound) {
                 (part.movement.amount + MORE_WOBBLE).min(1.0)

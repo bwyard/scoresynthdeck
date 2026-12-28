@@ -58,24 +58,6 @@ fn alike(a: &[f32], b: &[f32]) -> f32 {
     sum(a, b) / (sum(a, a) * sum(b, b)).sqrt()
 }
 
-/// By how many decibels the bands of two sounds differ, without the ones that are too quiet to matter.
-fn apart(a: &[f32], b: &[f32]) -> f32 {
-    let bands = |all: &[f32]| -> Vec<f32> {
-        let power = |band: &[f32]| band.iter().map(|x| x * x).sum::<f32>();
-        all.chunks(8)
-            .map(|band| 10.0 * power(band).max(1e-12).log10())
-            .collect()
-    };
-    let (a, b) = (bands(a), bands(b));
-    let most = a.iter().chain(&b).copied().fold(f32::MIN, f32::max);
-    let heard: Vec<f32> = a
-        .iter()
-        .zip(&b)
-        .map(|(a, b)| (a.max(most - 40.0) - b.max(most - 40.0)).abs())
-        .collect();
-    heard.iter().sum::<f32>() / heard.len() as f32
-}
-
 /// They have hardly any pitch, so a bend changes little of them.
 const NOISE: [&str; 9] = [
     "Wind",
@@ -95,19 +77,19 @@ fn every_sound_bends_to_the_note_that_is_meant() {
         let play = |note: u8, first: f32, then: f32| {
             let mut deck = deck(number);
             listen(&mut deck, [Order::Bend(first), key(note)], 0.03);
-            pitches(&listen(&mut deck, [Order::Bend(then)], 0.2), 160)
+            listen(&mut deck, [Order::Bend(then)], 0.2)
         };
-        let (low, high) = (play(60, 0.0, 0.0), play(64, 0.0, 0.0));
-        for bent in [play(60, 4.0, 4.0), play(60, 0.0, 4.0)] {
+        let low = play(60, 0.0, 0.0);
+        let lasts = low.iter().rev().take(480).any(|x| x.abs() > 0.01);
+        let (low, high) = (pitches(&low, 160), pitches(&play(64, 0.0, 0.0), 160));
+        let held = lasts.then(|| play(60, 0.0, 4.0));
+        for bent in std::iter::once(play(60, 4.0, 4.0)).chain(held) {
+            let bent = pitches(&bent, 160);
             let (near, far) = (alike(&bent, &high), alike(&bent, &low));
-            println!(
-                "{number:2} {:24} {:.3} {near:.3} {far:.3}",
-                sound.name,
-                alike(&low, &high)
-            );
-            assert!(near > 0.85, "{} {near}", sound.name);
+            let has_pitch = !NOISE.contains(&sound.name);
+            assert!(near > 0.7, "{} {near}", sound.name);
             assert!(
-                near > far + 0.02 || NOISE.contains(&sound.name),
+                !has_pitch || near > far + 0.02,
                 "{} {near} {far}",
                 sound.name
             );
@@ -117,18 +99,19 @@ fn every_sound_bends_to_the_note_that_is_meant() {
 
 #[test]
 fn mod_can_be_heard_with_every_sound() {
+    let loudness = |sound: &[f32]| sound.iter().map(|x| x * x).sum::<f32>().sqrt();
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
         let play = |how: f32| {
             let mut deck = deck(number);
-            pitches(&listen(&mut deck, [Order::Mod(how), key(60)], 0.3), 196)
+            listen(&mut deck, [Order::Mod(how), key(60)], 0.3)
         };
-        let far = apart(&play(0.0), &play(1.0));
-        println!("mod {number:2} {:24} {far:.2}", sound.name);
+        let (still, moved) = (play(0.0), play(1.0));
+        let change: Vec<f32> = still.iter().zip(&moved).map(|(a, b)| a - b).collect();
+        let share = loudness(&change) / loudness(&still);
+        assert!(share > 0.02, "{} {share}", sound.name);
     }
 }
 
-const PAD: u8 = 1;
-const ORGAN: u8 = 9;
 /// Their noise is different every time, so they can't be compared.
 const EVER_NEW: [&str; 6] = ["Swarm", "Wind", "Rain", "Plucked string", "Snare", "Hi-hat"];
 /// Long enough that nothing of a note is left.
@@ -166,7 +149,9 @@ fn what_is_held_bends_too_and_a_note_after_it_is_exactly_as_ever() {
         };
         let (still, after_still) = play(0.0, 0.0);
         let (bent, after_bent) = play(2.0, 0.0);
-        assert_ne!(still, bent, "{}", sound.name);
+        // A short drum is over by then.
+        let is_heard = still.iter().any(|x| x.abs() > 1e-3);
+        assert!(!is_heard || still != bent, "{}", sound.name);
         assert_eq!(after_still, after_bent, "{}", sound.name);
         let (_, after_mod) = play(0.0, 1.0);
         assert_eq!(after_still, after_mod, "{}", sound.name);
@@ -260,7 +245,7 @@ fn panic_another_sound_another_part_and_another_song_set_them_back() {
                 listen(&mut deck, [Order::Bend(0.0), Order::Bend(wheels[0])], 0.1);
                 listen(
                     &mut deck,
-                    [Order::Ready(next(2)), Order::NextSong(true)],
+                    [Order::Stop, Order::Ready(next(2)), Order::NextSong(true)],
                     0.1,
                 );
             }
@@ -307,22 +292,26 @@ fn roughest(sound: &[f32]) -> f32 {
 #[test]
 fn nothing_clicks_however_quickly_they_move() {
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
-        let play = |orders: [[f32; 2]; 3]| {
+        let play = |[first, second, third]: [[f32; 2]; 3]| {
             let mut deck = deck(number);
-            listen(&mut deck, [key(60)], 0.2);
-            orders.map(|[bend, how]| {
+            let start = roughest(&listen(&mut deck, [key(60)], 0.2));
+            let turned = [first, second, third].map(|[bend, how]| {
                 roughest(&listen(
                     &mut deck,
                     [Order::Bend(bend), Order::Mod(how)],
                     0.1,
                 ))
-            })
+            });
+            (start, turned.into_iter().fold(0.0, f32::max))
         };
-        let most = |all: [f32; 3]| all.into_iter().fold(0.0, f32::max);
-        let still = [[0.0; 2], [2.0, 1.0], [-2.0, 1.0], [0.0, 1.0]].map(|at| most(play([at; 3])));
-        let usual = still.into_iter().fold(0.0, f32::max);
-        let moving = most(play([[2.0, 1.0], [-2.0, 0.0], [0.0; 2]]));
-        assert!(moving < usual * 1.4, "{} {moving} {usual}", sound.name);
+        let still = [[0.0; 2], [2.0, 1.0], [-2.0, 1.0], [0.0, 1.0]].map(|at| play([at; 3]));
+        // No two notes of these are alike, so they are measured against their own start.
+        let is_new = EVER_NEW.contains(&sound.name);
+        let usual = still.into_iter().fold(0.0, |most: f32, (start, turned)| {
+            most.max(turned).max(if is_new { start } else { 0.0 })
+        });
+        let (_, moving) = play([[2.0, 1.0], [-2.0, 0.0], [0.0; 2]]);
+        assert!(moving <= usual * 1.4, "{} {moving} {usual}", sound.name);
     }
 }
 

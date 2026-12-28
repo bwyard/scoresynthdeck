@@ -111,7 +111,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     steps: [
       'Plug in a MIDI keyboard that has Pitch and Mod, as two buttons, wheels or a stick. They work at once, for all that you hold and play on the keys.',
       'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Settings], then MIDI knobs and pedals, and Pitch bend.',
-      'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble. On a piano sound it is for the next keys you play.',
+      'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble.',
       'Noise, such as a hi-hat, has no pitch, so there you hear only little of it.',
       'When you pick another sound or press Panic, everything is as usual again. Let go of Pitch before you bend again.',
       'Both are only for playing. A song does not remember them yet, so what you record sounds without them.',

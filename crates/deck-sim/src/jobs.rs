@@ -174,7 +174,7 @@ fn place(value: u8) -> f32 {
 
 /// Where the pitch is, from -1 to 1. Both ends and the middle are exact.
 fn bent(low: u8, high: u8) -> f32 {
-    let away = (i32::from(high) << 7 | i32::from(low)) - MIDDLE;
+    let away = ((i32::from(high) << 7) | i32::from(low)) - MIDDLE;
     let most = if away > 0 { MIDDLE - 1 } else { MIDDLE };
     if away.abs() <= LOOSE {
         0.0
