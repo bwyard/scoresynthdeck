@@ -10,7 +10,7 @@ use crate::files::{self, Result, Saved, names, new_name, read_page, write_text};
 use crate::kits::{samples_for, song_with};
 use crate::loops::in_plain_words;
 use crate::recorder::Recorder;
-use crate::samples::{self, LONGEST_NAME, clean};
+use crate::samples::{self, LONGEST_NAME, Search, clean};
 use crate::shown::Dressed;
 use deck_core::{KEYS, Part, Sample, Song, first_parts, sample_of, sound_at};
 use serde::{Deserialize, Serialize};
@@ -81,18 +81,18 @@ fn read(place: Place, id: u64) -> Result<(Page, Song)> {
     Ok((page, song))
 }
 
-fn shown(place: Place, id: u64, page: Page, song: &Song) -> KeptSound {
+fn shown(search: &Search, id: u64, page: Page, song: &Song) -> KeptSound {
     KeptSound {
         id,
         name: page.title,
         part: Some(page.part),
-        problem: samples::first_missing(place, song),
+        problem: samples::first_missing(search, song),
     }
 }
 
-fn look(place: Place, id: u64) -> KeptSound {
+fn look(place: Place, search: &Search, id: u64) -> KeptSound {
     match read(place, id) {
-        Ok((page, song)) => shown(place, id, page, &song),
+        Ok((page, song)) => shown(search, id, page, &song),
         Err(problem) => KeptSound {
             id,
             name: files::title_of(place, &file_of(id)).unwrap_or_default(),
@@ -105,9 +105,10 @@ fn look(place: Place, id: u64) -> KeptSound {
 /// All of them, by name. One that can't be used is there too, and says why.
 pub fn list(place: Place) -> Vec<KeptSound> {
     let ids = names(place, Saved::Sound).into_iter();
-    let mut sounds: Vec<_> = ids
-        .filter_map(|name| Some(look(place, id_of(&name)?)))
-        .collect();
+    let mut sounds: Vec<_> = samples::searching(place, |search| {
+        ids.filter_map(|name| Some(look(place, search, id_of(&name)?)))
+            .collect()
+    });
     sounds.sort_by_cached_key(|kept| (kept.name.to_lowercase(), kept.id));
     sounds
 }
@@ -151,7 +152,9 @@ fn title_for(place: Place, name: &str, id: Option<u64>) -> Result<String> {
 fn write(place: Place, id: u64, page: Page) -> Result<KeptSound> {
     let song = song_of(&page).ok_or("no pad can play this")?;
     write_text(place, &file_of(id), &serde_json::to_string_pretty(&page)?)?;
-    Ok(shown(place, id, page, &song))
+    Ok(samples::searching(place, |search| {
+        shown(search, id, page, &song)
+    }))
 }
 
 /// Gives a sound another name. One that this app can't read stays as it is, or it would lose what is in it.

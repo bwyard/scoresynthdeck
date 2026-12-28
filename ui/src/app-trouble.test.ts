@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/svelte';
+import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { isCommand } from './commands';
 import { createSession, type Side } from './session.svelte';
@@ -20,6 +20,23 @@ describe('a song that can not be kept', () => {
     expect(status()).toHaveTextContent(FULL);
     deck.tell('trouble', null);
     await says('The click is off');
+  });
+
+  it('leaves room for what the last press did, on every page', async () => {
+    const { deck, user } = await open();
+    deck.tell('trouble', FULL);
+    await user.click(button('Click'));
+    expect(status()).toHaveTextContent(`${FULL}. The click is off`);
+    await user.click(button('Songs'));
+    // It began before this page opened, and is no less true here.
+    expect(status()).toHaveTextContent(`${FULL}. Pick a song to open it`);
+    deck.checkLeaving.mockRejectedValueOnce('it is locked');
+    await user.click(await screen.findByRole('button', { name: /2025/ }));
+    await says(`${FULL}. Not opened: it is locked`);
+    deck.tell('trouble', null);
+    await waitFor(() => {
+      expect(status()).toHaveTextContent(/^Not opened: it is locked$/);
+    });
   });
 
   it('is said at the start too', async () => {
@@ -99,6 +116,50 @@ describe('a speaker that is gone', () => {
     deck.tell('lost', 'the speaker is gone');
     await says('No sound: the speaker is gone');
     expect(deck.record).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('a list that can not be read', () => {
+  const begin = async () => {
+    const deck = createFakeDeck();
+    const session = createSession(deck, createStore());
+    const end = session.start();
+    await waitFor(() => {
+      expect(session.front).toBeDefined();
+    });
+    return { deck, session, end };
+  };
+  type Reads = 'begins' | 'kits' | 'own' | 'keptSounds' | 'songs';
+  const PAGES: readonly (readonly [Side, Reads])[] = [
+    ['files', 'begins'],
+    ['kits', 'kits'],
+    ['sounds', 'own'],
+    ['sounds', 'keptSounds'],
+    ['songs', 'songs'],
+  ];
+
+  it.each(PAGES)('is said on the page %s, and not only left empty', async (page, reads) => {
+    const { deck, session, end } = await begin();
+    deck[reads].mockRejectedValueOnce('there is no home folder');
+    await session.show(page);
+    expect(session.message).toBe("The list can't be read: there is no home folder");
+    end();
+  });
+
+  it('is said at the start, and after a real button', async () => {
+    const { deck, session, end } = await begin();
+    deck.undo.mockRejectedValueOnce('the song is gone');
+    deck.tell('control', { kind: 'do', command: 'undo', at: Date.now() });
+    await waitFor(() => {
+      expect(session.message).toBe('That did not work: the song is gone');
+    });
+    end();
+    deck.own.mockRejectedValueOnce('there is no home folder');
+    const again = session.start();
+    await waitFor(() => {
+      expect(session.message).toBe("My samples can't be read: there is no home folder");
+    });
+    again();
   });
 });
 
