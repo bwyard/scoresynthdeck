@@ -68,6 +68,14 @@ const NO_NOTE: [&str; 46] = [
 const SHORT: [&str; 4] = ["Conga", "Tall conga", "Claves", "Round kick"];
 /// Over before its key is let go here. Another test measures how it fades.
 const DIES_AWAY: [&str; 4] = ["Donk", "Stab", "Quick synth", "Short pluck"];
+/// Their brightness does less than that of the others. The first three are thin metal, with nothing low in it that would
+/// be left when they are dark. The last one is nearly a single low wave, with little above it to make brighter or darker.
+const BRIGHT_ALREADY: [&str; 4] = [
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Barking electric piano",
+];
 /// The first one that Score makes. Before it are those of Plaits.
 const SCORE: u8 = 24;
 /// The first one of the second lot, whose knobs are measured in `more_sounds.rs`.
@@ -425,9 +433,8 @@ fn dials_do_what_their_words_say() {
             for dial in dials(sound, name).into_iter().filter(|_| measured) {
                 let [low, high] =
                     [0.1, 0.9].map(|value| average(number, &[(dial, value)], measure));
-                // Thin metal has little that is low to begin with.
-                let is_new = number >= SECOND_LOT && name == "Brightness";
-                let least = if is_new { 1.1 } else { least };
+                let is_less = name == "Brightness" && BRIGHT_ALREADY.contains(&sound.name);
+                let least = if is_less { 1.1 } else { least };
                 if high < low * least {
                     bad.push(format!("{} {name}: {low:.2} to {high:.2}", sound.name));
                 }
@@ -923,6 +930,7 @@ fn what_is_left_out_is_still_there() {
             .iter()
             .chain(&SHORT)
             .chain(&DIES_AWAY)
+            .chain(&BRIGHT_ALREADY)
             .all(|name| synths.contains(name))
     );
     let groups = GROUPS.map(|group| group.name);

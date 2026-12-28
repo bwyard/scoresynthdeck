@@ -1,13 +1,17 @@
 //! More sounds that Score makes. They come after our own synths, because a song knows a sound by its place.
 
 use crate::dials::{Dial, List, between, picks};
-use crate::score::{Knob, Live, Recipe, Turns};
+use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::score_sounds::{DROP, GRIT, SPREAD, TOUCH, drum, held, length, live, sets};
 use crate::sounds::{BRIGHTNESS, Sound};
 use score_voices::Setting;
 
 const fn turns(dial: Dial, turns: Turns) -> Knob {
-    Knob { dial, turns }
+    Knob {
+        dial,
+        turns,
+        places: PLACES,
+    }
 }
 
 /// For an instrument without a filter of its own. In octaves above the key.
@@ -177,8 +181,9 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
         &plain(
             "kickHardcore",
             &[
-                sets(GRIT, "drive", 1.0, 40.0),
-                length("decay", 0.12, 1.2),
+                sets(GRIT, "drive", 1.0, 40.0).in_places(8),
+                length("decay", 0.12, 1.2).in_places(10),
+                // The only one of the three that is a pitch.
                 sets(DROP, "startFreq", 80.0, 3_000.0),
             ],
             0.45,
@@ -204,9 +209,9 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
         &plain(
             "snare808",
             &[
-                sets(BRIGHTNESS, "brightness", 0.0, 0.6),
-                length("decay", 0.08, 1.2),
-                sets(RATTLE, "snappy", 0.0, 1.0),
+                sets(BRIGHTNESS, "brightness", 0.0, 0.6).in_places(12),
+                length("decay", 0.08, 1.2).in_places(12),
+                sets(RATTLE, "snappy", 0.0, 1.0).in_places(12),
             ],
             3.56,
         ),

@@ -2,7 +2,7 @@
 
 use crate::dials::{Dial, List, between, picks};
 use crate::family::Engine;
-use crate::score::{Knob, Live, Recipe, Turns};
+use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::sounds::{BRIGHTNESS, LENGTH, Sound};
 use crate::synth::KNOBS;
 use score_voices::Setting;
@@ -11,6 +11,7 @@ pub(crate) const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {
     Knob {
         dial,
         turns: Turns::Live(what, low, high),
+        places: PLACES,
     }
 }
 
@@ -18,6 +19,7 @@ pub(crate) const fn sets(dial: Dial, setting: &'static str, low: f32, high: f32)
     Knob {
         dial,
         turns: Turns::Setting(setting, low, high),
+        places: PLACES,
     }
 }
 
@@ -30,6 +32,7 @@ const fn one_of(
     Knob {
         dial: picks(name, List::Words(words)),
         turns: Turns::Pick("sound", choices),
+        places: PLACES,
     }
 }
 
@@ -177,6 +180,7 @@ pub(crate) const BY_SCORE: [Sound; 25] = [
                     dial: BRIGHTNESS,
                     // More than this is mostly the knock of the hammer.
                     turns: Turns::Hardness(0.2, 1.6),
+                    places: PLACES,
                 },
                 length("envelope.decay", 0.3, 12.0),
                 sets(TOUCH, "touch", 0.15, 1.0),

@@ -370,11 +370,19 @@ fn sways(sound: &[f32]) -> f32 {
     ups.count() as f32
 }
 
+/// Their brightness does less than that of the others. `sounds.rs` says why.
+const BRIGHT_ALREADY: [&str; 4] = [
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Barking electric piano",
+];
+
 type Meaning = (&'static str, u8, fn(&[f32]) -> f32, f32);
 
 /// What the words on their knobs mean, on which key it is heard, and how much more of it there is at the end at least.
 const MEANINGS: [Meaning; 27] = [
-    ("Brightness", 60, height, 1.1),
+    ("Brightness", 60, height, 1.2),
     ("Length", 60, seconds, 1.5),
     ("Spread", 60, apart, 1.01),
     ("Edge", 60, height, 1.1),
@@ -413,6 +421,8 @@ fn their_knobs_do_what_the_words_say() {
             let (name, note, measure, least) = found.expect(dial.name);
             let [low, high] = [0.0, 1.0]
                 .map(|value| measure(&play(number, with(sound, knob, value), *note, 3.0)));
+            let is_less = *name == "Brightness" && BRIGHT_ALREADY.contains(&sound.name);
+            let least = if is_less { 1.1 } else { *least };
             if high < low * least {
                 bad.push(format!("{} {name}: {low} to {high}", sound.name));
             }
