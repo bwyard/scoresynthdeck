@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, STATUS, textThatDoesNotFit } from './checks';
+import { hear, hearNothing, STATUS, TEXTS } from './checks';
 
 const real = createApp({ width: 1280, height: 900, isDrawn: true });
 let app: App;
@@ -91,6 +91,9 @@ describe('the deck the computer opens with', () => {
     await app.press('Octave −');
     await app.press('Key 1');
     await drag('Volume', 1, 0.5, /Volume: (49|50|51)$/);
-    expect(await textThatDoesNotFit(app)).toEqual([]);
+  });
+
+  it.each(TEXTS)('has room there for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 });

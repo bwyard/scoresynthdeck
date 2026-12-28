@@ -47,10 +47,6 @@ fn named((sounds, before): &Kind) -> String {
     format!("{}{more}{number}", names.join(", "))
 }
 
-fn has_steps(section: &Section) -> bool {
-    section.steps.iter().flatten().any(Option::is_some)
-}
-
 /// Lines of the theremin are never heard together, so what covers a line here stays there, without sound.
 fn covering(layer: Layer) -> Option<Layer> {
     (!layer.lines.is_empty()).then(|| Layer {
@@ -139,7 +135,7 @@ impl Song {
         });
         let with_beat: Vec<_> = sections
             .iter()
-            .filter(|section| has_steps(section))
+            .filter(|section| section.round().has_beat())
             .collect();
         let beat = (!with_beat.is_empty()).then(|| Stem {
             name: BEAT.into(),
