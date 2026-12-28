@@ -128,6 +128,7 @@ mod tests {
     #[test]
     fn only_a_changed_song_goes_to_the_sound_thread() {
         let mut keeper = Keeper::default();
+        keeper.update(|recorder| recorder.edited(Change::Bars { bars: 2 }));
         assert!(keeper.update(Recorder::started).is_none());
         assert!(keeper.update(Recorder::undone).is_none());
         let song = keeper.update(|recorder| recorder.edited(Change::Bars { bars: 4 }));

@@ -13,7 +13,11 @@ export type Song = { tempo: number,
 /**
  * How late every second step is heard, from 0 to 1.
  */
-swing: number, bars: number, steps: (number | null)[][], 
+swing: number, bars: number, 
+/**
+ * This is the first recording, and the loop is as long as that gets. Until then `bars` is the most it can be.
+ */
+grows: boolean, steps: (number | null)[][], 
 /**
  * The notes of the beat that are not on one of these steps.
  */

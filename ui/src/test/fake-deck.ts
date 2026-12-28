@@ -334,6 +334,7 @@ export const NEW_LAYER: Layer = {
   sounds: [],
   notes: [],
   lines: [],
+  sung: null,
   output: NO_MIX.keys,
   bars: null,
   different: false,
@@ -458,6 +459,19 @@ const written = (
     }
   }
 };
+const withBars = (song: Song, bars: number): Song => written(song, { kind: 'bars', bars });
+
+const LONGEST = 8;
+const hasMusic = (song: Song) =>
+  song.layers.some((layer) => !isEmpty({ ...layer, muted: false })) ||
+  song.steps.some((_, part) => beatOf(song, part).length > 0);
+/** Whether a note would not be heard any more in a loop of so many bars. */
+const isCutBy = (song: Song, bars: number) =>
+  song.layers.some(({ notes, bars: own }) => {
+    const round = Math.min(own ?? song.bars, song.bars) * TICKS_IN_BAR;
+    return notes.some(({ at }) => at >= bars * TICKS_IN_BAR && at < round);
+  });
+const isCut = (song: Song, change: Change) => change.kind === 'bars' && isCutBy(song, change.bars);
 
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
@@ -504,6 +518,34 @@ export const createFakeDeck = (
 ) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
   let before: readonly Song[] = [];
+  /** Somebody said how long the loop is, so no recording does. */
+  let isPicked = false;
+  /** How it was before the first recording, which says how long the loop is. */
+  let first: { readonly bars: number; readonly before: readonly Song[] } | null = null;
+  /** How long that is by now. */
+  let grown = 1;
+  const endFirst = (bars: number) => {
+    if (!first) return;
+    const ended = (it: Song) => ({
+      ...withBars(it, hasMusic(it) || !first ? bars : first.bars),
+      grows: false,
+    });
+    before = [...first.before, ...before.map(ended)];
+    song = { ...ended(song), canUndo: before.length > 0 };
+    first = null;
+  };
+  const record = (on: boolean) => {
+    if (!on) {
+      endFirst(grown);
+      return song;
+    }
+    grown = 1;
+    if (isPicked || hasMusic(song) || song.order.length > 0) return song;
+    first = { bars: song.bars, before };
+    before = [];
+    song = { ...withBars(song, LONGEST), grows: true, canUndo: false };
+    return song;
+  };
   let saved: ReadonlyMap<string, Song | null> = new Map(names.map((name) => [name, null]));
   let listeners: Listeners | undefined;
   let keysPart = PIANO;
@@ -655,9 +697,15 @@ export const createFakeDeck = (
     },
     /** What is on the list of kept sounds. */
     setKept,
+    /** The recording comes to this bar. */
+    recordsUntil: (bar: number) => {
+      grown = bar;
+    },
     /** Goes on with this song. */
     start: (next: Song) => {
       before = [];
+      isPicked = next.bars !== EMPTY.bars;
+      first = null;
       song = next;
       tell('song', song);
     },
@@ -722,7 +770,11 @@ export const createFakeDeck = (
     pullRecorded: vi.fn<Deck['pullRecorded']>(),
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) =>
-      unless(takesAway(how) ? whyLocked() : undefined, () => {
+      unless(takesAway(how) || isCut(song, how) ? whyLocked() : undefined, () => {
+        if (how.kind === 'bars') {
+          isPicked = true;
+          endFirst(song.bars);
+        }
         const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
         if (isForUndo(song, next, how)) return change(next);
         song = next;
@@ -757,12 +809,13 @@ export const createFakeDeck = (
     undo: vi.fn(() => {
       const last = before.at(-1);
       before = before.slice(0, -1);
+      isPicked &&= last?.bars !== EMPTY.bars;
       song = last
         ? withSettingsOf({ ...last, canUndo: before.length > 0 }, song)
         : { ...song, canUndo: false };
       return Promise.resolve({ parts: [...partsNow()], song });
     }),
-    record: vi.fn<Deck['record']>((on) => unless(on ? whyLocked() : undefined, () => song)),
+    record: vi.fn<Deck['record']>((on) => unless(on ? whyLocked() : undefined, () => record(on))),
     pause: vi.fn<Deck['pause']>(() => Promise.resolve(song)),
     microphone: vi.fn<Deck['microphone']>(() => Promise.resolve(null)),
     gear: vi.fn(() => Promise.resolve(gear)),
@@ -868,14 +921,15 @@ export const createFakeDeck = (
     open: vi.fn<Deck['open']>((name) => {
       song = { ...(saved.get(name) ?? song), canUndo: false };
       before = [];
+      isPicked = song.bars !== EMPTY.bars;
       return Promise.resolve(everything());
     }),
     begin: vi.fn<Deck['begin']>(() =>
       unless(whyNotLeaving(), () => {
-        const hasMusic =
-          song.layers.length > 0 || song.steps.some((_, part) => beatOf(song, part).length > 0);
-        const old = hasMusic ? save() : null;
-        song = { ...song, steps: emptySteps(), between: [], layers: [], canUndo: false };
+        const old = song.layers.length > 0 || hasMusic(song) ? save() : null;
+        const next = { ...song, steps: emptySteps(), between: [], layers: [], canUndo: false };
+        song = isPicked ? next : withBars(next, EMPTY.bars);
+        isPicked = song.bars !== EMPTY.bars;
         before = [];
         if (beforeLive) beforeLive = { song, before };
         return old;

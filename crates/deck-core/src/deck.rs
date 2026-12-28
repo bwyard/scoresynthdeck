@@ -48,6 +48,8 @@ pub enum Order {
     KeysPlay(u8),
     /// The song was changed. It keeps playing.
     Song(Arc<Song>),
+    /// The same when the first recording is over, and says how long the loop is. It goes round at once.
+    Closed(Arc<Song>),
     /// Another song, with its own sounds.
     Open(Arc<Song>),
     /// Plays the open part round and round, or the whole song once.
@@ -445,6 +447,15 @@ fn conduct(player: &mut Player, order: &Order, heard: &mut impl FnMut(Heard)) {
     }
 }
 
+/// Says where the whole song is now, when that is another place.
+fn go_on_with(player: &mut Player, order: Order) -> Option<usize> {
+    match order {
+        Order::Song(song) => player.set_song(song),
+        Order::Closed(song) => player.close(song),
+        _ => None,
+    }
+}
+
 /// Without any velocity it is let go.
 fn hit(part: u8, note: u8, velocity: f32) -> Event {
     if velocity > 0.0 {
@@ -722,12 +733,12 @@ impl<H: Helper> Deck<H> {
                     player.apply(event);
                 }
             }
-            Order::Song(song) => {
+            Order::Song(ref song) | Order::Closed(ref song) => {
                 self.piano.hands.set(song.easy, &mut tell);
                 self.mix = song.mix;
                 self.live.set_mix(song.mix);
-                self.live.follow(&song);
-                if let Some(place) = player.set_song(song) {
+                self.live.follow(song);
+                if let Some(place) = go_on_with(player, order) {
                     heard(Heard::Place { place });
                 }
             }

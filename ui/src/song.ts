@@ -8,7 +8,7 @@ export const STEPS = 16;
 /** Time in a song is counted in ticks. */
 export const TICKS_IN_BAR = 3840;
 export const STEP_TICKS = TICKS_IN_BAR / STEPS;
-export const LOOPS: readonly number[] = [1, 2, 4, 8];
+export const LOOPS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 export const TEMPO = { least: 60, most: 180 } as const;
 const STEPS_IN_BEAT = 4;
 

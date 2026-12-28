@@ -655,6 +655,60 @@
       ]
     },
     {
+      "name": "the first recording is as long as it takes, and undo makes the loop as long as before",
+      "does": [
+        ["record", { "on": true }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["record", { "on": false }],
+        ["undo", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }]
+      ]
+    },
+    {
+      "name": "a length that was picked stays, also in the next song",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["record", { "on": true }],
+        ["record", { "on": false }],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["edit", { "change": { "kind": "bars", "bars": 3 } }],
+        ["record", { "on": false }],
+        ["begin", {}]
+      ]
+    },
+    {
+      "name": "a lock only allows a loop in which every note is still heard",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": {
+                "kind": "add",
+                "layer": 0,
+                "at": 7680,
+                "length": 240,
+                "part": 0,
+                "note": 60
+              }
+            }
+          }
+        ],
+        ["lock", { "on": true }],
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 3 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 8 } }],
+        ["lock", { "on": false }],
+        ["edit", { "change": { "kind": "bars", "bars": 1 } }],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "nothing is recorded when nothing is played",
       "does": [
         ["record", { "on": true }],

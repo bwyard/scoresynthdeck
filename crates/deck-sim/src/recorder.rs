@@ -1,6 +1,6 @@
 use deck_core::{
-    Ahead, Arrange, Change, Clip, Event, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note, Output,
-    PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
+    Ahead, Arrange, Change, Clip, Event, LONGEST, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix, Note,
+    Output, PARTS, Part, Point, Pull, STEP, Sample, Song, Span, Take, Track, changed, first_parts,
     with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,8 +47,18 @@ struct Held {
     pulled: Option<i64>,
 }
 
+/// How it was before the first recording, which says how long the loop is.
+#[derive(Clone, Debug)]
+struct First {
+    bars: u8,
+    before: Vec<Before>,
+}
+
 #[derive(Clone, Debug, Default)]
 struct Recording {
+    first_loop: Option<First>,
+    /// The last moment that something was heard of.
+    reached: i64,
     /// Made by the first note, so that recording nothing adds nothing.
     layer: Option<usize>,
     /// Something else was changed since the last note, so the next one can be undone by itself.
@@ -85,6 +95,8 @@ pub struct Recorder {
     pull: Option<Pull>,
     /// What was written just now, at a moment that the song still comes to.
     ahead: Vec<Ahead>,
+    /// Somebody said how long the loop is, so no recording does.
+    is_picked: bool,
 }
 
 impl Default for Recorder {
@@ -99,6 +111,7 @@ impl Default for Recorder {
             clip_samples: Vec::new(),
             pull: None,
             ahead: Vec::new(),
+            is_picked: false,
         }
     }
 }
@@ -274,7 +287,78 @@ impl Recorder {
         Arc::new(song.followed_from(&self.song))
     }
 
+    /// Whether the loop goes on for as long as the first recording does.
+    pub fn is_first_loop(&self) -> bool {
+        let recording = self.recording.as_ref();
+        recording.is_some_and(|recording| recording.first_loop.is_some())
+    }
+
+    /// Whether the next recording says how long the loop is.
+    fn is_open_ended(&self) -> bool {
+        !self.is_picked && self.song.is_empty() && !self.song.is_arranged()
+    }
+
+    /// Ends that, with every song since then as `closed` gives it. One without anything in it is as long as before.
+    fn with_end(mut self, closed: impl Fn(&Song) -> Song) -> Self {
+        let recording = self.recording.as_mut();
+        let Some(first) = recording.and_then(|recording| recording.first_loop.take()) else {
+            return self;
+        };
+        let ended = |song: &Song| {
+            Arc::new(if song.is_empty() {
+                Song {
+                    bars: first.bars,
+                    ..song.clone()
+                }
+            } else {
+                closed(song)
+            })
+        };
+        let since = self.before.iter().map(|before| Before {
+            song: ended(&before.song),
+            parts: before.parts.clone(),
+        });
+        let before = since.fold(first.before.clone(), remembered);
+        Self {
+            song: ended(&self.song),
+            before,
+            ..self
+        }
+    }
+
+    /// Now the first recording is over, so the loop is as long as that.
+    fn measured(self) -> Self {
+        let Some(reached) = self.recording.as_ref().map(|recording| recording.reached) else {
+            return self;
+        };
+        let bars = self.song.bars_until(reached);
+        self.with_end(|song| song.clone().closed(bars))
+    }
+
+    /// Without anything in it, for another song. A length that nobody picked does not stay.
+    pub fn cleared(&self) -> Song {
+        let song = self.to_save().changed(Change::Clear);
+        if self.is_picked {
+            return song;
+        }
+        Song {
+            bars: Song::default().bars,
+            ..song
+        }
+    }
+
     pub fn edited(self, change: Change) -> Self {
+        if let Change::Bars { .. } = change {
+            let picked = Self {
+                is_picked: true,
+                ..self
+            };
+            return picked.with_end(Song::clone).changed(change);
+        }
+        self.changed(change)
+    }
+
+    fn changed(self, change: Change) -> Self {
         // What is recorded belongs to the part that is open, so that one stays open.
         let waits = matches!(
             change,
@@ -333,6 +417,7 @@ impl Recorder {
             clip_samples: self.clip_samples,
             pull: self.pull,
             ahead: self.ahead,
+            is_picked: self.is_picked,
         }
         .without_lost_layer()
     }
@@ -441,6 +526,7 @@ impl Recorder {
             clip_samples: self.clip_samples,
             pull: self.pull,
             ahead: self.ahead,
+            is_picked: self.is_picked,
         }
     }
 
@@ -515,6 +601,7 @@ impl Recorder {
         };
         self.before.pop();
         self.parts = last.parts.map_or(self.parts, |parts| *parts);
+        self.is_picked &= last.song.bars != Song::default().bars;
         Self {
             song: self.as_now(&last.song),
             recording: self.recording.map(Recording::interrupted),
@@ -525,6 +612,7 @@ impl Recorder {
 
     pub fn opened(self, song: Song) -> Self {
         Self {
+            is_picked: song.bars != Song::default().bars,
             parts: song.parts.as_slice().try_into().unwrap_or(self.parts),
             song: Arc::new(song),
             before: Vec::new(),
@@ -562,9 +650,28 @@ impl Recorder {
         &self.ahead
     }
 
+    /// Records from now on. In a song without anything in it the loop goes on for as long as that does.
     pub fn started(self) -> Self {
+        if !self.is_open_ended() {
+            return Self {
+                recording: Some(Recording::default()),
+                ..self
+            };
+        }
+        let first = First {
+            bars: self.song.bars,
+            before: self.before,
+        };
         Self {
-            recording: Some(Recording::default()),
+            song: Arc::new(Song {
+                bars: LONGEST,
+                ..Song::clone(&self.song)
+            }),
+            before: Vec::new(),
+            recording: Some(Recording {
+                first_loop: Some(first),
+                ..Recording::default()
+            }),
             ..self
         }
     }
@@ -573,7 +680,7 @@ impl Recorder {
     pub fn finished(self, now: Option<i64>) -> Self {
         Self {
             recording: None,
-            ..self.let_go(now)
+            ..self.let_go(now).measured()
         }
     }
 
@@ -598,9 +705,10 @@ impl Recorder {
     }
 
     /// Writes what is held into the song.
-    pub fn let_go(mut self, now: Option<i64>) -> Self {
-        self.ahead.clear();
-        let held: Vec<Key> = self
+    pub fn let_go(self, now: Option<i64>) -> Self {
+        let mut next = self.reaching(now);
+        next.ahead.clear();
+        let held: Vec<Key> = next
             .recording
             .iter()
             .flat_map(|recording| recording.held.keys().copied())
@@ -608,9 +716,19 @@ impl Recorder {
         match now {
             Some(now) => held
                 .into_iter()
-                .fold(self, |recorder, key| recorder.released(key, now))
+                .fold(next, |recorder, key| recorder.released(key, now))
                 .taken_away(Some(now)),
-            None => self,
+            None => next,
+        }
+    }
+
+    fn reaching(self, now: Option<i64>) -> Self {
+        Self {
+            recording: self.recording.map(|recording| Recording {
+                reached: now.unwrap_or(recording.reached),
+                ..recording
+            }),
+            ..self
         }
     }
 
@@ -630,7 +748,7 @@ impl Recorder {
         let next = Self {
             parts: changed(self.parts, event),
             ahead: Vec::new(),
-            ..self
+            ..self.reaching(at)
         };
         if next.recording.as_ref().is_some_and(|now| now.is_paused) {
             return next;
@@ -755,6 +873,7 @@ impl Recorder {
             clip_samples: self.clip_samples,
             pull: self.pull,
             ahead: self.ahead,
+            is_picked: self.is_picked,
         }
     }
 
@@ -872,6 +991,11 @@ mod tests {
         played(Recorder::default().started(), events)
     }
 
+    /// Somebody picked the length, so it goes round while the first recording runs.
+    fn in_two_bars() -> Recorder {
+        Recorder::default().edited(Change::Bars { bars: 2 })
+    }
+
     fn times(recorder: &Recorder) -> Vec<Vec<(i64, i64)>> {
         let layer = |layer: &Layer| {
             layer
@@ -915,6 +1039,149 @@ mod tests {
     fn a_key_pressed_twice_without_letting_go_makes_two_notes() {
         let recorder = recording(&[(0, on(60)), (100, on(60)), (250, off(60))]);
         assert_eq!(times(&recorder), [[(0, 100), (100, 150)]]);
+    }
+
+    /// A key for a moment, at each of these.
+    fn taps(at: &[i64]) -> Vec<(i64, Event)> {
+        at.iter()
+            .flat_map(|at| [(*at, on(60)), (at + 100, off(60))])
+            .collect()
+    }
+
+    #[test]
+    fn the_first_recording_says_how_long_the_loop_is() {
+        let begun = recording(&taps(&[0, BAR, 2 * BAR]));
+        assert!(begun.is_first_loop());
+        assert_eq!(begun.song().bars, LONGEST);
+        let ended = begun.finished(Some(3 * BAR + 200));
+        assert!(!ended.is_first_loop());
+        assert_eq!(ended.song().bars, 3);
+        assert_eq!(times(&ended), [[(0, 100), (BAR, 100), (2 * BAR, 100)]]);
+        // The next one goes round in it.
+        let next = played(ended.started(), &taps(&[4 * BAR])).finished(Some(9 * BAR));
+        assert_eq!(next.song().bars, 3);
+        assert_eq!(times(&next)[1], [(BAR, 100)]);
+    }
+
+    #[test]
+    fn undo_takes_the_first_recording_away_and_the_next_one_can_be_another_length() {
+        let ended = recording(&taps(&[0, 4 * BAR])).finished(Some(5 * BAR));
+        assert_eq!(ended.song().bars, 5);
+        let undone = ended.undone();
+        assert!(undone.song().is_empty() && !undone.can_undo());
+        assert_eq!(undone.song().bars, 2);
+        let again = played(undone.started(), &taps(&[0])).finished(Some(BAR));
+        assert_eq!(again.song().bars, 1);
+    }
+
+    #[test]
+    fn undo_during_the_first_recording_and_after_it_never_leaves_the_longest_loop() {
+        let events = taps(&[0, BAR]);
+        let begun = recording(&events).edited(Change::Swing { amount: 0.5 });
+        let begun = played(begun, &taps(&[2 * BAR]));
+        let one_less = begun.clone().undone();
+        assert_eq!(one_less.finished(Some(3 * BAR)).song().bars, 3);
+        let mut now = begun.finished(Some(3 * BAR));
+        while now.can_undo() {
+            assert_eq!(now.song().bars, 3);
+            now = now.undone();
+        }
+        assert_eq!(now.song().bars, 2);
+    }
+
+    #[test]
+    fn what_was_done_before_the_first_recording_can_still_be_undone_after_it() {
+        let step = |note| Change::Step {
+            part: 3,
+            step: 0,
+            note,
+        };
+        let empty = Recorder::default()
+            .edited(step(Some(40)))
+            .edited(step(None));
+        let ended = played(empty.started(), &taps(&[0])).finished(Some(3 * BAR));
+        assert_eq!(ended.song().bars, 3);
+        let before = ended.undone().undone();
+        assert_eq!(before.song().steps[3][0], Some(40));
+        assert_eq!(before.song().bars, 2);
+    }
+
+    #[test]
+    fn a_first_recording_without_anything_changes_nothing() {
+        for now in [None, Some(5 * BAR)] {
+            let ended = Recorder::default().started().finished(now);
+            assert_eq!(ended.song().bars, 2);
+            assert!(!ended.can_undo());
+        }
+    }
+
+    #[test]
+    fn a_first_recording_that_ends_with_the_song_is_as_long_as_it_played() {
+        let stopped = recording(&taps(&[0])).let_go(Some(4 * BAR - 50));
+        assert_eq!(stopped.finished(None).song().bars, 4);
+        let begun = recording(&taps(&[0, BAR + 50]));
+        assert_eq!(begun.finished(None).song().bars, 1);
+        assert_eq!(
+            recording(&taps(&[0])).finished(Some(20 * BAR)).song().bars,
+            8
+        );
+    }
+
+    #[test]
+    fn a_length_that_somebody_picked_stays() {
+        let bars = |bars| Change::Bars { bars };
+        // Also when it was that already, and also while the first recording goes on.
+        for (before, during) in [
+            (Some(2), None),
+            (Some(5), None),
+            (None, Some(3)),
+            (None, Some(8)),
+        ] {
+            let begun = Recorder::default();
+            let begun = match before {
+                Some(picked) => begun.edited(bars(picked)),
+                None => begun,
+            };
+            let begun = played(begun.started(), &taps(&[0]));
+            assert_eq!(begun.is_first_loop(), before.is_none());
+            let begun = match during {
+                Some(picked) => begun.edited(bars(picked)),
+                None => begun,
+            };
+            let ended = begun.finished(Some(BAR));
+            assert_eq!(Some(ended.song().bars), before.or(during));
+            assert_eq!(Some(ended.cleared().bars), before.or(during));
+        }
+        let taken_back = Recorder::default().edited(bars(5)).undone().started();
+        assert!(taken_back.is_first_loop());
+        let still = Recorder::default().edited(bars(4)).edited(bars(5));
+        assert!(!still.undone().started().is_first_loop());
+    }
+
+    #[test]
+    fn a_song_with_something_in_it_keeps_its_length() {
+        let beat = Recorder::default().edited(Change::Step {
+            part: 3,
+            step: 0,
+            note: Some(40),
+        });
+        assert!(!beat.started().is_first_loop());
+        let saved = Song {
+            bars: 4,
+            ..Song::default()
+        };
+        assert!(!Recorder::default().opened(saved).started().is_first_loop());
+        let copy = Change::Arrange { how: Arrange::Copy };
+        assert!(!Recorder::default().edited(copy).started().is_first_loop());
+    }
+
+    #[test]
+    fn a_new_song_after_a_first_recording_can_have_another_length() {
+        let ended = recording(&taps(&[0])).finished(Some(5 * BAR));
+        let song = ended.cleared();
+        assert!(song.is_empty());
+        assert_eq!(song.bars, 2);
+        assert!(ended.opened(song).started().is_first_loop());
     }
 
     #[test]
@@ -1031,7 +1298,7 @@ mod tests {
 
     #[test]
     fn a_hold_across_the_end_of_the_loop_and_one_that_begins_before_the_recording_are_written() {
-        let long = roll(Recorder::default().started(), 60, 2 * BAR - STEP, 3);
+        let long = roll(in_two_bars().started(), 60, 2 * BAR - STEP, 3);
         assert_eq!(
             times(&long),
             [[(2 * BAR - STEP, 192), (0, 192), (STEP, 192)]]
@@ -1056,7 +1323,7 @@ mod tests {
     }
 
     fn pulling(how_far: HowFar) -> Recorder {
-        Recorder::default().pulling(Some(pull(how_far))).started()
+        in_two_bars().pulling(Some(pull(how_far))).started()
     }
 
     fn ahead(recorder: &Recorder) -> Vec<i64> {
@@ -1120,7 +1387,7 @@ mod tests {
         assert!(undone.undone().song().is_empty());
         // Without it both stay, as they were played.
         let free = played(
-            Recorder::default().started(),
+            in_two_bars().started(),
             &[
                 (0, on(60)),
                 (60, off(60)),
@@ -1228,7 +1495,8 @@ mod tests {
     }
 
     fn two_notes() -> Recorder {
-        recording(&[(0, on(60)), (10, off(60)), (20, on(62)), (30, off(62))]).finished(None)
+        let events = [(0, on(60)), (10, off(60)), (20, on(62)), (30, off(62))];
+        played(in_two_bars().started(), &events).finished(None)
     }
 
     #[test]
@@ -1756,7 +2024,7 @@ mod tests {
 
     #[test]
     fn a_note_in_time_with_the_swing_is_written_on_its_step_and_a_hand_stays_where_it_was() {
-        let swung = Recorder::default().edited(Change::Swing { amount: 1.0 });
+        let swung = in_two_bars().edited(Change::Swing { amount: 1.0 });
         let hand = |volume| Event::Theremin {
             pitch: 60.0,
             volume,
@@ -1990,7 +2258,8 @@ mod tests {
 
     #[test]
     fn a_hand_that_stays_when_the_loop_begins_again_makes_a_line_for_each_side() {
-        let recorder = recording(&[(2 * BAR - 500, hand(60.0))]).finished(Some(2 * BAR + 700));
+        let hands = [(2 * BAR - 500, hand(60.0))];
+        let recorder = played(in_two_bars().started(), &hands).finished(Some(2 * BAR + 700));
         assert_eq!(
             lines(&recorder),
             [
