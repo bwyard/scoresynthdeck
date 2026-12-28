@@ -376,6 +376,15 @@ impl Press {
     }
 }
 
+/// Which note it is.
+#[derive(Clone, Copy, Debug)]
+struct Turn {
+    /// Of all.
+    started: u64,
+    /// Since the song began.
+    seed: u32,
+}
+
 /// Times that depend on the sample rate.
 #[derive(Clone, Copy, Debug)]
 struct Pace {
@@ -418,6 +427,8 @@ struct Slot {
     held: bool,
     sounding: bool,
     started: u64,
+    /// For what is a little different in every note.
+    seed: u32,
     age: u32,
     /// Blocks it plays before it can be let go, so that the shortest tap is heard.
     least: u32,
@@ -451,6 +462,7 @@ impl Slot {
             held: false,
             sounding: false,
             started: 0,
+            seed: 0,
             age: 0,
             least: 0,
             quiet: 0,
@@ -466,6 +478,18 @@ impl Slot {
             leaving: None,
             leaves: 1.0,
         }
+    }
+
+    /// Makes it as good as new. A note that begins sets everything else.
+    fn clear(&mut self) {
+        self.bodies.clear();
+        self.held = false;
+        self.sounding = false;
+        self.started = 0;
+        self.rumble = 0.0;
+        self.step = 0.0;
+        self.shaper = Shaper::new();
+        self.mover = Mover::default();
     }
 
     /// Ends it in this time, whatever its key does.
@@ -484,7 +508,7 @@ impl Slot {
     }
 
     /// The next note of a synth that plays one at a time. With glide it goes on without a new start.
-    fn follow(&mut self, press: Press, started: u64, slides: bool) {
+    fn follow(&mut self, press: Press, turn: Turn, slides: bool) {
         if self.held {
             self.under = self.under.with(Waiting {
                 note: self.press.note,
@@ -499,9 +523,9 @@ impl Slot {
                 velocity: self.press.velocity,
                 ..press
             };
-            self.started = started;
+            self.take(turn);
         } else {
-            self.begin(press, started);
+            self.begin(press, turn);
         }
         self.follows = true;
     }
@@ -526,7 +550,12 @@ impl Slot {
         self.held = false;
     }
 
-    fn begin(&mut self, press: Press, started: u64) {
+    fn take(&mut self, turn: Turn) {
+        self.started = turn.started;
+        self.seed = turn.seed;
+    }
+
+    fn begin(&mut self, press: Press, turn: Turn) {
         // The trigger is off for one block, so that a voice that is taken over starts again.
         self.least = if self.sounding || self.bodies.is_triggered() {
             2
@@ -534,7 +563,7 @@ impl Slot {
             1
         };
         self.shaper.begin(self.sounding);
-        self.mover.begin(self.sounding, started as u32);
+        self.mover.begin(self.sounding, turn.seed);
         self.last = self.last.filter(|_| self.sounding);
         if !self.sounding {
             self.gain.restart();
@@ -544,7 +573,7 @@ impl Slot {
         self.follows = false;
         self.held = true;
         self.sounding = true;
-        self.started = started;
+        self.take(turn);
         self.age = 0;
         self.quiet = 0;
         self.volume = None;
@@ -622,7 +651,7 @@ impl Slot {
             begins: self.age == 0,
             follows: self.follows,
             restarts: self.age == 0 && self.least > 1,
-            seed: self.started as u32,
+            seed: self.seed,
         }
     }
 
@@ -699,6 +728,8 @@ pub struct Synth {
     mix: Mix,
     mixer: Mixer,
     notes: u64,
+    /// How many of them there were when the song began.
+    notes_before: u64,
     rings: Rings,
     /// The song that the samples are in. Whoever sent it keeps it too, so it is never freed here.
     song: Option<Arc<Song>>,
@@ -726,6 +757,7 @@ impl Synth {
             mix: Mix::default(),
             mixer: Mixer::default(),
             notes: 0,
+            notes_before: 0,
             rings: Rings::new(),
             song: None,
             instruments: Instruments::ready(),
@@ -822,12 +854,28 @@ impl Synth {
         self.slots.iter().all(|slot| !slot.sounding)
     }
 
+    /// Counts the notes from the start again. What is a little different in every note, like noise, is then the same
+    /// every time the song is played.
+    pub(crate) fn begin_song(&mut self) {
+        self.notes_before = self.notes;
+    }
+
     /// Ends every note at once. It is for when nothing of them is heard any more.
     pub(crate) fn cut(&mut self) {
         for slot in &mut self.slots {
             slot.held = false;
             slot.sounding = false;
         }
+    }
+
+    /// Ends every note at once, and leaves nothing of them in the voices. What comes next sounds as in a new synth.
+    pub(crate) fn clear(&mut self) {
+        self.slots.iter_mut().for_each(Slot::clear);
+    }
+
+    /// Plays the same sounds as another one from now on.
+    pub(crate) fn play_parts_of(&mut self, other: &Self) {
+        self.parts = other.parts;
     }
 
     pub fn apply(&mut self, event: Event) {
@@ -950,14 +998,17 @@ impl Synth {
         if let Some(part) = self.part_of(&press).filter(|part| part.stops != 0) {
             self.leave(STOP_SECONDS, |slot| part.stops(slot.press.part));
         }
-        let started = self.notes;
+        let turn = Turn {
+            started: self.notes,
+            seed: (self.notes - self.notes_before) as u32,
+        };
         let lane = if self.mixer.kick_now() == Some(press.part) {
             Lane::Kick
         } else {
             Lane::Main
         };
         if let Some((slot, slides)) = self.line_of(&press) {
-            slot.follow(press, started, slides);
+            slot.follow(press, turn, slides);
             slot.lane = lane;
             return;
         }
@@ -967,7 +1018,7 @@ impl Synth {
             .min_by_key(|slot| (slot.sounding, slot.held, slot.started))
         {
             slot.under = Under::default();
-            slot.begin(press, started);
+            slot.begin(press, turn);
             slot.lane = lane;
         }
     }

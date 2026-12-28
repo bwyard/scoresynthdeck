@@ -64,6 +64,11 @@ impl Theremin {
         self.volume = 0.0;
     }
 
+    /// Makes it as good as new.
+    pub fn clear(&mut self) {
+        *self = Self::new(self.sample_rate as u32);
+    }
+
     pub fn is_silent(&self) -> bool {
         self.hand.1 <= 0.0 && self.volume < SILENT
     }

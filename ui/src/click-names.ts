@@ -96,7 +96,9 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   easy: [
     ...OF_SETTINGS,
     ...STEP_LENGTHS,
-    ...list('Off | Scale | Home | Chord | Arpeggio | Strum | Arpeggio speed | Turn all off'),
+    ...list(
+      'Off | Scale | Home | Chord | Arpeggio | Strum | Arpeggio speed | The chosen word | The next word | Turn all off',
+    ),
   ],
   groups: list('Speakers | Group 1 | Group 2 | Left | Both | Right'),
   mixer: [

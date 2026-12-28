@@ -465,3 +465,26 @@ fn a_word_that_turned_by_itself_is_told_with_the_one_that_a_hand_chose() {
     let chosen = knob(part.knobs[WORD]);
     assert_eq!(told, [(word(5), chosen), (word(6), chosen)]);
 }
+
+#[test]
+fn after_the_robot_went_on_play_sounds_as_if_nobody_had_touched_it() {
+    let song = |word| {
+        let mut song = Song {
+            tempo: 120.0,
+            ..Song::default()
+        };
+        song.parts[usize::from(PAD)] = says("Colors", word).1;
+        song.steps[usize::from(PAD)][0] = Some(48);
+        song.steps[usize::from(PAD)][8] = Some(48);
+        song
+    };
+    let mut fresh = Rig::of(song(1));
+    let wanted = fresh.after([RUN], 2.0);
+    let mut rig = Rig::of(song(1));
+    rig.after([RUN, ON], 1.0);
+    (0..3).for_each(|_| rig.hit(PAD));
+    rig.after([Order::Stop], 12.0);
+    let again = rig.after([RUN], 2.0);
+    assert!(wanted.iter().any(|x| x.abs() > 0.01));
+    assert!(again == wanted, "it says another word, or in another way");
+}
