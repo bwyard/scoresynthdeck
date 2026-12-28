@@ -100,6 +100,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
 | Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-sim/src/jobs.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
+| Click notes: only while they are on, and never a name that somebody made up, on every page | `ui/src/clicks.test.ts`, `ui/src/click-names.test.ts`, `crates/deck-sim/src/clicks.rs` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
 in `ui/vite.config.ts`. Axe does not look at colours.
@@ -166,3 +167,21 @@ to start one by hand: a push to a pull request does that.
 - `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
 
 Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard, drum machine or any other MIDI device, MIDI in Windows with a device, a real Pi, Pico or screen.
+
+## Trying the deck out with somebody
+
+Click notes, in Settings, writes down which buttons somebody presses while it is on. It is off until you turn it on, and
+again after the app was closed. Everything stays in one file on that computer, and the page says where. The file has no
+sounds, songs, names, files or typed text in it, only names of controls from `ui/src/click-names.ts`. A control that is
+not in that list is only written as the list that it is in, or as "Something else".
+
+`pnpm clicks <file>` (needs Bun) makes a short report of it:
+
+- how many arrows it took to reach each thing
+- pages that somebody opened and left again within 15 seconds
+- presses where nothing happened
+- what was taken back with Undo within 5 seconds
+- controls that nobody used, and pages that nobody opened
+
+Notes and volume from a MIDI keyboard are not in the file. While a song plays, a press that only changes a number on the
+screen can count as one where nothing happened.

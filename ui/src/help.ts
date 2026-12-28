@@ -182,6 +182,16 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'On a computer, the page More controls can also be made larger or smaller.',
     ],
   },
+  {
+    title: 'Write down which buttons you use',
+    steps: [
+      'This is only for trying the deck out together, to find what is hard to use. It is off until you turn it on.',
+      'Press [Settings], then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
+      'The deck now writes down when you press which button, on which page, and whether anything happened. It never writes sounds, songs, names, files or what you type.',
+      'It is all in one file on this computer or deck, and is never sent anywhere. Show where the file is says where. Throw the notes away asks first.',
+      'It stops when you turn it off, when you close the app, or when the file is full.',
+    ],
+  },
 ];
 
 /** Own samples. The same on the computer and on the deck. */

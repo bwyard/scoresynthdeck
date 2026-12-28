@@ -789,6 +789,7 @@
         ["record", { "on": true }],
         ["forget", { "handle": null }],
         ["end_live", { "keeps": false }],
+        ["throw_click_notes", {}],
         ["lock", { "on": false }],
         ["check_leaving", {}],
         ["forget", { "handle": null }],
@@ -909,6 +910,24 @@
     ["kept_sounds", {}],
     ["use_sound", { "id": 1766000000, "part": 1 }],
     ["name_sound", { "id": 1766000000, "name": "Other" }],
-    ["throw_sound", { "id": 1766000000 }]
+    ["throw_sound", { "id": 1766000000 }],
+    [
+      "note_clicks",
+      {
+        "notes": [
+          {
+            "at": 1766000000000,
+            "page": "Main",
+            "name": "Shape",
+            "by": "arrows",
+            "arrow": "ok",
+            "did": true,
+            "times": 1
+          }
+        ]
+      }
+    ],
+    ["click_notes", {}],
+    ["throw_click_notes", {}]
   ]
 }
