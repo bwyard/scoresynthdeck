@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
+  import { newsText } from '../news';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
   import LoopButton from './LoopButton.svelte';
@@ -17,9 +18,7 @@
   };
   /** The same on Build, Beat and Notes: how long the loop is, what the page is about, and More. */
   const { session, hint, about, where, children }: Props = $props();
-  const old = untrack(() => session.news);
-  /** The same words can be news again, such as when a song is saved twice. */
-  const isNews = $derived(session.news !== old);
+  const before = untrack(() => session.news.said);
 </script>
 
 <header role="group" aria-label="Where you are">
@@ -29,7 +28,7 @@
     {#if where && (about !== undefined || hint === undefined || session.arranging.isOnlyHere)}<small
         >in <span>{where}</span></small
       >{/if}
-    <p role="status">{isNews ? session.news.text : (about ?? hint ?? '')}</p>
+    <p role="status">{newsText(session.news, { before, next: about ?? hint ?? '' })}</p>
   </div>
   <Button
     aria-expanded={session.more.box === 'more'}
@@ -57,7 +56,7 @@
   div {
     flex: 1;
     min-width: 0;
-    max-height: 3.3rem;
+    max-height: 3.5rem;
     overflow: hidden;
     line-height: 1.15;
   }
@@ -70,7 +69,6 @@
   p,
   small {
     margin: 0;
-    font-size: 0.8rem;
-    opacity: 0.85;
+    font-size: 1rem;
   }
 </style>

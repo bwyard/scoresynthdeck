@@ -17,7 +17,7 @@
     <Button onclick={listing.add}>Add {listing.adds}</Button>
   {/if}
   {#if played}
-    <Button onclick={listing.toggle}>Take away</Button>
+    <Button onclick={listing.toggle}>Take out</Button>
   {/if}
 </div>
 

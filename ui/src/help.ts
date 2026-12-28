@@ -17,7 +17,7 @@ const TIPS: readonly Guide[] = [
     steps: [
       'Start small: a kick on 1, 5, 9 and 13, and a snare on 5 and 13. That is already a beat.',
       'Press Play first, and then add steps. You hear every change in time with the beat.',
-      'Leave steps empty. A beat often gets better when you take something away.',
+      'Leave steps empty. A beat often gets better when you take something out.',
       'One row can play a tune. Play a key, add it to a step, play another key, add it to the next.',
       'A step plays one note for each row. For more at the same time, pick a chord sound or use another row.',
       'Just try things. Undo takes the last change back.',
@@ -28,7 +28,7 @@ const TIPS: readonly Guide[] = [
     kind: 'tip',
     isReading: true,
     steps: [
-      'Press [Build], then Notes. There is a line for every step, from top to bottom. Touch a line to choose it, then change its note, add one or take it away. The arrows beside the name go to another layer, and a touch on the name shows all of them.',
+      'Press [Build], then Notes. There is a line for every step, from top to bottom. Touch a line to choose it, then change its note, add one or take it out. The arrows beside the name go to another layer, and a touch on the name shows all of them.',
       'More has everything else: how loud and how long a note is, the next line or bar, and Show everything. That gives you thin lines, with how loud and how long every note is.',
       'New layer, in More, gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
@@ -134,7 +134,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play several songs, one after the other',
     steps: [
-      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take it out are for the song you touched last.',
+      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take out are for the song you touched last.',
       'A song with something wrong says so here, before the show. One that can not be opened is left out when its turn comes, and the screen says which.',
       'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
       'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
@@ -211,7 +211,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
     steps: [
       'Pick one in My samples, press Change this sample and then Cut it up.',
       'At its hits finds where something begins. With + it finds more of them, and with − fewer. Equal parts is good for a loop.',
-      'By hand: touch the waveform where a piece begins. The + beside it shows it larger. You can always drag a line, or take it away.',
+      'By hand: touch the waveform where a piece begins. The + beside it shows it larger. You can always drag a line, or take it out.',
       'Touch a piece to hear it. Undo line takes back the last cut.',
       'Put on the pads gives every pad one piece, sixteen at a time. The recording itself never changes, and [Undo] brings the old pads back.',
     ],
@@ -319,7 +319,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
-      'Click a step to add the sound there. It gets the colour of the sound. Click it again to take it away.',
+      'Click a step to add the sound there. It gets the colour of the sound. Click it again to take it out.',
       'The pads are still your sounds. Hit [Pad 3] to hear it and to go to its row.',
       'Want another sound? The arrows beside the name try one after another. The lists under the screen have all of them.',
       'Now play the piano keys. They play the sound of the row you are in. Found a note you like? Click a step to add it.',
@@ -461,7 +461,7 @@ export const GUIDES: readonly Guide[] = [
       'Press More to give the part a name, such as Verse or Chorus. It also moves a part, or lets it play more often.',
       'Touch a part to open it. Earlier and Later move it. More often plays it more times before the next one begins.',
       'Play it again later puts the same part in once more. When you change it, it changes in every place.',
-      'Take it out takes away one place. A part that is in no other place is gone then, and [Undo] brings it back.',
+      'Take out is for one place. A part that is in no other place is gone then, and [Undo] brings it back.',
       'Pick Whole song and press [Play]. It plays everything once and stops. With This part, only the open part goes round.',
     ],
   },
@@ -610,7 +610,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Make a beat',
     steps: [
       'Press [Beat] and hit a pad. Its name is on the screen, with the 16 steps of its beat.',
-      'Touch the steps where you want to hear it. Touch one again to take it away.',
+      'Touch the steps where you want to hear it. Touch one again to take it out.',
       'The arrows beside the name try other sounds. Knobs 1 to 3 pick the row, the group and the sound.',
       'Play the piano keys: they play this sound now. Touch a step to add the last note you heard.',
       'Want triplets, or shorter steps? In More, − and + change how long a step is. With Eighth Triplet, three steps take one beat. When there are many, ▲ and ▼ go to the other beats.',

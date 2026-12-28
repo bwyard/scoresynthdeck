@@ -129,7 +129,7 @@ describe('the list of steps', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added B1. Undo takes it away');
     await user.click(line('Lower note'));
     expect(chosen()).toHaveAccessibleName(/step 2, A#1/);
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'note',
       how: { kind: 'remove', layer: 0, index: 2 },
@@ -160,7 +160,7 @@ describe('the list of steps', () => {
     await user.click(line('Add G4'));
     expect(deck.edit).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('status')).toHaveTextContent('G4 is here. Play another key');
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(chosen()).toHaveAccessibleName(/step 1, E4/);
   });
 
@@ -224,7 +224,7 @@ describe('the list of steps', () => {
   it('shows what Undo brings back', async () => {
     const { deck, user, session } = await openSteps();
     const { song } = session.tape;
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
     deck.undo.mockResolvedValueOnce({ parts: [], song });
     await session.commands.undo();
@@ -368,7 +368,7 @@ describe('the list of steps', () => {
     await session.commands.record();
     turn(1, 1);
     expect(await screen.findByText('Finish the recording first')).toBeVisible();
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).not.toHaveBeenCalled();
     turn(0, 1);
     await waitFor(() => {
@@ -399,7 +399,7 @@ describe('the list of steps', () => {
     turn(1, 2);
     expect(await screen.findByRole('button', { name: 'Bar 1, step 1, C#2' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 0, note: null });
   });
 

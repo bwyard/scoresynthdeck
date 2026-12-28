@@ -207,7 +207,7 @@ export const createListing = (around: Around) => {
     const isDone = await (shown.kind === 'beat'
       ? tape.edit(hitAt(shown.part, at, null))
       : change({ kind: 'remove', layer: shown.layer, index }));
-    if (isDone) say('Taken away. Undo brings it back');
+    if (isDone) say('Taken out. Undo brings it back');
   };
   const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
     if (shown.kind === 'beat') return hitAt(shown.part, played?.at ?? step * ticks, value);

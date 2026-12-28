@@ -107,7 +107,7 @@ are welcome, but no row may go.**
 | Shorter | `Build` > `Notes` > `More` > `Shorter` |
 | Longer | `Build` > `Notes` > `More` > `Longer` |
 | Add, with the note | `Build` > `Notes` > `Add` |
-| Take away | `Build` > `Notes` > `Take away` |
+| Take away | `Build` > `Notes` > `Take out` |
 | Pick lines | `Build` > `Notes` > `More` > `Pick lines` |
 | Copy | `Build` > `Notes` > `More` > `Pick lines` > `Copy` |
 | Cut | `Build` > `Notes` > `More` > `Pick lines` > `Cut` |

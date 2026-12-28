@@ -60,7 +60,7 @@ describe('the list of a show', () => {
     await user.click(tool('Earlier'));
     await user.click(tool('Earlier'));
     expect(order()).toEqual([1, 0, 2]);
-    await user.click(tool('Take it out'));
+    await user.click(tool('Take out'));
     expect(order()).toEqual([0, 2]);
     await user.click(tool('Go on by itself'));
     expect(deck.arrangeShow).toHaveBeenLastCalledWith([FIRST, THIRD], false);
@@ -110,7 +110,7 @@ describe('the list of a show', () => {
   it('says why it can not be changed', async () => {
     const { deck, user } = await openShow();
     await deck.lock(true);
-    await user.click(tool('Take it out'));
+    await user.click(tool('Take out'));
     expect(status()).toHaveTextContent('Not changed: Error: it is locked');
     expect(order()).toEqual([0, 1, 2]);
   });
