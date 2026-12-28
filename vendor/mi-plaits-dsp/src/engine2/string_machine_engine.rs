@@ -48,6 +48,7 @@ impl StringMachineEngine {
 
 impl Engine for StringMachineEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         for divide_down_voice in self.divide_down_voice.iter_mut() {
             divide_down_voice.init();
         }

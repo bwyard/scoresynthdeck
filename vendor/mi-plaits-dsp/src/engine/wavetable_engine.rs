@@ -107,6 +107,7 @@ impl<'a> WavetableEngine<'a> {
 
 impl Engine for WavetableEngine<'_> {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         self.phase = 0.0;
 
         self.x_lp = 0.0;

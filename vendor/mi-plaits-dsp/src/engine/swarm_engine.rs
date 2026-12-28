@@ -38,6 +38,7 @@ impl SwarmEngine {
 
 impl Engine for SwarmEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         self.reset();
     }
 

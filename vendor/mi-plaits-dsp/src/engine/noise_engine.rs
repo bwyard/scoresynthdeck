@@ -53,6 +53,9 @@ impl NoiseEngine {
 
 impl Engine for NoiseEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.temp_buffer = old.temp_buffer;
+        self.temp_buffer.fill(0.0);
         self.clocked_noise[0].init();
         self.clocked_noise[1].init();
         self.lp_hp_filter.init();

@@ -35,6 +35,7 @@ impl WaveshapingEngine {
 
 impl Engine for WaveshapingEngine {
     fn init(&mut self, sample_rate: f32) {
+        *self = Self::new();
         self.slope.init(sample_rate);
         self.triangle.init(sample_rate);
         self.previous_shape = 0.0;

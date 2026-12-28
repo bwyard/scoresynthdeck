@@ -85,6 +85,11 @@ impl<'a> WaveTerrainEngine<'a> {
 
 impl Engine for WaveTerrainEngine<'_> {
     fn init(&mut self, _sample_rate_hz: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.temp_buffer_1 = old.temp_buffer_1;
+        self.temp_buffer_2 = old.temp_buffer_2;
+        self.temp_buffer_1.fill(0.0);
+        self.temp_buffer_2.fill(0.0);
         self.path.init();
         self.offset = 0.0;
         self.terrain_idx = 0.0;

@@ -36,6 +36,7 @@ impl GrainEngine {
 
 impl Engine for GrainEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         self.grainlet[0].init();
         self.grainlet[1].init();
         self.z_oscillator.init();

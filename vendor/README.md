@@ -6,12 +6,19 @@ A Rust version of the sounds of Plaits by Mutable Instruments, by Oliver Rockste
 - **From:** [sourcebox/mi-plaits-dsp-rs](https://github.com/sourcebox/mi-plaits-dsp-rs), commit
   `d615458aab7239eee544811de8d76ae7ac6b07db` of 19 November 2026. Its version number is 0.1.0
 - **Left out:** the tests, the examples and the files for GitHub. Everything in `src` is there
-- **Changed:** only `src/utils/random.rs`
+- **Changed:** `src/utils/random.rs`, `init` in `src/voice.rs`, in every engine and in
+  `src/speech/lpc_speech_synth_controller.rs`
 
-**What we changed, and why:** the random numbers for wind, rain and other noise came from one place for the whole
+**What we changed, and why:**
+
+**The random numbers.** Those for wind, rain and other noise came from one place for the whole
 program. When two threads made sound at the same moment, each changed the noise of the other. Now every thread has its
 own place. Synth Deck puts the numbers of a voice there before it plays a piece, and takes them back after it, so
 nothing else can touch them. The numbers themselves are worked out as before.
+
+**`init`.** It left a little of the last note in some engines, so a voice that was used before did not start exactly as
+a new one. Now it puts everything back. It takes no memory, so the sound thread can call it. A voice that is new sounds
+as before.
 
 **To compare it with the original:**
 ```

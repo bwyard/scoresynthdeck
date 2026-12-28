@@ -12,6 +12,8 @@ use std::sync::Arc;
 /// Echoes longer than this are faded out, so that the memory of the old song is free again.
 const LONGEST_SECONDS: usize = 20;
 const LAST_FADE_SECONDS: usize = 5;
+/// How long the old sound is still heard when the same song begins again.
+const SHORT_FADE_SECONDS: f32 = 0.03;
 /// How much of a jump is left after every sample. It is gone within about 15 ms.
 const JUMP_LEFT: f32 = 0.99;
 const NOTHING: f32 = 1e-6;
@@ -39,6 +41,8 @@ pub(crate) struct Ringing {
     sample_rate: usize,
     /// Frames until all of it has to be over. With none left nothing rings.
     left: usize,
+    /// How many of them it fades.
+    fade: usize,
     /// Frames since anything of it was heard.
     quiet: usize,
     last: Frame,
@@ -61,6 +65,7 @@ impl Ringing {
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
+            fade: 0,
             quiet: 0,
             last: SILENCE,
             jump: SILENCE,
@@ -77,11 +82,7 @@ impl Ringing {
             mix,
             rack,
         } = now;
-        if self.left > 0 {
-            // A third song is too much. Of the oldest only a short fade is left.
-            self.jump = self.last;
-            self.rest();
-        }
+        self.make_room();
         let (push, led) = (player.push(), player.led());
         player.stop();
         live.apply(Event::AllOff);
@@ -92,8 +93,7 @@ impl Ringing {
         std::mem::swap(theremin_gain, &mut self.theremin_gain);
         std::mem::swap(rack, &mut self.rack);
         self.mix = std::mem::replace(mix, song.mix);
-        self.left = LONGEST_SECONDS * self.sample_rate;
-        self.quiet = 0;
+        self.ring_out();
         live.set_parts(song.first());
         live.set_mix(song.mix);
         live.follow(&song);
@@ -102,11 +102,41 @@ impl Ringing {
         player.set_song(song);
         player.set_push(push);
         player.follow(led);
-        rack.begin(&player.effects());
         player.run(false, is_whole);
     }
 
-    /// Ends all of it at once, and lets go of its song. It clicks while it is still heard.
+    /// Lets the same song begin again with voices and effects in which nothing is left, so that it sounds as in a file.
+    /// The old sound fades quickly. While somebody plays along it rings out, because the echoes of their notes are in
+    /// it too.
+    pub fn begin_again(&mut self, player: &mut Player, rack: &mut Rack, is_alone: bool) {
+        self.make_room();
+        player.stop();
+        self.player.play_as(player);
+        std::mem::swap(player, &mut self.player);
+        std::mem::swap(rack, &mut self.rack);
+        self.ring_out();
+        if is_alone {
+            self.fade = (SHORT_FADE_SECONDS * self.sample_rate as f32) as usize;
+            self.left = self.fade;
+        }
+    }
+
+    /// A third song is too much. Of the oldest only a short fade is left.
+    fn make_room(&mut self) {
+        if self.left > 0 {
+            self.jump = self.last;
+            self.rest();
+        }
+    }
+
+    fn ring_out(&mut self) {
+        self.left = LONGEST_SECONDS * self.sample_rate;
+        self.fade = LAST_FADE_SECONDS * self.sample_rate;
+        self.quiet = 0;
+    }
+
+    /// Ends all of it at once, and lets go of its song. The voices and effects are as good as new after it. It clicks
+    /// while it is still heard.
     pub fn rest(&mut self) {
         if self.left == 0 {
             return;
@@ -116,7 +146,7 @@ impl Ringing {
         self.live.follow(&self.nobody);
         self.theremin.cut();
         self.player.rest(&self.nobody);
-        self.rack.silence();
+        self.rack.clear();
     }
 
     /// Ends it when nobody can hear it, as for Panic.
@@ -151,7 +181,7 @@ impl Ringing {
         let hand = std::iter::repeat_with(|| self.theremin.next());
         add(mix, hand, gains);
         let wanted = self.player.effects();
-        let fade = (LAST_FADE_SECONDS * self.sample_rate) as f32;
+        let fade = self.fade.max(1) as f32;
         for frame in mix {
             let gain = (self.left as f32 / fade).min(1.0);
             *frame = self.rack.after(*frame, 0.0, &wanted).map(|x| x * gain);

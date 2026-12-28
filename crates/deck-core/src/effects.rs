@@ -17,6 +17,8 @@ const RINGING: (f32, f32) = (0.8, 8.0);
 const REVERB_LEVEL: f32 = 1.5;
 /// How long a level takes from nothing to full.
 const LEVEL_SECONDS: f32 = 0.03;
+/// The tempo before there is a song.
+const FIRST_TEMPO: f32 = 100.0;
 /// About 70 dB down.
 pub(crate) const SILENT: f32 = 3e-4;
 /// The reverb can be silent for this long before it sounds again.
@@ -161,7 +163,7 @@ impl Rack {
     /// Takes all of its memory here, because the sound thread can't.
     pub fn new(sample_rate: u32) -> Self {
         let rate = sample_rate as f32;
-        let off = Wanted::of(Effects::default(), 100.0);
+        let off = Wanted::of(Effects::default(), FIRST_TEMPO);
         Self {
             sample_rate: rate,
             echo: Echo::new(off.echoes, LONGEST_ECHO, rate),
@@ -197,13 +199,16 @@ impl Rack {
         [sound[0] + added[0], sound[1] + added[1]]
     }
 
-    /// Begins with a song at its levels, as if it had been there for a while. They have to be silent.
-    pub fn begin(&mut self, wanted: &Wanted) {
-        self.echo.jump_to(wanted.echoes);
-        self.reverb.jump_to(wanted.room);
-        self.open = f32::from(u8::from(wanted.is_on));
-        self.echo_level = wanted.echo;
-        self.reverb_level = wanted.reverb;
+    /// Makes them as good as new. That clicks while they are heard.
+    pub fn clear(&mut self) {
+        let off = Wanted::of(Effects::default(), FIRST_TEMPO);
+        self.silence();
+        self.echo.jump_to(off.echoes);
+        self.reverb.jump_to(off.room);
+        self.limiters.iter_mut().for_each(Limiter::clear);
+        self.open = 0.0;
+        self.echo_level = 0.0;
+        self.reverb_level = 0.0;
         self.quiet = 0;
         self.draining = 0;
     }

@@ -45,6 +45,9 @@ impl ParticleEngine {
 
 impl Engine for ParticleEngine {
     fn init(&mut self, sample_rate_hz: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.temp_buffer = old.temp_buffer;
+        self.temp_buffer.fill(0.0);
         for particle in &mut self.particle {
             particle.init();
         }

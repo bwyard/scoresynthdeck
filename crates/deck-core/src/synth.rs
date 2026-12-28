@@ -434,6 +434,18 @@ impl Slot {
         }
     }
 
+    /// Makes it as good as new. A note that begins sets everything else.
+    fn clear(&mut self) {
+        self.bodies.clear();
+        self.held = false;
+        self.sounding = false;
+        self.started = 0;
+        self.rumble = 0.0;
+        self.step = 0.0;
+        self.shaper = Shaper::new();
+        self.mover = Mover::default();
+    }
+
     /// Ends it in this time, whatever its key does.
     fn leave(&mut self, seconds: f32) {
         self.let_all_go();
@@ -768,6 +780,16 @@ impl Synth {
             slot.held = false;
             slot.sounding = false;
         }
+    }
+
+    /// Ends every note at once, and leaves nothing of them in the voices. What comes next sounds as in a new synth.
+    pub(crate) fn clear(&mut self) {
+        self.slots.iter_mut().for_each(Slot::clear);
+    }
+
+    /// Plays the same sounds as another one from now on.
+    pub(crate) fn play_parts_of(&mut self, other: &Self) {
+        self.parts = other.parts;
     }
 
     pub fn apply(&mut self, event: Event) {

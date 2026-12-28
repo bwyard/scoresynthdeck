@@ -48,6 +48,7 @@ impl VirtualAnalogVcfEngine {
 
 impl Engine for VirtualAnalogVcfEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         self.oscillator.init();
         self.sub_oscillator.init();
 

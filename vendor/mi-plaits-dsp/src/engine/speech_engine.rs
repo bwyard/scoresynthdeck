@@ -60,6 +60,11 @@ impl SpeechEngine<'_> {
 
 impl Engine for SpeechEngine<'_> {
     fn init(&mut self, sample_rate_hz: f32) {
+        self.sam_speech_synth = SamSpeechSynth::new();
+        self.naive_speech_synth = NaiveSpeechSynth::new();
+        self.word_bank_quantizer = HysteresisQuantizer2::new();
+        self.temp_buffer_1.fill(0.0);
+        self.temp_buffer_2.fill(0.0);
         self.sam_speech_synth.init(sample_rate_hz);
         self.naive_speech_synth.init(sample_rate_hz);
         self.lpc_speech_synth_controller.init(sample_rate_hz);

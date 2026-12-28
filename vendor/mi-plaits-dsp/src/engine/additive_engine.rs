@@ -49,6 +49,7 @@ impl AdditiveEngine {
 
 impl Engine for AdditiveEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         for osc in self.harmonic_oscillator.iter_mut() {
             osc.init();
         }

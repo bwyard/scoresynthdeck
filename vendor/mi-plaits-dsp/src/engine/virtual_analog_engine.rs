@@ -51,6 +51,9 @@ impl VirtualAnalogEngine {
 
 impl Engine for VirtualAnalogEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.temp_buffer = old.temp_buffer;
+        self.temp_buffer.fill(0.0);
         self.primary.init();
         self.auxiliary.init();
         self.auxiliary.set_master_phase(0.25);

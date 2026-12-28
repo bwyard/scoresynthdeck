@@ -30,6 +30,7 @@ impl SnareDrumEngine {
 
 impl Engine for SnareDrumEngine {
     fn init(&mut self, sample_rate_hz: f32) {
+        *self = Self::new();
         self.analog_snare_drum.init(sample_rate_hz);
         self.synthetic_snare_drum.init(sample_rate_hz);
     }

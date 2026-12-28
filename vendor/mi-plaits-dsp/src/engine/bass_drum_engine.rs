@@ -37,6 +37,7 @@ impl BassDrumEngine {
 
 impl Engine for BassDrumEngine {
     fn init(&mut self, sample_rate_hz: f32) {
+        *self = Self::new();
         self.analog_bass_drum.init(sample_rate_hz);
         self.synthetic_bass_drum.init(sample_rate_hz);
         self.overdrive.init();

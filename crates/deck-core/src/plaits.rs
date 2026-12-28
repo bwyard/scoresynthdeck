@@ -81,6 +81,8 @@ impl Plaits {
 /// One voice of Plaits.
 pub(crate) struct PlaitsBody {
     voice: Box<Voice<'static>>,
+    /// Nothing was played with it since it was made or cleared.
+    is_new: bool,
     /// Whether the trigger was on in the last block. It stays on when a held voice goes quiet.
     triggered: bool,
     /// Where its own row of random numbers is. Plaits has only one for all voices of a thread, so it is put there before
@@ -104,9 +106,22 @@ impl PlaitsBody {
         voice.reload_resources();
         Self {
             voice,
+            is_new: true,
             triggered: false,
             noise: 0,
         }
+    }
+
+    /// Makes it as good as new.
+    pub fn clear(&mut self) {
+        if self.is_new {
+            return;
+        }
+        self.voice.init();
+        self.voice.reload_resources();
+        self.is_new = true;
+        self.triggered = false;
+        self.noise = 0;
     }
 
     pub fn is_triggered(&self) -> bool {
@@ -116,6 +131,7 @@ impl PlaitsBody {
     pub fn block(&mut self, engine: Plaits, ask: &Ask) -> [f32; BLOCK] {
         let modulations = modulations(engine, ask);
         self.triggered = modulations.trigger > 0.0;
+        self.is_new = false;
         if ask.begins {
             self.noise = prng_next(ask.seed).0.to_bits();
         }

@@ -208,17 +208,32 @@ impl Player {
             .position(|now| self.song.swing.written(now + ticks).ceil() as i64 > tick)
     }
 
-    /// Forgets the song and all that sounds of it.
+    /// Forgets the song and all that sounds of it, and is as good as new.
     pub fn rest(&mut self, nobody: &Arc<Song>) {
         self.stop();
-        self.cut();
+        self.synth.clear();
+        self.theremin.clear();
+        self.riser.clear();
         self.door.open();
+        self.line = Route::default();
+        self.line_gain = Gain::default();
+        self.riser_gain = Gain::default();
+        self.takes = GroupGains::default();
         self.stopped_at = None;
         self.only = None;
         self.push = 1.0;
         self.led = None;
         self.seam = Seam::default();
         self.set_song(Arc::clone(nobody));
+    }
+
+    /// Takes the song of another one, and how that is played. It takes nothing that sounds.
+    pub fn play_as(&mut self, other: &Self) {
+        self.synth.play_parts_of(&other.synth);
+        self.set_song(Arc::clone(&other.song));
+        self.only = other.only;
+        self.push = other.push;
+        self.led = other.led;
     }
 
     /// Lets this place begin at the next bar, or takes that back. While nothing plays it is there at once, and

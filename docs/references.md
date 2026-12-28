@@ -11,7 +11,7 @@ The licences themselves are in the app, under **Licences**.
 ## Sounds
 | Here | Builds on | Used as | Which itself builds on |
 |---|---|---|---|
-| 24 synths in `crates/deck-core` | [mi-plaits-dsp-rs](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT), as a copy with [one change](../vendor/README.md) | Code | [Plaits](https://github.com/pichenettes/eurorack) by Mutable Instruments (MIT) |
+| 24 synths in `crates/deck-core` | [mi-plaits-dsp-rs](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT), as a copy with [two changes](../vendor/README.md) | Code | [Plaits](https://github.com/pichenettes/eurorack) by Mutable Instruments (MIT) |
 | Drums, bass, FM and more instruments | [Score](https://github.com/bwyard/score-studio) (Apache-2.0) | Code | Prime, for the maths |
 | Waves and slow movement | Prime | Code | Not written down here yet |
 | The filter of Big mono in `crates/deck-synths` | [Analyzing the Moog VCF with Considerations for Digital Implementation](https://ccrma.stanford.edu/~stilti/papers/moogvcf.pdf) by Tim Stilson and Julius Smith, and the tanh in [Analysis of the Moog Transistor Ladder and Derivative Filters](https://www.timstinchcombe.co.uk/synth/Moog_ladder_tf.pdf) by T. E. Stinchcombe | The formulas, no code | Not looked into |

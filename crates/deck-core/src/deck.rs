@@ -416,6 +416,18 @@ pub(crate) fn finish(x: f32) -> f32 {
     (x * VOLUME).tanh()
 }
 
+/// Whether the song begins as in a file.
+fn is_from_the_start(order: &Order) -> bool {
+    matches!(
+        order,
+        Order::Run { .. }
+            | Order::RunFrom {
+                from: 0,
+                place: None | Some(0)
+            }
+    )
+}
+
 /// Begins and ends the song.
 fn conduct(player: &mut Player, order: &Order, heard: &mut impl FnMut(Heard)) {
     let at = player.position();
@@ -728,7 +740,7 @@ impl<H: Helper> Deck<H> {
             | Order::Around { .. }
             | Order::Next(_)
             | Order::Only(_)
-            | Order::Stop => conduct(player, &order, heard),
+            | Order::Stop => self.conduct(&order, heard),
             Order::Panic => {
                 self.piano.let_all_go(&mut tell);
                 self.theremin.let_go();
@@ -740,6 +752,17 @@ impl<H: Helper> Deck<H> {
             Order::Push(how) => player.set_push(pushed(how)),
             Order::Ready(_) | Order::AtEnd(_) | Order::NextSong(_) | Order::Settled(_) => {}
         }
+    }
+
+    fn conduct(&mut self, order: &Order, heard: &mut impl FnMut(Heard)) {
+        let is_alone = self.live.is_silent() && self.theremin.is_silent();
+        let Some(SongHalf { player, before, .. }) = self.song.as_deref_mut() else {
+            return;
+        };
+        if is_from_the_start(order) {
+            before.begin_again(player, &mut self.rack, is_alone);
+        }
+        conduct(player, order, heard);
     }
 
     /// How many frames can be worked out before the next song begins, up to a whole piece.

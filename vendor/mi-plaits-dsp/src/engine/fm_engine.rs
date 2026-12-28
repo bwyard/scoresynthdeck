@@ -45,6 +45,7 @@ impl FmEngine {
 
 impl Engine for FmEngine {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         self.carrier_phase = 0;
         self.modulator_phase = 0;
         self.sub_phase = 0;

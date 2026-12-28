@@ -67,6 +67,10 @@ impl SixOpEngine<'_> {
 
 impl Engine for SixOpEngine<'_> {
     fn init(&mut self, sample_rate_hz: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.voice = old.voice;
+        self.temp_buffer = old.temp_buffer;
+        self.temp_buffer.fill(0.0);
         self.sample_rate = sample_rate_hz;
         self.patch_index_quantizer.init(32, 0.005, false);
 
@@ -199,6 +203,13 @@ impl<'a> FmVoice<'a> {
     }
 
     pub fn init(&mut self, algorithms: &'a Algorithms<6, 32>, sample_rate: f32) {
+        let old = core::mem::replace(self, Self::new(0));
+        self.temp_buffer_1 = old.temp_buffer_1;
+        self.temp_buffer_2 = old.temp_buffer_2;
+        self.temp_buffer_3 = old.temp_buffer_3;
+        self.temp_buffer_1.fill(0.0);
+        self.temp_buffer_2.fill(0.0);
+        self.temp_buffer_3.fill(0.0);
         self.voice.init(algorithms, sample_rate);
         self.lfo.init(sample_rate);
         self.parameters.sustain = false;

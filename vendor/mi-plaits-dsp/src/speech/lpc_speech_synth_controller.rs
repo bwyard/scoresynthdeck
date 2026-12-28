@@ -67,6 +67,8 @@ impl LpcSpeechSynthController<'_> {
         self.sample.fill(0.0);
         self.next_sample.fill(0.0);
         self.gain = 0.0;
+        self.word_bank.frames.fill(LpcSpeechSynthFrame::default());
+        self.synth = LpcSpeechSynth::new();
         self.synth.init();
     }
 

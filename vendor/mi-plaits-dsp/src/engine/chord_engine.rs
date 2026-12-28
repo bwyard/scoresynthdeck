@@ -73,6 +73,7 @@ impl Default for ChordEngine<'_> {
 
 impl Engine for ChordEngine<'_> {
     fn init(&mut self, _sample_rate_hz: f32) {
+        *self = Self::new();
         for i in 0..CHORD_NUM_VOICES {
             self.divide_down_voice[i].init();
             self.wavetable_voice[i].init();

@@ -64,6 +64,7 @@ impl ChiptuneEngine {
 
 impl Engine for ChiptuneEngine {
     fn init(&mut self, sample_rate_hz: f32) {
+        *self = Self::new();
         self.sample_rate = sample_rate_hz;
         self.bass.init();
 

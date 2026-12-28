@@ -266,11 +266,23 @@ impl Voice<'_> {
         }
     }
 
+    /// Everything is as it was at the start after this, also when notes were played before. It takes no memory.
     pub fn init(&mut self) {
         let sample_rate_hz = self.sample_rate_hz;
         for i in 0..NUM_ENGINES {
             self.get_engine(i).unwrap().0.init(sample_rate_hz);
         }
+
+        self.engine_quantizer = HysteresisQuantizer2::new();
+        self.previous_engine_index = 0;
+        self.engine_cv = 0.0;
+        self.previous_note = 0.0;
+        self.trigger_state = false;
+        self.trigger_delay = DelayLine::new();
+        self.decay_envelope = DecayEnvelope::new();
+        self.lpg_envelope = LpgEnvelope::new();
+        self.out_post_processor = ChannelPostProcessor::new();
+        self.aux_post_processor = ChannelPostProcessor::new();
 
         self.engine_quantizer.init(NUM_ENGINES as i32, 0.05, true);
         self.out_post_processor.init();
