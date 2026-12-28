@@ -1,4 +1,4 @@
-use crate::{FilterKind, FilterSettings, Frame, LevelSettings, Module, TICK, times};
+use crate::{Frame, LevelSettings, Module, SvfKind, SvfSettings, TICK, times};
 use prime_signal::{SvfState, svf_step};
 use score_effects::{Chorus, Distortion, Echo, Flanger, Grains, Phaser, Resonator, Reverb, Rotary};
 
@@ -37,7 +37,7 @@ pub(crate) enum Unit {
     Flanger(Box<Flanger>),
     Phaser(Box<Phaser>),
     Distortion(Box<Distortion>),
-    Filter {
+    Svf {
         states: [SvfState; 2],
         /// In octaves above 1 Hz.
         pitch: Line,
@@ -58,8 +58,8 @@ fn gains(LevelSettings { level, place }: LevelSettings) -> [f32; 4] {
 }
 
 impl Unit {
-    pub fn filter(settings: FilterSettings) -> Self {
-        Self::Filter {
+    pub fn svf(settings: SvfSettings) -> Self {
+        Self::Svf {
             states: [SvfState::REST; 2],
             pitch: Line::at(settings.pitch.max(1.0).log2()),
             ring: Line::at(settings.ring),
@@ -83,7 +83,7 @@ impl Unit {
             Self::Flanger(own) => own.silence(),
             Self::Phaser(own) => own.silence(),
             Self::Distortion(own) => own.silence(),
-            Self::Filter { states, .. } => *states = [SvfState::REST; 2],
+            Self::Svf { states, .. } => *states = [SvfState::REST; 2],
             Self::Level { .. } => {}
         }
     }
@@ -99,7 +99,7 @@ impl Unit {
             (Self::Flanger(own), Module::Flanger(to)) => own.jump_to(to),
             (Self::Phaser(own), Module::Phaser(to)) => own.jump_to(to),
             (Self::Distortion(own), Module::Distortion(to)) => own.jump_to(to),
-            (Self::Filter { pitch, ring, .. }, Module::Filter(to)) => {
+            (Self::Svf { pitch, ring, .. }, Module::Svf(to)) => {
                 *pitch = Line::at(to.pitch.max(1.0).log2());
                 *ring = Line::at(to.ring);
             }
@@ -111,7 +111,7 @@ impl Unit {
     /// For what has no glide of its own. `part` is how much of the way it goes in one tick.
     pub fn tick(&mut self, module: Module, part: f32) {
         match (self, module) {
-            (Self::Filter { pitch, ring, .. }, Module::Filter(to)) => {
+            (Self::Svf { pitch, ring, .. }, Module::Svf(to)) => {
                 pitch.head_for(to.pitch.max(1.0).log2(), part);
                 ring.head_for(to.ring, part);
             }
@@ -136,12 +136,12 @@ impl Unit {
             (Self::Phaser(own), Module::Phaser(to)) => own.step_at(input, to, seconds),
             (Self::Distortion(own), Module::Distortion(to)) => own.step(input, to),
             (
-                Self::Filter {
+                Self::Svf {
                     states,
                     pitch,
                     ring,
                 },
-                Module::Filter(to),
+                Module::Svf(to),
             ) => {
                 let (hertz, ring) = (pitch.next().exp2(), ring.next());
                 let [left, right] = input;
@@ -150,9 +150,9 @@ impl Unit {
                     let (out, next) = svf_step(*state, x, hertz, ring, rate);
                     *state = next;
                     match to.kind {
-                        FilterKind::Low => out.low,
-                        FilterKind::Band => out.band / ring,
-                        FilterKind::High => out.high,
+                        SvfKind::Low => out.low,
+                        SvfKind::Band => out.band / ring,
+                        SvfKind::High => out.high,
                     }
                 })
             }

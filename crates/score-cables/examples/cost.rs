@@ -6,14 +6,14 @@
     clippy::cast_precision_loss
 )]
 
-use score_cables::{Chain, Clock, End, Held, Module, Now, Patch, Shelf, Stock};
+use score_cables::{Chain, Clock, End, Held, Host, Module, Now, Patch, Shelf, Stock};
 use std::hint::black_box;
 use std::time::Instant;
 
 const RATE: f32 = 48_000.0;
 const SECONDS: u64 = 5;
 
-fn at(sample: u64) -> Now {
+fn at(sample: u64) -> Now<'static> {
     Now {
         sample,
         clock: Clock {
@@ -21,8 +21,7 @@ fn at(sample: u64) -> Now {
             at: 0,
             beats_per_second: 2.0,
         },
-        note: None,
-        kick: None,
+        hits: &[],
         held: Held::default(),
     }
 }
@@ -30,7 +29,7 @@ fn at(sample: u64) -> Now {
 /// Percent of a core. The best of three, because other programs only slow it down.
 fn cost(patch: &Patch, shelf: &mut Shelf) -> f64 {
     let run = |_| {
-        let mut chain = Chain::new(RATE);
+        let mut chain = Chain::new(RATE, Host::default());
         let start = Instant::now();
         for n in 0..SECONDS * 48_000 {
             let saw = 0.2 * ((n % 436) as f32 / 218.0 - 1.0);
@@ -57,7 +56,7 @@ fn main() {
         ("flanger", Module::Flanger(Default::default())),
         ("phaser", Module::Phaser(Default::default())),
         ("distortion", Module::Distortion(Default::default())),
-        ("filter", Module::Filter(Default::default())),
+        ("svf", Module::Svf(Default::default())),
         ("level", Module::Level(Default::default())),
     ];
     let start = Instant::now();

@@ -12,10 +12,10 @@ mod patch;
 mod shelf;
 mod unit;
 
-pub use chain::{Chain, Held, Now};
-pub use module::{Dial, FilterKind, FilterSettings, LevelSettings, Module, Range};
-pub use mover::{Cause, Clock, Every, Mover, Shape};
-pub use patch::{Cable, End, Id, Patch, Refused};
+pub use chain::{Chain, ChainOf, Held, Hit, Host, Now};
+pub use module::{Dial, LevelSettings, Module, Range, SvfKind, SvfSettings};
+pub use mover::{Cause, Clock, Every, Mover, Shape, Target};
+pub use patch::{BOXES, CABLES, Cable, End, Id, LOOPS, MOVERS, Patch, PatchOf, Refused};
 /// The settings of the boxes come from here.
 pub use score_effects as effects;
 pub use shelf::{Shelf, Stock};

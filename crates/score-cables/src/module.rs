@@ -4,15 +4,15 @@ use score_effects::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FilterKind {
+pub enum SvfKind {
     Low,
     Band,
     High,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FilterSettings {
-    pub kind: FilterKind,
+pub struct SvfSettings {
+    pub kind: SvfKind,
     /// Hertz, from 20 to 20,000.
     pub pitch: f32,
     /// From 0.5 to 8. At 0.7 nothing rings.
@@ -27,10 +27,10 @@ pub struct LevelSettings {
     pub place: f32,
 }
 
-impl Default for FilterSettings {
+impl Default for SvfSettings {
     fn default() -> Self {
         Self {
-            kind: FilterKind::Low,
+            kind: SvfKind::Low,
             pitch: 1_000.0,
             ring: 0.7,
         }
@@ -58,7 +58,8 @@ pub enum Module {
     Flanger(FlangerSettings),
     Phaser(PhaserSettings),
     Distortion(DistortionSettings),
-    Filter(FilterSettings),
+    /// The one of Prime. That of `score-effects` will be another kind, so that a patch says which one it was made with.
+    Svf(SvfSettings),
     Level(LevelSettings),
 }
 
@@ -175,8 +176,8 @@ impl Module {
             (Self::Phaser(s), Dial::Feedback) => (&mut s.feedback, FEEDBACK),
             (Self::Distortion(s), Dial::Amount) => (&mut s.amount, SHARE),
             (Self::Distortion(s), Dial::Drive) => (&mut s.drive, SHARE),
-            (Self::Filter(s), Dial::Pitch) => (&mut s.pitch, octaves(20.0, 20_000.0)),
-            (Self::Filter(s), Dial::Ring) => (&mut s.ring, octaves(0.5, 8.0)),
+            (Self::Svf(s), Dial::Pitch) => (&mut s.pitch, octaves(20.0, 20_000.0)),
+            (Self::Svf(s), Dial::Ring) => (&mut s.ring, octaves(0.5, 8.0)),
             (Self::Level(s), Dial::Level) => (&mut s.level, even(0.0, 4.0)),
             (Self::Level(s), Dial::Place) => (&mut s.place, even(-1.0, 1.0)),
             _ => return None,

@@ -1,11 +1,12 @@
-use crate::{Dial, Module, Mover};
+use crate::{Module, Mover, Target};
 
+/// The sizes of a [`Patch`]. Another host can take others, with [`PatchOf`].
 pub const BOXES: usize = 12;
 pub const CABLES: usize = 24;
 pub const LOOPS: usize = 4;
 pub const MOVERS: usize = 8;
 
-/// A box in its patch, by its number from 0 to 11. It stays the same while others come and go.
+/// A box in its patch, by its number from 0. It stays the same while others come and go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Id(pub u8);
 
@@ -46,14 +47,20 @@ pub enum Refused {
 
 /// Boxes, cables and movers. A plain value: copying it is all it takes to change what plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Patch {
+pub struct PatchOf<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: usize>
+{
     /// In the order in which they are worked out.
     boxes: [Option<(Id, Module)>; BOXES],
     cables: [Option<Cable>; CABLES],
     movers: [Option<Mover>; MOVERS],
 }
 
-impl Default for Patch {
+/// A patch with up to 12 boxes, 24 cables, 8 movers and 4 loops.
+pub type Patch = PatchOf<BOXES, CABLES, MOVERS, LOOPS>;
+
+impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: usize> Default
+    for PatchOf<BOXES, CABLES, MOVERS, LOOPS>
+{
     /// No box, and nothing comes out.
     fn default() -> Self {
         Self {
@@ -69,7 +76,9 @@ fn fill<T>(list: &mut [Option<T>], value: T) -> Option<()> {
     Some(())
 }
 
-impl Patch {
+impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: usize>
+    PatchOf<BOXES, CABLES, MOVERS, LOOPS>
+{
     /// In the order in which they are worked out.
     pub fn boxes(&self) -> impl Iterator<Item = (Id, Module)> + '_ {
         self.boxes.iter().flatten().copied()
@@ -81,6 +90,11 @@ impl Patch {
 
     pub fn movers(&self) -> impl Iterator<Item = Mover> + '_ {
         self.movers.iter().flatten().copied()
+    }
+
+    /// Each in the place that it keeps.
+    pub(crate) fn mover_places(&self) -> [Option<Mover>; MOVERS] {
+        self.movers
     }
 
     pub(crate) fn rank(&self, id: Id) -> Option<usize> {
@@ -99,7 +113,7 @@ impl Patch {
     /// One more box at the end of the order, without a cable.
     ///
     /// # Errors
-    /// When there are 12.
+    /// When there is no place for it.
     pub fn put(self, module: Module) -> Result<(Self, Id), Refused> {
         let free = (0..BOXES as u8).map(Id).find(|id| self.rank(*id).is_none());
         let id = free.ok_or(Refused::TooManyBoxes)?;
@@ -109,7 +123,7 @@ impl Patch {
     /// The same, for a box that had this number before, such as in a file.
     ///
     /// # Errors
-    /// When the number is taken or not below 12.
+    /// When the number is taken or too high.
     pub fn put_as(mut self, id: Id, module: Module) -> Result<Self, Refused> {
         if usize::from(id.0) >= BOXES || self.rank(id).is_some() {
             return Err(Refused::NotThere);
@@ -160,7 +174,7 @@ impl Patch {
         Ok(next)
     }
 
-    /// Without this cable.
+    /// Without this cable and what moves it.
     #[must_use]
     pub fn cut(mut self, from: End, to: End) -> Self {
         for place in &mut self.cables {
@@ -168,7 +182,7 @@ impl Patch {
                 *place = None;
             }
         }
-        self
+        self.still(Target::Cable(from, to))
     }
 
     /// Without this box, its cables and its movers.
@@ -188,7 +202,7 @@ impl Patch {
             }
         }
         for place in &mut self.movers {
-            if place.is_some_and(|mover| mover.to == id) {
+            if place.is_some_and(|mover| mover.to.touches(id)) {
                 *place = None;
             }
         }
@@ -205,14 +219,17 @@ impl Patch {
     }
 
     /// # Errors
-    /// When there are 8, or the box has no such setting.
+    /// When there are too many, or what it turns is not there.
     pub fn moving(mut self, mover: Mover) -> Result<Self, Refused> {
-        let module = self.boxes().find(|(id, _)| *id == mover.to);
-        if module
-            .and_then(|(_, module)| module.range(mover.dial))
-            .is_none()
-            || mover.toward.is_nan()
-        {
+        let is_there = match mover.to {
+            Target::Dial(own, dial) => self
+                .boxes()
+                .any(|(id, module)| id == own && module.range(dial).is_some()),
+            Target::Cable(from, to) => self
+                .cables()
+                .any(|cable| (cable.from, cable.to) == (from, to)),
+        };
+        if !is_there || mover.toward.is_nan() {
             return Err(Refused::NotThere);
         }
         fill(&mut self.movers, mover).ok_or(Refused::TooManyMovers)?;
@@ -228,11 +245,11 @@ impl Patch {
         self
     }
 
-    /// Without any movement of this setting.
+    /// Without any movement of this.
     #[must_use]
-    pub fn still(mut self, id: Id, dial: Dial) -> Self {
+    pub fn still(mut self, target: Target) -> Self {
         for place in &mut self.movers {
-            if place.is_some_and(|mover| mover.to == id && mover.dial == dial) {
+            if place.is_some_and(|mover| mover.to == target) {
                 *place = None;
             }
         }

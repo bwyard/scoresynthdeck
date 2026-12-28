@@ -1,8 +1,10 @@
 use crate::mover::{Heard, Memory};
-use crate::patch::{BOXES, CABLES, MOVERS};
+use crate::patch::{BOXES, CABLES, LOOPS, MOVERS};
 use crate::unit::Unit;
-use crate::{Cable, Clock, End, Frame, Id, Module, Patch, Shelf, TICK, peak, plus, times};
-use prime_signal::{high_pass, low_pass};
+use crate::{
+    Cable, Clock, End, Frame, Id, Module, Mover, PatchOf, Shelf, TICK, Target, peak, plus, times,
+};
+use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_effects::{Limiter, LimiterSettings};
 
 const SILENCE: Frame = [0.0; 2];
@@ -12,20 +14,14 @@ const FADE_SECONDS: f32 = 0.02;
 const GLIDE_SECONDS: f32 = 0.005;
 /// What is below 20 Hz leaves a loop.
 const OFFSET_SECONDS: f32 = 0.008;
-/// How long loops go on without a new sound, and how long it then takes until they are gone.
-const PATIENCE_SECONDS: f32 = 10.0;
+/// How long it takes until loops are gone that nobody feeds any more.
 const TIRED_SECONDS: f32 = 5.0;
 /// Longer than any box can be silent and then sound again.
 const SLEEP_SECONDS: f32 = 5.0;
 const QUIET: f32 = 1e-4;
 const NOTHING: f32 = 1e-6;
-/// The loudest that a chain gets, where 1 is full level. Many notes together can be more than 1.
-const LOUDEST: f32 = 2.0;
-/// Both the cables that come and those that go.
-const LINES: usize = 2 * CABLES;
-const IN: usize = BOXES;
-const OUT: usize = BOXES + 1;
-const PLACES: usize = BOXES + 2;
+/// A mover turns a cable this many times as fast as one that comes or goes.
+const MOVED: f32 = 4.0;
 
 const CEILING: LimiterSettings = LimiterSettings {
     amount: 1.0,
@@ -42,16 +38,40 @@ pub struct Held {
     pub freeze: bool,
 }
 
+/// Something that was hit, by its number, and how hard, from 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    pub from: u16,
+    pub hard: f32,
+}
+
 /// What is so at one frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Now {
+pub struct Now<'a> {
     /// Samples since the song began. It can jump.
     pub sample: u64,
     pub clock: Clock,
-    /// How hard a note was hit that begins in this frame, from 0 to 1.
-    pub note: Option<f32>,
-    pub kick: Option<f32>,
+    /// All that is hit in this frame.
+    pub hits: &'a [Hit],
     pub held: Held,
+}
+
+/// What a host decides for a chain.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Host {
+    /// The loudest that a chain gets, where 1 is full level. Many notes together can be more than 1.
+    pub loudest: f32,
+    /// Seconds that loops go on without a new sound. Then they fade out. With `f32::INFINITY` they never do.
+    pub patience: f32,
+}
+
+impl Default for Host {
+    fn default() -> Self {
+        Self {
+            loudest: 2.0,
+            patience: 10.0,
+        }
+    }
 }
 
 /// A level on its way, in a straight line.
@@ -86,38 +106,50 @@ struct Seat {
 struct Wire {
     cable: Cable,
     level: Fade,
+    is_moved: bool,
     is_loop: bool,
     offset: Frame,
     limiter: Limiter,
 }
 
 impl Wire {
+    fn step(&mut self, pace: f32) -> f32 {
+        let pace = if self.is_moved { MOVED * pace } else { pace };
+        self.level.step(pace)
+    }
+
     /// Without what is too low to be heard, and never above full level.
-    fn guarded(&mut self, sound: Frame, rate: f32) -> Frame {
+    fn guarded(&mut self, sound: Frame, low: f32) -> Frame {
         let mut clean = SILENCE;
         for ((out, x), offset) in clean.iter_mut().zip(sound).zip(&mut self.offset) {
-            (*out, *offset) = high_pass(*offset, x, OFFSET_SECONDS, 1.0 / rate);
+            *offset = low_pass_step(*offset, x, low);
+            *out = x - *offset;
         }
         self.limiter.step(clean, CEILING)
     }
 }
 
-/// Plays a [`Patch`].
+/// Plays a [`PatchOf`] the same sizes.
 #[derive(Debug)]
-pub struct Chain {
+pub struct ChainOf<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: usize>
+{
     rate: f32,
+    host: Host,
+    /// How far the slow part of a loop follows it in one frame.
+    low: f32,
     /// How far a fade goes in one frame, and a glide in one tick.
     pace: f32,
     part: f32,
     /// What it plays, or is on its way to.
-    patch: Patch,
+    patch: PatchOf<BOXES, CABLES, MOVERS, LOOPS>,
     /// Every box at its [`Id`].
     seats: [Option<Seat>; BOXES],
     order: [Option<Id>; BOXES],
     /// Loops first, and then in the order of the boxes they come from.
-    wires: [Option<Wire>; LINES],
+    /// There is room for those that come and those that go.
+    wires: [[Option<Wire>; CABLES]; 2],
     /// What each box gave last.
-    last: [Frame; PLACES],
+    last: [Frame; BOXES],
     movers: [Memory; MOVERS],
     wet: Fade,
     loops: Fade,
@@ -135,38 +167,62 @@ pub struct Chain {
     before: Option<u64>,
 }
 
-fn place(end: End) -> usize {
+/// A chain for a [`Patch`](crate::Patch).
+pub type Chain = ChainOf<BOXES, CABLES, MOVERS, LOOPS>;
+
+/// What came to each box in this frame, and to the end.
+struct Sums<const BOXES: usize> {
+    boxes: [Frame; BOXES],
+    out: Frame,
+}
+
+impl<const BOXES: usize> Sums<BOXES> {
+    fn add(&mut self, to: End, sound: Frame) {
+        let own = match to {
+            End::In => None,
+            End::Box(Id(id)) => self.boxes.get_mut(usize::from(id)),
+            End::Out => Some(&mut self.out),
+        };
+        if let Some(own) = own {
+            *own = plus(*own, sound);
+        }
+    }
+}
+
+fn of(all: &[Frame], end: End) -> Frame {
+    let End::Box(Id(id)) = end else {
+        return SILENCE;
+    };
+    all.get(usize::from(id)).copied().unwrap_or(SILENCE)
+}
+
+/// So that they can be put in order.
+fn number(end: End) -> usize {
     match end {
-        End::In => IN,
-        End::Box(Id(id)) => usize::from(id),
-        End::Out => OUT,
+        End::Box(Id(id)) => id.into(),
+        End::In => 256,
+        End::Out => 257,
     }
 }
 
-fn get(all: &[Frame; PLACES], at: usize) -> Frame {
-    all.get(at).copied().unwrap_or(SILENCE)
-}
-
-fn mix_in(all: &mut [Frame; PLACES], at: usize, sound: Frame) {
-    if let Some(own) = all.get_mut(at) {
-        *own = plus(*own, sound);
-    }
-}
-
-impl Chain {
+impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: usize>
+    ChainOf<BOXES, CABLES, MOVERS, LOOPS>
+{
     /// Silent, with an empty patch. It takes no memory of its own.
     #[must_use]
-    pub fn new(sample_rate: f32) -> Self {
+    pub fn new(sample_rate: f32, host: Host) -> Self {
         let still = Fade { now: 1.0, to: 1.0 };
         Self {
             rate: sample_rate,
+            host,
+            low: low_pass_coefficient(OFFSET_SECONDS, 1.0 / sample_rate),
             pace: 1.0 / (FADE_SECONDS * sample_rate),
-            part: low_pass(0.0, 1.0, GLIDE_SECONDS, TICK as f32 / sample_rate),
-            patch: Patch::default(),
+            part: low_pass_coefficient(GLIDE_SECONDS, TICK as f32 / sample_rate),
+            patch: PatchOf::default(),
             seats: std::array::from_fn(|_| None),
             order: [None; BOXES],
-            wires: std::array::from_fn(|_| None),
-            last: [SILENCE; PLACES],
+            wires: std::array::from_fn(|_| std::array::from_fn(|_| None)),
+            last: [SILENCE; BOXES],
             movers: [Memory::default(); MOVERS],
             wet: still,
             loops: still,
@@ -177,6 +233,7 @@ impl Chain {
                     level: 0.0,
                 },
                 level: Fade { now: 0.0, to: 0.0 },
+                is_moved: false,
                 is_loop: false,
                 offset: SILENCE,
                 limiter: Limiter::new(CEILING, sample_rate),
@@ -200,7 +257,7 @@ impl Chain {
 
     /// Whether it has arrived at this patch, so that nothing is left to do while it is silent.
     #[must_use]
-    pub fn is_wearing(&self, patch: &Patch) -> bool {
+    pub fn is_wearing(&self, patch: &PatchOf<BOXES, CABLES, MOVERS, LOOPS>) -> bool {
         let is_gone = |seat: &Seat| seat.level.to == 0.0;
         self.patch == *patch && !self.seats.iter().flatten().any(is_gone)
     }
@@ -210,17 +267,23 @@ impl Chain {
         for seat in self.seats.iter_mut().flatten() {
             seat.unit.silence();
         }
-        for wire in self.wires.iter_mut().flatten() {
+        for wire in self.wires.as_flattened_mut().iter_mut().flatten() {
             wire.offset = SILENCE;
             wire.limiter.silence();
         }
-        self.last = [SILENCE; PLACES];
+        self.last = [SILENCE; BOXES];
         self.limiter.silence();
         self.is_asleep = true;
     }
 
     /// The next frame. The patch is looked at once in a [`TICK`], and what changed fades in and out.
-    pub fn step(&mut self, input: Frame, patch: &Patch, now: &Now, store: &mut Shelf) -> Frame {
+    pub fn step(
+        &mut self,
+        input: Frame,
+        patch: &PatchOf<BOXES, CABLES, MOVERS, LOOPS>,
+        now: &Now<'_>,
+        store: &mut Shelf,
+    ) -> Frame {
         self.age += 1;
         self.jumped(now.sample);
         let loud = peak(input);
@@ -231,9 +294,11 @@ impl Chain {
         if loud > 0.0 {
             self.awake = self.age;
         }
-        if now.note.is_some() || now.kick.is_some() {
-            for (memory, mover) in self.movers.iter_mut().zip(self.patch.movers()) {
-                memory.hit(mover.cause, now, self.rate.into());
+        if !now.hits.is_empty() {
+            for (memory, mover) in self.movers.iter_mut().zip(self.patch.mover_places()) {
+                if let Some(mover) = mover {
+                    memory.hit(mover.cause, now, self.rate.into());
+                }
             }
         }
         let wakes = self.is_asleep && loud > 0.0;
@@ -260,42 +325,56 @@ impl Chain {
 
     fn sound(&mut self, input: Frame, seconds: f64) -> Frame {
         let (rate, pace) = (self.rate, self.pace);
-        let mut sums = [SILENCE; PLACES];
-        let mut wires = self.wires.iter_mut().flatten().peekable();
+        let mut sums = Sums {
+            boxes: [SILENCE; BOXES],
+            out: SILENCE,
+        };
+        let mut wires = self
+            .wires
+            .as_flattened_mut()
+            .iter_mut()
+            .flatten()
+            .peekable();
         let loops = self.loops.step(pace);
         while let Some(wire) = wires.next_if(|wire| wire.is_loop) {
-            let level = wire.level.step(pace) * loops;
-            let sound = times(get(&self.last, place(wire.cable.from)), level);
-            mix_in(&mut sums, place(wire.cable.to), wire.guarded(sound, rate));
+            let level = wire.step(pace) * loops;
+            let sound = times(of(&self.last, wire.cable.from), level);
+            sums.add(wire.cable.to, wire.guarded(sound, self.low));
         }
-        let mut send = |from: usize, sound: Frame, sums: &mut [Frame; PLACES]| {
-            while let Some(wire) = wires.next_if(|wire| place(wire.cable.from) == from) {
-                let level = wire.level.step(pace);
-                mix_in(sums, place(wire.cable.to), times(sound, level));
+        let mut send = |from: End, sound: Frame, sums: &mut Sums<BOXES>| {
+            while let Some(wire) = wires.next_if(|wire| wire.cable.from == from) {
+                let level = wire.step(pace);
+                sums.add(wire.cable.to, times(sound, level));
             }
         };
-        send(IN, input, &mut sums);
+        send(End::In, input, &mut sums);
         for id in self.order.iter().flatten() {
             let at = usize::from(id.0);
             let Some(Some(seat)) = self.seats.get_mut(at) else {
                 continue;
             };
-            let sound = seat.unit.step(get(&sums, at), seat.moved, seconds, rate);
+            let from = End::Box(*id);
+            let sound = of(&sums.boxes, from);
+            let sound = seat.unit.step(sound, seat.moved, seconds, rate);
             let sound = times(sound, seat.level.step(pace));
             if let Some(own) = self.last.get_mut(at) {
                 *own = sound;
             }
-            send(at, sound, &mut sums);
+            send(from, sound, &mut sums);
         }
-        let wet = self.wet.step(2.0 * pace) / LOUDEST;
-        times(
-            self.limiter.step(times(get(&sums, OUT), wet), CEILING),
-            LOUDEST,
-        )
+        let most = self.host.loudest;
+        let wet = self.wet.step(2.0 * pace) / most;
+        times(self.limiter.step(times(sums.out, wet), CEILING), most)
     }
 
-    fn tick(&mut self, patch: &Patch, now: &Now, store: &mut Shelf, wakes: bool) {
-        let inside = self.last.iter().take(BOXES).copied().map(peak);
+    fn tick(
+        &mut self,
+        patch: &PatchOf<BOXES, CABLES, MOVERS, LOOPS>,
+        now: &Now<'_>,
+        store: &mut Shelf,
+        wakes: bool,
+    ) {
+        let inside = self.last.iter().copied().map(peak);
         if inside.fold(0.0, f32::max) > NOTHING {
             self.awake = self.age;
         }
@@ -305,18 +384,18 @@ impl Chain {
         }
         self.tire();
         self.wear(patch, store);
-        self.hold(now.held);
         if wakes || !self.is_asleep {
             self.turn(now, wakes);
             self.is_asleep = false;
         }
+        self.hold(now.held);
         self.heard = Heard::default();
     }
 
     /// Lets loops end by themselves when nothing new came in for a while.
     fn tire(&mut self) {
         let hungry = (self.age - self.fed) as f32 / self.rate;
-        self.loops.to = if hungry < PATIENCE_SECONDS {
+        self.loops.to = if hungry < self.host.patience {
             1.0
         } else {
             let slow = TICK as f32 / (TIRED_SECONDS * self.rate);
@@ -328,7 +407,7 @@ impl Chain {
         if !(held.throw || held.freeze) {
             return;
         }
-        for wire in self.wires.iter_mut().flatten() {
+        for wire in self.wires.as_flattened_mut().iter_mut().flatten() {
             let is_wanted = wire.level.to > 0.0;
             if wire.is_loop && held.freeze && is_wanted {
                 wire.level.to = 1.0;
@@ -338,18 +417,38 @@ impl Chain {
         }
     }
 
-    /// What the movers make of every box.
-    fn turn(&mut self, now: &Now, jumps: bool) {
+    /// What the movers make of every box and cable.
+    fn turn(&mut self, now: &Now<'_>, jumps: bool) {
         for seat in self.seats.iter_mut().flatten() {
             seat.moved = seat.module;
             if let Module::Grains(settings) = &mut seat.moved {
                 settings.freeze |= now.held.freeze;
             }
         }
-        for (memory, mover) in self.movers.iter_mut().zip(self.patch.movers()) {
-            let part = memory.value(mover.cause, now, self.heard, self.rate.into());
-            if let Some(Some(seat)) = self.seats.get_mut(usize::from(mover.to.0)) {
-                seat.moved = seat.moved.moved(mover.dial, mover.toward, part);
+        for (memory, mover) in self.movers.iter_mut().zip(self.patch.mover_places()) {
+            let Some(Mover { cause, to, toward }) = mover else {
+                continue;
+            };
+            let part = memory.value(cause, now, self.heard, self.rate.into());
+            match to {
+                Target::Dial(Id(id), dial) => {
+                    if let Some(Some(seat)) = self.seats.get_mut(usize::from(id)) {
+                        seat.moved = seat.moved.moved(dial, toward, part);
+                    }
+                }
+                Target::Cable(from, to) => {
+                    let mut wires = self.wires.as_flattened_mut().iter_mut().flatten();
+                    let own = wires.find(|wire| (wire.cable.from, wire.cable.to) == (from, to));
+                    if let Some(wire) = own {
+                        let level = &mut wire.level;
+                        level.to += (toward.clamp(0.0, 1.0) - level.to) * part;
+                        // It comes like every other before it moves faster.
+                        wire.is_moved |= level.now >= level.to;
+                        if jumps {
+                            level.now = level.to;
+                        }
+                    }
+                }
             }
         }
         for seat in self.seats.iter_mut().flatten() {
@@ -362,16 +461,26 @@ impl Chain {
     }
 
     /// Goes toward another patch. What is gone fades out before anything takes its place.
-    fn wear(&mut self, patch: &Patch, store: &mut Shelf) {
+    fn wear(&mut self, patch: &PatchOf<BOXES, CABLES, MOVERS, LOOPS>, store: &mut Shelf) {
         if self.patch != *patch {
-            if !self.patch.movers().eq(patch.movers()) {
-                self.movers = [Memory::default(); MOVERS];
+            let causes = self
+                .patch
+                .mover_places()
+                .into_iter()
+                .zip(patch.mover_places());
+            for (memory, (old, new)) in self.movers.iter_mut().zip(causes) {
+                let [old, new] = [old, new].map(|mover| mover.map(|own| own.cause));
+                if old != new {
+                    *memory = new.map_or(Memory::default(), |cause| {
+                        Memory::new(cause, self.rate.into())
+                    });
+                }
             }
             self.patch = *patch;
         }
         self.leave(store);
         // A cable that would arrive earlier or later than now can't stay heard while that changes.
-        let turns = self.wires.iter().flatten().any(|wire| {
+        let turns = self.wires.as_flattened().iter().flatten().any(|wire| {
             let wanted = self.patch.closes_loop(wire.cable);
             !wire.level.is_gone() && wanted.is_some_and(|is_loop| is_loop != wire.is_loop)
         });
@@ -405,9 +514,11 @@ impl Chain {
                 }
             }
         }
-        for place in &mut self.wires {
+        for place in self.wires.as_flattened_mut() {
             let Some(wire) = place else { continue };
             let wanted = self.patch.cables().find(|cable| cable.is_same(wire.cable));
+            let target = Target::Cable(wire.cable.from, wire.cable.to);
+            wire.is_moved &= self.patch.movers().any(|mover| mover.to == target);
             wire.level.to = wanted.map_or(0.0, |cable| cable.level);
             if wanted.is_none() && (wire.level.now == 0.0 || self.is_asleep) {
                 *place = None;
@@ -431,11 +542,12 @@ impl Chain {
             }
         }
         for cable in self.patch.cables() {
-            let mut wires = self.wires.iter().flatten();
+            let mut wires = self.wires.as_flattened().iter().flatten();
             if wires.any(|wire| wire.cable.is_same(cable)) {
                 continue;
             }
-            if let Some(place) = self.wires.iter_mut().find(|place| place.is_none()) {
+            let mut places = self.wires.as_flattened_mut().iter_mut();
+            if let Some(place) = places.find(|place| place.is_none()) {
                 *place = Some(Wire {
                     cable,
                     level: Fade {
@@ -471,16 +583,16 @@ impl Chain {
         }
         self.order = order;
         let rank = |id: Id| order.iter().position(|own| *own == Some(id));
-        for wire in self.wires.iter_mut().flatten() {
+        for wire in self.wires.as_flattened_mut().iter_mut().flatten() {
             wire.is_loop = match (wire.cable.from, wire.cable.to) {
                 (End::Box(from), End::Box(to)) => rank(from) >= rank(to),
                 _ => false,
             };
         }
-        self.wires.sort_unstable_by_key(|wire| {
+        self.wires.as_flattened_mut().sort_unstable_by_key(|wire| {
             wire.as_ref()
                 .map_or((3, 0, 0), |Wire { cable, is_loop, .. }| {
-                    let (from, to) = (place(cable.from), place(cable.to));
+                    let (from, to) = (number(cable.from), number(cable.to));
                     match cable.from {
                         _ if *is_loop => (0, from, to),
                         End::Box(id) => (2, rank(id).unwrap_or(BOXES), to),

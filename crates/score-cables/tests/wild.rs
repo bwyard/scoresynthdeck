@@ -3,8 +3,8 @@
 
 use prime_random::prng_next;
 use score_cables::{
-    Cause, Chain, Clock, Dial, End, Every, FilterKind, FilterSettings, Frame, Held, Id,
-    LevelSettings, Module, Mover, Now, Patch, Shape, Shelf, Stock,
+    Cause, Chain, Clock, Dial, End, Every, Frame, Held, Hit, Host, Id, LevelSettings, Module,
+    Mover, Now, Patch, Shape, Shelf, Stock, SvfKind, SvfSettings, Target,
 };
 use score_effects::{
     ChorusSettings, Curve, DistortionSettings, EchoSettings, FlangerSettings, GrainsSettings,
@@ -58,7 +58,7 @@ impl Dice {
 
     fn module(&mut self) -> Module {
         let curve = [Curve::Soft, Curve::Hard, Curve::Fold, Curve::Warm][self.of(4)];
-        let kind = [FilterKind::Low, FilterKind::Band, FilterKind::High][self.of(3)];
+        let kind = [SvfKind::Low, SvfKind::Band, SvfKind::High][self.of(3)];
         let module = [
             Module::Echo(EchoSettings::default()),
             Module::Reverb(ReverbSettings::default()),
@@ -72,9 +72,9 @@ impl Dice {
                 curve,
                 ..DistortionSettings::default()
             }),
-            Module::Filter(FilterSettings {
+            Module::Svf(SvfSettings {
                 kind,
-                ..FilterSettings::default()
+                ..SvfSettings::default()
             }),
             Module::Level(LevelSettings::default()),
         ][self.of(11)];
@@ -110,7 +110,6 @@ impl Dice {
             patch = patch.join(from, to, self.part() * 1.3).unwrap_or(patch);
         }
         for _ in 0..8 {
-            let to = ids[self.of(ids.len())];
             let every = match self.of(2) {
                 0 => Every::Seconds(f64::from(self.part())),
                 _ => Every::Beats(f64::from(self.part()) * 4.0),
@@ -126,14 +125,31 @@ impl Dice {
                     seed: 7,
                     is_jumping: self.part() < 0.5,
                 },
-                Cause::Note { up, stay, down },
-                Cause::Kick { up, stay, down },
+                Cause::Hit {
+                    from: 0,
+                    up,
+                    stay,
+                    down,
+                },
+                Cause::Hit {
+                    from: 1,
+                    up,
+                    stay,
+                    down,
+                },
                 Cause::Loudness { up, down },
             ][self.of(5)];
+            let to = if self.of(3) == 0 {
+                let at = self.of(patch.cables().count().max(1));
+                let cable = patch.cables().nth(at);
+                let [from, to] = cable.map_or([End::In, End::Out], |own| [own.from, own.to]);
+                Target::Cable(from, to)
+            } else {
+                Target::Dial(ids[self.of(ids.len())], DIALS[self.of(DIALS.len())])
+            };
             let mover = Mover {
                 cause,
                 to,
-                dial: DIALS[self.of(DIALS.len())],
                 toward: self.part() * 100.0,
             };
             patch = patch.moving(mover).unwrap_or(patch);
@@ -151,7 +167,16 @@ fn shelf() -> Shelf {
     Shelf::new(stock, RATE)
 }
 
-fn at(sample: u64, held: Held) -> Now {
+const NOTE: Hit = Hit { from: 0, hard: 0.9 };
+const KICK: Hit = Hit { from: 1, hard: 1.0 };
+
+fn at(sample: u64, held: Held) -> Now<'static> {
+    let hits: &[Hit] = match (sample.is_multiple_of(9_001), sample.is_multiple_of(22_000)) {
+        (true, true) => &[NOTE, KICK],
+        (true, false) => &[NOTE],
+        (false, true) => &[KICK],
+        (false, false) => &[],
+    };
     Now {
         sample,
         clock: Clock {
@@ -159,8 +184,7 @@ fn at(sample: u64, held: Held) -> Now {
             at: 0,
             beats_per_second: 2.2,
         },
-        note: sample.is_multiple_of(9_001).then_some(0.9),
-        kick: sample.is_multiple_of(22_000).then_some(1.0),
+        hits,
         held,
     }
 }
@@ -176,7 +200,7 @@ fn buzz(sample: u64) -> Frame {
 fn wild_patches_change_while_they_play_and_then_end() {
     let mut shelf = shelf();
     for seed in 1..=60 {
-        let (mut dice, mut chain) = (Dice(seed * 7_919), Chain::new(RATE));
+        let (mut dice, mut chain) = (Dice(seed * 7_919), Chain::new(RATE, Host::default()));
         let mut patch = dice.patch();
         let mut held = Held::default();
         for n in 0..4 * SECOND {
@@ -220,8 +244,8 @@ fn wild_patches_change_while_they_play_and_then_end() {
 /// Four loops with all that makes them loud, for a minute.
 #[test]
 fn the_worst_loops_stay_bounded_for_a_minute_and_end() {
-    let ring = Module::Filter(FilterSettings {
-        kind: FilterKind::Low,
+    let ring = Module::Svf(SvfSettings {
+        kind: SvfKind::Low,
         pitch: 300.0,
         ring: 8.0,
     });
@@ -276,7 +300,7 @@ fn the_worst_loops_stay_bounded_for_a_minute_and_end() {
             .join(End::In, ids[0], 1.0)
             .and_then(|patch| patch.join(ids[3], End::Out, 1.0))
             .unwrap();
-        let mut chain = Chain::new(RATE);
+        let mut chain = Chain::new(RATE, Host::default());
         let mut energy = 0.0_f64;
         for n in 0..60 * SECOND {
             let [a, b] = chain.step(buzz(n), &patch, &at(n, Held::default()), &mut shelf);

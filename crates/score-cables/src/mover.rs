@@ -1,7 +1,7 @@
-use crate::{Dial, Id, Now, TICK};
+use crate::{Dial, End, Hit, Id, Now, TICK};
 use prime_osc::{lfo_cosine, lfo_triangle};
 use prime_random::prng_next;
-use prime_signal::low_pass;
+use prime_signal::{low_pass_coefficient, low_pass_step};
 
 /// Where the song is. Another one is needed only when the tempo changes, so a beat never depends on how the sound was cut
 /// into blocks.
@@ -38,21 +38,40 @@ pub enum Cause {
         seed: u32,
         is_jumping: bool,
     },
-    /// Up, stays, and down again, in seconds since the last note. Follows from the time, and from when the note was.
-    Note { up: f32, stay: f32, down: f32 },
-    /// The same, since the last kick.
-    Kick { up: f32, stay: f32, down: f32 },
+    /// Up, stays, and down again, in seconds since the last hit with this number. Follows from the time, and from when
+    /// the hit was. A host says what its numbers are: a note of the sound itself, the kick, any other track.
+    Hit {
+        from: u16,
+        up: f32,
+        stay: f32,
+        down: f32,
+    },
     /// How loud the sound is that comes in. **Keeps state from tick to tick.**
     Loudness { up: f32, down: f32 },
 }
 
-/// Turns one setting of one box from where it stands toward another value.
+/// What a movement turns: any setting of any box, or how much goes through any cable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Dial(Id, Dial),
+    Cable(End, End),
+}
+
+impl Target {
+    pub(crate) fn touches(self, id: Id) -> bool {
+        match self {
+            Self::Dial(own, _) => own == id,
+            Self::Cable(from, to) => [from, to].contains(&End::Box(id)),
+        }
+    }
+}
+
+/// Turns something from where it stands toward another value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mover {
     pub cause: Cause,
-    pub to: Id,
-    pub dial: Dial,
-    /// Where the setting is while the cause is at 1. At 0 it is where the box has it.
+    pub to: Target,
+    /// Where it is while the cause is at 1. At 0 it is where the patch has it.
     pub toward: f32,
 }
 
@@ -71,15 +90,15 @@ impl Clock {
     }
 }
 
-/// The last note or kick: when it was, how hard, and where the level was then.
+/// The last hit: when it was, how hard, and where the level was then.
 #[derive(Clone, Copy, Debug)]
-struct Hit {
+struct Last {
     at: u64,
     hard: f32,
     from: f32,
 }
 
-impl Hit {
+impl Last {
     fn level(&self, [up, stay, down]: [f32; 3], sample: u64, rate: f64) -> f32 {
         let seconds = (since(self.at, sample) / rate).max(0.0) as f32;
         if seconds < up {
@@ -100,8 +119,10 @@ impl Hit {
 /// What a mover remembers.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Memory {
-    hit: Option<Hit>,
+    hit: Option<Last>,
     loudness: f32,
+    /// How far the loudness goes in one tick, up and down.
+    paces: [f32; 2],
 }
 
 /// What came in since the last tick.
@@ -111,17 +132,35 @@ pub(crate) struct Heard {
 }
 
 impl Memory {
-    pub fn hit(&mut self, cause: Cause, now: &Now, rate: f64) {
-        let (times, hard) = match cause {
-            Cause::Note { up, stay, down } => ([up, stay, down], now.note),
-            Cause::Kick { up, stay, down } => ([up, stay, down], now.kick),
-            _ => return,
+    pub fn new(cause: Cause, rate: f64) -> Self {
+        let paces = match cause {
+            Cause::Loudness { up, down } => {
+                [up, down].map(|seconds| low_pass_coefficient(seconds, (TICK as f64 / rate) as f32))
+            }
+            _ => [0.0; 2],
         };
-        if let Some(hard) = hard {
+        Self {
+            paces,
+            ..Self::default()
+        }
+    }
+
+    pub fn hit(&mut self, cause: Cause, now: &Now<'_>, rate: f64) {
+        let Cause::Hit {
+            from: own,
+            up,
+            stay,
+            down,
+        } = cause
+        else {
+            return;
+        };
+        let times = [up, stay, down];
+        if let Some(&Hit { hard, .. }) = now.hits.iter().find(|hit| hit.from == own) {
             let from = self
                 .hit
                 .map_or(0.0, |hit| hit.level(times, now.sample, rate));
-            self.hit = Some(Hit {
+            self.hit = Some(Last {
                 at: now.sample,
                 hard: hard.clamp(0.0, 1.0),
                 from,
@@ -130,7 +169,7 @@ impl Memory {
     }
 
     /// From 0 to 1.
-    pub fn value(&mut self, cause: Cause, now: &Now, heard: Heard, rate: f64) -> f32 {
+    pub fn value(&mut self, cause: Cause, now: &Now<'_>, heard: Heard, rate: f64) -> f32 {
         let sample = now.sample;
         let round = |every: Every| {
             let rounds = match every {
@@ -151,14 +190,14 @@ impl Memory {
                 let part = if is_jumping { 0.0 } else { phase };
                 from + (to - from) * part * part * (3.0 - 2.0 * part)
             }
-            Cause::Note { up, stay, down } | Cause::Kick { up, stay, down } => self
+            Cause::Hit { up, stay, down, .. } => self
                 .hit
                 .map_or(0.0, |hit| hit.level([up, stay, down], sample, rate)),
-            Cause::Loudness { up, down } => {
+            Cause::Loudness { .. } => {
                 let wanted = heard.peak.min(1.0);
-                let seconds = if wanted > self.loudness { up } else { down };
-                let tick = (TICK as f64 / rate) as f32;
-                self.loudness = low_pass(self.loudness, wanted, seconds, tick);
+                let [up, down] = self.paces;
+                let pace = if wanted > self.loudness { up } else { down };
+                self.loudness = low_pass_step(self.loudness, wanted, pace);
                 self.loudness
             }
         }
