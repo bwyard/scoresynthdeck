@@ -8,6 +8,7 @@ import {
   PLACES,
   SAVED,
   saveSong,
+  showSound,
   STATUS,
   STEPS_ON,
   waitForRecording,
@@ -260,6 +261,8 @@ describe('a whole song with only Build and what it opens', () => {
     await openBuild();
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Kept loops');
+    // The list from before is shown until the files are read.
+    await expect.poll(() => app.text('.device')).toContain('Loop without a name');
     await app.pressOnScreen('Loop without a name');
     await expect.poll(() => app.text('.device')).toContain('the file is damaged');
     await app.pressOnScreen('Throw away');
@@ -311,6 +314,7 @@ describe('a whole song with only Build and what it opens', () => {
     const pick = async (group: string, sound: string) => {
       await app.press('Sounds');
       await app.pressOnScreen(group);
+      await showSound(app, sound);
       await app.pressOnScreen(sound);
       await app.press('Sounds');
       await expect.poll(() => app.text('.screen strong')).toBe(sound);

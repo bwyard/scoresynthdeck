@@ -7,7 +7,7 @@
 )]
 
 use deck_core::{
-    Alone, Change, Deck, EffectDial, Effects, Event, GROUPS, KEYS, Order, Song, render,
+    Alone, Change, Deck, EffectDial, Effects, Event, GROUPS, Group, KEYS, Order, Song, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -87,7 +87,7 @@ fn press(note: u8) -> Order {
 }
 
 fn pick(name: &str) -> Order {
-    let presets = GROUPS.iter().flat_map(|group| group.presets.iter());
+    let presets = GROUPS.iter().flat_map(Group::presets);
     let preset = presets
         .into_iter()
         .find(|preset| preset.name == name)

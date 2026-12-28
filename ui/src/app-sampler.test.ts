@@ -107,8 +107,8 @@ describe('own samples', () => {
     await waitFor(() => {
       expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 0 }));
     });
-    await user.click(press('Favourite'));
-    await user.click(press('Favourites'));
+    await user.click(press('Favorite'));
+    await user.click(press('Favorites'));
     expect(press('Door, My samples')).toBeVisible();
     await user.click(press('Main'));
     expect(page().getByText('Door')).toBeVisible();

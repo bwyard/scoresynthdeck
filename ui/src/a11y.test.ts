@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import page from '../index.html?raw';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
+import { jump } from './steer';
 import { createFakeDeck } from './test/fake-deck';
 
 /** Contrast needs a real page with sizes and colours, which the pretend one here does not have. */
@@ -40,6 +41,7 @@ const FURTHER = [
   },
   { page: 'Screen and colours', way: ['Settings', 'Screen and colours'], label: 'Background' },
   { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
+  { page: 'Which sounds show', way: ['Settings', 'Which sounds show'], label: 'Which sounds show' },
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
@@ -79,6 +81,23 @@ const mistakes = async () => {
   return violations.map(({ id }) => id);
 };
 
+/** What the groups of a page are called, from the top bar to the last one. */
+const groupsOf = (screenOfDeck: HTMLElement, found: readonly string[] = []): readonly string[] => {
+  const before = document.activeElement;
+  const name = jump(screenOfDeck, found.length > 0 ? 'down' : 'ok') ?? 'no name';
+  return found.length > 0 && document.activeElement === before
+    ? found
+    : groupsOf(screenOfDeck, [...found, name]);
+};
+/** Everything has a group with a name of its own, so that a voice can say where somebody is. */
+const expectNamedGroups = () => {
+  const groups = groupsOf(screen.getByRole('region', { name: 'Screen' }));
+  expect(groups[0]).toBe('Top bar');
+  expect(groups.length).toBeGreaterThan(1);
+  expect(groups).not.toContain('no name');
+  expect(new Set(groups).size).toBe(groups.length);
+};
+
 beforeEach(() => {
   const real = new DOMParser().parseFromString(page, 'text/html');
   document.documentElement.lang = real.documentElement.lang;
@@ -94,6 +113,7 @@ describe.each([
     await user.click(shown.getByRole('button', { name }));
     expect(shown.getByRole('button', { name, current: 'page' })).toBeVisible();
     expect(await mistakes()).toEqual([]);
+    expectNamedGroups();
   });
 
   it.each(FURTHER)('with $page open', async ({ way, ...found }) => {
@@ -105,6 +125,7 @@ describe.each([
     if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
     else expect(await shown.findByLabelText(found.label)).toBeVisible();
     expect(await mistakes()).toEqual([]);
+    expectNamedGroups();
   });
 });
 

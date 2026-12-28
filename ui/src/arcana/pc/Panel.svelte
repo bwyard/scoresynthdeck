@@ -75,6 +75,8 @@
     min-width: 0;
   }
   .glass {
+    /* Nothing here has arrows to press. */
+    --frame: transparent;
     overflow: hidden;
     border-radius: 12px;
     box-shadow: 0 0 0 3px #100e13;

@@ -13,6 +13,7 @@ import { createFaders } from './faders';
 import { createFingers } from './fingers';
 import { createFavourites } from './favourites.svelte';
 import {
+  entryAt,
   further,
   isExactly,
   isSame,
@@ -23,6 +24,7 @@ import {
   presetAt,
   samplePlace,
   type Shelf,
+  shelfOf,
 } from './ready';
 import type { Group } from './types/Group';
 import { type Command, isCommand } from './commands';
@@ -43,14 +45,18 @@ import { createMixing } from './mixing';
 import { inRange, movedBy, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
-import { type Arrow, isArrow } from './steer';
+import { createHolding } from './holding';
+import { type Arrow, isArrow, type Steering } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
 import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
 import { createViewing } from './viewing.svelte';
+import { createRecent } from './recent.svelte';
+import { createReturning } from './returning.svelte';
 import { createRuler } from './ruler.svelte';
+import { createShowing } from './showing.svelte';
 import { stepOf, TEMPO } from './song';
 import { type News, newsText, type Said } from './news';
 import { createTrying } from './trying.svelte';
@@ -65,6 +71,7 @@ import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Part } from './types/Part';
 import type { Sound } from './types/Sound';
+import type { Switch } from './types/Switch';
 
 const MIDDLE_C = 60;
 const POINTS = 512;
@@ -105,6 +112,7 @@ export type Side =
   | 'live'
   | 'show'
   | 'tapping'
+  | 'shows'
   | 'files'
   | 'record'
   | 'sample'
@@ -132,6 +140,8 @@ export const createSession = (deck: Deck, store: Store) => {
   /** What the knobs do while a sample plays. */
   let sampler = $state.raw<Sound | null>(null);
   let groups = $state.raw<readonly Group[]>([]);
+  /** What can be turned off, so that a part of the sounds does not show. */
+  let switches = $state.raw<readonly Switch[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
   /** Which front page it needs. Nobody knows until the deck has answered. */
   let front = $state<Front | undefined>();
@@ -146,7 +156,7 @@ export const createSession = (deck: Deck, store: Store) => {
   let keyboards = $state.raw<readonly string[]>([]);
   let wave = $state.raw<readonly number[]>(Array<number>(POINTS).fill(0));
   let isOneSound = $state(false);
-  let steering: ((arrow: Arrow) => void) | undefined;
+  let steering: Steering | undefined;
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
@@ -206,6 +216,13 @@ export const createSession = (deck: Deck, store: Store) => {
   });
 
   const favourites = createFavourites(store);
+  const recent = createRecent(store);
+  const showing = createShowing({
+    store,
+    switches: () => switches,
+    isLocked: () => stage.isLocked,
+    say,
+  });
   const ruler = createRuler(store);
   const desk = createDesk(store);
   const trying = createTrying(store);
@@ -222,8 +239,15 @@ export const createSession = (deck: Deck, store: Store) => {
       picked = { ...picked, [at]: { list: 'mine', at: id } };
     },
   });
-  const stock: Shelf = $derived({ groups, sounds, samples: sampling.own, mine: mine.list });
-  const shelf: Shelf = $derived({ ...stock, favourites: favourites.placesOn(stock) });
+  const stock: Shelf = $derived(
+    shelfOf({ groups, sounds, switches, samples: sampling.own, mine: mine.list }),
+  );
+  const shelf: Shelf = $derived({
+    ...stock,
+    favourites: favourites.placesOn(stock),
+    recent: recent.placesOn(stock),
+    off: showing.off,
+  });
   /** What was picked for each part. Turning a knob does not change where it came from. */
   let picked = $state.raw<Readonly<Record<number, Place>>>({});
   /** What each part played before it got a kept sound or one of a kit, because Undo brings that back. */
@@ -234,6 +258,7 @@ export const createSession = (deck: Deck, store: Store) => {
     // When both sound the same, it is called after the last one.
     if (old && now && isSameSound(old.part, now)) wasBefore = without(wasBefore, at);
     picked = { ...picked, [at]: next };
+    recent.chose(shelf, at, next);
   };
   /** Gives many parts other sounds. Nobody picked those, so they are only called after what they are exactly. */
   const wearKit = async (open: () => ReturnType<Deck['openKit']>) => {
@@ -289,12 +314,39 @@ export const createSession = (deck: Deck, store: Store) => {
     const isMoving = part && !isStill(part.movement);
     return [isOff, isShaped, isMoving].some(Boolean);
   };
+  /** The switches of everything somebody has, which a new version may not turn off. */
+  const switchesUsed = async () => {
+    const synths = await deck.synthsUsed();
+    const liked = (shelf.favourites ?? []).map((one) => entryAt(shelf, one)?.switchId);
+    return [...synths.map((synth) => sounds[synth]?.switchId), ...liked].filter(
+      (id) => typeof id === 'string',
+    );
+  };
   const place = $derived(placeFor(selected));
   const called = $derived(calledFor(selected));
   /** What was chosen last for a part, until the deck has given it that. */
   let aims = $state.raw<Readonly<Record<number, Place>>>({});
   const aimed = $derived(aims[selected] ?? place);
 
+  /** The way back to what each part had when somebody began to look for another sound. */
+  const returning = createReturning({
+    deck,
+    song: () => tape.song,
+    selected: () => selected,
+    parts: () => parts,
+    isLooking: () => side === 'sounds',
+    now: (at) => ({ name: nameFor(at), place: picked[at], before: wasBefore[at] }),
+    isBusy: () => sampling.isBusy,
+    doing: sampling.doing,
+    wear,
+    onback: (at, { part: old, place: from, before }) => {
+      parts = parts.with(at, old);
+      picked = from ? { ...picked, [at]: from } : without(picked, at);
+      wasBefore = { ...wasBefore, [at]: before };
+      recent.took(at);
+      tryOut();
+    },
+  });
   const viewing = createViewing(deck);
   const chopping = createChopping({
     deck,
@@ -381,6 +433,7 @@ export const createSession = (deck: Deck, store: Store) => {
     const isOther = before && kept?.part && !isSameSound(before.part, kept.part);
     wasBefore = { ...wasBefore, [at]: isOther ? before : undefined };
     picked = { ...picked, [at]: next };
+    recent.chose(shelf, at, next);
   };
   const useReady = (at: number, next: Place) => {
     const part = parts[at];
@@ -429,6 +482,7 @@ export const createSession = (deck: Deck, store: Store) => {
       say(`${keptName(damaged)} can't be used: ${damaged.problem}`);
       return;
     }
+    returning.remember();
     if (sampling.isBusy || !isReadyMade(next)) {
       void useInTurn(next);
       return;
@@ -575,6 +629,8 @@ export const createSession = (deck: Deck, store: Store) => {
   const turnTheScreenTo = (next: Side) => {
     endUnseen(next);
     mine.forget();
+    returning.forget();
+    recent.renew();
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -613,7 +669,9 @@ export const createSession = (deck: Deck, store: Store) => {
     picked = { ...picked, ...Object.fromEntries(kept) };
   };
   const take = (all: Everything) => {
-    ({ sounds, sampler, groups, parts } = all);
+    ({ sounds, sampler, groups, switches, parts } = all);
+    returning.forget();
+    recent.renew();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
     trouble = all.trouble;
@@ -677,9 +735,26 @@ export const createSession = (deck: Deck, store: Store) => {
     nextSong: concert.next,
     panic: stage.panic,
   };
+  const arrows = createHolding<Arrow>(
+    (arrow) => steering?.step(arrow),
+    (arrow) => {
+      if (arrow === 'left' || arrow === 'right') return;
+      const group = steering?.jump(arrow);
+      if (group !== undefined) say(group);
+    },
+  );
+  /** Left and right have nothing to wait for, but never go before what is still down. */
+  const pressArrow = (arrow: Arrow) => {
+    if (arrow !== 'left' && arrow !== 'right') {
+      arrows.press(arrow);
+      return;
+    }
+    arrows.finish();
+    steering?.step(arrow);
+  };
   const run = (command: Command) => orSay('That did not work', commands[command]);
   const pressButton = (button: string) => {
-    if (isArrow(button)) steering?.(button);
+    if (isArrow(button)) steering?.step(button);
     const job = buttons.jobOf(button);
     if (job) void run(job);
   };
@@ -703,10 +778,13 @@ export const createSession = (deck: Deck, store: Store) => {
     }
     void run(command);
   };
+  /** On the panel, which also says when a button is let go. */
   const pressed = (button: string, at?: number) => {
-    if (isArrow(button)) steering?.(button);
+    if (isArrow(button)) pressArrow(button);
     const job = buttons.jobOf(button);
-    if (job) obey(job, at);
+    if (!job) return;
+    arrows.finish();
+    obey(job, at);
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */
@@ -728,6 +806,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const touched = (control: Told['control']) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressed(control.button, control.at);
+    if (control.kind === 'release' && isArrow(control.button)) arrows.letGo(control.button);
     if (control.kind === 'turn') turnBy(control.knob, control.by);
     if (control.kind === 'do' && isCommand(control.command)) obey(control.command, control.at);
   };
@@ -807,6 +886,10 @@ export const createSession = (deck: Deck, store: Store) => {
     sampling,
     /** Sounds that somebody changed and kept. */
     mine,
+    /** Which synths show their sounds. */
+    showing,
+    /** The sound a part had before somebody looked for another one. */
+    returning,
     /** A recording for a pad. */
     capture,
     /** The lines that cut a sample into pieces. */
@@ -960,12 +1043,14 @@ export const createSession = (deck: Deck, store: Store) => {
       return wave;
     },
     /** Sends the arrows to a screen, until the function it gives back is called. */
-    steerWith: (screen: (arrow: Arrow) => void) => {
+    steerWith: (screen: Steering) => {
       steering = screen;
       return () => {
         steering = undefined;
       };
     },
+    /** An arrow or OK while a finger is on it. */
+    arrows: { press: pressArrow, letGo: arrows.letGo, forget: arrows.forget },
     hitPad,
     hitRow,
     hitKey,
@@ -1014,6 +1099,7 @@ export const createSession = (deck: Deck, store: Store) => {
       void deck.everything().then((all) => {
         take(all);
         if (all.problem) say(`No sound: ${all.problem}`);
+        void showing.settle(switchesUsed);
       });
       const look = async () => {
         keyboards = await deck.keyboards();

@@ -16,7 +16,7 @@
   const before = untrack(() => news.said);
 </script>
 
-<header>
+<header role="group" aria-label="Where you are">
   <div class={{ above: children }}>
     <h2>
       {#each path.filter(Boolean) as step, at (at)}

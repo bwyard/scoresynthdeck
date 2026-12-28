@@ -17,7 +17,181 @@ pub struct Preset {
 #[derive(Clone, Copy, Debug)]
 pub struct Group {
     pub name: &'static str,
-    pub presets: &'static [Preset],
+    pub families: &'static [Family],
+}
+
+/// Sounds of a group that are near to each other.
+#[derive(Clone, Copy, Debug)]
+pub struct Family {
+    pub name: &'static str,
+    /// These show as soon as somebody opens the group. No two of a group are alike.
+    pub starters: &'static [Preset],
+    /// These show when somebody opens the family.
+    pub more: &'static [Preset],
+}
+
+/// A sound with its place in a group.
+#[derive(Clone, Copy, Debug)]
+pub struct Placed {
+    pub preset: &'static Preset,
+    pub family: &'static str,
+    pub is_starter: bool,
+}
+
+impl Group {
+    /// In the order of the screen, which the knobs and the buttons go through too: first what shows at once.
+    pub fn placed(&self) -> impl Iterator<Item = Placed> + Clone + use<> {
+        let families = self.families;
+        [true, false].into_iter().flat_map(move |is_starter| {
+            families.iter().flat_map(move |family| {
+                let presets = if is_starter {
+                    family.starters
+                } else {
+                    family.more
+                };
+                presets.iter().map(move |preset| Placed {
+                    preset,
+                    family: family.name,
+                    is_starter,
+                })
+            })
+        })
+    }
+
+    pub fn presets(&self) -> impl Iterator<Item = &'static Preset> + Clone + use<> {
+        self.placed().map(|placed| placed.preset)
+    }
+}
+
+/// Whether a switch is on for somebody who begins now. When `On` becomes `Off` later, it stays on for everybody who
+/// ever touched a switch or has something with one of its synths. The window sees to that.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Starts {
+    On,
+    Off,
+}
+
+/// Synths that somebody turns on or off together. Off only hides their sounds where somebody looks for one.
+#[derive(Clone, Copy, Debug)]
+pub struct Switch {
+    /// What is kept in the settings of somebody, so it never changes.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub about: &'static str,
+    pub starts: Starts,
+    /// Their places in `SOUNDS`.
+    pub synths: &'static [u8],
+}
+
+const FM: &str = "fm";
+const BEEPBOX: &str = "beepbox";
+const BIG: &str = "big";
+const DANCE: &str = "dance";
+const WAVES: &str = "waves";
+const STRUCK: &str = "struck";
+const GAMES: &str = "games";
+const WEATHER: &str = "weather";
+const DRUMS: &str = "drums";
+
+/// Every synth has its place in exactly one of these. Without one, nothing builds.
+pub const SWITCHES: [Switch; 9] = [
+    switch(
+        FM,
+        "FM synths",
+        "Pianos, organs, strings, glassy pads",
+        Starts::On,
+        &[0, 1, 2, 3, 31],
+    ),
+    switch(
+        BEEPBOX,
+        "BeepBox FM",
+        "Guitars, saxophones, flutes and more",
+        Starts::On,
+        &[BEEPBOX_FM],
+    ),
+    switch(
+        BIG,
+        "Big synths",
+        "Big mono, Little mono, Warm poly, Royal poly",
+        Starts::On,
+        &[BIG_MONO, WARM_POLY, LITTLE_MONO, ROYAL_POLY],
+    ),
+    switch(
+        DANCE,
+        "Dance synths",
+        "Supersaw, Hoover, House piano",
+        Starts::On,
+        &[24, 25, 26, 27, 28, 29, 30],
+    ),
+    switch(
+        WAVES,
+        "Old and strange waves",
+        "Leads, chords and bent waves",
+        Starts::On,
+        &[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16],
+    ),
+    switch(
+        STRUCK,
+        "Strings, bars and pipes",
+        "Plucked, bowed, struck and blown",
+        Starts::On,
+        &[19, 20, 32, 33],
+    ),
+    switch(
+        GAMES,
+        "Game chips",
+        "Beeps, lasers, jumps",
+        Starts::On,
+        &[14, POCKET_CHIP],
+    ),
+    switch(
+        WEATHER,
+        "Wind, rain and robots",
+        "Weather, and voices that say words",
+        Starts::On,
+        &[15, 17, 18],
+    ),
+    switch(
+        DRUMS,
+        "Drum machines",
+        "Kicks, snares, hats and hand drums",
+        Starts::On,
+        &[
+            21, 22, 23, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
+        ],
+    ),
+];
+
+const _: () = {
+    let mut sound = 0;
+    while sound < SOUNDS.len() {
+        let places = switches_with(&SWITCHES, sound);
+        assert!(places > 0, "a synth is in none of the SWITCHES");
+        assert!(places == 1, "a synth is in more than one of the SWITCHES");
+        sound += 1;
+    }
+};
+
+const fn switches_with(mut switches: &[Switch], sound: usize) -> usize {
+    let mut found = 0;
+    while let [switch, others @ ..] = switches {
+        let mut synths = switch.synths;
+        while let [synth, more @ ..] = synths {
+            if *synth as usize == sound {
+                found += 1;
+            }
+            synths = more;
+        }
+        switches = others;
+    }
+    found
+}
+
+/// The switch of a synth, or nothing for a sample.
+pub fn switch_of(sound: u8) -> Option<&'static Switch> {
+    SWITCHES
+        .iter()
+        .find(|switch| switch.synths.contains(&sound))
 }
 
 const BIG_MONO: u8 = 49;
@@ -123,396 +297,724 @@ const fn from_beepbox(
     }
 }
 
-const fn group(name: &'static str, presets: &'static [Preset]) -> Group {
-    Group { name, presets }
+const fn switch(
+    id: &'static str,
+    name: &'static str,
+    about: &'static str,
+    starts: Starts,
+    synths: &'static [u8],
+) -> Switch {
+    Switch {
+        id,
+        name,
+        about,
+        starts,
+        synths,
+    }
 }
 
+const fn group(name: &'static str, families: &'static [Family]) -> Group {
+    Group { name, families }
+}
+
+/// First what shows at once, and then what shows when the family is opened.
+const fn family(
+    name: &'static str,
+    starters: &'static [Preset],
+    more: &'static [Preset],
+) -> Family {
+    Family {
+        name,
+        starters,
+        more,
+    }
+}
+
+/// A new sound goes in one of these families, and a new synth in `SWITCHES` too. Nothing else has to know.
 pub const GROUPS: [Group; 10] = [
     group(
         "Keys",
         &[
-            preset("Grand piano", fm(1, 9)),
-            preset("Concert piano", fm(1, 10)),
-            preset("Soft piano", fm(1, 8)),
-            preset("Electric piano", fm(1, 0)),
-            preset("Bright electric piano", fm(1, 1)),
-            preset("Glassy electric piano", fm(1, 2)),
-            preset("Old electric piano", fm(1, 4)),
-            preset("Harpsichord", fm(1, 14)),
-            preset("Funky clavinet", fm(1, 7)),
-            preset("Soft clavinet", fm(1, 15)),
-            preset("Synth clavinet", fm(1, 6)),
-            preset("Jazz organ", fm(2, 1)),
-            preset("Electric organ", fm(2, 2)),
-            preset("Sixties organ", fm(2, 3)),
-            preset("Church organ", fm(2, 5)),
-            preset("Big church organ", fm(2, 7)),
-            as_it_comes(30),
-            preset("Soft keys", warm(1, [0.3, 0.35, 0.35])),
-            preset("Glowing keys", warm(0, [0.5, 0.6, 0.4])),
-            preset("Shining keys", royal(0, [0.35, 0.4, 0.65])),
-            preset("Hollow keys", royal(1, [0.3, 0.35, 0.6])),
-            four(4, "FM electric piano"),
-            four(5, "FM clavinet"),
-            four(3, "FM organ"),
-            four(34, "Percussive organ"),
-            four(35, "Rock organ"),
-            four(36, "Pipe organ"),
+            family(
+                "Pianos",
+                &[
+                    preset("Grand piano", fm(1, 9)),
+                    preset("Soft piano", fm(1, 8)),
+                    as_it_comes(30),
+                ],
+                &[preset("Concert piano", fm(1, 10))],
+            ),
+            family(
+                "Electric pianos",
+                &[
+                    preset("Electric piano", fm(1, 0)),
+                    preset("Glassy electric piano", fm(1, 2)),
+                ],
+                &[
+                    preset("Bright electric piano", fm(1, 1)),
+                    preset("Old electric piano", fm(1, 4)),
+                    four(4, "FM electric piano"),
+                ],
+            ),
+            family(
+                "Clavinets",
+                &[
+                    preset("Harpsichord", fm(1, 14)),
+                    preset("Funky clavinet", fm(1, 7)),
+                ],
+                &[
+                    preset("Soft clavinet", fm(1, 15)),
+                    preset("Synth clavinet", fm(1, 6)),
+                    four(5, "FM clavinet"),
+                ],
+            ),
+            family(
+                "Organs",
+                &[
+                    preset("Jazz organ", fm(2, 1)),
+                    preset("Sixties organ", fm(2, 3)),
+                    preset("Church organ", fm(2, 5)),
+                ],
+                &[
+                    preset("Electric organ", fm(2, 2)),
+                    four(35, "Rock organ"),
+                    four(34, "Percussive organ"),
+                    four(3, "FM organ"),
+                    preset("Big church organ", fm(2, 7)),
+                    four(36, "Pipe organ"),
+                ],
+            ),
+            family(
+                "Synth keys",
+                &[
+                    preset("Soft keys", warm(1, [0.3, 0.35, 0.35])),
+                    preset("Shining keys", royal(0, [0.35, 0.4, 0.65])),
+                ],
+                &[
+                    preset("Glowing keys", warm(0, [0.5, 0.6, 0.4])),
+                    preset("Hollow keys", royal(1, [0.3, 0.35, 0.6])),
+                ],
+            ),
         ],
     ),
     group(
         "Bells and bars",
         &[
-            preset("Vibraphone", fm(1, 18)),
-            preset("Marimba", fm(1, 17)),
-            preset("Xylophone", fm(1, 16)),
-            preset("Glockenspiel", fm(1, 19)),
-            preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
-            preset("Music box", own(20, [0.27, 0.6, 0.6, 0.5])),
-            preset("Pocket bell", chip(5, [0.0, 0.5, 0.85])),
-            preset("Tiny bell", own(20, [0.3, 0.85, 0.6, 0.5])),
-            preset("Handbells", fm(1, 21)),
-            preset("Big bell", fm(1, 20)),
-            preset("Tubular bells", fm(1, 22)),
-            preset("Gong", fm(1, 23)),
-            preset("Wine glass", fm(0, 23)),
-            preset("Clanging metal", own(20, [0.9, 0.6, 0.7, 0.5])),
-            preset("Short bell", own(20, [0.3, 0.6, 0.3, 0.4])),
-            preset("Clanging bell", own(20, [0.8, 0.5, 0.8, 0.8])),
-            preset("Soft bell", own(31, [middle(1, 5), 0.33, 0.5, 0.4])),
-            four(6, "Celesta"),
-            four(7, "FM glockenspiel"),
-            four(8, "FM vibraphone"),
-            four(9, "FM marimba"),
-            four(11, "FM xylophone"),
-            four(10, "Kalimba"),
-            four(12, "Synth bell"),
-            four(14, "Crystal"),
-            four(15, "Tinkling bell"),
-            four(16, "Agogo bell"),
-            four(86, "Steel pan"),
-            four(87, "Synth steel pan"),
+            family(
+                "Bars",
+                &[
+                    preset("Vibraphone", fm(1, 18)),
+                    preset("Marimba", fm(1, 17)),
+                    preset("Xylophone", fm(1, 16)),
+                    preset("Glockenspiel", fm(1, 19)),
+                ],
+                &[
+                    four(8, "FM vibraphone"),
+                    four(9, "FM marimba"),
+                    four(11, "FM xylophone"),
+                    four(7, "FM glockenspiel"),
+                    preset("Wooden bar", own(20, [0.27, 0.3, 0.25, 0.5])),
+                ],
+            ),
+            family(
+                "Small bells",
+                &[
+                    preset("Music box", own(20, [0.27, 0.6, 0.6, 0.5])),
+                    four(10, "Kalimba"),
+                    preset("Wine glass", fm(0, 23)),
+                ],
+                &[
+                    four(6, "Celesta"),
+                    preset("Tiny bell", own(20, [0.3, 0.85, 0.6, 0.5])),
+                    four(15, "Tinkling bell"),
+                    preset("Pocket bell", chip(5, [0.0, 0.5, 0.85])),
+                    preset("Short bell", own(20, [0.3, 0.6, 0.3, 0.4])),
+                    preset("Soft bell", own(31, [middle(1, 5), 0.33, 0.5, 0.4])),
+                    four(12, "Synth bell"),
+                    four(14, "Crystal"),
+                ],
+            ),
+            family(
+                "Big bells",
+                &[
+                    preset("Handbells", fm(1, 21)),
+                    preset("Big bell", fm(1, 20)),
+                    preset("Tubular bells", fm(1, 22)),
+                    preset("Gong", fm(1, 23)),
+                ],
+                &[
+                    preset("Clanging bell", own(20, [0.8, 0.5, 0.8, 0.8])),
+                    preset("Clanging metal", own(20, [0.9, 0.6, 0.7, 0.5])),
+                ],
+            ),
+            family(
+                "Steel pans",
+                &[four(86, "Steel pan")],
+                &[four(87, "Synth steel pan"), four(16, "Agogo bell")],
+            ),
         ],
     ),
     group(
         "Plucked",
         &[
-            preset("Acoustic guitar", fm(1, 11)),
-            preset("Steel string", own(19, [0.28, 0.7, 0.7, 0.5])),
-            preset("Muted string", own(19, [0.27, 0.4, 0.15, 0.5])),
-            preset("Soft pluck", own(19, [0.15, 0.25, 0.5, 0.5])),
-            preset("Harp", own(19, [0.2, 0.5, 0.8, 0.5])),
-            preset("Koto", fm(1, 13)),
-            preset("Sitar", fm(1, 12)),
-            preset("Pocket pluck", chip(1, [0.0, 0.5, 0.72])),
-            preset("Bubble pluck", little(1, [0.2, 0.75, 0.0])),
-            preset("Diamond pluck", royal(2, [0.25, 0.45, 1.0])),
-            preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
-            four(17, "Nylon guitar"),
-            four(18, "Muted guitar"),
-            four(31, "Guitar harmonics"),
-            four(26, "Banjo"),
-            four(27, "Ukulele"),
-            four(30, "Synth charango"),
-            four(24, "FM harp"),
-            four(29, "FM koto"),
-            four(28, "Shamisen"),
-            four(25, "FM sitar"),
-            four(23, "Pizzicato strings"),
+            family(
+                "Guitars",
+                &[
+                    preset("Acoustic guitar", fm(1, 11)),
+                    four(17, "Nylon guitar"),
+                    preset("Steel string", own(19, [0.28, 0.7, 0.7, 0.5])),
+                    preset("Muted string", own(19, [0.27, 0.4, 0.15, 0.5])),
+                ],
+                &[four(18, "Muted guitar"), four(31, "Guitar harmonics")],
+            ),
+            family(
+                "Banjo, ukulele",
+                &[four(26, "Banjo")],
+                &[four(27, "Ukulele"), four(30, "Synth charango")],
+            ),
+            family(
+                "Harps, strings",
+                &[
+                    preset("Harp", own(19, [0.2, 0.5, 0.8, 0.5])),
+                    four(23, "Pizzicato strings"),
+                ],
+                &[four(24, "FM harp")],
+            ),
+            family(
+                "Koto, sitar",
+                &[preset("Koto", fm(1, 13)), preset("Sitar", fm(1, 12))],
+                &[
+                    four(29, "FM koto"),
+                    four(28, "Shamisen"),
+                    four(25, "FM sitar"),
+                ],
+            ),
+            family(
+                "Synth plucks",
+                &[
+                    preset("Soft pluck", own(19, [0.15, 0.25, 0.5, 0.5])),
+                    preset("Bubble pluck", little(1, [0.2, 0.75, 0.0])),
+                    preset("Diamond pluck", royal(2, [0.25, 0.45, 1.0])),
+                ],
+                &[
+                    preset("Pocket pluck", chip(1, [0.0, 0.5, 0.72])),
+                    preset("Synth pluck", own(31, [middle(4, 5), 0.4, 0.5, 0.3])),
+                ],
+            ),
         ],
     ),
     group(
         "Bass",
         &[
-            preset("Electric bass", fm(0, 7)),
-            preset("Finger bass", fm(0, 6)),
-            preset("Solid bass", fm(0, 0)),
-            preset("Deep bass", fm(0, 4)),
-            preset("Low bass", fm(0, 1)),
-            preset("Pure bass", own(3, [0.5, 0.0, 0.5, 0.3])),
-            preset("Dark bass", own(4, [0.2, 0.4, 0.2, 0.3])),
-            preset("Synth bass", fm(0, 10)),
-            preset("Squelchy bass", fm(0, 3)),
-            preset("Buzzy bass", own(5, [0.485, 0.5, 0.8, 0.3])),
-            preset("Round bass", own(31, [middle(2, 5), 0.33, 0.5, 0.2])),
-            as_it_comes(25),
-            as_it_comes(26),
-            as_it_comes(27),
-            preset("Big bass", big(0, [0.28, 0.5, 0.0])),
-            preset("Smooth bass", big(2, [0.3, 0.15, 0.0])),
-            preset("Punchy bass", big(4, [0.2, 0.9, 0.0])),
-            preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
-            preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
-            preset("Bouncy bass", little(3, [0.2, 0.45, 0.0])),
-            preset("Rubber bass", little(1, [0.12, 0.65, 0.15])),
-            preset("Dance bass", little(4, [0.3, 0.35, 0.0])),
-            preset("Chewy bass", little(0, [0.2, 0.9, 0.2])),
-            preset("Pocket bass", chip(3, [0.0, 0.5, 1.0])),
-            preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
-            preset("Warm bass", warm(4, [0.25, 0.0, 0.2])),
-            four(1, "FM bass"),
-            four(19, "Picked bass"),
-            four(20, "Slap bass"),
-            four(21, "Sharp synth bass"),
-            four(22, "Round synth bass"),
+            family(
+                "Bass guitars",
+                &[
+                    preset("Electric bass", fm(0, 7)),
+                    preset("Finger bass", fm(0, 6)),
+                    four(20, "Slap bass"),
+                ],
+                &[four(19, "Picked bass"), four(1, "FM bass")],
+            ),
+            family(
+                "Deep, round",
+                &[
+                    preset("Pure bass", own(3, [0.5, 0.0, 0.5, 0.3])),
+                    preset("Big bass", big(0, [0.28, 0.5, 0.0])),
+                    as_it_comes(26),
+                ],
+                &[
+                    preset("Round bass", own(31, [middle(2, 5), 0.33, 0.5, 0.2])),
+                    preset("Smooth bass", big(2, [0.3, 0.15, 0.0])),
+                    preset("Warm bass", warm(4, [0.25, 0.0, 0.2])),
+                    preset("Dark bass", own(4, [0.2, 0.4, 0.2, 0.3])),
+                    preset("Low bass", fm(0, 1)),
+                    preset("Deep bass", fm(0, 4)),
+                    preset("Solid bass", fm(0, 0)),
+                ],
+            ),
+            family(
+                "Bouncy",
+                &[
+                    preset("Punchy bass", big(4, [0.2, 0.9, 0.0])),
+                    preset("Rubber bass", little(1, [0.12, 0.65, 0.15])),
+                    preset("Squelchy bass", fm(0, 3)),
+                ],
+                &[
+                    preset("Bouncy bass", little(3, [0.2, 0.45, 0.0])),
+                    preset("Dance bass", little(4, [0.3, 0.35, 0.0])),
+                    as_it_comes(27),
+                    preset("Chewy bass", little(0, [0.2, 0.9, 0.2])),
+                    preset("Sliding bass", big(3, [0.3, 0.7, 0.35])),
+                ],
+            ),
+            family(
+                "Buzzing",
+                &[
+                    preset("Synth bass", fm(0, 10)),
+                    as_it_comes(25),
+                    preset("Pocket bass", chip(3, [0.0, 0.5, 1.0])),
+                ],
+                &[
+                    four(21, "Sharp synth bass"),
+                    four(22, "Round synth bass"),
+                    preset("Buzzy bass", own(5, [0.485, 0.5, 0.8, 0.3])),
+                    preset("Wide bass", big(5, [0.35, 0.55, 0.0])),
+                    preset("Pocket buzz bass", chip(4, [0.0, 0.5, 0.8])),
+                ],
+            ),
         ],
     ),
     group(
         "Strings, brass",
         &[
-            preset("String section", fm(2, 24)),
-            preset("Soft strings", fm(2, 25)),
-            preset("Bright strings", fm(2, 26)),
-            preset("Dark strings", fm(2, 23)),
-            preset("Big strings", fm(2, 27)),
-            preset("Orchestra", fm(2, 28)),
-            preset("String machine", own(7, [0.045, 0.6, 0.4, 0.7])),
-            from_beepbox(
-                "Synth strings",
-                own(5, [0.508, 0.045, 0.56, 0.53]),
-                [0.19, 0.539, 0.04],
+            family(
+                "One string",
+                &[preset("Violin", own(32, [middle(0, 4), 0.4, 0.67, 0.35]))],
+                &[
+                    preset("Cello", own(32, [middle(2, 4), 0.4, 0.67, 0.4])),
+                    four(37, "FM violin"),
+                    four(41, "Fiddle"),
+                    preset("Viola", own(32, [middle(1, 4), 0.45, 0.6, 0.35])),
+                    four(38, "FM viola"),
+                    four(39, "FM cello"),
+                    preset("Double bass", own(32, [middle(3, 4), 0.5, 0.67, 0.4])),
+                    four(40, "Contrabass"),
+                ],
             ),
-            rising(0.3, preset("Silk strings", warm(2, [0.6, 0.8, 0.6]))),
-            rising(0.15, preset("Soft brass", warm(0, [0.38, 0.25, 0.35]))),
-            rising(0.1, preset("Royal brass", royal(0, [0.32, 0.45, 0.5]))),
-            rising(0.3, preset("Shimmering strings", royal(6, [0.6, 0.7, 0.0]))),
-            preset("Brass", fm(2, 29)),
-            preset("Bright brass", fm(2, 30)),
-            preset("Trumpet", fm(2, 31)),
-            preset("Violin", own(32, [middle(0, 4), 0.4, 0.67, 0.35])),
-            preset("Viola", own(32, [middle(1, 4), 0.45, 0.6, 0.35])),
-            preset("Cello", own(32, [middle(2, 4), 0.4, 0.67, 0.4])),
-            preset("Double bass", own(32, [middle(3, 4), 0.5, 0.67, 0.4])),
-            preset("Flute", own(33, [middle(0, 2), 0.67, 0.3, 0.3])),
-            preset("Clarinet", own(33, [middle(1, 2), 0.67, 0.2, 0.3])),
-            four(37, "FM violin"),
-            four(38, "FM viola"),
-            four(39, "FM cello"),
-            four(40, "Contrabass"),
-            four(41, "Fiddle"),
-            four(42, "Tremolo strings"),
-            four(43, "FM strings"),
-            four(44, "Slow strings"),
-            four(45, "Thick strings"),
-            four(54, "FM trumpet"),
-            four(57, "Muted trumpet"),
-            four(55, "Trombone"),
-            four(56, "Tuba"),
-            four(58, "French horn"),
-            four(59, "Brass section"),
-            four(60, "Synth brass"),
-            four(61, "Fading synth brass"),
-            four(62, "Soprano sax"),
-            four(63, "Alto sax"),
-            four(64, "Tenor sax"),
-            four(65, "Baritone sax"),
-            four(68, "Oboe"),
-            four(69, "English horn"),
-            four(70, "Bassoon"),
-            four(67, "Shehnai"),
-            four(2, "FM flute"),
-            four(72, "Airy flute"),
-            four(73, "Piccolo"),
-            four(74, "Shakuhachi"),
-            four(75, "Blown bottle"),
-            four(71, "Harmonica"),
+            family(
+                "Many strings",
+                &[
+                    preset("String section", fm(2, 24)),
+                    preset("Orchestra", fm(2, 28)),
+                ],
+                &[
+                    preset("Soft strings", fm(2, 25)),
+                    preset("Bright strings", fm(2, 26)),
+                    preset("Dark strings", fm(2, 23)),
+                    preset("Big strings", fm(2, 27)),
+                    four(44, "Slow strings"),
+                    four(45, "Thick strings"),
+                    four(43, "FM strings"),
+                    four(42, "Tremolo strings"),
+                ],
+            ),
+            family(
+                "Synth strings",
+                &[preset("String machine", own(7, [0.045, 0.6, 0.4, 0.7]))],
+                &[
+                    from_beepbox(
+                        "Synth strings",
+                        own(5, [0.508, 0.045, 0.56, 0.53]),
+                        [0.19, 0.539, 0.04],
+                    ),
+                    rising(0.3, preset("Silk strings", warm(2, [0.6, 0.8, 0.6]))),
+                    rising(0.3, preset("Shimmering strings", royal(6, [0.6, 0.7, 0.0]))),
+                ],
+            ),
+            family(
+                "Brass",
+                &[
+                    preset("Trumpet", fm(2, 31)),
+                    preset("Brass", fm(2, 29)),
+                    four(57, "Muted trumpet"),
+                ],
+                &[
+                    four(58, "French horn"),
+                    four(54, "FM trumpet"),
+                    four(55, "Trombone"),
+                    four(56, "Tuba"),
+                    preset("Bright brass", fm(2, 30)),
+                    four(59, "Brass section"),
+                ],
+            ),
+            family(
+                "Synth brass",
+                &[rising(
+                    0.15,
+                    preset("Soft brass", warm(0, [0.38, 0.25, 0.35])),
+                )],
+                &[
+                    rising(0.1, preset("Royal brass", royal(0, [0.32, 0.45, 0.5]))),
+                    four(60, "Synth brass"),
+                    four(61, "Fading synth brass"),
+                ],
+            ),
+            family(
+                "Saxophones",
+                &[four(63, "Alto sax")],
+                &[
+                    four(62, "Soprano sax"),
+                    four(64, "Tenor sax"),
+                    four(65, "Baritone sax"),
+                ],
+            ),
+            family(
+                "Flutes",
+                &[
+                    preset("Flute", own(33, [middle(0, 2), 0.67, 0.3, 0.3])),
+                    four(74, "Shakuhachi"),
+                ],
+                &[
+                    four(2, "FM flute"),
+                    four(72, "Airy flute"),
+                    four(73, "Piccolo"),
+                    from_beepbox("Ocarina", own(4, [0.6, 0.235, 0.5, 0.1]), [0.13, 1.0, 0.0]),
+                    four(75, "Blown bottle"),
+                ],
+            ),
+            family(
+                "Reeds",
+                &[four(71, "Harmonica")],
+                &[
+                    preset("Clarinet", own(33, [middle(1, 2), 0.67, 0.2, 0.3])),
+                    four(68, "Oboe"),
+                    four(69, "English horn"),
+                    four(70, "Bassoon"),
+                    four(67, "Shehnai"),
+                ],
+            ),
         ],
     ),
     group(
         "Leads",
         &[
-            preset("Bright lead", own(4, [0.1, 0.8, 0.0, 0.4])),
-            preset("Soft lead", own(4, [0.2, 0.4, 0.5, 0.4])),
-            preset("Harsh lead", own(4, [0.0, 0.8, 0.0, 0.4])),
-            preset("Full lead", own(4, [0.7, 0.7, 0.5, 0.4])),
-            preset("Fat saw", own(5, [0.515, 0.5, 0.1, 0.4])),
-            from_beepbox(
-                "Saw lead",
-                own(4, [0.2, 0.875, 0.25, 0.1]),
-                [0.0, 0.73, 0.0],
+            family(
+                "Bright",
+                &[
+                    from_beepbox(
+                        "Saw lead",
+                        own(4, [0.2, 0.875, 0.25, 0.1]),
+                        [0.0, 0.73, 0.0],
+                    ),
+                    as_it_comes(24),
+                ],
+                &[
+                    preset("Bright lead", own(4, [0.1, 0.8, 0.0, 0.4])),
+                    preset("Full lead", own(4, [0.7, 0.7, 0.5, 0.4])),
+                    preset("Harsh lead", own(4, [0.0, 0.8, 0.0, 0.4])),
+                    preset("Fat saw", own(5, [0.515, 0.5, 0.1, 0.4])),
+                    four(90, "Buzz saw"),
+                    preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
+                ],
             ),
-            from_beepbox(
-                "Reedy lead",
-                own(5, [0.5, 0.25, 1.0, 0.1]),
-                [0.0, 0.805, 0.77],
+            family(
+                "Soft",
+                &[
+                    preset("Soft lead", own(4, [0.2, 0.4, 0.5, 0.4])),
+                    preset("Hollow lead", warm(1, [0.6, 0.3, 0.3])),
+                ],
+                &[
+                    from_beepbox(
+                        "Triangle wave",
+                        own(10, [0.7, 1.0, 0.875, 0.1]),
+                        [0.0, 0.85, 0.0],
+                    ),
+                    preset("Soft solo", big(2, [0.5, 0.0, 0.3])),
+                    preset("Hollow solo", big(1, [0.45, 0.35, 0.25])),
+                    preset("Breathy lead", little(6, [0.4, 0.5, 0.2])),
+                    from_beepbox(
+                        "Reedy lead",
+                        own(5, [0.5, 0.25, 1.0, 0.1]),
+                        [0.0, 0.805, 0.77],
+                    ),
+                    preset("Swirling lead", warm(3, [0.5, 1.0, 0.4])),
+                ],
             ),
-            from_beepbox(
-                "Triangle wave",
-                own(10, [0.7, 1.0, 0.875, 0.1]),
-                [0.0, 0.85, 0.0],
+            family(
+                "Solos",
+                &[
+                    preset("Big solo", big(0, [0.62, 0.3, 0.25])),
+                    preset("Cheeky lead", little(2, [0.45, 0.3, 0.2])),
+                ],
+                &[
+                    as_it_comes(BIG_MONO),
+                    preset("Singing solo", big(3, [0.5, 0.2, 0.3])),
+                    as_it_comes(LITTLE_MONO),
+                    preset("Tiny solo", little(1, [0.6, 0.15, 0.25])),
+                ],
             ),
-            from_beepbox("Ocarina", own(4, [0.6, 0.235, 0.5, 0.1]), [0.13, 1.0, 0.0]),
-            preset("Old synth", fm(0, 13)),
-            preset("Fat synth", fm(0, 16)),
-            preset("Spiral", fm(0, 18)),
-            preset("Bounce", fm(0, 31)),
-            preset("Game beep", own(14, [0.045, 0.2, 0.2, 0.3])),
-            preset("Game buzz", own(14, [0.045, 0.2, 0.8, 0.3])),
-            preset("Glass wave", own(10, [0.2, 0.6, 0.4, 0.5])),
-            preset("Paper wave", own(13, [0.4, 0.6, 0.5, 0.5])),
-            preset("Hills", own(11, [0.3, 0.6, 0.5, 0.5])),
-            preset("Metal wave", own(3, [0.7, 0.6, 0.5, 0.5])),
-            preset("Bent wave", own(12, [0.6, 0.6, 0.5, 0.5])),
-            as_it_comes(24),
-            as_it_comes(28),
-            as_it_comes(29),
-            as_it_comes(BIG_MONO),
-            preset("Big solo", big(0, [0.62, 0.3, 0.25])),
-            preset("Singing solo", big(3, [0.5, 0.2, 0.3])),
-            preset("Hollow solo", big(1, [0.45, 0.35, 0.25])),
-            preset("Soft solo", big(2, [0.5, 0.0, 0.3])),
-            preset("Huge lead", big(5, [0.75, 0.3, 0.0])),
-            preset("Hollow lead", warm(1, [0.6, 0.3, 0.3])),
-            preset("Swirling lead", warm(3, [0.5, 1.0, 0.4])),
-            as_it_comes(LITTLE_MONO),
-            preset("Cheeky lead", little(2, [0.45, 0.3, 0.2])),
-            preset("Tiny solo", little(1, [0.6, 0.15, 0.25])),
-            preset("Breathy lead", little(6, [0.4, 0.5, 0.2])),
-            preset("Tearing lead", royal(5, [0.6, 0.3, 0.6])),
-            preset("Fanfare", royal(3, [0.5, 0.4, 0.5])),
-            as_it_comes(POCKET_CHIP),
-            preset("Thin beep", chip(0, [0.0, 0.5, 1.0])),
-            preset("Wide beep", chip(1, [0.6, 0.5, 1.0])),
-            preset("Pocket voice", chip(6, [0.3, 0.5, 1.0])),
-            four(0, "FM twang"),
-            four(32, "FM overdrive"),
-            four(33, "FM distortion"),
-            four(90, "Buzz saw"),
-            four(48, "Voice lead"),
-            four(66, "Synth sax"),
+            family(
+                "Screaming",
+                &[as_it_comes(29), as_it_comes(28)],
+                &[
+                    preset("Tearing lead", royal(5, [0.6, 0.3, 0.6])),
+                    four(0, "FM twang"),
+                    four(32, "FM overdrive"),
+                    four(33, "FM distortion"),
+                ],
+            ),
+            family(
+                "Old synths",
+                &[
+                    preset("Old synth", fm(0, 13)),
+                    preset("Fanfare", royal(3, [0.5, 0.4, 0.5])),
+                ],
+                &[
+                    preset("Fat synth", fm(0, 16)),
+                    preset("Spiral", fm(0, 18)),
+                    preset("Bounce", fm(0, 31)),
+                    four(66, "Synth sax"),
+                    four(48, "Voice lead"),
+                ],
+            ),
+            family(
+                "Strange waves",
+                &[preset("Glass wave", own(10, [0.2, 0.6, 0.4, 0.5]))],
+                &[
+                    preset("Paper wave", own(13, [0.4, 0.6, 0.5, 0.5])),
+                    preset("Metal wave", own(3, [0.7, 0.6, 0.5, 0.5])),
+                    preset("Bent wave", own(12, [0.6, 0.6, 0.5, 0.5])),
+                    preset("Hills", own(11, [0.3, 0.6, 0.5, 0.5])),
+                ],
+            ),
+            family(
+                "Games",
+                &[preset("Game beep", own(14, [0.045, 0.2, 0.2, 0.3]))],
+                &[
+                    preset("Game buzz", own(14, [0.045, 0.2, 0.8, 0.3])),
+                    as_it_comes(POCKET_CHIP),
+                    preset("Thin beep", chip(0, [0.0, 0.5, 1.0])),
+                    preset("Wide beep", chip(1, [0.6, 0.5, 1.0])),
+                    preset("Pocket voice", chip(6, [0.3, 0.5, 1.0])),
+                ],
+            ),
         ],
     ),
     group(
         "Soft pads",
         &[
-            as_it_comes(WARM_POLY),
-            rising(0.45, preset("Velvet pad", warm(4, [0.28, 0.5, 0.8]))),
-            rising(0.4, preset("Wide pad", warm(3, [0.5, 1.0, 0.75]))),
-            rising(0.55, preset("Morning pad", warm(2, [0.42, 0.6, 0.9]))),
-            as_it_comes(ROYAL_POLY),
-            rising(0.5, preset("Sunrise pad", royal(4, [0.4, 0.7, 0.0]))),
-            rising(0.45, preset("Glass pad", royal(6, [0.45, 0.8, 0.0]))),
-            rising(0.5, preset("Palace pad", royal(2, [0.35, 0.6, 0.1]))),
-            preset("Warm pad", own(4, [0.1, 0.5, 0.3, 0.9])),
-            preset("Swarm pad", own(6, [0.2, 0.3, 0.9, 0.9])),
-            from_beepbox(
-                "Soft voice",
-                own(3, [0.508, 0.125, 0.0, 0.1]),
-                [0.13, 0.494, 0.0],
+            family(
+                "Warm",
+                &[
+                    as_it_comes(WARM_POLY),
+                    rising(0.45, preset("Velvet pad", warm(4, [0.28, 0.5, 0.8]))),
+                    rising(0.55, preset("Morning pad", warm(2, [0.42, 0.6, 0.9]))),
+                ],
+                &[
+                    preset("Warm pad", own(4, [0.1, 0.5, 0.3, 0.9])),
+                    four(77, "Slow warm pad"),
+                    rising(0.5, preset("Sunrise pad", royal(4, [0.4, 0.7, 0.0]))),
+                    preset("Soft touch", fm(2, 13)),
+                ],
             ),
-            from_beepbox(
-                "Synth voice",
-                own(11, [0.87, 0.425, 0.0, 0.47]),
-                [0.09, 0.73, 0.8],
+            family(
+                "Wide",
+                &[
+                    as_it_comes(ROYAL_POLY),
+                    rising(0.4, preset("Wide pad", warm(3, [0.5, 1.0, 0.75]))),
+                    preset("Swarm pad", own(6, [0.2, 0.3, 0.9, 0.9])),
+                ],
+                &[
+                    rising(0.5, preset("Palace pad", royal(2, [0.35, 0.6, 0.1]))),
+                    four(76, "New age pad"),
+                ],
             ),
-            preset("Soft touch", fm(2, 13)),
-            preset("Clouds", fm(2, 15)),
-            preset("Airy", fm(2, 20)),
-            preset("Floating", fm(2, 19)),
-            preset("Ice", fm(2, 10)),
-            preset("Planets", fm(2, 14)),
-            preset("Texture", fm(2, 18)),
-            preset("Soundtrack", fm(2, 9)),
-            preset("Old film", fm(2, 22)),
-            four(76, "New age pad"),
-            four(77, "Slow warm pad"),
-            four(78, "Space voice pad"),
-            four(79, "Bowed glass pad"),
-            four(80, "Metallic pad"),
-            four(81, "Atmosphere"),
-            four(84, "Flutter pad"),
-            four(85, "Feedback pad"),
+            family(
+                "Glass, ice",
+                &[
+                    rising(0.45, preset("Glass pad", royal(6, [0.45, 0.8, 0.0]))),
+                    preset("Ice", fm(2, 10)),
+                ],
+                &[four(79, "Bowed glass pad"), four(80, "Metallic pad")],
+            ),
+            family(
+                "Voices",
+                &[from_beepbox(
+                    "Soft voice",
+                    own(3, [0.508, 0.125, 0.0, 0.1]),
+                    [0.13, 0.494, 0.0],
+                )],
+                &[
+                    from_beepbox(
+                        "Synth voice",
+                        own(11, [0.87, 0.425, 0.0, 0.47]),
+                        [0.09, 0.73, 0.8],
+                    ),
+                    four(78, "Space voice pad"),
+                ],
+            ),
+            family(
+                "Air, film",
+                &[
+                    preset("Clouds", fm(2, 15)),
+                    preset("Planets", fm(2, 14)),
+                    preset("Soundtrack", fm(2, 9)),
+                ],
+                &[
+                    preset("Airy", fm(2, 20)),
+                    preset("Floating", fm(2, 19)),
+                    four(81, "Atmosphere"),
+                    preset("Texture", fm(2, 18)),
+                    four(84, "Flutter pad"),
+                    four(85, "Feedback pad"),
+                    preset("Old film", fm(2, 22)),
+                ],
+            ),
         ],
     ),
     group(
         "Chords",
         &[
-            preset("Happy chord", own(8, [0.936, 0.4, 0.4, 0.6])),
-            preset("Sad chord", own(8, [0.312, 0.4, 0.4, 0.6])),
-            preset("Dreamy chord", own(8, [0.847, 0.4, 0.4, 0.7])),
-            preset("Cool chord", own(8, [0.401, 0.4, 0.4, 0.6])),
-            preset("Jazzy chord", own(8, [0.49, 0.4, 0.4, 0.6])),
-            preset("Open chord", own(8, [0.134, 0.4, 0.4, 0.6])),
-            preset("Waiting chord", own(8, [0.223, 0.4, 0.4, 0.6])),
-            preset("Happy strings", own(7, [0.936, 0.6, 0.4, 0.8])),
-            preset("Sad strings", own(7, [0.312, 0.6, 0.4, 0.8])),
-            preset("Happy game", own(14, [0.936, 0.4, 0.5, 0.4])),
-            preset("Sad game", own(14, [0.312, 0.4, 0.5, 0.4])),
+            family(
+                "Synth chords",
+                &[
+                    preset("Happy chord", own(8, [0.936, 0.4, 0.4, 0.6])),
+                    preset("Sad chord", own(8, [0.312, 0.4, 0.4, 0.6])),
+                    preset("Dreamy chord", own(8, [0.847, 0.4, 0.4, 0.7])),
+                    preset("Cool chord", own(8, [0.401, 0.4, 0.4, 0.6])),
+                    preset("Jazzy chord", own(8, [0.49, 0.4, 0.4, 0.6])),
+                    preset("Open chord", own(8, [0.134, 0.4, 0.4, 0.6])),
+                    preset("Waiting chord", own(8, [0.223, 0.4, 0.4, 0.6])),
+                ],
+                &[],
+            ),
+            family(
+                "String chords",
+                &[
+                    preset("Happy strings", own(7, [0.936, 0.6, 0.4, 0.8])),
+                    preset("Sad strings", own(7, [0.312, 0.6, 0.4, 0.8])),
+                ],
+                &[],
+            ),
+            family(
+                "Game chords",
+                &[
+                    preset("Happy game", own(14, [0.936, 0.4, 0.5, 0.4])),
+                    preset("Sad game", own(14, [0.312, 0.4, 0.5, 0.4])),
+                ],
+                &[],
+            ),
         ],
     ),
     group(
         "Effects",
         &[
-            preset("Singing robot", own(15, [0.1, 0.5, 0.3, 0.4])),
-            preset("Deep robot", own(15, [0.1, 0.15, 0.3, 0.4])),
-            preset("Squeaky robot", own(15, [0.1, 0.85, 0.3, 0.4])),
-            preset("Counting robot", own(15, [0.585, 0.5, 0.3, 0.4])),
-            preset("Buzzing voice", own(16, [0.4, 0.4, 0.5, 0.5])),
-            preset("Laser", chip(1, [0.0, 0.1, 0.7])),
-            preset("Jump", chip(2, [0.0, 0.85, 0.65])),
-            preset("Falling star", chip(5, [0.5, 0.25, 0.95])),
-            preset("Explosion", chip(7, [0.0, 0.15, 0.94])),
-            preset("Broken radio", chip(8, [0.8, 0.5, 1.0])),
-            preset("Wind", own(17, [0.5, 0.8, 0.3, 0.5])),
-            preset("Howling wind", own(17, [0.5, 0.8, 0.9, 0.7])),
-            preset("Storm", own(17, [0.1, 0.9, 0.1, 0.8])),
-            preset("Rain", own(18, [0.6, 0.6, 0.6, 0.6])),
-            preset("Drizzle", own(18, [0.6, 0.25, 0.6, 0.6])),
-            preset("Heavy rain", own(18, [0.6, 0.95, 0.6, 0.6])),
-            four(13, "Raindrop"),
-            four(46, "Orchestra hit"),
-            four(47, "Short orchestra hit"),
-            four(49, "Tiny robot"),
-            four(50, "Yowling voice"),
-            four(51, "Squeaky mouse"),
-            four(52, "Gumdrop"),
-            four(53, "Echo drop"),
-            four(82, "Goblins"),
-            four(83, "Sci-fi"),
-            four(89, "Telephone ring"),
+            family(
+                "Voices, robots",
+                &[
+                    preset("Singing robot", own(15, [0.1, 0.5, 0.3, 0.4])),
+                    preset("Counting robot", own(15, [0.585, 0.5, 0.3, 0.4])),
+                    preset("Buzzing voice", own(16, [0.4, 0.4, 0.5, 0.5])),
+                ],
+                &[
+                    preset("Deep robot", own(15, [0.1, 0.15, 0.3, 0.4])),
+                    preset("Squeaky robot", own(15, [0.1, 0.85, 0.3, 0.4])),
+                    four(49, "Tiny robot"),
+                    four(50, "Yowling voice"),
+                    four(51, "Squeaky mouse"),
+                ],
+            ),
+            family(
+                "Games, space",
+                &[
+                    preset("Laser", chip(1, [0.0, 0.1, 0.7])),
+                    preset("Jump", chip(2, [0.0, 0.85, 0.65])),
+                    preset("Falling star", chip(5, [0.5, 0.25, 0.95])),
+                    preset("Explosion", chip(7, [0.0, 0.15, 0.94])),
+                ],
+                &[
+                    four(83, "Sci-fi"),
+                    four(82, "Goblins"),
+                    preset("Broken radio", chip(8, [0.8, 0.5, 1.0])),
+                    four(89, "Telephone ring"),
+                ],
+            ),
+            family(
+                "Weather",
+                &[
+                    preset("Wind", own(17, [0.5, 0.8, 0.3, 0.5])),
+                    preset("Storm", own(17, [0.1, 0.9, 0.1, 0.8])),
+                    preset("Rain", own(18, [0.6, 0.6, 0.6, 0.6])),
+                ],
+                &[
+                    preset("Howling wind", own(17, [0.5, 0.8, 0.9, 0.7])),
+                    preset("Drizzle", own(18, [0.6, 0.25, 0.6, 0.6])),
+                    preset("Heavy rain", own(18, [0.6, 0.95, 0.6, 0.6])),
+                ],
+            ),
+            family(
+                "Drops, hits",
+                &[four(13, "Raindrop"), four(46, "Orchestra hit")],
+                &[
+                    four(52, "Gumdrop"),
+                    four(53, "Echo drop"),
+                    four(47, "Short orchestra hit"),
+                ],
+            ),
         ],
     ),
     group(
         "Drums",
         &[
-            preset("Kick", own(21, [0.4, 0.5, 0.5, 0.5])),
-            preset("Deep kick", own(21, [0.3, 0.3, 0.8, 0.5])),
-            preset("Hard kick", own(21, [0.9, 0.7, 0.4, 0.5])),
-            preset("Long kick", own(21, [0.7, 0.7, 0.8, 0.5])),
-            preset("Pocket kick", chip(3, [0.0, 0.05, 0.68])),
-            preset("Pocket snare", chip(7, [0.0, 0.4, 0.6])),
-            preset("Pocket hat", chip(7, [0.0, 0.7, 0.2])),
-            preset("Snare", own(22, [0.5, 0.5, 0.4, 0.5])),
-            preset("Tight snare", own(22, [0.6, 0.6, 0.15, 0.5])),
-            preset("Noisy snare", own(22, [0.95, 0.6, 0.5, 0.5])),
-            preset("Rattling snare", own(22, [0.9, 0.6, 0.2, 0.3])),
-            preset("Closed hat", own(23, [0.4, 0.6, 0.3, 0.4])),
-            preset("Open hat", own(23, [0.4, 0.6, 0.8, 0.5])),
-            preset("Half open hat", own(23, [0.4, 0.6, 0.7, 0.7])),
-            preset("Hissing hat", own(23, [0.9, 0.7, 0.3, 0.4])),
-            preset("Cymbal", fm(1, 29)),
-            preset("Tom", fm(1, 25)),
-            preset("Big drum", fm(1, 26)),
-            preset("Kettle drum", fm(1, 24)),
-            preset("Latin drum", fm(1, 28)),
-            preset("Wood block", fm(1, 27)),
-            preset("Synth drum", fm(1, 30)),
-            as_it_comes(34),
-            as_it_comes(35),
-            as_it_comes(36),
-            as_it_comes(37),
-            as_it_comes(38),
-            as_it_comes(39),
-            as_it_comes(40),
-            as_it_comes(41),
-            as_it_comes(42),
-            as_it_comes(43),
-            as_it_comes(44),
-            as_it_comes(45),
-            as_it_comes(46),
-            as_it_comes(47),
-            as_it_comes(48),
-            four(88, "Synth kick"),
+            family(
+                "Kicks",
+                &[
+                    preset("Kick", own(21, [0.4, 0.5, 0.5, 0.5])),
+                    as_it_comes(35),
+                ],
+                &[
+                    as_it_comes(34),
+                    preset("Deep kick", own(21, [0.3, 0.3, 0.8, 0.5])),
+                    preset("Hard kick", own(21, [0.9, 0.7, 0.4, 0.5])),
+                    preset("Long kick", own(21, [0.7, 0.7, 0.8, 0.5])),
+                    as_it_comes(36),
+                    preset("Pocket kick", chip(3, [0.0, 0.05, 0.68])),
+                    four(88, "Synth kick"),
+                ],
+            ),
+            family(
+                "Snares, claps",
+                &[
+                    preset("Snare", own(22, [0.5, 0.5, 0.4, 0.5])),
+                    as_it_comes(37),
+                    as_it_comes(38),
+                ],
+                &[
+                    preset("Tight snare", own(22, [0.6, 0.6, 0.15, 0.5])),
+                    preset("Noisy snare", own(22, [0.95, 0.6, 0.5, 0.5])),
+                    preset("Rattling snare", own(22, [0.9, 0.6, 0.2, 0.3])),
+                    preset("Pocket snare", chip(7, [0.0, 0.4, 0.6])),
+                    as_it_comes(46),
+                ],
+            ),
+            family(
+                "Hats",
+                &[
+                    preset("Closed hat", own(23, [0.4, 0.6, 0.3, 0.4])),
+                    preset("Open hat", own(23, [0.4, 0.6, 0.8, 0.5])),
+                ],
+                &[
+                    preset("Half open hat", own(23, [0.4, 0.6, 0.7, 0.7])),
+                    preset("Hissing hat", own(23, [0.9, 0.7, 0.3, 0.4])),
+                    as_it_comes(40),
+                    as_it_comes(41),
+                    preset("Pocket hat", chip(7, [0.0, 0.7, 0.2])),
+                ],
+            ),
+            family(
+                "Cymbals",
+                &[as_it_comes(42)],
+                &[preset("Cymbal", fm(1, 29)), as_it_comes(43)],
+            ),
+            family(
+                "Toms, big drums",
+                &[as_it_comes(44)],
+                &[
+                    preset("Tom", fm(1, 25)),
+                    preset("Big drum", fm(1, 26)),
+                    preset("Kettle drum", fm(1, 24)),
+                    preset("Synth drum", fm(1, 30)),
+                ],
+            ),
+            family(
+                "Hand drums",
+                &[as_it_comes(45), as_it_comes(39), as_it_comes(47)],
+                &[
+                    preset("Latin drum", fm(1, 28)),
+                    preset("Wood block", fm(1, 27)),
+                    as_it_comes(48),
+                ],
+            ),
         ],
     ),
 ];
@@ -526,7 +1028,7 @@ pub fn name_of(part: &Part) -> &'static str {
         let mut knobs = preset.knobs.iter().zip(&part.knobs).take(dials);
         preset.sound == part.sound && knobs.all(|(a, b)| (a - b).abs() < CLOSE)
     };
-    let ready = GROUPS.iter().flat_map(|group| group.presets).find(is_it);
+    let ready = GROUPS.iter().flat_map(Group::presets).find(is_it);
     ready
         .map(|preset| preset.name)
         .or_else(|| synth.map(|sound| sound.name))
