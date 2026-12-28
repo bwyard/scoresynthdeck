@@ -1,8 +1,4 @@
 //! Every sound with every knob of its shape at one of its ends.
-//!
-//! All voices with noise share one row of random numbers. Other tests that run at the same time take some of them, and
-//! then the same sound has another highest peak every time. So this test is alone in its file: what it finds is there
-//! again the next time.
 
 use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts};
 

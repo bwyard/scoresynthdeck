@@ -504,7 +504,7 @@ const pulled = (song: Song, { layer, pull }: Extract<Change, { kind: 'pull' }>):
   const step = (TICKS_IN_BAR / 4 / beats) * (pull.grid.triplet ? 2 / 3 : 1);
   const moved = (at: number) => {
     const nearest = Math.floor((at + step / 2) / step) * step;
-    const to = pull.howFar === 'fully' ? nearest : at + Math.trunc((nearest - at) / 2);
+    const to = at + Math.trunc(((nearest - at) * pull.howFar) / 100);
     return to % (song.bars * TICKS_IN_BAR);
   };
   const layers = song.layers.map((one, at) =>

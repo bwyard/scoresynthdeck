@@ -498,7 +498,7 @@ mod tests {
         };
         let pull = Pull {
             grid: Grid::default(),
-            how_far: HowFar::Fully,
+            how_far: HowFar::FULLY,
         };
         for how in [
             Change::Clear,
