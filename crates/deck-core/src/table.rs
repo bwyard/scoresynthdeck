@@ -229,6 +229,23 @@ impl Table {
         }
     }
 
+    /// Begins with a song at its levels, as if it had been there for a while. It has to be silent.
+    pub fn begin(&mut self, asked: &Asked) {
+        self.rack.begin(&asked.effects);
+        self.own.rest();
+        self.duck = Duck::default();
+    }
+
+    /// Whether anything was heard of the effects in this moment.
+    pub fn is_heard(&self, asked: &Asked) -> bool {
+        !self.rack.rests(&asked.effects) && self.rack.is_heard() || !self.own.is_silent()
+    }
+
+    /// For how many frames the effects can be silent before they sound again.
+    pub fn gap(&self, asked: &Asked) -> usize {
+        self.rack.gap(&asked.effects)
+    }
+
     /// Forgets all sound that is still in it. That clicks while it is heard.
     pub fn silence(&mut self) {
         self.rack.silence();

@@ -11,14 +11,24 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { tape } = $derived(session);
+  const ways = $derived([
+    ...(session.easy.text ? [`Keys: ${session.easy.text}`] : []),
+    ...(session.repeating.isOn ? [`Hold to repeat: ${session.repeating.text}`] : []),
+  ]);
 
+  /** They have no names until the sounds are there. */
+  const [before = '', after = ''] = $derived(session.beside ?? []);
   const path = $derived(soundPath(session));
 
   const recordingKeys = $derived(tape.paused ? 'PAUSED ' : '● REC ');
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
 </script>
 
-<div class={{ screen: true, helped: session.easy.text }}>
+<div
+  class={{ screen: true, helped: ways.length }}
+  role="group"
+  aria-label="The sound and its layers"
+>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
     <span class={{ hot: recording }}>{recording}{tape.where}</span>
@@ -28,7 +38,18 @@
     <NotesPlayed lights={session.lights} />
   </div>
   <div class="beside">
-    <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
+    <button
+      type="button"
+      aria-label="Sound before, {before}"
+      disabled={!before}
+      onclick={session.commands.previousSound}>◀ {before}</button
+    >
+    <button
+      type="button"
+      aria-label="Sound after, {after}"
+      disabled={!after}
+      onclick={session.commands.nextSound}>{after} ▶</button
+    >
     {#if partText(tape.song)}<b>{partText(tape.song)}</b>{/if}
     {#if tape.recording}
       <Button size="tight" isOn={tape.paused} onclick={tape.togglePause}
@@ -36,8 +57,10 @@
       >
     {/if}
   </div>
-  {#if session.easy.text}
-    <p>Keys: {session.easy.text}</p>
+  {#if ways.length}
+    <div>
+      {#each ways as way (way)}<p>{way}</p>{/each}
+    </div>
   {/if}
   <Wave wave={session.wave} />
   <div class="layers">
@@ -82,8 +105,24 @@
     display: flex;
     gap: 1.5rem;
   }
-  .beside > span {
-    opacity: 0.75;
+  /* They look like words, and take no more room. A finger gets the room above and below them too. */
+  .beside > button {
+    position: relative;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    line-height: inherit;
+    /* Only the words are paler, not the frame of the arrows. */
+    color: color-mix(in srgb, currentColor 75%, transparent);
+  }
+  .beside > button::after {
+    content: '';
+    position: absolute;
+    inset: 50% -0.6rem auto;
+    height: 52px;
+    transform: translateY(-50%);
   }
   .beside > :nth-child(3) {
     margin-left: auto;

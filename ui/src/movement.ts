@@ -1,4 +1,5 @@
 import { listSlider, type Slider, sliderOf } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { inRange } from './notes';
 import { TURN } from './parts';
 import type { DeckEvent } from './types/DeckEvent';
@@ -8,7 +9,7 @@ import type { Part } from './types/Part';
 import type { Sound } from './types/Sound';
 
 /** The engine has the same speeds, in the same order. The last six keep time with the song. */
-export const SPEEDS = [
+export const SPEEDS: readonly string[] = [
   'Very slow',
   'Slow',
   'Medium',
@@ -16,11 +17,8 @@ export const SPEEDS = [
   'Very fast',
   '2 bars',
   '1 bar',
-  '2 beats',
-  '1 beat',
-  '1/2 beat',
-  '1/4 beat',
-] as const;
+  ...[2, 1, 1 / 2, 1 / 4].map((beats) => lengthName(beats * BEAT)),
+];
 export const KINDS = ['Smooth', 'Zigzag', 'Jump', 'Drift'] as const;
 const ALWAYS = ['Pitch', 'Filter', 'Loudness'] as const;
 /** The last dial of some sounds, how they fade, is not moved. */

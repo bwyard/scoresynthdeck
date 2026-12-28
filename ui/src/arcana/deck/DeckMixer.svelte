@@ -42,7 +42,7 @@
     >
   </Where>
   {#if mixer.isWhole}
-    <Scroll>
+    <Scroll name="Whole song">
       <div class="room" role="group" aria-label="Make room for the kick">
         <span>Make room for the kick</span>
         <Turner
@@ -80,7 +80,7 @@
         >
       {/each}
     </div>
-    <Scroll>
+    <Scroll name="Sounds">
       {#each mixer.lines as line, at (at)}
         <div class="line sound" role="group" aria-label={line.name}>
           <Button
@@ -156,6 +156,8 @@
   .name {
     display: block;
     line-height: 1.05;
+    /* Or the tail of a g is cut off. */
+    padding-block: 0.15em;
     white-space: normal;
   }
   .off {

@@ -35,10 +35,17 @@ const startOf = (code: string, begin: string, names: readonly string[]) => {
 };
 
 /** How long the names of the window say something is, in beats. */
-const beatsOf = (name: string) => {
-  const [count = '', unit = ''] = name.split(' ');
-  return numberOf(count) * (unit.startsWith('bar') ? 4 : 1);
+const BEATS: Readonly<Record<string, number>> = {
+  '2 bars': 8,
+  '1 bar': 4,
+  Half: 2,
+  Quarter: 1,
+  'Dotted Eighth': 3 / 4,
+  Eighth: 1 / 2,
+  'Eighth Triplet': 1 / 3,
+  '16th': 1 / 4,
 };
+const beatsOf = (name: string) => BEATS[name];
 
 describe('the window names what the engine does', () => {
   it('for every echo time', () => {
@@ -69,6 +76,15 @@ describe('the window names what the engine does', () => {
     expect(list.lastIndexOf('Free')).toBeLessThan(list.indexOf('Beats'));
   });
 
+  it('for every speed of an arpeggio', () => {
+    const paces = found(easy, /impl Pace \{[^{]*\{\s*match self \{([^}]+)\}/);
+    const beats = [...paces.matchAll(/=> BEAT(?: \/ (\d))?,/g)].map(
+      ([, by = '1']) => 1 / Number(by),
+    );
+    const speeds = SETTINGS.find(({ name }) => name === 'Arpeggio speed')?.choices ?? [];
+    expect(speeds.map(beatsOf)).toEqual(beats);
+  });
+
   it('for every way to move', () => {
     const ways = found(movement, /match chosen\(self\.kind, \d+\) \{([^}]+)\}/);
     const calls = [...ways.matchAll(/=> (\w+)\(/g)].map(([, call]) => call);
@@ -94,7 +110,7 @@ describe('the window names what the engine does', () => {
       ends: ['', ''] as [string, string],
       choices: [],
     }));
-    expect(targetsOf({ name: '', about: '', dials })).toHaveLength(3 + moving);
+    expect(targetsOf({ name: '', about: '', dials, switchId: null })).toHaveLength(3 + moving);
   });
 
   it('for every key a scale can begin at', () => {

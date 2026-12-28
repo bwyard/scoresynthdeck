@@ -3,6 +3,7 @@
 
 use crate::easy::NOTES;
 use crate::ending::{Closing, Ending};
+use crate::hits::{Hit, are_sound};
 use crate::line::{Line, Point};
 use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
@@ -39,6 +40,8 @@ pub struct Section {
     pub of: Option<usize>,
     pub bars: u8,
     pub steps: Vec<[Option<u8>; STEPS]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub between: Vec<Hit>,
     pub layers: Vec<Layer>,
     #[serde(default, skip_serializing_if = "is_first")]
     pub beat: Level,
@@ -116,7 +119,8 @@ pub enum Arrange {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Round<'a> {
     bars: u8,
-    steps: &'a [[Option<u8>; STEPS]],
+    pub(crate) steps: &'a [[Option<u8>; STEPS]],
+    pub(crate) between: &'a [Hit],
     layers: &'a [Layer],
     beat: Level,
     /// The only thing that is heard, if not everything is.
@@ -182,7 +186,16 @@ impl<'a> Round<'a> {
     }
 
     pub fn is_empty(self) -> bool {
-        self.layers.iter().all(Layer::is_empty) && self.steps.iter().flatten().all(Option::is_none)
+        self.layers.iter().all(Layer::is_empty) && !self.has_beat()
+    }
+
+    /// Whether any part plays something in the beat.
+    pub fn has_beat(self) -> bool {
+        self.has_hits_between() || self.steps.iter().flatten().any(Option::is_some)
+    }
+
+    pub fn has_hits_between(self) -> bool {
+        !self.between.is_empty()
     }
 
     /// Where the hand is on the theremin, and where that sound goes. The last layer with a line at this
@@ -217,19 +230,24 @@ impl<'a> Round<'a> {
     pub fn due(self, passed: i64, output: Output) -> impl Iterator<Item = Due> {
         let (whole, tick) = (self.whole(), passed % self.length());
         let step = (tick % STEP == 0).then_some((tick / STEP) as usize % STEPS);
-        let step = step.filter(|_| self.is_time_for(self.beat.when, passed));
+        let is_time = self.is_time_for(self.beat.when, passed);
+        let hit = move |part, note, length| Due {
+            part,
+            note,
+            velocity: STEP_VELOCITY,
+            own: None,
+            length,
+            route: self.beat_route(output),
+            layer: None,
+        };
         let steps = (0_u8..).zip(self.steps).filter_map(move |(part, steps)| {
-            let step = step.filter(|_| self.has_beat_of(part));
-            Some(Due {
-                part,
-                note: (*steps.get(step?)?)?,
-                velocity: STEP_VELOCITY,
-                own: None,
-                length: STEP_LENGTH,
-                route: self.beat_route(output),
-                layer: None,
-            })
+            let step = step.filter(|_| is_time && self.has_beat_of(part));
+            Some(hit(part, (*steps.get(step?)?)?, STEP_LENGTH))
         });
+        let now = self.between.iter().filter(move |it| it.at == tick % BAR);
+        let between = now
+            .filter(move |it| is_time && self.has_beat_of(it.part))
+            .map(move |it| hit(it.part, it.note, it.length()));
         let part = self.length();
         let heard = self.heard();
         let heard = heard.filter(move |(_, layer)| self.is_time_for(layer.when, passed));
@@ -251,7 +269,7 @@ impl<'a> Round<'a> {
                 layer: Some(at),
             })
         });
-        steps.chain(played)
+        steps.chain(between).chain(played)
     }
 
     /// What the microphone recorded, from this moment on. `each` gets it layer by layer.
@@ -293,6 +311,7 @@ impl<'a> Round<'a> {
             && is_volume(self.beat.volume)
             && self.steps.len() == PARTS
             && steps.all(|note| *note < NOTES)
+            && are_sound(self.between)
             && layers.all(|layer| {
                 is_volume(layer.volume)
                     && layer.strip.is_sound()
@@ -305,10 +324,11 @@ impl<'a> Round<'a> {
 }
 
 impl Section {
-    fn round(&self) -> Round<'_> {
+    pub(crate) fn round(&self) -> Round<'_> {
         Round {
             bars: self.bars,
             steps: &self.steps,
+            between: &self.between,
             layers: &self.layers,
             beat: self.beat,
             only: None,
@@ -340,6 +360,7 @@ impl Song {
         Round {
             bars: self.bars,
             steps: &self.steps,
+            between: &self.between,
             layers: &self.layers,
             beat: self.beat,
             only: None,
@@ -550,6 +571,7 @@ impl Song {
             of: self.of,
             bars: self.bars,
             steps: self.steps.clone(),
+            between: self.between.clone(),
             layers: self.layers.clone(),
             beat: self.beat,
         }
@@ -562,6 +584,7 @@ impl Song {
             of: self.of,
             bars: self.bars,
             steps: std::mem::take(&mut self.steps),
+            between: std::mem::take(&mut self.between),
             layers: std::mem::take(&mut self.layers),
             beat: self.beat,
         };
@@ -583,6 +606,7 @@ impl Song {
             of: now.of,
             bars: now.bars,
             steps: now.steps,
+            between: now.between,
             layers: now.layers,
             beat: now.beat,
             before,

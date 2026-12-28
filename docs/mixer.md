@@ -11,14 +11,18 @@ the echo and to the reverb. It is on **Main**, **Effects**, **Mixer**.
 3. Touch a name to choose it. The four knobs turn that sound: its volume, place, echo and reverb
 4. **On** or **Off** beside it lets it be heard or not. **Solo** lets only this one be heard, beside what you play by
    hand. Solo is never saved and ends when you leave the page
-5. **Same in all parts** makes the same layer in every other part as this one: on or off, volume, place, echo and reverb
+5. **Same in all parts** makes the same layer in every other part as this one: on or off, volume, place, echo and reverb. Left and
+   Right from **Groups** come along, and the group does not
 
 **Whole song**
 - **Make room for the kick**: whenever the kick is hit, everything else steps back for a moment. The page says which pad
   it takes for the kick, and **−** and **+** choose another one. **Room** says how far the rest steps back
 
 Volume, and Off of a layer, are the same ones as in **Layers**. Place takes the place of **Left** and **Right** in
-**Groups**: whichever was changed last counts.
+**Groups**: whichever was changed last counts. **Groups** has one place for all pads and one for the keys. A pad or the
+keys follow it while their own Place is in the middle, and then the page says **Groups** beside the slider.
+
+A pad or the keys that are off are not recorded either.
 
 ## The way of a sound
 

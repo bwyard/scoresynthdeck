@@ -1,6 +1,7 @@
 <script lang="ts">
   import Where from '../../glyphs/Where.svelte';
   import { RELEASES } from '../../releases';
+  import { playingNote } from '../../repeating.svelte';
   import type { Session } from '../../session.svelte';
   import { PAGES } from '../../settings';
   import Button from '../../sparks/Button.svelte';
@@ -8,13 +9,9 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { gear, looks, midi, sharing, stage } = $derived(session);
+  const { gear, looks, midi, concert, sharing, showing, stage, tape } = $derived(session);
 
   const isAutomatic = $derived(gear.speaker === null && gear.microphone === null);
-
-  const live = $derived(
-    [stage.isLive ? 'Live' : '', stage.isLocked ? 'Locked' : ''].filter(Boolean).join(' and '),
-  );
 
   const jobs = $derived(
     midi.count > 0 ? `${String(midi.count)} with a job` : 'Give each of them a job',
@@ -26,10 +23,13 @@
     looks: `${looks.colour} on ${looks.ground}`,
     pad: 'What each of the 16 plays',
     buttons: 'What each of them does',
-    easy: session.easy.text || 'Off',
+    easy: playingNote(session.easy.text, session.repeating.text) || 'Off',
     news: `This is version ${RELEASES[0]?.version ?? '?'}`,
     midi: sharing.way === 'off' ? jobs : sharing.text,
-    live: live || 'Save nothing, lock, and Panic',
+    live: stage.text || 'Save nothing, lock, and Panic',
+    show: concert.text,
+    shows: showing.text,
+    tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
   });
 </script>
 

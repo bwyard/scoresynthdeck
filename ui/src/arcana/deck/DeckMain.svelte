@@ -12,9 +12,12 @@
 
 <div>
   <Screen {session} />
-  <footer>
+  <footer role="group" aria-label="Bottom bar">
     <div class="news">
-      <p role="status">{session.message}</p>
+      <p role="status" class={{ state: session.stage.text }}>
+        {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
+        {session.stage.after(session.message)}
+      </p>
       {#if isEffects}
         <Button onclick={() => session.show('mixer')}>Mixer</Button>
       {/if}
@@ -57,5 +60,10 @@
   }
   p {
     margin: 0;
+  }
+  /* Three lines are no higher than a button then, so nothing moves. */
+  .state {
+    font-size: 0.85rem;
+    line-height: 1.15;
   }
 </style>

@@ -50,6 +50,16 @@ describe('recording for a pad', () => {
     expect(press('Recording 1')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it.each(['Help', 'Licences'])('ends when %s comes over the whole window', async (name) => {
+    const { deck, user } = await openPage();
+    await user.click(press('Start recording for pad 3'));
+    expect(deck.finishSample).not.toHaveBeenCalled();
+    await user.click(button(name));
+    expect(deck.finishSample).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Escape}');
+    expect(await find('Record again')).toBeVisible();
+  });
+
   it('gives it a name, and opens the page where everything can be changed', async () => {
     const { deck, user } = await openPage();
     await user.click(press('Start recording for pad 3'));

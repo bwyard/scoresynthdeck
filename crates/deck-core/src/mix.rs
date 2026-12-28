@@ -122,6 +122,17 @@ impl Route {
         sides(self.output.speakers.side() + self.strip.side())
     }
 
+    /// With the strip of a pad or of the keys. Their own place goes before the one of Groups, which is for all of
+    /// them.
+    #[must_use]
+    pub(crate) fn of_part(self, strip: Strip) -> Self {
+        let mut route = self.of_sound(strip);
+        if strip.is_placed() {
+            route.output.speakers = Speakers::Both;
+        }
+        route
+    }
+
     /// With the strip of the sound itself.
     #[must_use]
     pub(crate) fn of_sound(self, strip: Strip) -> Self {

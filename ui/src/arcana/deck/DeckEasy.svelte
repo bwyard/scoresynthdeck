@@ -1,5 +1,7 @@
 <script lang="ts">
   import { SETTINGS } from '../../easy';
+  import { playingText } from '../../repeating.svelte';
+  import Repeat from '../../sigils/Repeat.svelte';
   import SettingsHead from '../../sigils/SettingsHead.svelte';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -7,7 +9,12 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { easy } = $derived(session);
+  const { easy, repeating } = $derived(session);
+  const now = $derived(playingText(easy.text, repeating.text));
+  const turnOff = () => {
+    if (easy.text) easy.turnOff();
+    if (repeating.isOn) repeating.turnOff();
+  };
 </script>
 
 <div class="page">
@@ -27,16 +34,17 @@
       </div>
     {/each}
   </section>
-  <footer>
-    <p>{easy.text ? `Now: ${easy.text}` : 'Every key plays its own note.'}</p>
-    <Button onclick={easy.turnOff} disabled={!easy.text}>Turn all off</Button>
+  <Repeat {session} />
+  <footer role="group" aria-label="Bottom bar">
+    <p>{now ? `Now: ${now}` : 'Every key plays its own note.'}</p>
+    <Button onclick={turnOff} disabled={!now}>Turn all off</Button>
   </footer>
 </div>
 
 <style>
   .page {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     gap: 0.4rem;
     min-height: 0;
   }
@@ -46,6 +54,8 @@
     grid-auto-flow: column;
     grid-template-rows: repeat(3, auto);
     align-content: space-evenly;
+    /* The small screens that are only there to compare have less room. */
+    overflow-y: auto;
     gap: 0.3rem 1.5rem;
   }
   .setting {

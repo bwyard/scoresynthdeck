@@ -759,6 +759,15 @@ impl Synth {
         part.is_some_and(Part::toggles)
     }
 
+    /// Whether somebody still holds this note, and nothing has ended it.
+    pub(crate) fn holds(&self, part: u8, note: u8) -> bool {
+        self.slots.iter().any(|slot| {
+            let press = &slot.press;
+            let is_it = press.own.is_none() && (press.part, press.note) == (part, note);
+            is_it && slot.sounding && slot.held
+        })
+    }
+
     pub fn set_parts(&mut self, parts: [Part; PARTS]) {
         self.parts = parts;
     }
@@ -768,6 +777,13 @@ impl Synth {
     pub(crate) fn set_mix(&mut self, mix: Mix) {
         self.mix = mix;
         self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
+    }
+
+    /// Plays with the samples, the groups and the mixer of this song from now on.
+    pub(crate) fn take_song(&mut self, song: &Arc<Song>) {
+        self.set_mix(song.mix);
+        self.follow(song);
+        self.set_mixer(song.mixer);
     }
 
     /// Which pads are off, and which one is the kick, from now on.
@@ -970,7 +986,11 @@ impl Synth {
             };
             let begins = slot.age == 0;
             let played = slot.render(part, sound, stage);
-            let route = slot.press.route.of_sound(part.strip);
+            let route = if slot.press.own.is_none() {
+                slot.press.route.of_part(part.strip)
+            } else {
+                slot.press.route.of_sound(part.strip)
+            };
             let wanted = if slot.press.is_quiet(mixer) {
                 SILENCE
             } else {

@@ -21,6 +21,7 @@ export const EMPTY: Song = {
   swing: 0,
   bars: 2,
   steps: [],
+  between: [],
   layers: [],
   beat: AS_MADE,
   beatDifferent: false,
@@ -35,8 +36,6 @@ export const EMPTY: Song = {
   canUndo: false,
   samples: [],
 };
-
-export const stepOf = (song: Song, part: number, step: number) => song.steps[part]?.[step] ?? null;
 
 /** After how many bars a layer begins again. It is never longer than its part. */
 export const roundOf = (layer: Pick<Layer, 'bars'> | undefined, { bars }: Pick<Song, 'bars'>) =>
