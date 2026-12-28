@@ -1,5 +1,6 @@
 import type { Deck } from './deck';
 import { inRange } from './notes';
+import { createNewest } from './turns';
 
 type Outline = readonly (readonly [low: number, high: number])[];
 
@@ -19,18 +20,16 @@ export const createViewing = (deck: Deck) => {
   let from = $state(0);
   let to = $state(1);
   let outline = $state.raw<Outline>([]);
-  /** The last one that was asked for. An answer that comes late is not drawn. */
-  let asked: unknown;
+  const ask = createNewest();
 
   const width = $derived(to - from);
   const isSeen = (place: number) => place >= from && place < to;
   const least = $derived(Math.min(CLOSEST / Math.max(seconds, CLOSEST), 1));
   const look = async () => {
     if (id === undefined) return;
-    const mine = {};
-    asked = mine;
+    const isWanted = ask();
     const next = await deck.outline(id, from, to, LINES);
-    if (asked === mine) outline = next;
+    if (isWanted()) outline = next;
   };
   const goTo = (next: number, wide: number) => {
     const size = inRange(wide, least, 1);
