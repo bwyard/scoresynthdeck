@@ -1196,7 +1196,7 @@ mod tests {
             .heard_again(Some(200), off(60))
             .heard_again(Some(240), on(60))
             .heard(Some(300), off(60));
-        assert!(silent.song().layers.is_empty());
+        assert_eq!(silent.song().layers, [] as [deck_core::Layer; 0]);
         // What began before that is written, and so is what comes after it.
         let held = turned(Recorder::default().started().heard(Some(0), on(60)), true);
         let released = turned(held.heard(Some(90), off(60)), false);
