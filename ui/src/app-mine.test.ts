@@ -51,6 +51,11 @@ const openMine = async (
   };
   return { deck, user, type, store };
 };
+const hit = (user: Awaited<ReturnType<typeof open>>['user'], pad: number) =>
+  user.pointer([
+    { keys: '[MouseLeft>]', target: button(new RegExp(`^Pad ${String(pad)}\\b`)) },
+    { keys: '[/MouseLeft]' },
+  ]);
 const playedBy = (part: Part) => Array.from({ length: 17 }, () => part);
 
 describe('keeping a sound', () => {
@@ -68,6 +73,29 @@ describe('keeping a sound', () => {
     });
     expect(status()).toHaveTextContent('Kept as Rust. It is in My sounds in every song');
     expect(press('Rust')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('takes a name from the keyboard at once, and plays nothing of it', async () => {
+    const { deck, user } = await openMine();
+    await user.click(press('Keep this sound'));
+    await user.keyboard('a r2 ');
+    expect(page().getByRole('textbox')).toHaveValue('Classic syntha r2 ');
+    expect(deck.play).not.toHaveBeenCalled();
+    expect(deck.record).not.toHaveBeenCalled();
+    expect(deck.run).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sound that was there when somebody began, whatever is hit meanwhile', async () => {
+    const { deck, user } = await openMine();
+    await user.click(press('Keep this sound'));
+    await hit(user, 3);
+    await user.click(press('Keep it'));
+    expect(deck.keepSound).toHaveBeenCalledWith(0, 'Classic synth');
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Kept as Classic synth');
+    });
+    expect(where()).toMatch(/^Pad 3 /);
+    expect(where()).not.toContain('Classic synth');
   });
 
   it('keeps nothing when somebody goes back, or when the disk is full', async () => {
@@ -113,10 +141,7 @@ describe('using a kept sound', () => {
     await waitFor(() => {
       expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 0 }));
     });
-    await user.pointer([
-      { keys: '[MouseLeft>]', target: button(/^Pad 4\b/) },
-      { keys: '[/MouseLeft]' },
-    ]);
+    await hit(user, 4);
     expect(press('My sounds')).toHaveAttribute('aria-current', 'true');
     await user.click(press('Glow'));
     expect(deck.useSound).toHaveBeenLastCalledWith(6, 4);
@@ -141,6 +166,23 @@ describe('using a kept sound', () => {
     await user.click(press('G'));
     await user.click(press('L'));
     expect(press('Glow, My sounds')).toBeVisible();
+  });
+
+  it('gives the new name to the one that was asked about, whatever is hit meanwhile', async () => {
+    const { deck, user, type } = await openMine([keptAs(5, 'Rust'), keptAs(6, 'Glow')]);
+    await hit(user, 3);
+    await user.click(press('Glow'));
+    await hit(user, 2);
+    await user.click(press('Rust'));
+    await user.click(press('Rename'));
+    await hit(user, 3);
+    await type('BASS');
+    await user.click(press('Take this name'));
+    expect(deck.nameSound).toHaveBeenCalledWith(5, 'Bass');
+    await user.click(press('Rename'));
+    await hit(user, 4);
+    await user.click(press('Take this name'));
+    expect(deck.nameSound).toHaveBeenLastCalledWith(6, 'Glow');
   });
 
   it('goes back to the name of the old sound with Undo', async () => {
