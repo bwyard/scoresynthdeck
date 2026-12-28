@@ -44,6 +44,8 @@ describe('the next place', () => {
 describe('steering', () => {
   afterEach(() => {
     document.body.replaceChildren();
+    // Every test is another page, so that the frame begins again.
+    document.body.dataset.page = expect.getState().currentTestName ?? '';
   });
   const screenWith = (html: string) => {
     document.body.innerHTML = html;
