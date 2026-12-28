@@ -1,6 +1,7 @@
 import { NO_HELP } from './easy';
 import { NO_EFFECTS } from './effects';
 import { NO_MIX } from './mixing';
+import { NO_MIXER } from './strip';
 import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
@@ -30,6 +31,8 @@ export const EMPTY: Song = {
   effects: NO_EFFECTS,
   easy: NO_HELP,
   mix: NO_MIX,
+  mixer: NO_MIXER,
+  kick: 1,
   canUndo: false,
   samples: [],
 };

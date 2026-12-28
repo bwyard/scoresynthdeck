@@ -316,6 +316,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
+      'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
@@ -394,6 +405,17 @@ export const GUIDES: readonly Guide[] = [
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
       'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
+    ],
+  },
+  {
+    title: 'Change only one sound of a layer',
+    steps: [
+      'Did you play many sounds into one layer? Then each of them can get a layer of its own.',
+      'Press Layers on [Main] or on [Build] and pick the layer. Split by sound is there when it has more than one sound.',
+      'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
+      'Now turn one off, make it softer or louder, give it another length, or take it out.',
+      'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
+      'What the microphone recorded and what the theremin plays can not be split.',
     ],
   },
   {
@@ -660,6 +682,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
       'Echo time goes with the beat. Room size goes from a small room to a hall.',
       'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+    ],
+  },
+  {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
+      'Solo lets you hear only one, until you leave the page. It is never saved.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit.',
     ],
   },
   {

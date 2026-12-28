@@ -1,10 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
-import { rowsOf, volumeAfter } from './layering.svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
 import { EMPTY } from './song';
 import { button } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
+import type { Layer } from './types/Layer';
 
 const openLayers = async () => {
   const opened = await openKnobs(true);
@@ -189,6 +190,91 @@ describe('the page Layers', () => {
       expect(session.layering.rows).toHaveLength(2);
     });
     expect(session.layering.at).toBe(1);
+  });
+
+  describe('splits a layer by sound', () => {
+    const SOUNDS = ['Kick', 'Open hat', 'Kick', 'Marimba'];
+    const PLAYED: Layer = {
+      ...NEW_LAYER,
+      volume: 0.7,
+      when: 'lastBar',
+      sounds: ['Kick', 'Marimba', 'Open hat'],
+      notes: SOUNDS.map((sound, at) => ({
+        at: at * 240,
+        length: 240,
+        note: 60,
+        loudness: 1,
+        sound,
+      })),
+    };
+    const openPlayed = async () => {
+      const opened = await openLayers();
+      opened.deck.putLayer(PLAYED);
+      await waitFor(() => {
+        expect(opened.session.layering.rows).toHaveLength(4);
+      });
+      return opened;
+    };
+    const splitButton = () => screen.queryByRole('button', { name: 'Split by sound' });
+
+    it('gives every sound a layer in the order they are heard, and one Undo makes it one', async () => {
+      const { deck, session, user, pick } = await openPlayed();
+      await pick('3 Kick, Marimba, Open hat');
+      await user.click(button('Split by sound'));
+      expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'split', layer: 2 });
+      await screen.findByText('It is 3 layers now. Undo makes it one again');
+      const names = () => session.layering.rows.map(({ name }) => name);
+      expect(names().slice(3)).toEqual(['3 Kick', '4 Open hat', '5 Marimba']);
+      expect(session.layering.rows.slice(3).map(aboutRow)).toEqual(
+        Array.from({ length: 3 }, () => 'last bar only'),
+      );
+      expect(session.layering.row?.name).toBe('3 Kick');
+      expect(splitButton()).toBeNull();
+      await session.tape.undo();
+      expect(names()).toEqual(['Beat', '1 Organ', '2 Organ', '3 Kick, Marimba, Open hat']);
+    });
+
+    it('is only there for a layer with more than one sound, and not during a recording', async () => {
+      const { session, pick } = await openPlayed();
+      expect(splitButton()).toBeNull();
+      await pick('1 Organ');
+      expect(splitButton()).toBeNull();
+      await pick('3 Kick, Marimba, Open hat');
+      expect(splitButton()).toBeVisible();
+      await session.tape.toggleRecord();
+      await waitFor(() => {
+        expect(splitButton()).toBeNull();
+      });
+      await session.tape.toggleRecord();
+      await waitFor(() => {
+        expect(splitButton()).toBeVisible();
+      });
+      await session.tape.toggleMicrophone();
+      await waitFor(() => {
+        expect(session.tape.listening).toBe(true);
+        expect(splitButton()).toBeNull();
+      });
+    });
+
+    it('brings the layer into view that a knob chooses', async () => {
+      const { session, turn, row } = await openPlayed();
+      const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+      turn(0, 3);
+      await waitFor(() => {
+        expect(session.layering.at).toBe(3);
+        expect(shown.mock.contexts).toEqual([row('3 Kick, Marimba, Open hat')]);
+      });
+      shown.mockRestore();
+    });
+
+    it('says why it does nothing while the deck is locked', async () => {
+      const { deck, session, user, pick } = await openPlayed();
+      await pick('3 Kick, Marimba, Open hat');
+      await deck.lock(true);
+      await user.click(button('Split by sound'));
+      expect(session.message).toContain('it is locked');
+      expect(session.layering.rows).toHaveLength(4);
+    });
   });
 
   it('says it is for all parts only when there are more', async () => {

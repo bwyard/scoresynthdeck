@@ -913,10 +913,26 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
     assert_eq!(ready(2, f32::NAN), before);
 }
 
+/// The knob says the same as the list of sounds.
+#[test]
+fn an_fm_sound_has_one_name_everywhere() {
+    let named = |preset: &Preset| {
+        let list = SOUNDS[usize::from(preset.sound)].dials().next().unwrap();
+        let choices = list.choices();
+        let before = choices.iter().rev().find(|one| one.from <= preset.knobs[0]);
+        before.map(|one| one.name.clone())
+    };
+    let all: Vec<_> = ready_made().filter(|preset| preset.sound < 3).collect();
+    assert!(all.len() > 50);
+    for preset in all {
+        assert_eq!(named(preset).as_deref(), Some(preset.name));
+    }
+}
+
 #[test]
 fn a_ready_made_sound_is_in_the_middle_of_its_place_in_a_list() {
     for (name, wanted) in [
-        ("Grand piano", "GRD PIANO1"),
+        ("Grand piano", "Grand piano"),
         ("Happy chord", "Major"),
         ("Sad strings", "Minor"),
         ("Dreamy chord", "Major 7"),

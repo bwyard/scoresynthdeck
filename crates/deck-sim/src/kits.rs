@@ -3,14 +3,16 @@
 use crate::disk::Place;
 use crate::files::Result;
 use crate::samples::{bring, clean, free};
-use deck_core::{Part, Sample, Song, first_parts, sample_of};
+use deck_core::{Part, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
 
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
 pub const FIRST: &str = "First kit";
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
+/// A kit that the mixer does nothing to, which the versions before the mixer can open too.
+const FIRST_STRIPS: u32 = 1;
 /// A larger file is no kit.
 const MOST: u64 = 1 << 20;
 
@@ -25,12 +27,20 @@ pub struct Kit {
     pub samples: Vec<Sample>,
 }
 
+fn format_of(pads: &[Part]) -> u32 {
+    if pads.iter().all(|pad| pad.strip == Strip::default()) {
+        FIRST_STRIPS
+    } else {
+        FORMAT
+    }
+}
+
 impl Kit {
     /// The pads of this song, with the samples they need.
     pub fn of(song: &Song) -> Self {
         let pads: Vec<Part> = song.parts.iter().skip(1).copied().collect();
         Self {
-            format: FORMAT,
+            format: format_of(&pads),
             samples: samples_for(&pads, song),
             pads,
         }
@@ -38,7 +48,7 @@ impl Kit {
 
     fn first() -> Self {
         Self {
-            format: FORMAT,
+            format: FIRST_STRIPS,
             pads: first_parts().into_iter().skip(1).collect(),
             samples: Vec::new(),
         }
@@ -226,6 +236,23 @@ mod tests {
     }
 
     #[test]
+    fn a_kit_keeps_its_strips_and_only_then_needs_this_version() {
+        let folder = tempfile::tempdir().unwrap();
+        let place: Place = folder.path().into();
+        let format = |song: &Song| {
+            keep(place, "One", &Kit::of(song), true).unwrap();
+            assert_eq!(open(place, "One").unwrap(), Kit::of(song));
+            let file = folder.path().join(FOLDER).join("One.json");
+            let text = std::fs::read_to_string(file).unwrap();
+            [1, 2].map(|format| text.contains(&format!("\"format\": {format}")))
+        };
+        let mut song = Song::default();
+        assert_eq!(format(&song), [true, false]);
+        song.parts[5].strip.place = 0.2;
+        assert_eq!(format(&song), [false, true]);
+    }
+
+    #[test]
     fn a_kit_that_is_replaced_is_the_old_or_the_new_one_whatever_goes_wrong() {
         fn place(disk: &Pretend) -> Place<'_> {
             Place::on(disk, Path::new("songs"))
@@ -274,7 +301,7 @@ mod tests {
         let file = folder.path().join(FOLDER).join("One.json");
         let text = std::fs::read_to_string(&file).unwrap();
         for (old, new, problem) in [
-            ("\"format\": 1", "\"format\": 2", "newer version"),
+            ("\"format\": 1", "\"format\": 3", "newer version"),
             ("\"volume\": 0.5", "\"volume\": 50", "damaged"),
             ("pads", "bads", "damaged"),
         ] {

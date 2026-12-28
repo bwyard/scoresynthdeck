@@ -2,8 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, BEAT, BLOCK, Cut, Deck, Effects, Event, KEYS, Layer, Movement, Note, Order, Part, Play,
-    Point, SAMPLE, SOUNDS, Sample, Shape, Song, Wave, first_parts, render_sides,
+    Alone, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, KEYS, Layer, Movement, Note, Order,
+    Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Wave, first_parts,
+    render_sides,
 };
 use std::sync::Arc;
 
@@ -383,4 +384,58 @@ fn a_held_key_has_no_click_in_its_echoes_when_the_song_begins() {
     let after = stage.play([RUN], RATE as usize);
     let settled = &before[before.len() / 2..];
     assert!(steepest(&after) <= steepest(settled) * 1.1);
+}
+
+/// Two sounds in one layer that is then split. The first is on a side with an echo of its own, the second is less
+/// loud and has a reverb of its own, and everything makes room for the kick.
+fn mixed(effects: Effects) -> Song {
+    let strip = |layer, dial, value| Change::Strip { layer, dial, value };
+    let kick = Change::Step {
+        part: 1,
+        step: 0,
+        note: Some(36),
+    };
+    let quieter = Change::Loudness {
+        layer: Some(1),
+        volume: 0.4,
+    };
+    let changes = [
+        Change::Split { layer: 0 },
+        kick,
+        Change::Kick { part: 1 },
+        Change::MakeRoom { on: true },
+        strip(0, StripDial::Place, 0.1),
+        strip(0, StripDial::Echo, 0.8),
+        strip(1, StripDial::Reverb, 0.7),
+        quieter,
+    ];
+    changes
+        .into_iter()
+        .fold(song([4, 9], effects), Song::changed)
+}
+
+/// Nothing of the mixer or of split layers may stay behind when a song begins.
+#[test]
+fn a_split_and_mixed_song_is_as_in_its_file_too() {
+    for effects in [Effects::default(), WET] {
+        let new = Arc::new(mixed(effects));
+        assert!(new.has_layers_together(), "it is not split");
+        assert!(new.has_sides(), "nothing is on a side");
+        let file = render_sides(&new, RATE, 1);
+        let mut stage = Stage::new(mixed(WET));
+        stage.play([RUN], BAR_FRAMES * 3 / 4);
+        let turns = [
+            ("after another", vec![Order::Open(Arc::clone(&new)), RUN]),
+            ("again", vec![Order::Stop, RUN]),
+            ("without a stop", vec![RUN]),
+            ("from the start", vec![FROM_ZERO]),
+        ];
+        for (when, orders) in turns {
+            let played = stage.play(orders, BAR_FRAMES);
+            assert_eq!(differs(&played, &file, FADED), None, "{when}, {effects:?}");
+        }
+        stage.play([Order::Stop], RATE as usize * 30);
+        let played = stage.play([RUN], BAR_FRAMES);
+        assert_eq!(differs(&played, &file, 0), None, "once all is quiet");
+    }
 }
