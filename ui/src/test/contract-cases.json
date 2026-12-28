@@ -346,7 +346,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "little"
+                "howFar": 50
               }
             }
           }
@@ -359,7 +359,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "eighth", "triplet": true },
-                "howFar": "fully"
+                "howFar": 75
               }
             }
           }
@@ -375,7 +375,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "fully"
+                "howFar": 100
               }
             }
           }
@@ -389,7 +389,7 @@
               "layer": 0,
               "pull": {
                 "grid": { "length": "sixteenth", "triplet": false },
-                "howFar": "fully"
+                "howFar": 100
               }
             }
           }
@@ -662,7 +662,7 @@
         ["repeat", { "grid": null }],
         [
           "pull_recorded",
-          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": "little" } }
+          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": 50 } }
         ],
         ["pull_recorded", { "pull": null }],
         ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],

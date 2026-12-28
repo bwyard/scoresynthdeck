@@ -451,7 +451,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make a beat swing',
     steps: [
       'Press [Beat] and move Swing. Every second step comes a little late. In the window, press Show one sound to see it.',
-      'At 0 % the song is straight. At 100 % the first of two steps is twice as long as the second.',
+      'At 0 % the song is straight. At 100% the first of two steps is twice as long as the second.',
       'It is for all notes in the whole song. They stay where they are in Notes and Beat, and only sound later. At 0 % it is the old song again.',
       'The click, what the microphone heard and what the theremin plays do not move.',
       'You can record while it swings. A note comes back when you played it.',
@@ -476,7 +476,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then Layers, then Pull into time. It is for notes that you played a little early or late.',
       'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
-      'Choose a layer with − and +. Pull it a little goes half of the way, so it still sounds like you. Pull it fully goes all the way. [Undo] brings it back.',
+      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the beat. 50% goes half of the way, so it still sounds like you. Then press Pull this layer, and all of it moves at once. [Undo] brings it back.',
       'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
       'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
       'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',

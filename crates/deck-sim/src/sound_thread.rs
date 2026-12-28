@@ -411,7 +411,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
         .step(Order::Song, crate::recorder::Recorder::started);
     let pull = Pull {
         grid: Grid::default(),
-        how_far: HowFar::Fully,
+        how_far: HowFar::FULLY,
     };
     playing.app.step(Order::Song, |it| it.pulling(Some(pull)));
     // More than there is room for, so that some are forgotten.

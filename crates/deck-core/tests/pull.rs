@@ -26,7 +26,7 @@ fn pull(length: NoteLength, triplet: bool, how_far: HowFar) -> Pull {
 }
 
 fn sixteenths() -> Pull {
-    pull(NoteLength::Sixteenth, false, HowFar::Fully)
+    pull(NoteLength::Sixteenth, false, HowFar::FULLY)
 }
 
 fn note(at: i64, length: i64, note: u8) -> Note {
@@ -83,9 +83,29 @@ fn a_note_goes_to_the_nearest_step_and_stays_as_long_as_it_was() {
 }
 
 #[test]
+fn it_goes_as_much_of_the_way_as_somebody_wants() {
+    // 80 ticks late, and 40 early.
+    let played = song(vec![note(80, 50, 40), note(200, 50, 41)]);
+    let wanted = [
+        (0, [80, 200]),
+        (25, [60, 210]),
+        (50, [40, 220]),
+        (75, [20, 230]),
+        (100, [0, 240]),
+        // Nobody can send this from the screen, and it does not go past the step.
+        (255, [0, 240]),
+    ];
+    for (percent, begins) in wanted {
+        let pull = pull(NoteLength::Sixteenth, false, HowFar(percent));
+        let now = times(&pulled(&played, pull));
+        assert_eq!([now[0].0, now[1].0], begins, "{percent}");
+    }
+}
+
+#[test]
 fn a_little_is_half_of_the_way() {
     let played = song(vec![note(20, 50, 40), note(200, 50, 41), note(480, 50, 42)]);
-    let little = pull(NoteLength::Sixteenth, false, HowFar::Little);
+    let little = pull(NoteLength::Sixteenth, false, HowFar::LITTLE);
     let once = pulled(&played, little);
     assert_eq!(times(&once), [(10, 50, 40), (220, 50, 41), (480, 50, 42)]);
     let twice = pulled(&once, little);
@@ -97,7 +117,7 @@ fn every_length_has_its_own_steps() {
     let steps = |triplet| {
         LENGTHS.map(|length| {
             let played = song(vec![note(410, 50, 40)]);
-            times(&pulled(&played, pull(length, triplet, HowFar::Fully)))[0].0
+            times(&pulled(&played, pull(length, triplet, HowFar::FULLY)))[0].0
         })
     };
     assert_eq!(steps(false), [0, 480, 480, 360]);
@@ -335,7 +355,7 @@ fn many_notes_ahead_are_all_known_and_old_ones_make_room() {
 }
 
 fn grids() -> impl Strategy<Value = Pull> {
-    let far = prop_oneof![Just(HowFar::Little), Just(HowFar::Fully)];
+    let far = prop_oneof![(0_u8..=100).prop_map(HowFar), Just(HowFar::FULLY)];
     (0_usize..4, any::<bool>(), far)
         .prop_map(|(length, triplet, how_far)| pull(LENGTHS[length], triplet, how_far))
 }
@@ -366,7 +386,7 @@ proptest! {
             };
             prop_assert!(now.iter().any(|new| is_it(&new)), "{old:?} is gone");
         }
-        if pull.how_far == HowFar::Fully {
+        if pull.how_far == HowFar::FULLY {
             prop_assert!(now.iter().all(|it| it.at % step == 0));
             prop_assert_eq!(pulled(&after, pull), after);
         }
