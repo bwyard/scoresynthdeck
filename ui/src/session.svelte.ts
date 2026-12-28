@@ -531,13 +531,17 @@ export const createSession = (deck: Deck, store: Store) => {
     hear(pad, note);
     hearPart(pad);
   };
-  const turnTheScreenTo = (next: Side) => {
+  /** Ends what nobody can see any more once this page opens, or something over the whole screen. */
+  const endUnseen = (next?: Side) => {
     if (next !== 'gear') void gear.close();
     // Nobody is recorded without seeing it.
     if (next !== 'record') void capture.finish();
     if (next !== 'steps') listing.leave();
     if (next !== 'loops') keeping.leave();
     if (next !== 'midi') midi.close();
+  };
+  const turnTheScreenTo = (next: Side) => {
+    endUnseen(next);
     mine.forget();
     side = next;
     if (next === 'beat') browsing.goHome();
@@ -939,6 +943,7 @@ export const createSession = (deck: Deck, store: Store) => {
     },
     choose,
     show,
+    endUnseen,
     turnTo,
     toggleStep,
     /** Plays the theremin where a hand is. Without a hand it lets go. */
