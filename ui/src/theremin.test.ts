@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
+import { createStore } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import { placeIn } from './pointing';
 import { thereminFor } from './theremin';
 
 const open = async () => {
   const deck = createFakeDeck();
-  const session = createSession(deck, { getItem: () => null, setItem: () => undefined });
+  const session = createSession(deck, createStore());
   render(App, { session });
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Theremin' }));

@@ -1,19 +1,22 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { type Action, actionOf } from '../../keyboard';
   import type { Session } from '../../session.svelte';
   import Coach from '../../sigils/pc/Coach.svelte';
   import Footer from '../../sigils/pc/Footer.svelte';
   import Help from '../Help.svelte';
   import Licences from './Licences.svelte';
+  import DeckBar from '../../sigils/pc/DeckBar.svelte';
+  import DeckDesk from './DeckDesk.svelte';
   import Panel from './Panel.svelte';
-  import RealDeck from './RealDeck.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { fingers } = $derived(session);
-  let view = $state<'panel' | 'realDeck' | 'licences' | 'help'>('panel');
+  const { fingers, desk } = $derived(session);
+  /** `desk` is one of its two pages: the deck, or the one with more controls. */
+  let view = $state<'desk' | 'trying' | 'licences' | 'help'>('desk');
   const back = () => {
-    view = 'panel';
+    view = 'desk';
   };
 
   const tip = $derived(
@@ -22,14 +25,21 @@
       : 'To change a pad or the piano, play it first. Then pick a sound, or press Beat.',
   );
 
+  const cover = (next: 'help' | 'licences') => {
+    session.endUnseen();
+    view = next;
+  };
   const openHelp = () => {
-    view = 'help';
+    cover('help');
+  };
+  const openLicences = () => {
+    cover('licences');
   };
   /** Help and Back are about this window. All other keys are for the deck. */
   const act = (by: string, action: Action) => {
     const command = action.kind === 'command' ? action.command : undefined;
     if (command === 'help') openHelp();
-    else if (command === 'back' && view !== 'panel') back();
+    else if (command === 'back' && view !== 'desk') back();
     else session.act(by, action);
   };
   const keydown = (event: KeyboardEvent) => {
@@ -54,30 +64,49 @@
   onpointercancel={pointerEnd}
 />
 
-{#if view === 'realDeck'}
-  <RealDeck {session} onback={back} />
-{:else if view === 'licences'}
+{#snippet withCoach(footer: Snippet)}
+  {#if session.coach.guide}
+    <Coach coach={session.coach} />
+  {:else}
+    {@render footer()}
+  {/if}
+{/snippet}
+
+{#if view === 'licences'}
   <Licences onback={back} />
 {:else if view === 'help'}
-  <Help {session} onback={back} />
+  <Help {session} isDrawn={desk.page === 'deck'} onback={back} />
+{:else if desk.page === 'deck'}
+  {#snippet bar()}
+    <DeckBar
+      keyboards={session.keyboards}
+      onhelp={openHelp}
+      oncontrols={() => {
+        desk.show('controls');
+      }}
+      isTried={!session.trying.isStart}
+      ontry={() => {
+        view = 'trying';
+      }}
+      onlicences={openLicences}
+    />
+  {/snippet}
+  <DeckDesk {session} ontried={view === 'trying' ? back : undefined}>
+    {#snippet footer()}{@render withCoach(bar)}{/snippet}
+  </DeckDesk>
 {:else}
+  {#snippet line()}
+    <Footer
+      keyboards={session.keyboards}
+      {tip}
+      onhelp={openHelp}
+      onlook={() => {
+        desk.show('deck');
+      }}
+      onlicences={openLicences}
+    />
+  {/snippet}
   <Panel {session}>
-    {#snippet footer()}
-      {#if session.coach.guide}
-        <Coach coach={session.coach} />
-      {:else}
-        <Footer
-          keyboards={session.keyboards}
-          {tip}
-          onhelp={openHelp}
-          onlook={() => {
-            view = 'realDeck';
-          }}
-          onlicences={() => {
-            view = 'licences';
-          }}
-        />
-      {/if}
-    {/snippet}
+    {#snippet footer()}{@render withCoach(line)}{/snippet}
   </Panel>
 {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { partText } from '../arranging';
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
-  import { placeText } from '../song';
   import { soundPath } from '../paths';
   import type { Session } from '../session.svelte';
 
@@ -16,13 +16,12 @@
 
   const recordingKeys = $derived(tape.paused ? 'PAUSED ' : '● REC ');
   const recording = $derived(tape.listening ? '● MIC ' : tape.recording ? recordingKeys : '');
-  const place = $derived(placeText(tape.step, tape.song.bars));
 </script>
 
 <div class={{ screen: true, helped: session.easy.text }}>
   <div class="line">
     <span>{path.slice(0, 2).join(' › ')}{session.isChanged ? ' › changed' : ''}</span>
-    <span class={{ hot: recording }}>{recording}{place}</span>
+    <span class={{ hot: recording }}>{recording}{tape.where}</span>
   </div>
   <div class="names">
     <strong>{session.nameFor(session.selected) ?? '...'}</strong>
@@ -30,6 +29,7 @@
   </div>
   <div class="beside">
     <span>◀ {session.beside?.[0] ?? ''}</span><span>{session.beside?.[1] ?? ''} ▶</span>
+    {#if partText(tape.song)}<b>{partText(tape.song)}</b>{/if}
     {#if tape.recording}
       <Button size="tight" isOn={tape.paused} onclick={tape.togglePause}
         >{tape.paused ? 'Go on' : 'Pause'}</Button
@@ -40,10 +40,14 @@
     <p>Keys: {session.easy.text}</p>
   {/if}
   <Wave wave={session.wave} />
-  <Layers
-    layers={tape.song.layers}
-    onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
-  />
+  <div class="layers">
+    <Layers
+      layers={tape.song.layers}
+      onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
+    />
+    <Button size="tight" onclick={() => session.show('layers')}>Layers</Button>
+    <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
+  </div>
 </div>
 
 <style>
@@ -81,8 +85,14 @@
   .beside > span {
     opacity: 0.75;
   }
-  .beside > :global(button) {
+  .beside > :nth-child(3) {
     margin-left: auto;
+  }
+  .layers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.6em;
   }
   .names {
     display: flex;

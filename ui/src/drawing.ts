@@ -1,9 +1,10 @@
 import { inRange } from './notes';
+import { roundOf, TICKS_IN_BAR } from './song';
 import { noteAt, type Hand, placeOfNote } from './theremin';
+import type { Layer } from './types/Layer';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
 
-const TICKS_IN_BAR = 3840;
 /** How loud a line is without a pen that knows how hard it presses. */
 const STEADY = 0.7;
 const SOFTEST = 0.05;
@@ -19,6 +20,22 @@ export type Pen = readonly [pressure: number, isEraser: boolean] | null;
 export type Place = Hand;
 
 export const lengthOf = ({ bars }: Song) => bars * TICKS_IN_BAR;
+
+/** The lines of a layer as they are heard in its part. A layer that is shorter has them in every round. */
+export const linesIn = (layer: Pick<Layer, 'bars' | 'lines'>, song: Pick<Song, 'bars'>) => {
+  if (layer.bars === null) return layer.lines;
+  const round = roundOf(layer, song) * TICKS_IN_BAR;
+  const heard = layer.lines
+    .map((line) => line.filter(({ at }) => at <= round))
+    .filter((line) => line.length > 1);
+  const begins = Array.from(
+    { length: Math.ceil((song.bars * TICKS_IN_BAR) / round) },
+    (_, nth) => nth * round,
+  );
+  return begins.flatMap((begin) =>
+    heard.map((line) => line.map((point) => ({ ...point, at: point.at + begin }))),
+  );
+};
 
 /**
  * The pen that made an event. The browser says it, except on Linux: there every pen looks like a mouse,

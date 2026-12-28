@@ -2,3 +2,28 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+
+# Nothing that plays may wait for anybody, write to the screen or use a file. `deck-sim` allows it outside the
+# files of the sound thread.
+disallowed-types = [
+  { path = "std::sync::Mutex", reason = "the sound may not wait for a lock" },
+  { path = "std::sync::RwLock", reason = "the sound may not wait for a lock" },
+  { path = "std::sync::Condvar", reason = "the sound may not wait" },
+  { path = "std::sync::Barrier", reason = "the sound may not wait" },
+  { path = "std::sync::mpsc::Sender", reason = "it asks for memory. Use an ArrayQueue" },
+  { path = "std::sync::mpsc::Receiver", reason = "it waits. Use an ArrayQueue" },
+  { path = "std::fs::File", reason = "the sound may not wait for the disk" },
+]
+disallowed-methods = [
+  { path = "std::thread::sleep", reason = "the sound may not wait" },
+  { path = "std::sync::mpsc::channel", reason = "it asks for memory. Use an ArrayQueue" },
+  { path = "std::fs::read", reason = "the sound may not wait for the disk" },
+  { path = "std::fs::write", reason = "the sound may not wait for the disk" },
+]
+disallowed-macros = [
+  { path = "std::print", reason = "it waits for a lock and for whoever reads it" },
+  { path = "std::println", reason = "it waits for a lock and for whoever reads it" },
+  { path = "std::eprint", reason = "it waits for a lock and for whoever reads it" },
+  { path = "std::eprintln", reason = "it waits for a lock and for whoever reads it" },
+  { path = "std::dbg", reason = "it waits for a lock and for whoever reads it" },
+]

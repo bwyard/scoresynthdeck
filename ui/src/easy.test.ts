@@ -24,7 +24,7 @@ describe('easier playing', () => {
       ['Home', 'C'],
       ['Chord', 'Off'],
       ['Arpeggio', 'Off'],
-      ['Volume', '50'],
+      ['This sound', '50'],
     ]);
     turn(0, 1);
     edited({ scale: 'majorPentatonic' });

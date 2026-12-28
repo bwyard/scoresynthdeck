@@ -1,5 +1,5 @@
-import { chosenAt, listSlider, type Slider } from './dials';
-import { inRange, shortName } from './notes';
+import { listKnobs } from './dials';
+import { shortName } from './notes';
 import type { Arpeggio } from './types/Arpeggio';
 import type { Change } from './types/Change';
 import type { Chord } from './types/Chord';
@@ -128,17 +128,20 @@ export const createEasy = ({ easy, edit }: Around) => {
   const choose = (setting: Setting, at: number) => {
     if (at !== setting.at(easy())) set(setting.choose(easy(), at));
   };
-  const sliderFor = (setting: Setting, knob: number): Slider =>
-    listSlider({ name: setting.name, knob }, setting.choices, setting.at(easy()));
-  const goTo = (knob: number, next: (slider: Slider) => number) => {
-    const setting = ON_KNOBS[knob];
-    if (!setting) return;
-    choose(setting, inRange(next(sliderFor(setting, knob)), 0, setting.choices.length - 1));
-  };
+  const knobs = listKnobs(() =>
+    ON_KNOBS.map((setting) => ({
+      name: setting.name,
+      choices: setting.choices,
+      at: setting.at(easy()),
+      choose: (at) => {
+        choose(setting, at);
+      },
+    })),
+  );
 
   return {
     get dials() {
-      return ON_KNOBS.map(sliderFor);
+      return knobs.dials;
     },
     get text() {
       return easyText(easy());
@@ -148,11 +151,7 @@ export const createEasy = ({ easy, edit }: Around) => {
     turnOff: () => {
       set(NO_HELP);
     },
-    turnBy: (knob: number, clicks: number) => {
-      goTo(knob, ({ choices, value }) => chosenAt(choices, value) + clicks);
-    },
-    turnTo: (knob: number, value: number) => {
-      goTo(knob, ({ choices }) => chosenAt(choices, value));
-    },
+    turnBy: knobs.turnBy,
+    turnTo: knobs.turnTo,
   };
 };

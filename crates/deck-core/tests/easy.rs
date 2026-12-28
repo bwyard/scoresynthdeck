@@ -106,7 +106,13 @@ fn an_arpeggio_keeps_the_time_of_the_song() {
     };
     for rate in [44_100, 48_000] {
         let mut deck = Deck::new(rate, with(easy), Alone::default());
-        let orders = vec![Order::Run { count_in: false }, Order::Play(on(KEYS, 60))];
+        let orders = vec![
+            Order::Run {
+                count_in: false,
+                whole: false,
+            },
+            Order::Play(on(KEYS, 60)),
+        ];
         let (_, heard) = listen(&mut deck, orders, rate as usize * 2);
         let begun: Vec<i64> = heard
             .iter()
@@ -246,7 +252,7 @@ fn any_order() -> impl Strategy<Value = Order> {
         4 => (60_u8..68).prop_map(|note| Order::Play(off(KEYS, note))),
         2 => any_way().prop_map(Order::Song),
         1 => any_way().prop_map(Order::Open),
-        1 => any::<bool>().prop_map(|count_in| Order::Run { count_in }),
+        1 => any::<bool>().prop_map(|count_in| Order::Run { count_in, whole: false }),
         1 => Just(Order::Stop),
         1 => Just(Order::Play(Event::AllOff)),
     ]

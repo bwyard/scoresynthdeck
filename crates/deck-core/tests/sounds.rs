@@ -260,13 +260,19 @@ fn every_sound_keeps_its_number() {
         "Rim shot",
         "Shaker",
         "Tambourine",
+        "Big mono",
+        "Warm poly",
+        "Pocket chip",
+        "Little mono",
+        "Royal poly",
+        "BeepBox FM",
     ];
     assert_eq!(SOUNDS.map(|sound| sound.name), names);
 }
 
 /// A sound without one could not be found among the others.
 #[test]
-fn every_sound_of_score_is_among_the_ready_made_ones() {
+fn every_sound_of_score_and_of_our_own_is_among_the_ready_made_ones() {
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
         assert!(
             ready_made().any(|preset| preset.sound == number),
@@ -368,6 +374,18 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Bow",
         "Kind",
         "Size",
+        // In the tests of deck-synths, and in own.rs.
+        "Sound",
+        "Settles",
+        "Waves",
+        "Wave",
+        "Swirl",
+        "Thick",
+        "Sweep",
+        "Punch",
+        "Squelch",
+        "Apart",
+        "Glide",
     ];
     let mut bad = vec![];
     for (number, sound) in sounds().skip(usize::from(SCORE)) {
@@ -427,6 +445,10 @@ fn every_choice_of_score_sounds_different_and_gets_brighter() {
             .collect();
         let differ = |at: usize| heard[at + 1..].iter().all(|other| *other != heard[at]);
         assert!((0..heard.len()).all(differ), "{}", sound.name);
+        // Some of its 91 have only one wave or hardly bend it. The tests of deck-synths measure each of them.
+        if sound.name == "BeepBox FM" {
+            continue;
+        }
         for choice in &list {
             for dial in dials(sound, "Brightness") {
                 let [dark, bright] = [0.1, 0.9].map(|value| {
@@ -774,11 +796,12 @@ fn a_ready_made_sound_is_in_tune() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The middle of a few plays, because a plucked string begins with other noise every time.
+/// The middle of a few plays, because a plucked string begins with other noise every time. One play in
+/// twenty of the muted string seems far off, which with five plays was sometimes the middle one.
 fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
-    let mut all = [(); 5].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    let mut all = [(); 9].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
     all.sort_unstable();
-    all[2]
+    all[4]
 }
 
 /// A name that is gone would leave out nothing, and nobody would see it.

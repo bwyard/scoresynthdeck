@@ -1,12 +1,18 @@
 use crate::recorder::Recorder;
-use deck_core::Song;
+use deck_core::{Arrange, Change, Sample, Song};
 use std::sync::Arc;
 
 /// Holds the recorder, and every song the sound thread may still have, so that it never frees one.
 #[derive(Default)]
 pub struct Keeper {
     recorder: Recorder,
+    /// The song from before somebody began to play live. While it is here, it is the one that is saved.
+    before_live: Option<Recorder>,
     lent: Vec<Arc<Song>>,
+    /// Whether the sound thread has something else now, that is only tried.
+    is_trying: bool,
+    /// How often trying was ended, or something else was done instead.
+    ended: u64,
 }
 
 impl Keeper {
@@ -14,12 +20,96 @@ impl Keeper {
         &self.recorder
     }
 
+    /// The song that is saved.
+    pub fn to_keep(&self) -> Song {
+        let live = self.before_live.as_ref();
+        live.unwrap_or(&self.recorder).to_save()
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.before_live.is_some()
+    }
+
+    /// Whether anything is different since somebody began to play live. Which part is open does not count.
+    pub fn has_live_changes(&self) -> bool {
+        self.before_live.as_ref().is_some_and(|before| {
+            let now = self.recorder.to_save();
+            let how = Arrange::Open {
+                section: now.open(),
+            };
+            before.to_save().changed(Change::Arrange { how }) != now
+        })
+    }
+
+    pub fn begin_live(&mut self) {
+        self.before_live = Some(self.recorder.clone());
+    }
+
+    /// Gives the song from before.
+    pub fn end_live(&mut self) -> Option<Recorder> {
+        self.before_live.take()
+    }
+
     /// The song, for the sound thread.
     pub fn lend(&mut self) -> Arc<Song> {
-        let song = self.recorder.song();
+        self.lend_this(Arc::clone(self.recorder.song()))
+    }
+
+    /// The song with its sounds as they are now, for a sound thread that begins. A song only gets them when it
+    /// is written down.
+    pub fn lend_as_now(&mut self) -> Arc<Song> {
+        self.lend_this(Arc::new(self.recorder.to_save()))
+    }
+
+    /// Frees every song that the sound thread has let go of.
+    pub fn sweep(&mut self) {
         self.lent.retain(|lent| Arc::strong_count(lent) > 1);
-        self.lent.push(Arc::clone(song));
-        Arc::clone(song)
+    }
+
+    /// Goes on live with another song, which the sound thread has already.
+    pub fn go_on_live(&mut self, song: Song) {
+        self.is_trying = false;
+        self.ended += 1;
+        self.recorder = self.recorder.clone().opened(song);
+        self.begin_live();
+        self.sweep();
+    }
+
+    /// The song from before somebody changed it live.
+    pub fn before_live(&self) -> Option<&Recorder> {
+        self.before_live.as_ref()
+    }
+
+    pub fn lend_this(&mut self, song: Arc<Song>) -> Arc<Song> {
+        self.sweep();
+        self.lent.push(Arc::clone(&song));
+        song
+    }
+
+    /// The song with one more sample, that is only tried. The next change of the song takes it away again.
+    pub fn lend_with(&mut self, sample: Sample) -> Arc<Song> {
+        let song = Song::clone(self.recorder.song());
+        self.lend_this(Arc::new(song.with_samples(&[sample])))
+    }
+
+    /// What `try_out` has to be given. It is worth nothing any more when something else was done meanwhile.
+    pub fn ticket(&self) -> u64 {
+        self.ended
+    }
+
+    /// Gives the sound thread something else for a while. The song stays as it is.
+    pub fn try_out(&mut self, ticket: u64, other: Song) -> Option<Arc<Song>> {
+        if ticket != self.ended {
+            return None;
+        }
+        self.is_trying = true;
+        Some(self.lend_this(Arc::new(other)))
+    }
+
+    /// The song for the sound thread, when that has something else.
+    pub fn end_trying(&mut self) -> Option<Arc<Song>> {
+        self.ended += 1;
+        std::mem::take(&mut self.is_trying).then(|| self.lend())
     }
 
     /// Takes the next step, and gives the song when the sound thread needs the new one.
@@ -34,7 +124,6 @@ impl Keeper {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::Change;
 
     #[test]
     fn only_a_changed_song_goes_to_the_sound_thread() {
@@ -43,6 +132,23 @@ mod tests {
         assert!(keeper.update(Recorder::undone).is_none());
         let song = keeper.update(|recorder| recorder.edited(Change::Bars { bars: 4 }));
         assert_eq!(song.map(|song| song.bars), Some(4));
+    }
+
+    #[test]
+    fn what_is_tried_never_becomes_the_song_and_comes_too_late_after_something_else() {
+        let mut keeper = Keeper::default();
+        let other = || Song {
+            bars: 8,
+            ..Song::default()
+        };
+        assert!(keeper.end_trying().is_none());
+        let ticket = keeper.ticket();
+        assert_eq!(keeper.try_out(ticket, other()).map(|it| it.bars), Some(8));
+        assert_eq!(keeper.recorder().song().bars, 2);
+        assert_eq!(keeper.end_trying().map(|it| it.bars), Some(2));
+        assert!(keeper.end_trying().is_none());
+        assert!(keeper.try_out(ticket, other()).is_none());
+        assert!(keeper.end_trying().is_none());
     }
 
     #[test]

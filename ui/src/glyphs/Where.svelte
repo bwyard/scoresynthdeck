@@ -1,19 +1,19 @@
 <script lang="ts">
   import { type Snippet, untrack } from 'svelte';
+  import { type News, newsText } from '../news';
 
   type Props = {
-    message: string;
+    news: News;
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
     /** Something to press at the end of the line. */
     children?: Snippet;
   };
-  /** Where somebody is and how they got there. News takes the place of what comes next. */
-  const { message, path, next = '', children }: Props = $props();
+  /** Where somebody is and how they got there. News takes the place of what comes next, but a trouble never does. */
+  const { news, path, next = '', children }: Props = $props();
   const BETWEEN = ' › ';
-  const before = untrack(() => message);
-  const isNews = $derived(message !== before);
+  const before = untrack(() => news.said);
 </script>
 
 <header>
@@ -23,7 +23,7 @@
         {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
       {/each}
     </h2>
-    <p role="status">{isNews ? message : next}</p>
+    <p role="status" class={{ both: news.lasting }}>{newsText(news, { before, next })}</p>
   </div>
   {@render children?.()}
 </header>
@@ -48,8 +48,19 @@
   .above {
     display: block;
   }
+  .above p {
+    padding-bottom: 0.15em;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .both {
+    white-space: normal;
+  }
   h2 {
     flex: 0 1 auto;
+    /* Room for the tails of letters, which would be cut off. */
+    margin-bottom: -0.1em;
+    padding-bottom: 0.1em;
     overflow: hidden;
     font-size: 1rem;
     line-height: 1.25;

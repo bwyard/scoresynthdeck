@@ -1,12 +1,24 @@
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
 import {
   buttonsOnOthers,
+  findCap,
   findSpot,
+  keepNews,
   type Place,
+  readNews,
   setTo,
   sizes,
   textOf,
@@ -15,12 +27,26 @@ import {
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
 import { until } from './until';
+import { whatStillWorks } from './still';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
 
-type Options = Readonly<{ width: number; height: number; device?: boolean }>;
+/** Keeps the window so busy that it does nothing else for a while. */
+const beBusy = (milliseconds: number) => {
+  const end = Date.now() + milliseconds;
+  while (Date.now() < end);
+};
+
+type Options = Readonly<{
+  width: number;
+  height: number;
+  /** Only the screen, as on the deck itself. */
+  device?: boolean;
+  /** Stays on the drawn deck, which the computer opens with. Otherwise it goes on to "More controls". */
+  isDrawn?: boolean;
+}>;
 
 /** A screen that nobody sees. It says its number when it is ready. */
 const startScreen = async (processes: Processes, { width, height }: Options) => {
@@ -45,8 +71,12 @@ export const createApp = (options: Options) => {
   const open = async () => {
     checkPlace();
     mkdirSync(songs);
-    const { settings, ear } = await startSoundCard(processes, folder);
-    const browser = await openBrowser(processes, BUILT, {
+    // The panel with the real keys and buttons sends its messages into this.
+    const panel = join(folder, 'panel');
+    execFileSync('mkfifo', [panel]);
+    const line = openSync(panel, 'r+');
+    const { settings, ear, taken, players } = await startSoundCard(processes, folder);
+    const environment = {
       ...process.env,
       ...settings,
       DISPLAY: await startScreen(processes, options),
@@ -58,8 +88,10 @@ export const createApp = (options: Options) => {
       XDG_DATA_HOME: folder,
       XDG_CACHE_HOME: folder,
       SYNTH_DECK_FOLDER: songs,
+      SYNTH_DECK_PANEL: panel,
       SYNTH_DECK_DEVICE: options.device ? '1' : undefined,
-    });
+    };
+    const browser = await openBrowser(processes, BUILT, environment);
 
     const text = async (selector: string) => (await browser.run(textOf, selector)).join(' ');
     // Until the sounds are there, it does not know yet whether it is on the deck.
@@ -79,12 +111,26 @@ export const createApp = (options: Options) => {
       const problem = await browser.run(setTo, name, value, place);
       if (problem) throw new Error(problem);
     };
+    const capOf = async (name: string, part: number) => {
+      const spot = await browser.run(findCap, name, part);
+      if ('problem' in spot) throw new Error(spot.problem);
+      return spot;
+    };
+    /** Takes the cap of a drawn slider with the mouse, and moves it. Both places go from 0 to 1. */
+    const drag = async (name: string, from: number, to: number) => {
+      await browser.holdAt(await capOf(name, from));
+      await browser.slideTo(await capOf(name, (from + to) / 2));
+      await browser.slideTo(await capOf(name, to));
+      await browser.letGo();
+    };
+    if (!options.device && !options.isDrawn) await press('More controls');
     return {
       songs,
       ear,
       press,
       pressOnScreen: (name: string) => press(name, 'screen'),
       set,
+      drag,
       setOnScreen: (name: string, value: string) => set(name, value, 'screen'),
       /** Keeps a button around the screen down, until `letGo`. */
       hold: async (name: string) => browser.holdAt(await spotOf(name, 'window')),
@@ -93,14 +139,43 @@ export const createApp = (options: Options) => {
         browser.holdAt(await spotOf(name, 'screen', right, down)),
       slideOnScreen: async (name: string, right: number, down: number) =>
         browser.slideTo(await spotOf(name, 'screen', right, down)),
+      /** Sends what the real panel sends when somebody touches it. */
+      touch: (...message: readonly [number, number, number]) =>
+        writeSync(line, Uint8Array.from(message)),
+      /** Lets the window hang, and is over when it goes on. */
+      hang: (milliseconds: number) => browser.run(beBusy, milliseconds),
       letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),
       texts: (selector: string) => browser.run(textOf, selector),
       text,
       textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
+      /** For a test that waits in vain: which part of the way from the deck to the window stands still. */
+      whatStillWorks: () =>
+        whatStillWorks({
+          keepNews: () => browser.run(keepNews),
+          readNews: () => browser.run(readNews),
+          complaints: browser.complaints,
+          taken,
+          players,
+        }),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
-      closeWindow: browser.close,
+      /** What a second copy of the app says when somebody starts it now. */
+      startAgain: async () => {
+        const second = await openBrowser(processes, BUILT, environment);
+        const said = async () => (await second.run(textOf, 'body')).join(' ');
+        await until(
+          async () => (await said()) !== '',
+          () => 'the second copy says nothing',
+        );
+        const all = await said();
+        await second.close();
+        return all;
+      },
+      closeWindow: async () => {
+        closeSync(line);
+        await browser.close();
+      },
     };
   };
 

@@ -38,6 +38,12 @@
           return session.show('sounds');
         }}>Pick another sound</Button
       >
+      <Button
+        onclick={() => {
+          session.hearPart(chosen);
+          return session.show('stops');
+        }}>Pads it stops</Button
+      >
       <p>Its note</p>
       <div class="note">
         <Button
@@ -54,7 +60,6 @@
           }}>+</Button
         >
       </div>
-      <p>Steps that are already in the beat keep their note.</p>
     </div>
   </section>
 </div>

@@ -3,37 +3,74 @@
 //! Nothing here knows about a screen, a sound card or an operating system, so the same code can run
 //! in the PC window and on the device.
 
-pub mod beepbox;
+mod alike;
+mod alone;
+mod chop;
 mod deck;
 mod dials;
 mod easy;
 mod effects;
+mod ending;
+mod family;
 mod fm;
 mod hands;
+mod kept;
+mod leaving;
 mod limiter;
 mod line;
+mod mix;
 mod movement;
+mod notes;
+mod only_here;
+mod own;
+mod plaits;
 mod player;
 mod presets;
+mod ringing;
+mod sample;
+mod sampler;
+mod samples;
 mod score;
 mod score_sounds;
+mod sections;
 mod shape;
 mod song;
 mod sounds;
+mod span;
+mod stems;
+mod swing;
 mod synth;
 mod take;
+mod tapping;
 mod theremin;
+mod toggle;
+mod when;
 
-pub use deck::{Alone, Deck, Heard, Helper, Order, SongHalf};
+pub use alike::named_in;
+pub use chop::{MOST_PIECES, hits};
+pub use deck::{Alone, Deck, Heard, Helper, Order, Passed, SongHalf};
 pub use dials::{Choice, Dial};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
+pub use ending::{Ending, EndingKind};
 pub use line::{Line, Point};
+pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use movement::{Movement, MovementDial};
-pub use player::render;
+pub use notes::NoteChange;
+pub use player::{Led, render, render_sides};
 pub use presets::{GROUPS, Group, Preset, name_of};
+pub use sample::{
+    Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
+};
+pub use samples::sample_of;
+pub use sections::{Arrange, Place, Section, SectionName};
 pub use shape::{Shape, ShapeDial};
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
-pub use sounds::{SOUNDS, Sound};
+pub use sounds::{SOUNDS, Sound, sound_at};
+pub use span::{Clip, Span, SpanChange, Track};
+pub use stems::Stem;
+pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;
+pub use tapping::{PUSH, Taps, pushed};
+pub use when::When;

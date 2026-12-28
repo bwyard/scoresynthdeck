@@ -1,7 +1,12 @@
 use crate::deck::{Heard, finish};
 use crate::effects::{Rack, SILENT, Wanted};
+use crate::ending::{Closing, Door, EndingKind, Riser};
+use crate::mix::{Frame, Gain, GroupGains, Route, SILENCE, add, middle};
 use crate::movement::Clock;
+use crate::sections::{Place, Round};
 use crate::song::{BAR, BEAT, STEP, Song};
+use crate::span::Track;
+use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, Press, Synth};
 use crate::theremin::Theremin;
 use std::sync::Arc;
@@ -11,6 +16,10 @@ const LONGEST_TAIL_SECONDS: usize = 8;
 const LONGEST_EFFECT_SECONDS: usize = 30;
 /// What still sounds at the end of those is faded out.
 const LAST_FADE_SECONDS: usize = 3;
+
+/// How much is heard of both places around a change. After the last place comes one empty bar.
+const AROUND: i64 = 2 * BAR;
+const REST: i64 = BAR;
 
 /// What a beat of the click sounds like.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,81 +35,283 @@ const NOTHING: f32 = 1e-6;
 /// Lets a recording that is suddenly cut off, or begins, do so without a click.
 #[derive(Debug, Default)]
 struct Seam {
-    last: f32,
-    jump: f32,
+    last: Frame,
+    jump: Frame,
     is_cut: bool,
 }
 
 impl Seam {
-    fn close(&mut self, takes: &mut [f32; BLOCK]) {
+    fn close(&mut self, takes: &mut [Frame; BLOCK]) {
         if self.is_cut {
-            self.jump = self.last - takes[0];
+            let [first, ..] = takes;
+            self.jump = [self.last[0] - first[0], self.last[1] - first[1]];
             self.is_cut = false;
         }
-        for x in takes {
-            *x += self.jump;
-            self.last = *x;
-            self.jump *= JUMP_LEFT;
-            if self.jump.abs() < NOTHING {
-                self.jump = 0.0;
-            }
+        for frame in takes {
+            *frame = [frame[0] + self.jump[0], frame[1] + self.jump[1]];
+            self.last = *frame;
+            let left = self.jump.map(|jump| jump * JUMP_LEFT);
+            self.jump = left.map(|jump| if jump.abs() < NOTHING { 0.0 } else { jump });
         }
     }
 }
 
-/// Plays a song round and round, with voices of its own.
+/// The speed of another device, in beats per minute. It is heard instead of the one of the song, which stays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Led {
+    /// How fast it goes now, so that both stay together.
+    pub speed: f64,
+    /// The speed without that. An echo keeps to this one.
+    pub tempo: f32,
+}
+
+/// Where it is in the whole song.
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    place: usize,
+    /// The tick at which this place began.
+    began: i64,
+}
+
+/// Plays the open part of a song round and round, or the whole song once, with voices of its own.
 #[derive(Debug)]
 pub(crate) struct Player {
     synth: Synth,
     /// Plays the lines.
     theremin: Theremin,
+    /// Where the line goes that played last.
+    line: Route,
+    line_gain: Gain,
+    takes: GroupGains,
     song: Arc<Song>,
     /// Ticks since the loop first began. Below zero while it counts in.
     now: Option<f64>,
+    /// The next tick that something can begin at, as it is written in the song. With swing that is not when it
+    /// is heard. It only goes on, so that no note is lost or comes twice when the swing changes meanwhile.
+    due: i64,
+    /// Nothing while the open part goes round.
+    spot: Option<Spot>,
+    /// The place whose end goes round, together with the begin of the next one.
+    around: Option<usize>,
+    /// The place that begins at the next bar.
+    waiting: Option<usize>,
+    /// The part that goes round since that, until the song has it open too.
+    section: Option<usize>,
+    /// The tick at which it began to go round.
+    origin: i64,
+    /// The tick at which it began to play.
+    first: i64,
+    /// The only thing that is heard of the open part, while that goes round.
+    only: Option<Track>,
     /// The tick from which nothing begins any more. A file has one.
     end: i64,
+    block_seconds: f32,
     blocks_per_minute: f64,
+    /// How much faster it goes than the song says. At 1 it changes nothing.
+    push: f32,
     seam: Seam,
+    /// Closes for a silence or a fade at the end of a place.
+    door: Door,
+    /// How it was when it stopped. What went away does not come back then.
+    stopped_at: Option<Closing>,
+    riser: Riser,
+    riser_gain: Gain,
+    led: Option<Led>,
 }
 
 impl Player {
     pub fn new(sample_rate: u32, song: Arc<Song>) -> Self {
+        let mut synth = Synth::new(sample_rate, song.first());
+        synth.follow(&song);
         Self {
-            synth: Synth::new(sample_rate, song.first()),
+            synth,
             theremin: Theremin::new(sample_rate),
+            line: Route::default(),
+            line_gain: Gain::default(),
+            takes: GroupGains::default(),
             song,
             now: None,
+            due: 0,
+            spot: None,
+            around: None,
+            waiting: None,
+            section: None,
+            origin: 0,
+            first: 0,
+            only: None,
             end: i64::MAX,
+            block_seconds: BLOCK as f32 / sample_rate as f32,
             blocks_per_minute: f64::from(sample_rate) * 60.0 / BLOCK as f64,
+            push: 1.0,
             seam: Seam::default(),
+            door: Door::new(sample_rate),
+            stopped_at: None,
+            riser: Riser::new(sample_rate),
+            riser_gain: Gain::default(),
+            led: None,
         }
     }
 
+    /// Goes at the speed of another device from now on, or at its own. It goes on from where it is.
+    pub fn follow(&mut self, led: Option<Led>) {
+        self.led = led.filter(|led| led.speed.is_finite() && led.speed > 0.0);
+    }
+
+    pub fn led(&self) -> Option<Led> {
+        self.led
+    }
+
+    /// Where it is, in ticks since the open part first began to go round.
     pub fn position(&self) -> Option<i64> {
-        self.now.map(|now| now as i64)
+        self.now.map(|now| now as i64 - self.origin)
+    }
+
+    pub fn origin(&self) -> i64 {
+        self.origin
+    }
+
+    pub fn waiting(&self) -> Option<usize> {
+        self.waiting
+    }
+
+    pub fn push(&self) -> f32 {
+        self.push
+    }
+
+    /// Goes a little faster or slower than the song says, unless another device leads. Echoes stay as they are.
+    pub fn set_push(&mut self, push: f32) {
+        self.push = push;
+    }
+
+    /// The tick of the next bar, while it plays.
+    pub fn next_bar(&self) -> Option<i64> {
+        self.now.map(|_| bar_from(self.due.max(0)))
+    }
+
+    /// The tick at which the whole song is over, once it is at its last place. A part that goes round has no end,
+    /// and neither has a place that another one waits for.
+    pub fn end_of_song(&self) -> Option<i64> {
+        let Spot { place, began } = self.spot?;
+        let goes_on = self.song.place(place + 1).is_some();
+        if goes_on || self.around.is_some() || self.waiting.is_some() {
+            return None;
+        }
+        Some(began + bar_from(self.heard_of(place).max(self.due - began)))
+    }
+
+    /// How many whole blocks come before the one with this tick, when they are fewer than `most`.
+    pub fn blocks_before(&self, tick: i64, most: usize) -> Option<usize> {
+        let ticks = self.ticks_per_block();
+        let blocks = std::iter::successors(self.now, |now| Some(now + ticks));
+        blocks
+            .take(most)
+            .position(|now| self.song.swing.written(now + ticks).ceil() as i64 > tick)
+    }
+
+    /// Forgets the song and all that sounds of it.
+    pub fn rest(&mut self, nobody: &Arc<Song>) {
+        self.stop();
+        self.cut();
+        self.door.open();
+        self.stopped_at = None;
+        self.only = None;
+        self.push = 1.0;
+        self.led = None;
+        self.seam = Seam::default();
+        self.set_song(Arc::clone(nobody));
+    }
+
+    /// Lets this place begin at the next bar, or takes that back. While nothing plays it is there at once, and
+    /// then this gives it.
+    pub fn go_on_at(&mut self, place: Option<usize>) -> Option<usize> {
+        let place = place.filter(|place| self.song.place(*place).is_some());
+        if place.is_none() {
+            self.section = None;
+        }
+        self.waiting = place.filter(|_| self.now.is_some());
+        place.filter(|_| self.now.is_none())
+    }
+
+    /// Goes on with the place that waited, when a bar begins.
+    fn arrive(&mut self, tick: i64, heard: &mut impl FnMut(Heard)) {
+        if tick < 0 || tick % BAR != 0 {
+            return;
+        }
+        let Some(place) = self.waiting.take() else {
+            return;
+        };
+        self.seam.is_cut = true;
+        if self.around.is_some() {
+            self.around = Some(place);
+            self.synth.apply(Event::AllOff);
+            self.go_to(self.before_end(place, tick), heard);
+        } else if self.spot.is_some() {
+            self.go_to(Spot { place, began: tick }, heard);
+        } else {
+            self.section = self.song.place(place).map(|place| place.section);
+            self.origin = tick;
+        }
+        heard(Heard::Arrived { place });
+    }
+
+    /// Ends all that sounds. What comes next in the song still plays.
+    pub fn cut(&mut self) {
+        self.synth.cut();
+        self.theremin.cut();
     }
 
     pub fn effects(&self) -> Wanted {
-        Wanted::of(self.song.effects, self.song.tempo)
+        let tempo = self.led.map_or(self.song.tempo, |led| led.tempo);
+        Wanted::of(self.song.effects, tempo)
     }
 
-    /// Where the song is now, and how much of it goes by in a block.
-    pub fn ticks(&self) -> (Option<f64>, f64) {
-        (self.now, self.ticks_per_block())
+    /// Where the song is now, how much of it goes by in a block, and how it swings.
+    pub fn ticks(&self) -> (Option<f64>, f64, Swing) {
+        (self.now, self.ticks_per_block(), self.song.swing)
     }
 
     /// The same in beats, for what moves by itself.
     pub fn clock(&self) -> Clock {
-        let (now, ticks) = self.ticks();
+        let (now, ticks, _) = self.ticks();
         Clock {
             beat: now.map(|now| now / BEAT as f64),
             beats_per_block: ticks / BEAT as f64,
         }
     }
 
-    pub fn set_song(&mut self, song: Arc<Song>) {
-        self.song = song;
+    /// Goes on with a song that was changed. Says where the whole song is in its order now, when that is
+    /// another place. When the place that played is gone, the next one goes on in time from its start.
+    pub fn set_song(&mut self, song: Arc<Song>) -> Option<usize> {
+        let old = std::mem::replace(&mut self.song, song);
         self.seam.is_cut = true;
+        let song = &self.song;
+        self.synth.follow(song);
+        if self.section == Some(song.open()) || song.open() != old.open() {
+            self.section = None;
+        }
+        self.waiting = self.waiting.and_then(|place| {
+            let (place, is_same) = song.place_from(&old, place);
+            is_same.then_some(place)
+        });
+        let last = song.order.len().saturating_sub(1);
+        self.around = self
+            .around
+            .map(|place| song.place_from(&old, place).0.min(last));
+        self.synth.send(|press| {
+            let (section, layer) = press.from?;
+            let new = song.round(section)?;
+            match layer {
+                Some(layer) => new.route_since(old.round(section)?, layer),
+                None => Some(new.beat_route(song.mix.beat)),
+            }
+        });
+        let (now, spot) = self.now.zip(self.spot)?;
+        let (place, is_same) = self.song.place_from(&old, spot.place);
+        let bar = (now as i64).div_euclid(BAR) * BAR;
+        let began = if is_same { spot.began } else { bar };
+        self.spot = Some(Spot { place, began });
+        let is_there = self.song.place(place).is_some() || self.around.is_none();
+        (is_there && (place != spot.place || !is_same)).then_some(place)
     }
 
     pub fn set_parts(&mut self, song: &Song) {
@@ -111,13 +322,89 @@ impl Player {
         self.synth.apply(event);
     }
 
-    pub fn run(&mut self, count_in: bool) {
-        self.now = Some(if count_in { -(BAR as f64) } else { 0.0 });
+    /// Begins, with the whole song or with only the part that is open.
+    pub fn run(&mut self, count_in: bool, is_whole: bool) {
+        self.stop();
+        self.begin_anew();
+        self.around = None;
+        self.spot = is_whole.then_some(Spot { place: 0, began: 0 });
+        self.first = 0;
+        self.begin_at(if count_in { -BAR } else { 0 });
+    }
+
+    /// Begins somewhere in the open part, or in a place of the whole song. Notes that began before it are
+    /// not heard.
+    pub fn run_from(&mut self, from: i64, place: Option<usize>) {
+        self.stop();
+        self.begin_anew();
+        self.around = None;
+        self.spot = place
+            .filter(|place| self.song.place(*place).is_some())
+            .map(|place| Spot {
+                place,
+                began: self.song.began(place),
+            });
+        let (length, began) = self
+            .round()
+            .map_or((1, 0), |(round, began)| (round.whole(), began));
+        self.first = began + from.clamp(0, length - 1);
+        self.begin_at(self.first);
+    }
+
+    /// This is where it is written, and not where it is heard.
+    fn begin_at(&mut self, tick: i64) {
+        self.due = tick;
+        self.now = Some(self.song.swing.heard(tick as f64));
+    }
+
+    /// Begins a little before the end of this place, and comes back there after the begin of the next one.
+    pub fn run_around(&mut self, place: usize) {
+        self.stop();
+        self.begin_anew();
+        let place = place.min(self.song.order.len().saturating_sub(1));
+        self.around = Some(place);
+        self.spot = Some(self.before_end(place, 0));
+        self.first = 0;
+        self.begin_at(0);
+    }
+
+    /// At this tick it is a little before the end of the place.
+    fn before_end(&self, place: usize, tick: i64) -> Spot {
+        let span = self.song.place(place).map_or(0, |it| self.song.span(it));
+        let began = tick - (span - AROUND).max(0);
+        Spot { place, began }
+    }
+
+    /// Plays only one layer or one beat of the open part from now on, or everything again.
+    pub fn play_only(&mut self, only: Option<Track>) {
+        self.only = only;
         self.seam.is_cut = true;
     }
 
+    /// After a silence or a fade, nothing of what went away comes back.
+    fn begin_anew(&mut self) {
+        self.stopped_at = None;
+        if self.door.open() {
+            self.synth.cut();
+            self.theremin.cut();
+            self.seam.last = SILENCE;
+        }
+    }
+
+    /// Where the ending of this place is, at a moment of the whole song.
+    fn closing(&self, now: f64) -> Option<Closing> {
+        let Spot { place, began } = self.spot?;
+        self.song.closing(place, now - began as f64)
+    }
+
     pub fn stop(&mut self) {
+        if let Some(now) = self.now {
+            self.stopped_at = self.closing(now);
+        }
         self.now = None;
+        self.waiting = None;
+        self.section = None;
+        self.origin = 0;
         self.seam.is_cut = true;
         self.synth.apply(Event::AllOff);
     }
@@ -125,51 +412,155 @@ impl Player {
     /// Adds the next block to `mix`, and says whether a beat began.
     pub fn render(
         &mut self,
-        mix: &mut [f32; BLOCK],
+        mix: &mut [Frame; BLOCK],
         heard: &mut impl FnMut(Heard),
     ) -> Option<Beat> {
+        let levels = self.song.mix.levels;
         let now = self.now;
         let clock = self.clock();
         let beat = now.and_then(|now| self.advance(now, heard));
-        self.synth.render_at(clock, mix);
-        let mut takes = [0.0; BLOCK];
+        let mut song = [SILENCE; BLOCK];
+        self.synth.render_at(Some(clock), levels, &mut song);
+        let mut takes = [SILENCE; BLOCK];
+        let gain = self.takes.next(levels, self.block_seconds);
         if let Some(now) = now {
             let ticks_per_frame = self.ticks_per_block() / BLOCK as f64;
-            self.song.add_takes(now, ticks_per_frame, &mut takes);
+            if let Some((round, began)) = self.round() {
+                round.add_takes((now - began as f64, ticks_per_frame), gain, &mut takes);
+            }
         }
         self.seam.close(&mut takes);
         self.follow_the_lines(now);
-        for (x, take) in mix.iter_mut().zip(takes) {
-            *x += take + self.theremin.next();
+        let line = self
+            .line_gain
+            .next(levels.gains(self.line), self.block_seconds);
+        let mut lines = takes;
+        add(
+            &mut lines,
+            std::iter::repeat_with(|| self.theremin.next()),
+            line,
+        );
+        let closing = self.now.and_then(|now| self.closing(now));
+        let door = self.door.next(closing.or(self.stopped_at));
+        for (((out, x), line), open) in mix.iter_mut().zip(song).zip(lines).zip(door) {
+            *out = [
+                out[0] + (x[0] + line[0]) * open,
+                out[1] + (x[1] + line[1]) * open,
+            ];
         }
+        self.add_rise(closing, mix);
         beat
     }
 
+    fn add_rise(&mut self, closing: Option<Closing>, mix: &mut [Frame; BLOCK]) {
+        let rise = closing.filter(|it| it.kind == EndingKind::Rise);
+        if rise.is_none() && self.riser.is_silent() {
+            self.riser_gain.restart();
+        }
+        let mix_now = self.song.mix;
+        let gain = self.riser_gain.next(
+            mix_now.levels.gains(mix_now.beat.into()),
+            self.block_seconds,
+        );
+        add(mix, self.riser.next(rise.map(|it| it.passed)), gain);
+    }
+
     fn follow_the_lines(&mut self, now: Option<f64>) {
-        let hand = now
-            .filter(|now| *now >= 0.0)
-            .and_then(|now| self.song.hand_at(now % self.song.length() as f64));
+        let hand = now.zip(self.round()).and_then(|(now, (round, began))| {
+            let passed = now - began as f64;
+            (passed >= 0.0).then(|| round.hand_at(passed))?
+        });
         match hand {
-            Some(hand) => self.theremin.follow(hand.pitch, hand.volume),
+            Some((hand, route)) => {
+                if self.theremin.is_silent() {
+                    self.line_gain.restart();
+                }
+                self.line = route;
+                self.theremin.follow(hand.pitch, hand.volume);
+            }
             None => self.theremin.let_go(),
         }
     }
 
-    fn is_silent(&self) -> bool {
-        self.synth.is_silent() && self.theremin.is_silent()
+    /// What goes round now, and the tick at which it began.
+    fn round(&self) -> Option<(Round<'_>, i64)> {
+        round_at(&self.song, self.spot, self.only, self.own())
+    }
+
+    /// What goes round without a spot: which part, and since when.
+    fn own(&self) -> (usize, i64) {
+        (self.section.unwrap_or(self.song.open()), self.origin)
+    }
+
+    /// Goes on to the next place of the whole song when this one is over. After the last one it stops.
+    fn walk(&mut self, tick: i64, heard: &mut impl FnMut(Heard)) {
+        let Some(spot) = self.spot else {
+            return;
+        };
+        if tick == self.first {
+            heard(Heard::Place { place: spot.place });
+        }
+        // A part that was made shorter still ends with a whole bar.
+        if tick < spot.began + self.heard_of(spot.place) || (tick - spot.began) % BAR != 0 {
+            return;
+        }
+        let place = spot.place + 1;
+        self.seam.is_cut = true;
+        if let Some(around) = self.around.filter(|around| *around != spot.place) {
+            self.synth.apply(Event::AllOff);
+            self.go_to(self.before_end(around, tick), heard);
+        } else if self.song.place(place).is_some() {
+            self.go_to(Spot { place, began: tick }, heard);
+        } else if self.around.is_some() {
+            self.stopped_at = self.closing(tick as f64);
+            self.synth.apply(Event::AllOff);
+            self.spot = Some(Spot { place, began: tick });
+        } else {
+            // A long note does not sound on after the end.
+            self.stop();
+            heard(Heard::End);
+        }
+    }
+
+    fn go_to(&mut self, spot: Spot, heard: &mut impl FnMut(Heard)) {
+        self.begin_anew();
+        self.spot = Some(spot);
+        heard(Heard::Place { place: spot.place });
+    }
+
+    /// How long it stays in a place before it goes on, in ticks.
+    fn heard_of(&self, place: usize) -> i64 {
+        let span = self.song.place(place).map(|place| self.song.span(place));
+        match self.around {
+            None => span.unwrap_or(0),
+            Some(around) if around == place => span.unwrap_or(0),
+            Some(_) => span.map_or(REST, |span| span.min(AROUND)),
+        }
+    }
+
+    pub fn is_silent(&self) -> bool {
+        let is_quiet = self.synth.is_silent() && self.theremin.is_silent();
+        self.riser.is_silent() && (is_quiet || self.now.is_none() && self.door.is_closed())
     }
 
     fn ticks_per_block(&self) -> f64 {
-        f64::from(self.song.tempo) * BEAT as f64 / self.blocks_per_minute
+        let own = || f64::from(self.song.tempo) * f64::from(self.push);
+        let speed = self.led.map_or_else(own, |led| led.speed);
+        speed * BEAT as f64 / self.blocks_per_minute
     }
 
     /// Moves on by one block, and starts what begins in it.
     fn advance(&mut self, now: f64, heard: &mut impl FnMut(Heard)) -> Option<Beat> {
         let ticks_per_block = self.ticks_per_block();
         let next = now + ticks_per_block;
-        let ticks = now.ceil() as i64..self.end.min(next.ceil() as i64);
+        let until = self.song.swing.written(next).ceil() as i64;
+        let ticks = self.due..self.end.min(until);
+        self.due = self.due.max(until);
         self.now = Some(next);
         for tick in ticks.clone() {
+            self.arrive(tick, heard);
+            self.walk(tick, heard);
+            self.now?;
             self.begin(tick, ticks_per_block, heard);
         }
         ticks.filter_map(beat_at).next_back()
@@ -177,26 +568,43 @@ impl Player {
 
     /// Starts every note that begins at this tick. Nothing does while it counts in.
     fn begin(&mut self, tick: i64, ticks_per_block: f64, heard: &mut impl FnMut(Heard)) {
+        let own = self.own();
+        let Some((round, began)) = round_at(&self.song, self.spot, self.only, own) else {
+            return;
+        };
         let in_loop = if tick < 0 {
             tick
         } else {
-            tick % self.song.length()
+            (tick - began) % round.length()
         };
         if in_loop % STEP == 0 {
             heard(Heard::Step {
                 step: in_loop / STEP,
             });
         }
-        if tick < 0 {
+        let closing = self.closing(tick as f64);
+        if tick < 0 || closing.is_some_and(|it| it.kind == EndingKind::Silence) {
             return;
         }
-        for due in self.song.due(in_loop) {
+        let section = self.spot.and_then(|spot| self.song.place(spot.place));
+        let section = section.map_or(own.0, |place| place.section);
+        for due in round.due(tick - began, self.song.mix.beat) {
+            let length = self.song.swing.heard_length(tick, due.length);
+            // A late step is shorter, but that takes nothing off a recording.
+            let least = if self.synth.plays_sample(due.part, due.own) {
+                due.length as f64
+            } else {
+                1.0
+            };
+            let blocks = length.max(least) / ticks_per_block;
             self.synth.start(Press {
                 part: due.part,
                 note: due.note,
                 velocity: due.velocity,
                 own: due.own,
-                blocks: Some((due.length as f64 / ticks_per_block).max(1.0) as u32),
+                blocks: Some(blocks.max(1.0) as u32),
+                route: due.route,
+                from: Some((section, due.layer)),
             });
             // A note that keeps an older sound would light a key that sounds different now.
             if due
@@ -212,26 +620,66 @@ impl Player {
     }
 }
 
+fn round_at(
+    song: &Song,
+    spot: Option<Spot>,
+    only: Option<Track>,
+    (section, origin): (usize, i64),
+) -> Option<(Round<'_>, i64)> {
+    if let Some(Spot { place, began }) = spot {
+        let Place { section, times, .. } = song.place(place)?;
+        return Some((song.round(section)?.times(times), began));
+    }
+    let round = song.round(section).unwrap_or_else(|| song.open_round());
+    Some((round.only(only), origin))
+}
+
+/// This tick, or the first one after it with which a bar begins.
+fn bar_from(tick: i64) -> i64 {
+    (tick + BAR - 1).div_euclid(BAR) * BAR
+}
+
 fn beat_at(tick: i64) -> Option<Beat> {
     let is_beat = tick.rem_euclid(BEAT) == 0;
     let is_first = tick.rem_euclid(BAR) == 0;
     is_beat.then_some(if is_first { Beat::First } else { Beat::Other })
 }
 
-/// The sound of a song played a number of times, with everything ringing out at the end.
+/// The sound of the whole song, or of a single loop a number of times, with everything ringing out at
+/// the end.
 pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
+    rendered(song, (sample_rate, times), |frame| [middle(frame)])
+}
+
+/// The same for two speakers: a sample for the left one, then one for the right one, and so on.
+pub fn render_sides(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
+    rendered(song, (sample_rate, times), |frame| frame)
+}
+
+fn rendered<const CHANNELS: usize>(
+    song: &Arc<Song>,
+    (sample_rate, times): (u32, u16),
+    channels: impl Fn(Frame) -> [f32; CHANNELS],
+) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
     let mut rack = Rack::new(sample_rate);
     let wanted = player.effects();
-    let end = song.length() * i64::from(times);
+    let is_whole = song.is_arranged();
+    let end = if is_whole {
+        song.whole_length()
+    } else {
+        song.length() * i64::from(times)
+    };
     let mut sound = Vec::new();
     let mut block = |player: &mut Player, rack: &mut Rack| {
-        let mut mix = [0.0; BLOCK];
+        let mut mix = [SILENCE; BLOCK];
         player.render(&mut mix, &mut |_| {});
-        sound.extend(mix.map(|x| finish(rack.after(x, 0.0, &wanted))));
+        for frame in mix {
+            sound.extend(channels(rack.after(frame, 0.0, &wanted).map(finish)));
+        }
     };
     player.end = end;
-    player.run(false);
+    player.run(false, is_whole);
     // To the nearest block, so that the file goes round in time.
     let last = end as f64 - player.ticks_per_block() / 2.0;
     let mut loops = 0;
@@ -253,26 +701,29 @@ pub fn render(song: &Arc<Song>, sample_rate: u32, times: u16) -> Vec<f32> {
         }
         block(&mut player, &mut rack);
     }
-    if !has_effects {
-        return sound;
+    if !is_over(&player, &rack) {
+        return faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize, CHANNELS);
     }
-    if is_over(&player, &rack) {
-        without_silent_end(sound, loops)
+    if has_effects {
+        without_silent_end(sound, loops, CHANNELS)
     } else {
-        faded_out(sound, LAST_FADE_SECONDS * sample_rate as usize)
+        sound
     }
 }
 
 /// Without the wait for an echo that did not come. The loops themselves stay whole.
-fn without_silent_end(mut sound: Vec<f32>, loops: usize) -> Vec<f32> {
+fn without_silent_end(mut sound: Vec<f32>, loops: usize, channels: usize) -> Vec<f32> {
     let last = sound.iter().rposition(|x| x.abs() > SILENT);
-    sound.truncate(last.map_or(loops, |last| loops.max(last + 1)));
+    let frames = last.map_or(loops, |last| loops.max(last / channels + 1));
+    sound.truncate(frames * channels);
     sound
 }
 
-fn faded_out(mut sound: Vec<f32>, frames: usize) -> Vec<f32> {
-    for (left, x) in sound.iter_mut().rev().take(frames).enumerate() {
-        *x *= left as f32 / frames as f32;
+fn faded_out(mut sound: Vec<f32>, frames: usize, channels: usize) -> Vec<f32> {
+    for (left, frame) in sound.chunks_mut(channels).rev().take(frames).enumerate() {
+        for x in frame {
+            *x *= left as f32 / frames as f32;
+        }
     }
     sound
 }
@@ -296,7 +747,7 @@ mod tests {
 
     fn pass(player: &mut Player, blocks: usize) -> Vec<Beat> {
         (0..blocks)
-            .filter_map(|_| player.render(&mut [0.0; BLOCK], &mut |_| {}))
+            .filter_map(|_| player.render(&mut [SILENCE; BLOCK], &mut |_| {}))
             .collect()
     }
 
@@ -304,7 +755,7 @@ mod tests {
         let clock = player.clock();
         let now = clock.beat.expect("it runs");
         assert!((now - beat).abs() < 1e-6, "{now} and not {beat}");
-        let (ticks, ticks_per_block) = player.ticks();
+        let (ticks, ticks_per_block, _) = player.ticks();
         assert!((ticks.expect("it runs") - beat * 960.0).abs() < 1e-3);
         assert!((ticks_per_block - clock.beats_per_block * 960.0).abs() < 1e-9);
     }
@@ -314,7 +765,7 @@ mod tests {
         let mut player = player(120.0);
         assert_eq!(player.clock().beat, None);
         assert_eq!(player.position(), None);
-        player.run(true);
+        player.run(true, false);
         is_at(&player, -4.0);
         assert_eq!(player.position(), Some(-BAR));
         pass(&mut player, BLOCKS_IN_A_BEAT);
@@ -329,7 +780,7 @@ mod tests {
     #[test]
     fn another_tempo_changes_the_speed_and_not_the_place() {
         let mut player = player(120.0);
-        player.run(false);
+        player.run(false, false);
         pass(&mut player, BLOCKS_IN_A_BEAT);
         player.set_song(Arc::new(Song {
             tempo: 60.0,
@@ -348,7 +799,7 @@ mod tests {
     fn the_first_beat_of_every_bar_is_another_one() {
         use Beat::{First, Other};
         let mut player = player(120.0);
-        player.run(true);
+        player.run(true, false);
         let beats = pass(&mut player, BLOCKS_IN_A_BEAT * 12 - 1);
         assert_eq!(beats, [First, Other, Other, Other].repeat(3));
     }

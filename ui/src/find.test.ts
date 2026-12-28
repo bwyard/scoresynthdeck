@@ -10,18 +10,10 @@ import { allEntries, further, type Place } from './ready';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
+import { createStore } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { Everything } from './types/Everything';
 
-const createStore = (kept: Readonly<Record<string, string>> = {}): Store => {
-  let all = kept;
-  return {
-    getItem: (key) => all[key] ?? null,
-    setItem: (key, value) => {
-      all = { ...all, [key]: value };
-    },
-  };
-};
 const favourites = (...kept: readonly (readonly [string, string])[]) =>
   createStore({ favourites: JSON.stringify(kept.map(([list, name]) => ({ list, name }))) });
 
@@ -111,6 +103,8 @@ describe('favourites', () => {
     expect(groups.getAllByRole('button').map((it) => it.textContent.trim())).toEqual([
       'Find a sound',
       'Favourites',
+      'My samples',
+      'My sounds',
       'Keys',
       'Drums',
       'Make your own',
@@ -234,12 +228,12 @@ describe('the knobs while sounds are shown', () => {
     deck.play.mockClear();
     await turn(0, 1);
     expect(isOpen('Drums')).toHaveAttribute('aria-current', 'true');
-    expect(said()).toEqual(['Group Drums', 'Sound Church organ', 'Volume 50']);
+    expect(said()).toEqual(['Group Drums', 'Sound Church organ', 'This sound 50']);
     expect(deck.play).not.toHaveBeenCalled();
     await turn(1, 1);
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ready', sound: 3 }));
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn' }));
-    expect(said()).toEqual(['Group Drums', 'Sound Big kick', 'Volume 50']);
+    expect(said()).toEqual(['Group Drums', 'Sound Big kick', 'This sound 50']);
   });
 
   it('stop at the ends', async () => {
@@ -248,7 +242,7 @@ describe('the knobs while sounds are shown', () => {
     expect(isOpen('Favourites')).toHaveAttribute('aria-current', 'true');
     await turn(1, 1);
     expect(deck.play).not.toHaveBeenCalled();
-    await turn(0, 1);
+    await turn(0, 3);
     await turn(1, 9);
     expect(where()).toBe('Piano › Keys › Church organ');
     deck.play.mockClear();
@@ -302,7 +296,7 @@ describe('the knobs while sounds are shown', () => {
 
   it('are the knobs in the picture of the real deck too', async () => {
     const { user } = await setUp({});
-    await user.click(screen.getByRole('button', { name: 'See the real deck' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the deck' }));
     const knob = (at: number) => screen.getByRole('slider', { name: `Knob ${String(at)}` });
     expect(knob(1)).toHaveAttribute('aria-valuetext', 'Group Make your own');
     knob(1).focus();
@@ -327,7 +321,7 @@ it('keeps the group open that somebody looks in while a pad changes', async () =
   };
   deck.tell('parts', parts.with(0, part));
   await waitFor(() => {
-    expect(shown().getByText('Volume').textContent).toContain('60');
+    expect(shown().getByText('This sound').textContent).toContain('60');
   });
   expect(names()).toEqual(['Big kick']);
 });
@@ -357,7 +351,7 @@ describe('the page to find a sound', () => {
     await tap('Delete');
     expect(names()).toHaveLength(2);
     await tap('Clear');
-    expect(names()).toHaveLength(7);
+    expect(names()).toHaveLength(8);
     await tap('◀ Groups');
     expect(where()).toBe('Piano › Drums › Big kick');
     expect(shown().getByRole('button', { name: 'Drums' })).toHaveFocus();

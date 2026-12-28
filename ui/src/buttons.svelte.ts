@@ -30,12 +30,14 @@ const read = (text: string | null): Jobs => {
   }
 };
 
-/** What every button of the deck does. It is kept in `store` for the next time. */
-export const createButtons = (store: Store) => {
+/** What every button of the deck does. It is kept in `store` for the next time. The deck is told too, because
+ * Stop and Panic have to work while the window hangs. */
+export const createButtons = (store: Store, tell: (jobs: Jobs) => void = () => undefined) => {
   let jobs = $state.raw<Jobs>(read(store.getItem(KEY)));
   const change = (next: Jobs) => {
     jobs = next;
     store.setItem(KEY, JSON.stringify(jobs));
+    tell(jobs);
   };
   return {
     jobOf: (button: string) => (isButton(button) ? jobs[button] : undefined),
@@ -44,6 +46,9 @@ export const createButtons = (store: Store) => {
     },
     reset: () => {
       change(FIRST);
+    },
+    tellAgain: () => {
+      tell(jobs);
     },
   };
 };

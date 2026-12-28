@@ -1,12 +1,16 @@
 //! How notes begin, slide and end, and that nothing breaks them.
 
+#![allow(
+    clippy::disallowed_macros,
+    reason = "it tells what it found when a test fails"
+)]
 #![allow(clippy::indexing_slicing, clippy::float_cmp)]
 
 mod ear;
 
 use deck_synths::{BLOCK, KINDS, KNOBS, Kind, Note, Touch, Voice};
 use ear::{
-    RATE, cents_off, go_on, later, loudest, loudness, note, pitch, plain, played, samples,
+    RATE, cents_off, go_on, later, loudest, loudness, note, pick, pitch, plain, played, samples,
     sharpest, with,
 };
 use proptest::prelude::*;
@@ -16,8 +20,12 @@ fn soft(kind: Kind) -> [f32; KNOBS] {
     match kind {
         Kind::Ring => [0.2, 0.5, 0.0, 1.0],
         Kind::Comb => [0.5, 0.0, 0.0, 0.0],
-        Kind::BigAnalog => [0.0, 0.5, 0.0, 0.0],
+        Kind::BigMono => [pick(2, 6), 0.0, 0.0, 0.0],
         Kind::SyncLead | Kind::Toy => [0.0; KNOBS],
+        Kind::WarmPoly => [pick(1, 5), 0.0, 0.0, 0.0],
+        Kind::BeepBoxFm => [pick(2, 91), 0.0, 0.0, 0.0],
+        Kind::PocketChip => [pick(3, 9), 0.0, 0.5, 1.0],
+        Kind::LittleMono | Kind::RoyalPoly => [pick(1, 7), 0.0, 0.0, 0.0],
     }
 }
 
@@ -123,7 +131,7 @@ fn a_struck_sound_begins_again_from_the_old_pitch() {
 
 #[test]
 fn without_glide_a_held_sound_begins_again() {
-    let kind = Kind::BigAnalog;
+    let kind = Kind::BigMono;
     let (_, voice) = go_on(Voice::new(RATE).play(kind, note(220.0)), plain(kind), 9000);
     let (again, _) = go_on(voice.play(kind, note(330.0)), plain(kind), 9000);
     let (fresh, _) = go_on(Voice::new(RATE).play(kind, note(330.0)), plain(kind), 9000);
@@ -225,7 +233,8 @@ proptest! {
         let (sound, voice) = all_of(Voice::new(rate), &moves);
         prop_assert!(sound.iter().all(|x| x.is_finite()));
         prop_assert!(loudest(&sound) <= 2.0, "{}", loudest(&sound));
-        let (_, voice) = go_on(voice.release(), [1.0; KNOBS], 40_000);
+        // The last knob can make it fade for seconds.
+        let (_, voice) = go_on(voice.release(), [1.0, 1.0, 1.0, 0.0], 40_000);
         prop_assert!(voice.is_over());
         prop_assert_eq!(loudest(&go_on(voice, [1.0; KNOBS], 100).0), 0.0);
     }

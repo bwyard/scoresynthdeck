@@ -35,69 +35,61 @@
   };
 </script>
 
-<div class="knob">
-  <div
-    class="dial"
-    role="slider"
-    tabindex="0"
-    aria-label={label}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-valuenow={Math.round(value * 100)}
-    aria-valuetext={text}
-    style:--turn="{value * 270 - 135}deg"
-    onpointerdown={(event) => {
-      event.currentTarget.setPointerCapture(event.pointerId);
-      from = { y: event.clientY, value };
-    }}
-    onpointermove={(event) => {
-      if (from) set(from.value + (from.y - event.clientY) / TRAVEL);
-    }}
-    onpointerup={letGo}
-    onpointercancel={letGo}
-    onwheel={(event) => {
-      event.preventDefault();
-      step(-Math.sign(event.deltaY), WHEEL);
-    }}
-    onkeydown={(event) => {
-      const way = WAYS[event.key];
-      if (way === undefined) return;
-      event.preventDefault();
-      event.stopPropagation();
-      step(way, ARROW);
-    }}
-  ></div>
-  <span>{label}</span>
-</div>
+<div
+  role="slider"
+  tabindex="0"
+  aria-label={label}
+  aria-valuemin={0}
+  aria-valuemax={100}
+  aria-valuenow={Math.round(value * 100)}
+  aria-valuetext={text}
+  style:--turn="{value * 270 - 135}deg"
+  onpointerdown={(event) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    from = { y: event.clientY, value };
+  }}
+  onpointermove={(event) => {
+    if (from) set(from.value + (from.y - event.clientY) / TRAVEL);
+  }}
+  onpointerup={letGo}
+  onpointercancel={letGo}
+  onwheel={(event) => {
+    event.preventDefault();
+    step(-Math.sign(event.deltaY), WHEEL);
+  }}
+  onkeydown={(event) => {
+    const way = WAYS[event.key];
+    if (way === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    step(way, ARROW);
+  }}
+></div>
 
 <style>
-  .knob {
-    display: grid;
-    justify-items: center;
-    gap: 0.4rem;
-    font-size: 0.8rem;
-  }
-  .dial {
+  /* As large as its place. */
+  div {
     position: relative;
-    width: 56px;
-    height: 56px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     border: 2px solid #121015;
-    background: radial-gradient(circle at 35% 30%, #55505f, #26232c);
-    box-shadow: 0 3px 6px #0008;
+    background: radial-gradient(circle at 50% 40%, #45414d 62%, #24212b 66%);
+    box-shadow: 2px 4px 7px #0007;
     cursor: ns-resize;
     touch-action: none;
   }
-  .dial::after {
+  div::after {
     content: '';
     position: absolute;
-    left: calc(50% - 2px);
-    top: 5px;
-    width: 4px;
-    height: 19px;
+    left: 47%;
+    top: 8%;
+    width: 6%;
+    height: 33%;
     border-radius: 2px;
-    background: var(--accent);
-    transform-origin: 50% 23px;
+    background: #fff;
+    transform-origin: 50% 127%;
     transform: rotate(var(--turn));
   }
 </style>

@@ -52,14 +52,14 @@
   section {
     display: grid;
     grid-template-columns: 44px 1fr 44px;
-    gap: 0.6rem;
+    gap: 9.6px;
   }
   section > button {
     padding-inline: 0;
   }
   small {
     display: block;
-    font-size: 0.68rem;
+    font-size: 10.9px;
   }
   .piano {
     position: relative;
@@ -70,9 +70,9 @@
     position: absolute;
     display: grid;
     place-content: end center;
-    padding: 0 0 0.4rem;
+    padding: 0 0 6.4px;
     justify-items: center;
-    font-size: 0.8rem;
+    font-size: 12.8px;
     line-height: 1.25;
     touch-action: none;
   }

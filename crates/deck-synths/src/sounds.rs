@@ -1,16 +1,29 @@
-use crate::KNOBS;
+use crate::slide::{GLIDE, glide_seconds};
+use crate::voice::fade_seconds;
+use crate::{KNOBS, beepbox, big, little, pocket, royal, warm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dial {
     pub name: &'static str,
     /// What the lowest and the highest place do.
     pub ends: [&'static str; 2],
+    /// What it picks from. Empty when it turns smoothly between its ends.
+    pub choices: &'static [&'static str],
 }
 
 pub(crate) const fn between(name: &'static str, low: &'static str, high: &'static str) -> Dial {
     Dial {
         name,
         ends: [low, high],
+        choices: &[],
+    }
+}
+
+pub(crate) const fn picks(name: &'static str, choices: &'static [&'static str]) -> Dial {
+    Dial {
+        name,
+        ends: ["", ""],
+        choices,
     }
 }
 
@@ -18,17 +31,27 @@ pub(crate) const fn between(name: &'static str, low: &'static str, high: &'stati
 pub enum Kind {
     Ring,
     Comb,
-    BigAnalog,
+    BigMono,
     SyncLead,
     Toy,
+    WarmPoly,
+    PocketChip,
+    LittleMono,
+    RoyalPoly,
+    BeepBoxFm,
 }
 
-pub const KINDS: [Kind; 5] = [
+pub const KINDS: [Kind; 10] = [
     Kind::Ring,
     Kind::Comb,
-    Kind::BigAnalog,
+    Kind::BigMono,
     Kind::SyncLead,
     Kind::Toy,
+    Kind::WarmPoly,
+    Kind::PocketChip,
+    Kind::LittleMono,
+    Kind::RoyalPoly,
+    Kind::BeepBoxFm,
 ];
 
 /// What happens when the next note comes while the key is still down.
@@ -83,18 +106,18 @@ const COMB: Sound = Sound {
     level: 0.6,
 };
 
-const BIG_ANALOG: Sound = Sound {
-    name: "Big analog",
-    about: "Three waves beside each other and one below, through a warm filter.",
+const BIG_MONO: Sound = Sound {
+    name: "Big mono",
+    about: "A big, warm synth for basses and solos. It plays one note at a time, and with Glide each note slides to the next.",
     dials: &[
-        between("Wave", "Round", "Buzzy"),
-        between("Body", "Thin", "Thick"),
+        picks("Waves", &big::NAMES),
         BRIGHTNESS,
-        between("Edge", "Smooth", "Whistling"),
+        between("Punch", "Soft", "Hard"),
+        GLIDE,
     ],
-    knobs: [0.6, 0.6, 0.5, 0.3],
+    knobs: [0.08, 0.45, 0.4, 0.0],
     touch: Touch::Held,
-    level: 0.6,
+    level: 0.4,
 };
 
 const SYNC_LEAD: Sound = Sound {
@@ -123,14 +146,111 @@ const TOY: Sound = Sound {
     level: 0.4,
 };
 
+const WARM_POLY: Sound = Sound {
+    name: "Warm poly",
+    about: "A soft, wide synth for chords. Swirl makes one sound like many.",
+    dials: &[
+        picks("Wave", &warm::NAMES),
+        BRIGHTNESS,
+        between("Swirl", "Off", "Wide"),
+        between("Fades out", "Quickly", "Slowly"),
+    ],
+    knobs: [0.09, 0.45, 0.5, 0.55],
+    touch: Touch::Struck,
+    level: 0.27,
+};
+
+const POCKET_CHIP: Sound = Sound {
+    name: "Pocket chip",
+    about: "The rough little sounds of a game from a pocket. Sweep makes a note fall or rise, for jumps, lasers and drums.",
+    dials: &[
+        picks("Wave", &pocket::NAMES),
+        between("Thick", "Alone", "Apart"),
+        between("Sweep", "Falls", "Rises"),
+        between("Length", "Short", "Endless"),
+    ],
+    knobs: [0.27, 0.0, 0.5, 1.0],
+    touch: Touch::Struck,
+    level: 0.25,
+};
+
+const LITTLE_MONO: Sound = Sound {
+    name: "Little mono",
+    about: "A small, quick synth for bouncy basses and cheeky tunes. It plays one note at a time. Squelch makes every note open and close like a mouth.",
+    dials: &[
+        picks("Waves", &little::NAMES),
+        BRIGHTNESS,
+        between("Squelch", "Little", "Lots"),
+        GLIDE,
+    ],
+    knobs: [0.5, 0.35, 0.5, 0.0],
+    touch: Touch::Held,
+    level: 0.75,
+};
+
+const ROYAL_POLY: Sound = Sound {
+    name: "Royal poly",
+    about: "A big, shining synth for chords. Every note has two waves, and Apart takes them away from each other.",
+    dials: &[
+        picks("Waves", &royal::NAMES),
+        BRIGHTNESS,
+        between("Apart", "Together", "Wide"),
+        between("Punch", "Soft", "Hard"),
+    ],
+    knobs: [0.07, 0.5, 0.5, 0.4],
+    touch: Touch::Struck,
+    level: 0.15,
+};
+
+const BEEPBOX_FM: Sound = Sound {
+    name: "BeepBox FM",
+    about: "91 sounds from BeepBox, a program to make songs with in a browser. Four waves bend each other. With the other three knobs in the middle a sound is as it is there.",
+    dials: &[
+        picks("Sound", &beepbox::NAMES),
+        BRIGHTNESS,
+        between("Settles", "Quickly", "Slowly"),
+        between("Fades out", "Quickly", "Slowly"),
+    ],
+    // The electric piano.
+    knobs: [0.0485, 0.5, 0.5, 0.5],
+    touch: Touch::Struck,
+    level: 0.485,
+};
+
 impl Kind {
-    pub fn sound(self) -> &'static Sound {
+    pub const fn sound(self) -> &'static Sound {
         match self {
             Self::Ring => &RING,
             Self::Comb => &COMB,
-            Self::BigAnalog => &BIG_ANALOG,
+            Self::BigMono => &BIG_MONO,
             Self::SyncLead => &SYNC_LEAD,
             Self::Toy => &TOY,
+            Self::WarmPoly => &WARM_POLY,
+            Self::PocketChip => &POCKET_CHIP,
+            Self::LittleMono => &LITTLE_MONO,
+            Self::RoyalPoly => &ROYAL_POLY,
+            Self::BeepBoxFm => &BEEPBOX_FM,
         }
+    }
+
+    /// Whether a new key takes the place of the one before, instead of sounding along with it.
+    pub fn is_alone(self) -> bool {
+        matches!(self, Self::BigMono | Self::LittleMono)
+    }
+
+    /// Seconds until a note is gone after its key is let go.
+    pub fn fade_seconds(self, knobs: [f32; KNOBS]) -> f32 {
+        fade_seconds(self, knobs)
+    }
+
+    /// Seconds that a note takes to slide there from the one before.
+    pub fn glide_seconds(self, knobs: [f32; KNOBS]) -> f32 {
+        let glide = self
+            .sound()
+            .dials
+            .iter()
+            .zip(knobs)
+            .find(|(dial, _)| **dial == GLIDE);
+        glide.map_or(0.0, |(_, knob)| glide_seconds(knob))
     }
 }

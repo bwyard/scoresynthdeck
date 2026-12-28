@@ -46,7 +46,8 @@
   }
   ul {
     margin: 0.2rem 0 0;
-    padding-left: 1.2rem;
+    /* Not in rem, which the browser of Linux does not make larger here. */
+    padding-left: 1.2em;
   }
   li {
     margin-bottom: 0.3rem;

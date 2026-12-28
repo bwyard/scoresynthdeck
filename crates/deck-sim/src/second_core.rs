@@ -1,8 +1,15 @@
+#![deny(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros
+)]
+
 use crossbeam_queue::ArrayQueue;
 use deck_core::{Helper, SongHalf};
 use std::hint::spin_loop;
 use std::sync::Arc;
-use std::thread::{Thread, park, spawn, yield_now};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{JoinHandle, park, spawn, yield_now};
 use thread_priority::{ThreadPriority, set_current_thread_priority};
 
 /// Tries this often before it lets others go first.
@@ -14,23 +21,34 @@ type Place = Arc<ArrayQueue<Box<SongHalf>>>;
 pub struct SecondCore {
     todo: Place,
     done: Place,
-    thread: Thread,
+    /// Nobody plays with it any more, so its thread ends.
+    is_over: Arc<AtomicBool>,
+    thread: JoinHandle<()>,
 }
 
 impl SecondCore {
+    #[allow(clippy::disallowed_macros, reason = "it has not begun to play")]
     pub fn start() -> Self {
+        // The sound card waits for this, so it goes before everything else. Without permission it still
+        // works, but can crackle when the computer is busy.
+        Self::after(|| {
+            if let Err(error) = set_current_thread_priority(ThreadPriority::Max) {
+                eprintln!("sound helper has no priority: {error:?}");
+            }
+        })
+    }
+
+    /// With something that its thread does before it begins.
+    pub fn after(begin: impl FnOnce() + Send + 'static) -> Self {
         let (todo, done) = (
             Place::new(ArrayQueue::new(1)),
             Place::new(ArrayQueue::new(1)),
         );
-        let (from, to) = (Arc::clone(&todo), Arc::clone(&done));
+        let is_over = Arc::<AtomicBool>::default();
+        let (from, to, ends) = (Arc::clone(&todo), Arc::clone(&done), Arc::clone(&is_over));
         let worker = spawn(move || {
-            // The sound card waits for this, so it goes before everything else. Without permission it
-            // still works, but can crackle when the computer is busy.
-            if let Err(error) = set_current_thread_priority(ThreadPriority::Max) {
-                eprintln!("sound helper has no priority: {error:?}");
-            }
-            loop {
+            begin();
+            while !ends.load(Ordering::Acquire) {
                 if let Some(mut half) = from.pop() {
                     half.work();
                     let _ = to.push(half);
@@ -42,15 +60,23 @@ impl SecondCore {
         Self {
             todo,
             done,
-            thread: worker.thread().clone(),
+            is_over,
+            thread: worker,
         }
+    }
+}
+
+impl Drop for SecondCore {
+    fn drop(&mut self) {
+        self.is_over.store(true, Ordering::Release);
+        self.thread.thread().unpark();
     }
 }
 
 impl Helper for SecondCore {
     fn start(&mut self, half: Box<SongHalf>) {
         let _ = self.todo.push(half);
-        self.thread.unpark();
+        self.thread.thread().unpark();
     }
 
     fn finish(&mut self) -> Option<Box<SongHalf>> {
@@ -62,6 +88,9 @@ impl Helper for SecondCore {
             tries += 1;
             if tries < SPINS {
                 spin_loop();
+            } else if self.thread.is_finished() {
+                // It broke. The deck goes on without it, instead of waiting for ever.
+                return self.done.pop();
             } else {
                 yield_now();
             }
@@ -74,6 +103,7 @@ mod tests {
     use super::*;
     use deck_core::{Alone, Change, Deck, Event, Order, Song};
     use std::collections::VecDeque;
+    use std::sync::Weak;
     use std::time::Instant;
 
     const RATE: u32 = 48_000;
@@ -101,7 +131,10 @@ mod tests {
                     velocity: 0.8,
                 })
             }))
-            .chain([Order::Run { count_in: false }])
+            .chain([Order::Run {
+                count_in: false,
+                whole: false,
+            }])
             .collect();
         let mut deck = Deck::new(RATE, Arc::new(song), helper);
         let mut sound = vec![0.0; RATE as usize * 4];
@@ -112,6 +145,30 @@ mod tests {
         (sound, begun.elapsed().as_secs_f32() / 4.0)
     }
 
+    /// Looking for a speaker makes a new one every two seconds.
+    #[test]
+    fn its_thread_ends_with_it() {
+        let ends = |todo: &Weak<_>| {
+            let since = Instant::now();
+            while todo.strong_count() > 0 {
+                assert!(since.elapsed().as_secs() < 20, "it is still there");
+                yield_now();
+            }
+        };
+        let unused = SecondCore::start();
+        let todo = Arc::downgrade(&unused.todo);
+        drop(unused);
+        ends(&todo);
+
+        let used = SecondCore::start();
+        let todo = Arc::downgrade(&used.todo);
+        let mut deck = Deck::new(RATE, Arc::default(), used);
+        deck.fill(&mut [0.0; 256], 1, || None, |_| {});
+        drop(deck);
+        ends(&todo);
+    }
+
+    #[allow(clippy::disallowed_macros, reason = "it tells how fast it was")]
     #[test]
     fn two_cores_make_exactly_the_same_sound() {
         let (alone, one) = busy(Alone::default());

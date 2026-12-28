@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
+import { loudestOf, notesOf, quietAfter } from './hearing';
 import type { Processes } from './processes';
 
 const BYTES = 4;
@@ -17,9 +18,6 @@ const valuesOf = (sound: Buffer) =>
     sound.readFloatLE(at * BYTES),
   );
 
-const loudest = (sound: Buffer) =>
-  valuesOf(sound).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
-
 /** How often in a second the sound goes up through the middle. For a pure tone that is its pitch in Hz. */
 const pitchOf = (sound: Buffer) => {
   const values = valuesOf(sound);
@@ -29,34 +27,8 @@ const pitchOf = (sound: Buffer) => {
 
 /** How much sound is needed to tell two notes next to each other apart: a quarter of a second. */
 const FOR_NOTES = (RATE / 4) * BYTES;
-/** How strong a note is next to the strongest one, before it counts. */
-const COUNTS = 0.25;
-const FAINT = 0.002;
-
-const strengthOf = (values: readonly number[], note: number) => {
-  const turn = (2 * Math.PI * 440 * 2 ** ((note - 69) / 12)) / RATE;
-  const fade = (2 * Math.PI) / values.length;
-  const [across, up] = values.reduce<readonly [number, number]>(
-    ([x, y], value, at) => {
-      const part = value * (1 - Math.cos(fade * at));
-      return [x + part * Math.cos(turn * at), y + part * Math.sin(turn * at)];
-    },
-    [0, 0],
-  );
-  return (2 * Math.hypot(across, up)) / values.length;
-};
-
-/** The notes that are heard, of those from `low` to `high`. Middle C is 60. */
-const notesIn = (sound: Buffer, low: number, high: number) => {
-  if (sound.length < FOR_NOTES) return [];
-  const values = valuesOf(sound.subarray(-FOR_NOTES));
-  const all = Array.from({ length: high - low + 1 }, (_, at) => ({
-    note: low + at,
-    strength: strengthOf(values, low + at),
-  }));
-  const most = Math.max(FAINT, ...all.map(({ strength }) => strength));
-  return all.filter(({ strength }) => strength > most * COUNTS).map(({ note }) => note);
-};
+const notesIn = (sound: Buffer, low: number, high: number) =>
+  sound.length < FOR_NOTES ? [] : notesOf(valuesOf(sound.subarray(-FOR_NOTES)), low, high);
 
 /**
  * A sound card that only exists here, and an ear that hears what is played on it. It is the only one
@@ -117,9 +89,14 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   );
   let now: readonly number[] = [];
   let most = 0;
+  let quiet = { now: 0, longest: 0 };
   let kept = Buffer.alloc(0);
+  let taken = 0;
   output.on('data', (sound: Buffer) => {
-    const loudness = loudest(sound);
+    taken += sound.length;
+    const values = valuesOf(sound);
+    const loudness = loudestOf(values);
+    quiet = quietAfter(quiet, values);
     now = [...now, loudness].slice(-NOW);
     most = Math.max(most, loudness);
     kept = Buffer.concat([kept, sound]).subarray(-KEPT);
@@ -127,6 +104,16 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
   await Promise.race([once(output, 'data'), failed]);
   return {
     settings,
+    /** How many seconds of sound came through the sound card since it began. */
+    taken: () => taken / BYTES / RATE,
+    /** What the sound card says about whoever plays on it. */
+    players: () =>
+      spawnSync('pactl', ['list', 'sink-inputs'], { env: environment, timeout: 2_000 })
+        .stdout.toString()
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => /^(Sink Input|Corked|Buffer Latency|Sink Latency)/.test(line))
+        .join(', ') || 'nobody plays on it',
     /** How loud it is, from 0 to 1. */
     ear: {
       now: () => Math.max(0, ...now),
@@ -134,8 +121,11 @@ export const startSoundCard = async (processes: Processes, folder: string) => {
       notes: (low: number, high: number) => notesIn(kept, low, high),
       /** The loudest since `forget`. */
       most: () => most,
+      /** The longest time without a sound since `forget`, in seconds. */
+      quiet: () => quiet.longest / RATE,
       forget: () => {
         most = 0;
+        quiet = { now: 0, longest: 0 };
         kept = Buffer.alloc(0);
       },
     },

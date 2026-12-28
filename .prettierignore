@@ -3,6 +3,7 @@ node_modules
 gen
 dist
 ui/src/types
+ui/src/test/contract-answers.json
 pnpm-lock.yaml
 *.md
 case/out

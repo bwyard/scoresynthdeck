@@ -10,8 +10,10 @@ import {
   groupAt,
   groupNames,
   isSame,
+  MINE,
   OWN,
   type Place,
+  SAMPLES,
   type Shelf,
 } from './ready';
 
@@ -27,6 +29,8 @@ type Around = {
 
 const GROUP_KNOB = 0;
 const SOUND_KNOB = 1;
+/** Pad after pad gets something from these, so hitting the next one does not leave them. */
+const STAYS: readonly string[] = [SAMPLES, MINE];
 
 /** Looking through the groups and their sounds, by touch or with two knobs. */
 export const createBrowsing = ({ shelf, selected, place, name, choose }: Around) => {
@@ -35,8 +39,9 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
     return from ? groupAt(shelf(), from) : OWN;
   });
   const chosen = $derived([selected(), place()?.list ?? 'nothing', place()?.at].join(' '));
+  let stays: string | undefined;
   /** Follows the sound that is picked. In between, it stays where somebody looks. */
-  let looked = $derived(chosen && untrack(() => home));
+  let looked = $derived(chosen && untrack(() => stays ?? home));
   let isFinding = $state(false);
   let text = $state('');
 
@@ -47,19 +52,20 @@ export const createBrowsing = ({ shelf, selected, place, name, choose }: Around)
   const openGroup = (group: string) => {
     isFinding = group === FIND;
     text = '';
+    stays = STAYS.find((one) => one === group);
     if (!isFinding) looked = group;
   };
 
   /** The knob does not go to the page with letters by itself, but it does leave it. */
   const groups = $derived([...(isFinding ? [FIND] : []), ...groupNames(shelf())]);
-  const at = $derived(entries.findIndex((entry) => isSame(entry.place, place())));
+  /** A knob goes past what can't be used. */
+  const usable = $derived(entries.filter(({ problem }) => problem === undefined));
+  const at = $derived(usable.findIndex((entry) => isSame(entry.place, place())));
   const counts = $derived(
     groups.map((group) => (group === FIND ? undefined : entriesIn(shelf(), group).length)),
   );
   /** A sound from another group comes first, so that the knob goes on from there. */
-  const sounds = $derived<readonly (Entry | undefined)[]>(
-    at < 0 ? [undefined, ...entries] : entries,
-  );
+  const sounds = $derived<readonly (Entry | undefined)[]>(at < 0 ? [undefined, ...usable] : usable);
   const dials: readonly Slider[] = $derived.by(() => {
     const now = name() ?? '...';
     const names = sounds.map((entry) => entry?.name ?? now);

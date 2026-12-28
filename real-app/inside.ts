@@ -5,9 +5,10 @@ type Spot = { x: number; y: number } | { problem: string };
 
 /**
  * Where to press a button, `right` and `down` being parts of it from 0 to 1. `screen` is the deck's own
- * screen, `window` is all around it.
+ * screen, `window` is all around it. When many rows have the same buttons, the name begins with that of
+ * the row, as in "Layer 1 › Group 2".
  */
-export const findSpot = (name: string, place: Place, right: number, down: number): Spot => {
+export const findSpot = (named: string, place: Place, right: number, down: number): Spot => {
   const nameOf = (button: Element) =>
     button.getAttribute('aria-label') ??
     [...button.childNodes]
@@ -19,13 +20,16 @@ export const findSpot = (name: string, place: Place, right: number, down: number
   const zoomOf = (part: Element | null): number =>
     part ? Number(getComputedStyle(part).zoom) * zoomOf(part.parentElement) : 1;
 
+  const [name = '', row] = named.split(' › ').toReversed();
+  const isInRow = (button: Element) =>
+    row === undefined || button.closest(`[role=group][aria-label^="${row}"]`) !== null;
   const buttons = [...document.querySelectorAll('button')].filter(
-    (button) => Boolean(button.closest('.device')) === (place === 'screen'),
+    (button) => Boolean(button.closest('.device')) === (place === 'screen') && isInRow(button),
   );
   const button = buttons.find((it) => nameOf(it) === name || nameOf(it).startsWith(`${name},`));
   if (!button) {
     return {
-      problem: `no button "${name}" in the ${place}, only: ${buttons.map(nameOf).join(' | ')}`,
+      problem: `no button "${named}" in the ${place}, only: ${buttons.map(nameOf).join(' | ')}`,
     };
   }
   button.scrollIntoView({ block: 'nearest' });
@@ -34,7 +38,21 @@ export const findSpot = (name: string, place: Place, right: number, down: number
   const spot = [zoomOf(button), 1]
     .map((zoom) => ({ x: (x + width * right) * zoom, y: (y + height * down) * zoom }))
     .find((it) => button.contains(document.elementFromPoint(it.x, it.y)));
-  return spot ?? { problem: `"${name}" is behind something or outside the window` };
+  return spot ?? { problem: `"${named}" is behind something or outside the window` };
+};
+
+/** Where the cap of a slider beside the screen is, when the slider is at `part` from 0 to 1. */
+export const findCap = (name: string, part: number): Spot => {
+  const slider = [...document.querySelectorAll('input[type=range]')].find(
+    (it) => it.getAttribute('aria-label') === name && !it.closest('.device'),
+  );
+  if (!slider) return { problem: `no slider is called "${name}"` };
+  const { x, y, width, height } = slider.getBoundingClientRect();
+  const cap = parseFloat(getComputedStyle(slider).getPropertyValue('--long'));
+  const along = (length: number, at: number) => cap / 2 + (length - cap) * at;
+  return height > width
+    ? { x: x + width / 2, y: y + along(height, 1 - part) }
+    : { x: x + along(width, part), y: y + height / 2 };
 };
 
 /** Moves a slider, or picks from a list by how its words begin. */
@@ -137,5 +155,39 @@ export const sizes = () => {
   return {
     window: { width: innerWidth, height: innerHeight },
     page: { width: scrollWidth, height: scrollHeight },
+  };
+};
+
+type News = { readonly event: string; readonly payload: unknown };
+type Tauri = {
+  readonly invoke: (command: string, given: unknown) => unknown;
+  readonly transformCallback: (hear: (news: News) => void) => number;
+};
+type Counting = typeof window & { __TAURI_INTERNALS__: Tauri; __news?: readonly News[] };
+
+/** From now on, keeps what the deck tells about its place in the song and the sound it makes. */
+export const keepNews = () => {
+  const page = window as Counting;
+  const isKeeping = page.__news !== undefined;
+  page.__news = [];
+  if (isKeeping) return;
+  const { invoke, transformCallback } = page.__TAURI_INTERNALS__;
+  const handler = transformCallback((news) => {
+    page.__news = [...(page.__news ?? []), news];
+  });
+  ['step', 'drawing', 'lost'].forEach((event) => {
+    void invoke('plugin:event|listen', { event, target: { kind: 'Any' }, handler });
+  });
+};
+
+export const readNews = () => {
+  const news = (window as Counting).__news ?? [];
+  const drawings = news.filter(({ event }) => event === 'drawing');
+  return {
+    steps: news.filter(({ event }) => event === 'step').map(({ payload }) => payload),
+    drawings: drawings.length,
+    withSound: drawings.filter(({ payload }) => Array.isArray(payload) && payload.length > 0)
+      .length,
+    lost: news.filter(({ event }) => event === 'lost').map(({ payload }) => payload),
   };
 };

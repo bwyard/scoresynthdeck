@@ -6,22 +6,21 @@ fn onward(phase: f32, hz: f32, rate: f32) -> f32 {
     osc_step(phase, hz, rate, lfo_sawtooth).1
 }
 
-/// How much there is of a triangle, a saw and a pulse, for a knob from round to buzzy.
-pub(crate) fn blend(knob: f32) -> [f32; 3] {
-    let place = 2.0 * knob;
-    [
-        (1.0 - place).max(0.0),
-        1.0 - (place - 1.0).abs(),
-        (place - 1.0).max(0.0),
-    ]
-}
-
 pub(crate) fn blend_step(phase: f32, hz: f32, rate: f32, shape: [f32; 3]) -> (f32, f32) {
     let [triangle, saw, pulse] = shape;
     let sound = heard(triangle, || triangle_step(phase, hz, rate).0)
         + heard(saw, || saw_step(phase, hz, rate).0)
         + heard(pulse, || pulse_step(phase, hz, rate, 0.5).0);
     (sound, onward(phase, hz, rate))
+}
+
+/// A pulse this loud, that is up for `width` of its turn. Its middle stays in place while it gets wider, or the
+/// pitch would go up and down with it. And what is up for longer than it is down is above zero.
+pub(crate) fn centred_pulse([share, width]: [f32; 2], phase: f32, hz: f32, rate: f32) -> f32 {
+    heard(share, || {
+        let phase = (phase + width / 2.0).fract();
+        pulse_step(phase, hz, rate, width).0 - (2.0 * width - 1.0)
+    })
 }
 
 /// What is not heard is not worked out.

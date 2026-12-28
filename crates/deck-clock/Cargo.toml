@@ -1,0 +1,17 @@
+[package]
+name = "deck-clock"
+description = "MIDI clock: leading and following. No screen, no MIDI port, nothing that waits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+prime-tempo.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

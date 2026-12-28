@@ -1,154 +1,119 @@
 <script lang="ts">
-  import { BUTTONS as CHOSEN } from '../../buttons.svelte';
-  import { COMMANDS } from '../../commands';
-  import type { DeckSize } from '../../device/decks';
-  import { type Area, PICTURE } from '../../device/measurements';
-  import { isBlack } from '../../notes';
+  import type { DrawnDeck, Piece } from '../../device/chosen';
+  import type { Snippet } from 'svelte';
+  import { PAINTED } from '../../device/paint';
+  import { drawnFor, placer } from '../../placing';
   import type { Session } from '../../session.svelte';
-  import Knob from '../../sparks/Knob.svelte';
-  import { ARROWS } from '../../steer';
+  import DeckButtons from '../../sigils/pc/DeckButtons.svelte';
+  import DeckFaders from '../../sigils/pc/DeckFaders.svelte';
+  import DeckKeys from '../../sigils/pc/DeckKeys.svelte';
+  import DeckKnobs from '../../sigils/pc/DeckKnobs.svelte';
+  import DeckPads from '../../sigils/pc/DeckPads.svelte';
   import DeckScreen from '../deck/DeckScreen.svelte';
 
   type Props = {
     session: Session;
-    deck: DeckSize;
+    deck: DrawnDeck;
     /** Pixels per millimetre. */
     scale: number;
   };
   const { session, deck, scale }: Props = $props();
 
-  /** The width a dial is drawn at before it is made smaller. */
-  const DIAL_PIXELS = 56;
-  /** How high the words on the buttons are, in millimetres. */
-  const WORDS = 2.1;
-  const PANEL_BUTTONS = [...CHOSEN, 'octaveDown', 'octaveUp'] as const;
-
+  /** How high the words on the case are, in millimetres. */
+  const WORDS = 2.3;
+  const place = $derived(placer(scale));
+  const drawn = $derived(drawnFor(deck.drawn, deck.picture.width * scale));
+  /** Some layouts have a few buttons beside the sliders and the piano. */
+  const underPads = $derived(Math.max(...deck.pads.map(({ y, height }) => y + height)));
+  const upper = $derived(deck.buttons.filter(({ y }) => y < underPads));
+  const lower = $derived(deck.buttons.filter(({ y }) => y >= underPads));
+  const pieces: Readonly<Record<Piece, Snippet>> = {
+    screen,
+    buttons,
+    arrows,
+    pads,
+    knobs,
+    sliders,
+    lower: lowerButtons,
+    keys,
+  };
   const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
-  const dials = $derived(deck.knobs.map((_, at) => session.dials.find(({ knob }) => knob === at)));
-  const keys = $derived(deck.keys.map((key, at) => ({ key, note: session.lowest + at })));
-  const buttons = $derived(
-    deck.buttons.map((box, at) => {
-      const name = PANEL_BUTTONS[at] ?? 'play';
-      const command = session.buttons.jobOf(name) ?? name;
-      return { box, label: COMMANDS[command], press: session.commands[command] };
-    }),
-  );
-  const place = ({ x, y, width, height }: Area) =>
-    `left: ${pixels(x)}; top: ${pixels(y)}; width: ${pixels(width)}; height: ${pixels(height)}`;
-  const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
-<div
-  class="case"
-  style:width={pixels(deck.width)}
-  style:height={pixels(deck.height)}
-  style:--corner={pixels(deck.corner)}
-  style:--words={pixels(WORDS)}
->
+{#snippet screen()}
   <div class="glass" style={place(deck.glass)}></div>
   <div
     class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / PICTURE.width}"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / drawn.width}"
   >
-    <DeckScreen {session} />
+    <DeckScreen {session} {...drawn} knobCount={deck.knobs.length} knobsFrom={deck.knobsFrom} />
   </div>
-  {#each buttons as { box, label, press } (box.name)}
-    <button type="button" style={place(box)} onclick={() => press()}>{label}</button>
-  {/each}
-  {#each deck.arrows as arrow, at (arrow.name)}
-    <button
-      type="button"
-      style={place(arrow)}
-      onmousedown={(event) => {
-        // The place on the screen stays chosen.
-        event.preventDefault();
-      }}
-      onclick={() => {
-        session.pressButton(ARROWS[at] ?? 'ok');
-      }}>{arrow.name}</button
-    >
-  {/each}
-  {#each deck.pads as pad, at (pad.name)}
-    <button
-      type="button"
-      style={place(pad)}
-      aria-label={pad.name}
-      class={{ lit: session.lights.isPlaying(at + 1) }}
-      onpointerdown={(event) => {
-        session.hitPad(finger(event), at + 1);
-      }}>{at + 1}</button
-    >
-  {/each}
-  {#each deck.knobs as knob, at (knob.name)}
-    <div class="knob" style={place(knob)}>
-      <div style:zoom={(knob.width * scale) / DIAL_PIXELS}>
-        <Knob
-          label={knob.name}
-          value={dials[at]?.value ?? 0}
-          text={dials[at] && `${dials[at].name} ${dials[at].text}`}
-          places={dials[at]?.choices.length}
-          onchange={(value) => {
-            session.turnTo(at, value);
-          }}
-        />
-      </div>
-    </div>
-  {/each}
-  {#each keys as { key, note } (key.name)}
-    <button
-      type="button"
-      style={place(key)}
-      aria-label={key.name}
-      class={[
-        isBlack(note) ? 'black' : 'white',
-        { lit: session.lights.isLit(session.keysPart, note) },
-      ]}
-      onpointerdown={(event) => {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-        session.hitKey(finger(event), note);
-      }}
-      onpointerenter={(event) => {
-        session.slide(finger(event), note);
-      }}
-    ></button>
-  {/each}
+{/snippet}
+{#snippet buttons()}<DeckButtons {session} buttons={upper} {place} />{/snippet}
+{#snippet arrows()}<DeckButtons {session} arrows={deck.arrows} {place} />{/snippet}
+{#snippet pads()}<DeckPads {session} pads={deck.pads} {place} />{/snippet}
+{#snippet knobs()}<DeckKnobs {session} knobs={deck.knobs} {place} />{/snippet}
+{#snippet sliders()}<DeckFaders {session} sliders={deck.sliders} {place} {scale} />{/snippet}
+{#snippet lowerButtons()}<DeckButtons {session} buttons={lower} {place} />{/snippet}
+{#snippet keys()}<DeckKeys {session} keys={deck.keys} {place} />{/snippet}
+
+<div
+  class="case"
+  style="{PAINTED}; width: {pixels(deck.width)}; height: {pixels(deck.height)}; --corner: {pixels(
+    deck.corner,
+  )}; --words: {pixels(WORDS)}"
+>
+  <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
+    {#each deck.soundHoles as { x, y, across }, at (at)}
+      <circle cx={x} cy={y} r={across / 2} />
+    {/each}
+  </svg>
+  {#if deck.free}<div class="free" style={place(deck.free)}></div>{/if}
+  {#each deck.order as piece (piece)}{@render pieces[piece]()}{/each}
 </div>
 
 <style>
   .case {
     position: relative;
-    box-sizing: border-box;
     flex: none;
-    margin: 0 auto;
-    background: var(--case);
+    margin: auto;
+    color: var(--paint-words);
+    background: linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--paint-case), #fff 30%),
+      var(--paint-case) 45%,
+      color-mix(in srgb, var(--paint-case), #000 9%)
+    );
     border-radius: var(--corner);
-    box-shadow: 0 0 0 1px #5a5465;
-  }
-  .case > * {
-    position: absolute;
-    box-sizing: border-box;
+    box-shadow:
+      inset 0 1px 1px #fff,
+      inset 0 -2px 3px #0005,
+      0 6px 16px #0007;
   }
   .glass {
     background: #050406;
     border-radius: 2px;
-    box-shadow: 0 0 0 2px #232029;
+    box-shadow: 0 0 0 2px #7d8088;
   }
   .picture {
     overflow: hidden;
+    color: #f1edf7;
   }
-  .case > button {
-    padding: 0;
-    font-size: max(var(--words), 7px);
-    border-radius: 5px;
-    touch-action: none;
+  .free {
+    border: 1px dashed var(--paint-words);
+    border-radius: 12%;
+    opacity: 0.5;
   }
-  .case > .white:not(.lit) {
-    background: #f3efe6;
+  svg {
+    position: absolute;
+    inset: 0;
+    fill: var(--paint-hole);
+    pointer-events: none;
   }
-  .case > .black:not(.lit) {
-    background: #1a181e;
-  }
-  .knob :global(span) {
-    display: none;
+  /* The usual white line is hard to see on a light case. */
+  .case :global(:is(:focus-visible, [data-pointed]):not(.device *)) {
+    outline: 3px solid var(--paint-words);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--accent);
   }
 </style>

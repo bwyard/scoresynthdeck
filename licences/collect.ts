@@ -14,7 +14,10 @@ const HEAD = `Synth Deck contains the work of many people. Thank you all.
 
 The sounds come from mi-plaits-dsp, a Rust version of Plaits by Mutable Instruments,
 and from Score (github.com/bwyard/score-studio, Apache License 2.0).
-The settings of some of them were worked out from BeepBox by John Nesky.
+MP3, FLAC and AIFF files are read by Symphonia by Philip Deljanov (Mozilla Public License 2.0).
+It is used unchanged, and its source is at github.com/pdeljanov/Symphonia.
+The settings of some of the sounds were worked out from BeepBox by John Nesky,
+and the synth BeepBox FM was adapted from its code.
 Their licences and all the others are in this list. Synth Deck itself has the Apache License 2.0.
 `;
 
@@ -39,7 +42,7 @@ const ofRust = async () => {
 /** What was taken over by hand, so that no list of packages names it. */
 const ofBeepBox = async () => {
   const text = await readFile(path('beepbox.txt'), 'utf8');
-  return entry('MIT License', 'settings of sounds from BeepBox', [text]);
+  return entry('MIT License', 'BeepBox FM and settings of other sounds from BeepBox', [text]);
 };
 
 /** All licence files of a package, in the same order on every system. */
