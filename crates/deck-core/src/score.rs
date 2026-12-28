@@ -16,6 +16,8 @@ use std::sync::LazyLock;
 
 /// How many places a knob has whose setting can't change during a note. A step is too small to notice.
 const PLACES: usize = 24;
+/// The same when three knobs of a sound are like that. Every place of one is set up with every place of the others.
+const FEWER_PLACES: usize = 12;
 /// Seconds that a held sound takes to fade after its key, from Quickly to Slowly.
 const FADES: (f32, f32) = (0.05, 4.0);
 /// What is left of a sound that counts as gone.
@@ -105,16 +107,16 @@ fn moved(what: Live, value: f32, mut knobs: Knobs) -> Knobs {
 
 impl Turns {
     /// How many instruments are set up for it.
-    fn places(self) -> usize {
+    fn places(self, steps: usize) -> usize {
         match self {
-            Self::Setting(..) => PLACES,
+            Self::Setting(..) => steps,
             Self::Pick(_, choices) => choices.len(),
             _ => 1,
         }
     }
 
-    fn place(self, value: f32) -> usize {
-        let last = self.places() - 1;
+    fn place(self, value: f32, steps: usize) -> usize {
+        let last = self.places(steps) - 1;
         let place = match self {
             Self::Pick(_, choices) => (value * STRETCH * choices.len() as f32) as usize,
             _ => (value * last as f32).round() as usize,
@@ -122,10 +124,10 @@ impl Turns {
         place.min(last)
     }
 
-    fn setting(self, place: usize) -> Option<(&'static str, Setting<'static>)> {
+    fn setting(self, place: usize, steps: usize) -> Option<(&'static str, Setting<'static>)> {
         match self {
             Self::Setting(name, low, high) => {
-                let value = place as f32 / (PLACES - 1) as f32;
+                let value = place as f32 / (steps - 1) as f32;
                 Some((name, between((low, high), value).into()))
             }
             Self::Pick(name, choices) => choices.get(place).map(|choice| (name, (*choice).into())),
@@ -135,8 +137,21 @@ impl Turns {
 }
 
 impl Recipe {
+    /// How many places each knob has whose setting can't change during a note.
+    fn steps(&self) -> usize {
+        let knobs = self.knobs.iter();
+        let fixed = knobs.filter(|knob| matches!(knob.turns, Turns::Setting(..)));
+        if fixed.count() > 2 {
+            FEWER_PLACES
+        } else {
+            PLACES
+        }
+    }
+
     fn count(&self) -> usize {
-        self.knobs.iter().map(|knob| knob.turns.places()).product()
+        let steps = self.steps();
+        let places = self.knobs.iter().map(|knob| knob.turns.places(steps));
+        places.product()
     }
 
     /// Every knob with where it is, from 0 to 1.
@@ -150,16 +165,18 @@ impl Recipe {
 
     /// Which of the instruments that are set up these knobs ask for.
     fn number(&self, knobs: &[f32; KNOBS]) -> usize {
+        let steps = self.steps();
         self.turned(knobs).rev().fold(0, |number, (turns, value)| {
-            number * turns.places() + turns.place(value)
+            number * turns.places(steps) + turns.place(value, steps)
         })
     }
 
     fn set_up(&self, number: usize) -> Option<Instrument> {
+        let steps = self.steps();
         let mut settings: Vec<(&str, Setting)> = self.settings.to_vec();
         self.knobs.iter().fold(number, |rest, Knob { turns, .. }| {
-            settings.extend(turns.setting(rest % turns.places()));
-            rest / turns.places()
+            settings.extend(turns.setting(rest % turns.places(steps), steps));
+            rest / turns.places(steps)
         });
         Instrument::named(self.instrument, &settings).ok()
     }
@@ -428,8 +445,8 @@ mod tests {
     }
 
     /// In the middle of each place in a list, and at every step of a knob.
-    fn stops(turns: Turns) -> Vec<f32> {
-        let count = turns.places();
+    fn stops(turns: Turns, steps: usize) -> Vec<f32> {
+        let count = turns.places(steps);
         let at = |place: usize| match turns {
             Turns::Pick(..) => (place as f32 + 0.5) / (count as f32 * STRETCH),
             _ => place as f32 / (count as f32 - 1.0).max(1.0),
@@ -442,7 +459,7 @@ mod tests {
         for (_, _, recipe) in recipes() {
             let of = |knob: usize| {
                 let knob = recipe.knobs.get(knob);
-                knob.map_or(vec![0.0], |knob| stops(knob.turns))
+                knob.map_or(vec![0.0], |knob| stops(knob.turns, recipe.steps()))
             };
             let mut numbers = BTreeSet::new();
             for a in of(0) {
@@ -454,13 +471,21 @@ mod tests {
         }
     }
 
+    /// They are all made before the first sound, so this is what the start of the app and its memory grow with.
+    #[test]
+    fn no_sound_needs_very_many_instruments() {
+        for (_, _, recipe) in recipes() {
+            assert!(recipe.count() <= 2_000, "{}", recipe.instrument);
+        }
+    }
+
     #[test]
     fn a_setting_grows_by_equal_shares_and_from_0_in_equal_steps() {
         assert!((between((0.1, 10.0), 0.5) - 1.0).abs() < 1e-5);
         assert_eq!(between((0.0, 10.0), 0.5), 5.0);
         let decay = Turns::Setting("decay", 0.5, 2.0);
-        assert_eq!(decay.setting(0), Some(("decay", 0.5.into())));
-        let last = decay.setting(decay.place(1.0));
+        assert_eq!(decay.setting(0, PLACES), Some(("decay", 0.5.into())));
+        let last = decay.setting(decay.place(1.0, PLACES), PLACES);
         assert_eq!(last, Some(("decay", 2.0.into())));
     }
 
@@ -474,7 +499,7 @@ mod tests {
             (1.0, "clarinet"),
         ] {
             assert_eq!(
-                kind.setting(kind.place(value)),
+                kind.setting(kind.place(value, PLACES), PLACES),
                 Some(("sound", word.into()))
             );
         }
