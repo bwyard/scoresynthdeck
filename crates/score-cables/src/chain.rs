@@ -451,7 +451,12 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
                 }
             }
         }
+        let loops = self.loops.now;
         for seat in self.seats.iter_mut().flatten() {
+            // What repeats inside the box ends with the loops around it. A slow echo would go on for many minutes.
+            if let Module::Echo(settings) = &mut seat.moved {
+                settings.repeats *= loops;
+            }
             if jumps {
                 seat.unit.jump_to(seat.moved);
             } else {
