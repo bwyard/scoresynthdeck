@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
 use deck_core::{
-    Alone, BAR, BoxKind, Change, Deck, Event, Layer, Note, Order, PADS, READY, Rig, RigChange,
-    STEP, Sent, Song, SoundGroup, Through, render_sides,
+    Alone, BAR, BoxKind, Change, Deck, Event, Layer, Note, Order, READY, Rig, RigChange, STEP,
+    Sent, Song, SoundGroup, Through, render_sides,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -141,10 +141,13 @@ fn through(song: Song) -> Song {
 
 #[test]
 fn an_effect_that_nothing_goes_through_changes_no_sample() {
-    for song in [pad(), drums()] {
+    for song in [pad(), lead()] {
         let plain = render_sides(&Arc::new(song.clone()), RATE, 1);
         let with = with_ready(song, 0, "Big hall");
-        assert_eq!(render_sides(&Arc::new(with), RATE, 1), plain);
+        let heard = render_sides(&Arc::new(with), RATE, 1);
+        // A file with effects ends where nothing is left to hear.
+        let (same, rest) = plain.split_at(heard.len());
+        assert!(heard == same && loudest(rest) < 1e-3);
     }
 }
 
@@ -263,8 +266,8 @@ fn a_held_loop_goes_on_and_ends_after_it() {
     let mut played = Played::new(&song);
     played.next(2.0, [RUN]);
     played.next(8.0, [hold(true), Order::Stop]);
-    let held = loudest(&played.next(1.0, []));
-    assert!(held > 0.01, "{held}");
+    let left = loudest(&played.next(1.0, []));
+    assert!(left > 0.01, "{left}");
     played.next(20.0, [hold(false)]);
     assert!(loudest(&played.next(1.0, [])) < 0.001);
 }
@@ -315,8 +318,8 @@ fn everything_at_once_with_the_most_boxes_stays_under_full() {
     for (rig, name) in (0..).zip(["Dub echo", "Shimmer hall", "Jet", "Organ speaker"]) {
         song = with_ready(song, rig, name);
     }
-    for part in 1..=PADS as usize {
-        song.parts[part].strip.through = by(1 + part as u8 % 4);
+    for (at, part) in (0_u8..).zip(&mut song.parts) {
+        part.strip.through = by(1 + at % 4);
     }
     song = song.changed(layer(2));
     let sound = Played::new(&song).next(6.0, [RUN]);

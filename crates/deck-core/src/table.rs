@@ -289,7 +289,9 @@ pub(crate) struct Asked {
 impl Asked {
     pub fn of(song: &Song, tempo: f32) -> Self {
         let (effects, mixer) = (song.effects, song.mixer);
-        let kick = song.parts.get(usize::from(song.kick()));
+        let kick = mixer
+            .kick
+            .and_then(|kick| song.parts.get(usize::from(kick)));
         let kick = kick.map_or(0, |kick| {
             let route = Route::from(song.mix.beat).of_sound(kick.strip);
             mixer.way_of(route).rig
@@ -345,9 +347,9 @@ impl Table {
     }
 
     /// Somebody holds a button of an effect, or lets go.
-    pub fn hold(&mut self, rig: u8, held: Held) {
+    pub fn hold(&mut self, rig: u8, throw: bool, freeze: bool) {
         if let Some(racks) = &mut self.racks {
-            racks.hold(rig, held);
+            racks.hold(rig, Held { throw, freeze });
         }
     }
 

@@ -307,11 +307,19 @@ impl Recorder {
             return self.redrawn(next);
         }
         let mut before = Song::clone(&self.song);
+        // The guess is made from the pads as they sound now.
+        let guess = Some(before.kick_among(&self.parts));
         if let Change::MakeRoom { .. } = change {
-            // The guess is made from the pads as they sound now.
-            before.mixer.kick = Some(before.kick_among(&self.parts));
+            before.mixer.kick = guess;
         }
-        let song = self.next(before.changed(change));
+        let has_kick = before.mixer.kick.is_some();
+        let mut changed = before.changed(change);
+        if let Change::Rig { .. } = change
+            && !has_kick
+        {
+            changed.mixer.kick = changed.mixer.kick.and(guess);
+        }
+        let song = self.next(changed);
         let is_same = match change {
             Change::Arrange { .. } => song.is_arranged_as(&self.song),
             _ => song == self.song,
@@ -1631,7 +1639,7 @@ mod tests {
         let once = turned.undone();
         assert_eq!(way(&once), Through::default());
         assert_eq!(once.song().rigs, first.song().rigs);
-        assert!(once.undone().song().rigs.is_empty());
+        assert_eq!(once.undone().song().rigs, []);
     }
 
     #[test]
@@ -1649,7 +1657,7 @@ mod tests {
         );
         assert_eq!(with.song().rigs, [there.rigs[2]]);
         let undone = with.undone();
-        assert!(undone.song().rigs.is_empty());
+        assert_eq!(undone.song().rigs, []);
         assert_eq!(undone.parts(), &first_parts());
     }
 

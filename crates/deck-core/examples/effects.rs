@@ -7,8 +7,8 @@
 )]
 
 use deck_core::{
-    Change, Layer, Note, Part, READY, RigChange, STEP, Sent, Song, Through, first_parts,
-    render_sides,
+    Alone, BLOCK, Change, Deck, Layer, Note, Order, Part, READY, RigChange, STEP, Sent, Song,
+    Through, first_parts, render_sides,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -16,6 +16,7 @@ use std::time::Instant;
 
 const RATE: u32 = 48_000;
 const TIMES: u16 = 2;
+const SECONDS: u8 = 4;
 const ORGAN: u8 = 9;
 const KICK: u8 = 1;
 const SNARE: u8 = 3;
@@ -96,6 +97,26 @@ fn through(song: Song, ready: u8) -> Song {
     })
 }
 
+/// Percent of a core while it plays. The best of a few, because other programs only slow it down.
+fn cost(song: &Arc<Song>) -> f32 {
+    let play = |_| {
+        let mut deck = Deck::new(RATE, Arc::clone(song), Alone::default());
+        let run = Order::Run {
+            count_in: false,
+            whole: false,
+        };
+        let mut orders = [run].into_iter();
+        let mut second = vec![0.0; RATE as usize / BLOCK * BLOCK * 2];
+        deck.fill(&mut second, 2, || orders.next(), |_| ());
+        let begun = Instant::now();
+        for _ in 0..SECONDS {
+            deck.fill(&mut second, 2, || None, |_| ());
+        }
+        begun.elapsed().as_secs_f32() / f32::from(SECONDS) * 100.0
+    };
+    (0..5).map(play).fold(f32::INFINITY, f32::min)
+}
+
 fn strength(sound: &[f32]) -> f32 {
     (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
 }
@@ -117,19 +138,16 @@ fn main() -> Result<(), hound::Error> {
         std::fs::create_dir_all(folder)?;
     }
     for (name, song) in [("pad", pad()), ("drums", drums()), ("lead", lead())] {
-        let begun = Instant::now();
         let dry = render_sides(&Arc::new(song.clone()), RATE, TIMES);
-        let plain = begun.elapsed().as_secs_f32() / dry.len() as f32;
+        let plain = cost(&Arc::new(song.clone()));
         if let Some(folder) = folder {
             write(folder, &format!("{name} 00 dry"), &dry)?;
         }
         println!("{name}");
         for (at, ready) in (0_u8..).zip(&READY) {
             let song = Arc::new(through(song.clone(), at));
-            let begun = Instant::now();
             let sound = render_sides(&song, RATE, TIMES);
-            let more = begun.elapsed().as_secs_f32() / sound.len() as f32 - plain;
-            let core = more * 2.0 * RATE as f32 * 100.0;
+            let core = cost(&song) - plain;
             // Without what rings on after the song.
             let same = sound.get(..dry.len()).unwrap_or(&sound);
             let louder = 20.0 * (strength(same) / strength(&dry)).log10();

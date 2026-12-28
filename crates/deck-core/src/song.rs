@@ -392,9 +392,9 @@ impl Change {
             | Self::Round { .. }
             | Self::Arrange {
                 how: Arrange::Ending { .. },
-            } => true,
+            }
+            | Self::Through { .. } => true,
             Self::Rig { how, .. } => how.is_turn(),
-            Self::Through { .. } => true,
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }

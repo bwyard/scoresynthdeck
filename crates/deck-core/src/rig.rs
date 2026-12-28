@@ -19,6 +19,8 @@ use std::collections::BTreeMap;
 pub const RIGS: usize = 8;
 /// What all of them together may take. One is a thousandth of a core of a PC, as it was measured.
 pub const MOST_POINTS: u16 = 100;
+/// What an effect takes before there is a box in it.
+const EMPTY_POINTS: u16 = 5;
 const BOXES: usize = 12;
 const MOST_SECONDS: f32 = 60.0;
 
@@ -171,10 +173,14 @@ impl BoxKind {
     /// Rounded up from `cargo run --release -p score-cables --example cost`.
     fn points(self) -> u16 {
         match self {
-            Self::Echo | Self::Distortion | Self::Filter | Self::Chorus | Self::Flanger => 2,
-            Self::Reverb | Self::Phaser | Self::Rotary => 4,
-            Self::Grains | Self::Resonator => 8,
-            Self::Level => 1,
+            Self::Filter | Self::Level => 1,
+            Self::Echo => 2,
+            Self::Flanger => 3,
+            Self::Reverb => 4,
+            Self::Distortion | Self::Phaser => 5,
+            Self::Grains | Self::Resonator => 6,
+            Self::Rotary => 7,
+            Self::Chorus => 9,
         }
     }
 
@@ -626,6 +632,11 @@ impl Rig {
         self.patch == Patch::default()
     }
 
+    fn follows_the_kick(&self) -> bool {
+        let is_kick = |mover: Mover| matches!(mover.cause, Cause::Hit { from: KICK, .. });
+        self.patch.movers().any(is_kick)
+    }
+
     /// The boxes for a song with this tempo.
     pub(crate) fn patch(&self, tempo: f32) -> Patch {
         let timed = (0_u8..).zip(self.beats);
@@ -972,10 +983,13 @@ impl From<SavedRig> for Rig {
 /// What all effects of a song take.
 #[must_use]
 pub fn points(rigs: &[Rig]) -> u16 {
-    let kinds = rigs.iter().flat_map(|rig| rig.patch.boxes());
-    kinds
-        .map(|(_, module)| BoxKind::of(&module).points())
-        .fold(0, u16::saturating_add)
+    let used = rigs.iter().filter(|rig| !rig.is_empty());
+    used.map(|rig| {
+        let boxes = rig.patch.boxes();
+        let boxes = boxes.map(|(_, module)| BoxKind::of(&module).points());
+        boxes.fold(EMPTY_POINTS, u16::saturating_add)
+    })
+    .fold(0, u16::saturating_add)
 }
 
 /// Whether they can all play at once.
@@ -994,6 +1008,13 @@ pub(crate) fn fits(rigs: &[Rig]) -> bool {
 }
 
 impl Song {
+    /// Keeps the pad that is the kick when an effect needs it. To guess it takes too long while it plays.
+    fn keep_kick(&mut self) {
+        if self.rigs.iter().any(Rig::follows_the_kick) {
+            self.mixer.kick = Some(self.kick());
+        }
+    }
+
     /// Takes an effect of another song along, and says where it is now. Without a free place there is none.
     pub fn with_rig_of(&mut self, rigs: &[Rig], through: Through) -> Through {
         let none = Through::default();
@@ -1016,6 +1037,7 @@ impl Song {
             return none;
         }
         self.rigs = rigs;
+        self.keep_kick();
         let rig = u8::try_from(at + 1).unwrap_or(0);
         Through { rig, ..through }
     }
@@ -1035,6 +1057,7 @@ impl Song {
                 // What was too full in a file can still be made smaller.
                 if fits(&rigs) || points(&rigs) < points(&self.rigs) {
                     self.rigs = rigs;
+                    self.keep_kick();
                 }
             }
             Change::Through { what, to } if to.is_sound() => match what {
@@ -1124,7 +1147,21 @@ mod tests {
             rig: 0,
             how: RigChange::Ready { ready: None },
         });
-        assert!(none.rigs.is_empty());
+        assert_eq!(none.rigs, []);
+    }
+
+    #[test]
+    fn an_effect_that_follows_the_kick_keeps_which_pad_that_is() {
+        let ready = |name| {
+            let at = READY.iter().position(|ready| ready.name == name);
+            let how = RigChange::Ready {
+                ready: at.map(|at| at as u8),
+            };
+            Song::default().changed(Change::Rig { rig: 0, how })
+        };
+        assert_eq!(ready("Big hall").mixer.kick, None);
+        let song = ready("Pumping room");
+        assert_eq!(song.mixer.kick, Some(Song::default().kick()));
     }
 
     #[test]

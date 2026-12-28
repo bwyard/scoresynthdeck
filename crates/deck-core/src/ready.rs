@@ -237,7 +237,7 @@ pub const READY: [Ready; 21] = [
                     turn(What::Beats(1), 0.0, 1.0),
                 ],
             ),
-            slider("Repeats", 0.6, &[turn(What::Cable(B, A), 0.0, 0.9)]),
+            slider("Repeats", 0.45, &[turn(What::Cable(B, A), 0.0, 0.9)]),
             slider(
                 "Wide",
                 1.0,
@@ -292,7 +292,7 @@ pub const READY: [Ready; 21] = [
         sliders: [
             slider(
                 "Amount",
-                0.8,
+                1.0,
                 &[turn(What::Dial(0, Dial::Amount), 0.0, 1.0)],
             ),
             slider("Speed", 0.5, &[turn(What::Dial(0, Dial::Rate), 0.1, 4.0)]),
@@ -312,7 +312,7 @@ pub const READY: [Ready; 21] = [
         ],
         boxes: || {
             let chorus = Module::Chorus(ChorusSettings {
-                amount: 0.8,
+                amount: 1.0,
                 rate: 0.6,
                 depth: 0.3,
                 voices: 2.0,
@@ -440,10 +440,10 @@ pub const READY: [Ready; 21] = [
         sliders: [
             slider(
                 "Amount",
-                0.7,
+                0.5,
                 &[
                     turn(What::Cable(B, OUT), 0.0, 1.0),
-                    turn(What::Cable(IN, OUT), 1.0, 0.2),
+                    turn(What::Cable(IN, OUT), 1.0, 0.5),
                 ],
             ),
             slider("Rise", 0.4, &[turn(What::Rise(0), 0.05, 2.0)]),
@@ -469,7 +469,7 @@ pub const READY: [Ready; 21] = [
             },
             0,
             Dial::Level,
-            1.5,
+            3.0,
         )],
     },
     Ready {
@@ -588,7 +588,7 @@ pub const READY: [Ready; 21] = [
                 0.5,
                 &[
                     turn(What::Cable(A, OUT), 0.0, 1.0),
-                    turn(What::Cable(IN, OUT), 1.0, 0.0),
+                    turn(What::Cable(IN, OUT), 1.0, 0.5),
                 ],
             ),
             slider(
@@ -639,7 +639,7 @@ pub const READY: [Ready; 21] = [
         sliders: [
             slider(
                 "Amount",
-                1.0,
+                0.8,
                 &[turn(What::Dial(0, Dial::Amount), 0.0, 0.5)],
             ),
             slider("Speed", 0.3, &[turn(What::Dial(0, Dial::Rate), 0.03, 4.0)]),
@@ -674,7 +674,7 @@ pub const READY: [Ready; 21] = [
         sliders: [
             slider(
                 "Amount",
-                1.0,
+                0.7,
                 &[turn(What::Dial(0, Dial::Amount), 0.0, 0.5)],
             ),
             slider("Speed", 0.3, &[turn(What::Dial(0, Dial::Rate), 0.03, 3.0)]),
@@ -687,7 +687,7 @@ pub const READY: [Ready; 21] = [
         ],
         boxes: || {
             let flanger = Module::Flanger(FlangerSettings {
-                amount: 0.5,
+                amount: 0.35,
                 rate: 0.12,
                 depth: 0.9,
                 feedback: 0.63,
@@ -740,17 +740,17 @@ pub const READY: [Ready; 21] = [
             ),
             slider(
                 "Pitch",
-                0.5,
+                0.68,
                 &[turn(What::Dial(0, Dial::Pitch), 500.0, 5_000.0)],
             ),
             slider("Dirt", 0.5, &[turn(What::Dial(1, Dial::Amount), 0.0, 1.0)]),
-            slider("Breaks", 0.5, &[turn(What::Toward(0), 1.0, 0.0)]),
+            slider("Breaks", 0.5, &[turn(What::Toward(0), 1.6, 0.0)]),
         ],
         boxes: || {
             vec![
-                filter(SvfKind::Band, 1_600.0),
+                filter(SvfKind::Band, 2_400.0),
                 bend(Curve::Hard, 0.5, 0.5),
-                level(1.0, 0.0),
+                level(1.6, 0.0),
             ]
         },
         cables: &[
@@ -796,7 +796,7 @@ impl Slider {
     #[must_use]
     pub fn turned(&self, patch: Patch, to: f32) -> Patch {
         let turns = self.turns.iter();
-        turns.fold(patch, |patch, turn| turn.done(patch, to.clamp(0.0, 1.0)))
+        turns.fold(patch, |patch, turn| turn.done(&patch, to.clamp(0.0, 1.0)))
     }
 }
 
@@ -817,25 +817,25 @@ impl Slider {
 }
 
 impl Turn {
-    fn done(&self, patch: Patch, at: f32) -> Patch {
+    fn done(&self, patch: &Patch, at: f32) -> Patch {
         let line = self.from + (self.to - self.from) * at;
         let module = |id: u8| patch.boxes().find(|(own, _)| own.0 == id);
         let mover = |place: u8| patch.movers().nth(usize::from(place));
         match self.what {
-            What::Dial(id, dial) => module(id).map_or(patch, |(id, module)| {
+            What::Dial(id, dial) => module(id).map_or(*patch, |(id, module)| {
                 let to = between(module, dial, self.from, self.to, at);
                 patch.set(id, module.with(dial, to))
             }),
             // The song says how long a beat is.
-            What::Beats(_) => patch,
+            What::Beats(_) => *patch,
             What::Cable(from, to) => {
                 if patch.cables().any(|own| own.from == from && own.to == to) {
-                    patch.join(from, to, line).unwrap_or(patch)
+                    patch.join(from, to, line).unwrap_or(*patch)
                 } else {
-                    patch
+                    *patch
                 }
             }
-            What::Toward(place) => mover(place).map_or(patch, |mover| {
+            What::Toward(place) => mover(place).map_or(*patch, |mover| {
                 let toward = match mover.to {
                     Target::Dial(Id(id), dial) => module(id).map_or(line, |(_, module)| {
                         between(module, dial, self.from, self.to, at)
@@ -844,7 +844,7 @@ impl Turn {
                 };
                 patch.set_mover(place.into(), Mover { toward, ..mover })
             }),
-            What::Rise(place) | What::Stay(place) => mover(place).map_or(patch, |mover| {
+            What::Rise(place) | What::Stay(place) => mover(place).map_or(*patch, |mover| {
                 let cause = match mover.cause {
                     Cause::Hit {
                         from,
@@ -900,7 +900,7 @@ mod tests {
                         assert_ne!(slider.beats(0.0).last(), slider.beats(1.0).last());
                         continue;
                     }
-                    let ends = [0.0, 1.0].map(|to| turn.done(patch, to));
+                    let ends = [0.0, 1.0].map(|to| turn.done(&patch, to));
                     assert_ne!(ends[0], ends[1], "{} {turn:?}", ready.name);
                 }
             }

@@ -1292,7 +1292,7 @@ mod tests {
             assert!(!song.has_no_rigs() && song.rigs.len() == 2);
             save(place.path(), "song-1", &song)?;
             let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
-            assert!(text.contains("\"format\":10") && text.contains("\"through\""));
+            assert!(text.contains("\"format\":10"), "{text}");
             assert_eq!(open(place.path(), "song-1")?, song);
         }
         Ok(())

@@ -12,6 +12,8 @@ use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock}
 const WHOLE_SECONDS: f32 = 0.02;
 /// A beat that is further off than this says that the tempo changed, or that somebody went elsewhere in the song.
 const SAME_BEAT: f64 = 1e-4;
+/// Blocks between two looks at a chain that is silent.
+const LOOKS: u64 = 32;
 
 /// What a song asks of them.
 #[derive(Clone, Copy, Debug)]
@@ -19,7 +21,7 @@ pub(crate) struct Rigged {
     patches: [Patch; RIGS],
     /// The effect that the kick goes through, from 1, and the pad that it is.
     kick: u8,
-    kick_part: u8,
+    kick_part: Option<u8>,
     whole: Through,
     beats_per_second: f64,
 }
@@ -43,7 +45,7 @@ impl Rigged {
         Self {
             patches,
             kick,
-            kick_part: song.kick(),
+            kick_part: song.mixer.kick,
             whole: song.mixer.through,
             beats_per_second: f64::from(tempo) / 60.0,
         }
@@ -112,7 +114,7 @@ impl Racks {
         let beat = beat.unwrap_or(own);
         if begins
             || (beat - own).abs() > SAME_BEAT
-            || asked.beats_per_second != self.clock.beats_per_second
+            || asked.beats_per_second.to_bits() != self.clock.beats_per_second.to_bits()
         {
             self.clock = Clock {
                 beat,
@@ -158,12 +160,16 @@ impl Racks {
         let place = usize::from(at);
         let chain = self.chains.get_mut(place)?;
         let patch = asked.patches.get(place)?;
-        if !is_fed && chain.is_silent() && chain.is_wearing(patch) {
+        // To look for changes takes longer than anything else here, so a silent one looks only now and then.
+        let looks = (self.sample / BLOCK as u64 + u64::from(at)).is_multiple_of(LOOKS);
+        if !is_fed && chain.is_silent() && (!looks || chain.is_wearing(patch)) {
             return None;
         }
         let held = self.held.get(place).copied().unwrap_or_default();
         let own = lanes.notes.get(place).copied().flatten();
-        let kick = lanes.parts.get(usize::from(asked.kick_part));
+        let kick = asked
+            .kick_part
+            .and_then(|kick| lanes.parts.get(usize::from(kick)));
         let numbered = [(OWN, own), (KICK, kick.copied().flatten())].into_iter();
         let parts = (0_u8..)
             .zip(lanes.parts)

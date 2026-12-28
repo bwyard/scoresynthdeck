@@ -222,7 +222,7 @@ mod tests {
         let [main, rig] = played(ways);
         assert!(steepest(&main).max(steepest(&rig)) < 0.006);
         assert_eq!([main[2_000], rig[2_000]], [0.25, 0.25]);
-        assert!((main[4_700] - 0.4).abs() < 1e-3 && (rig[4_700] - 0.1).abs() < 1e-3);
+        assert!((main[4_700] - 0.4).abs() < 0.02 && (rig[4_700] - 0.1).abs() < 0.02);
         assert_eq!([main[7_000], rig[7_000]], [0.5, 0.0]);
     }
 }

@@ -12,7 +12,6 @@ use crate::theremin::Theremin;
 use crate::toggle::Toggled;
 use crate::way::Way;
 use prime_osc::{lfo_sine, osc_step};
-use score_cables::Held;
 use std::sync::Arc;
 
 const VOLUME: f32 = 0.5;
@@ -154,7 +153,7 @@ impl Click {
 pub struct SongHalf {
     player: Player,
     click: Click,
-    sound: [Lanes; BLOCKS],
+    sound: Box<[Lanes]>,
     /// The part of it that is the click, which gets no effects.
     clicks: [[f32; BLOCK]; BLOCKS],
     frames: usize,
@@ -378,7 +377,7 @@ pub struct Deck<H> {
     volume: f32,
     volume_gain: Gain,
     /// What the hands play.
-    played: [Lanes; BLOCKS],
+    played: Box<[Lanes]>,
     piece: [Frame; PIECE],
     frames: usize,
     used: usize,
@@ -448,7 +447,7 @@ impl<H: Helper> Deck<H> {
                     loudness: 0.0,
                     sample_rate: sample_rate as f32,
                 },
-                sound: [Lanes::default(); BLOCKS],
+                sound: vec![Lanes::default(); BLOCKS].into(),
                 clicks: [[0.0; BLOCK]; BLOCKS],
                 frames: 0,
                 heard: Vec::with_capacity(MOST_HEARD),
@@ -459,7 +458,7 @@ impl<H: Helper> Deck<H> {
             told_waiting: None,
             volume: 1.0,
             volume_gain: Gain::default(),
-            played: [Lanes::default(); BLOCKS],
+            played: vec![Lanes::default(); BLOCKS].into(),
             piece: [SILENCE; PIECE],
             frames: 0,
             used: 0,
@@ -641,9 +640,7 @@ impl<H: Helper> Deck<H> {
                 | Event::NoteOff { part: KEYS, note },
             ) => self.piano.lift(note, &mut tell),
             Order::Hold(on) => self.piano.hold(on, &mut tell),
-            Order::HoldEffect { rig, throw, freeze } => {
-                self.table.hold(rig, Held { throw, freeze });
-            }
+            Order::HoldEffect { rig, throw, freeze } => self.table.hold(rig, throw, freeze),
             Order::Play(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
@@ -767,7 +764,7 @@ impl<H: Helper> Deck<H> {
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
             let asked = song.player.asked();
-            let sounds = self.played.iter().zip(&song.sound).zip(&song.clicks);
+            let sounds = self.played.iter().zip(&song.sound[..]).zip(&song.clicks);
             let blocks = self.piece.chunks_mut(BLOCK).zip(sounds);
             for (block, ((played, sound), clicks)) in blocks.take(self.frames / BLOCK) {
                 let both = self.table.next(&played.and(sound), clicks, &asked);
