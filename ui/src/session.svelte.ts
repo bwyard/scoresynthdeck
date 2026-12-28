@@ -215,9 +215,9 @@ export const createSession = (deck: Deck, store: Store) => {
     doing: sampling.doing,
     say,
     wear,
-    onkept: ({ id }) => {
-      wasBefore = { ...wasBefore, [selected]: undefined };
-      picked = { ...picked, [selected]: { list: 'mine', at: id } };
+    onkept: ({ id }, at) => {
+      wasBefore = { ...wasBefore, [at]: undefined };
+      picked = { ...picked, [at]: { list: 'mine', at: id } };
     },
   });
   const stock: Shelf = $derived({ groups, sounds, samples: sampling.own, mine: mine.list });
