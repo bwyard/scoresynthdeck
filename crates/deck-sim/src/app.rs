@@ -164,6 +164,9 @@ pub struct App {
     /// A sound that is recorded for the keys or a pad.
     sampling: Arc<Mutex<Option<record::Sampling>>>,
     chosen: Arc<Mutex<Chosen>>,
+    /// Whoever writes the settings holds this. It says whether those of the last time could not all be read, and are
+    /// still where the next ones go.
+    settings: Arc<Mutex<bool>>,
     /// Whether the volume or the jobs still have to be written down.
     gear_changed: Arc<AtomicBool>,
     jobs: Arc<Mutex<Jobs>>,
@@ -207,6 +210,7 @@ impl App {
         let keyboards = Arc::default();
         let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
         let (chosen, settings) = folder.as_deref().map_or_default(gear::read_or_soft);
+        let is_in_the_way = settings.is_some();
         let trouble = Trouble {
             settings,
             ..Trouble::default()
@@ -223,6 +227,7 @@ impl App {
             trying: Arc::default(),
             sampling: Arc::default(),
             chosen: Arc::new(Mutex::new(chosen)),
+            settings: Arc::new(Mutex::new(is_in_the_way)),
             gear_changed: Arc::default(),
             jobs,
             beat: Arc::new(beat),
@@ -471,11 +476,13 @@ impl App {
 
     /// When they can't be written now, the next time tries again.
     fn keep_gear_in<'a>(&self, place: impl Into<Place<'a>>) {
+        let mut is_in_the_way = locked(&self.settings);
         if !self.gear_changed.swap(false, Ordering::Relaxed) {
             return;
         }
-        let chosen = locked(&self.chosen);
-        let problem = gear::write(place, &chosen).err();
+        // A copy, because every note that is played may ask for the volume meanwhile.
+        let chosen = locked(&self.chosen).clone();
+        let problem = write_gear(&mut is_in_the_way, place.into(), &chosen).err();
         self.gear_changed
             .fetch_or(problem.is_some(), Ordering::Relaxed);
         locked(&self.trouble).settings = problem.map(|error| format!("Settings not kept: {error}"));
@@ -1085,6 +1092,19 @@ fn make_way(kept: &mut Kept, place: Place) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
+/// The same for the settings.
+fn write_gear(
+    is_in_the_way: &mut bool,
+    place: Place,
+    chosen: &Chosen,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if *is_in_the_way {
+        gear::set_aside(place)?;
+    }
+    *is_in_the_way = false;
+    gear::write(place, chosen)
+}
+
 #[cfg(test)]
 impl App {
     /// An app without a sound card, keyboards or a folder.
@@ -1098,6 +1118,7 @@ impl App {
             trying: Arc::default(),
             sampling: Arc::default(),
             chosen: Arc::default(),
+            settings: Arc::default(),
             gear_changed: Arc::default(),
             jobs: Arc::default(),
             beat: Arc::new(Beat::new(
@@ -1159,6 +1180,7 @@ impl App {
             trying,
             sampling,
             chosen,
+            settings,
             gear_changed: _,
             jobs,
             beat,
@@ -1189,6 +1211,7 @@ impl App {
                 locked(taps),
                 locked(tapped),
                 locked(pushed),
+                locked(settings),
             ),
         );
         beat.while_locked(then)
@@ -1760,6 +1783,27 @@ pub(crate) mod tests {
         gear::write(place.path(), &Chosen::default()).unwrap();
         app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).volume, 1.0);
+    }
+
+    #[test]
+    fn settings_that_can_not_be_read_are_kept_beside_the_next_ones() {
+        let place = tempfile::tempdir().unwrap();
+        let damaged = r#"{"volume":0.4,"beat":{"way":"dances"}}"#;
+        std::fs::write(place.path().join("settings.json"), damaged).unwrap();
+        let (chosen, problem) = gear::read_or_soft(place.path());
+        let app = App {
+            chosen: Arc::new(Mutex::new(chosen)),
+            settings: Arc::new(Mutex::new(problem.is_some())),
+            ..quiet()
+        };
+        for volume in [0.3, 0.2] {
+            app.set_volume(volume);
+            app.keep_gear_in(place.path());
+            assert_eq!(gear::read(place.path()).volume, volume);
+        }
+        let aside = std::fs::read_to_string(place.path().join("settings-damaged-1.json"));
+        assert_eq!(aside.unwrap(), damaged);
+        assert_eq!(std::fs::read_dir(place.path()).unwrap().count(), 2);
     }
 
     /// Gives this job to number 21, and turns that through these places.
