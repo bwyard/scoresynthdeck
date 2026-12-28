@@ -274,6 +274,8 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Kept loops');
+    // The list from before is shown until the files are read.
+    await expect.poll(() => app.text('.device')).toContain('Loop without a name');
     await app.pressOnScreen('Loop without a name');
     await expect.poll(() => app.text('.device')).toContain('the file is damaged');
     await app.pressOnScreen('Throw away');

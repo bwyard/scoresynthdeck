@@ -13,6 +13,8 @@ export type Cursor = {
   readonly spot: () => Spot;
   /** Goes to a step, without letting it be heard. */
   readonly place: (step: number) => void;
+  /** Says later whether somebody is still at the line of now. */
+  readonly mark: () => () => boolean;
   /** How many ticks a step of the list takes, and how many steps there are. */
   readonly ticks: () => number;
   readonly count: () => number;

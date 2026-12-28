@@ -192,11 +192,79 @@ export const showSound = async (app: App, sound: string) => {
   await until(isShown, () => `no family has ${sound}`);
 };
 
+/** Opens one thing after another on the deck's screen, and gives what does not fit there. */
+const createLook = (app: App) => {
+  const mistakesOn = async (name: string) =>
+    [...(await app.textThatDoesNotFit()), ...(await app.buttonsOnOthers())].map(
+      (mistake) => `${name}: ${mistake}`,
+    );
+  const lookAt = async (name: string) => {
+    await app.pressOnScreen(name);
+    await until(
+      async () => (await app.texts('.device nav [aria-current]')).includes(name),
+      () => `the page ${name} does not open`,
+    );
+    return mistakesOn(name);
+  };
+  /** One after the other, because there is only one window. */
+  const lookAtAll = (names: readonly string[]) =>
+    names.reduce<Promise<readonly string[]>>(
+      async (before, name) => [...(await before), ...(await lookAt(name))],
+      Promise.resolve([]),
+    );
+  const lookBehind = async (name: string, isOpen: () => Promise<boolean>) => {
+    await app.pressOnScreen(name);
+    await until(isOpen, () => `${name} does not open`);
+    return mistakesOn(name);
+  };
+  return { mistakesOn, lookAtAll, lookBehind };
+};
+
+/** Opens the page of the sounds, wherever it was, and gives the names of its groups. */
+const openGroups = async (app: App) => {
+  await app.pressOnScreen('Main');
+  await app.pressOnScreen('Sounds');
+  const find = async () => (await app.texts(GROUPS)).filter((name) => name !== FIND);
+  await until(
+    async () => (await find()).length > 0,
+    () => 'the page Sounds shows no groups',
+  );
+  return find();
+};
+
+const lookAtPages = async (app: App) => {
+  const { lookAtAll } = createLook(app);
+  const onPages = await lookAtAll(PAGES);
+  return [...onPages, ...(await lookAtAll(await openGroups(app)))];
+};
+
+const lookAtFamilies = async (app: App) => {
+  const { mistakesOn } = createLook(app);
+  const openFamily = async (group: string, { button, isOpen }: Family) => {
+    if (!isOpen) await app.pressOnScreen(button);
+    await until(
+      async () => (await familiesOf(app)).some((one) => one.isOpen && one.button === button),
+      () => `${button} does not open`,
+    );
+    return mistakesOn(`${group}, ${button}`);
+  };
+  return (await openGroups(app)).reduce<Promise<readonly string[]>>(async (before, group) => {
+    const found = await before;
+    await app.pressOnScreen(group);
+    const families = await familiesOf(app);
+    return families.reduce<Promise<readonly string[]>>(
+      async (others, family) => [...(await others), ...(await openFamily(group, family))],
+      Promise.resolve(found),
+    );
+  }, Promise.resolve([]));
+};
+
 const ALL_SOUNDS = 'Show all sounds';
 const ONE_SOUND = 'Show one sound';
 
-/** Beat with short steps, which take the most room, and its box More. Leaves the page as it was. */
-const lookInBeat = async (app: App, mistakesOn: (name: string) => Promise<readonly string[]>) => {
+/** Beat with short steps, which take the most room, and its box More. It ends on Main. */
+const lookInBeat = async (app: App) => {
+  const { mistakesOn } = createLook(app);
   const shows = (words: string) =>
     until(
       async () => (await app.text('.device')).includes(words),
@@ -206,6 +274,11 @@ const lookInBeat = async (app: App, mistakesOn: (name: string) => Promise<readon
     await app.pressOnScreen(button);
     await app.pressOnScreen(button);
   };
+  await app.pressOnScreen('Beat');
+  await until(
+    async () => (await app.texts(STEPS)).length > 0,
+    () => 'the page Beat shows no steps',
+  );
   // Only "More controls" has room for all sounds at once. There the length of a step has its own buttons.
   const hasAll = (await app.text('.device')).includes(ONE_SOUND);
   const lookAtAll = async () => {
@@ -229,54 +302,14 @@ const lookInBeat = async (app: App, mistakesOn: (name: string) => Promise<readon
   await twice('Longer steps');
   await app.pressOnScreen('Close');
   if (hasAll) await app.pressOnScreen(ALL_SOUNDS);
+  await app.pressOnScreen('Main');
   return [...withAll, ...inMore, ...withOne];
 };
 
-/** Opens every page of the deck's screen and every group of sounds, and gives what does not fit. */
-export const textThatDoesNotFit = async (app: App) => {
-  const mistakesOn = async (name: string) =>
-    [...(await app.textThatDoesNotFit()), ...(await app.buttonsOnOthers())].map(
-      (mistake) => `${name}: ${mistake}`,
-    );
-  const lookAt = async (name: string) => {
-    await app.pressOnScreen(name);
-    await until(
-      async () => (await app.texts('.device nav [aria-current]')).includes(name),
-      () => `the page ${name} does not open`,
-    );
-    return mistakesOn(name);
-  };
-  /** One after the other, because there is only one window. */
-  const lookAtAll = (names: readonly string[]) =>
-    names.reduce<Promise<readonly string[]>>(
-      async (before, name) => [...(await before), ...(await lookAt(name))],
-      Promise.resolve([]),
-    );
-  const onPages = await lookAtAll(PAGES);
-  const groups = (await app.texts(GROUPS)).filter((name) => name !== FIND);
-  const inGroups = await lookAtAll(groups);
-  const lookBehind = async (name: string, isOpen: () => Promise<boolean>) => {
-    await app.pressOnScreen(name);
-    await until(isOpen, () => `${name} does not open`);
-    return mistakesOn(name);
-  };
-  const openFamily = async (group: string, { button, isOpen }: Family) => {
-    if (!isOpen) await app.pressOnScreen(button);
-    await until(
-      async () => (await familiesOf(app)).some((one) => one.isOpen && one.button === button),
-      () => `${button} does not open`,
-    );
-    return mistakesOn(`${group}, ${button}`);
-  };
-  const inFamilies = await groups.reduce<Promise<readonly string[]>>(async (before, group) => {
-    const found = await before;
-    await app.pressOnScreen(group);
-    const families = await familiesOf(app);
-    return families.reduce<Promise<readonly string[]>>(
-      async (others, family) => [...(await others), ...(await openFamily(group, family))],
-      Promise.resolve(found),
-    );
-  }, Promise.resolve([]));
+/** What only opens behind a button of another page. It ends on Main. */
+const lookBehindButtons = async (app: App) => {
+  const { lookBehind } = createLook(app);
+  await openGroups(app);
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
@@ -360,13 +393,8 @@ export const textThatDoesNotFit = async (app: App) => {
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
-  await app.pressOnScreen('Beat');
-  const inBeat = await lookInBeat(app, mistakesOn);
   await app.pressOnScreen('Main');
   return [
-    ...onPages,
-    ...inGroups,
-    ...inFamilies,
     ...inFind,
     ...inShape,
     ...inMove,
@@ -382,7 +410,6 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inNews,
     ...inMidi,
     ...inShows,
-    ...inBeat,
     ...inEffects,
     ...inParts,
     ...inNotes,
@@ -397,3 +424,14 @@ export const textThatDoesNotFit = async (app: App) => {
     ...inApart,
   ];
 };
+
+/**
+ * Everything on the deck's screen, in parts. Each is a test of its own, so that one more page or family of sounds takes
+ * no time from the others.
+ */
+export const TEXTS = [
+  { where: 'every page and every group of sounds', look: lookAtPages },
+  { where: 'every family of sounds', look: lookAtFamilies },
+  { where: 'every page behind another one', look: lookBehindButtons },
+  { where: 'Beat with short steps', look: lookInBeat },
+] as const;

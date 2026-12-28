@@ -342,6 +342,70 @@ describe('picking lines', () => {
     expect(session.listing.row.step).toBe(10);
   });
 
+  /** Something that is over only when `go` is called. */
+  const wait = () => {
+    let go: () => void = () => undefined;
+    const isOver = new Promise<void>((done) => {
+      go = done;
+    });
+    return {
+      isOver,
+      go: () => {
+        go();
+      },
+    };
+  };
+
+  it.each(['Copy', 'Cut'])('stays where somebody went while the deck did %s', async (name) => {
+    const { deck, user, pickTo, notes, session, status } = await openMore();
+    await pickTo(/^Bar 1, step 1\b/, /^Bar 1, step 3\b/);
+    const { isOver, go } = wait();
+    const copy = deck.copy.getMockImplementation();
+    deck.copy.mockImplementationOnce(async (span) => {
+      await isOver;
+      return copy?.(span) ?? 0;
+    });
+    await user.click(line(name));
+    await user.click(line(/^Bar 1, step 11\b/));
+    go();
+    await user.click(await screen.findByRole('button', { name: 'Paste' }));
+    expect(deck.copy).toHaveBeenLastCalledWith({ track: FIRST, from: 0, to: 720 });
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Pasted 2 notes');
+    });
+    expect(notes()).toEqual([
+      ...(name === 'Copy'
+        ? [
+            [0, 60],
+            [540, 64],
+          ]
+        : []),
+      [2400, 60],
+      [2940, 64],
+    ]);
+    expect(session.listing.row.step).toBe(13);
+  });
+
+  it('stays where somebody went while the deck pasted', async () => {
+    const { deck, user, pickTo, session, status } = await openMore();
+    await pickTo(/^Bar 1, step 1\b/, /^Bar 1, step 3\b/);
+    await user.click(line('Copy'));
+    await user.click(line(/^Bar 1, step 11\b/));
+    const { isOver, go } = wait();
+    const paste = deck.paste.getMockImplementation();
+    deck.paste.mockImplementationOnce(async (track, at) => {
+      await isOver;
+      return paste?.(track, at) ?? session.tape.song;
+    });
+    await user.click(line('Paste'));
+    await user.click(line(/^Bar 1, step 6\b/));
+    go();
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Pasted 2 notes');
+    });
+    expect(session.listing.row.step).toBe(5);
+  });
+
   it('cuts them, and keeps them for another part', async () => {
     const { user, session, notes, status } = await openMore();
     await user.click(line('Pick lines'));

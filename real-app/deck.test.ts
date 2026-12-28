@@ -9,7 +9,7 @@ import {
   STATUS,
   STEPS,
   STEPS_ON,
-  textThatDoesNotFit,
+  TEXTS,
 } from './checks';
 
 /** What the real panel sends for its button Play. */
@@ -34,8 +34,8 @@ describe('the deck itself', () => {
     expect(await app.texts('button:not(.device *)')).toEqual([]);
   });
 
-  it('has room for all text on every page', async () => {
-    expect(await textThatDoesNotFit(app)).toEqual([]);
+  it.each(TEXTS)('has room for all text on $where', async ({ look }) => {
+    expect(await look(app)).toEqual([]);
   });
 
   it('plays a sound that is picked', async () => {
