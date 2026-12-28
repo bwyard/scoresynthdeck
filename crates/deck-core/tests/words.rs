@@ -298,6 +298,30 @@ fn a_sound_that_is_only_tried_takes_no_word() {
 }
 
 #[test]
+fn a_pad_that_repeats_goes_on_with_its_words_while_another_sound_is_tried() {
+    let (words, part) = says("Numbers", 0);
+    let mut rig = Rig::new(part);
+    let hit = Order::Hit {
+        part: PAD,
+        velocity: 0.8,
+    };
+    rig.after([ON, Order::Repeat(Some(Grid::default())), hit], 0.3);
+    let once = Order::PlayOnce(Event::NoteOn {
+        part: KEYS,
+        note: 60,
+        velocity: 0.7,
+    });
+    rig.after([once], 0.6);
+    rig.said.retain(|(part, _)| *part == PAD);
+    let said = rig.words(words.len());
+    assert!(said.len() >= 6, "{said:?}");
+    assert!(
+        said.iter().zip(0..).all(|(word, at)| *word == at),
+        "{said:?}"
+    );
+}
+
+#[test]
 fn a_chord_says_one_word_also_when_it_is_strummed() {
     let (words, part) = says("Numbers", 0);
     for strum in [Strum::Off, Strum::Slow] {

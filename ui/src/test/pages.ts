@@ -1,5 +1,6 @@
 import { waitFor } from '@testing-library/svelte';
 import { savedAt } from '../song';
+import { PIANO } from '../parts';
 import type { Session } from '../session.svelte';
 import { type FakeDeck, SAVED } from './fake-deck';
 
@@ -60,7 +61,11 @@ export const FURTHER = [
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
   { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },
-  { page: 'Pull into time', way: ['Build', 'Layers', 'Pull into time'], label: 'To the nearest' },
+  {
+    page: 'Pull into time',
+    way: ['Build', 'Layers', 'Pull into time', 'Next layer'],
+    label: 'To the nearest',
+  },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
   {
     page: 'Shared beat',
@@ -82,6 +87,11 @@ export const recordFor = async (page: string, deck: FakeDeck, session: Session) 
   const { tape, looping, commands } = session;
   if (page !== AFTER_FIRST) {
     deck.addLayer();
+    // Only a layer with a note in it can be pulled.
+    if (page === 'Pull into time') {
+      const how = { kind: 'add', layer: 0, at: 230, length: 100, part: PIANO, note: 60 } as const;
+      deck.tell('song', await deck.edit({ kind: 'note', how }));
+    }
     return;
   }
   commands.record();

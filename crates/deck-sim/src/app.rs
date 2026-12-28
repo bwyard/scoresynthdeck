@@ -1001,7 +1001,7 @@ impl App {
         self.check_leaving()?;
         let mut kept = locked(&self.kept);
         let old = self.put_away(&mut kept, place.into())?;
-        self.go_on_with(self.look(Recorder::cleared));
+        self.go_on_by(Recorder::begun);
         *kept = Kept {
             is_in_the_way: kept.is_in_the_way,
             ..Kept::default()
@@ -1009,13 +1009,17 @@ impl App {
         Ok(old)
     }
 
-    /// What the microphone was recording belonged to the old song.
     fn go_on_with(&self, song: Song) {
+        self.go_on_by(|recorder| recorder.opened(song));
+    }
+
+    /// What the microphone was recording belonged to the old song.
+    fn go_on_by(&self, step: impl FnOnce(Recorder) -> Recorder) {
         let mut listening = locked(&self.listening);
         *listening = None;
         locked(&self.trouble).recording = None;
         self.solo(None);
-        self.step(Order::Open, |recorder| recorder.opened(song));
+        self.step(Order::Open, step);
         let mut keeper = locked(&self.keeper);
         if keeper.is_live() {
             // The show goes on with this one.

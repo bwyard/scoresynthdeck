@@ -12,6 +12,12 @@ const BAR_FRAMES: usize = RATE as usize * 2;
 const DOWN: [u8; 3] = [0x99, 38, 127];
 const UP: [u8; 3] = [0x89, 38, 0];
 
+struct Nobody;
+
+impl Window for Nobody {
+    fn tell(&self, _: &str, _: impl serde::Serialize + Clone) {}
+}
+
 fn bars(app: &App) -> u8 {
     app.look(|recorder| recorder.song().bars)
 }
@@ -89,6 +95,29 @@ fn what_is_held_when_the_length_changes_is_not_lost() {
     };
     assert!((at - 13 * BAR / 4).abs() < 100, "{at}");
     assert!((length - BAR / 4).abs() < 100, "{length}");
+}
+
+#[test]
+fn what_is_held_when_undo_changes_the_length_is_not_written_with_a_wrong_one() {
+    let deck = deck();
+    let (plugs, app, device) = &deck;
+    app.edit(picked(4)).unwrap();
+    begin(app);
+    wait(plugs, app, BAR_FRAMES / 4);
+    app.edit(picked(1)).unwrap();
+    wait(plugs, app, 2 * BAR_FRAMES + BAR_FRAMES / 4);
+    device.hear(&app.reach(), &DOWN);
+    wait(plugs, app, BAR_FRAMES / 4);
+    // What was played last is the held note, and then the length.
+    app.undo(&Nobody);
+    assert_eq!((bars(app), notes(app).len()), (1, 0));
+    app.undo(&Nobody);
+    assert_eq!(bars(app), 4);
+    wait(plugs, app, BAR_FRAMES / 4);
+    device.hear(&app.reach(), &UP);
+    wait(plugs, app, BAR_FRAMES / 4);
+    app.finish();
+    assert!(notes(app).is_empty(), "{:?}", notes(app));
 }
 
 #[test]

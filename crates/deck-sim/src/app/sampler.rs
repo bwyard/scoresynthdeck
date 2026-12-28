@@ -126,7 +126,8 @@ impl App {
     }
 
     pub fn undo(&self, window: &impl Window) -> Dressed {
-        self.sounds_step(window, Recorder::undone)
+        let now = self.wires.position();
+        self.sounds_step(window, |recorder| self.with_ahead(recorder.undone_at(now)))
     }
 
     pub fn dress(&self, new: &[(u8, Part)], window: &impl Window) -> Answer<Dressed> {

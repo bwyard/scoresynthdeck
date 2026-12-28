@@ -651,6 +651,9 @@ const SAMPLER = {
   ).map(([name, ...ends]) => ({ name, ends: [...ends] as [string, string], choices: [] })),
 };
 
+/** A song that undo goes back to, and whether somebody had said by then how long the loop is. */
+type Before = { readonly song: Song; readonly isPicked: boolean };
+
 /**
  * A deck without sound that remembers what it was asked. What it answers has to be what the real one does:
  * `contract.test.ts` compares them.
@@ -660,11 +663,11 @@ export const createFakeDeck = (
   names: readonly string[] = [SAVED],
 ) => {
   let song: Song = { ...EMPTY, steps: emptySteps() };
-  let before: readonly Song[] = [];
+  let before: readonly Before[] = [];
   /** Somebody said how long the loop is, so no recording does. */
   let isPicked = false;
   /** How it was before the first recording, which says how long the loop is. */
-  let first: { readonly bars: number; readonly before: readonly Song[] } | null = null;
+  let first: { readonly bars: number; readonly before: readonly Before[] } | null = null;
   /** How long that is by now. */
   let grown = 1;
   const endFirst = (bars: number) => {
@@ -673,7 +676,8 @@ export const createFakeDeck = (
       ...withBars(it, hasMusic(it) || !first ? bars : first.bars),
       grows: false,
     });
-    before = [...first.before, ...before.map(ended)];
+    const since = before.map((it) => ({ ...it, song: ended(it.song) }));
+    before = [...first.before, ...since];
     song = { ...ended(song), canUndo: before.length > 0 };
     first = null;
   };
@@ -716,7 +720,7 @@ export const createFakeDeck = (
   };
   let stage: Stage = { isLive: false, isLocked: false };
   /** The song from before somebody played live. */
-  let beforeLive: { readonly song: Song; readonly before: readonly Song[] } | null = null;
+  let beforeLive: { readonly song: Song; readonly before: readonly Before[] } | null = null;
   let isRunning = false;
   let waiting: number | null = null;
   const wait = (place: number | null) => {
@@ -762,10 +766,10 @@ export const createFakeDeck = (
     return null;
   };
   /** Goes on with a song that undo can take back. */
-  const change = (wanted: Song) => {
+  const change = (wanted: Song, wasPicked = isPicked) => {
     const next = { ...wanted, layers: wanted.layers.map(withSplits) };
     if (isSame(song, next)) return Promise.resolve(song);
-    before = [...before, song];
+    before = [...before, { song, isPicked: wasPicked }];
     song = { ...withKick(next), canUndo: true };
     return Promise.resolve(song);
   };
@@ -947,13 +951,14 @@ export const createFakeDeck = (
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) =>
       unless(takesAway(how) || isCut(song, how) ? whyLocked() : undefined, () => {
+        const wasPicked = isPicked;
         if (how.kind === 'bars') {
           isPicked = true;
           endFirst(song.bars);
         }
         const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
         placeAnew(how);
-        if (isForUndo(song, next, how)) return change(next);
+        if (isForUndo(song, next, how)) return change(next, wasPicked);
         song = withKick(next);
         return song;
       }),
@@ -987,9 +992,9 @@ export const createFakeDeck = (
     undo: vi.fn(() => {
       const last = before.at(-1);
       before = before.slice(0, -1);
-      isPicked &&= last?.bars !== EMPTY.bars;
+      isPicked = last?.isPicked ?? isPicked;
       song = last
-        ? withSettingsOf({ ...last, canUndo: before.length > 0 }, song)
+        ? withSettingsOf({ ...last.song, canUndo: before.length > 0 }, song)
         : { ...song, canUndo: false };
       return Promise.resolve({ parts: [...partsNow()], song });
     }),
@@ -1127,7 +1132,6 @@ export const createFakeDeck = (
           canUndo: false,
         };
         song = isPicked ? next : withBars(next, EMPTY.bars);
-        isPicked = song.bars !== EMPTY.bars;
         before = [];
         if (beforeLive) beforeLive = { song, before };
         return old;

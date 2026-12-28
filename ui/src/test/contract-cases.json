@@ -730,6 +730,20 @@
       ]
     },
     {
+      "name": "two bars that were picked stay picked, after New and after undo",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["undo", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }]
+      ]
+    },
+    {
       "name": "a length that was picked stays, also in the next song",
       "does": [
         ["edit", { "change": { "kind": "bars", "bars": 2 } }],
