@@ -502,6 +502,85 @@ fn everywhere_moves_the_same_layer_of_every_part() {
     assert_eq!(strips, [(0.0, 1.0), (0.3, 0.7), (0.0, 1.0), (0.3, 0.7)]);
 }
 
+fn group(source: Source, speakers: Speakers) -> Change {
+    let output = Output {
+        group: SoundGroup::Two,
+        speakers,
+    };
+    Change::Output { source, output }
+}
+
+#[test]
+fn everywhere_brings_the_side_along_whether_it_is_from_place_or_from_groups() {
+    let two = |song: Song| song.changed(Change::Arrange { how: Arrange::Copy });
+    let left = group(Source::Layer { layer: 0 }, Speakers::Left);
+    let same = Change::StripEverywhere { layer: 0 };
+    let layers = |song: &Song| -> Vec<_> {
+        let all = song.all_layers();
+        all.map(|layer| (layer.output.speakers, layer.strip.place, layer.output.group))
+            .collect()
+    };
+    let first = Output::default().group;
+
+    // Left in both parts, and then all the way to the right in the open one.
+    let song = two(changed(&with(vec![organ(60)]), &[left]));
+    let song = changed(&song, &[strip(0, StripDial::Place, 1.0), same]);
+    assert_eq!(layers(&song), [(Speakers::Both, 1.0, SoundGroup::Two); 2]);
+
+    // Left in the open one only, and never touched in the mixer. The group is not a place.
+    let song = changed(&two(with(vec![organ(60)])), &[left, same]);
+    let mut all = layers(&song);
+    all.sort_by_key(|(_, _, group)| *group == first);
+    assert_eq!(
+        all,
+        [
+            (Speakers::Left, 0.5, SoundGroup::Two),
+            (Speakers::Left, 0.5, first)
+        ]
+    );
+}
+
+#[test]
+fn a_pad_is_where_its_own_place_says_and_in_the_middle_where_groups_says() {
+    let song = changed(
+        &Song::default(),
+        &[step(KICK, 0, 33), group(Source::Beat, Speakers::Left)],
+    );
+    let [left, right] = heard(&song, 0.0, 0.3);
+    assert!(loudest(&left) > 0.05 && loudest(&right) == 0.0);
+    let mut placed = song.clone();
+    placed.parts[usize::from(KICK)].strip.place = 1.0;
+    let [left, right] = heard(&placed, 0.0, 0.3);
+    assert!(loudest(&left) == 0.0 && loudest(&right) > 0.05);
+    // By hand too.
+    let [left, right] = Played::new(&placed).next(0.3, [hit(KICK, 33)]);
+    assert!(loudest(&left) == 0.0 && loudest(&right) > 0.05);
+}
+
+#[test]
+fn another_side_in_groups_takes_the_place_of_what_the_mixer_said_before() {
+    let mut song = Song::default();
+    song.parts[usize::from(KICK)].strip.place = 0.9;
+    song.parts[usize::from(LOW)].strip.echo = 0.4;
+    song.parts[usize::from(KEYS)].strip.place = 0.2;
+    let back = |change| {
+        let events = song.placed_anew(&song.parts, change);
+        let parts = events.iter().map(|event| match *event {
+            Event::Strip { part, dial, value } => (part, dial, value),
+            _ => unreachable!("{event:?}"),
+        });
+        parts.collect::<Vec<_>>()
+    };
+    let middle = |part| vec![(part, StripDial::Place, 0.5)];
+    assert_eq!(back(group(Source::Beat, Speakers::Left)), middle(KICK));
+    assert_eq!(back(group(Source::Keys, Speakers::Right)), middle(KEYS));
+    // Only another group, or something else that goes there.
+    let none = Vec::new();
+    assert_eq!(back(group(Source::Beat, Speakers::Both)), none);
+    assert_eq!(back(group(Source::Theremin, Speakers::Left)), none);
+    assert_eq!(back(Change::Clear), none);
+}
+
 #[test]
 fn panic_ends_every_echo() {
     let mut song = with(vec![organ(60)]);

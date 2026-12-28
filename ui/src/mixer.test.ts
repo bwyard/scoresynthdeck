@@ -105,6 +105,30 @@ describe('every sound', () => {
   });
 });
 
+describe('the place of a pad', () => {
+  const output = (speakers: 'left' | 'both') =>
+    ({ kind: 'output', source: { kind: 'beat' }, output: { group: 'one', speakers } }) as const;
+
+  it('is the one of Groups while its slider is in the middle, and the page says so', async () => {
+    const { session, user } = await openMixer();
+    await user.click(press('Place'));
+    expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+    await session.tape.edit(output('left'));
+    await waitFor(() => {
+      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Groups');
+    });
+    expect(line(LAYER).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+    await slide(KICK, 100);
+    await waitFor(() => {
+      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Right 100');
+    });
+    await session.tape.edit(output('both'));
+    await waitFor(() => {
+      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+    });
+  });
+});
+
 describe('only one sound', () => {
   it('is heard until the button is pressed again, and the song knows nothing of it', async () => {
     const { deck, user } = await openMixer();
@@ -131,6 +155,19 @@ describe('only one sound', () => {
       expect(deck.solo).toHaveBeenLastCalledWith({ kind: 'layer', layer: 0 });
     });
     await session.show('pads');
+    await waitFor(() => {
+      expect(deck.solo).toHaveBeenLastCalledWith(null);
+    });
+  });
+
+  it('ends with another song while the page stays open', async () => {
+    const { deck, session, user } = await openMixer();
+    await user.click(press(`Only ${KICK}`));
+    await waitFor(() => {
+      expect(deck.solo).toHaveBeenLastCalledWith({ kind: 'part', part: 1 });
+    });
+    await session.tape.begin();
+    expect(press(`Only ${KICK}`)).toHaveAttribute('aria-pressed', 'false');
     await waitFor(() => {
       expect(deck.solo).toHaveBeenLastCalledWith(null);
     });

@@ -779,7 +779,6 @@ impl Synth {
         self.send(|press| press.own.is_none().then(|| mix.played(press.part).into()));
     }
 
-    /// Which pads are off, and which one is the kick, from now on.
     /// Plays with the samples, the groups and the mixer of this song from now on.
     pub(crate) fn take_song(&mut self, song: &Arc<Song>) {
         self.set_mix(song.mix);
@@ -787,6 +786,7 @@ impl Synth {
         self.set_mixer(song.mixer);
     }
 
+    /// Which pads are off, and which one is the kick, from now on.
     pub(crate) fn set_mixer(&mut self, mixer: Mixer) {
         self.mixer = mixer;
     }
@@ -986,7 +986,11 @@ impl Synth {
             };
             let begins = slot.age == 0;
             let played = slot.render(part, sound, stage);
-            let route = slot.press.route.of_sound(part.strip);
+            let route = if slot.press.own.is_none() {
+                slot.press.route.of_part(part.strip)
+            } else {
+                slot.press.route.of_sound(part.strip)
+            };
             let wanted = if slot.press.is_quiet(mixer) {
                 SILENCE
             } else {

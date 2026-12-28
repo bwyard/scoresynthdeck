@@ -667,6 +667,19 @@ export const createFakeDeck = (
       tell('parts', [...partsNow()]);
     }
   };
+  /** Another side in Groups puts pads and keys back in the middle. */
+  const placeAnew = (how: Change) => {
+    if (how.kind !== 'output' || how.source.kind === 'layer' || how.source.kind === 'theremin')
+      return;
+    const { kind } = how.source;
+    if (song.mix[kind].speakers === how.output.speakers) return;
+    const { place } = NO_STRIP;
+    [...partsNow()].forEach(({ strip }, part) => {
+      const isTheirs = (part === PIANO) === (kind === 'keys');
+      if (!isTheirs || !strip || strip.place === place) return;
+      play({ kind: 'strip', part, dial: 'place', value: place });
+    });
+  };
   const save = () => {
     saved = new Map([...saved, [SAVED, song]]);
     return SAVED;
@@ -792,6 +805,7 @@ export const createFakeDeck = (
     edit: vi.fn((how: Change) =>
       unless(takesAway(how) ? whyLocked() : undefined, () => {
         const next = isSetting(how) ? withSetting(song, how) : changed(song, how);
+        placeAnew(how);
         if (isForUndo(song, next, how)) return change(next);
         song = withKick(next);
         return song;

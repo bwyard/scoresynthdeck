@@ -2,13 +2,13 @@
 //! for the kick.
 
 use crate::alike::{kinds, named_in};
-use crate::mix::{Speakers, is_first};
+use crate::mix::{Source, Speakers, is_first};
 use crate::presets::name_of;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Change, Layer, Song};
 use crate::strip::{Strip, StripDial};
-use crate::synth::{KEYS, PARTS, Part};
+use crate::synth::{Event, KEYS, PARTS, Part};
 use serde::{Deserialize, Serialize};
 
 /// How far everything steps back when nobody turned that yet.
@@ -88,6 +88,11 @@ impl Mixer {
         Self { off, ..self }
     }
 
+    /// Whether a pad or the keys are silent by hand and in the beat.
+    pub fn is_off(self, part: u8) -> bool {
+        has(self.off, part)
+    }
+
     /// This one, with the same pads off as in another.
     #[must_use]
     pub fn off_as(self, other: Self) -> Self {
@@ -154,6 +159,30 @@ impl Song {
             _ => {}
         }
         self
+    }
+
+    /// What puts pads or keys back in the middle, when this change gives all of them another side in Groups. Whichever
+    /// was changed last says where they are.
+    pub fn placed_anew(&self, parts: &[Part], change: Change) -> Vec<Event> {
+        let Change::Output { source, output } = change else {
+            return Vec::new();
+        };
+        let is_theirs = |part: u8| match source {
+            Source::Beat => part != KEYS,
+            Source::Keys => part == KEYS,
+            Source::Theremin | Source::Layer { .. } => false,
+        };
+        let moves = |part: u8| self.mix.played(part).speakers != output.speakers;
+        let middle = Strip::default().place;
+        let placed = (0..)
+            .zip(parts)
+            .filter(|(part, sound)| is_theirs(*part) && moves(*part) && sound.strip.is_placed());
+        let back = placed.map(|(part, _)| Event::Strip {
+            part,
+            dial: StripDial::Place,
+            value: middle,
+        });
+        back.collect()
     }
 
     /// The pad that is the kick: the one somebody chose, or the first that is called so. One that plays in the
