@@ -138,7 +138,8 @@ Some tests compare with what was before. Look at what changed before you keep it
   release settings it fails and says why
 
 `gh workflow run ci.yml --ref <branch> -f again=true` runs the tests with threads, chance and time in them five
-more times.
+more times, on top of the whole check. It takes the place of the one its pull request started. Without `again` there is
+no need to start one by hand: a push to a pull request does that.
 
 - The firmware builds with `cargo build --release` in `firmware/panel` (needs
   `rustup target add thumbv6m-none-eabi`). Its test on a simulated Pico is started by hand:

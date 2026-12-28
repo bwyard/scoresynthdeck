@@ -14,9 +14,10 @@ on:
 permissions:
   contents: read
 
+# One check for each branch, whether a pull request or somebody by hand started it: the newer one takes the place of the older.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
   CARGO_TERM_COLOR: always
