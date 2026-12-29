@@ -27,7 +27,7 @@ export const EMPTY: Song = {
   layers: [],
   beat: AS_MADE,
   beatDifferent: false,
-  sections: [{ name: null, title: 'Part 1', of: null, bars: 2 }],
+  sections: [{ name: null, title: 'New part', of: null, bars: 2 }],
   open: 0,
   order: [],
   effects: NO_EFFECTS,

@@ -369,7 +369,7 @@ const nextId = (order: readonly Place[]) => Math.max(...order.map((place) => pla
 /** A copy goes to the end, an empty part right after its place. */
 const withNew = (song: Song, order: readonly Place[], how: ForNew): Song => {
   const at = song.sections.length;
-  const part = { name: null, title: `Part ${String(at + 1)}`, of: null, bars: song.bars };
+  const part = { name: null, title: 'New part', of: null, bars: song.bars };
   const isEmpty = how.kind === 'add';
   const place = isEmpty ? how.place + 1 : order.length;
   return {
@@ -392,7 +392,7 @@ const arranged = (song: Song, how: Arrange): Song => {
     case 'open':
       return { ...song, open: how.section };
     case 'name': {
-      const title = how.name ?? `Part ${String(song.open + 1)}`;
+      const title = how.name ?? 'New part';
       const named = { name: how.name, title, of: null, bars: song.bars };
       return { ...song, sections: song.sections.with(song.open, named) };
     }

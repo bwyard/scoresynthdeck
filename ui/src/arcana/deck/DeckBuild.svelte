@@ -1,5 +1,6 @@
 <script lang="ts">
   import { orderOf, partNote, placeWords, titleOf } from '../../arranging';
+  import TitleButton from '../../glyphs/TitleButton.svelte';
   import type { Session } from '../../session.svelte';
   import TopLine from '../../sigils/TopLine.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -35,7 +36,14 @@
     about={tape.plays === 'change' ? 'Plays only the change' : undefined}
     hint={isArranged ? session.calm.hint('build', 'Touch a part to open it') : undefined}
   >
-    <h2>{titleOf(tape.song, tape.song.open)}</h2>
+    <TitleButton
+      name={titleOf(tape.song, tape.song.open)}
+      opens="Name of this part"
+      hasList
+      onclick={() => {
+        session.more.open('name');
+      }}
+    />
   </TopLine>
   <Scroll columns={4} name="All parts">
     {#each places as { title, note, name, isChosen, hasMark }, at (at)}
@@ -92,14 +100,6 @@
   }
   div > :global([data-scrolls] small) {
     font-size: 0.85rem;
-  }
-  h2 {
-    margin: 0;
-    overflow: hidden;
-    font-size: 1.4rem;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   b {
     font-size: 1.15rem;

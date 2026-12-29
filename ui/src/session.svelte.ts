@@ -592,6 +592,7 @@ export const createSession = (given: Deck, store: Store) => {
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
+    isNaming: () => more.box === 'name',
     choose: (next) => {
       const isOther = next !== workingAt;
       workingAt = next;

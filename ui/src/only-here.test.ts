@@ -8,9 +8,9 @@ import type { Song } from './types/Song';
 /** A part in the order, and the parts that others follow. */
 const songWith = (played: readonly number[], of: readonly (number | null)[], at = 0): Song => ({
   ...EMPTY,
-  sections: of.map((usual, part) => ({
+  sections: of.map((usual) => ({
     name: null,
-    title: usual === null ? `Part ${String(part + 1)}` : `Part ${String(usual + 1)}, only here`,
+    title: usual === null ? 'New part' : 'New part, only here',
     of: usual,
     bars: 2,
   })),
@@ -20,22 +20,22 @@ const songWith = (played: readonly number[], of: readonly (number | null)[], at 
 
 describe('what a change is for, in words', () => {
   it.each([
-    { name: 'one loop', song: EMPTY, text: 'Part 1' },
-    { name: 'a part that is played once', song: songWith([0, 1], [null, null]), text: 'Part 1' },
+    { name: 'one loop', song: EMPTY, text: 'New part' },
+    { name: 'a part that is played once', song: songWith([0, 1], [null, null]), text: 'New part' },
     {
       name: 'a part that is played more often',
       song: songWith([0, 1, 0], [null, null]),
-      text: 'Part 1, everywhere',
+      text: 'New part, everywhere',
     },
     {
       name: 'a place that is different',
       song: songWith([0, 1, 2], [null, null, 0], 2),
-      text: 'Part 1, only here',
+      text: 'New part, only here',
     },
     {
       name: 'the usual part of it',
       song: songWith([0, 1, 2], [null, null, 0]),
-      text: 'Part 1, everywhere',
+      text: 'New part, everywhere',
     },
   ])('names $name', ({ song, text }) => {
     expect(whereText(song)).toBe(text);
@@ -62,7 +62,7 @@ const openTwice = async () => {
   const all = await open();
   await all.user.click(button('Build'));
   await all.user.click(button('Copy'));
-  await all.user.click(button(/^Part 1, place 1/));
+  await all.user.click(button(/^New part, place 1/));
   await inMore(all.user, 'Play it again later');
   return all;
 };
@@ -92,7 +92,7 @@ describe('a change for only one place', () => {
       how: { kind: 'here', place: 2 },
     });
     expect(chosen()).toEqual(['Only here']);
-    expect(button(/^Part 1, only here, place 3/)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/^New part, only here, place 3/)).toHaveAttribute('aria-pressed', 'true');
     expect(within(what()).getByText('Heard in place 3 and nowhere else')).toBeVisible();
   });
 
@@ -101,25 +101,25 @@ describe('a change for only one place', () => {
     await inMore(user, 'Only here');
     const says = (text: string) => screen.queryAllByText(text).length;
     await user.click(button('Main'));
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Beat'));
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Show one sound'));
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Main'));
     await user.click(button('Theremin'));
     await user.click(button('Draw'));
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Build'));
     await inMore(user, 'Layers');
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Notes'));
-    expect(says('Part 1, only here')).toBeGreaterThan(0);
+    expect(says('New part, only here')).toBeGreaterThan(0);
     await inMore(user, 'All parts');
     await inMore(user, 'Everywhere');
     await user.click(button('Beat'));
     await user.click(button('Step 2'));
-    expect(says('Part 1, everywhere')).toBeGreaterThan(0);
+    expect(says('New part, everywhere')).toBeGreaterThan(0);
   });
 
   it('goes to the usual part and back, and becomes as elsewhere again', async () => {
@@ -127,18 +127,18 @@ describe('a change for only one place', () => {
     await inMore(user, 'Only here');
     await user.click(button('More'));
     await user.click(button('Everywhere'));
-    expect(button(/^Part 1, place 1/)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/^New part, place 1/)).toHaveAttribute('aria-pressed', 'true');
     // The first place is the last one that is as usual, so it stays that.
     expect(button('Only here')).toBeDisabled();
     expect(within(what()).getByText(/so this one stays the usual one$/)).toBeVisible();
     await user.click(button('Close'));
-    await user.click(button(/^Part 1, only here, place 3/));
+    await user.click(button(/^New part, only here, place 3/));
     await inMore(user, 'As elsewhere again');
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'arrange',
       how: { kind: 'asElsewhere' },
     });
-    expect(button(/^Part 1, place 3/)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/^New part, place 3/)).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('More'));
     expect(chosen()).toEqual(['Everywhere']);
   });

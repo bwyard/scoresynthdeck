@@ -90,14 +90,13 @@ describe('a whole song with only Build and what it opens', () => {
     // Only a song of more parts has names.
     await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
-    await app.pressOnScreen('Part 1, place 1');
-    await app.pressOnScreen('More');
-    await app.setOnScreen('Name of this part', 'Verse');
-    await app.pressOnScreen('Close');
+    await app.pressOnScreen('New part, place 1');
+    await app.pressOnScreen('Name of this part');
+    await app.pressOnScreen('Verse');
     await expect.poll(async () => (await app.texts(PLACES))[0]).toContain('1 Verse');
-    await app.pressOnScreen('Part 2, place 2');
-    await app.pressOnScreen('More');
-    await app.setOnScreen('Name of this part', 'Chorus');
+    await app.pressOnScreen('New part, place 2');
+    await app.pressOnScreen('Name of this part');
+    await app.pressOnScreen('Chorus');
     await app.pressOnScreen('Main');
     await record(67);
     await openBuild();

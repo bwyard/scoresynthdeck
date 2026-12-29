@@ -842,6 +842,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Make a whole song',
     steps: [
       'Make one loop. Then press [Build], and Copy. Change the copy as you like. Add gives you an empty part instead, right after the one that is open.',
+      'Touch the name at the top to call it Verse, Chorus or something else. Or turn knob 1 while the names are there.',
       '[Beat], [Main] and Notes are for the part that is open.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
       'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard before the next part begins.',

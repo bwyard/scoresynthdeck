@@ -32,6 +32,7 @@
   import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
   import ListSheet from '../../sigils/ListSheet.svelte';
+  import NameSheet from '../../sigils/NameSheet.svelte';
   import NotesMore from '../../sigils/NotesMore.svelte';
   import LoopSheet from '../../sigils/LoopSheet.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
@@ -124,6 +125,7 @@
   const Over = $derived.by(() => {
     if (session.looping.isOpen) return LoopSheet;
     if (session.more.box === 'list') return ListSheet;
+    if (session.more.box === 'name') return NameSheet;
     return session.more.box === 'more' ? MORE[session.side] : undefined;
   });
 

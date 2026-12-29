@@ -21,11 +21,11 @@ const withTwoParts = async () => {
 describe('the parts of a song', () => {
   it('begins with one loop and one thing to do', async () => {
     const { user } = await openBuild();
-    expect(places()).toEqual(['Part 1, place 1, once']);
+    expect(places()).toEqual(['New part, place 1, once']);
     expect(screen.queryByRole('button', { name: 'Whole song' })).toBeNull();
     await user.click(button('Copy'));
-    expect(places()).toEqual(['Part 1, place 1, once', 'Part 2, place 2, once']);
-    expect(button(/^Part 2, place 2/)).toHaveAttribute('aria-pressed', 'true');
+    expect(places()).toEqual(['New part, place 1, once', 'New part, place 2, once']);
+    expect(button(/^New part, place 2/)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('says again that it is saved, also on a page that was opened after the last time', async () => {
@@ -41,38 +41,49 @@ describe('the parts of a song', () => {
 
   it('names, repeats, moves and takes out the chosen part', async () => {
     const { user } = await withTwoParts();
-    await user.click(button('More'));
-    await user.selectOptions(screen.getByLabelText('Name of this part'), 'Chorus');
-    await user.click(button('Close'));
+    await user.click(button('Name of this part, New part'));
+    await user.click(button('Chorus'));
+    expect(screen.queryByRole('button', { name: 'Verse' })).toBeNull();
     await inMore(user, 'More often');
     await inMore(user, 'Play it again later');
     await user.click(button(/^Chorus, place 2/));
     await inMore(user, '◀ Earlier');
     expect(places()).toEqual([
       'Chorus, place 1, 2 times',
-      'Part 1, place 2, once',
+      'New part, place 2, once',
       'Chorus, place 3, once',
     ]);
     await user.click(button('More'));
     expect(button('◀ Earlier')).toBeDisabled();
     await user.click(button('Close'));
     await user.click(button('Take out'));
-    expect(places()).toEqual(['Part 1, place 1, once', 'Chorus, place 2, once']);
+    expect(places()).toEqual(['New part, place 1, once', 'Chorus, place 2, once']);
+  });
+
+  it('has all names behind the name, for a touch and for the first knob', async () => {
+    const { deck, user } = await openBuild();
+    await user.click(button('Name of this part, New part'));
+    expect(button('No name')).toHaveAttribute('aria-pressed', 'true');
+    deck.tell('control', { kind: 'turn', knob: 0, by: 2 });
+    await screen.findByRole('button', { name: 'Name of this part, Verse' });
+    expect(button('Verse')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('No name'));
+    expect(places()).toEqual(['New part, place 1, once']);
   });
 
   it('adds an empty part right after the chosen one, opens it, and Undo takes it away', async () => {
     const { deck, user } = await withTwoParts();
-    await user.click(button(/^Part 1, place 1/));
+    await user.click(button(/^New part, place 1/));
     await user.click(button('Add'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'arrange', how: { kind: 'add', place: 0 } });
     expect(places()).toEqual([
-      'Part 1, place 1, once',
-      'Part 3, place 2, once',
-      'Part 2, place 3, once',
+      'New part, place 1, once',
+      'New part, place 2, once',
+      'New part, place 3, once',
     ]);
-    expect(button(/^Part 3, place 2/)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/^New part, place 2/)).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('Undo'));
-    expect(places()).toEqual(['Part 1, place 1, once', 'Part 2, place 2, once']);
+    expect(places()).toEqual(['New part, place 1, once', 'New part, place 2, once']);
   });
 
   it('plays the whole song, shows where it is, and stops by itself', async () => {
@@ -84,14 +95,14 @@ describe('the parts of a song', () => {
     deck.tell('place', 0);
     deck.tell('step', 17);
     await user.click(button('Main'));
-    expect(await screen.findByText(/Part 1 Bar 2 of 2/)).toBeVisible();
+    expect(await screen.findByText(/New part Bar 2 of 2/)).toBeVisible();
     deck.tell('end', null);
     expect(await screen.findByText('Stopped')).toBeVisible();
   });
 
   it('plays the end of the chosen part and the begin of the next one', async () => {
     const { deck, user } = await withTwoParts();
-    await user.click(button(/^Part 1, place 1/));
+    await user.click(button(/^New part, place 1/));
     await inMore(user, 'The change');
     expect(deck.runAround).not.toHaveBeenCalled();
     await user.click(button(/^Play/));
@@ -101,9 +112,9 @@ describe('the parts of a song', () => {
     await user.click(button('More'));
     expect(button('The change')).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('Close'));
-    await user.click(button(/^Part 2, place 2/));
+    await user.click(button(/^New part, place 2/));
     await expect.poll(() => deck.runAround.mock.lastCall).toEqual([1]);
-    await user.click(button(/^Part 2, place 2/));
+    await user.click(button(/^New part, place 2/));
     expect(deck.runAround).toHaveBeenCalledTimes(2);
     await user.click(button('Whole song'));
     expect(deck.run).toHaveBeenLastCalledWith(false, true);
@@ -111,7 +122,7 @@ describe('the parts of a song', () => {
 
   it('goes on with the one loop that is left while a change was heard', async () => {
     const { deck, user } = await withTwoParts();
-    await user.click(button(/^Part 1, place 1/));
+    await user.click(button(/^New part, place 1/));
     await inMore(user, 'The change');
     await user.click(button(/^Play/));
     await user.click(button('Take out'));
@@ -151,20 +162,20 @@ describe('the parts of a song', () => {
     await user.click(button(/^Record/));
     expect(deck.run).toHaveBeenLastCalledWith(true, false);
     expect(button('This part')).toHaveAttribute('aria-pressed', 'true');
-    await user.click(button(/^Part 1, place 1/));
+    await user.click(button(/^New part, place 1/));
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Finish the recording first');
-    expect(button(/^Part 2, place 2/)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(/^New part, place 2/)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('can be done with the knobs', async () => {
     const { deck } = await withTwoParts();
     deck.tell('control', { kind: 'turn', knob: 2, by: 3 });
-    await expect.poll(places).toEqual(['Part 1, place 1, once', 'Part 2, place 2, 4 times']);
+    await expect.poll(places).toEqual(['New part, place 1, once', 'New part, place 2, 4 times']);
     deck.tell('control', { kind: 'turn', knob: 1, by: -1 });
-    await expect.poll(places).toEqual(['Part 2, place 1, 4 times', 'Part 1, place 2, once']);
+    await expect.poll(places).toEqual(['New part, place 1, 4 times', 'New part, place 2, once']);
     deck.tell('control', { kind: 'turn', knob: 0, by: 1 });
     const page = within(screen.getByLabelText('Screen'));
-    const chosen = () => page.getByRole('button', { name: /^Part 1, place 2/ });
+    const chosen = () => page.getByRole('button', { name: /^New part, place 2/ });
     await expect.poll(() => chosen().getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -174,14 +185,14 @@ describe('the parts of a song', () => {
     deck.tell('control', { kind: 'turn', knob: 2, by: 1 });
     deck.tell('control', { kind: 'turn', knob: 1, by: -1 });
     deck.tell('control', { kind: 'turn', knob: 2, by: 1 });
-    await expect.poll(places).toEqual(['Part 2, place 1, 4 times', 'Part 1, place 2, once']);
+    await expect.poll(places).toEqual(['New part, place 1, 4 times', 'New part, place 2, once']);
   });
 
   it('goes back to one loop when only one part is left', async () => {
     const { user } = await withTwoParts();
     await user.click(button('Whole song'));
     await user.click(button('Take out'));
-    expect(places()).toEqual(['Part 1, place 1, once']);
+    expect(places()).toEqual(['New part, place 1, once']);
     expect(screen.queryByRole('button', { name: 'Whole song' })).toBeNull();
   });
 

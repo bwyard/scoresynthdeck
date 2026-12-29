@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { MOST_TIMES, NAME_CHOICES, orderOf } from '../arranging';
+  import { MOST_TIMES, orderOf } from '../arranging';
   import MoreBox from '../glyphs/MoreBox.svelte';
   import MoreRow from '../glyphs/MoreRow.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
-  import ChoiceBox from '../sparks/ChoiceBox.svelte';
   import OnlyHere from './OnlyHere.svelte';
 
   type Props = { session: Session };
@@ -17,14 +16,6 @@
 
 <MoreBox name="More" onclose={session.more.close}>
   <MoreRow name="This part">
-    {#if isArranged}
-      <ChoiceBox
-        label="Name of this part"
-        choices={NAME_CHOICES}
-        at={arranging.name}
-        onchange={arranging.setName}
-      />
-    {/if}
     <Button onclick={() => session.show('layers')}>Layers</Button>
   </MoreRow>
   {#if isArranged}
