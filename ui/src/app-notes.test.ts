@@ -35,10 +35,20 @@ describe('the page Notes', () => {
   it('begins with only what a note needs', async () => {
     await openNotes();
     expect(status()).toHaveTextContent('Touch a line to choose it');
-    expect(document.querySelector('.headings')).toBeNull();
     expect(button('Higher note')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Louder' })).toBeNull();
+    expect(button('Louder')).toBeVisible();
+    expect(button('Longer')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next bar' })).toBeNull();
+  });
+
+  it('says on every line how loud and how long its note is', async () => {
+    await openNotes();
+    expect(screen.getByText('Loud')).toBeInTheDocument();
+    expect(screen.getByText('Long')).toBeInTheDocument();
+    expect(
+      [...button(/^Bar 1, step 3/).querySelectorAll('.number')].map((it) => it.textContent),
+    ).toEqual(['3', '60', '1']);
   });
 
   it('says its hint until a line was touched, and then which part it is for', async () => {
@@ -78,7 +88,7 @@ describe('the page Notes', () => {
     await user.click(button('Build'));
     await user.click(button('Notes'));
     expect(screen.getByText('Long')).toBeInTheDocument();
-    expect(button('Louder')).toBeVisible();
+    expect(button('Later')).toBeVisible();
     expect(button('Next bar')).toBeVisible();
   });
 });

@@ -16,7 +16,14 @@
       isMoreBelow = list !== null && list.scrollTop + list.clientHeight < list.scrollHeight - 8;
     };
     look();
-    return list ? on(list, 'scroll', look) : undefined;
+    if (!list) return undefined;
+    const changes = new MutationObserver(look);
+    changes.observe(list, { childList: true, subtree: true });
+    const stop = on(list, 'scroll', look);
+    return () => {
+      changes.disconnect();
+      stop();
+    };
   };
 </script>
 

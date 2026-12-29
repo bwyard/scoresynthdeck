@@ -116,6 +116,22 @@ describe('the length of a layer on the page Layers', () => {
     expect(screen.queryByText(/^every/)).toBeNull();
   });
 
+  it('closes its box when a knob goes to the beat, and it stays closed', async () => {
+    const { deck, session, user, pick, turn } = await openLong();
+    await pick();
+    await user.click(button(/^Loop /));
+    const asked = deck.edit.mock.calls.length;
+    turn(0, -1);
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Loop' })).toBeNull();
+    });
+    await session.looping.choose(1);
+    turn(0, 1);
+    expect(await screen.findByRole('button', { name: /^Loop / })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Loop' })).toBeNull();
+    expect(deck.edit).toHaveBeenCalledTimes(asked);
+  });
+
   it('is on the third knob, and every quick turn counts', async () => {
     const { deck, turn, names } = await openLong();
     expect(names().slice(0, 3)).toEqual(['Layer', 'How loud', 'Heard']);

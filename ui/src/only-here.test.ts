@@ -71,9 +71,12 @@ describe('a change for only one place', () => {
   it('is no question while every part is played once', async () => {
     const { user } = await open();
     await user.click(button('Build'));
+    const isAsked = () => screen.queryByRole('group', { name: 'What a change is for' }) !== null;
+    await user.click(button('More'));
+    expect(isAsked()).toBe(false);
+    await user.click(button('Close'));
     await user.click(button('Copy'));
     await user.click(button('More'));
-    const isAsked = () => screen.queryByRole('group', { name: 'What a change is for' }) !== null;
     expect(isAsked()).toBe(false);
     await user.click(button('Play it again later'));
     expect(isAsked()).toBe(true);

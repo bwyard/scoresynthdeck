@@ -15,7 +15,7 @@
 
   type Props = {
     row: Row;
-    /** Large enough for a finger, with only the note. */
+    /** Large enough for a finger, with less at its end. */
     isLarge?: boolean;
     isChosen: boolean;
     /** Whether it is one of the lines that are changed together. */
@@ -39,8 +39,9 @@
   const { nth, played } = $derived(row);
   const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
 
-  const rest = ({ chance, late, sound }: Listed) =>
-    [chance === undefined ? undefined : chanceText(chance), late, sound].filter(Boolean).join(', ');
+  const chanceOf = ({ chance }: Listed) => (chance === undefined ? '' : chanceText(chance));
+  const rest = (played: Listed) =>
+    [chanceOf(played), played.late, played.sound].filter(Boolean).join(', ');
 
   /** When a knob goes to another line, the arrows go on from there. */
   const bring = (line: HTMLElement) => {
@@ -71,15 +72,9 @@
   <span class="number">{nth === 0 ? stepInBarOf(row) : ''}</span>
   {#if played}
     <b>{noteName(played.note)}</b>
-    {#if isLarge}
-      {#if played.chance !== undefined}<small>{chanceText(played.chance)}</small>{/if}
-    {:else}
-      <span class="number"
-        >{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span
-      >
-      <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
-      <small>{rest(played)}</small>
-    {/if}
+    <span class="number">{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span>
+    <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
+    <small>{isLarge ? chanceOf(played) : rest(played)}</small>
   {/if}
 </button>
 

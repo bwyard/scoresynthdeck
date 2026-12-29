@@ -29,7 +29,7 @@ const TIPS: readonly Guide[] = [
     isReading: true,
     steps: [
       'Press [Build], then Notes. There is a line for every step, from top to bottom. Touch a line to choose it, then change its note, add one or take it out. The arrows beside the name go to another layer, and a touch on the name shows all of them.',
-      'More has everything else: how loud and how long a note is, the next line or bar, and Show everything. That gives you thin lines, with how loud and how long every note is.',
+      'Every line says how loud its note is and how many steps it lasts. More has everything else: the next line or bar, and Show everything. That gives you thin lines, with the sound of every note.',
       'New layer, in More, gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
       'Earlier and Later, in More, move a note by one step. A bit late means that a note comes after its step, and very late that it is nearly at the next one. Put on step puts it right on the nearest.',

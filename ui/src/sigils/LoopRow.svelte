@@ -1,18 +1,19 @@
 <script lang="ts">
   import Boxes from '../glyphs/Boxes.svelte';
   import type { Session } from '../session.svelte';
-  import { LOOPS } from '../song';
+  import { barsText, LOOPS } from '../song';
   import Button from '../sparks/Button.svelte';
 
   type Props = { session: Session };
   /** Right after the first recording: one bar less or more. */
   const { session }: Props = $props();
   const { looping, tape } = $derived(session);
+  const length = $derived(barsText(looping.boxes.count));
 </script>
 
 <div
   role="group"
-  aria-label="Loop {looping.boxes.seconds} s"
+  aria-label="Loop {length}"
   onpointerdown={() => {
     looping.touch(true);
   }}
@@ -35,7 +36,7 @@
   <Button aria-label="Shorter loop" disabled={tape.song.bars === 1} onclick={() => looping.by(-1)}
     >−</Button
   >
-  <span><Boxes boxes={looping.boxes} /><b>{looping.boxes.seconds} s</b></span>
+  <span><Boxes boxes={looping.boxes} /><b>{length}</b></span>
   <Button
     aria-label="Longer loop"
     disabled={tape.song.bars === LOOPS.length}

@@ -31,7 +31,7 @@
     </MoreRow>
     {#if !isAll}
       <MoreRow name="This note">
-        <NoteTurners {listing} show={['step', 'loudness', 'length']} />
+        <NoteTurners {listing} show={['step']} />
       </MoreRow>
     {/if}
     <StepTools {session} />

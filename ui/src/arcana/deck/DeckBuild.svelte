@@ -32,6 +32,7 @@
 <div>
   <TopLine
     {session}
+    about={tape.plays === 'change' ? 'Plays only the change' : undefined}
     hint={isArranged ? session.calm.hint('build', 'Touch a part to open it') : undefined}
   >
     <h2>{titleOf(tape.song, tape.song.open)}</h2>

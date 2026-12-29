@@ -19,6 +19,8 @@ export type Boxed = {
 
 /** Anything that goes round and can get another length: a part, or a layer such as a kept loop. */
 export type Loop = {
+  /** Which one it is. Another one never takes its place. */
+  readonly key: string;
   readonly bars: number;
   readonly most: number;
   /** What can end up outside of it. */

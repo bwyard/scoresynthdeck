@@ -76,7 +76,7 @@ describe('a whole song with only Build and what it opens', () => {
     await record(60);
     await app.pressOnScreen('Layers');
     await pickLayer('1 ');
-    await app.pressOnScreen('Loop 9.6 s');
+    await app.pressOnScreen('Loop 4 bars');
     await app.pressOnScreen('1, 2.4 seconds');
     await app.pressOnScreen('Close');
     await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
@@ -346,7 +346,7 @@ describe('a whole song with only Build and what it opens', () => {
     await record(60);
     await app.pressOnScreen('Layers');
     await pickLayer('1 ');
-    await app.pressOnScreen('Loop 9.6 s');
+    await app.pressOnScreen('Loop 4 bars');
     await app.pressOnScreen('1, 2.4 seconds');
     await app.pressOnScreen('Close');
     await expect.poll(() => app.text('.device')).toContain('Length 1 bar');

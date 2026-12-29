@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { secondsOf } from '../length';
   import { goInto } from '../over';
   import type { Session } from '../session.svelte';
-  import { LOOPS } from '../song';
+  import { barsText, LOOPS } from '../song';
   import Button from '../sparks/Button.svelte';
 
   type Props = { session: Session };
@@ -11,11 +12,15 @@
   const { looping, tape } = $derived(session);
   const { tempo } = $derived(tape.song);
   const { bars, most, boxes } = $derived(looping.chosen);
+  // It also leaves when its layer is gone, and then it stays away.
+  onDestroy(() => {
+    looping.close();
+  });
 </script>
 
 <section aria-label="Loop" {@attach goInto('[aria-pressed=true]')}>
   <header>
-    <h2>Loop {boxes.seconds} seconds</h2>
+    <h2>Loop {barsText(boxes.count)}, {boxes.seconds} seconds</h2>
     <Button onclick={looping.close}>Close</Button>
   </header>
   <div>

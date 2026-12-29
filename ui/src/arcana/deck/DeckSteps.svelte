@@ -82,16 +82,14 @@
         onpointerdown={listing.hold}
         onwheel={listing.hold}
       >
-        {#if isAll}
-          <!-- Every line says these words itself to who can't see them. -->
-          <div class="headings" aria-hidden="true">
-            <small class="note">Note</small>
-            {#if listing.hasLoudness}
-              <small>Loud</small>
-              <small>Long</small>
-            {/if}
-          </div>
-        {/if}
+        <!-- Every line says these words itself to who can't see them. -->
+        <div class="headings" aria-hidden="true">
+          <small class="note">Note</small>
+          {#if listing.hasLoudness}
+            <small>Loud</small>
+            <small>Long</small>
+          {/if}
+        </div>
         <Scroll>
           {#each listing.rows as row, at (`${String(row.step)}.${String(row.nth)}`)}
             {const isNow = $derived(listing.isNow(row))}
@@ -143,14 +141,13 @@
   }
   .list {
     /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
-    --places: 3.4em 1.8em auto minmax(0, 1fr);
+    --places: 2.9em 1.6em 3em 2.2em 2.6em minmax(0, 1fr);
     display: grid;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
   }
   .all > .list {
     --places: 2.9em 1.4em 2.6em 2em 2.4em minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
   }
   .headings {
     display: grid;

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/svelte';
+import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { outsideText } from './length';
 import { EMPTY, TICKS_IN_BAR } from './song';
@@ -20,8 +20,7 @@ const layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [note(1), note(3), note(
 const LOOP: Song = { ...EMPTY, bars: 4, layers: [layer], canUndo: true };
 const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
 const sheet = () => within(onScreen().getByRole('region', { name: 'Loop' }));
-const loopButton = (seconds: string) =>
-  onScreen().getByRole('button', { name: `Loop ${seconds} s` });
+const loopButton = (length: string) => onScreen().getByRole('button', { name: `Loop ${length}` });
 
 const openLoop = async () => {
   const all = await openDrawn();
@@ -36,22 +35,22 @@ describe('the button for how long the loop is', () => {
       await before;
       await user.click(onScreen().getByRole('button', { name }));
     }, Promise.resolve());
-    await user.click(loopButton('9.6'));
+    await user.click(loopButton('4 bars'));
     await user.click(sheet().getByRole('button', { name: '6, 14.4 seconds' }));
-    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 14.4 seconds');
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 6 bars, 14.4 seconds');
     await user.click(sheet().getByRole('button', { name: 'Close' }));
-    expect(loopButton('14.4')).toBeVisible();
+    expect(loopButton('6 bars')).toBeVisible();
     expect(onScreen().queryByRole('region', { name: 'Loop' })).toBeNull();
   });
 
   it('says how many notes are outside, and Undo brings them back', async () => {
     const { user } = await openLoop();
     await user.click(onScreen().getByRole('button', { name: 'Beat' }));
-    await user.click(loopButton('9.6'));
+    await user.click(loopButton('4 bars'));
     await user.click(sheet().getByRole('button', { name: '2, 4.8 seconds' }));
     expect(sheet().getByText('2 notes are outside now. Undo brings them back.')).toBeVisible();
     await user.click(button('Undo'));
-    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 9.6 seconds');
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 4 bars, 9.6 seconds');
     expect(sheet().queryByText(/outside/)).toBeNull();
   });
 
@@ -62,19 +61,19 @@ describe('the button for how long the loop is', () => {
     await user.click(onScreen().getByRole('button', { name: 'Lock' }));
     expect(deck.lock).toHaveBeenCalledWith(true);
     await user.click(onScreen().getByRole('button', { name: 'Beat' }));
-    await user.click(loopButton('9.6'));
+    await user.click(loopButton('4 bars'));
     await user.click(sheet().getByRole('button', { name: '2, 4.8 seconds' }));
     expect(sheet().getByText('Locked. Only longer works.')).toBeVisible();
-    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 9.6 seconds');
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 4 bars, 9.6 seconds');
     await user.click(sheet().getByRole('button', { name: '5, 12.0 seconds' }));
-    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 12.0 seconds');
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 5 bars, 12.0 seconds');
     expect(sheet().queryByText(/Locked/)).toBeNull();
   });
 
   it('leaves the arrows in the box until it is closed, and with the page it closes too', async () => {
     const { user } = await openLoop();
     await user.click(onScreen().getByRole('button', { name: 'Beat' }));
-    await user.click(loopButton('9.6'));
+    await user.click(loopButton('4 bars'));
     expect(sheet().getByRole('button', { name: '4, 9.6 seconds' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Sound after' }).closest('[inert]')).not.toBeNull();
     steer(screen.getByRole('region', { name: 'Screen' }), 'ok');
@@ -89,11 +88,27 @@ describe('a layer with a length of its own', () => {
     await user.click(onScreen().getByRole('button', { name: 'Layers' }));
     const row = onScreen().getAllByRole('button', { name: /^1 .* 100$/ })[0];
     if (row) await user.click(row);
-    await user.click(loopButton('9.6'));
+    await user.click(loopButton('4 bars'));
     expect(sheet().getByRole('button', { name: '5, 12.0 seconds' })).toBeDisabled();
     await user.click(sheet().getByRole('button', { name: '1, 2.4 seconds' }));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'round', layer: 0, bars: 1 });
-    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 2.4 seconds');
+    expect(sheet().getByRole('heading')).toHaveTextContent('Loop 1 bar, 2.4 seconds');
+    expect(sheet().getByRole('button', { name: 'Close' })).toBeVisible();
+  });
+
+  it('never lets the box go on to the part when the layer is gone', async () => {
+    const { deck, user } = await openLoop();
+    deck.start({ ...LOOP, layers: [layer, layer] });
+    await user.click(onScreen().getByRole('button', { name: 'Layers' }));
+    const row = onScreen().getAllByRole('button', { name: /^2 .* 100$/ })[0];
+    if (row) await user.click(row);
+    await user.click(loopButton('4 bars'));
+    deck.start(LOOP);
+    await waitFor(() => {
+      expect(onScreen().queryByRole('region', { name: 'Loop' })).toBeNull();
+    });
+    deck.start({ ...LOOP, layers: [layer, layer] });
+    expect(onScreen().queryByRole('region', { name: 'Loop' })).toBeNull();
   });
 });
 
@@ -115,11 +130,11 @@ describe('the first recording', () => {
     expect(row()).toBeNull();
     await user.click(button('Record'));
     expect(deck.record).toHaveBeenLastCalledWith(false);
-    expect(row()).toHaveAccessibleName('Loop 7.2 s');
+    expect(row()).toHaveAccessibleName('Loop 3 bars');
     await user.click(onScreen().getByRole('button', { name: 'Shorter loop' }));
-    expect(row()).toHaveAccessibleName('Loop 4.8 s');
+    expect(row()).toHaveAccessibleName('Loop 2 bars');
     await user.click(onScreen().getByRole('button', { name: 'Longer loop' }));
-    expect(row()).toHaveAccessibleName('Loop 7.2 s');
+    expect(row()).toHaveAccessibleName('Loop 3 bars');
   });
 
   it('takes the row away after two rounds without a touch, with a new recording and with another page', async () => {

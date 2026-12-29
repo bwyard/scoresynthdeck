@@ -16,8 +16,8 @@ are welcome, but no row may go.**
 | All parts, one touch opens one | `Build` > `Verse, place 2` |
 | How often a part plays, on the part | `Build` > `2 times` |
 | The length of every part, on the part | `Build` > `3 bars` (only when the parts are not all as long) |
-| The length of the open part | `Build` > `Loop 4.8 s` |
-| Another length for it, in the box of Loop | `Build` > `Loop 4.8 s` > `3, 7.2 seconds` |
+| The length of the open part | `Build` > `Loop 2 bars` |
+| Another length for it, in the box of Loop | `Build` > `Loop 2 bars` > `3, 7.2 seconds` |
 | The ending of a part, on the part | `Build` > `silence` |
 | "At the next bar" on the part that comes next | `Build` > `at the next bar` |
 | Which part is open, and whether a change is only here | `Build` > `Verse` |
@@ -70,8 +70,8 @@ are welcome, but no row may go.**
 | "Also playing", with the names | `Beat` > `More` > `Also playing: Kick` |
 | The dots of other sounds on the steps | `Beat` > `More` > `Show them on the steps` |
 | Speed, as a number | `Beat` > `Speed` |
-| Loop | `Beat` > `Loop 4.8 s` |
-| Another length, in the box of Loop | `Beat` > `Loop 4.8 s` > `1, 2.4 seconds` |
+| Loop | `Beat` > `Loop 2 bars` |
+| Another length, in the box of Loop | `Beat` > `Loop 2 bars` > `1, 2.4 seconds` |
 | Swing | `Beat` > `More` > `Swing` |
 | Knob 1: Row | `Beat` > `Row` |
 | Knob 2: Group | `Beat` > `Group` |
@@ -86,8 +86,8 @@ are welcome, but no row may go.**
 | The part it is for | `Build` > `Notes` > `Bar 1, step 2` > `in Verse, everywhere` |
 | New layer | `Build` > `Notes` > `More` > `New layer` |
 | All parts | `Build` > `Notes` > `More` > `All parts` |
-| Loop | `Build` > `Notes` > `Loop 4.8 s` |
-| Another length, in the box of Loop | `Build` > `Notes` > `Loop 4.8 s` > `1, 2.4 seconds` |
+| Loop | `Build` > `Notes` > `Loop 2 bars` |
+| Another length, in the box of Loop | `Build` > `Notes` > `Loop 2 bars` > `1, 2.4 seconds` |
 | "This beat goes round every bar" | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `This beat goes round every bar` |
 | "A note here gets", with the sound | `Build` > `Notes` > `More` > `New layer` > `More` > `A note here gets` |
 | "What you play is written down" | `Build` > `Notes` > `More` > `Keys write` > `What you play is written down` |
@@ -95,8 +95,8 @@ are welcome, but no row may go.**
 | A line for every step | `Build` > `Notes` > `Bar 1, step 2` |
 | About 15 lines at once | `Build` > `Notes` > `More` > `Show everything` |
 | The column with the note | `Build` > `Notes` > `C4` |
-| The column Loud | `Build` > `Notes` > `More` > `Show everything` > `Close` > `Loud` |
-| The column Long | `Build` > `Notes` > `More` > `Show everything` > `Close` > `Long` |
+| The column Loud | `Build` > `Notes` > `Loud` |
+| The column Long | `Build` > `Notes` > `Long` |
 | The column with "a bit late" and the sound | `Build` > `Notes` > `More` > `Show everything` > `Close` > `a bit late` |
 | Bar before | `Build` > `Notes` > `More` > `Bar before` |
 | Line before | `Build` > `Notes` > `More` > `Line before` |
@@ -108,10 +108,10 @@ are welcome, but no row may go.**
 | Which step it is | `Build` > `Notes` > `More` > `Step 1` |
 | Lower note | `Build` > `Notes` > `Lower note` |
 | Higher note | `Build` > `Notes` > `Higher note` |
-| Softer | `Build` > `Notes` > `More` > `Softer` |
-| Louder | `Build` > `Notes` > `More` > `Louder` |
-| Shorter | `Build` > `Notes` > `More` > `Shorter` |
-| Longer | `Build` > `Notes` > `More` > `Longer` |
+| Softer | `Build` > `Notes` > `Softer` |
+| Louder | `Build` > `Notes` > `Louder` |
+| Shorter | `Build` > `Notes` > `Shorter` |
+| Longer | `Build` > `Notes` > `Longer` |
 | Add, with the note | `Build` > `Notes` > `Add` |
 | Take away | `Build` > `Notes` > `Take out` |
 | Extras | `Build` > `Notes` > `More` > `Extras` |

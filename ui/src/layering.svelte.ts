@@ -152,6 +152,8 @@ export const createLayering = ({ tape, say }: Around) => {
     const own = layer === null ? undefined : tape.song.layers[layer];
     if (!canBeShorter || !row || layer === null || !own) return undefined;
     return {
+      // With a layer less, or in another part, that number can be another layer.
+      key: [tape.song.open, tape.song.layers.length, layer].join(),
       bars: row.bars,
       most,
       layers: [{ ...own, bars: null }],
