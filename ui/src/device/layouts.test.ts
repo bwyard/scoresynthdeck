@@ -62,12 +62,12 @@ describe.each(LAYOUTS)('layout $title', ({ deck, items }) => {
 });
 
 it('the last one is the one before it in a mirror', () => {
-  const [, , byHand, mirrored] = LAYOUTS.map(({ deck }) => deck);
+  const [, byHand, mirrored] = LAYOUTS.map(({ deck }) => deck);
   const middle = (name: string, deck = byHand) => {
     const item = deck?.front.find((one) => one.name === name);
     return (item?.x ?? 0) + (item?.width ?? 0) / 2;
   };
-  ['Play', 'Undo', 'Octave +', 'Fade', 'Screen'].forEach((name) => {
+  ['Play', 'Undo', 'Octave +', 'Scroll knob', 'Fade', 'Screen'].forEach((name) => {
     expect(middle(name, mirrored)).toBeCloseTo(CHOSEN_DECK.width - middle(name), 5);
   });
 });

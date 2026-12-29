@@ -173,13 +173,13 @@ export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, si
 
 /** What is around the screen, and what only a computer key or a MIDI device can do. */
 export const AROUND = list(
-  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
+  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
 const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
-    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Sound − | Sound + | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons A | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Sound − | Sound + | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
   ),
 ];
 

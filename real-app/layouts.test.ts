@@ -38,15 +38,7 @@ describe('trying other layouts and sizes', () => {
     expect(usual).toBeLessThan(0.3);
     await app.press('Try layouts and sizes');
     app.ear.forget();
-    const names = [
-      'Buttons A',
-      'Buttons B',
-      'Buttons C',
-      '5 inch',
-      '7 inch',
-      '8 inch',
-      'Buttons Now',
-    ];
+    const names = ['Buttons B', 'Buttons C', '5 inch', '7 inch', '8 inch', 'Buttons Now'];
     await names.reduce(async (before, name) => {
       await before;
       await app.press(name);

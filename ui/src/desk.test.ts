@@ -16,7 +16,7 @@ const slide = (name: string, value: number) =>
 describe('the page the computer opens with', () => {
   it('is the deck itself, with everything the design has, at its place', async () => {
     await openDrawn();
-    const { buttons, arrows, pads, knobs, sliders, keys } = CHOSEN_DECK;
+    const { buttons, arrows, scroll, pads, knobs, sliders, keys } = CHOSEN_DECK;
     const scaleOf = (element: HTMLElement, width: number) =>
       parseFloat(element.style.width) / width;
     const [first] = pads;
@@ -31,7 +31,7 @@ describe('the page the computer opens with', () => {
     const drawn = [...document.querySelectorAll<HTMLElement>('.case button')].filter(
       (it) => !it.closest('.device'),
     );
-    const pressed = [...buttons, ...arrows, ...pads, ...keys];
+    const pressed = [...buttons, ...arrows, ...(scroll ? [scroll] : []), ...pads, ...keys];
     expect(drawn.map((it) => nameOf(it).replace(/,.*/, ''))).toEqual(
       pressed.map(({ name }) => name),
     );

@@ -78,8 +78,8 @@ describe('trying layouts and sizes', () => {
     const right = leftOf(drawnButton(/^Pad 1,/));
     await user.click(button('5 inch'));
     expect(screen.getByText(/^The case is 22 by 14 cm/)).toBeVisible();
-    expect(screen.getByText('A, B and C are only there for 8 inch.')).toBeVisible();
-    expect(button('Buttons A')).toBeDisabled();
+    expect(screen.getByText('B and C are only there for 8 inch.')).toBeVisible();
+    expect(button('Buttons B')).toBeDisabled();
     expect(screen.getByText(/it has no sliders/)).toBeVisible();
     expect(screen.queryByRole('slider', { name: 'Volume' })).toBeNull();
     expect(isOn('Buttons Now')).toBe(true);
@@ -187,19 +187,15 @@ describe.each(NAMES)('with the layout $title', ({ id }: { id: LayoutId }) => {
 it.each([
   {
     id: 'now',
-    stops: 'screen Play Record Click Undo Sounds Octave − Octave + ▲ Pad Knob Fade Key',
-  },
-  {
-    id: 'a',
-    stops: 'screen Play Record Click Sounds Undo Octave + Octave − ▲ Pad Knob Fade Key',
+    stops: 'screen Play Record Click Sounds Undo Octave + Octave − ▲ Scroll knob Pad Knob Fade Key',
   },
   {
     id: 'b',
-    stops: 'screen Undo Click Sounds ▲ Pad Knob Fade Play Record Octave + Octave − Key',
+    stops: 'screen Undo Click Sounds ▲ Scroll knob Pad Knob Fade Play Record Octave + Octave − Key',
   },
   {
     id: 'c',
-    stops: '▲ Sounds Click Undo Pad Fade Play Record Octave + Octave − screen Knob Key',
+    stops: '▲ Scroll knob Sounds Click Undo Pad Fade Play Record Octave + Octave − screen Knob Key',
   },
 ])('Tab goes through layout $id as it looks', async ({ id, stops }) => {
   await open({ trying: `${id},8` });

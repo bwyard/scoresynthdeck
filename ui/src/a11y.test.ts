@@ -106,16 +106,13 @@ describe('the window has no accessibility mistakes', () => {
     expect(await mistakes()).toEqual([]);
   });
 
-  it.each(['7 inch', '8 inch', 'Buttons A', 'Buttons B', 'Buttons C'])(
-    'while %s is tried',
-    async (name) => {
-      const { user } = await open(false);
-      await user.click(screen.getByRole('button', { name: 'Try layouts and sizes' }));
-      await user.click(screen.getByRole('button', { name }));
-      expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
-      expect(await mistakes()).toEqual([]);
-    },
-  );
+  it.each(['7 inch', '8 inch', 'Buttons B', 'Buttons C'])('while %s is tried', async (name) => {
+    const { user } = await open(false);
+    await user.click(screen.getByRole('button', { name: 'Try layouts and sizes' }));
+    await user.click(screen.getByRole('button', { name }));
+    expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
+    expect(await mistakes()).toEqual([]);
+  });
 
   it('in help, and while a guide is shown', async () => {
     const { user } = await open(false);
