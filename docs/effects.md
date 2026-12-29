@@ -149,7 +149,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 
 ## Saving
 
-- Song format 10. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
+- A song with chains has format 8. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
 - All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
   changing old songs
 - The effect of a sound goes along with kept sounds, kits and kept loops, to a free place in the other song. If there is none, the

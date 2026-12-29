@@ -1,7 +1,8 @@
 use deck_core::{
-    Ahead, Arrange, Change, Clip, Event, Extra, LONGEST, Layer, Line, MOST_FRAMES_IN_A_SONG, Mix,
-    Note, Output, PARTS, Part, Point, Pull, Rig, STEP, Sample, Sent, Song, Span, Strip, Take,
-    Track, changed, chooses_word, first_parts, with_once,
+    Ahead, Arrange, BAR, Change, Clip, EffectDial, Effects, Event, Extra, LONGEST, Layer, Line,
+    MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS, Part, Point, Pull, Rig, STEP, Sample, Sent,
+    Song, Span, Strip, SweepDial, SweepPoint, Take, Track, Turn, Whose, changed, chooses_word,
+    first_parts, with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -11,6 +12,10 @@ const MOST_UNDOS: usize = 200;
 const EARLY: i64 = STEP / 2;
 /// After this long without news, in ticks, a hand on the theremin stood still and did not glide.
 const STILL: i64 = 48;
+/// A knob that was only touched, or turned by less, makes no move.
+const TOUCHED: f32 = 0.02;
+/// How far a knob can go at once in a slow turn. More than that is a jump.
+const SLOWLY: f32 = 0.05;
 
 type Key = (u8, u8);
 type Parts = [Part; PARTS];
@@ -33,6 +38,93 @@ impl Before {
             is_picked,
         }
     }
+}
+
+/// A knob that somebody turns while it records.
+#[derive(Clone, Copy, Debug)]
+struct Turning {
+    whose: Whose,
+    dial: SweepDial,
+    /// Where it was before the first turn.
+    before: f32,
+    /// Where the turn began, and where it was written last.
+    first: Option<SweepPoint>,
+    last: Option<SweepPoint>,
+}
+
+impl Turning {
+    fn is_of(&self, whose: &Whose, dial: SweepDial) -> bool {
+        self.dial == dial && self.whose.is_same(whose)
+    }
+
+    /// The same while it is turned. What was only touched a while ago has nothing to do with this turn.
+    fn at(self, now: SweepPoint, value: f32) -> Self {
+        let is_new = |first: &SweepPoint| (0..=BAR).contains(&(now.at - first.at));
+        let first = self
+            .first
+            .filter(|first| self.last.is_some() || is_new(first));
+        let begin = SweepPoint { at: now.at, value };
+        Self {
+            first: Some(first.unwrap_or(begin)),
+            ..self
+        }
+    }
+
+    fn is_only_touched(&self, now: SweepPoint) -> bool {
+        let first = self.first.map_or(now.value, |first| first.value);
+        self.last.is_none() && (now.value - first).abs() < TOUCHED
+    }
+
+    /// Where it goes on from, and whether it went from there to here without a stop.
+    fn goes_on(&self, now: SweepPoint) -> Option<(SweepPoint, bool)> {
+        let from = self.last.or(self.first)?;
+        let passed = now.at - from.at;
+        let is_slow = passed <= BAR && (now.value - from.value).abs() <= SLOWLY;
+        Some((from, passed >= 0 && (passed <= STILL || is_slow)))
+    }
+}
+
+/// Which knob an event turns, whose it is, and from where to where.
+fn turn_in(event: Event, parts: &Parts, effects: Effects) -> Option<(Whose, SweepDial, f32, f32)> {
+    let (part, dial, value) = match event {
+        Event::Knob { part, knob, value } => (part, SweepDial::Knob { knob }, value),
+        Event::Shape { part, dial, value } => (part, SweepDial::Shape { dial }, value),
+        Event::Effect { dial, value } => {
+            let whose = Whose::Song;
+            let from = effects.of(dial);
+            return Some((
+                whose,
+                SweepDial::Effect { dial },
+                from,
+                value.clamp(0.0, 1.0),
+            ));
+        }
+        _ => return None,
+    };
+    let voice = *parts.get(usize::from(part))?;
+    let from = match dial {
+        SweepDial::Knob { knob } => *voice.knobs.get(usize::from(knob))?,
+        SweepDial::Shape { dial } => voice.shape.of(dial),
+        SweepDial::Effect { .. } => return None,
+    };
+    let whose = Whose::Sound { part, voice };
+    Some((whose, dial, from, value.clamp(0.0, 1.0)))
+}
+
+/// Where the effects are when this knob is back where it was before it was turned.
+fn put_back(effects: Effects, knob: &Turning) -> Effects {
+    match knob.dial {
+        SweepDial::Effect { dial } => with_dial(effects, dial, knob.before),
+        _ => effects,
+    }
+}
+
+fn with_dial(effects: Effects, dial: EffectDial, value: f32) -> Effects {
+    let song = Song {
+        effects,
+        ..Song::default()
+    };
+    song.changed(Change::Effect { dial, value }).effects
 }
 
 /// Something that was played, however many notes it has. Each has a number of its own.
@@ -66,6 +158,11 @@ struct Recording {
     reached: i64,
     /// Made by the first note, so that recording nothing adds nothing.
     layer: Option<usize>,
+    /// Whether anything was recorded since it began, or since the layers moved.
+    has_begun: bool,
+    /// The knobs that were turned, and where the effects are by what was heard so far.
+    turning: Vec<Turning>,
+    effects: Effects,
     /// Something else was changed since the last note, so the next one can be undone by itself.
     interrupted: bool,
     /// The notes that are held, by part and note.
@@ -191,6 +288,20 @@ fn with_layer(
 }
 
 impl Recording {
+    /// Whoever takes a turn back begins another one with the next.
+    fn without_turns(self) -> Self {
+        let turning = self.turning.into_iter();
+        let turning = turning.map(|knob| Turning {
+            first: None,
+            last: None,
+            ..knob
+        });
+        Self {
+            turning: turning.collect(),
+            ..self
+        }
+    }
+
     fn interrupted(self) -> Self {
         Self {
             interrupted: true,
@@ -394,6 +505,7 @@ impl Recorder {
                     bars: first.bars,
                     ..song.clone()
                 }
+                .with_moves_until(first.bars)
             } else {
                 closed(song)
             })
@@ -417,7 +529,7 @@ impl Recorder {
             return self;
         };
         let bars = self.song.bars_until(reached);
-        self.with_end(|song| song.clone().closed(bars))
+        self.with_end(|song| song.clone().closed(bars).with_moves_until(bars))
     }
 
     /// Without anything in it, for another song. A length that nobody picked does not stay.
@@ -442,10 +554,12 @@ impl Recorder {
     }
 
     pub fn edited(self, change: Change) -> Self {
-        if let Change::Bars { .. } = change {
+        if let Change::Bars { bars } = change {
             return Self {
                 is_picked: true,
-                ..self.with_end(Song::clone).changed(change)
+                ..self
+                    .with_end(|song| song.clone().with_moves_until(bars))
+                    .changed(change)
             };
         }
         self.changed(change)
@@ -466,6 +580,7 @@ impl Recorder {
                 | Change::NewLayer
                 | Change::RemoveLayer { .. }
                 | Change::Round { .. }
+                | Change::Sweep { .. }
                 | Change::Pull { .. }
                 | Change::Split { .. }
         );
@@ -645,6 +760,7 @@ impl Recorder {
             chosen: self.chosen,
             recording: self.recording.map(|recording| Recording {
                 layer: None,
+                has_begun: false,
                 steps: Vec::new(),
                 first: None,
                 ..recording
@@ -719,11 +835,14 @@ impl Recorder {
     /// Goes back one change. While it records, that is the last thing that was played.
     pub fn undone(mut self) -> Self {
         let played = self.recording.as_mut().and_then(|now| now.steps.pop());
+        self.recording = self.recording.map(Recording::without_turns);
         if let Some(last) = played {
+            self = self.without_lost_moves(&last.song);
             return Self {
                 song: self.as_now(&last.song),
                 ..self
-            };
+            }
+            .without_lost_layer();
         }
         let Some(last) = self.song_before().cloned() else {
             return self;
@@ -734,6 +853,7 @@ impl Recorder {
             self.chosen = [None; PARTS];
         }
         self.is_picked = last.is_picked;
+        self = self.without_lost_moves(&last.song);
         Self {
             song: self.as_now(&last.song),
             recording: self.recording.map(Recording::interrupted),
@@ -815,6 +935,7 @@ impl Recorder {
             before: Vec::new(),
             recording: Some(Recording {
                 first_loop: Some(first),
+                effects: self.song.effects,
                 ..Recording::default()
             }),
             ..self
@@ -825,7 +946,28 @@ impl Recorder {
     pub fn finished(self, now: Option<i64>) -> Self {
         Self {
             recording: None,
-            ..self.let_go(now).measured()
+            ..self.let_go(now).measured().with_moves()
+        }
+    }
+
+    /// With the moves as they are kept. An effect that has one goes back to where it was before, because the other
+    /// parts of the song have it from there.
+    fn with_moves(self) -> Self {
+        let turning = self.recording.iter().flat_map(|now| &now.turning);
+        let moved: Vec<_> = turning
+            .filter(|knob| self.song.sweeps(&knob.whose, knob.dial))
+            .collect();
+        if moved.is_empty() {
+            return self;
+        }
+        let song = Song::clone(&self.song).with_thin_sweeps();
+        let song = Song {
+            effects: moved.into_iter().fold(song.effects, put_back),
+            ..song
+        };
+        Self {
+            song: self.next(song),
+            ..self
         }
     }
 
@@ -904,11 +1046,14 @@ impl Recorder {
         if let Some(chosen) = part.and_then(|part| self.chosen.get_mut(part)) {
             *chosen = None;
         }
+        let effects = self.recording.as_ref().map(|now| now.effects);
+        let turn = effects.and_then(|effects| turn_in(event, &self.parts, effects));
         let next = Self {
             parts: changed(self.parts, event),
             ahead: Vec::new(),
             ..self.reaching(at)
-        };
+        }
+        .with_effect(event);
         if next.recording.as_ref().is_some_and(|now| now.is_paused) {
             return next;
         }
@@ -938,8 +1083,113 @@ impl Recorder {
                     volume,
                 }),
             (_, Event::Theremin { .. } | Event::AllOff) => next.taken_away(at),
+            (Some(at), _) if at >= 0 => match turn {
+                Some((whose, dial, from, value)) => {
+                    next.turned_by((whose, dial, from), SweepPoint { at, value })
+                }
+                None => next,
+            },
             _ => next,
         }
+    }
+
+    fn with_effect(mut self, event: Event) -> Self {
+        if let (Some(recording), Event::Effect { dial, value }) = (&mut self.recording, event) {
+            recording.effects = with_dial(recording.effects, dial, value);
+        }
+        self
+    }
+
+    /// With an effect where it was before, when going back to this song takes away its move that is recorded now.
+    fn without_lost_moves(mut self, before: &Song) -> Self {
+        let Some(recording) = &mut self.recording else {
+            return self;
+        };
+        let has = |song: &Song, knob: &Turning| song.sweeps(&knob.whose, knob.dial);
+        let is_lost = |knob: &&Turning| has(&self.song, knob) && !has(before, knob);
+        let gone: Vec<_> = recording.turning.iter().filter(is_lost).copied().collect();
+        let back = |effects| gone.iter().fold(effects, put_back);
+        recording.effects = back(recording.effects);
+        let effects = back(self.song.effects);
+        self.song = Arc::new(Song {
+            effects,
+            ..Song::clone(&self.song)
+        });
+        self
+    }
+
+    /// Whether a move of this knob would be heard in the part that is recorded into.
+    fn can_turn(&self, whose: &Whose, dial: SweepDial) -> bool {
+        let Whose::Sound { part, voice } = whose else {
+            return true;
+        };
+        let is_list = |knob| !whose.knobs().any(|(at, _)| at == knob);
+        if matches!(dial, SweepDial::Knob { knob } if is_list(knob)) {
+            return false;
+        }
+        let mut held = self.recording.iter().flat_map(|now| now.held.keys());
+        held.any(|(held, _)| held == part) || self.song.plays(*part, voice)
+    }
+
+    /// Follows a knob, and lets the song turn it from now on.
+    fn turned_by(self, (whose, dial, from): (Whose, SweepDial, f32), now: SweepPoint) -> Self {
+        if !self.can_turn(&whose, dial) {
+            return self;
+        }
+        let knobs = self.recording.iter().flat_map(|now| &now.turning);
+        let known = knobs.copied().find(|it| it.is_of(&whose, dial));
+        let knob = known.unwrap_or(Turning {
+            whose,
+            dial,
+            before: from,
+            first: None,
+            last: None,
+        });
+        let knob = knob.at(now, from);
+        if knob.is_only_touched(now) {
+            self.with_turning(knob)
+        } else {
+            self.with_turn(knob, now)
+        }
+    }
+
+    fn with_turn(self, knob: Turning, now: SweepPoint) -> Self {
+        let Some((from, goes_on)) = knob.goes_on(now) else {
+            return self;
+        };
+        let (whose, dial) = (knob.whose, knob.dial);
+        let is_new = knob.last.is_none();
+        let begins = Turn {
+            from,
+            to: from,
+            goes_on: false,
+        };
+        let turn = Turn {
+            from,
+            to: now,
+            goes_on,
+        };
+        let change = |song: &Song| {
+            let first = (is_new && goes_on).then_some(begins);
+            first
+                .into_iter()
+                .chain([turn])
+                .fold(song.clone(), |song, turn| song.turned(whose, dial, turn))
+        };
+        self.recorded(None, is_new || !goes_on, change)
+            .with_turning(Turning {
+                last: Some(now),
+                ..knob
+            })
+    }
+
+    fn with_turning(mut self, knob: Turning) -> Self {
+        if let Some(recording) = &mut self.recording {
+            let turning = &mut recording.turning;
+            turning.retain(|it| !it.is_of(&knob.whose, knob.dial));
+            recording.turning.push(knob);
+        }
+        self
     }
 
     /// Follows a hand on the theremin.
@@ -990,14 +1240,26 @@ impl Recorder {
     /// Changes the layer that is recorded into. The first time, it is made, and goes where the sound that was
     /// played goes.
     fn written(self, output: Output, by: Option<u64>, change: impl Fn(Layer) -> Layer) -> Self {
+        let known = self.recording.as_ref().and_then(|now| now.layer);
+        let layer = known.unwrap_or(self.song.layers.len());
+        let next = self.recorded(by, true, |song| with_layer(song, (layer, output), &change));
+        Self {
+            recording: next.recording.map(|recording| Recording {
+                layer: Some(layer),
+                ..recording
+            }),
+            ..next
+        }
+    }
+
+    /// Goes on with what was recorded. All of it is one change afterwards, but until then every step of it can be
+    /// undone.
+    fn recorded(self, by: Option<u64>, is_step: bool, change: impl Fn(&Song) -> Song) -> Self {
         let Some(recording) = self.recording else {
             return self;
         };
-        let layer = recording.layer.unwrap_or(self.song.layers.len());
-        // All of it is one change afterwards. Until then every step of it can be undone.
-        let goes_on = recording.layer.is_some() && !recording.interrupted;
-        let with =
-            |song: &Song| Arc::new(with_layer(song, (layer, output), &change).followed_from(song));
+        let goes_on = recording.has_begun && !recording.interrupted;
+        let with = |song: &Song| Arc::new(change(song).followed_from(song));
         let since = recording.since(by).filter(|_| goes_on);
         let first = if goes_on { recording.first } else { by };
         let (before, steps) = match since {
@@ -1010,6 +1272,7 @@ impl Recorder {
                 });
                 (self.before, old.iter().cloned().chain(rest).collect())
             }
+            None if goes_on && !is_step => (self.before, recording.steps),
             None if goes_on => {
                 let song = Arc::clone(&self.song);
                 (self.before, remembered(recording.steps, Step { song, by }))
@@ -1025,7 +1288,7 @@ impl Recorder {
             song: with(&self.song),
             before,
             recording: Some(Recording {
-                layer: Some(layer),
+                has_begun: true,
                 interrupted: false,
                 steps,
                 first,
@@ -2343,7 +2606,10 @@ mod tests {
             (120, dark(0.9)),
             (150, off(60)),
         ]);
-        assert_eq!(recorder.song().layers[0].notes[0].voice.shape.cutoff, 0.2);
+        // The turn is a move, and the note is beside it.
+        let notes = recorder.song().layers.iter().flat_map(|it| &it.notes);
+        let cutoffs: Vec<_> = notes.map(|note| note.voice.shape.cutoff).collect();
+        assert_eq!(cutoffs, [0.2]);
         assert_eq!(recorder.to_save().parts[0].shape.cutoff, 0.9);
     }
 
@@ -3029,10 +3295,288 @@ mod tests {
         Paste(Track, i64),
     }
 
+    const CUTOFF: SweepDial = SweepDial::Shape {
+        dial: ShapeDial::Cutoff,
+    };
+
+    fn filter(value: f32) -> Event {
+        turned(0, CUTOFF, value)
+    }
+
+    fn echo(value: f32) -> Event {
+        let dial = EffectDial::Echo;
+        turned(0, SweepDial::Effect { dial }, value)
+    }
+
+    /// The points of every move, by the layer they are in.
+    fn moves(recorder: &Recorder) -> Vec<(usize, Vec<(i64, f32)>)> {
+        let layers = recorder.song().layers.iter().enumerate();
+        let of = |sweep: &deck_core::Sweep| {
+            let points = sweep.points().iter();
+            points.map(|point| (point.at, point.value)).collect()
+        };
+        layers
+            .filter_map(|(at, layer)| Some((at, of(layer.sweep.as_ref()?))))
+            .collect()
+    }
+
+    /// Records two bars, with a layer of one note already there.
+    fn with_a_note() -> Recorder {
+        played(in_two_bars().started(), &[(0, on(60)), (200, off(60))])
+            .finished(Some(300))
+            .started()
+    }
+
+    #[test]
+    fn a_move_in_the_first_recording_is_as_long_as_the_loop_and_nothing_turned_is_lost() {
+        let bars = |turns: &[(i64, f32)], end| {
+            let turns: Vec<_> = turns.iter().map(|&(at, v)| (at, filter(v))).collect();
+            let begun = recording(&[(0, on(60)), (200, off(60))]);
+            let recorder = played(begun, &turns).finished(Some(end));
+            let song = recorder.song();
+            let last = moves(&recorder)[0].1.last().copied().unwrap();
+            assert_eq!(song.layers[1].bars.unwrap_or(song.bars), song.bars);
+            (song.bars, last)
+        };
+        let late = BAR + BAR / 4;
+        assert_eq!(bars(&[(0, 0.9), (BAR / 2, 0.3)], BAR), (1, (BAR / 2, 0.3)));
+        // Record was pressed nearest to one bar, but the knob still turned after that.
+        assert_eq!(bars(&[(BAR, 0.9), (late, 0.3)], late), (2, (late, 0.3)));
+    }
+
+    #[test]
+    fn undo_in_the_first_recording_takes_the_move_back_before_the_note() {
+        let begun = recording(&[(0, on(60)), (200, off(60))]);
+        let recorder = played(begun, &[(400, filter(0.8)), (440, filter(0.3))]);
+        let note = recorder.clone().undone();
+        assert!(moves(&note).is_empty() && note.is_first_loop());
+        assert_eq!(times(&note), [vec![(0, 200)]]);
+        let recorder = recorder.finished(Some(BAR));
+        assert_eq!(moves(&recorder).len(), 1);
+        assert!(recorder.undone().song().is_empty());
+    }
+
+    #[test]
+    fn a_knob_that_is_turned_while_recording_is_a_layer_and_one_undo() {
+        // Every step of a MIDI knob is a little further.
+        let turn: Vec<_> = (0..=60)
+            .map(|n| (n * 100, filter(1.0 - n as f32 / 100.0)))
+            .collect();
+        let recorder = played(with_a_note(), &turn);
+        assert_eq!(recorder.song().layers.len(), 2);
+        let recorder = recorder.finished(Some(7_000));
+        let all = moves(&recorder);
+        assert_eq!(all.len(), 1);
+        let (layer, points) = &all[0];
+        assert_eq!(*layer, 1);
+        assert!(points.len() < 6, "it has stairs: {points:?}");
+        let last = points.last().copied().unwrap();
+        assert_eq!(last.0, 6_000);
+        assert!((points[0].1 - 1.0).abs() < 0.01 && (last.1 - 0.4).abs() < 0.01);
+        let undone = recorder.undone();
+        assert_eq!(undone.song().layers.len(), 1);
+        assert_eq!(moves(&undone).len(), 0);
+    }
+
+    #[test]
+    fn a_knob_is_only_kept_while_it_records() {
+        let turn = [(100, filter(0.9)), (200, filter(0.5))];
+        let not = vec![
+            played(with_a_note().finished(None), &turn),
+            played(with_a_note().paused(), &turn),
+            played(with_a_note(), &[(-900, filter(0.5)), (-300, filter(0.2))]),
+            // A touch, and a knob of a sound that is not in this part.
+            played(with_a_note(), &[(100, filter(0.99)), (200, filter(1.0))]),
+            played(with_a_note(), &[(100, turned(5, CUTOFF, 0.2))]),
+            played(recording(&[]), &turn),
+        ];
+        for (at, recorder) in not.into_iter().enumerate() {
+            let layers = recorder.song().layers.len();
+            assert!(moves(&recorder).is_empty(), "number {at}");
+            assert_eq!(recorder.finished(Some(400)).song().layers.len(), layers);
+        }
+        assert_eq!(moves(&played(with_a_note(), &turn)).len(), 1);
+    }
+
+    #[test]
+    fn a_knob_that_picks_from_a_list_makes_no_move() {
+        let speech = (0_u8..)
+            .zip(&deck_core::SOUNDS)
+            .find(|(_, sound)| sound.name == "Robot voice")
+            .map(|(sound, _)| Event::Sound { part: 0, sound })
+            .unwrap();
+        let knob = |knob, value| turned(0, SweepDial::Knob { knob }, value);
+        let turn = |knob_nr| {
+            let begin = [(0, speech), (0, on(60))];
+            let turn = [(100, knob(knob_nr, 0.1)), (200, knob(knob_nr, 0.9))];
+            moves(&played(recording(&begin), &turn)).len()
+        };
+        assert_eq!([turn(0), turn(1)], [0, 1]);
+    }
+
+    #[test]
+    fn a_held_note_is_enough_for_a_move_and_both_are_there_afterwards() {
+        let recorder = recording(&[
+            (0, on(60)),
+            (100, filter(0.8)),
+            (900, filter(0.3)),
+            (1_000, off(60)),
+        ])
+        .finished(Some(1_100));
+        assert_eq!(recorder.song().layers.len(), 2);
+        assert_eq!(moves(&recorder).len(), 1);
+        let notes = recorder.song().layers.iter().map(|it| it.notes.len());
+        assert_eq!(notes.sum::<usize>(), 1);
+        let undone = recorder.undone();
+        assert!(undone.song().is_empty() && !undone.can_undo());
+    }
+
+    #[test]
+    fn undo_while_recording_takes_back_a_whole_turn_and_not_a_step_of_it() {
+        let recorder = with_a_note();
+        let recorder = played(
+            recorder,
+            &[
+                (100, filter(0.97)),
+                (140, filter(0.8)),
+                (180, filter(0.6)),
+                // A while later, and far from there.
+                (3_000, filter(0.2)),
+                (3_040, filter(0.1)),
+            ],
+        );
+        let second = moves(&recorder);
+        let first = recorder.undone();
+        assert_ne!(moves(&first), second);
+        assert_eq!(moves(&first)[0].1.last().map(|it| it.0), Some(180));
+        let none = first.undone();
+        assert_eq!(moves(&none).len(), 0);
+        assert_eq!(none.song().layers.len(), 1);
+        // And a note after that goes into a layer of its own.
+        let next = played(none, &[(4_000, on(62)), (4_100, off(62))]);
+        assert_eq!(times(&next), [vec![(0, 200)], vec![(4_000, 100)]]);
+    }
+
+    #[test]
+    fn a_move_goes_on_while_its_part_plays_again() {
+        let times = Arrange::Times { place: 0, times: 2 };
+        let twice = with_a_note().finished(None);
+        let twice = twice.edited(Change::Arrange { how: times }).started();
+        let bar = |n: i64| n * BAR / 2;
+        let turn: Vec<_> = (0..8)
+            .map(|n| (bar(n), filter(1.0 - n as f32 * 0.04)))
+            .collect();
+        let recorder = played(twice, &turn).finished(Some(BAR * 4));
+        assert_eq!(recorder.song().layers[1].bars, Some(4));
+        assert_eq!(moves(&recorder)[0].1.last().map(|it| it.0), Some(bar(7)));
+    }
+
+    #[test]
+    fn an_effect_goes_back_to_where_it_was_and_only_its_part_has_the_move() {
+        let edit = |value| Change::Effect {
+            dial: EffectDial::Echo,
+            value,
+        };
+        let recorder = Recorder::default().edited(edit(0.1)).started();
+        // The window turns it, and the deck says a little later when that was.
+        let recorder = [(0, 0.2), (400, 0.4), (800, 0.6)]
+            .into_iter()
+            .fold(recorder, |recorder, (at, value)| {
+                recorder.edited(edit(value)).heard(Some(at), echo(value))
+            });
+        assert_eq!(recorder.song().effects.echo, 0.6);
+        let recorder = recorder.finished(Some(1_000));
+        assert_eq!(recorder.song().effects.echo, 0.1);
+        let all = moves(&recorder);
+        assert_eq!(all[0].1.first().map(|it| it.1), Some(0.2));
+        assert_eq!(all[0].1.last().map(|it| it.1), Some(0.6));
+        let undone = recorder.undone();
+        assert_eq!(
+            (undone.song().layers.len(), undone.song().effects.echo),
+            (0, 0.1)
+        );
+    }
+
+    #[test]
+    fn undo_while_recording_puts_an_effect_back_when_its_move_is_gone() {
+        let edit = |value| Change::Effect {
+            dial: EffectDial::Echo,
+            value,
+        };
+        let turned = |recorder: Recorder, turn: &[(i64, f32)]| {
+            turn.iter().fold(recorder, |recorder, &(at, value)| {
+                recorder.edited(edit(value)).heard(Some(at), echo(value))
+            })
+        };
+        let echo_of = |recorder: &Recorder| recorder.song().effects.echo;
+        let start = || Recorder::default().edited(edit(0.1)).started();
+        let first = [(200, 0.2), (240, 0.4), (280, 0.6)];
+        // As the first thing that is recorded, and after a note.
+        for recorder in [start(), played(start(), &[(0, on(60)), (100, off(60))])] {
+            let undone = turned(recorder, &first).undone();
+            assert_eq!((moves(&undone).len(), echo_of(&undone)), (0, 0.1));
+            assert_eq!(echo_of(&undone.clone().finished(Some(1_000))), 0.1);
+            // The next turn begins there again.
+            let again = turned(undone, &first).finished(Some(1_000));
+            assert_eq!((moves(&again).len(), echo_of(&again)), (1, 0.1));
+        }
+        // Its first turn is still there after one undo.
+        let twice = turned(turned(start(), &first), &[(4_000, 0.9), (4_040, 1.0)]);
+        let once = twice.undone();
+        assert_eq!((moves(&once).len(), echo_of(&once)), (1, 1.0));
+        assert_eq!(echo_of(&once.undone()), 0.1);
+    }
+
+    #[test]
+    fn a_move_from_here_to_there_waits_for_a_recording() {
+        let slow = Change::Sweep {
+            layer: Some(0),
+            dial: CUTOFF,
+            from: 0.2,
+            to: 0.9,
+            bars: 2,
+        };
+        assert_eq!(moves(&with_a_note().edited(slow)).len(), 0);
+        let made = with_a_note().finished(None).edited(slow);
+        assert_eq!(moves(&made), [(1, vec![(0, 0.2), (BAR * 2, 0.9)])]);
+        assert_eq!(moves(&made.undone()).len(), 0);
+    }
+
+    fn dials() -> impl Strategy<Value = SweepDial> {
+        prop_oneof![
+            (0_u8..6).prop_map(|knob| SweepDial::Knob { knob }),
+            Just(CUTOFF),
+            Just(SweepDial::Effect {
+                dial: EffectDial::Echo
+            }),
+        ]
+    }
+
+    fn turned(part: u8, dial: SweepDial, value: f32) -> Event {
+        match dial {
+            SweepDial::Knob { knob } => Event::Knob { part, knob, value },
+            SweepDial::Shape { dial } => Event::Shape { part, dial, value },
+            SweepDial::Effect { dial } => Event::Effect { dial, value },
+        }
+    }
+
     /// How loud a layer or a beat is, and taking a layer out. Some of the layers are not there.
     fn levels() -> impl Strategy<Value = Change> {
         let layer = proptest::option::of(0_usize..4);
+        let value = || prop_oneof![any::<f32>(), 0.0_f32..1.0];
+        let slow = (layer.clone(), dials(), value(), value(), any::<u8>());
         prop_oneof![
+            slow.prop_map(|(layer, dial, from, to, bars)| Change::Sweep {
+                layer,
+                dial,
+                from,
+                to,
+                bars
+            }),
+            any::<f32>().prop_map(|value| Change::Effect {
+                dial: EffectDial::Echo,
+                value
+            }),
             (layer.clone(), any::<bool>()).prop_map(|(layer, muted)| Change::Mute { layer, muted }),
             layer.clone().prop_map(|layer| Change::When {
                 layer,
@@ -3050,6 +3594,20 @@ mod tests {
             (0_usize..4).prop_map(|layer| Change::Split { layer }),
             (0_usize..4, proptest::option::of(any::<u8>()))
                 .prop_map(|(layer, bars)| Change::Round { layer, bars }),
+        ]
+    }
+
+    fn arranging() -> impl Strategy<Value = Arrange> {
+        prop_oneof![
+            Just(Arrange::Copy),
+            Just(Arrange::Times { place: 0, times: 3 }),
+            (0_usize..4).prop_map(|section| Arrange::Open { section }),
+            (0_usize..4).prop_map(|place| Arrange::Remove { place }),
+            (0_usize..4).prop_map(|place| Arrange::Here { place }),
+            (0_usize..4).prop_map(|section| Arrange::Again { section }),
+            Just(Arrange::Everywhere),
+            Just(Arrange::AsElsewhere),
+            (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
         ]
     }
 
@@ -3106,17 +3664,7 @@ mod tests {
                 let source = Source::Layer { layer };
                 Act::Edit(to(source, SoundGroup::One, Speakers::Left))
             }),
-            prop_oneof![
-                Just(Arrange::Copy),
-                (0_usize..4).prop_map(|section| Arrange::Open { section }),
-                (0_usize..4).prop_map(|place| Arrange::Remove { place }),
-                (0_usize..4).prop_map(|place| Arrange::Here { place }),
-                (0_usize..4).prop_map(|section| Arrange::Again { section }),
-                Just(Arrange::Everywhere),
-                Just(Arrange::AsElsewhere),
-                (0_usize..4, 0_usize..4).prop_map(|(from, to)| Arrange::Move { from, to }),
-            ]
-            .prop_map(|how| Act::Edit(Change::Arrange { how })),
+            arranging().prop_map(|how| Act::Edit(Change::Arrange { how })),
             Just(Act::Undo),
             Just(Act::Start),
             at.clone().prop_map(Act::Finish),
@@ -3134,6 +3682,13 @@ mod tests {
             }),
             (at.clone(), key)
                 .prop_map(|(at, (part, note))| Act::Play(at, Event::NoteOff { part, note })),
+            (
+                at.clone(),
+                0_u8..3,
+                dials(),
+                prop_oneof![any::<f32>(), 0.0_f32..1.0]
+            )
+                .prop_map(|(at, part, dial, value)| Act::Play(at, turned(part, dial, value))),
             (at.clone(), any::<f32>(), -0.5_f32..1.5)
                 .prop_map(|(at, pitch, volume)| Act::Play(at, Event::Theremin { pitch, volume })),
             (at.clone(), at.clone()).prop_map(|(from, to)| Act::Edit(Change::Erase { from, to })),

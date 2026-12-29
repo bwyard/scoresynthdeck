@@ -54,6 +54,7 @@ mod split;
 mod stems;
 mod strand;
 mod strip;
+mod sweep;
 mod swing;
 mod synth;
 mod table;
@@ -88,7 +89,7 @@ pub use presets::{
     Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
 };
 pub use pull::{Ahead, HowFar, Pull, with_once};
-pub use ready::{BEATS, READY, Ready, Slider, Turn, What};
+pub use ready::{BEATS, READY, Ready, Slider, SliderTurn, What};
 pub use rig::{
     BoxDial, BoxKind, BoxSpec, MOST_POINTS, RIGS, Rig, RigCause, RigChange, RigEvery, RigFrom,
     RigShape, RigTarget, SavedRig, Sent, box_specs, points,
@@ -106,6 +107,7 @@ pub use span::{Clip, Span, SpanChange, Track};
 pub use split::Together;
 pub use stems::Stem;
 pub use strip::{Strip, StripDial, Through};
+pub use sweep::{Sweep, SweepDial, SweepName, SweepPoint, Turn, Whose};
 pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};
 pub use take::Take;

@@ -1,6 +1,6 @@
 //! Plays the effects of a song that are made of boxes.
 
-use crate::mix::{Frame, SILENCE};
+use crate::mix::{Frame, Route, SILENCE};
 use crate::rig::{KICK, OWN, RIGS, part_number};
 use crate::song::Song;
 use crate::strip::Through;
@@ -44,7 +44,15 @@ fn plain() -> Patch {
 }
 
 impl Rigged {
-    pub fn of(song: &Song, kick: u8, tempo: f32) -> Self {
+    pub fn of(song: &Song, tempo: f32) -> Self {
+        let mixer = song.mixer;
+        let kick = mixer
+            .kick
+            .and_then(|kick| song.parts.get(usize::from(kick)));
+        let kick = kick.map_or(0, |kick| {
+            let route = Route::from(song.mix.beat).of_sound(kick.strip);
+            mixer.way_of(route).rig
+        });
         let mut patches = [plain(); RIGS];
         for (patch, rig) in patches
             .iter_mut()

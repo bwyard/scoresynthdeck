@@ -65,11 +65,17 @@ const soundingIn = ({ mix, layers }: Song): readonly Sounding[] => [
   { name: 'Pads and beat', source: { kind: 'beat' }, output: mix.beat },
   { name: 'Piano keys', source: { kind: 'keys' }, output: mix.keys },
   { name: 'Theremin', source: { kind: 'theremin' }, output: mix.theremin },
-  ...layers.map((one, layer) => ({
-    name: `Layer ${String(layer + 1)}: ${layerName(one)}`,
-    source: { kind: 'layer', layer } as const,
-    output: one.output,
-  })),
+  ...layers.flatMap((one, layer) =>
+    one.sweep
+      ? []
+      : [
+          {
+            name: `Layer ${String(layer + 1)}: ${layerName(one)}`,
+            source: { kind: 'layer', layer } as const,
+            output: one.output,
+          },
+        ],
+  ),
 ];
 
 type Editor = { readonly song: () => Song; readonly edit: (change: Change) => unknown };

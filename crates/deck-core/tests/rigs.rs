@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
 use deck_core::{
-    Alone, BAR, BoxKind, Change, Deck, Event, Layer, Note, Order, READY, Rig, RigChange, STEP,
-    Sent, Song, SoundGroup, Through, render_sides,
+    Alone, BAR, BoxKind, Change, Deck, EffectDial, Event, Layer, Note, Order, READY, Rig,
+    RigChange, STEP, Sent, ShapeDial, Song, SoundGroup, SweepDial, Through, render_sides,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -609,6 +609,37 @@ fn a_kept_loop_takes_its_effects_along() {
             assert_eq!(with.mixer.through, other.mixer.through);
             let only = other.only_kept(kept.clone()).unwrap();
             assert_eq!(ways(&only), wanted, "{layer:?}");
+        }
+    }
+}
+
+#[test]
+fn a_knob_that_moves_by_itself_is_heard_through_an_effect_and_play_sounds_as_the_file() {
+    let filter = SweepDial::Shape {
+        dial: ShapeDial::Cutoff,
+    };
+    let echo = SweepDial::Effect {
+        dial: EffectDial::Echo,
+    };
+    for ready in ["Dub echo", "Jet"] {
+        let song = with_ready(lead(), 0, ready).changed(layer(1));
+        for dial in [filter, echo] {
+            let moving = song.clone().changed(Change::Sweep {
+                layer: Some(0),
+                dial,
+                from: 0.0,
+                to: 0.9,
+                // As long as the part, so that it moves from the start.
+                bars: u8::MAX,
+            });
+            assert!(moving.has_sweeps());
+            let wanted = file(&moving, 2.0);
+            let change = furthest(&wanted, &file(&song, 2.0));
+            assert!(change > 0.01, "{ready}, {dial:?}: {change}");
+            let mut played = Played::new(&moving);
+            played.next(0.1, []);
+            let far = furthest(&played.next(2.0, [RUN]), &wanted);
+            assert!(far < 2e-3, "{ready}, {dial:?}: {far}");
         }
     }
 }

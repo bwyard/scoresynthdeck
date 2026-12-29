@@ -3,6 +3,7 @@
 
 use crate::mix::{Frame, Gain, Mix, SILENCE};
 use crate::player::Player;
+use crate::racks::Rigged;
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
 use crate::table::{Carried, Lane, Lanes, Table};
@@ -45,6 +46,8 @@ pub(crate) struct Ringing {
     theremin_way: Way,
     mix: Mix,
     table: Table,
+    /// The effects made of boxes that the old song has.
+    rigged: Rigged,
     /// It holds this while there is no song before, so that nobody waits for the memory of one.
     nobody: Arc<Song>,
     sample_rate: usize,
@@ -74,6 +77,7 @@ impl Ringing {
             theremin_way: Way::default(),
             mix: nobody.mix,
             table: Table::new(sample_rate),
+            rigged: Rigged::of(&nobody, nobody.tempo),
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
@@ -118,7 +122,7 @@ impl Ringing {
         player.set_push(push);
         player.follow(led);
         player.run(false, is_whole);
-        table.begin(&player.asked());
+        table.begin(&player.asked(), &player.rigged());
     }
 
     /// Lets the same song begin again with voices and effects in which nothing is left, so that it sounds as in a file.
@@ -130,7 +134,7 @@ impl Ringing {
         self.player.play_as(player);
         std::mem::swap(player, &mut self.player);
         std::mem::swap(table, &mut self.table);
-        table.begin(&player.asked());
+        table.begin(&player.asked(), &player.rigged());
         table.take_held_of(&mut self.table);
         self.ring_out();
         let short = SHORT_FADE_SECONDS * self.sample_rate as f32;
@@ -156,6 +160,7 @@ impl Ringing {
     }
 
     fn ring_out(&mut self) {
+        self.rigged = self.player.rigged();
         self.left = LONGEST_SECONDS * self.sample_rate;
         self.fade = LAST_FADE_SECONDS * self.sample_rate;
         self.quiet = 0;
@@ -220,7 +225,9 @@ impl Ringing {
         self.theremin_way
             .add(hand, gains, none, way, seconds, &mut hands);
         let asked = self.player.asked();
-        let sound = self.table.next(&song.and(&hands), &[0.0; BLOCK], &asked);
+        let sound = self
+            .table
+            .next(&song.and(&hands), &[0.0; BLOCK], (&asked, &self.rigged));
         let fade = self.fade.max(1) as f32;
         for (frame, sound) in mix.iter_mut().zip(sound) {
             let gain = (self.left as f32 / fade).min(1.0);

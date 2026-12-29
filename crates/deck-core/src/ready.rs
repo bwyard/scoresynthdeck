@@ -30,7 +30,7 @@ pub enum What {
 
 /// From one value to another, while a slider goes from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Turn {
+pub struct SliderTurn {
     pub what: What,
     pub from: f32,
     pub to: f32,
@@ -41,7 +41,7 @@ pub struct Slider {
     pub name: &'static str,
     /// Where it is at first.
     pub first: f32,
-    pub turns: &'static [Turn],
+    pub turns: &'static [SliderTurn],
 }
 
 /// An effect by its name.
@@ -61,19 +61,19 @@ const B: End = End::Box(Id(1));
 const C: End = End::Box(Id(2));
 const D: End = End::Box(Id(3));
 
-const fn slider(name: &'static str, first: f32, turns: &'static [Turn]) -> Slider {
+const fn slider(name: &'static str, first: f32, turns: &'static [SliderTurn]) -> Slider {
     Slider { name, first, turns }
 }
 
-const fn turn(what: What, from: f32, to: f32) -> Turn {
-    Turn { what, from, to }
+const fn turn(what: What, from: f32, to: f32) -> SliderTurn {
+    SliderTurn { what, from, to }
 }
 
-const fn amount(turns: &'static [Turn]) -> Slider {
+const fn amount(turns: &'static [SliderTurn]) -> Slider {
     slider("Amount", 0.4, turns)
 }
 
-const INTO: &[Turn] = &[turn(What::Cable(IN, A), 0.0, 1.0)];
+const INTO: &[SliderTurn] = &[turn(What::Cable(IN, A), 0.0, 1.0)];
 const TIME: Slider = slider("Time", 0.58, &[turn(What::Beats(0), 0.0, 1.0)]);
 
 const fn mover(cause: Cause, to: u8, dial: Dial, toward: f32) -> Mover {
@@ -816,7 +816,7 @@ impl Slider {
     }
 }
 
-impl Turn {
+impl SliderTurn {
     fn done(&self, patch: &Patch, at: f32) -> Patch {
         let line = self.from + (self.to - self.from) * at;
         let module = |id: u8| patch.boxes().find(|(own, _)| own.0 == id);

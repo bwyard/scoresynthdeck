@@ -2,6 +2,7 @@
 //! in the song, but nobody hears it.
 
 use crate::song::{BAR, Layer, MAX_BARS, Note, STEP, Song};
+use crate::sweep::Sweep;
 
 /// The longest that a loop can be. A first recording goes on for so long at most.
 pub const LONGEST: u8 = MAX_BARS;
@@ -12,7 +13,9 @@ const LATE: i64 = STEP;
 
 fn begins(layer: &Layer) -> impl Iterator<Item = i64> {
     let lines = layer.lines.iter().map(|line| *line.span().start());
-    layer.notes.iter().map(|note| note.at).chain(lines)
+    let turns = layer.sweep.iter().flat_map(Sweep::points);
+    let notes = layer.notes.iter().map(|note| note.at);
+    notes.chain(lines).chain(turns.map(|point| point.at))
 }
 
 /// The layer in a loop that goes round here. A note after that belongs to the next round, unless it is there.
@@ -49,7 +52,7 @@ fn closed(layer: Layer, end: i64) -> Layer {
 
 impl Song {
     /// How many bars a first recording is that ended at this moment: the nearest number, but no note that began
-    /// before its end is left out.
+    /// before its end is left out, and no knob that still turned.
     pub fn bars_until(&self, end: i64) -> u8 {
         let nearest = (end + BAR / 2).div_euclid(BAR);
         let newest = self.layers.iter().flat_map(begins).max();

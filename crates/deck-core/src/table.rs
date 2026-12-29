@@ -1,13 +1,12 @@
 //! The last part of the way of every sound: all that sounds comes together here, and goes to the speakers.
 
-use crate::effects::{Own, Rack, Wanted};
-use crate::mix::{Frame, Route, SILENCE, add};
+use crate::effects::{Effects, Own, Rack, Wanted};
+use crate::mix::{Frame, SILENCE, add};
 use crate::mixer::Mixer;
 use crate::racks::{Racks, Rigged};
 use crate::rig::RIGS;
 use crate::ringing::fading;
 use crate::shape::glide;
-use crate::song::Song;
 use crate::synth::{BLOCK, PARTS};
 use prime_signal::low_pass;
 use score_cables::Held;
@@ -384,21 +383,11 @@ pub(crate) struct Asked {
     pub effects: Wanted,
     own: Wanted,
     mixer: Mixer,
-    rigged: Rigged,
 }
 
 impl Asked {
-    pub fn of(song: &Song, tempo: f32) -> Self {
-        let (effects, mixer) = (song.effects, song.mixer);
-        let kick = mixer
-            .kick
-            .and_then(|kick| song.parts.get(usize::from(kick)));
-        let kick = kick.map_or(0, |kick| {
-            let route = Route::from(song.mix.beat).of_sound(kick.strip);
-            mixer.way_of(route).rig
-        });
+    pub fn of(effects: Effects, mixer: Mixer, tempo: f32) -> Self {
         Self {
-            rigged: Rigged::of(song, kick, tempo),
             effects: Wanted::of(effects, tempo),
             own: Wanted::of_sounds(effects, tempo),
             mixer,
@@ -458,13 +447,13 @@ impl Table {
     }
 
     /// Begins with a song at its levels, as if it had been there for a while. It has to be silent.
-    pub fn begin(&mut self, asked: &Asked) {
+    pub fn begin(&mut self, asked: &Asked, rigged: &Rigged) {
         self.rack.begin(&asked.effects);
         self.own.rest();
         self.duck = Duck::default();
         self.carried = Carried::default();
         if let Some(racks) = &mut self.racks {
-            racks.begin(&asked.rigged);
+            racks.begin(rigged);
         }
     }
 
@@ -485,10 +474,10 @@ impl Table {
     }
 
     /// Lets the effects made of boxes begin as in a file. They have to be silent. What is held stays held.
-    pub fn begin_boxes(&mut self, asked: &Asked) {
+    pub fn begin_boxes(&mut self, rigged: &Rigged) {
         if let Some(racks) = &mut self.racks {
             let held = racks.held();
-            racks.begin(&asked.rigged);
+            racks.begin(rigged);
             racks.take_held(held);
         }
     }
@@ -550,22 +539,27 @@ impl Table {
     }
 
     /// What the speakers get. `clicks` is the part of the sound that nothing is done to.
-    pub fn next(&mut self, lanes: &Lanes, clicks: &[f32; BLOCK], asked: &Asked) -> [Frame; BLOCK] {
+    pub fn next(
+        &mut self,
+        lanes: &Lanes,
+        clicks: &[f32; BLOCK],
+        (asked, rigged): (&Asked, &Rigged),
+    ) -> [Frame; BLOCK] {
         let mut lanes = *lanes;
         let Some(mut racks) = self.racks.take() else {
             let apart = self.carried.add_to(&mut lanes, false);
             return self.mixed(&lanes.without_ways(), &apart, clicks, asked);
         };
-        racks.keep_time(lanes.beat, &asked.rigged);
-        racks.turn(&asked.rigged);
+        racks.keep_time(lanes.beat, rigged);
+        racks.turn(rigged);
         let apart = self.carried.add_to(&mut lanes, racks.has_whole());
-        racks.sounds(&mut lanes, &asked.rigged);
+        racks.sounds(&mut lanes, rigged);
         let mut out = self.mixed(&lanes, &apart, clicks, asked);
         if racks.has_whole() {
             for (out, click) in out.iter_mut().zip(clicks) {
                 *out = out.map(|x| x - click);
             }
-            racks.whole(&mut out, &lanes, &asked.rigged);
+            racks.whole(&mut out, &lanes, rigged);
             for (out, click) in out.iter_mut().zip(clicks) {
                 *out = out.map(|x| x + click);
             }

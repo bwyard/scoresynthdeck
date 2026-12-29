@@ -11,7 +11,7 @@ use deck_core::{
     Extra, GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial,
     Note, NoteChange, Order, Output, PADS, Part, Play, Point, Pull, RigCause, RigChange, RigFrom,
     RigTarget, SAMPLE, SOUNDS, STEP, Sample, Sent, Shape, ShapeDial, Solo, Song, SoundGroup,
-    Source, StripDial, Strum, Take, Through, Track, Wave, first_parts,
+    Source, StripDial, Strum, SweepDial, Take, Through, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -306,11 +306,33 @@ fn full() -> Song {
         .unwrap()
 }
 
+fn slow(layer: Option<usize>, dial: SweepDial) -> Change {
+    Change::Sweep {
+        layer,
+        dial,
+        from: 0.1,
+        to: 0.9,
+        bars: 1,
+    }
+}
+
+const FILTER: SweepDial = SweepDial::Shape {
+    dial: ShapeDial::Cutoff,
+};
+const ECHO: SweepDial = SweepDial::Effect {
+    dial: EffectDial::Echo,
+};
+
 fn song() -> Song {
     let copy = Change::Arrange { how: Arrange::Copy };
-    [copy, Change::Bars { bars: 1 }, copy]
-        .into_iter()
-        .fold(full(), Song::changed)
+    let moves = [
+        slow(Some(0), FILTER),
+        slow(Some(0), SweepDial::Knob { knob: 1 }),
+        slow(None, FILTER),
+        slow(None, ECHO),
+    ];
+    let changes = [copy, Change::Bars { bars: 1 }, copy].into_iter();
+    changes.chain(moves).fold(full(), Song::changed)
 }
 
 #[test]
@@ -549,6 +571,34 @@ fn it_asks_for_no_memory_while_a_layer_is_split_and_plays_in_turns() {
     playing.pass(50, "every sound has a layer");
     playing.app.undo(&Nobody);
     playing.pass(10, "one layer again");
+}
+
+#[test]
+fn it_asks_for_no_memory_while_knobs_are_turned_and_the_song_turns_them_back() {
+    let mut playing = Playing::new(full());
+    playing.order([Order::Run {
+        count_in: false,
+        whole: false,
+    }]);
+    playing
+        .app
+        .step(Order::Song, crate::recorder::Recorder::started);
+    for step in 0..40_u8 {
+        let value = f32::from(step) / 40.0;
+        playing.play(turns(1, value));
+        let dial = EffectDial::Reverb;
+        playing.app.edit(Change::Effect { dial, value }).unwrap();
+        playing.pass(1, "a turn is recorded");
+    }
+    let end = playing.app.wires.position();
+    playing.app.step(Order::Song, |it| it.finished(end));
+    let has_moves = playing.app.look(|recorder| recorder.song().has_sweeps());
+    assert!(has_moves, "nothing was recorded");
+    playing.pass(60, "the song turns them");
+    playing.play(turns(1, 0.5));
+    playing.pass(20, "a hand takes them");
+    playing.order([Order::Stop]);
+    playing.pass(120, "it rings out");
 }
 
 #[test]

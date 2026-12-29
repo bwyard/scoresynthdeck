@@ -9,6 +9,8 @@ import { beatOf } from '../hits';
 import { ALWAYS } from '../listing';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
+import { straightMove } from '../slope';
+import { isSameDial } from '../sweep';
 import { layerName } from '../layers';
 import { isPartOff, NO_STRIP } from '../strip';
 import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
@@ -414,6 +416,8 @@ const arranged = (song: Song, how: Arrange): Song => {
 export const NEW_LAYER: Layer = {
   ...AS_MADE,
   sounds: [],
+  knobs: [],
+  sweep: null,
   notes: [],
   lines: [],
   sung: null,
@@ -444,8 +448,8 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
       }
     : { ...song, mix: { ...song.mix, [source.kind]: output } };
 
-const isEmpty = ({ muted, notes, sounds, lines }: Layer) =>
-  !muted && notes.length + sounds.length + lines.length === 0;
+const isEmpty = ({ muted, notes, sounds, lines, sweep }: Layer) =>
+  !muted && !sweep && notes.length + sounds.length + lines.length === 0;
 type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' | 'split' }>;
 const isLayerChange = (change: Change): change is LayerChange =>
   ['newLayer', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
@@ -481,8 +485,13 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
 type LevelChange = Extract<Change, { kind: 'mute' | 'when' | 'loudness' | 'round' }>;
 const isLevelChange = (change: Change): change is LevelChange =>
   ['mute', 'when', 'loudness', 'round'].includes(change.kind);
+/** A slow move always says how long it is, and can be longer than its part. */
+const roundOfMove = ({ layers, longestMove }: Song, layer: number | null, bars: number | null) =>
+  layers[layer ?? -1]?.sweep ? within(bars ?? longestMove, 1, longestMove) : bars;
 /** How loud and how long a layer is, or how loud the beat is. */
-const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => {
+const levelled = (song: Song, how: LevelChange): Song => {
+  const { kind, layer, ...change } =
+    how.kind === 'round' ? { ...how, bars: roundOfMove(song, how.layer, how.bars) } : how;
   const level = kind === 'when' ? { ...change, muted: false } : change;
   return layer === null
     ? { ...song, beat: { ...song.beat, ...level } }
@@ -491,6 +500,35 @@ const levelled = (song: Song, { kind, layer, ...change }: LevelChange): Song => 
         layers: song.layers.map((one, at) => (at === layer ? { ...one, ...level } : one)),
       };
 };
+
+type SweepChange = Extract<Change, { kind: 'sweep' }>;
+/** Whose knob it is. A layer of the pretend deck has only its first sound. */
+const sweptSound = ({ layers }: Song, { dial, layer }: SweepChange) => {
+  if (dial.kind === 'effect') return null;
+  return layer === null ? 'Beat' : (layers[layer]?.sounds[0] ?? '');
+};
+const swept = (song: Song, change: SweepChange): Song => {
+  const { dial, from, to } = change;
+  const { longestMove: bars } = song;
+  const way = {
+    from: within(from, 0, 1),
+    to: within(to, 0, 1),
+    over: within(change.bars, 1, bars),
+  };
+  const sound = sweptSound(song, change);
+  if (sound === '') return song;
+  const ticks = bars * TICKS_IN_BAR;
+  const sweep = { dial, knob: null, sound, ticks, points: straightMove(way, bars) };
+  const isSame = (one: Layer) => one.sweep?.sound === sound && isSameDial(one.sweep.dial, dial);
+  const layers = song.layers.some(isSame)
+    ? song.layers.map((one) => (isSame(one) ? { ...one, bars, sweep } : one))
+    : [...song.layers, { ...NEW_LAYER, bars, sweep }];
+  return { ...song, layers };
+};
+
+/** A part that plays more than once in a row has room for a longer move. */
+const longestMove = ({ bars, order, open }: Song) =>
+  bars * Math.max(1, ...order.filter((it) => it.section === open).map(({ times }) => times));
 
 type StripChange = Extract<Change, { kind: 'strip' | 'stripEverywhere' | 'off' }>;
 const isStripChange = (change: Change): change is StripChange =>
@@ -593,8 +631,9 @@ const written = (
     | Setting
     | LayerChange
     | LevelChange
+    | SweepChange
     | StripChange
-    | { kind: 'swing' | 'rig' | 'through' | 'pull' | 'step' | 'hit' }
+    | { kind: 'swing' | 'pull' | 'step' | 'hit' }
   >,
 ): Song => {
   switch (change.kind) {
@@ -604,9 +643,6 @@ const written = (
       return withSpan(song, change.how);
     case 'arrange':
       return arranged(song, change.how);
-    case 'erase':
-    case 'levelEverywhere':
-      return song;
     case 'clear':
       return { ...song, swing: 0, steps: emptySteps(), between: [], special: [], layers: [] };
     case 'output':
@@ -616,9 +652,15 @@ const written = (
       const sections = song.sections.map((it, at) => (at === song.open ? { ...it, bars } : it));
       return { ...song, bars, sections };
     }
+    // Not needed by any test. There is no page for the effects made of boxes yet.
+    default:
+      return song;
   }
 };
-const withBars = (song: Song, bars: number): Song => written(song, { kind: 'bars', bars });
+const withBars = (song: Song, bars: number): Song => {
+  const next = written(song, { kind: 'bars', bars });
+  return { ...next, longestMove: longestMove(next) };
+};
 
 const LONGEST = 8;
 const hasMusic = (song: Song) =>
@@ -632,16 +674,19 @@ const isCutBy = (song: Song, bars: number) =>
   });
 const isCut = (song: Song, change: Change) => change.kind === 'bars' && isCutBy(song, change.bars);
 
-/** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
-const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
+const altered = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
-  // There is no page for the effects made of boxes yet.
-  if (change.kind === 'rig' || change.kind === 'through') return song;
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
+  if (change.kind === 'sweep') return swept(song, change);
   if (change.kind === 'pull') return pulled(song, change);
   if (change.kind === 'step' || change.kind === 'hit') return withNote(song, change);
   if (isStripChange(change)) return stripped(song, change);
   return isLevelChange(change) ? levelled(song, change) : written(song, change);
+};
+/** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
+const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
+  const next = altered(song, change);
+  return { ...next, longestMove: longestMove(next) };
 };
 
 export const SAVED = 'song-1766000000';
@@ -681,7 +726,7 @@ export const createFakeDeck = (
   start: Partial<Everything> = {},
   names: readonly string[] = [SAVED],
 ) => {
-  let song: Song = { ...EMPTY, steps: emptySteps() };
+  let song: Song = { ...EMPTY, steps: emptySteps(), ...start.song };
   let before: readonly Before[] = [];
   /** Somebody said how long the loop is, so no recording does. */
   let isPicked = false;
@@ -846,13 +891,13 @@ export const createFakeDeck = (
     rack: { ready: [], boxes: [], beats: [], most: 100 },
     switches: [...SWITCHES],
     parts: [...partsNow()],
-    song,
     problem: null,
     trouble: null,
     volume: 1,
     device: false,
     stage,
     ...start,
+    song,
     ...(start.parts && { parts: [...partsNow()] }),
   });
   const concert = createFakeShow({

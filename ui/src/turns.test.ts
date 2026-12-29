@@ -1,5 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createNewest, createTurns } from './turns';
+import { createInOrder, createNewest, createTurns } from './turns';
+
+describe('answers that overtake each other', () => {
+  it('leaves out an old one, but not because a later one failed', async () => {
+    const inOrder = createInOrder();
+    const used = vi.fn<(answer: string) => void>();
+    let answer: (text: string) => void = () => undefined;
+    const slow = new Promise<string>((resolve) => {
+      answer = resolve;
+    });
+    const old = inOrder(() => slow, used);
+    await inOrder(() => Promise.resolve('new'), used);
+    answer('old');
+    await old;
+    expect(used.mock.calls).toEqual([['new']]);
+    const next = inOrder(() => Promise.resolve('next'), used);
+    await expect(inOrder(() => Promise.reject(new Error('no')), used)).rejects.toThrow('no');
+    await next;
+    expect(used).toHaveBeenLastCalledWith('next');
+  });
+});
 
 describe('an answer that comes late', () => {
   it('is only wanted while nothing newer has begun', () => {

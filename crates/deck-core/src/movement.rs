@@ -23,7 +23,7 @@ const ALMOST_OPEN: f32 = 0.999;
 /// How quickly a jump arrives. At once would crackle.
 const JUMP_SECONDS: f32 = 0.004;
 /// Some sounds thump when one of their knobs moves faster than this.
-const KNOB_SECONDS: f32 = 0.02;
+pub(crate) const KNOB_SECONDS: f32 = 0.02;
 const NOTHING: f32 = 1e-4;
 const BEATS_IN_A_BAR: f64 = 4.0;
 

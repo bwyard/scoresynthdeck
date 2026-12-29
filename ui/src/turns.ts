@@ -8,6 +8,20 @@ export const createTurns = () => {
   };
 };
 
+/** Answers can overtake each other on their way. Leaves out one that was asked for before what is there already. */
+export const createInOrder = () => {
+  let asked = 0;
+  let there = 0;
+  return async <Answer>(ask: () => Promise<Answer>, use: (answer: Answer) => void) => {
+    asked += 1;
+    const mine = asked;
+    const answer = await ask();
+    if (mine < there) return;
+    there = mine;
+    use(answer);
+  };
+};
+
 /** Tells an answer that comes late from the one that is wanted now. */
 export const createNewest = () => {
   let last: unknown;

@@ -76,6 +76,7 @@ export const FURTHER = [
   },
   { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'More', 'Layers'], label: 'Beat' },
+  { page: 'Slow move', way: ['Build', 'More', 'Layers', 'Slow move'], there: 'What moves' },
   { page: 'Kept loops', way: ['Build', 'More', 'Layers', 'Kept loops'], there: 'Kept loop' },
   {
     page: 'Pull into time',

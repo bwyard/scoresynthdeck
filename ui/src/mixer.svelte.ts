@@ -69,15 +69,22 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
       isOff: isPartOff(song.mixer, at),
       values: { ...stripOf(part), volume: part.volume },
     })),
-    ...song.layers.map((one, at) => ({
-      which: { kind: 'layer', layer: at } as const,
-      name: `Layer ${String(at + 1)}: ${layerName(one)}`,
-      isOff: one.muted,
-      values: { ...stripOf(one), volume: one.volume / LAYER_MOST },
-    })),
+    // A slow move has no sound of its own.
+    ...song.layers.flatMap((one, at) =>
+      one.sweep
+        ? []
+        : [
+            {
+              which: { kind: 'layer', layer: at } as const,
+              name: `Layer ${String(at + 1)}: ${layerName(one)}`,
+              isOff: one.muted,
+              values: { ...stripOf(one), volume: one.volume / LAYER_MOST },
+            },
+          ],
+    ),
   ]);
   const chosen = $derived<Which>(
-    layer !== null && layer < song.layers.length
+    layer !== null && song.layers[layer]?.sweep === null
       ? { kind: 'layer', layer }
       : { kind: 'part', part: selected() },
   );

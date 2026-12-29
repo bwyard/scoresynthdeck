@@ -125,6 +125,8 @@ const PAGES: readonly (readonly string[])[] = [
   ['Build', 'More'],
   ['Build', 'More', 'Layers'],
   ['Build', 'More', 'Layers', 'Pull into time'],
+  ['Build', 'More', 'Layers', 'Slow move'],
+  ['Build', 'More', 'Layers', 'Slow move'],
   ['Build', 'Notes'],
   ['Build', 'Notes', 'More'],
   ['Build', 'Notes', 'What to show'],

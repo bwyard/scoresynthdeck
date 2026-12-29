@@ -38,6 +38,7 @@ const STRENGTH_KNOB = 3;
 export const stays = (layer: Layer | undefined) => {
   if (!layer) return 'The beat is in time already. Choose a layer with + to pull what you played.';
   if (layer.notes.length > 0) return undefined;
+  if (layer.sweep) return 'This turns a knob. It has no notes to pull.';
   if (layer.lines.length > 0) return 'This is a line of the theremin. It stays as it is.';
   return layer.sounds.length > 0
     ? 'This is what the microphone recorded. It stays as it is.'

@@ -11,27 +11,31 @@ import type { ShapeDial } from './types/ShapeDial';
 export const PLAIN: Shape = { attack: 0, release: 0.5, cutoff: 1, resonance: 0 };
 
 /** What the first four knobs do while a sound is shaped, in their order. */
-const DIALS: readonly (Omit<Dial, 'choices'> & { readonly dial: ShapeDial })[] = [
+export const SHAPE_DIALS: readonly (Omit<Dial, 'choices'> & { readonly dial: ShapeDial })[] = [
   { dial: 'attack', name: 'Start', ends: ['At once', 'Slow'] },
   { dial: 'release', name: 'Fade', ends: ['Short', 'Long'] },
   { dial: 'cutoff', name: 'Filter', ends: ['Dark', 'Open'] },
   { dial: 'resonance', name: 'Edge', ends: ['Smooth', 'Sharp'] },
 ];
 
-export const isSameShape = (a: Shape, b: Shape) => DIALS.every(({ dial }) => a[dial] === b[dial]);
+export const shapeName = (dial: ShapeDial) =>
+  SHAPE_DIALS.find((one) => one.dial === dial)?.name ?? '';
+
+export const isSameShape = (a: Shape, b: Shape) =>
+  SHAPE_DIALS.every(({ dial }) => a[dial] === b[dial]);
 
 export const shapeSliders = (part: Part | undefined): readonly Slider[] =>
-  DIALS.map(({ dial, name, ends }, knob) =>
+  SHAPE_DIALS.map(({ dial, name, ends }, knob) =>
     sliderOf({ name, ends, choices: [] }, knob, (part?.shape ?? PLAIN)[dial]),
   );
 
 /** Sets what a knob does while a sound is shaped. Nothing for a knob that does something else. */
 export const shapeTo = (part: number, knob: number, value: number): DeckEvent | undefined => {
-  const dial = DIALS[knob]?.dial;
+  const dial = SHAPE_DIALS[knob]?.dial;
   return dial && { kind: 'shape', part, dial, value: inRange(value) };
 };
 
 export const shapeBy = (part: number, { shape }: Part, knob: number, clicks: number) => {
-  const dial = DIALS[knob]?.dial;
+  const dial = SHAPE_DIALS[knob]?.dial;
   return dial && shapeTo(part, knob, shape[dial] + clicks * TURN);
 };

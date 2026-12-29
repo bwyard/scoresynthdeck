@@ -425,6 +425,8 @@ impl App {
                 Does::Level(MixDial::Two) => Some(levels.two),
                 Does::ThisSound => part.map(|part| part.volume),
                 Does::Knob(knob) => part.and_then(|part| part.knobs.get(knob).copied()),
+                Does::Shape(dial) => part.map(|part| part.shape.of(dial)),
+                Does::Effect(dial) => Some(song.effects.of(dial)),
                 Does::Speed => Some((song.tempo - TEMPOS.0) / (TEMPOS.1 - TEMPOS.0)),
                 Does::Hold | Does::Tap | Does::Push(_) | Does::Command(_) => None,
             }
@@ -452,6 +454,13 @@ impl App {
                 let knob = knob as u8;
                 self.wires
                     .order(Order::Play(Event::Knob { part, knob, value }));
+            }
+            Does::Shape(dial) => self
+                .wires
+                .order(Order::Play(Event::Shape { part, dial, value })),
+            Does::Effect(dial) => {
+                edit(Change::Effect { dial, value });
+                self.wires.order(Order::Play(Event::Effect { dial, value }));
             }
             Does::Speed => {
                 let tempo = (TEMPOS.0 + value * (TEMPOS.1 - TEMPOS.0)).round();
@@ -881,7 +890,12 @@ impl App {
             Some(now) => self.with_ahead(recorder.let_go(now)).edited(change),
             None => recorder.edited(change),
         });
-        for event in back {
+        // It comes back with the moment of the song it was turned at.
+        let turned = match change {
+            Change::Effect { dial, value } => Some(Event::Effect { dial, value }),
+            _ => None,
+        };
+        for event in back.into_iter().chain(turned) {
             self.wires.order(Order::Play(event));
         }
         // The deck plays the keys and pads with sounds of its own.
@@ -920,6 +934,9 @@ impl App {
     ) {
         if self.change(Order::Song, |recorder| self.with_ahead(heard(recorder))) {
             window.tell("song", self.shown_song());
+        }
+        if matches!(event, Event::Effect { .. }) {
+            return;
         }
         window.tell("live", event);
         if event.is_setting() {

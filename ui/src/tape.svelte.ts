@@ -1,8 +1,10 @@
 import type { Deck } from './deck';
 import { orderOf, titleOf } from './arranging';
 import { EMPTY, placeText, savedAt } from './song';
+import { createInOrder } from './turns';
 import type { Arrange } from './types/Arrange';
 import type { Change } from './types/Change';
+import type { Layer } from './types/Layer';
 import type { Led } from './types/Led';
 import type { Point } from './types/Point';
 import type { Song } from './types/Song';
@@ -25,9 +27,23 @@ type Around = {
   readonly begun: () => void;
 };
 
+/** A knob that was turned again changes the layer it had. */
+const addedText = (before: readonly Layer[], after: readonly Layer[]) => {
+  if (after.length === before.length + 1) return 'Undo takes the last layer away';
+  return JSON.stringify(after) === JSON.stringify(before)
+    ? 'Nothing was played or turned, so nothing was added'
+    : 'Undo takes away what you recorded';
+};
+
 /** The song: playing, recording and changing it. */
 export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) => {
   let song = $state.raw<Song>(EMPTY);
+  const inOrder = createInOrder();
+  /** Shows the song that this gives, unless something that was asked later is shown already. */
+  const take = (ask: () => Promise<Song>) =>
+    inOrder(ask, (next) => {
+      song = next;
+    });
   /** What was begun with Play or a recording. */
   let running = $state<Playing | null>(null);
   const playing = $derived(running !== null);
@@ -43,27 +59,14 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
   let waiting = $state<number | null>(null);
   /** The part that plays now. */
   const sectionNow = $derived(place === null ? song.open : (orderOf(song)[place]?.section ?? 0));
-  /** How many layers there were when the recording began. */
-  let layersBefore = $state<number | null>(null);
+  /** The layers there were when the recording began. */
+  let layersBefore = $state.raw<readonly Layer[] | null>(null);
   let paused = $state(false);
   let microphone = $state<Microphone>('closed');
   let saved = $state.raw<readonly string[]>([]);
 
   const look = async () => {
     saved = await deck.songs();
-  };
-
-  /** Which question was asked last, and which one has the answer that is shown. */
-  let asked = 0;
-  let answered = 0;
-  /** Shows the song that this gives, unless something that was asked later is shown already. */
-  const take = async (ask: () => Promise<Song>) => {
-    asked += 1;
-    const mine = asked;
-    const next = await ask();
-    if (mine < answered) return;
-    answered = mine;
-    song = next;
   };
 
   /** Gives the reason when it could not. */
@@ -105,17 +108,16 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
   };
 
   const isRecording = () => layersBefore !== null;
-  const finishRecording = async (before: number) => {
+  const finishRecording = async (before: readonly Layer[]) => {
     const isFirst = song.grows;
     layersBefore = null;
     paused = false;
     await take(() => deck.record(false));
-    const isAdded = song.layers.length > before;
-    if (isFirst && isAdded) onfirst();
-    say(isAdded ? 'Undo takes the last layer away' : 'No notes, so nothing was added');
+    if (isFirst && song.layers.length > before.length) onfirst();
+    say(addedText(before, song.layers));
   };
   const startRecording = async () => {
-    layersBefore = song.layers.length;
+    layersBefore = song.layers;
     try {
       await take(() => deck.record(true));
     } catch (problem) {
@@ -131,7 +133,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
       say(
         song.grows
           ? 'Press Record again and it goes round'
-          : 'What you play goes round in the loop',
+          : 'What you play or turn goes round in the loop',
       );
   };
 
@@ -189,7 +191,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     }
     paused = !paused;
     say(paused ? 'Try anything. Nothing is recorded' : 'It records again');
-    song = await deck.pause(paused);
+    await take(() => deck.pause(paused));
   };
 
   const hasStopped = () => {
