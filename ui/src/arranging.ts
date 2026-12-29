@@ -1,4 +1,4 @@
-import { listKnobs } from './dials';
+import { type Listed, listKnobs } from './dials';
 import { endingList, endingName, endingText } from './ending';
 import { barsText } from './song';
 import { createTurns } from './turns';
@@ -115,10 +115,12 @@ type Around = {
   >;
   readonly chosen: () => number;
   readonly choose: (place: number) => void;
+  /** Whether the names are open, so that a knob goes through them. */
+  readonly isNaming: () => boolean;
 };
 
 /** Puts the parts of a song in order, on the screen or with the knobs. */
-export const createArranging = ({ tape, chosen, choose }: Around) => {
+export const createArranging = ({ tape, chosen, choose, isNaming }: Around) => {
   const order = () => orderOf(tape.song);
   const inTurn = createTurns();
   const at = () => placeAt(tape.song, chosen());
@@ -144,7 +146,20 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
   const setTimes = (times: number) => change({ kind: 'times', place: at(), times });
   const bars = () => (tape.song.sections[now().section]?.bars ?? 1) * now().times;
   const numbers = () => order().map((_, place) => String(place + 1));
-  const knobs = listKnobs(() => [
+  const nameNow = () => {
+    const name = tape.song.sections[tape.song.open]?.name;
+    return name ? ALL_NAMES.indexOf(name) + 1 : 0;
+  };
+  const setName = (choice: number) => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null });
+  const names = (): readonly Listed[] => [
+    {
+      name: 'Name',
+      choices: NAME_CHOICES.map(({ name }) => name),
+      at: nameNow(),
+      choose: setName,
+    },
+  ];
+  const places = (): readonly Listed[] => [
     {
       name: 'Part',
       choices: order().map(({ section }) => titleOf(tape.song, section)),
@@ -158,7 +173,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
       now: now().ending,
       choose: (ending) => change({ kind: 'ending', place: at(), ending }),
     }),
-  ]);
+  ];
+  const knobs = listKnobs(() => (isNaming() ? names() : places()));
 
   return {
     get dials() {
@@ -175,8 +191,7 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     },
     /** Which of `NAME_CHOICES` the open part has. */
     get name() {
-      const name = tape.song.sections[tape.song.open]?.name;
-      return name ? ALL_NAMES.indexOf(name) + 1 : 0;
+      return nameNow();
     },
     /** Whether the open part is played more than once, so that one place can be different. */
     get hasOthers() {
@@ -202,8 +217,7 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     get canRepeat() {
       return order().length < MOST_PLACES;
     },
-    setName: (choice: number) =>
-      inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
+    setName: (choice: number) => inTurn(() => setName(choice)),
     pick: (place: number) => inTurn(() => pick(place)),
     pickNext: () => inTurn(pickNext),
     moveBy: (by: number) => inTurn(() => moveTo(at() + by)),

@@ -1,5 +1,5 @@
-/** The box over a page: everything that is needed less often, or the list of what it can show. */
-export type Box = 'more' | 'list';
+/** The box over a page: everything that is needed less often, what it can show, or what a part is called. */
+export type Box = 'more' | 'list' | 'name';
 
 export type List = {
   readonly name: string;
@@ -18,7 +18,7 @@ export const createMore = (page: () => Paged | undefined) => {
   let box = $state<Box | undefined>();
   const open = $derived.by((): Box | undefined => {
     const paged = page();
-    if (!paged) return box === 'more' ? box : undefined;
+    if (!paged) return box === 'list' ? undefined : box;
     // The page can open it too, such as after a copy, because of Paste.
     if (paged.isMore) return 'more';
     return box === 'list' ? box : undefined;

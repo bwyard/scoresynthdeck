@@ -53,10 +53,10 @@ describe('the page Notes', () => {
 
   it('says its hint until a line was touched, and then which part it is for', async () => {
     const { user } = await openNotes();
-    expect(screen.queryByText('Part 1')).toBeNull();
+    expect(screen.queryByText('New part')).toBeNull();
     await user.click(button(/^Bar 1, step 3/));
     expect(status()).toHaveTextContent(/^$/);
-    expect(screen.getByText('Part 1')).toBeVisible();
+    expect(screen.getByText('New part')).toBeVisible();
   });
 
   it('goes through the layers with the arrows, and stops at both ends', async () => {

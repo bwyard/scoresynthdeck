@@ -326,14 +326,15 @@ struct ShownSection {
     bars: u8,
 }
 
-/// A part without a name has its number. The second one with the same name says so.
+/// Where a part is in the song says its number, so one without a name needs none. The second one with the same name
+/// says so.
 fn shown_sections(song: &Song) -> Vec<ShownSection> {
     let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
     let usual = |at: &usize| song.of(*at).is_none();
     let title_of = |at: usize| {
         let before = (0..at).filter(usual);
         let Some(name) = names.get(at).copied().flatten() else {
-            return format!("Part {}", before.count() + 1);
+            return "New part".to_owned();
         };
         let same = before
             .filter(|it| names.get(*it) == Some(&Some(name)))
@@ -628,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    fn every_part_has_a_title_of_its_own() {
+    fn every_name_is_there_once_and_a_part_without_one_is_new() {
         let arrange = |recorder: Recorder, how| recorder.edited(Change::Arrange { how });
         let name = Some(SectionName::Verse);
         let song = [
@@ -640,7 +641,7 @@ mod tests {
         let recorder = song.into_iter().fold(Recorder::default(), arrange);
         let shown = ShownSong::from(&recorder);
         let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
-        assert_eq!(titles, ["Verse", "Part 2", "Verse 2"]);
+        assert_eq!(titles, ["Verse", "New part", "Verse 2"]);
         assert_eq!((shown.open, shown.order.len()), (2, 3));
     }
 
@@ -659,7 +660,7 @@ mod tests {
             .fold(recorded(&[3]).finished(None), arrange);
         let shown = ShownSong::from(&recorder);
         let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
-        assert_eq!(titles, ["Part 1", "Part 1, only here", "Part 2"]);
+        assert_eq!(titles, ["New part", "New part, only here", "New part"]);
         let of: Vec<_> = shown.sections.iter().map(|it| it.of).collect();
         assert_eq!(of, [None, Some(0), None]);
         assert!(!shown.layers[0].different && !shown.beat_different);

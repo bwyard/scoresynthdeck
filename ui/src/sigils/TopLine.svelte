@@ -66,6 +66,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* With nothing else to say, a long name goes on below. There is room for three lines. */
+  small:has(+ p:empty) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+  }
   p,
   small {
     margin: 0;
