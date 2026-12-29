@@ -688,6 +688,7 @@ fn a_row_of_effects_is_never_a_circle() {
         onward(0, 3, f32::NAN),
         onward(5, 1, 1.0),
         onward(200, 1, 1.0),
+        onward(255, 1, 1.0),
     ] {
         assert_eq!(song.clone().changed(wrong), song, "{wrong:?}");
     }
@@ -794,4 +795,24 @@ fn a_circle_in_a_broken_file_does_no_harm() {
     written["rigs"][1]["next"] = serde_json::json!({ "rig": 200, "share": 1.0 });
     let far: Song = serde_json::from_value(written).unwrap();
     assert_eq!(far, song);
+}
+
+#[test]
+fn an_effect_that_leaves_the_whole_song_goes_on_without_a_click() {
+    for second in ["Bell body", "Jet"] {
+        let song = two(pad(), "Tape wobble", second).changed(onward(0, 2, 1.0));
+        let song = song.changed(whole(1));
+        let mut played = Played::new(&song);
+        let quiet = sharpest(&played.next(2.0, [RUN])[96_000..]);
+        let left = sharpest(&played.next(0.1, [send(&song.changed(whole(0)))]));
+        assert!(left < quiet * 1.2, "{second}: {left} and {quiet}");
+    }
+}
+
+#[test]
+fn an_effect_that_goes_on_into_an_empty_place_loses_nothing() {
+    let song = two(lead(), "Small room", "Jet");
+    let plain = file(&song, 4.0);
+    let sound = file(&song.changed(onward(0, 5, 1.0)), 4.0);
+    assert!(furthest(&sound, &plain) < 1e-4);
 }

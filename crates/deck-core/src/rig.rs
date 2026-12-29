@@ -1105,7 +1105,7 @@ impl Song {
             Change::Rig {
                 rig,
                 how: RigChange::GoOn { to },
-            } if follow(to.rig, |rig| self.goes_on(rig).rig).any(|after| after == rig + 1) => {}
+            } if follow(to.rig, |rig| self.goes_on(rig).rig).any(|after| after - 1 == rig) => {}
             Change::Rig { rig, how } if usize::from(rig) < RIGS => {
                 let mut rigs = self.rigs.clone();
                 rigs.resize(rigs.len().max(usize::from(rig) + 1), Rig::default());

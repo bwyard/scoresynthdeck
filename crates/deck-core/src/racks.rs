@@ -231,7 +231,15 @@ impl Racks {
     pub fn turn(&mut self, asked: &Rigged) {
         let Through { rig, share } = asked.whole;
         let step = 1.0 / (WHOLE_SECONDS * self.rate);
-        self.row = self.row.next(&asked.next, step * BLOCK as f32);
+        // The one for everything goes on into none until it has left.
+        let mut next = asked.next;
+        if let Some(own) = usize::from(self.whole)
+            .checked_sub(1)
+            .and_then(|at| next.get_mut(at))
+        {
+            *own = Through::default();
+        }
+        self.row = self.row.next(&next, step * BLOCK as f32);
         // It still goes on into another one for a moment.
         if self.whole == 0 && !self.row.link(rig).is_open() {
             self.whole = rig;
