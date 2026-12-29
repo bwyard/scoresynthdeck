@@ -10,7 +10,8 @@ use crate::mixer::{Mixer, MixerDial};
 use crate::notes::NoteChange;
 use crate::pull::Pull;
 use crate::sample::Sample;
-use crate::sections::{Arrange, Place, Round, Section, SectionName};
+use crate::section_name::SectionName;
+use crate::sections::{Arrange, Place, Round, Section};
 use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
 use crate::split::Together;
@@ -514,6 +515,12 @@ impl Song {
     /// Whether anything is played with a sound that came after our first synths.
     pub fn has_second_lot(&self) -> bool {
         self.sounds().any(is_of_the_second_lot)
+    }
+
+    /// Whether somebody typed the name of a part.
+    pub fn has_own_names(&self) -> bool {
+        self.sections()
+            .any(|(name, _)| matches!(name, Some(SectionName::Own(_))))
     }
 
     fn sounds(&self) -> impl Iterator<Item = u8> {

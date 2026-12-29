@@ -41,6 +41,7 @@ mod samples;
 mod score;
 mod score_more;
 mod score_sounds;
+mod section_name;
 mod sections;
 mod shape;
 mod song;
@@ -87,7 +88,8 @@ pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };
 pub use samples::sample_of;
-pub use sections::{Arrange, Place, Section, SectionName};
+pub use section_name::{OwnName, SectionName};
+pub use sections::{Arrange, Place, Section};
 pub use shape::{Shape, ShapeDial};
 pub use song::{BAR, BEAT, Change, Layer, Note, STEP, STEPS, Song};
 pub use sounds::{SOUNDS, Sound, sound_at};

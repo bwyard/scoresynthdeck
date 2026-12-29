@@ -2,7 +2,7 @@
 
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
-    Part, Place, STEP, SectionName, Song, render,
+    OwnName, Part, Place, STEP, SectionName, Song, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -409,6 +409,9 @@ fn any_change() -> impl Strategy<Value = Arrange> {
         }),
         Just(Arrange::Name {
             name: Some(SectionName::Verse)
+        }),
+        "[a-zA-Z0-9]{1,20}".prop_map(|text| Arrange::Name {
+            name: OwnName::try_from(text).ok().map(SectionName::Own),
         }),
     ]
 }

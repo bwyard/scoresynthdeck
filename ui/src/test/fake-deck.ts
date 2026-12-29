@@ -30,6 +30,7 @@ import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Preset } from '../types/Preset';
+import type { SectionName } from '../types/SectionName';
 import type { Song } from '../types/Song';
 import type { Stage } from '../types/Stage';
 import type { Span } from '../types/Span';
@@ -381,6 +382,9 @@ const withNew = (song: Song, order: readonly Place[], how: ForNew): Song => {
   };
 };
 
+const shownName = (name: SectionName | null) =>
+  (typeof name === 'object' ? name?.Own : name) ?? 'New part';
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
@@ -392,7 +396,7 @@ const arranged = (song: Song, how: Arrange): Song => {
     case 'open':
       return { ...song, open: how.section };
     case 'name': {
-      const title = how.name ?? 'New part';
+      const title = shownName(how.name);
       const named = { name: how.name, title, of: null, bars: song.bars };
       return { ...song, sections: song.sections.with(song.open, named) };
     }

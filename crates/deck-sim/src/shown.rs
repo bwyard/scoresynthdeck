@@ -340,9 +340,9 @@ fn shown_sections(song: &Song) -> Vec<ShownSection> {
             .filter(|it| names.get(*it) == Some(&Some(name)))
             .count();
         if same == 0 {
-            format!("{name:?}")
+            name.to_string()
         } else {
-            format!("{name:?} {}", same + 1)
+            format!("{name} {}", same + 1)
         }
     };
     let title = |at: usize| match song.of(at) {

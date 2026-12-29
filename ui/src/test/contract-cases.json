@@ -593,6 +593,12 @@
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "copy" } } }],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "name", "name": "Chorus" } } }],
+        [
+          "edit",
+          {
+            "change": { "kind": "arrange", "how": { "kind": "name", "name": { "Own": "Hook 2" } } }
+          }
+        ],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "again", "section": 0 } } }],
         [
           "edit",

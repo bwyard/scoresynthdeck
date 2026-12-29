@@ -24,7 +24,7 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 8;
-/// A song without the second lot of sounds of Score.
+/// A song without the second lot of sounds of Score, in which nobody typed the name of a part.
 const CHANCE: u32 = 7;
 /// A song in which every note always plays, with the pitch it was made with.
 const MIXER: u32 = 6;
@@ -154,7 +154,7 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_second_lot() {
+    if song.has_second_lot() || song.has_own_names() {
         FORMAT
     } else if song.has_extras() {
         CHANCE
@@ -498,9 +498,9 @@ mod tests {
     use super::*;
     use deck_core::{
         Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, Effects, Ending, EndingKind, Event,
-        Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order, Output, Pace,
-        Part, SOUNDS, STEP, Scale, SectionName, Shape, Solo, SoundGroup, Source, Speakers, Strip,
-        StripDial, Strum, When, changed, first_parts,
+        Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order, Output, OwnName,
+        Pace, Part, SOUNDS, STEP, Scale, SectionName, Shape, Solo, SoundGroup, Source, Speakers,
+        Strip, StripDial, Strum, When, changed, first_parts,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1671,6 +1671,31 @@ mod tests {
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
         assert!(!text.contains("\"beat\"") && !text.contains("ending"));
+        Ok(())
+    }
+
+    #[test]
+    fn an_own_name_of_a_part_is_saved_and_a_ready_one_needs_no_newer_version() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let named = |name| {
+            sung().changed(Change::Arrange {
+                how: Arrange::Name { name: Some(name) },
+            })
+        };
+        let written = |song: &Song| -> Result<String> {
+            save(place.path(), "song-1", song)?;
+            Ok(std::fs::read_to_string(place.path().join("song-1.json"))?)
+        };
+        assert!(written(&named(SectionName::Verse))?.contains("\"name\":\"Verse\""));
+        assert!(!written(&named(SectionName::Verse))?.contains("\"format\":8"));
+        let hook = named(SectionName::Own(OwnName::try_from("Hook 2".to_owned())?));
+        let text = written(&hook)?;
+        assert!(text.contains("\"format\":8") && text.contains("{\"Own\":\"Hook 2\"}"));
+        let opened = open(place.path(), "song-1")?;
+        assert!(opened.sections().eq(hook.sections()));
+        let file = place.path().join("song-1.json");
+        std::fs::write(&file, text.replace("Hook 2", ""))?;
+        assert!(open(place.path(), "song-1").is_err());
         Ok(())
     }
 

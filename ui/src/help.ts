@@ -503,7 +503,7 @@ export const GUIDES: readonly Guide[] = [
       'First make one loop you like. Then press [Build].',
       'Press Copy. Now you work in the copy, and the first part stays as it was.',
       'Change the copy: press [Beat] for its drums, or [Record] to add to it. Everything you do is for the part that is open.',
-      'Press More to give the part a name, such as Verse or Chorus. It also moves a part, or lets it play more often.',
+      'Touch the name at the top to call the part Verse, Chorus or something else. More moves a part, or lets it play more often.',
       'Touch a part to open it. Earlier and Later move it. More often plays it more times before the next one begins.',
       'Play it again later puts the same part in once more. When you change it, it changes in every place.',
       'Take out is for one place. A part that is in no other place is gone then, and [Undo] brings it back.',
@@ -842,7 +842,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Make a whole song',
     steps: [
       'Make one loop. Then press [Build], and Copy. Change the copy as you like. Add gives you an empty part instead, right after the one that is open.',
-      'Touch the name at the top to call it Verse, Chorus or something else. Or turn knob 1 while the names are there.',
+      'Touch the name at the top to call it Verse or Chorus, or touch Own name and type one. Or turn knob 1 while the names are there.',
       '[Beat], [Main] and Notes are for the part that is open.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
       'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard before the next part begins.',

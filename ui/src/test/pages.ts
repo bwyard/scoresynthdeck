@@ -59,6 +59,11 @@ export const FURTHER = [
   { page: 'More of Beat', way: ['Beat', 'More'], label: 'A step is' },
   { page: 'More of Build', way: ['Build', 'Copy', 'More'], label: 'Place' },
   { page: 'Name of a part', way: ['Build', /^Name of this part/], label: 'Name of this part' },
+  {
+    page: 'Own name of a part',
+    way: ['Build', /^Name of this part/, 'Own name'],
+    label: 'Letters',
+  },
   { page: 'Notes', way: ['Build', 'Notes'], label: 'Steps' },
   { page: 'More of Notes', way: ['Build', 'Notes', 'More'], label: 'Lines' },
   { page: 'What to show', way: ['Build', 'Notes', /^What to show/], label: 'What to show' },

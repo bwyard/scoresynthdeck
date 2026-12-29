@@ -96,6 +96,11 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(async () => (await app.texts(PLACES))[0]).toContain('1 Verse');
     await app.pressOnScreen('New part, place 2');
     await app.pressOnScreen('Name of this part');
+    await app.pressOnScreen('Own name');
+    for (const letter of ['H', 'O', 'O', 'K']) await app.pressOnScreen(letter);
+    await app.pressOnScreen('Take this name');
+    await expect.poll(async () => (await app.texts(PLACES))[1]).toContain('2 Hook');
+    await app.pressOnScreen('Name of this part');
     await app.pressOnScreen('Chorus');
     await app.pressOnScreen('Main');
     await record(67);

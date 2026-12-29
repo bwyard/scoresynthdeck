@@ -1,5 +1,8 @@
-/** The box over a page: everything that is needed less often, what it can show, or what a part is called. */
-export type Box = 'more' | 'list' | 'name';
+/**
+ * The box over a page: everything that is needed less often, what it can show, what a part is called, or
+ * letters to type that.
+ */
+export type Box = 'more' | 'list' | 'name' | 'ownName';
 
 export type List = {
   readonly name: string;

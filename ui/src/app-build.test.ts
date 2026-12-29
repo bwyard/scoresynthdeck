@@ -71,6 +71,42 @@ describe('the parts of a song', () => {
     expect(places()).toEqual(['New part, place 1, once']);
   });
 
+  it('lets somebody type a name, while the parts stay in view', async () => {
+    const { deck, user } = await openBuild();
+    await user.click(button('Name of this part, New part'));
+    await user.click(button('Own name'));
+    expect(button('Take this name')).toBeDisabled();
+    expect(places()).toEqual(['New part, place 1, once']);
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    const letters = within(screen.getByRole('group', { name: 'Letters' }));
+    const tap = (name: string) => user.click(letters.getByRole('button', { name }));
+    await tap('H');
+    await tap('O');
+    await tap('O');
+    await tap('K');
+    await tap('Space');
+    await tap('2');
+    await user.click(button('Take this name'));
+    const how = { kind: 'name', name: { Own: 'Hook 2' } };
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'arrange', how });
+    expect(places()).toEqual(['Hook 2, place 1, once']);
+    expect(button('Copy')).toBeEnabled();
+
+    // It is there again to change, and has no more letters than fit.
+    await user.click(button('Name of this part, Hook 2'));
+    expect(button('No name')).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button(/^Own name/));
+    const box = screen.getByRole('textbox', { name: 'Own name' });
+    expect(box).toHaveValue('Hook 2');
+    await user.type(box, ' and much more than fits');
+    await user.click(screen.getByRole('button', { name: 'Z' }));
+    expect(box).toHaveValue('Hook 2 and much more');
+    await user.click(button('Back'));
+    // The knob goes from the typed name to the ready ones.
+    deck.tell('control', { kind: 'turn', knob: 0, by: -1 });
+    await screen.findByRole('button', { name: 'Name of this part, End' });
+  });
+
   it('adds an empty part right after the chosen one, opens it, and Undo takes it away', async () => {
     const { deck, user } = await withTwoParts();
     await user.click(button(/^New part, place 1/));

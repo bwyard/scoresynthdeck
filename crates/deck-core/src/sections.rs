@@ -7,6 +7,7 @@ use crate::extra::{self, Moment, Special, extra_of};
 use crate::hits::{Hit, are_sound};
 use crate::line::{Line, Point};
 use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
+use crate::section_name::SectionName;
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
 use crate::synth::{BLOCK, PARTS};
@@ -18,18 +19,6 @@ use serde::{Deserialize, Serialize};
 const MOST_SECTIONS: usize = 16;
 const MOST_PLACES: usize = 64;
 const MOST_TIMES: u8 = 16;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-pub enum SectionName {
-    Intro,
-    Verse,
-    Chorus,
-    Bridge,
-    Solo,
-    Break,
-    End,
-}
 
 /// A part of the song that is not open now.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
