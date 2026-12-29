@@ -17,14 +17,23 @@
 
   /** How far a finger moves for one step. */
   const STEP = 14;
+  /** One notch of a mouse wheel is more than this. A touchpad tells of a few pixels at a time. */
+  const ROLL = 40;
   const DEGREES = 20;
   let from = $state.raw<number | null>(null);
   let isTurned = $state(false);
   let angle = $state(0);
+  let rolled = 0;
 
   const turn = (way: 1 | -1) => {
     angle += way * DEGREES;
     onturn(way > 0 ? 'down' : 'up');
+  };
+  const roll = (by: number) => {
+    rolled = Math.sign(by) === Math.sign(rolled) ? rolled + by : by;
+    if (Math.abs(rolled) < ROLL) return;
+    turn(rolled > 0 ? 1 : -1);
+    rolled = 0;
   };
   const forget = () => {
     from = null;
@@ -68,7 +77,8 @@
   }}
   onwheel={(event) => {
     event.preventDefault();
-    if (event.deltaY !== 0) turn(event.deltaY > 0 ? 1 : -1);
+    // Some mice tell of lines, not pixels.
+    roll(event.deltaMode === 0 ? event.deltaY : event.deltaY * ROLL);
   }}
   onclick={({ detail }) => {
     // A finger or the mouse was heard above.

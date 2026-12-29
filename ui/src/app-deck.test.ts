@@ -164,6 +164,21 @@ describe('the scroll knob of the drawn deck', () => {
     expect(sent()).toEqual(['down', 'up']);
   });
 
+  it('does not race when a touchpad tells of many small moves', async () => {
+    const sent = await openWatched();
+    const swipe = (deltas: readonly number[]) =>
+      deltas.reduce(async (before, deltaY) => {
+        await before;
+        await fireEvent.wheel(knob(), { deltaY });
+      }, Promise.resolve());
+    await swipe(Array.from({ length: 20 }, () => 4));
+    expect(sent()).toEqual(['down', 'down']);
+    await swipe([30, -30]);
+    expect(sent()).toHaveLength(2);
+    await fireEvent.wheel(knob(), { deltaY: -1, deltaMode: 1 });
+    expect(sent()).toEqual(['down', 'down', 'up']);
+  });
+
   it('goes with a finger that moves, and that is no press', async () => {
     const sent = await openWatched();
     button('Settings').focus();
