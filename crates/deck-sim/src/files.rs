@@ -280,15 +280,11 @@ pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
 
 pub const TOO_NEW: &str = "it was made with a newer version of Synth Deck";
 
-/// What is in a file and in its head, unless it has a format that this app does not know.
-pub fn read_page<T: DeserializeOwned>(
-    place: Place,
-    name: &str,
-    is_known: impl Fn(u32) -> bool,
-) -> Result<(Head, T)> {
+/// What is in a file and in its head, unless its format is newer than this app knows.
+pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> Result<(Head, T)> {
     let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
     let head: Head = serde_json::from_str(&text)?;
-    if !is_known(head.format) {
+    if head.format > newest {
         return Err(TOO_NEW.into());
     }
     Ok((head, serde_json::from_str(&text)?))
@@ -296,7 +292,7 @@ pub fn read_page<T: DeserializeOwned>(
 
 /// A song without what the microphone heard and without its samples, which are in other files.
 fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
-    let (head, song): (Head, Song) = read_page(place, name, |format| format <= FORMAT)?;
+    let (head, song): (Head, Song) = read_page(place, name, FORMAT)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }

@@ -41,7 +41,7 @@ struct Page<'a> {
 /// The list of the last time. Without its file it is empty. When that can't be read it is empty too, and this says
 /// why.
 pub fn read(place: Place) -> (List, Option<String>) {
-    match files::read_page::<List>(place, NAME, |format| format <= FORMAT) {
+    match files::read_page::<List>(place, NAME, FORMAT) {
         Ok((_, list)) => (kept(list), None),
         Err(problem) => {
             let is_missing = problem
