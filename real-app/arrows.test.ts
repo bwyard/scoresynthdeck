@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing } from './checks';
+import { hear, hearNothing, PLACES } from './checks';
 
 const real = createApp({ width: 1280, height: 900, isDrawn: true });
 let app: App;
@@ -9,6 +9,7 @@ beforeAll(async () => {
 });
 afterAll(() => real.close(app));
 
+const COPY = 'Copy';
 const TITLE = '.screen strong';
 /** Presses the arrows one after the other, and gives what was in the frame after each. */
 const walk = (arrows: string) =>
@@ -21,7 +22,12 @@ const open = async (way: readonly string[]) => {
   // The button of a page that is open already leads back to Main.
   await ['Main', ...way].reduce(async (before, name) => {
     await before;
-    await app.pressOnScreen(name);
+    // Effects stays on from the last page, and would be turned off.
+    const on = await app.texts('.device [aria-pressed="true"]');
+    const places = await app.texts(PLACES);
+    if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
+    // The page has other buttons once the copy is there, and nobody can walk over them before that.
+    if (name === COPY) await expect.poll(() => app.texts(PLACES)).toHaveLength(places.length + 1);
   }, Promise.resolve());
 };
 
@@ -103,6 +109,8 @@ describe('the arrows and OK', () => {
 const PAGES: readonly (readonly string[])[] = [
   [],
   ['Groups'],
+  ['Effects', 'Mixer'],
+  ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
   ['Beat'],
   ['Beat', 'Loop 4.8 s'],
@@ -113,7 +121,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Sounds', 'My sounds'],
   ['Sounds', 'My samples'],
   ['Songs'],
-  ['Build', 'Copy'],
+  ['Build', COPY],
   ['Build', 'More'],
   ['Build', 'More', 'Layers'],
   ['Build', 'More', 'Layers', 'Pull into time'],
@@ -132,6 +140,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Settings', 'Songs for a show'],
   ['Settings', 'Speed by hand'],
   ['Settings', 'Which sounds show'],
+  ['Settings', 'Click notes'],
   ['Help'],
 ];
 

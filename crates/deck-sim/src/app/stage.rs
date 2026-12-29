@@ -21,7 +21,7 @@ const CHANGED: &str =
 const LIVE: &str =
     "you play live, and that is not saved. Turn it off first in Settings, Playing live";
 
-/// Whether this takes something away that somebody made.
+/// Whether this takes something away that somebody made, or puts something else in its place.
 fn takes_away(change: Change) -> bool {
     matches!(
         change,
@@ -30,8 +30,13 @@ fn takes_away(change: Change) -> bool {
             | Change::RemoveLayer { .. }
             | Change::Clear
             | Change::Pull { .. }
+            | Change::StripEverywhere { .. }
+            | Change::Split { .. }
             | Change::Note {
                 how: NoteChange::Remove { .. }
+                    | NoteChange::Chance { .. }
+                    | NoteChange::HitChance { .. }
+                    | NoteChange::Sound { .. }
             }
             | Change::Notes {
                 how: SpanChange::TakeAway { .. }
@@ -181,7 +186,7 @@ mod tests {
     use super::super::faults::{Plugs, RATE, USUAL, told};
     use super::*;
     use crate::midi::Device;
-    use deck_core::{BAR, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
+    use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
     use proptest::prelude::*;
     use serde_json::{Value, json};
     use std::path::Path;
@@ -228,6 +233,7 @@ mod tests {
                     note,
                     velocity: 0.8,
                     voice,
+                    extra: Extra::default(),
                 }],
                 ..Layer::default()
             }]
@@ -496,7 +502,7 @@ mod tests {
         };
         let pull = Pull {
             grid: Grid::default(),
-            how_far: HowFar::Fully,
+            how_far: HowFar::FULLY,
         };
         for how in [
             Change::Clear,
@@ -504,6 +510,29 @@ mod tests {
             Change::Erase { from: 0, to: 9 },
             Change::RemoveLayer { layer: 0 },
             Change::Pull { layer: 0, pull },
+            Change::Note {
+                how: NoteChange::Chance {
+                    layer: 0,
+                    index: 0,
+                    chance: 50,
+                },
+            },
+            Change::Note {
+                how: NoteChange::HitChance {
+                    part: 1,
+                    at: 0,
+                    chance: 50,
+                },
+            },
+            Change::Note {
+                how: NoteChange::Sound {
+                    layer: 0,
+                    index: 0,
+                    part: 3,
+                },
+            },
+            Change::StripEverywhere { layer: 0 },
+            Change::Split { layer: 0 },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },
             },

@@ -2,6 +2,7 @@
   import { SETTINGS } from '../../easy';
   import { playingText } from '../../repeating.svelte';
   import Repeat from '../../sigils/Repeat.svelte';
+  import RobotWords from '../../sigils/RobotWords.svelte';
   import SettingsHead from '../../sigils/SettingsHead.svelte';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -9,11 +10,12 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { easy, repeating } = $derived(session);
-  const now = $derived(playingText(easy.text, repeating.text));
+  const { easy, repeating, talking } = $derived(session);
+  const now = $derived(playingText(easy.text, repeating.text, talking.text));
   const turnOff = () => {
     if (easy.text) easy.turnOff();
     if (repeating.isOn) repeating.turnOff();
+    if (talking.isOn) talking.turn(false);
   };
 </script>
 
@@ -35,6 +37,7 @@
     {/each}
   </section>
   <Repeat {session} />
+  <RobotWords {session} />
   <footer role="group" aria-label="Bottom bar">
     <p>{now ? `Now: ${now}` : 'Every key plays its own note.'}</p>
     <Button onclick={turnOff} disabled={!now}>Turn all off</Button>
@@ -44,7 +47,7 @@
 <style>
   .page {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     gap: 0.4rem;
     min-height: 0;
   }

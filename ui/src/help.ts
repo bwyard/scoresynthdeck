@@ -33,6 +33,7 @@ const TIPS: readonly Guide[] = [
       'New layer, in More, gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
       'Earlier and Later, in More, move a note by one step. A bit late means that a note comes after its step, and very late that it is nearly at the next one. Put on step puts it right on the nearest.',
+      'Extras, in More, says how often a note plays, and can give it another sound. Close brings the note back.',
       'Your voice and the theremin have no notes, so they are not changed here.',
     ],
   },
@@ -108,6 +109,18 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Bend notes on a keyboard',
+    steps: [
+      'Plug in a MIDI keyboard that has Pitch and Mod, as two buttons, wheels or a stick. They work at once, for all that you hold and play on the keys.',
+      'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Settings], then MIDI knobs and pedals, and Pitch bend.',
+      'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble.',
+      'Noise, such as a hi-hat, has no pitch, so there you hear only little of it.',
+      'When you pick another sound or pad, open or begin another song, or press Panic, both are set back. Let go of Pitch before you bend again, and move Mod a little.',
+      'Both are only for playing. A song does not remember them yet, so what you record sounds without them.',
+      'You can also give Mod a job, as a knob. Then it does that instead.',
+    ],
+  },
+  {
     title: 'Play in time with other devices',
     steps: [
       'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
@@ -168,6 +181,16 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
       'On a computer, the page More controls can also be made larger or smaller.',
+    ],
+  },
+  {
+    title: 'Write down which buttons you use',
+    steps: [
+      'This is only for trying the deck out together, to find what is hard to use. It is off until you turn it on.',
+      'Press [Settings], then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
+      'The deck now writes down when you press which button, on which page, and whether anything happened. It never writes sounds, songs, names, files or what you type.',
+      'It is all in one file on this computer or deck, and is never sent anywhere. Show where the file is says where. Throw the notes away asks first.',
+      'It stops when you turn it off, when you close the app, or when the file is full.',
     ],
   },
 ];
@@ -316,10 +339,21 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
+      'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
+    ],
+  },
+  {
     title: 'Make a beat',
     steps: [
       'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
-      'Click a step to add the sound there. It gets the colour of the sound. Click it again to take it out.',
+      'Click a step to add the sound there. It gets the color of the sound. Click it again to take it out.',
       'The pads are still your sounds. Hit [Pad 3] to hear it and to go to its row.',
       'Want another sound? The arrows beside the name try one after another. The lists under the screen have all of them.',
       'Now play the piano keys. They play the sound of the row you are in. Found a note you like? Click a step to add it.',
@@ -353,7 +387,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Easier playing on the screen. All but Hold to repeat is only for the piano keys.',
+      'Press [Settings], then Easier playing on the screen. All but Hold to repeat and Robot voice is only for the piano keys.',
       'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
       'Home is the note where a tune feels finished.',
       'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
@@ -398,6 +432,17 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Change only one sound of a layer',
+    steps: [
+      'Did you play many sounds into one layer? Then each of them can get a layer of its own.',
+      'Press Layers on [Main], or More and Layers on [Build], and pick the layer. Split by sound is there when it has more than one sound.',
+      'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
+      'Now turn one off, make it softer or louder, give it another length, or take it out.',
+      'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
+      'What the microphone recorded and what the theremin plays can not be split.',
+    ],
+  },
+  {
     title: 'Let a short layer go round under a long one',
     steps: [
       'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
@@ -411,7 +456,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Make a fill before the next part',
     steps: [
       'A fill is something else in the last bar, such as a run on the drums. It says that a new part comes.',
-      'Record the fill as a layer in the last bar of the part. Then press Layers on [Build], pick it, and turn Heard to Last bar only.',
+      'Record the fill as a layer in the last bar of the part. Then press More and Layers on [Build], pick it, and turn Heard to Last bar only.',
       'Turn Heard to Not last bar for what has to make room, such as the beat. It is silent in the last bar then.',
       'When a part plays more than once, its last bar is that of the last time. So the fill comes only before the next part.',
       'Is the fill one bar long? Press Loop on the page Layers and touch 1. Then you can play it in any bar.',
@@ -508,6 +553,28 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Let a note play only sometimes',
+    steps: [
+      'Press [Build], then Notes, and go to a note. Then press More and Extras.',
+      'Chance says how often the note plays. With 50% it plays in about half of the rounds, and with 100% always. The list says it behind the note, and in [Beat] the step has a dashed edge.',
+      'It is not a different song each time. When the song begins again, the same rounds have the note, and its sound file has them too.',
+      'Notes of one chord play together when they have the same chance and the same sound.',
+      'In a beat, try it on a few soft extra hits. Leave the first step at 100%, so the beat keeps its hold.',
+      'It works for a note of a layer and for a step of a beat. [Undo] takes it back.',
+    ],
+  },
+  {
+    title: 'Give one note another sound',
+    steps: [
+      'Press [Build], then Notes, and go to a note of a layer. Then press More and Extras.',
+      'Pick a pad or the piano at Sound. This note now has the sound that it has, and the rest of the layer stays as it is.',
+      'A note of the piano then plays the note of the pad, as when you hit it. You can still change it with Higher note and Lower note. Pick the piano again, and the old note is back. A tune that you played on a pad keeps its notes.',
+      'Is the sound you want on no pad? Put it on one first, in [Sounds].',
+      'When you change the pad later, the note keeps the sound it got. Then its name is first in the list.',
+      'The steps of a beat have the sound of their pad. [Undo] takes it back.',
+    ],
+  },
+  {
     title: 'Hold a pad for a roll',
     steps: [
       'Press [Settings], then Easier playing. Hold to repeat is above the last line. Pick Quarter, Eighth, 16th or 32nd. Triplet puts three where there were two.',
@@ -521,11 +588,23 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Let a robot count or spell',
+    steps: [
+      'Press [Sounds] and pick Robot voice, or Counting robot. On Main, Says picks a list, such as Numbers or Letters, and Word picks a word of it.',
+      'Every key and pad says that one word, high or low, so you can play a tune with it.',
+      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again. The list Vowels has no words, so it stays the same.',
+      'It begins with the word that you picked. It goes back to that one when you press [Play] or [Record], or pick The chosen word.',
+      'A chord says one word. An Arpeggio and Hold to repeat say a new word with every note.',
+      '[Record] keeps the word of every note. The song says them again the same way, also when this is off.',
+      'It is off when you start the app, and it is not in the song.',
+    ],
+  },
+  {
     title: 'Pull what you played into time',
     steps: [
       'Press [Build], then More and Layers, then Pull into time. It is for notes that you played a little early or late.',
       'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
-      'Choose a layer with − and +. Pull it a little goes half of the way, so it still sounds like you. Pull it fully goes all the way. [Undo] brings it back.',
+      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the step. 50% goes half of the way, so it still sounds like you. Then press Pull this layer, and all of it moves at once. [Undo] brings it back.',
       'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
       'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
       'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',
@@ -662,6 +741,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
       'Echo time goes with the beat. Room size goes from a small room to a hall.',
       'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+    ],
+  },
+  {
+    title: 'Mix all the sounds',
+    steps: [
+      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
+      'Solo lets you hear only one, until you leave the page. It is never saved.',
+      'Whole song has Make room for the kick: everything else steps back when the kick is hit.',
     ],
   },
   {

@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arpeggio, BAR, BEAT, BLOCK, Change, Chord, Cut, Deck, Easy, Event, Grid, Heard, KEYS,
-    Layer, Note, NoteLength, Order, PARTS, Part, Play, SAMPLE, SOUNDS, STEP, Sample, Song, Swing,
-    Wave, first_parts,
+    Alone, Arpeggio, BAR, BEAT, BLOCK, Change, Chord, Cut, Deck, Easy, Event, Extra, Grid, Heard,
+    KEYS, Layer, Note, NoteLength, Order, PARTS, Part, Play, SAMPLE, SOUNDS, STEP, Sample, Song,
+    Swing, Wave, first_parts,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -578,6 +578,7 @@ fn what_is_heard_can_be_written_down_and_played_by_the_song() {
                     note: voice.note,
                     velocity: *velocity,
                     voice,
+                    extra: Extra::default(),
                 }
             });
         let layer = Layer {

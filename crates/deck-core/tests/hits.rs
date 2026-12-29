@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Arrange, BAR, BEAT, Change, Hit, Layer, Note, NoteChange, STEP, Song, Span, SpanChange, Track,
-    When, first_parts, render,
+    Arrange, BAR, BEAT, Change, Extra, Hit, Layer, Note, NoteChange, STEP, Song, Span, SpanChange,
+    Track, When, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -61,6 +61,7 @@ fn written_out(song: &Song, notes: &[(i64, i64, u8)]) -> Song {
             note: *note,
             velocity: 0.8,
             voice: first_parts()[usize::from(PAD)],
+            extra: Extra::default(),
         })
     });
     Song {

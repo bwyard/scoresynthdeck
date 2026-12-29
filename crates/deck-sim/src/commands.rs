@@ -6,15 +6,15 @@
 use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
 use crate::beat::{BeatWay, SharedBeat};
+use crate::clicks::{self, ClickFile, ClickNote};
 use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
-use crate::recorder::Recorder;
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, Show, ShownSong, groups, sampler, sounds, switches};
 use crate::shows::List;
-use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Span, Track};
+use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Solo, Span, Track};
 use std::collections::BTreeSet;
 use tauri::{AppHandle, Builder, Runtime, State};
 
@@ -42,6 +42,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         keys_play,
         knobs_turn,
         edit,
+        solo,
         hear,
         copy,
         paste,
@@ -54,6 +55,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         stop,
         click,
         repeat,
+        next_words,
         pull_recorded,
         play_once,
         volume,
@@ -88,6 +90,10 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         push,
         panic,
         buttons_do,
+        bend,
+        note_clicks,
+        click_notes,
+        throw_click_notes,
         sampler_commands::begins,
         sampler_commands::folder,
         sampler_commands::try_file,
@@ -175,6 +181,12 @@ pub fn reverse(app: State<App>, handle: Handle) {
     app.reverse(&handle);
 }
 
+/// How many half steps a keyboard bends the pitch.
+#[tauri::command]
+pub fn bend(app: State<App>, notes: u8) {
+    app.bend(notes);
+}
+
 /// How the deck shares its beat with other MIDI devices, and the ones that it can lead.
 #[tauri::command]
 pub async fn shared_beat(app: State<'_, App>) -> Answer<SharedBeat> {
@@ -241,6 +253,12 @@ pub fn repeat(app: State<App>, grid: Option<Grid>) {
     app.wires.order(Order::Repeat(grid));
 }
 
+/// Lets a robot voice say the next word of its list with every key, or the same one.
+#[tauri::command]
+pub fn next_words(app: State<App>, on: bool) {
+    app.wires.order(Order::NextWords(on));
+}
+
 /// Pulls every note that is recorded from now on into time, or none.
 #[tauri::command]
 pub fn pull_recorded(app: State<App>, pull: Option<Pull>) {
@@ -262,6 +280,12 @@ pub fn knobs_turn(app: State<App>, part: u8) {
 #[tauri::command]
 pub fn edit(app: State<App>, change: Change) -> Answer<ShownSong> {
     app.edit(change)
+}
+
+/// Lets only this be heard of the song, or everything again.
+#[tauri::command]
+pub fn solo(app: State<App>, solo: Option<Solo>) {
+    app.solo(solo);
 }
 
 /// Lets a note of the song be heard once. It is the one that this change is about.
@@ -302,7 +326,7 @@ pub fn record(app: State<App>, on: bool) -> Answer<ShownSong> {
     app.check_lock()?;
     // A part or a song that waits would take the recording into another one.
     app.stay_here()?;
-    Ok(app.step(Order::Song, Recorder::started))
+    Ok(app.begin_recording())
 }
 
 /// Lets somebody play without recording it, or goes on with the recording.
@@ -557,4 +581,21 @@ pub fn panic(app: State<App>) {
 #[tauri::command]
 pub fn buttons_do(app: State<App>, jobs: Vec<(String, String)>) {
     app.buttons_do(jobs);
+}
+
+/// Writes down which controls somebody used, in a test session. Says whether there was room for it.
+#[tauri::command]
+pub async fn note_clicks(app: State<'_, App>, notes: Vec<ClickNote>) -> Answer<bool> {
+    clicks::note(app.folder()?, &notes).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn click_notes(app: State<'_, App>) -> Answer<ClickFile> {
+    clicks::look(app.folder()?).map_err(in_words)
+}
+
+#[tauri::command]
+pub async fn throw_click_notes(app: State<'_, App>) -> Answer<()> {
+    app.check_lock()?;
+    clicks::throw_away(app.folder()?).map_err(in_words)
 }

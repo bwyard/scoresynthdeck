@@ -21,6 +21,7 @@
       >This part</Button
     >
   {/if}
+  {#if listing.row.played}<Button onclick={listing.showExtras}>Extras</Button>{/if}
 </MoreRow>
 <MoreRow name="Keys">
   <Button isOn={writing.isOn} aria-pressed={writing.isOn} onclick={writing.toggle}

@@ -5,6 +5,7 @@
   import StepRow from '../../glyphs/StepRow.svelte';
   import type { Session } from '../../session.svelte';
   import LineJumps from '../../sigils/LineJumps.svelte';
+  import StepExtras from '../../sigils/StepExtras.svelte';
   import StepLines from '../../sigils/StepLines.svelte';
   import StepNote from '../../sigils/StepNote.svelte';
   import TopLine from '../../sigils/TopLine.svelte';
@@ -15,6 +16,9 @@
   const { session }: Props = $props();
   const { calm, listing, more, tape } = $derived(session);
   const { names, at: shown, pick, name } = $derived(listing.list);
+  /** Beside the lines. What is behind More has a box of its own. */
+  const PANELS = { note: StepNote, extra: StepExtras, more: StepNote, lines: StepLines } as const;
+  const Panel = $derived(PANELS[listing.panel]);
   const isLines = $derived(listing.panel === 'lines');
   const isAll = $derived(calm.has('every line'));
   const hint = $derived(calm.hint('notes', 'Touch a line to choose it'));
@@ -36,7 +40,7 @@
     if (listing.panel === shownPanel) return;
     shownPanel = listing.panel;
     const isLost = document.activeElement === document.body;
-    if (isLines || (isLost && !more.box)) void goToLine();
+    if (isLines || listing.panel === 'extra' || (isLost && !more.box)) void goToLine();
   });
 </script>
 
@@ -113,11 +117,7 @@
         </div>
       {/if}
       <div class="change" role="group" aria-label="Change it">
-        {#if isLines}
-          <StepLines {session} />
-        {:else}
-          <StepNote {session} />
-        {/if}
+        <Panel {session} />
       </div>
     </section>
   {/if}
@@ -143,7 +143,7 @@
   }
   .list {
     /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
-    --places: 3.4em 1.8em minmax(0, 1fr);
+    --places: 3.4em 1.8em auto minmax(0, 1fr);
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;

@@ -3,6 +3,7 @@
 //! The 16 steps stay as they always were, so an old beat is still written in the same way.
 
 use crate::easy::NOTES;
+use crate::extra::extra_of;
 use crate::sections::{Round, STEP_LENGTH, STEP_VELOCITY};
 use crate::song::{BAR, Change, Note, STEP, Song};
 use crate::synth::PARTS;
@@ -19,6 +20,11 @@ pub struct Hit {
     #[cfg_attr(feature = "types", ts(type = "number"))]
     pub at: i64,
     pub note: u8,
+}
+
+/// Whether a step of the beat can be here.
+pub(crate) fn is_in_beat(at: i64) -> bool {
+    (0..BAR).contains(&at) && at % STEP == 0 || is_between(at)
 }
 
 fn is_between(at: i64) -> bool {
@@ -79,6 +85,7 @@ impl Song {
             note,
             velocity: STEP_VELOCITY,
             voice,
+            extra: extra_of(&self.special, part, at),
         })
     }
 
@@ -96,8 +103,7 @@ impl Song {
 
     /// Whether the beat can have a note at this moment and has none.
     pub(crate) fn is_free_at(&self, part: u8, at: i64) -> bool {
-        let can_be = (0..BAR).contains(&at) && (at % STEP == 0 || is_between(at));
-        can_be && self.beat_at(part, at).is_none()
+        is_in_beat(at) && self.beat_at(part, at).is_none()
     }
 
     /// With this note in the beat, or with none at that moment. Where no step can be, nothing changes.
@@ -108,6 +114,9 @@ impl Song {
                 Ok(step) => self.changed(Change::Step { part, step, note }),
                 Err(_) => self,
             };
+        }
+        if note.is_none() {
+            self.special.retain(|it| (it.part, it.at) != (part, at));
         }
         self.between.retain(|hit| (hit.part, hit.at) != (part, at));
         let new = note.map(|note| Hit { part, at, note });

@@ -1,19 +1,34 @@
 import { ALL_GRIDS, gridText, ticksIn } from './lengths';
-import { isPlaying } from './listing';
+import { ALWAYS, chanceText, isPlaying, onlySometimes } from './listing';
 import { stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
 import type { Grid } from './types/Grid';
 import type { Song } from './types/Song';
 
 /** A note of the beat, and when it begins in its bar. */
-export type Beaten = { readonly at: number; readonly note: number };
+export type Beaten = {
+  readonly at: number;
+  readonly note: number;
+  /** How often it plays, in percent. Set when that is not always. */
+  readonly chance?: number;
+};
 
 /** All that a part plays in the beat, on the 16 steps and between them, in the order of time. */
-export const beatOf = ({ steps, between }: Pick<Song, 'steps' | 'between'>, part: number) => {
+export const beatOf = (
+  { steps, between, special }: Pick<Song, 'steps' | 'between' | 'special'>,
+  part: number,
+): readonly Beaten[] => {
   const onSteps = (steps[part] ?? []).flatMap((note, step): readonly Beaten[] =>
     note === null ? [] : [{ at: step * STEP_TICKS, note }],
   );
   const others = between.filter((hit) => hit.part === part).map(({ at, note }) => ({ at, note }));
-  return [...onSteps, ...others].toSorted((one, other) => one.at - other.at);
+  const all = [...onSteps, ...others].toSorted((one, other) => one.at - other.at);
+  const mine = special.filter((one) => one.part === part);
+  return mine.length === 0
+    ? all
+    : all.map((one) => {
+        const extra = mine.find(({ at }) => at === one.at)?.extra;
+        return { ...one, ...onlySometimes(extra?.chance ?? ALWAYS) };
+      });
 };
 export const notesIn = (beat: readonly Beaten[]) => beat.map(({ note }) => note);
 
@@ -32,6 +47,7 @@ export type BeatStep = {
   readonly step: number;
   readonly at: number;
   readonly note: number | null;
+  readonly chance?: number | undefined;
   /** How many notes come after it and before the next step. */
   readonly after: number;
 };
@@ -40,17 +56,22 @@ export type BeatStep = {
 export const beatSteps = (beat: readonly Beaten[], ticks: number): readonly BeatStep[] =>
   Array.from({ length: TICKS_IN_BAR / ticks }, (_, step) => {
     const at = step * ticks;
+    const mine = beat.find((one) => one.at === at);
     return {
       step,
       at,
-      note: beat.find((one) => one.at === at)?.note ?? null,
+      note: mine?.note ?? null,
+      ...(mine?.chance === undefined ? {} : { chance: mine.chance }),
       after: beat.filter((one) => one.at > at && one.at < at + ticks).length,
     };
   });
-export const afterText = (after: number) => {
+const afterText = (after: number) => {
   if (after === 0) return '';
   return `, ${String(after)} ${after === 1 ? 'note' : 'notes'} after it`;
 };
+/** What a step has to say about itself that not everybody can see. */
+export const stepText = ({ chance, after }: Pick<BeatStep, 'chance' | 'after'>) =>
+  `${chance === undefined ? '' : `, plays ${chanceText(chance)}`}${afterText(after)}`;
 
 const BEATS = 4;
 /** No more fit on one page, in two rows that a finger can hit. */

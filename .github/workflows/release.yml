@@ -1,6 +1,6 @@
 name: Release
 
-# Started by hand, it opens a pull request with the next version and its notes. Merging that one makes the release.
+# Started by hand, it opens a pull request with the version that was picked and its notes. Merging that one makes the release.
 on:
   workflow_dispatch:
   push:
@@ -26,6 +26,20 @@ jobs:
       pull-requests: write
       actions: write
     steps:
+      # Without this the next number would come from the commits, and every feature would raise it.
+      - name: See that somebody picked a new number
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read_file() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw'; }
+          picked=$(read_file release-please-config.json | jq -r '.packages["."]["release-as"] // empty')
+          last=$(read_file .release-please-manifest.json | jq -r '.["."]')
+          if [ -z "$picked" ] || [ "$picked" = "$last" ]; then
+            echo "::error::Nobody picked a new number. Put it into release-please-config.json as release-as. The last one is $last."
+            exit 1
+          fi
+          echo "Release $picked, after $last"
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
       # GitHub does not check a pull request that a workflow made, so that is asked for here.

@@ -40,10 +40,10 @@
   div > :global(button) {
     min-width: 2.75em;
   }
-  /* As wide as it gets, so that the buttons stay under the finger. */
+  /* As wide as it gets in any font, so that the buttons stay under the finger. */
   b {
     flex: none;
-    width: 8.6em;
+    width: 11em;
     text-align: center;
     white-space: nowrap;
   }

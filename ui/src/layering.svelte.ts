@@ -23,6 +23,8 @@ type Row = {
   readonly when: When;
   /** Whether it is so only here. */
   readonly different: boolean;
+  /** Whether it has more than one sound that can get a layer of its own. */
+  readonly splits: boolean;
 };
 
 /** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
@@ -48,7 +50,15 @@ const PRESS = 0.1;
 export const volumeText = (volume: number) => String(Math.round(volume * 100));
 
 export const rowsOf = ({ beat, beatDifferent, layers, bars }: Song): readonly Row[] => [
-  { ...beat, layer: null, name: 'Beat', bars: 1, isWhole: true, different: beatDifferent },
+  {
+    ...beat,
+    layer: null,
+    name: 'Beat',
+    bars: 1,
+    isWhole: true,
+    different: beatDifferent,
+    splits: false,
+  },
   ...layers.map((one, layer) => ({
     layer,
     name: `${String(layer + 1)} ${layerName(one)}`,
@@ -58,6 +68,7 @@ export const rowsOf = ({ beat, beatDifferent, layers, bars }: Song): readonly Ro
     bars: roundOf(one, { bars }),
     isWhole: roundOf(one, { bars }) === bars,
     different: one.different,
+    splits: one.splits,
   })),
 ];
 
@@ -148,6 +159,7 @@ export const createLayering = ({ tape, say }: Around) => {
       isBusy,
     };
   });
+  const canSplit = $derived(row?.splits === true && !tape.recording && !tape.listening);
   const longer = (next: (bars: number) => number) => {
     if (canBeShorter && !isBusy()) void setBars(next);
   };
@@ -220,6 +232,18 @@ export const createLayering = ({ tape, say }: Around) => {
         return { kind: 'removeLayer', layer };
       });
     },
+    /** Whether every sound in it can get a layer of its own now. */
+    get canSplit() {
+      return canSplit;
+    },
+    split: () =>
+      inTurn(async () => {
+        const layer = row?.layer ?? null;
+        if (!canSplit || layer === null) return;
+        const before = rows.length;
+        if (!(await tape.edit({ kind: 'split', layer }))) return;
+        say(`It is ${String(rows.length - before + 1)} layers now. Undo makes it one again`);
+      }),
     get dials() {
       return dials;
     },

@@ -5,7 +5,15 @@ import { NEW_LAYER } from './test/fake-deck';
 import type { Note } from './types/Note';
 import { EMPTY } from './song';
 
-const NOTE: Note = { at: 540, length: 240, note: 60, loudness: 0.6, sound: 'Organ' };
+const NOTE: Note = {
+  at: 540,
+  length: 240,
+  note: 60,
+  loudness: 0.6,
+  sound: 'Organ',
+  part: 0,
+  chance: 100,
+};
 const ORGAN = { ...NEW_LAYER, sounds: ['Organ'], notes: [NOTE] };
 const PIANO = { ...NEW_LAYER, sounds: ['Piano'], notes: [NOTE] };
 

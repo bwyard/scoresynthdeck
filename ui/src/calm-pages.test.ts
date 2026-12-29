@@ -20,6 +20,8 @@ const note = (at: number, more = {}) => ({
   note: 60,
   loudness: 0.6,
   sound: 'Organ',
+  part: 0,
+  chance: 100,
   ...more,
 });
 const kick = Array.from({ length: 16 }, (_, step) => (step % 4 === 0 ? 33 : null));
@@ -31,6 +33,7 @@ const SONG: Song = {
   ],
   steps: Array.from({ length: 17 }, (_, part) => (part === 1 || part === 2 ? kick : [])),
   between: [{ part: 1, at: 80, note: 33 }],
+  special: [{ part: 1, at: 960, extra: { chance: 50 } }],
   sections: [
     { name: 'Intro', title: 'Intro', of: null, bars: 2 },
     { name: 'Verse', title: 'Verse', of: null, bars: 2 },

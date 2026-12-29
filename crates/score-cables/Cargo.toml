@@ -1,0 +1,17 @@
+[package]
+name = "score-cables"
+description = "Effects as boxes with cables between them, loops that can't run away, and slow movements"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+prime-osc.workspace = true
+prime-random.workspace = true
+prime-signal.workspace = true
+score-effects.workspace = true
+
+[lints]
+workspace = true

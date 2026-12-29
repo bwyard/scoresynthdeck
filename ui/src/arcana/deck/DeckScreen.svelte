@@ -3,6 +3,7 @@
   import type { Session, Side } from '../../session.svelte';
   import BeatMore from '../../sigils/BeatMore.svelte';
   import BuildMore from '../../sigils/BuildMore.svelte';
+  import ClickSettings from '../../sigils/ClickSettings.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
@@ -23,6 +24,7 @@
   import DeckLoops from './DeckLoops.svelte';
   import DeckBeat from './DeckBeat.svelte';
   import DeckBuild from './DeckBuild.svelte';
+  import DeckMixer from './DeckMixer.svelte';
   import DeckMain from './DeckMain.svelte';
   import DeckPull from './DeckPull.svelte';
   import DeckSettings from './DeckSettings.svelte';
@@ -79,7 +81,7 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin and the groups are opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin, the groups and the mixer are opened on Main and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
@@ -89,6 +91,7 @@
     apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
+    mixer: DeckMixer,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
@@ -100,6 +103,7 @@
     show: ShowSettings,
     tapping: TappingSettings,
     shows: ShowsSettings,
+    clicks: ClickSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,
@@ -144,6 +148,12 @@
       dial: dials[at - knobsFrom],
     })),
   );
+  /** Beside the names of the other knobs is room to say that click notes are on. A row without names stays empty. */
+  const free = $derived(
+    session.clicks.isOn && knobs.some(({ dial }) => dial)
+      ? knobs.findLast(({ dial }) => !dial)?.name
+      : undefined,
+  );
 </script>
 
 <section
@@ -176,10 +186,13 @@
   </nav>
   <div class="page" inert={Over !== undefined}><Content {session} /></div>
   {#if Over}<div class="sheet"><Over {session} /></div>{/if}
+  {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
-      <span style:flex-basis="{share}%"
-        >{#if dial}{dial.isPlainAlone ? '' : dial.name} <b>{dial.text}</b>{/if}</span
+      <span class={{ free: name === free }} style:flex-basis="{share}%"
+        >{#if dial}{dial.isPlainAlone ? '' : dial.name}
+          <b>{dial.text}</b>{:else if name === free}<small aria-hidden="true">Click notes on</small
+          >{/if}</span
       >
     {/each}
   </div>
@@ -267,6 +280,32 @@
   }
   .knobs span:first-child {
     text-align: left;
+  }
+  /* In the edge above the buttons, where nothing else is. */
+  section > .noting {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: none;
+  }
+  /* It takes no room from the names of the knobs, and is only there when it fits. */
+  .knobs .free {
+    container-type: inline-size;
+    text-align: right;
+  }
+  small {
+    display: none;
+    font-size: 0.875rem;
+    color: var(--accent);
+  }
+  @container (min-width: 6.5rem) {
+    small {
+      display: inline;
+    }
   }
   b {
     color: var(--accent);

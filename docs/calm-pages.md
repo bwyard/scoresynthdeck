@@ -17,6 +17,7 @@ are welcome, but no row may go.**
 | How often a part plays, on the part | `Build` > `2 times` |
 | The length of every part, on the part | `Build` > `3 bars` (only when the parts are not all as long) |
 | The length of the open part | `Build` > `Loop 4.8 s` |
+| Another length for it, in the box of Loop | `Build` > `Loop 4.8 s` > `3, 7.2 seconds` |
 | The ending of a part, on the part | `Build` > `silence` |
 | "At the next bar" on the part that comes next | `Build` > `at the next bar` |
 | Which part is open, and whether a change is only here | `Build` > `Verse` |
@@ -57,16 +58,20 @@ are welcome, but no row may go.**
 | Longer steps | `Beat` > `More` > `Longer steps` |
 | Shorter steps | `Beat` > `More` > `Shorter steps` |
 | How long a step is | `Beat` > `More` > `16th` |
+| Triplets | `Beat` > `More` > `Longer steps` > `Eighth Triplet` |
 | Beats before | `Beat` > `More` > `Shorter steps` > `Shorter steps` > `Close` > `Beats before` |
 | Next beats | `Beat` > `More` > `Shorter steps` > `Shorter steps` > `Close` > `Next beats` |
 | The first step | `Beat` > `Step 1` |
 | The last step | `Beat` > `Step 16` |
 | How many notes come between two steps | `Beat` > `Step 1, 1 note after it` |
 | Notes that are not on any step | `Beat` > `1 note between the steps` |
+| Which steps show all notes | `Beat` > `See 32nd Triplet` |
+| How often a step plays, when that is not always | `Beat` > `Step 5, plays 50%` |
 | "Also playing", with the names | `Beat` > `More` > `Also playing: Kick` |
 | The dots of other sounds on the steps | `Beat` > `More` > `Show them on the steps` |
 | Speed, as a number | `Beat` > `Speed` |
 | Loop | `Beat` > `Loop 4.8 s` |
+| Another length, in the box of Loop | `Beat` > `Loop 4.8 s` > `1, 2.4 seconds` |
 | Swing | `Beat` > `More` > `Swing` |
 | Knob 1: Row | `Beat` > `Row` |
 | Knob 2: Group | `Beat` > `Group` |
@@ -82,6 +87,7 @@ are welcome, but no row may go.**
 | New layer | `Build` > `Notes` > `More` > `New layer` |
 | All parts | `Build` > `Notes` > `More` > `All parts` |
 | Loop | `Build` > `Notes` > `Loop 4.8 s` |
+| Another length, in the box of Loop | `Build` > `Notes` > `Loop 4.8 s` > `1, 2.4 seconds` |
 | "This beat goes round every bar" | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `This beat goes round every bar` |
 | "A note here gets", with the sound | `Build` > `Notes` > `More` > `New layer` > `More` > `A note here gets` |
 | "What you play is written down" | `Build` > `Notes` > `More` > `Keys write` > `What you play is written down` |
@@ -108,6 +114,17 @@ are welcome, but no row may go.**
 | Longer | `Build` > `Notes` > `More` > `Longer` |
 | Add, with the note | `Build` > `Notes` > `Add` |
 | Take away | `Build` > `Notes` > `Take out` |
+| Extras | `Build` > `Notes` > `More` > `Extras` |
+| How often a note plays | `Build` > `Notes` > `More` > `Extras` > `Chance 100%` |
+| Plays less often | `Build` > `Notes` > `More` > `Extras` > `Plays less often` |
+| Plays more often | `Build` > `Notes` > `More` > `Extras` > `Plays more often` |
+| "It is the same each time the song begins" | `Build` > `Notes` > `More` > `Extras` > `It is the same each time the song begins` |
+| How often it plays, on its line | `Build` > `Notes` > `More` > `Extras` > `Plays less often` > `Close` > `90%` |
+| Sound of this note | `Build` > `Notes` > `More` > `Extras` > `Sound of this note` |
+| "Only this note gets that sound" | `Build` > `Notes` > `More` > `Extras` > `Only this note gets that sound` |
+| How often a note of a beat plays | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `Extras` > `Plays less often` |
+| "In a beat, all notes have the sound of their pad" | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `Extras` > `In a beat, all notes have the sound of their pad` |
+| Close, for the extras | `Build` > `Notes` > `More` > `Extras` > `Close` |
 | Pick lines | `Build` > `Notes` > `More` > `Pick lines` |
 | Copy | `Build` > `Notes` > `More` > `Pick lines` > `Copy` |
 | Cut | `Build` > `Notes` > `More` > `Pick lines` > `Cut` |
@@ -130,9 +147,12 @@ are welcome, but no row may go.**
 | Go on by more | `Build` > `Notes` > `More` > `Go on by more` |
 | Longer steps | `Build` > `Notes` > `More` > `Longer steps` |
 | Shorter steps | `Build` > `Notes` > `More` > `Shorter steps` |
+| Triplets | `Build` > `Notes` > `More` > `Longer steps` > `Triplet` |
 | Knob 1: Line | `Build` > `Notes` > `Bar 1, step 1` |
 | Knob 2: Note | `Build` > `Notes` > `Note C4` |
 | Knob 3: Loudness | `Build` > `Notes` > `Loudness 60` |
 | Knob 4: Length | `Build` > `Notes` > `Length 1` |
 | Knob 2 in More: Go on by | `Build` > `Notes` > `More` > `Go on by 1` |
 | Knob 3 in More: Steps | `Build` > `Notes` > `More` > `Steps 16th` |
+| Knob 2 in Extras: Chance | `Build` > `Notes` > `More` > `Extras` > `Chance 100%` |
+| Knob 3 in Extras: Sound | `Build` > `Notes` > `More` > `Extras` > `Sound Organ` |

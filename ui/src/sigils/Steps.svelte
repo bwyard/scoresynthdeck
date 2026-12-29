@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { afterText, beatOf, isStepNow, notesIn } from '../hits';
+  import { beatOf, isStepNow, notesIn, stepText } from '../hits';
   import { BEAT } from '../lengths';
+  import { chanceText } from '../listing';
   import { noteName } from '../notes';
   import { colourOf, PIANO } from '../parts';
   import type { Session } from '../session.svelte';
@@ -39,11 +40,16 @@
   style:--colour={colourOf(session.selected)}
   style:--steps={beating.columns}
 >
-  {#each steps as { step, at, note, after, isNow, isStrong, others } (at)}
+  {#each steps as { step, at, note, chance, after, isNow, isStrong, others } (at)}
     <button
       type="button"
-      class={{ strong: isStrong, on: note !== null, now: isNow }}
-      aria-label="Step {step + 1}{afterText(after)}"
+      class={{
+        strong: isStrong,
+        on: note !== null,
+        sometimes: chance !== undefined,
+        now: isNow,
+      }}
+      aria-label="Step {step + 1}{stepText({ chance, after })}"
       aria-pressed={note !== null}
       onclick={() => {
         session.calm.use('beat');
@@ -51,7 +57,9 @@
       }}
     >
       <span>
-        {note !== null && isNamed ? noteName(note) : step + 1}{#if after}<em>+{after}</em>{/if}
+        {note !== null && isNamed ? noteName(note) : step + 1}{#if chance !== undefined}<small
+            >{chanceText(chance)}</small
+          >{/if}{#if after}<em>+{after}</em>{/if}
       </span>
       <span class="dots">
         {#each others as { part } (part)}<i style:background={colourOf(part)}></i>{/each}
@@ -80,6 +88,14 @@
   }
   .on {
     background: var(--colour);
+  }
+  /* It does not always play. */
+  .sometimes {
+    border: 2px dashed #1d1b22;
+  }
+  small {
+    margin-left: 0.3em;
+    font-size: 0.75em;
   }
   /* Notes that come before the next step. */
   em {

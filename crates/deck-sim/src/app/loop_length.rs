@@ -12,6 +12,12 @@ const BAR_FRAMES: usize = RATE as usize * 2;
 const DOWN: [u8; 3] = [0x99, 38, 127];
 const UP: [u8; 3] = [0x89, 38, 0];
 
+struct Nobody;
+
+impl Window for Nobody {
+    fn tell(&self, _: &str, _: impl serde::Serialize + Clone) {}
+}
+
 fn bars(app: &App) -> u8 {
     app.look(|recorder| recorder.song().bars)
 }
@@ -92,6 +98,29 @@ fn what_is_held_when_the_length_changes_is_not_lost() {
 }
 
 #[test]
+fn what_is_held_when_undo_changes_the_length_is_not_written_with_a_wrong_one() {
+    let deck = deck();
+    let (plugs, app, device) = &deck;
+    app.edit(picked(4)).unwrap();
+    begin(app);
+    wait(plugs, app, BAR_FRAMES / 4);
+    app.edit(picked(1)).unwrap();
+    wait(plugs, app, 2 * BAR_FRAMES + BAR_FRAMES / 4);
+    device.hear(&app.reach(), &DOWN);
+    wait(plugs, app, BAR_FRAMES / 4);
+    // What was played last is the held note, and then the length.
+    app.undo(&Nobody);
+    assert_eq!((bars(app), notes(app).len()), (1, 0));
+    app.undo(&Nobody);
+    assert_eq!(bars(app), 4);
+    wait(plugs, app, BAR_FRAMES / 4);
+    device.hear(&app.reach(), &UP);
+    wait(plugs, app, BAR_FRAMES / 4);
+    app.finish();
+    assert!(notes(app).is_empty(), "{:?}", notes(app));
+}
+
+#[test]
 fn a_lock_only_keeps_what_would_not_be_heard_any_more() {
     let deck = deck();
     let (_, app, _) = &deck;
@@ -151,4 +180,35 @@ fn the_next_new_song_has_the_first_length_again_unless_somebody_picked_one() {
     app.edit(Change::Arrange { how }).unwrap();
     app.begin_in(folder.path()).unwrap();
     assert_eq!(bars(app), 3);
+}
+
+#[test]
+fn after_a_restart_or_another_song_a_first_recording_says_the_length_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path();
+    let first = deck();
+    let (_, app, _) = &first;
+    begin(app);
+    hit(&first, 3.0);
+    app.finish();
+    app.keep_in(place);
+    let (name, _) = app.save_in(place).unwrap();
+
+    let again = deck();
+    let (_, app, _) = &again;
+    let records_first_loop = || {
+        app.begin_in(place).unwrap();
+        assert_eq!(bars(app), 2);
+        begin(app);
+        assert!(app.shown_song().is_first_loop());
+        hit(&again, 5.0);
+        app.finish();
+        assert_eq!(bars(app), 5);
+    };
+    app.bring_back(place);
+    assert_eq!(bars(app), 3);
+    records_first_loop();
+    app.open_in(place, &name).unwrap();
+    assert_eq!(bars(app), 3);
+    records_first_loop();
 }

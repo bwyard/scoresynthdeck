@@ -1,6 +1,6 @@
 <script lang="ts">
   import { partText } from '../../arranging';
-  import { afterText, beatOf, isStepNow, notesIn } from '../../hits';
+  import { beatOf, isStepNow, notesIn, stepText } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { BEAT } from '../../lengths';
@@ -107,11 +107,17 @@
               >
             {/if}
           </span>
-          {#each steps as { step, at, note, after, isFirst, isNow } (at)}
+          {#each steps as { step, at, note, chance, after, isFirst, isNow } (at)}
             <button
               type="button"
-              class={{ step: true, first: isFirst, on: note !== null, now: isNow }}
-              aria-label="Step {step + 1} of {partName(part)}{afterText(after)}"
+              class={{
+                step: true,
+                first: isFirst,
+                on: note !== null,
+                sometimes: chance !== undefined,
+                now: isNow,
+              }}
+              aria-label="Step {step + 1} of {partName(part)}{stepText({ chance, after })}"
               aria-pressed={note !== null}
               onclick={() => session.toggleHit(at, part)}
               >{note !== null && isNamed ? noteName(note) : ''}{#if after}<em>+{after}</em
@@ -203,6 +209,10 @@
   .name.playing {
     color: var(--on-accent);
     background: var(--colour);
+  }
+  /* It does not always play. */
+  .step.sometimes {
+    border: 2px dashed #1d1b22;
   }
   /* Notes that come before the next step. */
   em {

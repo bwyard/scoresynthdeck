@@ -1,7 +1,6 @@
 //! What every dial of a sound does, in plain words.
 
 use crate::fm::{PRESETS, STRETCH};
-use mi_plaits_dsp::resources::sysex::{SYX_BANK_0, SYX_BANK_1, SYX_BANK_2};
 
 /// One thing a dial can pick.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,8 +29,112 @@ pub struct Dial {
     list: Option<List>,
 }
 
-const PRESET_BYTES: usize = 128;
-const PRESET_NAME: usize = 118;
+/// What the sounds of each bank of the FM are called here. A ready-made sound has the same name. The names inside the
+/// banks are short for something, in capitals.
+const FM_NAMES: [[&str; PRESETS]; 3] = [
+    [
+        "Solid bass",
+        "Low bass",
+        "Tape lead",
+        "Squelchy bass",
+        "Deep bass",
+        "Plain bass",
+        "Finger bass",
+        "Electric bass",
+        "Short bass",
+        "Ringing synth",
+        "Synth bass",
+        "Tapping synth",
+        "Second old synth",
+        "Old synth",
+        "Third old synth",
+        "Fourth old synth",
+        "Fat synth",
+        "Odd synth",
+        "Spiral",
+        "Trotting",
+        "Humming",
+        "Ring ding",
+        "Parrot",
+        "Wine glass",
+        "Sleepy",
+        "Old computer",
+        "First wavy synth",
+        "Second wavy synth",
+        "Second old computer",
+        "Talking synth",
+        "Sequence",
+        "Bounce",
+    ],
+    [
+        "Electric piano",
+        "Bright electric piano",
+        "Glassy electric piano",
+        "Stage electric piano",
+        "Old electric piano",
+        "Clavinet piano",
+        "Synth clavinet",
+        "Funky clavinet",
+        "Soft piano",
+        "Grand piano",
+        "Concert piano",
+        "Acoustic guitar",
+        "Sitar",
+        "Koto",
+        "Harpsichord",
+        "Soft clavinet",
+        "Xylophone",
+        "Marimba",
+        "Vibraphone",
+        "Glockenspiel",
+        "Big bell",
+        "Handbells",
+        "Tubular bells",
+        "Gong",
+        "Kettle drum",
+        "Tom",
+        "Big drum",
+        "Wood block",
+        "Latin drum",
+        "Cymbal",
+        "Synth drum",
+        "Bass and snare drum",
+    ],
+    [
+        "Click",
+        "Jazz organ",
+        "Electric organ",
+        "Sixties organ",
+        "Glimmer",
+        "Church organ",
+        "Small church organ",
+        "Big church organ",
+        "Old pad",
+        "Soundtrack",
+        "Ice",
+        "Plain pad",
+        "Second old pad",
+        "Soft touch",
+        "Planets",
+        "Clouds",
+        "Way in",
+        "Many voices",
+        "Texture",
+        "Floating",
+        "Airy",
+        "Metal pad",
+        "Old film",
+        "Dark strings",
+        "String section",
+        "Soft strings",
+        "Bright strings",
+        "Big strings",
+        "Orchestra",
+        "Brass",
+        "Bright brass",
+        "Trumpet",
+    ],
+];
 const CHORDS: [&str; 11] = [
     "Octaves", "Fifth", "Sus 4", "Minor", "Minor 7", "Minor 9", "Minor 11", "6/9", "Major 9",
     "Major 7", "Major",
@@ -123,38 +226,32 @@ fn even(names: impl ExactSizeIterator<Item = String>) -> Vec<Choice> {
         .collect()
 }
 
-fn preset_name(bank: &[u8], preset: usize) -> String {
-    let bytes = bank
-        .chunks(PRESET_BYTES)
-        .nth(preset)
-        .and_then(|preset| preset.get(PRESET_NAME..))
-        .unwrap_or_default();
-    String::from_utf8_lossy(bytes)
-        .replace(['*', '\''], " ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 fn presets(bank: usize) -> Vec<Choice> {
-    let banks = [&SYX_BANK_0, &SYX_BANK_1, &SYX_BANK_2];
-    banks.get(bank).map_or_else(Vec::new, |bank| {
-        even((0..PRESETS).map(|preset| preset_name(bank.as_slice(), preset)))
-    })
+    let names = FM_NAMES.get(bank).into_iter().flatten();
+    even(
+        names
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>()
+            .into_iter(),
+    )
 }
 
 /// Plaits blends three ways to sing in the first third, and picks the words from there on.
-fn speech() -> Vec<Choice> {
+fn speech_from(list: u8) -> f32 {
     const PER_LIST: f32 = 0.275 * 6.0;
+    if list == 0 {
+        0.0
+    } else {
+        (2.0 + f32::from(list) / PER_LIST) / 6.0
+    }
+}
+
+fn speech() -> Vec<Choice> {
     (0_u8..)
         .zip(SPEECH)
         .map(|(at, (name, words))| Choice {
             name: name.to_owned(),
-            from: if at == 0 {
-                0.0
-            } else {
-                (2.0 + f32::from(at) / PER_LIST) / 6.0
-            },
+            from: speech_from(at),
             words,
         })
         .collect()
@@ -163,6 +260,16 @@ fn speech() -> Vec<Choice> {
 impl Dial {
     pub(crate) fn is_list(&self) -> bool {
         self.list.is_some()
+    }
+
+    /// The words of the list that it picks here, if that has any.
+    pub(crate) fn words(&self, value: f32) -> &'static [&'static str] {
+        if !matches!(self.list, Some(List::Speech)) {
+            return &[];
+        }
+        let lists = (0_u8..).zip(SPEECH);
+        let begun = lists.take_while(|(at, _)| speech_from(*at) <= value);
+        begun.last().map_or(&[], |(_, (_, words))| words)
     }
 
     /// What it picks from. Empty when it turns smoothly between its ends.
@@ -180,6 +287,7 @@ impl Dial {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn choices_go_up_from_the_start_and_stay_on_the_dial() {
@@ -202,16 +310,20 @@ mod tests {
     }
 
     #[test]
-    fn presets_have_the_names_from_their_bank() {
+    fn the_sounds_of_a_bank_have_names_of_their_own() {
         let names = |bank| {
             picks("", List::Presets(bank))
                 .choices()
                 .into_iter()
                 .map(|one| one.name)
         };
-        assert_eq!(names(0).next().as_deref(), Some("SOLID BASS"));
-        assert_eq!(names(1).nth(9).as_deref(), Some("GRD PIANO1"));
-        assert_eq!(names(2).nth(1).as_deref(), Some("Hammond 1"));
+        assert_eq!(names(0).next().as_deref(), Some("Solid bass"));
+        assert_eq!(names(1).nth(9).as_deref(), Some("Grand piano"));
+        assert_eq!(names(2).nth(1).as_deref(), Some("Jazz organ"));
         assert_eq!(names(3).count(), 0);
+        for bank in 0..3 {
+            let different: BTreeSet<_> = names(bank).collect();
+            assert_eq!(different.len(), PRESETS);
+        }
     }
 }
