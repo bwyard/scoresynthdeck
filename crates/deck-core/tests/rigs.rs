@@ -643,3 +643,176 @@ fn a_knob_that_moves_by_itself_is_heard_through_an_effect_and_play_sounds_as_the
         }
     }
 }
+
+fn onward(rig: u8, to: u8, share: f32) -> Change {
+    let to = Through { rig: to, share };
+    let how = RigChange::GoOn { to };
+    Change::Rig { rig, how }
+}
+
+/// Two effects, the sound goes through the first.
+fn two(song: Song, first: &str, second: &str) -> Song {
+    with_ready(with_ready(song, 0, first), 1, second).changed(layer(1))
+}
+
+#[test]
+fn an_effect_goes_on_into_another_one_wherever_they_are() {
+    let song = two(lead(), "Small room", "Jet");
+    let alone = file(&song, 4.0);
+    let none = file(&song.clone().changed(onward(0, 2, 0.0)), 4.0);
+    assert_eq!(furthest(&none, &alone), 0.0);
+    let row = file(&song.clone().changed(onward(0, 2, 1.0)), 4.0);
+    let half = file(&song.changed(onward(0, 2, 0.5)), 4.0);
+    for (one, other) in [(&row, &alone), (&half, &alone), (&half, &row)] {
+        assert!(furthest(one, other) > 0.01);
+    }
+    assert!(decibels(&row, &alone).abs() < 6.0);
+    // The same row, where the second one has the lower number.
+    let song = with_ready(with_ready(lead(), 0, "Jet"), 1, "Small room").changed(layer(2));
+    let turned = file(&song.changed(onward(1, 1, 1.0)), 4.0);
+    assert!(furthest(&turned, &row) < 1e-4);
+}
+
+#[test]
+fn a_row_of_effects_is_never_a_circle() {
+    let song = (0..3).fold(lead(), |song, rig| with_ready(song, rig, "Jet"));
+    let song = song.changed(onward(0, 2, 1.0)).changed(onward(1, 3, 0.5));
+    let to = |song: &Song| [0, 1, 2].map(|at| song.rigs[at].next().rig);
+    assert_eq!(to(&song), [2, 3, 0]);
+    for circle in [onward(2, 1, 1.0), onward(2, 2, 1.0), onward(2, 3, 0.0)] {
+        assert_eq!(song.clone().changed(circle), song, "{circle:?}");
+    }
+    for wrong in [
+        onward(2, 9, 1.0),
+        onward(0, 3, 1.5),
+        onward(0, 3, f32::NAN),
+        onward(5, 1, 1.0),
+        onward(200, 1, 1.0),
+        onward(255, 1, 1.0),
+    ] {
+        assert_eq!(song.clone().changed(wrong), song, "{wrong:?}");
+    }
+    let other = with_ready(song.clone(), 1, "Small room");
+    assert_eq!(to(&other), [2, 3, 0]);
+    let gone = rigged(song, 1, RigChange::Ready { ready: None });
+    assert_eq!(to(&gone), [0, 0, 0]);
+}
+
+#[test]
+fn where_an_effect_goes_on_changes_without_a_click() {
+    let song = two(pad(), "Small room", "Slow swirl");
+    let mut played = Played::new(&song);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    let mut now = song;
+    for changes in [
+        &[onward(0, 2, 1.0)][..],
+        &[onward(0, 2, 0.2)],
+        &[whole(2)],
+        &[whole(0)],
+        &[whole(1)],
+        &[whole(0)],
+        // The other way around at once.
+        &[onward(0, 0, 1.0), onward(1, 1, 1.0), layer(2)],
+        &[onward(1, 0, 1.0), onward(0, 2, 1.0), layer(1)],
+        &[onward(0, 0, 1.0)],
+    ] {
+        now = changes
+            .iter()
+            .fold(now, |song, change| song.changed(*change));
+        let sound = played.next(0.4, [send(&now)]);
+        let step = steepest(&sound);
+        assert!(step < quiet * 1.6, "{changes:?}: {step} and {quiet}");
+        assert!(loudest(&sound[19_200..]) > 0.01, "{changes:?}");
+    }
+}
+
+#[test]
+fn an_effect_can_go_on_into_the_one_for_everything_and_nothing_is_lost() {
+    let song = two(lead(), "Small room", "Jet").changed(whole(2));
+    let plain = file(&song, 4.0);
+    let sound = file(&song.changed(onward(0, 2, 1.0)), 4.0);
+    assert!(furthest(&sound, &plain) < 1e-4);
+    // The one for everything is the last, wherever it would go on.
+    let song = two(lead(), "Small room", "Jet").changed(whole(1));
+    let plain = file(&song, 4.0);
+    let sound = file(&song.changed(onward(0, 2, 1.0)), 4.0);
+    assert!(furthest(&sound, &plain) < 1e-4);
+}
+
+#[test]
+fn a_kept_loop_takes_the_whole_row_along() {
+    let song = two(lead(), "Slow swirl", "Big hall");
+    let song = with_ready(song, 2, "Jet")
+        .changed(onward(0, 3, 0.4))
+        .changed(onward(2, 2, 0.7));
+    let (_, kept) = song.kept(Some(0)).unwrap();
+    let row = |song: &Song| {
+        let mut way = song.layers.last().unwrap().strip.through;
+        let mut row = Vec::new();
+        while way.rig != 0 {
+            let own = song.rigs[usize::from(way.rig) - 1];
+            let to = Through::default();
+            row.push((own.changed(RigChange::GoOn { to }), way.share));
+            way = own.next();
+        }
+        row
+    };
+    let wanted = row(&song);
+    assert_eq!(wanted.len(), 3);
+    assert_eq!(row(&kept), wanted);
+    for other in [
+        Song::default(),
+        with_ready(Song::default(), 1, "Dub echo"),
+        song.clone(),
+    ] {
+        let with = other.with_kept(kept.clone()).unwrap();
+        assert_eq!(row(&with), wanted);
+    }
+    // The same effects are not there twice.
+    assert_eq!(song.clone().with_kept(kept).unwrap().rigs.len(), 3);
+    let full = (0..6).fold(Song::default(), |song, rig| {
+        with_ready(song, rig, "Dark tape")
+    });
+    let (_, kept) = song.kept(Some(0)).unwrap();
+    let with = full.clone().with_kept(kept).unwrap();
+    assert_eq!((row(&with), &with.rigs), (Vec::new(), &full.rigs));
+}
+
+#[test]
+fn a_circle_in_a_broken_file_does_no_harm() {
+    let song = two(lead(), "Small room", "Jet").changed(onward(0, 2, 1.0));
+    let mut written = serde_json::to_value(&song).unwrap();
+    written["rigs"][1]["next"] = serde_json::json!({ "rig": 1, "share": 1.0 });
+    let circle: Song = serde_json::from_value(written.clone()).unwrap();
+    assert_eq!(circle.rigs[1].next().rig, 1);
+    let sound = file(&circle, 4.0);
+    assert!(sound.iter().all(|x| x.is_finite()) && loudest(&sound) <= 1.0);
+    let mut played = Played::new(&song);
+    played.next(0.5, [RUN]);
+    assert!(loudest(&played.next(0.5, [send(&circle)])) > 0.01);
+    let (_, kept) = circle.kept(Some(0)).unwrap();
+    assert!(Song::default().with_kept(kept).unwrap().rigs.len() <= 8);
+    written["rigs"][1]["next"] = serde_json::json!({ "rig": 200, "share": 1.0 });
+    let far: Song = serde_json::from_value(written).unwrap();
+    assert_eq!(far, song);
+}
+
+#[test]
+fn an_effect_that_leaves_the_whole_song_goes_on_without_a_click() {
+    for second in ["Bell body", "Jet"] {
+        let song = two(pad(), "Tape wobble", second).changed(onward(0, 2, 1.0));
+        let song = song.changed(whole(1));
+        let mut played = Played::new(&song);
+        let quiet = sharpest(&played.next(2.0, [RUN])[96_000..]);
+        let left = sharpest(&played.next(0.1, [send(&song.changed(whole(0)))]));
+        assert!(left < quiet * 1.2, "{second}: {left} and {quiet}");
+    }
+}
+
+#[test]
+fn an_effect_that_goes_on_into_an_empty_place_loses_nothing() {
+    let song = two(lead(), "Small room", "Jet");
+    let plain = file(&song, 4.0);
+    let sound = file(&song.changed(onward(0, 5, 1.0)), 4.0);
+    assert!(furthest(&sound, &plain) < 1e-4);
+}

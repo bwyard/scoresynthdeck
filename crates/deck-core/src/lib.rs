@@ -38,6 +38,7 @@ mod ready;
 mod repeats;
 mod rig;
 mod ringing;
+mod row;
 mod sample;
 mod sampler;
 mod samples;

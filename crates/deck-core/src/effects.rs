@@ -183,7 +183,7 @@ pub(crate) struct Rack {
 }
 
 /// One frame closer, in a straight line, so that it arrives.
-fn toward(now: f32, wanted: f32, step: f32) -> f32 {
+pub(crate) fn toward(now: f32, wanted: f32, step: f32) -> f32 {
     now + (wanted - now).clamp(-step, step)
 }
 

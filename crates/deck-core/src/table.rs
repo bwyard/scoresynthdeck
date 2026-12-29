@@ -245,6 +245,13 @@ impl Lanes {
         }
     }
 
+    /// A note goes on into this effect, from 1.
+    pub fn hit_in(&mut self, rig: u8, hard: f32) {
+        if let Some(own) = self.notes.get_mut(usize::from(rig.wrapping_sub(1))) {
+            *own = hardest(*own, Some(hard));
+        }
+    }
+
     /// With everything that would go through an effect where the rest is, for when there are none.
     fn without_ways(&self) -> Self {
         let mut all = *self;

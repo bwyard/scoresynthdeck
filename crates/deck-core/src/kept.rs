@@ -1,7 +1,7 @@
 //! A loop that is kept apart from its song, to go on with it in another one.
 
 use crate::mixer::has;
-use crate::rig::Rig;
+use crate::rig::taken;
 use crate::song::{BAR, Layer, Song};
 use crate::strip::Through;
 use crate::synth::PARTS;
@@ -35,7 +35,7 @@ impl Song {
         let group = self.mixer.way_of_group(layer.output.group);
         layer.strip.through = layer.strip.through.or(group);
         let mut rigs = Vec::new();
-        sent_on(&mut layer, |through| self.kept_way(&mut rigs, through));
+        sent_on(&mut layer, |through| taken(&self.rigs, &mut rigs, through));
         let song = Self {
             tempo: self.tempo,
             bars,
@@ -54,21 +54,6 @@ impl Song {
         }
         .with_needed_samples();
         (!song.is_empty()).then_some((name, song))
-    }
-
-    /// The same way in a list of only the effects that are used.
-    fn kept_way(&self, rigs: &mut Vec<Rig>, through: Through) -> Through {
-        let at = usize::from(through.rig).checked_sub(1);
-        let own = at.and_then(|at| self.rigs.get(at));
-        let Some(own) = own.filter(|rig| !rig.is_empty()) else {
-            return Through::default();
-        };
-        let at = rigs.iter().position(|rig| rig == own).unwrap_or(rigs.len());
-        if at == rigs.len() {
-            rigs.push(*own);
-        }
-        let rig = u8::try_from(at + 1).unwrap_or(0);
-        Through { rig, ..through }
     }
 
     /// The beat as notes that have their sounds with them, because another song has other pads.

@@ -2,8 +2,9 @@
 import type { BoxKind } from "./BoxKind";
 import type { RigCause } from "./RigCause";
 import type { RigTarget } from "./RigTarget";
+import type { Through } from "./Through";
 
 /**
  * Something to do with an effect of the song.
  */
-export type RigChange = { "kind": "ready", ready: number | null, } | { "kind": "slider", slider: number, value: number, } | { "kind": "add", kindOfBox: BoxKind, after: number | null, } | { "kind": "remove", id: number, } | { "kind": "dial", id: number, dial: number, value: number, } | { "kind": "choice", id: number, choice: number, } | { "kind": "beats", id: number, beats: number | null, } | { "kind": "cable", from: number | null, to: number | null, level: number, } | { "kind": "cut", from: number | null, to: number | null, } | { "kind": "move", what: RigTarget, toward: number, cause: RigCause, } | { "kind": "still", what: RigTarget, };
+export type RigChange = { "kind": "ready", ready: number | null, } | { "kind": "slider", slider: number, value: number, } | { "kind": "add", kindOfBox: BoxKind, after: number | null, } | { "kind": "remove", id: number, } | { "kind": "dial", id: number, dial: number, value: number, } | { "kind": "choice", id: number, choice: number, } | { "kind": "beats", id: number, beats: number | null, } | { "kind": "cable", from: number | null, to: number | null, level: number, } | { "kind": "cut", from: number | null, to: number | null, } | { "kind": "move", what: RigTarget, toward: number, cause: RigCause, } | { "kind": "still", what: RigTarget, } | { "kind": "goOn", to: Through, };
