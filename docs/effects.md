@@ -83,6 +83,16 @@ a layer, the hand                    |                                          
 - What a sound sends to the echo and reverb of the mixer is taken before its effect
 - The effect for the whole song is the last. A sound that asks for that same one is not sent through it twice
 
+### Effects in a row
+
+- Each effect can **go on into** another one, with an amount. That much of what comes out goes in there, and the rest is heard
+  as it is. The next one can go on too, so all 8 can be in one row, and several can go on into the same one
+- Their numbers don't matter. Each block, an effect is worked out before the one that it goes on into
+- A row can't be a circle. A change that would make one is refused. In a broken file the way that would close it is left out
+- The effect for the whole song goes on into none. What goes on into it is not sent through it twice
+- A hit goes along the row, so what follows a note in the second effect hears the notes of the first
+- When an effect is replaced by another ready one, the row stays. When it is taken away, what went on into it is heard as it is
+
 ### Hold
 
 - **Throw**: while it is held, everything that comes in goes on at full level. For one note or one beat
@@ -144,6 +154,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 
 - A cable never appears at once: it fades in and out over 20 ms. A box that is taken out goes silent first
 - If a change turns the order of two boxes around, the chain goes down for 10 ms and comes back
+- Where an effect goes on changes in 20 ms: the old way goes silent first, then the new one comes
 - All memory is taken at the start. A change is a small fixed value that is copied, so the sound thread never asks for any
 - Movement goes by the time of the song. The same song gives the same bits, and so does every layer file
 
@@ -152,8 +163,8 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 - A song with chains has format 8. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
 - All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
   changing old songs
-- The effect of a sound goes along with kept sounds, kits and kept loops, to a free place in the other song. If there is none, the
-  sound comes without it. Kits get format 3 then, and kept sounds too
+- The effect of a sound goes along with kept sounds, kits and kept loops, with all that it goes on into, to free places in the
+  other song. If there are too few, the sound comes without any of them. Kits get format 3 then, and kept sounds too
 - A layer file has the layer through its effect. An effect that bends or loops sounds different for the sum than for each alone,
   so then the files together are close to the song, but not the same. The page where they are made has to say so
 - **Undo** takes back every change to an effect and to what goes through it. One turn of a slider is one step. The lock refuses to
@@ -166,6 +177,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | A loop blows up or never ends | Every ready one and the worst loops at their loudest for 60 seconds: never above the limiter, silent afterward |
 | A strange patch breaks it | 40 random patches that change while they play, with fixed seeds: only numbers, never above the limiter, silent afterward |
 | It clicks | The steepest step while cables, boxes, sliders and holds change |
+| Effects in a row go in a circle | Refused as a change. From a broken file it sounds, and never above the limiter |
 | The sound thread takes memory | Counted, while everything changes at random |
 | It jumps in loudness | Each ready one on a pad, drums and a lead: within 3 dB of the sound without it |
 | Old songs change | Fingerprints of old songs before and after, to the last bit |

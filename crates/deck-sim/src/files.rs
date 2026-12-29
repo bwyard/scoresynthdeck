@@ -1520,7 +1520,12 @@ mod tests {
         };
         for what in ways {
             let song = first.clone().changed(ready(0, 0)).changed(ready(1, 11));
-            let song = song.changed(sent(what, 2));
+            let to = Through { rig: 1, share: 0.4 };
+            let how = RigChange::GoOn { to };
+            let song = song
+                .changed(sent(what, 2))
+                .changed(Change::Rig { rig: 1, how });
+            assert_eq!(song.rigs[1].next(), to);
             assert!(!song.has_no_rigs() && song.rigs.len() == 2);
             save(place.path(), "song-1", &song)?;
             let text = std::fs::read_to_string(place.path().join("song-1.json"))?;

@@ -468,6 +468,15 @@ fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
         what,
         to: Through { rig, share },
     };
+    let goes_on = |rig, to| Change::Rig {
+        rig,
+        how: RigChange::GoOn {
+            to: Through {
+                rig: to,
+                share: 0.8,
+            },
+        },
+    };
     let group = SoundGroup::One;
     let changes = [
         ready(0, 0),
@@ -487,6 +496,10 @@ fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
             after: Some(0),
         }),
         how(RigChange::Remove { id: 1 }),
+        goes_on(0, 2),
+        goes_on(1, 3),
+        goes_on(0, 0),
+        goes_on(2, 1),
         how(RigChange::Move {
             what: RigTarget::Cable {
                 from: None,

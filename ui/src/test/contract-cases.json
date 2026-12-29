@@ -1155,6 +1155,16 @@
         "change": {
           "kind": "rig",
           "rig": 0,
+          "how": { "kind": "goOn", "to": { "rig": 2, "share": 0.5 } }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "rig",
+          "rig": 0,
           "how": {
             "kind": "move",
             "what": { "kind": "cable", "from": null, "to": 0 },

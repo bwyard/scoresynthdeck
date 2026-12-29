@@ -1,14 +1,16 @@
 //! Plays the effects of a song that are made of boxes.
 
+use crate::effects::toward;
 use crate::mix::{Frame, Route, SILENCE};
 use crate::rig::{KICK, OWN, RIGS, Rig, part_number};
+use crate::row::{Row, follow};
 use crate::song::Song;
 use crate::strip::Through;
 use crate::synth::{BLOCK, PARTS};
 use crate::table::{Lane, Lanes};
 use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock, TICK};
 
-/// How long the effect for the whole song takes to come and to go.
+/// How long the effect for the whole song takes to come and to go, and the way from one effect on into another.
 const WHOLE_SECONDS: f32 = 0.02;
 /// A beat that is further off than this says that the tempo changed, or that somebody went elsewhere in the song.
 const SAME_BEAT: f64 = 1e-4;
@@ -26,10 +28,12 @@ const _: () = assert!((LOOKS * BLOCK as u64).is_multiple_of(TICK));
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Rigged {
     patches: [Patch; RIGS],
-    /// The effect that the kick goes through, from 1, and the pad that it is.
+    /// The effects that the kick goes through, one after another, each with a bit, and the pad that it is.
     kick: u8,
     kick_part: Option<u8>,
     whole: Through,
+    /// Where each of them goes on. The one for the whole song is the last.
+    next: [Through; RIGS],
     beats_per_second: f64,
     /// Whether the song has no effects at all.
     is_plain: bool,
@@ -39,6 +43,16 @@ pub(crate) struct Rigged {
 struct Turned {
     here: f32,
     open: f32,
+}
+
+/// How much of a sound each share takes, and the rest of it.
+fn split(sound: &[Frame; BLOCK], shares: impl Iterator<Item = f32>) -> [[Frame; BLOCK]; 2] {
+    let [mut own, mut rest] = [*sound; 2];
+    for ((own, rest), share) in own.iter_mut().zip(&mut rest).zip(shares) {
+        *own = own.map(|x| x * share);
+        *rest = rest.map(|x| x * (1.0 - share));
+    }
+    [own, rest]
 }
 
 /// Lets all of it through as it is.
@@ -57,6 +71,16 @@ impl Rigged {
             let route = Route::from(song.mix.beat).of_sound(kick.strip);
             mixer.way_of(route).rig
         });
+        let whole = mixer.through;
+        let next = |rig: u8| {
+            if rig == whole.rig {
+                Through::default()
+            } else {
+                song.goes_on(rig)
+            }
+        };
+        let kick = follow(kick, |rig| next(rig).rig);
+        let kick = kick.fold(0, |all, rig| all | 1 << (rig - 1));
         let mut patches = [plain(); RIGS];
         for (patch, rig) in patches
             .iter_mut()
@@ -69,9 +93,10 @@ impl Rigged {
             patches,
             kick,
             kick_part: song.mixer.kick,
-            whole: song.mixer.through,
+            whole,
+            next: std::array::from_fn(|at| next(at as u8 + 1)),
             beats_per_second: f64::from(tempo) / 60.0,
-            is_plain: song.mixer.through.rig == 0 && song.rigs.iter().all(Rig::is_empty),
+            is_plain: whole.rig == 0 && song.rigs.iter().all(Rig::is_empty),
         }
     }
 }
@@ -93,6 +118,7 @@ pub(crate) struct Racks {
     turns: [Turned; BLOCK],
     /// What goes through it by itself while it is on its way there or back.
     apart: [Frame; BLOCK],
+    row: Row,
 }
 
 impl Racks {
@@ -110,6 +136,7 @@ impl Racks {
             turned: Turned::default(),
             turns: [Turned::default(); BLOCK],
             apart: [SILENCE; BLOCK],
+            row: Row::default(),
         }
     }
 
@@ -142,6 +169,7 @@ impl Racks {
         self.is_playing = false;
         self.whole = 0;
         self.turned = Turned::default();
+        self.row = Row::default();
     }
 
     /// Begins with a song, as if its effects had been there for a while. They have to be silent.
@@ -155,6 +183,7 @@ impl Racks {
                 open: share,
             };
         }
+        self.row = Row::begun(&asked.next);
     }
 
     pub fn silence(&mut self) {
@@ -201,50 +230,65 @@ impl Racks {
     /// How the effect for everything comes and goes in the next block.
     pub fn turn(&mut self, asked: &Rigged) {
         let Through { rig, share } = asked.whole;
-        if self.whole == 0 {
+        let step = 1.0 / (WHOLE_SECONDS * self.rate);
+        self.row = self.row.next(&asked.next, step * BLOCK as f32);
+        // It still goes on into another one for a moment.
+        if self.whole == 0 && !self.row.link(rig).is_open() {
             self.whole = rig;
         }
         let stays = self.whole != 0 && self.whole == rig;
         let to = if stays { [1.0, share] } else { [0.0; 2] };
-        let step = 1.0 / (WHOLE_SECONDS * self.rate);
         for turn in &mut self.turns {
-            let Turned { here, open } = &mut self.turned;
-            *here += (to[0] - *here).clamp(-step, step);
-            *open += (to[1] - *open).clamp(-step, step);
+            let Turned { here, open } = self.turned;
+            self.turned = Turned {
+                here: toward(here, to[0], step),
+                open: toward(open, to[1], step),
+            };
             *turn = self.turned;
         }
     }
 
     /// What came to each effect goes through it, and on to the other sounds.
     pub fn sounds(&mut self, lanes: &mut Lanes, asked: &Rigged) {
-        for at in 0..RIGS as u8 {
-            let is_fed = lanes.fed >> at & 1 == 1;
-            let own = *lanes.lane(Lane::Rig(at));
+        for at in self.row.order {
             if at + 1 == self.whole {
-                // Everything goes through that one at the end.
-                let mut main = own;
-                self.apart = own;
-                let both = main.iter_mut().zip(&mut self.apart).zip(&self.turns);
-                for ((main, apart), Turned { here, .. }) in both {
-                    *main = main.map(|x| x * here);
-                    *apart = apart.map(|x| x * (1.0 - here));
-                }
-                if is_fed {
-                    lanes.add_frames(&main, Lane::Main);
-                }
-                continue;
-            }
-            let hit = lanes.notes.get(usize::from(at)).copied().flatten();
-            let Some(out) = self.through(at, &own, is_fed, hit, lanes, asked) else {
-                continue;
-            };
-            let to = if at + 1 == asked.kick && lanes.has_kick_apart {
-                Lane::Kick
+                self.enter_whole(at, lanes);
             } else {
-                Lane::Main
-            };
-            lanes.add_frames(&out, to);
+                self.sound(at, lanes, asked);
+            }
         }
+    }
+
+    /// Everything goes through that one at the end.
+    fn enter_whole(&mut self, at: u8, lanes: &mut Lanes) {
+        let shares = self.turns.iter().map(|turn| turn.here);
+        let [main, apart] = split(lanes.lane(Lane::Rig(at)), shares);
+        self.apart = apart;
+        if lanes.fed >> at & 1 == 1 {
+            lanes.add_frames(&main, Lane::Main);
+        }
+    }
+
+    fn sound(&mut self, at: u8, lanes: &mut Lanes, asked: &Rigged) {
+        let is_fed = lanes.fed >> at & 1 == 1;
+        let own = *lanes.lane(Lane::Rig(at));
+        let hit = lanes.notes.get(usize::from(at)).copied().flatten();
+        let next = Some(self.row.link(at + 1)).filter(|link| link.is_open());
+        if let Some((next, hard)) = next.zip(hit) {
+            lanes.hit_in(next.to, hard);
+        }
+        let Some(out) = self.through(at, &own, is_fed, hit, lanes, asked) else {
+            return;
+        };
+        let has_kick = asked.kick >> at & 1 == 1 && lanes.has_kick_apart;
+        let straight = if has_kick { Lane::Kick } else { Lane::Main };
+        let Some(next) = next else {
+            lanes.add_frames(&out, straight);
+            return;
+        };
+        let [on, rest] = split(&out, next.shares());
+        lanes.add_frames(&on, Lane::Rig(next.to - 1));
+        lanes.add_frames(&rest, straight);
     }
 
     /// Nothing when it sleeps and nothing came to it.

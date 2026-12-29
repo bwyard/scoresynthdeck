@@ -1,7 +1,8 @@
 //! The effects of a song that are made of boxes: what is in them, what can be done with them, and what fits.
 
-use crate::mix::SoundGroup;
+use crate::mix::{SoundGroup, is_first};
 use crate::ready::{BEATS, READY};
+use crate::row::follow;
 use crate::song::{Change, Song};
 use crate::strip::Through;
 use score_cables::effects::{
@@ -548,6 +549,10 @@ pub enum RigChange {
     Still {
         what: RigTarget,
     },
+    /// What comes out of it goes on into another effect. That can't be a circle.
+    GoOn {
+        to: Through,
+    },
 }
 
 impl RigChange {
@@ -555,7 +560,11 @@ impl RigChange {
     pub(crate) fn is_turn(self) -> bool {
         matches!(
             self,
-            Self::Slider { .. } | Self::Dial { .. } | Self::Cable { .. } | Self::Move { .. }
+            Self::Slider { .. }
+                | Self::Dial { .. }
+                | Self::Cable { .. }
+                | Self::Move { .. }
+                | Self::GoOn { .. }
         )
     }
 
@@ -579,6 +588,7 @@ impl RigChange {
                 },
             ) => (id, dial) == (other, before),
             (Self::Move { what, .. }, Self::Move { what: before, .. }) => what == before,
+            (Self::GoOn { to }, Self::GoOn { to: before }) => to.rig == before.rig,
             _ => false,
         }
     }
@@ -593,6 +603,8 @@ pub struct Rig {
     sliders: [f32; 4],
     beats: [Option<u8>; BOXES],
     patch: Patch,
+    /// The effect that its sound goes on into.
+    next: Through,
 }
 
 fn start(id: Option<u8>) -> End {
@@ -630,6 +642,11 @@ impl Rig {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.patch == Patch::default()
+    }
+
+    #[must_use]
+    pub fn next(&self) -> Through {
+        self.next
     }
 
     fn follows_the_kick(&self) -> bool {
@@ -679,9 +696,12 @@ impl Rig {
     pub fn changed(mut self, change: RigChange) -> Self {
         match change {
             RigChange::Ready { ready } => {
-                return ready
-                    .map_or(Some(Self::default()), Self::ready)
-                    .unwrap_or(self);
+                let Some(ready) = ready else {
+                    return Self::default();
+                };
+                // Another effect in its place stays in the row.
+                let next = self.next;
+                return Self::ready(ready).map_or(self, |rig| Self { next, ..rig });
             }
             RigChange::Slider { slider, value } if value.is_finite() => {
                 let at = usize::from(slider);
@@ -746,6 +766,7 @@ impl Rig {
                     self.patch = self.patch.still(target);
                 }
             }
+            RigChange::GoOn { to } if to.is_sound() && !self.is_empty() => self.next = to,
             _ => {}
         }
         self
@@ -822,6 +843,9 @@ pub struct SavedRig {
     cables: Vec<SavedCable>,
     #[serde(default)]
     movers: Vec<SavedMover>,
+    /// The effect that its sound goes on into.
+    #[serde(default, skip_serializing_if = "is_first")]
+    next: Through,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -928,6 +952,7 @@ impl From<Rig> for SavedRig {
                     cause: mover.cause.into(),
                 })
                 .collect(),
+            next: rig.next,
         }
     }
 }
@@ -944,6 +969,9 @@ impl From<SavedRig> for Rig {
             sliders: saved
                 .sliders
                 .map(|x| if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) }),
+            next: Some(saved.next)
+                .filter(|next| next.is_sound())
+                .unwrap_or_default(),
             ..Self::default()
         };
         for own in saved.boxes {
@@ -1007,7 +1035,51 @@ pub(crate) fn fits(rigs: &[Rig]) -> bool {
             .all(|kind| count(*kind) <= kind.most().into())
 }
 
+/// Takes an effect along into another list, with all that it goes on into. Says where it is there.
+pub(crate) fn taken(from: &[Rig], to: &mut Vec<Rig>, through: Through) -> Through {
+    let next = |rig: u8| from.get(usize::from(rig) - 1).map_or(0, |own| own.next.rig);
+    let row: Vec<_> = follow(through.rig, next).collect();
+    let numbers = row.into_iter().rev();
+    let after = numbers.fold(0, |after, rig| {
+        let own = from.get(usize::from(rig) - 1);
+        let Some(own) = own.filter(|own| !own.is_empty()) else {
+            return 0;
+        };
+        let next = if after == 0 {
+            Through::default()
+        } else {
+            Through {
+                rig: after,
+                ..own.next
+            }
+        };
+        let rig = Rig { next, ..*own };
+        let same = to.iter().position(|own| *own == rig);
+        let free = || to.iter().position(Rig::is_empty);
+        let at = same.or_else(free).unwrap_or(to.len());
+        match to.get_mut(at) {
+            Some(own) => *own = rig,
+            None => to.push(rig),
+        }
+        u8::try_from(at + 1).unwrap_or(0)
+    });
+    if after == 0 {
+        return Through::default();
+    }
+    Through {
+        rig: after,
+        ..through
+    }
+}
+
 impl Song {
+    /// Where an effect goes on, from 1.
+    pub(crate) fn goes_on(&self, rig: u8) -> Through {
+        let own = self.rigs.get(usize::from(rig.wrapping_sub(1)));
+        own.filter(|own| !own.is_empty())
+            .map_or(Through::default(), |own| own.next)
+    }
+
     /// Keeps the pad that is the kick when an effect needs it. To guess it takes too long while it plays.
     fn keep_kick(&mut self) {
         if self.rigs.iter().any(Rig::follows_the_kick) {
@@ -1017,34 +1089,23 @@ impl Song {
 
     /// Takes an effect of another song along, and says where it is now. Without a free place there is none.
     pub fn with_rig_of(&mut self, rigs: &[Rig], through: Through) -> Through {
-        let none = Through::default();
-        let from = usize::from(through.rig).checked_sub(1);
-        let Some(rig) = from
-            .and_then(|at| rigs.get(at))
-            .filter(|rig| !rig.is_empty())
-        else {
-            return none;
-        };
-        let same = self.rigs.iter().position(|own| own == rig);
-        let free = || self.rigs.iter().position(Rig::is_empty);
-        let at = same.or_else(free).unwrap_or(self.rigs.len());
-        let mut rigs = self.rigs.clone();
-        match rigs.get_mut(at) {
-            Some(own) => *own = *rig,
-            None => rigs.push(*rig),
+        let mut own = self.rigs.clone();
+        let through = taken(rigs, &mut own, through);
+        if through.rig == 0 || !fits(&own) {
+            return Through::default();
         }
-        if rigs.len() > RIGS || !fits(&rigs) {
-            return none;
-        }
-        self.rigs = rigs;
+        self.rigs = own;
         self.keep_kick();
-        let rig = u8::try_from(at + 1).unwrap_or(0);
-        Through { rig, ..through }
+        through
     }
 
     /// What a change of its effects makes of it. The same when it doesn't fit.
     pub(crate) fn rigged(mut self, change: Change) -> Self {
         match change {
+            Change::Rig {
+                rig,
+                how: RigChange::GoOn { to },
+            } if follow(to.rig, |rig| self.goes_on(rig).rig).any(|after| after == rig + 1) => {}
             Change::Rig { rig, how } if usize::from(rig) < RIGS => {
                 let mut rigs = self.rigs.clone();
                 rigs.resize(rigs.len().max(usize::from(rig) + 1), Rig::default());
@@ -1052,6 +1113,11 @@ impl Song {
                     return self;
                 };
                 *own = own.changed(how);
+                if own.is_empty() {
+                    // Another one that comes to this place later has nothing to do with it.
+                    let before = rigs.iter_mut().filter(|own| own.next.rig == rig + 1);
+                    before.for_each(|own| own.next = Through::default());
+                }
                 let used = rigs.iter().rposition(|rig| !rig.is_empty());
                 rigs.truncate(used.map_or(0, |last| last + 1));
                 // What was too full in a file can still be made smaller.

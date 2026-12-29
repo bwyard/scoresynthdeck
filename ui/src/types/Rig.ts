@@ -2,6 +2,7 @@
 import type { RigBox } from "./RigBox";
 import type { RigCable } from "./RigCable";
 import type { RigMover } from "./RigMover";
+import type { Through } from "./Through";
 
 /**
  * How an effect is written down.
@@ -14,4 +15,8 @@ ready: string | null, sliders: [number, number, number, number],
 /**
  * In the order of the sound.
  */
-boxes: Array<RigBox>, cables: Array<RigCable>, movers: Array<RigMover>, };
+boxes: Array<RigBox>, cables: Array<RigCable>, movers: Array<RigMover>, 
+/**
+ * The effect that its sound goes on into.
+ */
+next?: Through, };
