@@ -225,9 +225,10 @@ impl Ringing {
         self.theremin_way
             .add(hand, gains, none, way, seconds, &mut hands);
         let asked = self.player.asked();
+        song.join(&hands);
         let sound = self
             .table
-            .next(&song.and(&hands), &[0.0; BLOCK], (&asked, &self.rigged));
+            .next(&song, &[0.0; BLOCK], (&asked, &self.rigged));
         let fade = self.fade.max(1) as f32;
         for (frame, sound) in mix.iter_mut().zip(sound) {
             let gain = (self.left as f32 / fade).min(1.0);

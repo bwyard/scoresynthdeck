@@ -1117,15 +1117,18 @@ impl<H: Helper> Deck<H> {
     fn come_together(&mut self, heard: &mut impl FnMut(Heard)) {
         if let Some(song) = &mut self.song {
             let rigged = song.player.rigged();
-            let sounds = self.played.iter().zip(&song.sound[..]).zip(&song.clicks);
+            let sounds = self
+                .played
+                .iter()
+                .zip(&mut song.sound[..])
+                .zip(&song.clicks);
             let sounds = sounds.zip(&song.rung).zip(&song.asked);
             let blocks = self.piece.chunks_mut(BLOCK).zip(sounds);
             for (block, ((((played, sound), clicks), rung), asked)) in
                 blocks.take(self.frames / BLOCK)
             {
-                let both = self
-                    .table
-                    .next(&played.and(sound), clicks, (asked, &rigged));
+                sound.join(played);
+                let both = self.table.next(sound, clicks, (asked, &rigged));
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
                 let frames = block.iter_mut().zip(both).zip(rung);
                 for (((out, [left, right]), rung), gain) in frames.zip(gains) {

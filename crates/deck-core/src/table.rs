@@ -165,46 +165,30 @@ impl Lanes {
         own.into_iter().chain(&mut self.rigs)
     }
 
-    /// Both together: what the hands play and what the song plays.
-    pub fn and(&self, other: &Self) -> Self {
-        let main = all_plus(&self.main, &other.main);
-        let mut rigs = self.rigs;
-        if other.fed != 0 {
-            for (own, other) in rigs.iter_mut().zip(&other.rigs) {
-                *own = all_plus(own, other);
+    /// Adds another one to this: what the hands play to what the song plays. Lanes that nothing came to are not touched,
+    /// because this happens in every block.
+    pub fn join(&mut self, other: &Self) {
+        self.main = all_plus(&self.main, &other.main);
+        for (at, (own, sound)) in (0_u8..).zip(self.rigs.iter_mut().zip(&other.rigs)) {
+            if other.fed >> at & 1 == 1 {
+                *own = all_plus(own, sound);
             }
         }
-        let mut notes = self.notes;
-        for (own, other) in notes.iter_mut().zip(other.notes) {
-            *own = hardest(*own, other);
+        self.fed |= other.fed;
+        let hits = self.notes.iter_mut().chain(&mut self.parts);
+        for (own, other) in hits.zip(other.notes.iter().chain(&other.parts)) {
+            *own = hardest(*own, *other);
         }
-        let mut parts = self.parts;
-        for (own, other) in parts.iter_mut().zip(other.parts) {
-            *own = hardest(*own, other);
+        self.has_kick_apart |= other.has_kick_apart;
+        self.beat = self.beat.or(other.beat);
+        if other.is_split() {
+            self.kick = all_plus(&self.kick, &other.kick);
+            self.echo = all_plus(&self.echo, &other.echo);
+            self.reverb = all_plus(&self.reverb, &other.reverb);
+            self.has_kick |= other.has_kick;
+            self.has_own |= other.has_own;
         }
-        let of_rigs = Self {
-            main,
-            rigs,
-            notes,
-            fed: self.fed | other.fed,
-            parts,
-            has_kick_apart: self.has_kick_apart || other.has_kick_apart,
-            beat: self.beat.or(other.beat),
-            ..Self::default()
-        };
-        if !(self.is_split() || other.is_split()) {
-            return of_rigs;
-        }
-        Self {
-            main,
-            kick: all_plus(&self.kick, &other.kick),
-            echo: all_plus(&self.echo, &other.echo),
-            reverb: all_plus(&self.reverb, &other.reverb),
-            has_kick: self.has_kick || other.has_kick,
-            has_own: self.has_own || other.has_own,
-            hit: hardest(self.hit, other.hit),
-            ..of_rigs
-        }
+        self.hit = hardest(self.hit, other.hit);
     }
 
     /// Adds a sound. `sends` says how much of it goes to the echo and to the reverb.
@@ -545,12 +529,18 @@ impl Table {
         clicks: &[f32; BLOCK],
         (asked, rigged): (&Asked, &Rigged),
     ) -> [Frame; BLOCK] {
+        if let Some(racks) = &mut self.racks {
+            racks.keep_time(lanes.beat, rigged);
+            if lanes.fed == 0 && self.carried.is_over() && racks.rests(rigged) {
+                racks.passed();
+                return self.mixed(lanes, &[SILENCE; BLOCK], clicks, asked);
+            }
+        }
         let mut lanes = *lanes;
         let Some(mut racks) = self.racks.take() else {
             let apart = self.carried.add_to(&mut lanes, false);
             return self.mixed(&lanes.without_ways(), &apart, clicks, asked);
         };
-        racks.keep_time(lanes.beat, rigged);
         racks.turn(rigged);
         let apart = self.carried.add_to(&mut lanes, racks.has_whole());
         racks.sounds(&mut lanes, rigged);

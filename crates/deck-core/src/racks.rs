@@ -1,12 +1,12 @@
 //! Plays the effects of a song that are made of boxes.
 
 use crate::mix::{Frame, Route, SILENCE};
-use crate::rig::{KICK, OWN, RIGS, part_number};
+use crate::rig::{KICK, OWN, RIGS, Rig, part_number};
 use crate::song::Song;
 use crate::strip::Through;
 use crate::synth::{BLOCK, PARTS};
 use crate::table::{Lane, Lanes};
-use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock};
+use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock, TICK};
 
 /// How long the effect for the whole song takes to come and to go.
 const WHOLE_SECONDS: f32 = 0.02;
@@ -17,8 +17,10 @@ const FIRST_CLOCK: Clock = Clock {
     at: 0,
     beats_per_second: 2.0,
 };
-/// Blocks between two looks at a chain that is silent.
+/// Blocks between two looks at the chains that are silent. A chain takes on a change only at a multiple of its tick, so
+/// every block with a look has to begin at one.
 const LOOKS: u64 = 32;
+const _: () = assert!((LOOKS * BLOCK as u64).is_multiple_of(TICK));
 
 /// What a song asks of them.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +31,8 @@ pub(crate) struct Rigged {
     kick_part: Option<u8>,
     whole: Through,
     beats_per_second: f64,
+    /// Whether the song has no effects at all.
+    is_plain: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -67,6 +71,7 @@ impl Rigged {
             kick_part: song.mixer.kick,
             whole: song.mixer.through,
             beats_per_second: f64::from(tempo) / 60.0,
+            is_plain: song.mixer.through.rig == 0 && song.rigs.iter().all(Rig::is_empty),
         }
     }
 }
@@ -161,6 +166,16 @@ impl Racks {
         self.chains.iter().all(Chain::is_silent)
     }
 
+    /// Whether nothing of them is heard or asked for, so that a block can go by. From time to time none can, because the
+    /// chains give their boxes back only when they are looked at.
+    pub fn rests(&self, asked: &Rigged) -> bool {
+        asked.is_plain && self.whole == 0 && !self.looks() && self.is_silent()
+    }
+
+    fn looks(&self) -> bool {
+        self.sample.is_multiple_of(LOOKS * BLOCK as u64)
+    }
+
     /// Keeps time with the song. It is looked at in every block, and says nothing new as long as the tempo stays.
     pub fn keep_time(&mut self, beat: Option<f64>, asked: &Rigged) {
         let begins = beat.is_some() && !self.is_playing;
@@ -243,10 +258,10 @@ impl Racks {
         asked: &Rigged,
     ) -> Option<[Frame; BLOCK]> {
         let place = usize::from(at);
+        let looks = self.looks();
         let chain = self.chains.get_mut(place)?;
         let patch = asked.patches.get(place)?;
         // To look for changes takes longer than anything else here, so a silent one looks only now and then.
-        let looks = (self.sample / BLOCK as u64 + u64::from(at)).is_multiple_of(LOOKS);
         if !is_fed && chain.is_silent() && (!looks || chain.is_wearing(patch)) {
             return None;
         }
@@ -318,5 +333,39 @@ impl Racks {
     /// After a block.
     pub fn passed(&mut self) {
         self.sample += BLOCK as u64;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rig::RigChange;
+    use crate::song::Change;
+
+    #[test]
+    fn every_silent_effect_takes_on_a_change_and_gives_its_boxes_back() {
+        const SMALL_ROOM: u8 = 5;
+        let with = |song: Song, ready| {
+            (0..RIGS as u8).fold(song, |song, rig| {
+                let how = RigChange::Ready { ready };
+                song.changed(Change::Rig { rig, how })
+            })
+        };
+        let full = with(Song::default(), Some(SMALL_ROOM));
+        assert_eq!(full.rigs.len(), RIGS);
+        let plain = with(full.clone(), None);
+        let mut racks = Racks::new(48_000.0);
+        for song in [&full, &plain, &full] {
+            let asked = Rigged::of(song, 120.0);
+            for _ in 0..=LOOKS {
+                if !racks.rests(&asked) {
+                    racks.sounds(&mut Lanes::default(), &asked);
+                }
+                racks.passed();
+            }
+            let both = racks.chains.iter().zip(&asked.patches);
+            let wearing: Vec<_> = both.map(|(chain, patch)| chain.is_wearing(patch)).collect();
+            assert_eq!(wearing, [true; RIGS]);
+        }
     }
 }

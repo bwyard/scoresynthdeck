@@ -630,7 +630,8 @@ impl Player {
         door.iter_mut()
             .zip(opens)
             .for_each(|(door, open)| *door = open);
-        let mut both = song.and(&lines);
+        song.join(&lines);
+        let mut both = song;
         both.opened(&door);
         self.add_rise(closing, &mut both.main);
         (both, beat)
