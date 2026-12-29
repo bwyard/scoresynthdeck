@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { button, open, inMore } from './test/app';
 
 const places = () =>
@@ -105,6 +105,19 @@ describe('the parts of a song', () => {
     // The knob goes from the typed name to the ready ones.
     deck.tell('control', { kind: 'turn', knob: 0, by: -1 });
     await screen.findByRole('button', { name: 'Name of this part, End' });
+  });
+
+  it('forgets half a name when somebody touches another part', async () => {
+    const { user } = await withTwoParts();
+    await user.click(button(/^Name of this part/));
+    await user.click(button('Own name'));
+    const box = () => screen.getByRole('textbox', { name: 'Own name' });
+    await user.type(box(), 'Hoo');
+    expect(box()).toHaveValue('Hoo');
+    await user.click(button(/^New part, place 1/));
+    await vi.waitFor(() => {
+      expect(box()).toHaveValue('');
+    });
   });
 
   it('adds an empty part right after the chosen one, opens it, and Undo takes it away', async () => {

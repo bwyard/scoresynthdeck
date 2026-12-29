@@ -65,19 +65,22 @@
     {/each}
   </Scroll>
   {#if isTyping}
-    <NameBox
-      label="Own name"
-      name={arranging.ownName ?? ''}
-      longest={LONGEST_NAME}
-      done="Take this name"
-      ondone={(name) => {
-        void arranging.setOwnName(name);
-        more.close();
-      }}
-      onback={() => {
-        more.open('name');
-      }}
-    />
+    <!-- Letters for one part are not for the next one that somebody touches. -->
+    {#key tape.song.open}
+      <NameBox
+        label="Own name"
+        name={arranging.ownName ?? ''}
+        longest={LONGEST_NAME}
+        done="Take this name"
+        ondone={(name) => {
+          void arranging.setOwnName(name);
+          more.close();
+        }}
+        onback={() => {
+          more.open('name');
+        }}
+      />
+    {/key}
   {:else}
     {#if !isArranged}
       <p>
