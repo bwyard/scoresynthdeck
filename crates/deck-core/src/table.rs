@@ -57,6 +57,66 @@ pub(crate) struct Lanes {
     pub beat: Option<f64>,
 }
 
+/// The last frame of every lane. When a sound goes on in another table, this goes away from the old one little by little,
+/// and comes to the new one so. Else both would have a step in what goes into their effects.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Edge {
+    lanes: [Frame; LANES],
+    fed: u8,
+    has_kick: bool,
+    has_own: bool,
+}
+
+const LANES: usize = RIGS + 4;
+/// How much of it is left after every sample. It is gone within about 30 ms.
+const EDGE_LEFT: f32 = 0.99;
+const EDGE_NOTHING: f32 = 1e-6;
+
+impl Default for Edge {
+    fn default() -> Self {
+        Self {
+            lanes: [SILENCE; LANES],
+            fed: 0,
+            has_kick: false,
+            has_own: false,
+        }
+    }
+}
+
+impl Edge {
+    pub fn of(lanes: &Lanes) -> Self {
+        let mut edge = Self {
+            fed: lanes.fed,
+            has_kick: lanes.has_kick,
+            has_own: lanes.has_own,
+            ..Self::default()
+        };
+        for (own, lane) in edge.lanes.iter_mut().zip(lanes.all()) {
+            *own = lane.last().copied().unwrap_or(SILENCE);
+        }
+        edge
+    }
+
+    /// Adds what is left of it to a block, or takes it away with a `share` of -1.
+    pub fn go(&mut self, lanes: &mut Lanes, share: f32) {
+        if self.lanes == [SILENCE; LANES] {
+            return;
+        }
+        lanes.fed |= self.fed;
+        lanes.has_kick |= self.has_kick;
+        lanes.has_own |= self.has_own;
+        for (own, lane) in self.lanes.iter_mut().zip(lanes.all_mut()) {
+            for frame in lane {
+                *frame = plus(*frame, own.map(|x| x * share));
+                *own = own.map(|x| {
+                    let left = x * EDGE_LEFT;
+                    if left.abs() < EDGE_NOTHING { 0.0 } else { left }
+                });
+            }
+        }
+    }
+}
+
 impl Default for Lanes {
     fn default() -> Self {
         Self {
@@ -90,6 +150,21 @@ fn all_plus(one: &[Frame; BLOCK], two: &[Frame; BLOCK]) -> [Frame; BLOCK] {
 }
 
 impl Lanes {
+    fn all(&self) -> impl Iterator<Item = &[Frame; BLOCK]> {
+        let own = [&self.main, &self.kick, &self.echo, &self.reverb];
+        own.into_iter().chain(&self.rigs)
+    }
+
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut [Frame; BLOCK]> {
+        let own = [
+            &mut self.main,
+            &mut self.kick,
+            &mut self.echo,
+            &mut self.reverb,
+        ];
+        own.into_iter().chain(&mut self.rigs)
+    }
+
     /// Both together: what the hands play and what the song plays.
     pub fn and(&self, other: &Self) -> Self {
         let main = all_plus(&self.main, &other.main);
@@ -184,6 +259,17 @@ impl Lanes {
         for hit in own.into_iter().chain(self.parts.get_mut(usize::from(part))) {
             *hit = hardest(*hit, Some(hard));
         }
+    }
+
+    /// With everything that would go through an effect where the rest is, for when there are none.
+    fn without_ways(&self) -> Self {
+        let mut all = *self;
+        for (at, sound) in (0_u8..).zip(&self.rigs) {
+            if self.fed >> at & 1 == 1 {
+                all.main = all_plus(&all.main, sound);
+            }
+        }
+        all
     }
 
     /// Adds what is on both sides already.
@@ -316,7 +402,7 @@ pub(crate) struct Table {
     rack: Rack,
     own: Own,
     /// Nothing for a sound file of a song without such effects.
-    racks: Option<Racks>,
+    racks: Option<Box<Racks>>,
     duck: Duck,
     block_seconds: f32,
 }
@@ -328,7 +414,7 @@ impl Table {
         Self {
             rack: Rack::new(sample_rate),
             own: Own::new(sample_rate),
-            racks: Some(Racks::new(rate)),
+            racks: Some(Box::new(Racks::new(rate))),
             duck: Duck::default(),
             block_seconds: BLOCK as f32 / rate,
         }
@@ -363,6 +449,38 @@ impl Table {
         }
     }
 
+    /// Makes all of it as good as new. That clicks while it is heard. It takes no memory.
+    pub fn clear(&mut self) {
+        self.rack.clear();
+        self.own.clear();
+        self.duck = Duck::default();
+        if let Some(racks) = &mut self.racks {
+            racks.clear();
+        }
+    }
+
+    /// Whether anything is left in the effects made of boxes.
+    pub fn has_sound_in_boxes(&self) -> bool {
+        !self.racks.as_ref().is_none_or(|racks| racks.is_silent())
+    }
+
+    /// Lets the effects made of boxes begin as in a file. They have to be silent. What is held stays held.
+    pub fn begin_boxes(&mut self, asked: &Asked) {
+        if let Some(racks) = &mut self.racks {
+            let held = racks.held();
+            racks.begin(&asked.rigged);
+            racks.take_held(held);
+        }
+    }
+
+    /// What was held in another one is held in this one now.
+    pub fn take_held_of(&mut self, other: &mut Self) {
+        if let Some((own, other)) = self.racks.as_mut().zip(other.racks.as_mut()) {
+            own.take_held(other.held());
+            other.let_go();
+        }
+    }
+
     /// Lets go of every button of an effect, so that no loop goes round for ever.
     pub fn let_go(&mut self) {
         if let Some(racks) = &mut self.racks {
@@ -374,7 +492,7 @@ impl Table {
     pub fn is_heard(&self, asked: &Asked) -> bool {
         !self.rack.rests(&asked.effects) && self.rack.is_heard()
             || !self.own.is_silent()
-            || !self.racks.as_ref().is_none_or(Racks::is_silent)
+            || self.has_sound_in_boxes()
     }
 
     /// For how many frames the effects can be silent before they sound again.
@@ -394,9 +512,7 @@ impl Table {
 
     /// Whether nothing more comes from it by itself.
     pub fn is_silent(&self, asked: &Asked) -> bool {
-        self.rack.is_silent(&asked.effects)
-            && self.own.is_silent()
-            && self.racks.as_ref().is_none_or(Racks::is_silent)
+        self.rack.is_silent(&asked.effects) && self.own.is_silent() && !self.has_sound_in_boxes()
     }
 
     fn rests(&self, lanes: &Lanes) -> bool {
@@ -406,13 +522,14 @@ impl Table {
     /// What the speakers get. `clicks` is the part of the sound that nothing is done to.
     pub fn next(&mut self, lanes: &Lanes, clicks: &[f32; BLOCK], asked: &Asked) -> [Frame; BLOCK] {
         let Some(mut racks) = self.racks.take() else {
-            return self.mixed(lanes, clicks, asked);
+            return self.mixed(&lanes.without_ways(), clicks, asked);
         };
         racks.keep_time(lanes.beat, &asked.rigged);
+        racks.turn(&asked.rigged);
         let mut lanes = *lanes;
         racks.sounds(&mut lanes, &asked.rigged);
         let mut out = self.mixed(&lanes, clicks, asked);
-        if racks.has_whole(&asked.rigged) {
+        if racks.has_whole() {
             for (out, click) in out.iter_mut().zip(clicks) {
                 *out = out.map(|x| x - click);
             }

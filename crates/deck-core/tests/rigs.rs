@@ -50,6 +50,14 @@ fn steepest(sound: &[f32]) -> f32 {
     steps.fold(0.0, f32::max)
 }
 
+/// The sharpest corner on one side. A small click shows here also under a loud and steady sound.
+fn sharpest(sound: &[f32]) -> f32 {
+    let corners = sound
+        .windows(9)
+        .map(|nine| (nine[8] - 4.0 * nine[6] + 6.0 * nine[4] - 4.0 * nine[2] + nine[0]).abs());
+    corners.fold(0.0, f32::max)
+}
+
 fn send(song: &Song) -> Order {
     Order::Song(Arc::new(song.clone()))
 }
@@ -360,4 +368,246 @@ fn everything_at_once_with_the_most_boxes_stays_under_full() {
     let sound = Played::new(&song).next(6.0, [RUN]);
     assert!(sound.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
     assert!(!Rig::ready(0).unwrap().is_empty());
+}
+
+/// A file, as long as this many seconds, for two speakers.
+fn file(song: &Song, seconds: f32) -> Vec<f32> {
+    let mut sound = render_sides(&Arc::new(song.clone()), RATE, 8);
+    sound.resize((seconds * RATE as f32) as usize * 2, 0.0);
+    sound
+}
+
+fn furthest(one: &[f32], other: &[f32]) -> f32 {
+    let far = one.iter().zip(other).map(|(a, b)| (a - b).abs());
+    far.fold(0.0, f32::max)
+}
+
+/// Pads that ring as clearly as an organ, so that every time sounds the same.
+fn clear_beat() -> Song {
+    let mut song = Song::default();
+    for (part, step) in [(1, 0), (3, 4), (1, 8), (3, 12)] {
+        song.parts[part].sound = ORGAN;
+        song.steps[part][step] = Some(57);
+    }
+    song
+}
+
+#[test]
+fn a_way_to_an_effect_that_is_gone_loses_nothing() {
+    let both = Song {
+        layers: lead().layers,
+        ..clear_beat()
+    };
+    let plain = file(&both, 4.0);
+    let part = |part| sent(Sent::Part { part }, 1);
+    let ways = [
+        part(1),
+        part(3),
+        layer(1),
+        grouped(SoundGroup::One, 1),
+        grouped(SoundGroup::Two, 1),
+        whole(1),
+    ];
+    for way in ways {
+        let sound = file(&both.clone().changed(way), 4.0);
+        let far = furthest(&sound, &plain);
+        assert!(far < 1e-4, "{way:?}: {far}");
+    }
+    let mut noted = both;
+    noted.layers[0]
+        .notes
+        .iter_mut()
+        .for_each(|note| note.voice.strip.through = by(1));
+    assert!(furthest(&file(&noted, 4.0), &plain) < 1e-4);
+}
+
+fn has_grains(rig: u8) -> bool {
+    let rig = serde_json::to_string(&Rig::ready(rig).unwrap()).unwrap();
+    rig.contains("\"grains\"")
+}
+
+#[test]
+fn play_sounds_as_the_file_also_after_a_stop() {
+    // Its voices begin as in a file every time, and not all do.
+    let song = clear_beat();
+    let part = |song: Song| {
+        let song = song.changed(sent(Sent::Part { part: 1 }, 1));
+        song.changed(sent(Sent::Part { part: 3 }, 1))
+    };
+    for (at, ready) in (0_u8..).zip(&READY) {
+        let with = with_ready(song.clone(), 0, ready.name);
+        for song in [with.clone().changed(whole(1)), part(with)] {
+            let wanted = file(&song, 3.0);
+            let mut played = Played::new(&song);
+            played.next(0.1, []);
+            let first = furthest(&played.next(3.0, [RUN]), &wanted);
+            played.next(0.2, [Order::Stop]);
+            played.next(0.2, [Order::Panic]);
+            let second = furthest(&played.next(3.0, [RUN]), &wanted);
+            assert!(first < 2e-3, "{}: {first}", ready.name);
+            // Grains go on with other random numbers. Score can't set them back yet.
+            assert!(second < 2e-3 || has_grains(at), "{}: {second}", ready.name);
+        }
+    }
+}
+
+#[test]
+fn play_soon_after_a_stop_has_its_whole_first_beat() {
+    for name in ["Jet", "Big hall", "Dub echo", "Slow swirl"] {
+        let song = through(with_ready(clear_beat(), 0, name));
+        let after = |orders: Vec<Order>| {
+            let mut played = Played::new(&song);
+            played.next(2.0, [RUN]);
+            played.next(1.0, [Order::Stop]);
+            played.next(0.5, orders)
+        };
+        let (left, both) = (after(vec![]), after(vec![RUN]));
+        let new: Vec<_> = both.iter().zip(&left).map(|(a, b)| a - b).collect();
+        let far = furthest(&new, &file(&song, 0.5));
+        assert!(far < 0.01, "{name}: {far}");
+    }
+}
+
+#[test]
+fn what_a_hand_holds_goes_on_without_a_click_when_the_song_begins_again() {
+    let key = Event::NoteOn {
+        part: 5,
+        note: 45,
+        velocity: 0.8,
+    };
+    for name in ["Jet", "Organ speaker", "Tape wobble"] {
+        let mut song = with_ready(Song::default(), 0, name);
+        song.parts[5].sound = ORGAN;
+        for way in [whole(1), sent(Sent::Part { part: 5 }, 1)] {
+            let song = song.clone().changed(way);
+            let mut played = Played::new(&song);
+            played.next(1.0, [RUN, Order::Play(key)]);
+            let before = played.next(1.0, [Order::Stop]);
+            let after = played.next(1.0, [RUN]);
+            let (step, still) = (sharpest(&after), sharpest(&before));
+            assert!(step < still * 8.0, "{name}, {way:?}: {step} and {still}");
+            let level = decibels(&after[..4_800], &before);
+            assert!(level > -6.0, "{name}, {way:?}: {level}");
+        }
+    }
+}
+
+#[test]
+fn what_rings_in_an_effect_goes_on_when_it_comes_to_everything_or_leaves_it() {
+    let silent = |song: &Song| Song {
+        layers: Vec::new(),
+        ..song.clone()
+    };
+    for name in ["Dub echo", "Big hall"] {
+        let song = with_ready(with_ready(lead(), 0, name), 1, "Wide ping-pong");
+        for (before, afters) in [
+            (whole(1), vec![whole(0), whole(2)]),
+            (layer(1), vec![whole(1), whole(2)]),
+        ] {
+            let song = song.clone().changed(before);
+            let tail = |changes: &[Change]| {
+                let mut played = Played::new(&song);
+                played.next(3.0, [RUN]);
+                let mut now = silent(&song);
+                played.next(1.0, [send(&now), Order::Stop]);
+                let mut sound = Vec::new();
+                for change in changes {
+                    now = now.changed(*change);
+                    sound.extend(played.next(0.3, [send(&now)]));
+                }
+                sound.extend(played.next(0.3, []));
+                sound
+            };
+            let still = tail(&[]);
+            let level = loudest(&still);
+            assert!(level > 6e-4, "{name}: {level}");
+            for after in &afters[..1] {
+                let far = furthest(&tail(&[*after]), &tail(&[Change::Swing { amount: 0.0 }]));
+                assert!(far < 2e-4, "{name}, {before:?} and {after:?}: {far}");
+            }
+            let steps = steepest(&tail(&afters));
+            assert!(steps < 1.6 * steepest(&still) + 1e-3, "{name}: {steps}");
+        }
+    }
+}
+
+#[test]
+fn an_effect_comes_to_everything_and_leaves_it_without_a_click() {
+    for name in ["Dub echo", "Big hall", "Metal room"] {
+        let song = with_ready(with_ready(pad(), 0, name), 1, "Slow swirl").changed(layer(1));
+        let mut played = Played::new(&song);
+        let quiet = steepest(&played.next(3.0, [RUN])[96_000..]);
+        let mut now = song;
+        for change in [whole(1), whole(0), whole(2), layer(0), whole(1), whole(0)] {
+            now = now.changed(change);
+            let step = steepest(&played.next(0.4, [send(&now)]));
+            assert!(step < quiet * 1.6, "{name}, {change:?}: {step} and {quiet}");
+        }
+    }
+}
+
+#[test]
+fn every_ready_effect_does_more_to_everything_than_turn_it_up_or_down() {
+    let sound = |song: &Song| Played::new(song).next(4.0, [RUN]);
+    let plain = sound(&lead());
+    for ready in &READY {
+        let with = sound(&through(with_ready(lead(), 0, ready.name)));
+        let both: f32 = with.iter().zip(&plain).map(|(a, b)| a * b).sum();
+        let level = both / plain.iter().map(|x| x * x).sum::<f32>();
+        let rest: Vec<_> = with
+            .iter()
+            .zip(&plain)
+            .map(|(a, b)| a - b * level)
+            .collect();
+        let rest = strength(&rest) / strength(&with);
+        assert!(rest > 0.01, "{}: {rest}", ready.name);
+    }
+}
+
+/// The effect that a kept loop goes through in another song, for the layer and for its first note.
+fn ways(song: &Song) -> [Option<Rig>; 2] {
+    let layer = song.layers.last().unwrap();
+    let strips = [layer.strip, layer.notes[0].voice.strip];
+    strips.map(|strip| {
+        let at = usize::from(strip.through.rig).checked_sub(1)?;
+        song.rigs.get(at).copied()
+    })
+}
+
+#[test]
+fn a_kept_loop_takes_its_effects_along() {
+    let swirl = Rig::ready(place("Slow swirl"));
+    let hall = Rig::ready(place("Big hall"));
+    let song = with_ready(with_ready(lead(), 1, "Slow swirl"), 2, "Big hall");
+    let mut noted = song.clone();
+    noted.layers[0].notes[0].voice.strip.through = by(3);
+    let mut beat = song.clone();
+    beat.steps[1][0] = Some(57);
+    let one = Sent::Part { part: 1 };
+    let group = beat.mix.beat.group;
+    let others = [
+        Song::default(),
+        with_ready(Song::default(), 0, "Jet").changed(whole(1)),
+        with_ready(with_ready(Song::default(), 1, "Jet"), 2, "Dub echo"),
+    ];
+    for (from, layer, wanted) in [
+        (song.clone().changed(layer(2)), Some(0), [swirl, None]),
+        (noted.clone().changed(layer(2)), Some(0), [swirl, hall]),
+        (noted, Some(0), [None, hall]),
+        (beat.clone().changed(sent(one, 2)), None, [None, swirl]),
+        (beat.changed(grouped(group, 3)), None, [hall, None]),
+        (song, Some(0), [None, None]),
+    ] {
+        let (_, kept) = from.kept(layer).unwrap();
+        assert_eq!(kept.has_no_rigs(), wanted == [None, None]);
+        let used = wanted.iter().flatten().count();
+        assert_eq!(kept.rigs.iter().filter(|rig| !rig.is_empty()).count(), used);
+        for other in &others {
+            let with = other.clone().with_kept(kept.clone()).unwrap();
+            assert_eq!(ways(&with), wanted, "{layer:?}");
+            assert_eq!(with.mixer.through, other.mixer.through);
+            let only = other.only_kept(kept.clone()).unwrap();
+            assert_eq!(ways(&only), wanted, "{layer:?}");
+        }
+    }
 }

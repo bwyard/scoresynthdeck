@@ -820,6 +820,11 @@ impl Synth {
         }
     }
 
+    /// Plays the same sounds as another one from now on.
+    pub(crate) fn play_parts_of(&mut self, other: &Self) {
+        self.parts = other.parts;
+    }
+
     pub fn apply(&mut self, event: Event) {
         self.parts = changed(self.parts, event);
         match event {

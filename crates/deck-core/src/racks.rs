@@ -12,6 +12,11 @@ use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock}
 const WHOLE_SECONDS: f32 = 0.02;
 /// A beat that is further off than this says that the tempo changed, or that somebody went elsewhere in the song.
 const SAME_BEAT: f64 = 1e-4;
+const FIRST_CLOCK: Clock = Clock {
+    beat: 0.0,
+    at: 0,
+    beats_per_second: 2.0,
+};
 /// Blocks between two looks at a chain that is silent.
 const LOOKS: u64 = 32;
 
@@ -24,6 +29,12 @@ pub(crate) struct Rigged {
     kick_part: Option<u8>,
     whole: Through,
     beats_per_second: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Turned {
+    here: f32,
+    open: f32,
 }
 
 /// Lets all of it through as it is.
@@ -62,9 +73,13 @@ pub(crate) struct Racks {
     sample: u64,
     clock: Clock,
     is_playing: bool,
-    /// The effect for the whole song that is heard, and how much of it.
+    /// The effect for the whole song.
     whole: u8,
-    open: f32,
+    /// How far it has come there from being one like the others, and how much of everything goes through it.
+    turned: Turned,
+    turns: [Turned; BLOCK],
+    /// What goes through it by itself while it is on its way there or back.
+    apart: [Frame; BLOCK],
 }
 
 impl Racks {
@@ -76,14 +91,12 @@ impl Racks {
             held: [Held::default(); RIGS],
             rate: sample_rate,
             sample: 0,
-            clock: Clock {
-                beat: 0.0,
-                at: 0,
-                beats_per_second: 2.0,
-            },
+            clock: FIRST_CLOCK,
             is_playing: false,
             whole: 0,
-            open: 0.0,
+            turned: Turned::default(),
+            turns: [Turned::default(); BLOCK],
+            apart: [SILENCE; BLOCK],
         }
     }
 
@@ -97,12 +110,38 @@ impl Racks {
         self.held = [Held::default(); RIGS];
     }
 
+    pub fn held(&self) -> [Held; RIGS] {
+        self.held
+    }
+
+    pub fn take_held(&mut self, held: [Held; RIGS]) {
+        self.held = held;
+    }
+
+    /// Makes them as good as new, with all boxes on the shelf. That clicks while they are heard. It takes no memory.
+    pub fn clear(&mut self) {
+        self.let_go();
+        for chain in &mut self.chains {
+            chain.clear(&mut self.shelf);
+        }
+        self.sample = 0;
+        self.clock = FIRST_CLOCK;
+        self.is_playing = false;
+        self.whole = 0;
+        self.turned = Turned::default();
+    }
+
     /// Begins with a song, as if its effects had been there for a while. They have to be silent.
     pub fn begin(&mut self, asked: &Rigged) {
-        self.silence();
-        self.is_playing = false;
-        self.whole = asked.whole.rig;
-        self.open = asked.whole.share;
+        self.clear();
+        let Through { rig, share } = asked.whole;
+        if rig != 0 {
+            self.whole = rig;
+            self.turned = Turned {
+                here: 1.0,
+                open: share,
+            };
+        }
     }
 
     pub fn silence(&mut self) {
@@ -136,19 +175,44 @@ impl Racks {
         }
     }
 
+    /// How the effect for everything comes and goes in the next block.
+    pub fn turn(&mut self, asked: &Rigged) {
+        let Through { rig, share } = asked.whole;
+        if self.whole == 0 {
+            self.whole = rig;
+        }
+        let stays = self.whole != 0 && self.whole == rig;
+        let to = if stays { [1.0, share] } else { [0.0; 2] };
+        let step = 1.0 / (WHOLE_SECONDS * self.rate);
+        for turn in &mut self.turns {
+            let Turned { here, open } = &mut self.turned;
+            *here += (to[0] - *here).clamp(-step, step);
+            *open += (to[1] - *open).clamp(-step, step);
+            *turn = self.turned;
+        }
+    }
+
     /// What came to each effect goes through it, and on to the other sounds.
     pub fn sounds(&mut self, lanes: &mut Lanes, asked: &Rigged) {
         for at in 0..RIGS as u8 {
             let is_fed = lanes.fed >> at & 1 == 1;
             let own = *lanes.lane(Lane::Rig(at));
-            if at + 1 == asked.whole.rig || at + 1 == self.whole {
+            if at + 1 == self.whole {
                 // Everything goes through that one at the end.
+                let mut main = own;
+                self.apart = own;
+                let both = main.iter_mut().zip(&mut self.apart).zip(&self.turns);
+                for ((main, apart), Turned { here, .. }) in both {
+                    *main = main.map(|x| x * here);
+                    *apart = apart.map(|x| x * (1.0 - here));
+                }
                 if is_fed {
-                    lanes.add_frames(&own, Lane::Main);
+                    lanes.add_frames(&main, Lane::Main);
                 }
                 continue;
             }
-            let Some(out) = self.through(at, &own, is_fed, lanes, asked) else {
+            let hit = lanes.notes.get(usize::from(at)).copied().flatten();
+            let Some(out) = self.through(at, &own, is_fed, hit, lanes, asked) else {
                 continue;
             };
             let to = if at + 1 == asked.kick && lanes.has_kick_apart {
@@ -166,6 +230,7 @@ impl Racks {
         at: u8,
         sound: &[Frame; BLOCK],
         is_fed: bool,
+        own: Option<f32>,
         lanes: &Lanes,
         asked: &Rigged,
     ) -> Option<[Frame; BLOCK]> {
@@ -178,7 +243,6 @@ impl Racks {
             return None;
         }
         let held = self.held.get(place).copied().unwrap_or_default();
-        let own = lanes.notes.get(place).copied().flatten();
         let kick = asked
             .kick_part
             .and_then(|kick| lanes.parts.get(usize::from(kick)));
@@ -212,33 +276,33 @@ impl Racks {
         Some(out)
     }
 
-    pub fn has_whole(&self, asked: &Rigged) -> bool {
-        self.whole != 0 || asked.whole.rig != 0
+    pub fn has_whole(&self) -> bool {
+        self.whole != 0
     }
 
-    /// The effect for all of it. Nothing changes while there is none.
+    /// The effect for all of it. Nothing changes while there is none. What still rings in it when it leaves comes at full
+    /// level, and goes on beside the others after that.
     pub fn whole(&mut self, out: &mut [Frame; BLOCK], lanes: &Lanes, asked: &Rigged) {
-        let Through { rig: wanted, share } = asked.whole;
-        if self.whole == 0 {
-            self.whole = wanted;
-        }
         let Some(at) = self.whole.checked_sub(1) else {
             return;
         };
-        let stays = self.whole == wanted;
-        let step = 1.0 / (WHOLE_SECONDS * self.rate);
-        let sound = *out;
-        let through = self.through(at, &sound, true, lanes, asked);
-        for (out, wet) in out.iter_mut().zip(through.unwrap_or(sound)) {
-            let to = if stays { share } else { 0.0 };
-            self.open += (to - self.open).clamp(-step, step);
-            let open = self.open;
-            *out = [0, 1].map(|side: usize| {
-                let both = [*out, wet].map(|frame| frame.get(side).copied().unwrap_or(0.0));
-                both[0] * (1.0 - open) + both[1] * open
-            });
+        let mut entering = self.apart;
+        for ((into, out), Turned { open, .. }) in
+            entering.iter_mut().zip(&mut *out).zip(&self.turns)
+        {
+            for (into, out) in into.iter_mut().zip(out) {
+                *into += *out * open;
+                *out *= 1.0 - open;
+            }
         }
-        if !stays && self.open == 0.0 {
+        // Every note goes through it.
+        let hit = lanes.parts.into_iter().flatten().reduce(f32::max);
+        if let Some(wet) = self.through(at, &entering, true, hit, lanes, asked) {
+            for (out, wet) in out.iter_mut().zip(wet) {
+                *out = [out[0] + wet[0], out[1] + wet[1]];
+            }
+        }
+        if self.whole != asked.whole.rig && self.turned.here == 0.0 && self.turned.open == 0.0 {
             self.whole = 0;
         }
     }

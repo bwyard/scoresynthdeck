@@ -218,6 +218,15 @@ impl Player {
         self.set_song(Arc::clone(nobody));
     }
 
+    /// Takes the song of another one, and how that is played. It takes nothing that sounds.
+    pub fn play_as(&mut self, other: &Self) {
+        self.synth.play_parts_of(&other.synth);
+        self.set_song(Arc::clone(&other.song));
+        self.only = other.only;
+        self.push = other.push;
+        self.led = other.led;
+    }
+
     /// Lets this place begin at the next bar, or takes that back. While nothing plays it is there at once, and
     /// then this gives it.
     pub fn go_on_at(&mut self, place: Option<usize>) -> Option<usize> {
@@ -682,13 +691,17 @@ fn rendered<const CHANNELS: usize>(
     channels: impl Fn(Frame) -> [f32; CHANNELS],
 ) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
-    let has_rigs = !song.rigs.is_empty();
+    // Something can still say that it goes through an effect that is gone.
+    let has_rigs = !song.has_no_rigs();
     let mut table = if has_rigs {
         Table::new(sample_rate)
     } else {
         Table::without_racks(sample_rate)
     };
     let asked = player.asked();
+    if has_rigs {
+        table.begin(&asked);
+    }
     let is_whole = song.is_arranged();
     let end = if is_whole {
         song.whole_length()

@@ -2072,6 +2072,60 @@ mod tests {
     }
 
     #[test]
+    fn a_recorded_pad_keeps_its_place_and_its_effect() {
+        const KICK: (u8, u8) = (1, 33);
+        const HAT: (u8, u8) = (6, 72);
+        let ready = [(KICK.0, 1, 1.0), (HAT.0, 2, 0.0)].into_iter().fold(
+            Recorder::default().edited(to(Source::Beat, SoundGroup::Two, Speakers::Left)),
+            |it, (part, rig, value)| {
+                let dial = StripDial::Place;
+                let what = Sent::Part { part };
+                let to = Through { rig, share: 0.7 };
+                it.heard(None, Event::Strip { part, dial, value })
+                    .edited(Change::Through { what, to })
+            },
+        );
+        for keys in [[KICK, HAT], [HAT, KICK]] {
+            let recorded = (0..)
+                .zip(keys)
+                .fold(ready.clone().started(), |it, (at, key)| {
+                    let (part, note) = key;
+                    let velocity = 0.8;
+                    let press = Event::NoteOn {
+                        part,
+                        note,
+                        velocity,
+                    };
+                    let end = Event::NoteOff { part, note };
+                    played(it, &[(at * 480, press), (at * 480 + 200, end)])
+                });
+            let song = recorded.song();
+            let layer = &song.layers[0];
+            assert_eq!(layer.notes.len(), 2);
+            for (note, key) in layer.notes.iter().zip(keys) {
+                let (rig, right) = if key == KICK { (1, true) } else { (2, false) };
+                let strips = [note.voice.strip, layer.strip];
+                let to = strips.map(|strip| strip.through).into_iter();
+                let to: Vec<_> = to.filter(|through| through.rig > 0).collect();
+                assert_eq!(to, [Through { rig, share: 0.7 }], "{key:?} of {keys:?}");
+                let layer = Layer {
+                    notes: vec![Note { at: 0, ..*note }],
+                    ..layer.clone()
+                };
+                let alone = Song {
+                    layers: vec![layer],
+                    ..Song::clone(song)
+                };
+                let side = side_of(&render_sides(&Arc::new(alone), 48_000, 1));
+                assert!(
+                    side.abs() > 0.99 && (side > 0.0) == right,
+                    "{key:?}: {side}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_layer_keeps_the_side_of_groups_while_no_sound_has_a_place_of_its_own() {
         let ready = Recorder::default().edited(to(Source::Keys, SoundGroup::Two, Speakers::Left));
         let recorder = played(ready.started(), &[(0, on(60)), (90, off(60))]);

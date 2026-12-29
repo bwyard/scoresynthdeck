@@ -12,7 +12,7 @@ use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
-use crate::table::{Lane, Lanes, Table};
+use crate::table::{Edge, Lane, Lanes, Table};
 use crate::tapping::pushed;
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
@@ -416,6 +416,10 @@ pub struct Deck<H> {
     song: Option<Box<SongHalf>>,
     helper: H,
     table: Table,
+    /// The last of what is played by hand.
+    hand: Edge,
+    /// What of that does not get to the table yet, after the song began again.
+    moved: Edge,
     hush: Hush,
     told_waiting: Option<usize>,
     leaving: Leaving,
@@ -526,6 +530,8 @@ impl<H: Helper> Deck<H> {
             })),
             helper,
             table: Table::new(sample_rate),
+            hand: Edge::default(),
+            moved: Edge::default(),
             hush: Hush::new(sample_rate),
             told_waiting: None,
             leaving: Leaving::default(),
@@ -780,7 +786,7 @@ impl<H: Helper> Deck<H> {
             | Order::Around { .. }
             | Order::Next(_)
             | Order::Only(_)
-            | Order::Stop => conduct(player, &order, heard),
+            | Order::Stop => self.conduct(&order, heard),
             Order::Panic => {
                 self.piano.let_all_go(&mut tell);
                 self.theremin.let_go();
@@ -798,6 +804,22 @@ impl<H: Helper> Deck<H> {
             Order::Push(how) => player.set_push(pushed(how)),
             Order::Ready(_) | Order::AtEnd(_) | Order::NextSong(_) | Order::Settled(_) => {}
         }
+    }
+
+    fn conduct(&mut self, order: &Order, heard: &mut impl FnMut(Heard)) {
+        let Some(SongHalf { player, before, .. }) = self.song.as_deref_mut() else {
+            return;
+        };
+        let begins = match order {
+            Order::Run { .. } => true,
+            Order::RunFrom { .. } | Order::Around { .. } => player.position().is_none(),
+            _ => false,
+        };
+        if begins {
+            let goes_on = before.begin_again(player, &mut self.table, self.hand);
+            self.moved = if goes_on { self.hand } else { self.moved };
+        }
+        conduct(player, order, heard);
     }
 
     /// How many frames can be worked out before the next song begins, up to a whole piece.
@@ -915,15 +937,21 @@ impl<H: Helper> Deck<H> {
             let none = None::<std::iter::Empty<Frame>>;
             self.theremin_way
                 .add(hand, gains, none, way, self.block_seconds, &mut lanes);
+            self.hand = Edge::of(&lanes);
             *block = lanes;
         }
         self.song = self.helper.finish();
         if let Some(song) = &mut self.song {
             let asked = song.player.asked();
-            let sounds = self.played.iter().zip(&song.sound[..]).zip(&song.clicks);
+            let sounds = self
+                .played
+                .iter_mut()
+                .zip(&song.sound[..])
+                .zip(&song.clicks);
             let sounds = sounds.zip(&song.rung);
             let blocks = self.piece.chunks_mut(BLOCK).zip(sounds);
             for (block, (((played, sound), clicks), rung)) in blocks.take(self.frames / BLOCK) {
+                self.moved.go(played, -1.0);
                 let both = self.table.next(&played.and(sound), clicks, &asked);
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
                 let frames = block.iter_mut().zip(both).zip(rung);

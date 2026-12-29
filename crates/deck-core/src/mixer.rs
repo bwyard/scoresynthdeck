@@ -123,11 +123,18 @@ impl Mixer {
 
     /// The effect that a sound goes through, its own or the one of its group.
     pub(crate) fn way_of(self, route: Route) -> Through {
+        route
+            .strip
+            .through
+            .or(self.way_of_group(route.output.group))
+    }
+
+    pub(crate) fn way_of_group(self, group: SoundGroup) -> Through {
         let [one, two] = self.groups;
-        route.strip.through.or(match route.output.group {
+        match group {
             SoundGroup::One => one,
             SoundGroup::Two => two,
-        })
+        }
     }
 
     /// The pad that everything makes room for now.

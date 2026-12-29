@@ -416,6 +416,10 @@ fn it_asks_for_no_memory_whatever_the_mixer_does() {
 
 #[test]
 fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
+    const RUN: Order = Order::Run {
+        count_in: false,
+        whole: true,
+    };
     let mut playing = Playing::new(song());
     playing.order([Order::Run {
         count_in: false,
@@ -478,9 +482,20 @@ fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
         }]);
         playing.pass(6, "a button of an effect");
     }
+    for change in [ready(0, 0), sent(Sent::Song, 1, 1.0)] {
+        playing.app.edit(change).unwrap();
+    }
+    playing.pass(6, "effects that sound at the end");
+    playing.order([Order::Stop, RUN]);
+    playing.pass(6, "it begins again while they ring");
+    playing.order([Order::Stop, RUN, Order::Stop, RUN]);
+    playing.pass(6, "it begins again, and again");
     playing.order([Order::Panic]);
     playing.pass(5, "panic");
+    playing.order([Order::Stop]);
     playing.pass(100, "it rings out");
+    playing.order([RUN]);
+    playing.pass(6, "it begins again when nothing rings");
 }
 
 #[test]

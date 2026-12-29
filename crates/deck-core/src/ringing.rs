@@ -5,7 +5,7 @@ use crate::mix::{Frame, Gain, Mix, SILENCE};
 use crate::player::Player;
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
-use crate::table::{Lane, Lanes, Table};
+use crate::table::{Edge, Lane, Lanes, Table};
 use crate::theremin::Theremin;
 use crate::way::Way;
 use std::sync::Arc;
@@ -37,6 +37,8 @@ pub(crate) struct Ringing {
     theremin_way: Way,
     mix: Mix,
     table: Table,
+    /// What is left in them of somebody who plays along, after their song began again.
+    hand: Edge,
     /// It holds this while there is no song before, so that nobody waits for the memory of one.
     nobody: Arc<Song>,
     sample_rate: usize,
@@ -62,6 +64,7 @@ impl Ringing {
             theremin_way: Way::default(),
             mix: nobody.mix,
             table: Table::new(sample_rate),
+            hand: Edge::default(),
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
@@ -82,11 +85,7 @@ impl Ringing {
             mix,
             table,
         } = now;
-        if self.left > 0 {
-            // A third song is too much. Of the oldest only a short fade is left.
-            self.jump = self.last;
-            self.rest();
-        }
+        self.make_room();
         let (push, led) = (player.push(), player.led());
         player.stop();
         live.apply(Event::AllOff);
@@ -112,6 +111,35 @@ impl Ringing {
         player.run(false, is_whole);
     }
 
+    /// Lets the same song begin again, with effects made of boxes in which nothing is left, so that they sound as in a
+    /// file. What rings in the old ones rings out here. `hand` is the last of what is played by hand, which goes on in
+    /// the new ones. It gives back whether that has to come there little by little.
+    pub fn begin_again(&mut self, player: &mut Player, table: &mut Table, hand: Edge) -> bool {
+        if !table.has_sound_in_boxes() {
+            table.begin_boxes(&player.asked());
+            return false;
+        }
+        self.make_room();
+        player.stop();
+        self.player.play_as(player);
+        std::mem::swap(player, &mut self.player);
+        std::mem::swap(table, &mut self.table);
+        table.begin(&player.asked());
+        table.take_held_of(&mut self.table);
+        self.hand = hand;
+        self.left = LONGEST_SECONDS * self.sample_rate;
+        self.quiet = 0;
+        true
+    }
+
+    /// A third song is too much. Of the oldest only a short fade is left.
+    fn make_room(&mut self) {
+        if self.left > 0 {
+            self.jump = self.last;
+            self.rest();
+        }
+    }
+
     /// Ends all of it at once, and lets go of its song. It clicks while it is still heard.
     pub fn rest(&mut self) {
         if self.left == 0 {
@@ -122,7 +150,8 @@ impl Ringing {
         self.live.follow(&self.nobody);
         self.theremin.cut();
         self.player.rest(&self.nobody);
-        self.table.silence();
+        self.table.clear();
+        self.hand = Edge::default();
     }
 
     /// Ends it when nobody can hear it, as for Panic.
@@ -159,6 +188,7 @@ impl Ringing {
         let none = None::<std::iter::Empty<Frame>>;
         self.theremin_way
             .add(hand, gains, none, way, seconds, &mut hands);
+        self.hand.go(&mut hands, 1.0);
         let asked = self.player.asked();
         let sound = self.table.next(&song.and(&hands), &[0.0; BLOCK], &asked);
         let fade = (LAST_FADE_SECONDS * self.sample_rate) as f32;
