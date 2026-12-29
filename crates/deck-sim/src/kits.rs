@@ -1,7 +1,7 @@
 //! Drum kits: what the 16 pads play, under a name.
 
 use crate::disk::Place;
-use crate::files::Result;
+use crate::files::{Result, TOO_NEW};
 use crate::samples::{bring, clean, free};
 use deck_core::{Part, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
@@ -151,7 +151,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
     let text = place.with_folder(FOLDER, |place| place.read_up_to(&file_of(name), MOST))?;
     let kit: Kit = serde_json::from_slice(&text).map_err(|_| "its file is damaged")?;
     if kit.format > FORMAT {
-        return Err("it was made with a newer version of Synth Deck".into());
+        return Err(TOO_NEW.into());
     }
     let keys = first_parts().into_iter().take(1);
     let parts = keys.chain(kit.pads.iter().copied()).collect();

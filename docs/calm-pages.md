@@ -30,6 +30,7 @@ are welcome, but no row may go.**
 | "Heard in all 2 places" | `Build` > `More` > `Heard in all 2 places` |
 | As elsewhere again | `Build` > `More` > `Only here` > `As elsewhere again` |
 | Name of this part | `Build` > `Name of this part` > `Chorus` |
+| Own name of this part | `Build` > `Name of this part` > `Own name` |
 | Earlier | `Build` > `More` > `◀ Earlier` |
 | Later | `Build` > `More` > `Later ▶` |
 | Less often | `Build` > `More` > `Less often` |

@@ -23,4 +23,12 @@
       }}>{name}</Button
     >
   {/each}
+  <Button
+    isOn={arranging.ownName !== undefined}
+    data-chosen={arranging.ownName === undefined ? undefined : ''}
+    note={arranging.ownName}
+    onclick={() => {
+      more.open('ownName');
+    }}>Own name</Button
+  >
 </MoreBox>

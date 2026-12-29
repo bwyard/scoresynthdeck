@@ -326,25 +326,29 @@ struct ShownSection {
     bars: u8,
 }
 
+/// The name, or with the first number that no part before it has. Somebody can also type "Verse", or "Verse 2".
+fn free_title(name: SectionName, taken: &[String]) -> String {
+    std::iter::once(name.to_string())
+        .chain((2..=taken.len() + 1).map(|number| format!("{name} {number}")))
+        .find(|title| !taken.contains(title))
+        .unwrap_or_default()
+}
+
 /// Where a part is in the song says its number, so one without a name needs none. The second one with the same name
 /// says so.
 fn shown_sections(song: &Song) -> Vec<ShownSection> {
-    let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
-    let usual = |at: &usize| song.of(*at).is_none();
-    let title_of = |at: usize| {
-        let before = (0..at).filter(usual);
-        let Some(name) = names.get(at).copied().flatten() else {
-            return "New part".to_owned();
-        };
-        let same = before
-            .filter(|it| names.get(*it) == Some(&Some(name)))
-            .count();
-        if same == 0 {
-            format!("{name:?}")
-        } else {
-            format!("{name:?} {}", same + 1)
-        }
-    };
+    let titles = song
+        .sections()
+        .enumerate()
+        .fold(Vec::new(), |mut titles, (at, (name, _))| {
+            titles.push(match name {
+                _ if song.of(at).is_some() => String::new(),
+                Some(name) => free_title(name, &titles),
+                None => "New part".to_owned(),
+            });
+            titles
+        });
+    let title_of = |at: usize| titles.get(at).cloned().unwrap_or_default();
     let title = |at: usize| match song.of(at) {
         Some(usual) => format!("{}, only here", title_of(usual)),
         None => title_of(at),
@@ -579,7 +583,7 @@ impl From<Control> for Touched {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{Arrange, Change, Event};
+    use deck_core::{Arrange, Change, Event, OwnName};
     use serde_json::{Value, json, to_value};
 
     fn recorded(sounds: &[u8]) -> Recorder {
@@ -643,6 +647,34 @@ mod tests {
         let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
         assert_eq!(titles, ["Verse", "New part", "Verse 2"]);
         assert_eq!((shown.open, shown.order.len()), (2, 3));
+    }
+
+    #[test]
+    fn a_typed_name_never_looks_the_same_as_the_name_of_another_part() -> Result<(), &'static str> {
+        let own = |text: &str| OwnName::try_from(text.to_owned()).map(SectionName::Own);
+        let names = [
+            SectionName::Verse,
+            own("Verse")?,
+            own("Verse 3")?,
+            SectionName::Verse,
+        ];
+        let recorder = names
+            .into_iter()
+            .fold(Recorder::default(), |recorder, name| {
+                let name = Some(name);
+                recorder
+                    .edited(Change::Arrange {
+                        how: Arrange::Name { name },
+                    })
+                    .edited(Change::Arrange { how: Arrange::Copy })
+            });
+        let shown = ShownSong::from(&recorder);
+        let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Verse", "Verse 2", "Verse 3", "Verse 4", "New part"]
+        );
+        Ok(())
     }
 
     #[test]

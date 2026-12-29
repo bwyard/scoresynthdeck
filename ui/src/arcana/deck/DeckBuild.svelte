@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { orderOf, partNote, placeWords, titleOf } from '../../arranging';
+  import { LONGEST_NAME, orderOf, partNote, placeWords, titleOf } from '../../arranging';
+  import NameBox from '../../glyphs/NameBox.svelte';
   import TitleButton from '../../glyphs/TitleButton.svelte';
   import type { Session } from '../../session.svelte';
   import TopLine from '../../sigils/TopLine.svelte';
@@ -9,7 +10,8 @@
   type Props = { session: Session };
   /** Which part, and in what order? */
   const { session }: Props = $props();
-  const { tape, arranging } = $derived(session);
+  const { tape, arranging, more } = $derived(session);
+  const isTyping = $derived(more.box === 'ownName');
   const order = $derived(orderOf(tape.song));
   const isArranged = $derived(tape.song.order.length > 0);
   const places = $derived(
@@ -30,7 +32,7 @@
   };
 </script>
 
-<div>
+<div class={{ typing: isTyping }}>
   <TopLine
     {session}
     about={tape.plays === 'change' ? 'Plays only the change' : undefined}
@@ -41,7 +43,7 @@
       opens="Name of this part"
       hasList
       onclick={() => {
-        session.more.open('name');
+        more.open('name');
       }}
     />
   </TopLine>
@@ -53,34 +55,56 @@
         aria-pressed={isChosen}
         aria-label={name}
         note={note || undefined}
+        {@attach (part: HTMLElement) => {
+          if (isTyping && isChosen) part.scrollIntoView({ block: 'nearest' });
+        }}
         onclick={() => {
           pick(at);
         }}><b>{at + 1} {title}</b></Button
       >
     {/each}
   </Scroll>
-  {#if !isArranged}
-    <p>
-      This loop is your first part. Copy it, change the copy, and you have a verse and a chorus. Add
-      gives you an empty part.
-    </p>
+  {#if isTyping}
+    <!-- Letters for one part are not for the next one that somebody touches. -->
+    {#key tape.song.open}
+      <NameBox
+        label="Own name"
+        name={arranging.ownName ?? ''}
+        longest={LONGEST_NAME}
+        done="Take this name"
+        ondone={(name) => {
+          void arranging.setOwnName(name);
+          more.close();
+        }}
+        onback={() => {
+          more.open('name');
+        }}
+      />
+    {/key}
+  {:else}
+    {#if !isArranged}
+      <p>
+        This loop is your first part. Copy it, change the copy, and you have a verse and a chorus.
+        Add gives you an empty part.
+      </p>
+    {/if}
+    <footer role="group" aria-label="Bottom bar">
+      {#if isArranged}
+        <span>Play</span>
+        {#each plays as { name, what } (what)}
+          {const isOn = $derived(tape.plays === what)}
+          <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
+        {/each}
+      {/if}
+      <i></i>
+      <Button disabled={!arranging.canAdd} onclick={arranging.add}>Add</Button>
+      <Button disabled={!arranging.canAdd} onclick={arranging.copy}>Copy</Button>
+      {#if isArranged}
+        <Button disabled={order.length === 1} onclick={arranging.remove}>Take out</Button>
+      {/if}
+      <Button onclick={() => session.show('steps')}>Notes</Button>
+    </footer>
   {/if}
-  <footer role="group" aria-label="Bottom bar">
-    {#if isArranged}
-      <span>Play</span>
-      {#each plays as { name, what } (what)}
-        {const isOn = $derived(tape.plays === what)}
-        <Button {isOn} aria-pressed={isOn} onclick={() => tape.play(what)}>{name}</Button>
-      {/each}
-    {/if}
-    <i></i>
-    <Button disabled={!arranging.canAdd} onclick={arranging.add}>Add</Button>
-    <Button disabled={!arranging.canAdd} onclick={arranging.copy}>Copy</Button>
-    {#if isArranged}
-      <Button disabled={order.length === 1} onclick={arranging.remove}>Take out</Button>
-    {/if}
-    <Button onclick={() => session.show('steps')}>Notes</Button>
-  </footer>
 </div>
 
 <style>
@@ -100,6 +124,10 @@
   }
   div > :global([data-scrolls] small) {
     font-size: 0.85rem;
+  }
+  /* The parts stay in view above the letters. */
+  .typing {
+    grid-template-rows: auto minmax(3.4em, 1fr) auto;
   }
   b {
     font-size: 1.15rem;
