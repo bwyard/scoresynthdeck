@@ -4,7 +4,6 @@ use super::{App, Window, locked};
 use crate::browse;
 use crate::disk::Place;
 use crate::kits::{self, Kit};
-use crate::recorder::Recorder;
 use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OwnSample, Tried};
 use crate::sound_file;
@@ -12,6 +11,7 @@ use deck_core::{
     Cut, Event, Extra, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, Rig, SAMPLE, Sample,
     Song, Wave, hits, sound_at,
 };
+use deck_recorder::Recorder;
 use std::path::Path;
 use std::sync::Arc;
 

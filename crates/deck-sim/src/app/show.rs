@@ -5,10 +5,10 @@
 use super::{App, Kept, Window, locked, not_heard};
 use crate::disk::Place;
 use crate::files::{self, Saved};
-use crate::keeper::Keeper;
 use crate::shown::{Dressed, Show, ShowSong};
 use crate::shows::{self, List, MOST, Wrong};
 use deck_core::{Layer, Order, Sample, Song, Take, Wave};
+use deck_recorder::Keeper;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Weak};
 use std::thread::{sleep, spawn};

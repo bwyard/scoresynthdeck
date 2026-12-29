@@ -16,6 +16,7 @@ crossbeam-queue.workspace = true
 deck-clock.workspace = true
 deck-core = { workspace = true, features = ["types"] }
 deck-panel.workspace = true
+deck-recorder.workspace = true
 hound.workspace = true
 midir.workspace = true
 serde.workspace = true

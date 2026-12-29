@@ -1,6 +1,5 @@
 //! What the window gets to see.
 
-use crate::recorder::Recorder;
 use deck_core::{
     BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line,
     MOST_POINTS, Mix, Mixer, Note, Output, PARTS, Part, Place, Placed, READY, Ready, SAMPLE,
@@ -9,6 +8,7 @@ use deck_core::{
     points, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
+use deck_recorder::Recorder;
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::time::{SystemTime, UNIX_EPOCH};

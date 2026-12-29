@@ -402,7 +402,7 @@ fn it_asks_for_no_memory_while_a_whole_song_plays_and_is_changed() {
         playing.pass(5, &format!("{change:?}"));
         playing
             .app
-            .step(Order::Song, crate::recorder::Recorder::undone);
+            .step(Order::Song, deck_recorder::Recorder::undone);
         playing.pass(3, &format!("{change:?} is undone"));
     }
     playing.pass(300, "to the end of the song");
@@ -595,7 +595,7 @@ fn it_asks_for_no_memory_while_knobs_are_turned_and_the_song_turns_them_back() {
     }]);
     playing
         .app
-        .step(Order::Song, crate::recorder::Recorder::started);
+        .step(Order::Song, deck_recorder::Recorder::started);
     for step in 0..40_u8 {
         let value = f32::from(step) / 40.0;
         playing.play(turns(1, value));
@@ -664,7 +664,7 @@ fn it_asks_for_no_memory_while_hands_play_and_are_recorded() {
     }]);
     playing
         .app
-        .step(Order::Song, crate::recorder::Recorder::started);
+        .step(Order::Song, deck_recorder::Recorder::started);
     let pull = Pull {
         grid: Grid::default(),
         how_far: HowFar::FULLY,

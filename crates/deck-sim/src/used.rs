@@ -3,9 +3,9 @@
 use crate::app::App;
 use crate::disk::Place;
 use crate::files::{self, Result, Saved};
-use crate::recorder::Recorder;
 use crate::{kits, sounds};
 use deck_core::{Song, first_parts};
+use deck_recorder::Recorder;
 use std::collections::BTreeSet;
 
 fn in_kit(place: Place, name: &str) -> Result<BTreeSet<u8>> {

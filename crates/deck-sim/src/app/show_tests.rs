@@ -3,8 +3,8 @@
 use super::super::faults::{Plugs, RATE, USUAL, told};
 use super::super::stage::LOCKED;
 use super::*;
-use crate::recorder::Recorder;
 use deck_core::{BAR, Change, Event, KEYS, Note, Part, SAMPLE, STEP};
+use deck_recorder::Recorder;
 use serde_json::{Value, json};
 
 /// At 240 beats in a minute.
