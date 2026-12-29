@@ -8,6 +8,7 @@
   import DeckFaders from '../../sigils/pc/DeckFaders.svelte';
   import DeckKeys from '../../sigils/pc/DeckKeys.svelte';
   import DeckKnobs from '../../sigils/pc/DeckKnobs.svelte';
+  import DeckScroll from '../../sigils/pc/DeckScroll.svelte';
   import DeckPads from '../../sigils/pc/DeckPads.svelte';
   import DeckScreen from '../deck/DeckScreen.svelte';
 
@@ -50,7 +51,10 @@
   </div>
 {/snippet}
 {#snippet buttons()}<DeckButtons {session} buttons={upper} {place} />{/snippet}
-{#snippet arrows()}<DeckButtons {session} arrows={deck.arrows} {place} />{/snippet}
+{#snippet arrows()}
+  <DeckButtons {session} arrows={deck.arrows} {place} />
+  {#if deck.scroll}<DeckScroll {session} knob={deck.scroll} {place} />{/if}
+{/snippet}
 {#snippet pads()}<DeckPads {session} pads={deck.pads} {place} />{/snippet}
 {#snippet knobs()}<DeckKnobs {session} knobs={deck.knobs} {place} />{/snippet}
 {#snippet sliders()}<DeckFaders {session} sliders={deck.sliders} {place} {scale} />{/snippet}
