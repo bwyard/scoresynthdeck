@@ -9,6 +9,7 @@ use crate::fm::STRETCH;
 use crate::shape::{glide, left};
 use crate::sounds::SOUNDS;
 use crate::synth::{BLOCK, KNOBS};
+use prime_osc::note_to_freq;
 use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
 use std::f32::consts::TAU;
@@ -270,7 +271,7 @@ pub(crate) fn fade_seconds([.., fade]: [f32; KNOBS]) -> f32 {
 }
 
 fn hz(note: u8) -> f32 {
-    440.0 * ((f32::from(note) - 69.0) / 12.0).exp2()
+    note_to_freq(f32::from(note))
 }
 
 /// Every instrument that a knob can ask for, in the order of `SOUNDS`.

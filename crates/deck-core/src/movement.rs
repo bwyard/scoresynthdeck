@@ -2,6 +2,7 @@
 
 use crate::sounds::Sound;
 use crate::synth::{KNOBS, Part};
+use prime_interp::smoothstep;
 use prime_osc::{lfo_sine, lfo_square, lfo_triangle};
 use prime_random::prng_next;
 use prime_signal::low_pass;
@@ -159,7 +160,7 @@ fn drift(seed: u32, round: u32, phase: f32) -> f32 {
         2.0 * prng_next(mixed ^ round.wrapping_mul(0x85EB_CA6B)).0 - 1.0
     };
     let (from, to) = (place(round), place(round.wrapping_add(1)));
-    from + (to - from) * phase * phase * (3.0 - 2.0 * phase)
+    from + (to - from) * smoothstep(0.0, 1.0, phase)
 }
 
 /// How far to move something that is at `base`, so that all of `width` stays between `least` and `most`.

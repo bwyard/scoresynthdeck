@@ -6125,6 +6125,7 @@ developed by Chen Jiaju, licensed under the MIT License and the Apache License 2
 
 ================================================================
 MIT License
+Used by: prime-interp 1.3.0
 Used by: prime-osc 1.3.0
 Used by: prime-random 1.3.0
 Used by: prime-signal 1.3.0

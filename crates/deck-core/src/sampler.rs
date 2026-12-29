@@ -8,6 +8,7 @@ use crate::score::fade_seconds;
 use crate::shape::{glide, left};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, Part};
+use prime_interp::smoothstep;
 use std::sync::LazyLock;
 
 pub(crate) const SAMPLER: Sound = Sound {
@@ -155,8 +156,7 @@ impl<'a> Reader<'a> {
 
 /// From 0 to 1 without a corner.
 fn smooth(x: f32) -> f32 {
-    let x = x.clamp(0.0, 1.0);
-    x * x * (3.0 - 2.0 * x)
+    smoothstep(0.0, 1.0, x)
 }
 
 /// A sample that sounds. How it is cut was settled when it began.

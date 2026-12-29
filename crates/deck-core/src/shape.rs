@@ -1,6 +1,7 @@
 //! How a sound starts, how it fades after the key is let go, and what is filtered out of it.
 
 use crate::synth::BLOCK;
+use prime_interp::smoothstep;
 use prime_signal::{SvfState, low_pass, svf_step};
 use serde::{Deserialize, Serialize};
 
@@ -147,11 +148,6 @@ impl Shape {
 /// What is left of a fade of this length after a block.
 pub(crate) fn left(block_seconds: f32, fade_seconds: f32) -> f32 {
     (-FADE * block_seconds / fade_seconds).exp()
-}
-
-/// Starts and ends without a corner, so that it is not heard as a click.
-fn smooth(x: f32) -> f32 {
-    x * x * (3.0 - 2.0 * x)
 }
 
 /// Leaves what is quiet as it is, and rounds a loud hit so that it never gets above 2.4. Many keys at once would
@@ -329,7 +325,8 @@ impl Shaper {
             0.0
         };
         let before = self.gain;
-        self.gain = smooth(self.rise) * self.cut + self.seam;
+        // Without a corner at its start and end, so that it is not heard as a click.
+        self.gain = smoothstep(0.0, 1.0, self.rise) * self.cut + self.seam;
         glide(before, self.gain)
     }
 }

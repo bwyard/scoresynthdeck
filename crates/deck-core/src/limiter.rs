@@ -1,3 +1,4 @@
+use prime_interp::smoothstep;
 use score_effects::Past;
 
 /// How many samples get one stretch of loudness, about a millisecond.
@@ -24,11 +25,6 @@ pub(crate) struct Limiter {
 /// The most that a sound with this peak can be turned up, and never more than it was.
 fn most(peak: f32) -> f32 {
     1.0 / peak.max(1.0)
-}
-
-/// From 0 to 1, level at both ends.
-fn eased(x: f32) -> f32 {
-    x * x * (3.0 - 2.0 * x)
 }
 
 impl Limiter {
@@ -60,7 +56,7 @@ impl Limiter {
         self.past.append(x);
         self.peaks[0] = self.peaks[0].max(x.abs());
         let [start, end] = self.gains;
-        let gain = start + (end - start) * eased(self.at as f32 / STRETCH as f32);
+        let gain = start + (end - start) * smoothstep(0.0, STRETCH as f32, self.at as f32);
         self.at += 1;
         if self.at == STRETCH {
             self.turn();
@@ -84,13 +80,6 @@ mod tests {
     use super::*;
 
     const RATE: f32 = 48_000.0;
-
-    #[test]
-    fn it_eases_in_and_out_the_same_way() {
-        for (x, wanted) in [(0.0, 0.0), (0.25, 0.156_25), (0.5, 0.5), (1.0, 1.0)] {
-            assert_eq!(eased(x), wanted);
-        }
-    }
 
     fn limited(sound: impl Iterator<Item = f32>) -> Vec<f32> {
         let mut limiter = Limiter::new(RATE);

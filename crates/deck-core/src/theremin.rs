@@ -1,4 +1,4 @@
-use prime_osc::{lfo_sine, osc_step};
+use prime_osc::{lfo_sine, note_to_freq, osc_step};
 use prime_signal::low_pass;
 
 /// How quickly the sound follows a hand. Slower than this it feels late, faster it crackles.
@@ -10,10 +10,6 @@ const HIGHEST: f32 = 108.0;
 /// A round tone with a little edge, so that small speakers can play the low notes too.
 fn tone(phase: f32) -> f32 {
     (lfo_sine(phase) + 0.3 * lfo_sine(phase * 2.0) + 0.12 * lfo_sine(phase * 3.0)) / 1.42
-}
-
-fn hertz(pitch: f32) -> f32 {
-    440.0 * ((pitch - 69.0) / 12.0).exp2()
 }
 
 /// One tone that glides wherever a hand goes, and stops when the hand is gone.
@@ -83,7 +79,7 @@ impl Theremin {
         self.volume = low_pass(self.volume, volume, FOLLOW_SECONDS, seconds);
         // While it dies away, it stays at its last note.
         self.pitch = low_pass(self.pitch, pitch, FOLLOW_SECONDS, seconds);
-        let (x, phase) = osc_step(self.phase, hertz(self.pitch), self.sample_rate, tone);
+        let (x, phase) = osc_step(self.phase, note_to_freq(self.pitch), self.sample_rate, tone);
         self.phase = phase;
         x * self.volume * LOUDEST
     }
@@ -145,7 +141,10 @@ mod tests {
             played(&mut theremin, 0.2);
             theremin.follow(away, 0.0);
             let heard = pitch_of(&played(&mut theremin, 0.1));
-            assert!((heard - hertz(84.0)).abs() < 12.0, "{heard} after {away}");
+            assert!(
+                (heard - note_to_freq(84.0)).abs() < 12.0,
+                "{heard} after {away}"
+            );
         }
     }
 
@@ -201,7 +200,8 @@ mod tests {
             .windows(2)
             .fold(0.0_f32, |most, two| most.max((two[1] - two[0]).abs()));
         // The highest note by itself moves this fast at most: every part of the tone at its steepest.
-        let highest = LOUDEST * std::f32::consts::TAU * hertz(84.0) / RATE as f32 * 1.96 / 1.42;
+        let highest =
+            LOUDEST * std::f32::consts::TAU * note_to_freq(84.0) / RATE as f32 * 1.96 / 1.42;
         assert!(
             steepest <= highest * 1.05,
             "{steepest} is more than {highest}"

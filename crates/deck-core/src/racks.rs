@@ -8,7 +8,7 @@ use crate::song::Song;
 use crate::strip::Through;
 use crate::synth::{BLOCK, PARTS};
 use crate::table::{Lane, Lanes};
-use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock, TICK};
+use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock, TICK, plus};
 
 /// How long the effect for the whole song takes to come and to go, and the way from one effect on into another.
 const WHOLE_SECONDS: f32 = 0.02;
@@ -374,7 +374,7 @@ impl Racks {
         let hit = lanes.parts.into_iter().flatten().reduce(f32::max);
         if let Some(wet) = self.through(at, &entering, true, hit, lanes, asked) {
             for (out, wet) in out.iter_mut().zip(wet) {
-                *out = [out[0] + wet[0], out[1] + wet[1]];
+                *out = plus(*out, wet);
             }
         }
         if self.whole != asked.whole.rig && self.turned.here == 0.0 && self.turned.open == 0.0 {

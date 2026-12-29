@@ -5,6 +5,7 @@ use crate::family::{Ask, Engine};
 use crate::sounds::Sound;
 use crate::synth::BLOCK;
 use deck_synths::{Kind, Note, Voice};
+use prime_osc::note_to_freq;
 
 const fn own(kind: Kind) -> Sound {
     let sound = kind.sound();
@@ -38,10 +39,6 @@ pub(crate) fn dial(kind: Kind, knob: usize) -> Option<Dial> {
     } else {
         picks(dial.name, List::Words(dial.choices))
     })
-}
-
-fn hz(note: f32) -> f32 {
-    440.0 * ((note - 69.0) / 12.0).exp2()
 }
 
 /// One voice, which can become every kind.
@@ -86,7 +83,7 @@ impl OwnBody {
         let begins = ask.begins || (is_held && self.playing != Some(kind));
         let glide = kind.glide_seconds(ask.part.knobs);
         let note = Note {
-            hz: hz(f32::from(ask.note)),
+            hz: note_to_freq(f32::from(ask.note)),
             velocity: ask.velocity,
             glide: if ask.follows { glide } else { 0.0 },
             seed: ask.seed,

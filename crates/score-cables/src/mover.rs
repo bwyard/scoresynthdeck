@@ -1,4 +1,5 @@
 use crate::{Dial, End, Hit, Id, Now, TICK};
+use prime_interp::smoothstep;
 use prime_osc::{lfo_cosine, lfo_triangle};
 use prime_random::prng_next;
 use prime_signal::{low_pass_coefficient, low_pass_step};
@@ -205,7 +206,7 @@ impl Memory {
                 let (round, phase) = round(every);
                 let [from, to] = [round, round.wrapping_add(1)].map(|round| chance(seed, round));
                 let part = if is_jumping { 0.0 } else { phase };
-                from + (to - from) * part * part * (3.0 - 2.0 * part)
+                from + (to - from) * smoothstep(0.0, 1.0, part)
             }
             Cause::Hit { up, stay, down, .. } => self
                 .last(sample)

@@ -6,6 +6,7 @@ use crate::shape::{glide, left};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, KNOBS};
 use deck_models::{INSTRUMENTS, Instrument, Note, Player};
+use prime_osc::note_to_freq;
 use prime_signal::delay_read;
 
 /// Samples of the model that are kept, to read between them.
@@ -101,10 +102,6 @@ impl Model {
     }
 }
 
-fn hz(note: u8) -> f32 {
-    440.0 * ((f32::from(note) - 69.0) / 12.0).exp2()
-}
-
 /// One voice, which can become every model.
 #[derive(Debug)]
 pub(crate) struct ModelBody {
@@ -145,7 +142,7 @@ impl ModelBody {
         let begins = ask.begins || (is_held && self.playing != Some(ask.part.sound));
         if begins {
             let note = Note {
-                hz: hz(ask.note),
+                hz: note_to_freq(f32::from(ask.note)),
                 velocity: ask.velocity,
                 seed: ask.seed,
                 sample_rate: tools.sample_rate,
