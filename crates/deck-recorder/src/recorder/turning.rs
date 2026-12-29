@@ -1,6 +1,7 @@
 //! Knobs that are turned while it records become moves of the song.
 
 use super::hearing::STILL;
+use super::recording::Recording;
 use super::{Parts, Recorder};
 use deck_core::{
     BAR, Change, EffectDial, Effects, Event, Song, SweepDial, SweepPoint, Turn, Whose, chooses_word,
@@ -8,10 +9,10 @@ use deck_core::{
 use std::sync::Arc;
 
 /// A knob that was only touched, or turned by less, makes no move.
-pub(super) const TOUCHED: f32 = 0.02;
+const TOUCHED: f32 = 0.02;
 
 /// How far a knob can go at once in a slow turn. More than that is a jump.
-pub(super) const SLOWLY: f32 = 0.05;
+const SLOWLY: f32 = 0.05;
 
 /// A knob that somebody turns while it records.
 #[derive(Clone, Copy, Debug)]
@@ -26,7 +27,7 @@ pub(super) struct Turning {
 }
 
 impl Turning {
-    pub(super) fn is_of(&self, whose: &Whose, dial: SweepDial) -> bool {
+    fn is_of(&self, whose: &Whose, dial: SweepDial) -> bool {
         self.dial == dial && self.whose.is_same(whose)
     }
 
@@ -43,7 +44,7 @@ impl Turning {
         }
     }
 
-    pub(super) fn is_only_touched(&self, now: SweepPoint) -> bool {
+    fn is_only_touched(&self, now: SweepPoint) -> bool {
         let first = self.first.map_or(now.value, |first| first.value);
         self.last.is_none() && (now.value - first).abs() < TOUCHED
     }
@@ -89,14 +90,14 @@ pub(super) fn turn_in(
 }
 
 /// Where the effects are when this knob is back where it was before it was turned.
-pub(super) fn put_back(effects: Effects, knob: &Turning) -> Effects {
+fn put_back(effects: Effects, knob: &Turning) -> Effects {
     match knob.dial {
         SweepDial::Effect { dial } => with_dial(effects, dial, knob.before),
         _ => effects,
     }
 }
 
-pub(super) fn with_dial(effects: Effects, dial: EffectDial, value: f32) -> Effects {
+fn with_dial(effects: Effects, dial: EffectDial, value: f32) -> Effects {
     let song = Song {
         effects,
         ..Song::default()
@@ -115,15 +116,18 @@ impl Recorder {
         next
     }
 
-    pub(super) fn with_effect(mut self, event: Event) -> Self {
-        if let (Some(recording), Event::Effect { dial, value }) = (&mut self.recording, event) {
-            recording.effects = with_dial(recording.effects, dial, value);
-        }
-        self
+    pub(super) fn with_effect(self, event: Event) -> Self {
+        let Event::Effect { dial, value } = event else {
+            return self;
+        };
+        self.with_recording(|recording| Recording {
+            effects: with_dial(recording.effects, dial, value),
+            ..recording
+        })
     }
 
     /// Whether a move of this knob would be heard in the part that is recorded into.
-    pub(super) fn can_turn(&self, whose: &Whose, dial: SweepDial) -> bool {
+    fn can_turn(&self, whose: &Whose, dial: SweepDial) -> bool {
         let Whose::Sound { part, voice } = whose else {
             return true;
         };
@@ -161,7 +165,7 @@ impl Recorder {
         }
     }
 
-    pub(super) fn with_turn(self, knob: Turning, now: SweepPoint) -> Self {
+    fn with_turn(self, knob: Turning, now: SweepPoint) -> Self {
         let Some((from, goes_on)) = knob.goes_on(now) else {
             return self;
         };
@@ -191,13 +195,15 @@ impl Recorder {
             })
     }
 
-    pub(super) fn with_turning(mut self, knob: Turning) -> Self {
-        if let Some(recording) = &mut self.recording {
-            let turning = &mut recording.turning;
-            turning.retain(|it| !it.is_of(&knob.whose, knob.dial));
-            recording.turning.push(knob);
-        }
-        self
+    fn with_turning(self, knob: Turning) -> Self {
+        self.with_recording(|recording| {
+            let others = recording.turning.into_iter();
+            let others = others.filter(|it| !it.is_of(&knob.whose, knob.dial));
+            Recording {
+                turning: others.chain([knob]).collect(),
+                ..recording
+            }
+        })
     }
 
     /// With the moves as they are kept. An effect that has one goes back to where it was before, because the other
@@ -222,20 +228,21 @@ impl Recorder {
     }
 
     /// With an effect where it was before, when going back to this song takes away its move that is recorded now.
-    pub(super) fn without_lost_moves(mut self, before: &Song) -> Self {
-        let Some(recording) = &mut self.recording else {
+    pub(super) fn without_lost_moves(self, before: &Song) -> Self {
+        let Some(recording) = &self.recording else {
             return self;
         };
         let has = |song: &Song, knob: &Turning| song.sweeps(&knob.whose, knob.dial);
         let is_lost = |knob: &&Turning| has(&self.song, knob) && !has(before, knob);
         let gone: Vec<_> = recording.turning.iter().filter(is_lost).copied().collect();
         let back = |effects| gone.iter().fold(effects, put_back);
-        recording.effects = back(recording.effects);
-        let effects = back(self.song.effects);
-        self.song = Arc::new(Song {
-            effects,
+        let song = Arc::new(Song {
+            effects: back(self.song.effects),
             ..Song::clone(&self.song)
         });
-        self
+        Self { song, ..self }.with_recording(|recording| Recording {
+            effects: back(recording.effects),
+            ..recording
+        })
     }
 }

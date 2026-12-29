@@ -7,3 +7,7 @@ mod recorder;
 
 pub use keeper::Keeper;
 pub use recorder::Recorder;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;

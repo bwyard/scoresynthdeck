@@ -9,7 +9,7 @@ use deck_core::{
 };
 
 /// A first note is often a little early.
-pub(super) const EARLY: i64 = STEP / 2;
+const EARLY: i64 = STEP / 2;
 
 /// After this long without news, in ticks, a hand on the theremin stood still and did not glide.
 pub(super) const STILL: i64 = 48;
@@ -25,7 +25,7 @@ pub(super) struct Held {
 }
 
 /// The hand at the next moment. Where it was not heard of for a while, it stayed where it was.
-pub(super) fn followed(hand: Vec<Point>, next: Point) -> Vec<Point> {
+fn followed(hand: Vec<Point>, next: Point) -> Vec<Point> {
     let Some(last) = hand.last().copied() else {
         return vec![next];
     };
@@ -53,7 +53,7 @@ impl Recorder {
         self.followed(at, event, true)
     }
 
-    pub(super) fn followed(mut self, at: Option<i64>, event: Event, is_again: bool) -> Self {
+    fn followed(mut self, at: Option<i64>, event: Event, is_again: bool) -> Self {
         let part = chooses_word(event).map(usize::from);
         if let Some(chosen) = part.and_then(|part| self.chosen.get_mut(part)) {
             *chosen = None;
@@ -106,19 +106,18 @@ impl Recorder {
     }
 
     /// Says which hold this key or pad is in from now on.
-    pub(super) fn holding(self, key: Key, is_again: bool) -> Self {
-        let recording = self.recording.map(|recording| {
+    fn holding(self, key: Key, is_again: bool) -> Self {
+        self.with_recording(|recording| {
             let hold = recording.hold(key, is_again);
             Recording {
                 holds: recording.holds.into_iter().chain([(key, hold)]).collect(),
                 count: recording.count.max(hold),
                 ..recording
             }
-        });
-        Self { recording, ..self }
+        })
     }
 
-    pub(super) fn pressed(self, key: Key, (velocity, at): (f32, i64), is_again: bool) -> Self {
+    fn pressed(self, key: Key, (velocity, at): (f32, i64), is_again: bool) -> Self {
         let (part, note) = key;
         let Some(voice) = self.parts.get(usize::from(part)).copied() else {
             return self;
@@ -139,13 +138,10 @@ impl Recorder {
             pulled: pull.map(|pull| pull.moved(begun.at)),
             is_once: self.pull.is_some(),
         };
-        Self {
-            recording: self.recording.map(|recording| Recording {
-                held: recording.held.into_iter().chain([(key, held)]).collect(),
-                ..recording
-            }),
-            ..self
-        }
+        self.with_recording(|recording| Recording {
+            held: recording.held.into_iter().chain([(key, held)]).collect(),
+            ..recording
+        })
     }
 
     /// Writes a held note into the song, now that its length is known.
@@ -201,13 +197,10 @@ impl Recorder {
         } else {
             self
         };
-        Self {
-            recording: next.recording.map(|recording| Recording {
-                hand: followed(recording.hand, to),
-                ..recording
-            }),
-            ..next
-        }
+        next.with_recording(|recording| Recording {
+            hand: followed(recording.hand, to),
+            ..recording
+        })
     }
 
     /// Writes what a hand did on the theremin into the song, now that it is gone.

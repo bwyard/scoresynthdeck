@@ -18,16 +18,6 @@ pub(super) struct Before {
     pub(super) is_picked: bool,
 }
 
-impl Before {
-    pub(super) fn of(song: &Arc<Song>, is_picked: bool) -> Self {
-        Self {
-            song: Arc::clone(song),
-            parts: None,
-            is_picked,
-        }
-    }
-}
-
 pub(super) fn remembered<T>(before: Vec<T>, last: T) -> Vec<T> {
     let too_many = (before.len() + 1).saturating_sub(MOST_UNDOS);
     before.into_iter().skip(too_many).chain([last]).collect()
@@ -61,38 +51,55 @@ impl Recorder {
 
     /// The song that undo goes back to. What is recorded belongs to the part that is open, so that one stays
     /// open meanwhile.
-    pub(super) fn song_before(&self) -> Option<&Before> {
+    fn song_before(&self) -> Option<&Before> {
         let can_go =
             |last: &&Before| self.recording.is_none() || last.song.has_parts_of(&self.song);
         self.before.last().filter(can_go)
     }
 
+    /// With how it is now as the last thing that undo goes back to.
+    pub(super) fn remembering(self) -> Self {
+        let now = Before {
+            song: Arc::clone(&self.song),
+            parts: None,
+            is_picked: self.is_picked,
+        };
+        Self {
+            before: remembered(self.before, now),
+            ..self
+        }
+    }
+
     /// Goes back one change. While it records, that is the last thing that was played.
     pub fn undone(mut self) -> Self {
         let played = self.recording.as_mut().and_then(|now| now.steps.pop());
-        self.recording = self.recording.map(Recording::without_turns);
+        let mut now = self.with_recording(Recording::without_turns);
         if let Some(last) = played {
-            self = self.without_lost_moves(&last.song);
-            return Self {
-                song: self.as_now(&last.song),
-                ..self
-            }
-            .without_lost_layer();
+            return now.gone_back_to(&last.song);
         }
-        let Some(last) = self.song_before().cloned() else {
-            return self;
+        let Some(last) = now.song_before().cloned() else {
+            return now;
         };
-        self.before.pop();
-        if let Some(parts) = last.parts {
-            self.parts = *parts;
-            self.chosen = [None; PARTS];
-        }
-        self.is_picked = last.is_picked;
-        self = self.without_lost_moves(&last.song);
+        now.before.pop();
+        let (parts, chosen) = match last.parts {
+            Some(parts) => (*parts, [None; PARTS]),
+            None => (now.parts, now.chosen),
+        };
         Self {
-            song: self.as_now(&last.song),
-            recording: self.recording.map(Recording::interrupted),
-            ..self
+            parts,
+            chosen,
+            is_picked: last.is_picked,
+            ..now
+        }
+        .with_recording(Recording::interrupted)
+        .gone_back_to(&last.song)
+    }
+
+    fn gone_back_to(self, song: &Song) -> Self {
+        let next = self.without_lost_moves(song);
+        Self {
+            song: next.as_now(song),
+            ..next
         }
         .without_lost_layer()
     }

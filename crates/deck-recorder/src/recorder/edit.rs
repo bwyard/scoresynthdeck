@@ -93,31 +93,38 @@ impl Recorder {
         if is_kept {
             return Self { song, ..self };
         }
-        let goes_on = self.goes_on(change);
+        self.gone_on_to(song, change)
+    }
+
+    /// Goes on with this song. All of one turn of a knob is one change.
+    fn gone_on_to(self, song: Arc<Song>, change: Change) -> Self {
+        let is_turn = change.is_turn(&self.song);
+        let next = if self.goes_on(change) {
+            self
+        } else {
+            self.remembering()
+        };
         Self {
-            turned: change
-                .is_turn(&self.song)
-                .then(|| (change, Arc::clone(&song))),
-            before: if goes_on {
-                self.before
-            } else {
-                remembered(self.before, Before::of(&self.song, self.is_picked))
-            },
+            turned: is_turn.then(|| (change, Arc::clone(&song))),
             song,
-            parts: self.parts,
-            chosen: self.chosen,
-            recording: self.recording.map(Recording::interrupted),
-            clip: self.clip,
-            clip_samples: self.clip_samples,
-            pull: self.pull,
-            ahead: self.ahead,
-            is_picked: self.is_picked,
+            ..next
         }
+        .with_recording(Recording::interrupted)
         .without_lost_layer()
     }
 
+    /// Goes on with this song, as a change of its own.
+    fn replaced_by(self, next: Song) -> Self {
+        let song = self.next(next);
+        Self {
+            song,
+            turned: None,
+            ..self.remembering()
+        }
+    }
+
     /// Sends the keys or a pad through an effect. All of one turn is one change.
-    pub(super) fn sent(self, change: Change) -> Self {
+    fn sent(self, change: Change) -> Self {
         let goes_on = self.goes_on(change);
         let song = self.to_save().changed(change);
         let is_same = song.parts == self.parts;
@@ -133,7 +140,7 @@ impl Recorder {
     }
 
     /// Whether it goes on in the usual part and changes nothing.
-    pub(super) fn only_opens(&self, change: Change, song: &Song) -> bool {
+    fn only_opens(&self, change: Change, song: &Song) -> bool {
         let how = Arrange::Everywhere;
         change == Change::Arrange { how } && song.order == self.song.order
     }
@@ -146,7 +153,7 @@ impl Recorder {
             .is_some_and(|(last, song)| change.goes_on_from(*last) && Arc::ptr_eq(song, &self.song))
     }
 
-    pub(super) fn has_notes_of(&self, next: &Song) -> bool {
+    fn has_notes_of(&self, next: &Song) -> bool {
         (&next.layers, &next.steps, &next.between, &next.special)
             == (
                 &self.song.layers,
@@ -156,28 +163,13 @@ impl Recorder {
             )
     }
 
-    /// Goes on with other notes, but not while it records. All of one turn of a knob is one change.
-    pub(super) fn with_notes(self, next: Song, change: Change) -> Self {
-        if self.recording.is_some() {
+    /// Goes on with other notes, but not while it records.
+    fn with_notes(self, next: Song, change: Change) -> Self {
+        if self.recording.is_some() || self.has_notes_of(&next) {
             return self;
         }
-        if self.has_notes_of(&next) {
-            return self;
-        }
-        let goes_on = self.goes_on(change);
         let song = self.next(next);
-        Self {
-            turned: change
-                .is_turn(&self.song)
-                .then(|| (change, Arc::clone(&song))),
-            before: if goes_on {
-                self.before
-            } else {
-                remembered(self.before, Before::of(&self.song, self.is_picked))
-            },
-            song,
-            ..self
-        }
+        self.gone_on_to(song, change)
     }
 
     /// The same with sounds from somewhere else, whose effects come along.
@@ -246,11 +238,11 @@ impl Recorder {
         };
         Self {
             before: as_far_as_they_fit(remembered(next.before, before)),
-            recording: next.recording.map(Recording::interrupted),
             parts,
             chosen,
             ..next
         }
+        .with_recording(Recording::interrupted)
     }
 
     /// Gives a sample of the song another name.
@@ -287,12 +279,7 @@ impl Recorder {
         if self.recording.is_some() || frames > MOST_FRAMES_IN_A_SONG || self.has_notes_of(&next) {
             return self;
         }
-        Self {
-            song: self.next(next),
-            before: remembered(self.before, Before::of(&self.song, self.is_picked)),
-            turned: None,
-            ..self
-        }
+        self.replaced_by(next)
     }
 
     /// Adds a line for the theremin, as it was drawn.
@@ -304,29 +291,18 @@ impl Recorder {
     }
 
     /// Goes on with other lines. Layers may have moved, so what is recorded next begins another one.
-    pub(super) fn redrawn(self, next: Song) -> Self {
+    fn redrawn(self, next: Song) -> Self {
         if next == *self.song {
             return self;
         }
-        Self {
-            song: self.next(next),
-            before: remembered(self.before, Before::of(&self.song, self.is_picked)),
-            parts: self.parts,
-            chosen: self.chosen,
-            recording: self.recording.map(|recording| Recording {
+        self.replaced_by(next)
+            .with_recording(|recording| Recording {
                 layer: None,
                 has_begun: false,
                 steps: Vec::new(),
                 first: None,
                 ..recording
-            }),
-            turned: None,
-            clip: self.clip,
-            clip_samples: self.clip_samples,
-            pull: self.pull,
-            ahead: self.ahead,
-            is_picked: self.is_picked,
-        }
+            })
     }
 
     /// Adds what the microphone heard, as a layer of its own.
@@ -336,15 +312,12 @@ impl Recorder {
             ..Layer::default()
         };
         let layers = self.song.layers.iter().cloned().chain([layer]).collect();
-        Self {
-            song: self.next(Song {
-                layers,
-                ..Song::clone(&self.song)
-            }),
-            before: remembered(self.before, Before::of(&self.song, self.is_picked)),
-            recording: self.recording.map(Recording::interrupted),
-            ..self
-        }
+        let next = Song {
+            layers,
+            ..Song::clone(&self.song)
+        };
+        self.replaced_by(next)
+            .with_recording(Recording::interrupted)
     }
 
     /// With a kept loop as one more layer, but not while it records.
@@ -353,11 +326,6 @@ impl Recorder {
         let Some(next) = next.filter(|_| self.recording.is_none()) else {
             return self;
         };
-        Self {
-            song: self.next(next),
-            before: remembered(self.before, Before::of(&self.song, self.is_picked)),
-            turned: None,
-            ..self
-        }
+        self.replaced_by(next)
     }
 }

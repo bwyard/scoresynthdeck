@@ -76,7 +76,7 @@ impl Recording {
     }
 
     /// From which step on the songs before it have what this played already. Nothing when it is new.
-    pub(super) fn since(&self, by: Option<u64>) -> Option<usize> {
+    fn since(&self, by: Option<u64>) -> Option<usize> {
         by?;
         let is_mine = |step: &Step| step.by == by;
         let own = self.steps.iter().position(is_mine).map(|at| at + 1);
@@ -91,7 +91,7 @@ impl Recording {
 }
 
 /// The song with this layer changed, or with a new one after the last, which goes to `output`.
-pub(super) fn with_layer(
+fn with_layer(
     song: &Song,
     (layer, output): (usize, Output),
     change: impl Fn(Layer) -> Layer,
@@ -116,6 +116,14 @@ pub(super) fn with_layer(
 }
 
 impl Recorder {
+    /// The same without a recording.
+    pub(super) fn with_recording(self, change: impl FnOnce(Recording) -> Recording) -> Self {
+        Self {
+            recording: self.recording.map(change),
+            ..self
+        }
+    }
+
     /// Records from now on. In a song without anything in it the loop goes on for as long as that does.
     pub fn started(self) -> Self {
         if !self.is_open_ended() {
@@ -144,7 +152,7 @@ impl Recorder {
     }
 
     /// Whether the next recording says how long the loop is.
-    pub(super) fn is_open_ended(&self) -> bool {
+    fn is_open_ended(&self) -> bool {
         !self.is_picked && self.song.is_empty() && !self.song.is_arranged()
     }
 
@@ -182,12 +190,11 @@ impl Recorder {
                 closed(song)
             })
         };
-        let since = self.before.iter().map(|before| Before {
+        let since = self.before.into_iter().map(|before| Before {
             song: ended(&before.song),
-            parts: before.parts.clone(),
-            is_picked: before.is_picked,
+            ..before
         });
-        let before = since.fold(first.before.clone(), remembered);
+        let before = since.fold(first.before, remembered);
         Self {
             song: ended(&self.song),
             before,
@@ -205,14 +212,11 @@ impl Recorder {
         self.with_pause(false)
     }
 
-    pub(super) fn with_pause(self, is_paused: bool) -> Self {
-        Self {
-            recording: self.recording.map(|recording| Recording {
-                is_paused,
-                ..recording
-            }),
-            ..self
-        }
+    fn with_pause(self, is_paused: bool) -> Self {
+        self.with_recording(|recording| Recording {
+            is_paused,
+            ..recording
+        })
     }
 
     /// Writes what is held into the song.
@@ -234,13 +238,10 @@ impl Recorder {
     }
 
     pub(super) fn reaching(self, now: Option<i64>) -> Self {
-        Self {
-            recording: self.recording.map(|recording| Recording {
-                reached: now.unwrap_or(recording.reached),
-                ..recording
-            }),
-            ..self
-        }
+        self.with_recording(|recording| Recording {
+            reached: now.unwrap_or(recording.reached),
+            ..recording
+        })
     }
 
     /// Changes the layer that is recorded into. The first time, it is made, and goes where the sound that was
@@ -253,14 +254,11 @@ impl Recorder {
     ) -> Self {
         let known = self.recording.as_ref().and_then(|now| now.layer);
         let layer = known.unwrap_or(self.song.layers.len());
-        let next = self.recorded(by, true, |song| with_layer(song, (layer, output), &change));
-        Self {
-            recording: next.recording.map(|recording| Recording {
+        self.recorded(by, true, |song| with_layer(song, (layer, output), &change))
+            .with_recording(|recording| Recording {
                 layer: Some(layer),
                 ..recording
-            }),
-            ..next
-        }
+            })
     }
 
     /// Goes on with what was recorded. All of it is one change afterwards, but until then every step of it can be
@@ -271,63 +269,53 @@ impl Recorder {
         is_step: bool,
         change: impl Fn(&Song) -> Song,
     ) -> Self {
-        let Some(recording) = self.recording else {
+        let Some(recording) = &self.recording else {
             return self;
         };
         let goes_on = recording.has_begun && !recording.interrupted;
         let with = |song: &Song| Arc::new(change(song).followed_from(song));
         let since = recording.since(by).filter(|_| goes_on);
         let first = if goes_on { recording.first } else { by };
-        let (before, steps) = match since {
+        let old = &recording.steps;
+        let steps = match since {
+            _ if !goes_on => Vec::new(),
             // Undo takes back what came later, and this one stays.
             Some(since) => {
-                let (old, rest) = recording.steps.split_at(since);
-                let rest = rest.iter().map(|step| Step {
+                let (old, later) = old.split_at(since);
+                let later = later.iter().map(|step| Step {
                     song: with(&step.song),
-                    ..step.clone()
+                    by: step.by,
                 });
-                (self.before, old.iter().cloned().chain(rest).collect())
+                old.iter().cloned().chain(later).collect()
             }
-            None if goes_on && !is_step => (self.before, recording.steps),
-            None if goes_on => {
+            None if is_step => {
                 let song = Arc::clone(&self.song);
-                (self.before, remembered(recording.steps, Step { song, by }))
+                remembered(old.clone(), Step { song, by })
             }
-            None => (
-                remembered(self.before, Before::of(&self.song, self.is_picked)),
-                Vec::new(),
-            ),
+            None => old.clone(),
         };
+        let song = with(&self.song);
+        let next = if goes_on { self } else { self.remembering() };
         Self {
-            parts: self.parts,
-            chosen: self.chosen,
-            song: with(&self.song),
-            before,
-            recording: Some(Recording {
-                has_begun: true,
-                interrupted: false,
-                steps,
-                first,
-                ..recording
-            }),
+            song,
             turned: None,
-            clip: self.clip,
-            clip_samples: self.clip_samples,
-            pull: self.pull,
-            ahead: self.ahead,
-            is_picked: self.is_picked,
+            ..next
         }
+        .with_recording(|recording| Recording {
+            has_begun: true,
+            interrupted: false,
+            steps,
+            first,
+            ..recording
+        })
     }
 
     /// Makes the next note begin another layer when the one that was recorded into is gone.
     pub(super) fn without_lost_layer(self) -> Self {
         let layers = self.song.layers.len();
-        Self {
-            recording: self.recording.map(|recording| Recording {
-                layer: recording.layer.filter(|at| *at < layers),
-                ..recording
-            }),
-            ..self
-        }
+        self.with_recording(|recording| Recording {
+            layer: recording.layer.filter(|at| *at < layers),
+            ..recording
+        })
     }
 }

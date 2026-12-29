@@ -157,7 +157,7 @@ Fades out while a sample plays, as they are for every other sound.
 | False tones, clicks, wrong pitch | `deck-core/tests/sampler.rs`, with a limit for each |
 | A note that never ends | `deck-core/tests/sampler.rs`: every way to play, Stop, the end of the song |
 | A cut in the wrong place | `deck-core/tests/chop.rs`: made-up beats, silence, noise, one long tone |
-| Undo does not bring back what was there | `recorder.rs`, `app-sampler.test.ts` |
+| Undo does not bring back what was there | `crates/deck-recorder`, `app-sampler.test.ts` |
 | A full disk | `samples.rs` and `app/record.rs` with the pretend disk |
 | A recording begins too early or too late, or loses its first hit | `trim.rs`: loud and soft sounds in a silent and a noisy room |
 | A recording gets lost, or the microphone stays open | `app/record.rs`, `app-record.test.ts` |
