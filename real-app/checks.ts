@@ -370,6 +370,12 @@ const lookBehindButtons = async (app: App) => {
   await app.pressOnScreen('Effects');
   await app.pressOnScreen('Build');
   const inParts = await lookBehind('Copy', async () => (await app.texts(PLACES)).length > 1);
+  const inAdded = await lookBehind('Add', async () => (await app.texts(PLACES)).length > 2);
+  await app.pressOnScreen('Take out');
+  await until(
+    async () => (await app.texts(PLACES)).length === 2,
+    () => 'Take out does not take the empty part away',
+  );
   // It opens the first layer, or the beat when there is none.
   const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
   const inShown = await lookBehind('What to show', async () => (await app.texts(LIST)).length > 0);
@@ -427,6 +433,7 @@ const lookBehindButtons = async (app: App) => {
     ...inShows,
     ...inEffects,
     ...inParts,
+    ...inAdded,
     ...inNotes,
     ...inShown,
     ...inNotesMore,

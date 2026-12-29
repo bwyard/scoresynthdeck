@@ -86,7 +86,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   songs: list('New song | Save this song | Save its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
-    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy | Play it again later | Take out | Layers | Notes',
+    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Notes',
   ),
   settings: namesOf(PAGES),
   help: [],

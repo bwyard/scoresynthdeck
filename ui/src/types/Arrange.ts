@@ -5,4 +5,4 @@ import type { SectionName } from "./SectionName";
 /**
  * Changes the parts of a song, or their order.
  */
-export type Arrange = { "kind": "open", section: number, } | { "kind": "copy" } | { "kind": "name", name: SectionName | null, } | { "kind": "again", section: number, } | { "kind": "move", from: number, to: number, } | { "kind": "times", place: number, times: number, } | { "kind": "ending", place: number, ending: Ending | null, } | { "kind": "here", place: number, } | { "kind": "everywhere" } | { "kind": "asElsewhere" } | { "kind": "remove", place: number, };
+export type Arrange = { "kind": "open", section: number, } | { "kind": "copy" } | { "kind": "add", place: number, } | { "kind": "name", name: SectionName | null, } | { "kind": "again", section: number, } | { "kind": "move", from: number, to: number, } | { "kind": "times", place: number, times: number, } | { "kind": "ending", place: number, ending: Ending | null, } | { "kind": "here", place: number, } | { "kind": "everywhere" } | { "kind": "asElsewhere" } | { "kind": "remove", place: number, };

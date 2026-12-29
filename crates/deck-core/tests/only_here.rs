@@ -493,6 +493,7 @@ fn arranging() -> impl Strategy<Value = Arrange> {
         1 => Just(Arrange::Everywhere),
         1 => Just(Arrange::AsElsewhere),
         1 => Just(Arrange::Copy),
+        1 => place.clone().prop_map(|place| Arrange::Add { place }),
         1 => place.clone().prop_map(|section| Arrange::Again { section }),
         1 => place.clone().prop_map(|place| Arrange::Remove { place }),
         1 => (place.clone(), place).prop_map(|(from, to)| Arrange::Move { from, to }),

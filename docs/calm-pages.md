@@ -35,6 +35,7 @@ are welcome, but no row may go.**
 | Less often | `Build` > `More` > `Less often` |
 | More often | `Build` > `More` > `More often` |
 | Copy this part and go on | `Build` > `Copy` |
+| Add, an empty part (new) | `Build` > `Add` |
 | Play it again later | `Build` > `More` > `Play it again later` |
 | Take it out | `Build` > `Take out` |
 | Layers | `Build` > `More` > `Layers` |
