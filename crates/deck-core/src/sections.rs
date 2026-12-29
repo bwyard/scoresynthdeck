@@ -50,6 +50,21 @@ pub struct Section {
     pub beat: Level,
 }
 
+impl Section {
+    fn empty(bars: u8) -> Self {
+        Self {
+            name: None,
+            of: None,
+            bars,
+            steps: vec![[None; STEPS]; PARTS],
+            between: Vec::new(),
+            special: Vec::new(),
+            layers: Vec::new(),
+            beat: Level::default(),
+        }
+    }
+}
+
 /// One place in the order of the song.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
@@ -83,6 +98,10 @@ pub enum Arrange {
     },
     /// Goes on in a copy of the open part, which is played last.
     Copy,
+    /// Goes on in an empty part as long as the open one, which is played right after this place.
+    Add {
+        place: usize,
+    },
     /// Names the open part.
     Name {
         name: Option<SectionName>,
@@ -710,6 +729,14 @@ impl Song {
         }
     }
 
+    /// Goes on in this part, which comes behind all others in the list.
+    fn going_on_in(self, section: Section) -> Self {
+        let (rest, mut all) = self.taken_apart();
+        let last = all.len();
+        all.push(section);
+        rest.put_together(all, last)
+    }
+
     pub(crate) fn opened_at(self, section: usize) -> Self {
         let (rest, sections) = self.taken_apart();
         rest.put_together(sections, section)
@@ -753,10 +780,20 @@ impl Song {
                     of: None,
                     ..self.open_section().without_numbers()
                 };
-                let (rest, mut all) = self.taken_apart();
-                all.push(copy);
-                rest.put_together(all, sections)
+                self.going_on_in(copy)
                     .in_order(with_section(order, sections))
+            }
+            Arrange::Add { place }
+                if place < order.len()
+                    && self.parts_played() < MOST_SECTIONS
+                    && order.len() < MOST_PLACES =>
+            {
+                let empty = Section::empty(self.bars);
+                let mut order = with_section(order, sections);
+                if let Some(later) = order.get_mut(place + 1..) {
+                    later.rotate_right(1);
+                }
+                self.going_on_in(empty).in_order(order)
             }
             Arrange::Again { section } if section < sections && order.len() < MOST_PLACES => {
                 self.again(with_section(order, section), section)

@@ -60,6 +60,21 @@ describe('the parts of a song', () => {
     expect(places()).toEqual(['Part 1, place 1, once', 'Chorus, place 2, once']);
   });
 
+  it('adds an empty part right after the chosen one, opens it, and Undo takes it away', async () => {
+    const { deck, user } = await withTwoParts();
+    await user.click(button(/^Part 1, place 1/));
+    await user.click(button('Add'));
+    expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'arrange', how: { kind: 'add', place: 0 } });
+    expect(places()).toEqual([
+      'Part 1, place 1, once',
+      'Part 3, place 2, once',
+      'Part 2, place 3, once',
+    ]);
+    expect(button(/^Part 3, place 2/)).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('Undo'));
+    expect(places()).toEqual(['Part 1, place 1, once', 'Part 2, place 2, once']);
+  });
+
   it('plays the whole song, shows where it is, and stops by itself', async () => {
     const { deck, user } = await withTwoParts();
     await user.click(button('Whole song'));

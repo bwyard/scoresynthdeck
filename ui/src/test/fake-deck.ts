@@ -363,25 +363,34 @@ const withPlace = (song: Song, order: readonly Place[], how: ForPlace): Song => 
   return { ...song, order: isLoop ? [] : places };
 };
 
+type ForNew = Extract<Arrange, { kind: 'copy' | 'add' }>;
+const isForNew = (how: Arrange): how is ForNew => ['copy', 'add'].includes(how.kind);
+const nextId = (order: readonly Place[]) => Math.max(...order.map((place) => place.id)) + 1;
+/** A copy goes to the end, an empty part right after its place. */
+const withNew = (song: Song, order: readonly Place[], how: ForNew): Song => {
+  const at = song.sections.length;
+  const part = { name: null, title: `Part ${String(at + 1)}`, of: null, bars: song.bars };
+  const isEmpty = how.kind === 'add';
+  const place = isEmpty ? how.place + 1 : order.length;
+  return {
+    ...song,
+    ...(isEmpty ? { layers: [], steps: emptySteps() } : {}),
+    sections: [...song.sections, part],
+    open: at,
+    order: order.toSpliced(place, 0, { id: nextId(order), section: at, times: 1 }),
+  };
+};
+
 /** Every part has the same beat here. */
 const arranged = (song: Song, how: Arrange): Song => {
   const order = orderOf(song);
   if (isWhere(how)) return forWhere(song, order, how);
   if (isForPlace(how)) return withPlace(song, order, how);
-  const id = Math.max(...order.map((place) => place.id)) + 1;
+  if (isForNew(how)) return withNew(song, order, how);
+  const id = nextId(order);
   switch (how.kind) {
     case 'open':
       return { ...song, open: how.section };
-    case 'copy': {
-      const at = song.sections.length;
-      const copy = { name: null, title: `Part ${String(at + 1)}`, of: null, bars: song.bars };
-      return {
-        ...song,
-        sections: [...song.sections, copy],
-        open: at,
-        order: [...order, { id, section: at, times: 1 }],
-      };
-    }
     case 'name': {
       const title = how.name ?? `Part ${String(song.open + 1)}`;
       const named = { name: how.name, title, of: null, bars: song.bars };

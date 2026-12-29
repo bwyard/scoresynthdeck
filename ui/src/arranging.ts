@@ -192,7 +192,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     onlyHere: () => inTurn(() => change({ kind: 'here', place: at() })),
     everywhere: () => inTurn(() => change({ kind: 'everywhere' })),
     asElsewhere: () => inTurn(() => change({ kind: 'asElsewhere' })),
-    get canCopy() {
+    /** Whether there is room for one more part. */
+    get canAdd() {
       return (
         tape.song.sections.filter(({ of }) => of === null).length < MOST_PARTS &&
         order().length < MOST_PLACES
@@ -208,6 +209,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
     timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
     copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
+    /** An empty part right after this place. */
+    add: () => inTurn(() => change({ kind: 'add', place: at() }, at() + 1)),
     again: () => inTurn(() => change({ kind: 'again', section: now().section }, order().length)),
     remove: () => inTurn(() => change({ kind: 'remove', place: at() }, Math.max(at() - 1, 0))),
   };

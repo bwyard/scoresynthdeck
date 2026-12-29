@@ -53,7 +53,8 @@
   </Scroll>
   {#if !isArranged}
     <p>
-      This loop is your first part. Copy it, change the copy, and you have a verse and a chorus.
+      This loop is your first part. Copy it, change the copy, and you have a verse and a chorus. Add
+      gives you an empty part.
     </p>
   {/if}
   <footer role="group" aria-label="Bottom bar">
@@ -65,7 +66,8 @@
       {/each}
     {/if}
     <i></i>
-    <Button disabled={!arranging.canCopy} onclick={arranging.copy}>Copy</Button>
+    <Button disabled={!arranging.canAdd} onclick={arranging.add}>Add</Button>
+    <Button disabled={!arranging.canAdd} onclick={arranging.copy}>Copy</Button>
     {#if isArranged}
       <Button disabled={order.length === 1} onclick={arranging.remove}>Take out</Button>
     {/if}
