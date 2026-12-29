@@ -9,7 +9,7 @@ use crate::ringing::fading;
 use crate::shape::glide;
 use crate::synth::{BLOCK, PARTS};
 use prime_signal::low_pass;
-use score_cables::Held;
+use score_cables::{Held, plus};
 
 /// How quickly everything steps back when the kick is hit, how long it waits there, and how it comes back.
 const BACK_SECONDS: f32 = 0.004;
@@ -135,10 +135,6 @@ impl Default for Lanes {
             beat: None,
         }
     }
-}
-
-fn plus([a, b]: Frame, [c, d]: Frame) -> Frame {
-    [a + c, b + d]
 }
 
 fn all_plus(one: &[Frame; BLOCK], two: &[Frame; BLOCK]) -> [Frame; BLOCK] {

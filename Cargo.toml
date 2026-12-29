@@ -26,6 +26,7 @@ hound = "3.5"
 mi-plaits-dsp = { path = "vendor/mi-plaits-dsp" }
 midir = "0.11"
 prime-tempo = "1.2.0"
+prime-interp = "1.1"
 prime-osc = "1.3"
 prime-random = "1.3"
 prime-signal = "1.3"

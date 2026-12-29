@@ -145,7 +145,7 @@ fn free_name(place: Place, begin: &str, count: fn(&Duration) -> u64) -> Result<S
         .unwrap_or_else(|| Err("no name is free".into()))
 }
 
-fn notes_file(name: &str) -> String {
+pub(crate) fn notes_file(name: &str) -> String {
     format!("{name}.json")
 }
 

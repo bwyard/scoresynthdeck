@@ -6,6 +6,7 @@ use crate::fm::Rings;
 use crate::synth::{BLOCK, KNOBS, Part};
 use mi_plaits_dsp::utils::random;
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
+use prime_osc::note_to_freq;
 use prime_random::prng_next;
 use std::fmt;
 
@@ -166,8 +167,7 @@ fn modulations(engine: Plaits, ask: &Ask) -> Modulations {
 fn organ_brightness(brightness: f32, note: f32) -> f32 {
     const HIGHEST: f32 = 12_000.0;
     const OVERTONES: f32 = 23.0;
-    let hz = 440.0 * ((note - 69.0) / 12.0).exp2();
-    brightness.min(((HIGHEST / hz - 1.0) / OVERTONES).max(0.0))
+    brightness.min(((HIGHEST / note_to_freq(note) - 1.0) / OVERTONES).max(0.0))
 }
 
 pub(crate) fn patch(note: f32, part: Part, engine: usize) -> Patch {

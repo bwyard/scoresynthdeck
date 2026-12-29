@@ -4,6 +4,7 @@
 use crate::KNOBS;
 use crate::sounds::Kind;
 use crate::source::place_in;
+use prime_interp::smoothstep;
 
 /// How long each of the two fades takes.
 const SECONDS: f32 = 0.005;
@@ -77,8 +78,7 @@ impl Between {
 
     /// Without corners at both ends.
     pub fn gain(self) -> f32 {
-        let open = self.open.max(0.0);
-        open * open * (3.0 - 2.0 * open)
+        smoothstep(0.0, 1.0, self.open)
     }
 }
 

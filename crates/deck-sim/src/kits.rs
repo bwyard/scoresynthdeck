@@ -1,7 +1,7 @@
 //! Drum kits: what the 16 pads play, under a name.
 
 use crate::disk::Place;
-use crate::files::{Result, TOO_NEW};
+use crate::files::{Result, TOO_NEW, notes_file};
 use crate::samples::{bring, clean, free};
 use deck_core::{Part, Rig, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
@@ -93,10 +93,6 @@ pub fn song_with(parts: Vec<Part>, samples: Vec<Sample>) -> Option<Song> {
     song.is_sound().then(|| song.with_needed_samples())
 }
 
-fn file_of(name: &str) -> String {
-    format!("{name}.json")
-}
-
 /// The names of all kits. The one of a new song is the first.
 pub fn names(place: Place) -> Vec<String> {
     let files = place.names_in(FOLDER);
@@ -124,7 +120,7 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
     place.make()?;
     place.with_folder(FOLDER, |place| -> Result<()> {
         place.make()?;
-        let file = file_of(&name);
+        let file = notes_file(&name);
         if place.has(&file)? {
             if !replaces {
                 return Err("There is a kit with this name already".into());
@@ -153,7 +149,7 @@ pub fn hide(place: Place, name: &str) -> Result<()> {
         return Err("that kit is not there any more".into());
     }
     place.with_folder(FOLDER, |place| {
-        Ok(place.rename(&file_of(name), &name_away(place, name)?)?)
+        Ok(place.rename(&notes_file(name), &name_away(place, name)?)?)
     })
 }
 
@@ -165,7 +161,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
     if !names(place).iter().any(|known| known == name) {
         return Err("that kit is not there any more".into());
     }
-    let text = place.with_folder(FOLDER, |place| place.read_up_to(&file_of(name), MOST))?;
+    let text = place.with_folder(FOLDER, |place| place.read_up_to(&notes_file(name), MOST))?;
     let kit: Kit = serde_json::from_slice(&text).map_err(|_| "its file is damaged")?;
     if kit.format > FORMAT {
         return Err(TOO_NEW.into());

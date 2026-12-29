@@ -16,6 +16,7 @@ deck-models.workspace = true
 deck-synths.workspace = true
 score-cables.workspace = true
 mi-plaits-dsp.workspace = true
+prime-interp.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true
 prime-signal.workspace = true

@@ -7,7 +7,7 @@
     { "groupName": "tauri", "matchPackageNames": ["/^tauri/", "/^@tauri-apps\//"] },
     {
       "description": "Changed by hand: the sound depends on them",
-      "matchPackageNames": ["prime-osc", "prime-signal"],
+      "matchPackageNames": ["prime-interp", "prime-osc", "prime-signal"],
       "enabled": false
     }
   ]

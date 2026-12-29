@@ -26,7 +26,9 @@ pub type Frame = score_effects::Frame;
 /// Movements and changes of the patch are looked at when the time of the song, in samples, is a multiple of this.
 pub const TICK: u64 = 16;
 
-fn plus([a, b]: Frame, [c, d]: Frame) -> Frame {
+/// Two sounds at once.
+#[must_use]
+pub fn plus([a, b]: Frame, [c, d]: Frame) -> Frame {
     [a + c, b + d]
 }
 
