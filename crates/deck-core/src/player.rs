@@ -1,16 +1,17 @@
 use crate::deck::{Heard, finish};
-use crate::effects::SILENT;
+use crate::effects::{Effects, SILENT};
 use crate::ending::{Closing, Door, EndingKind, Riser};
 use crate::mix::{Frame, Gain, GroupGains, Route, add, middle};
 use crate::mixer::has;
 use crate::movement::Clock;
 use crate::pull::Ahead;
 use crate::sections::Round;
-use crate::song::{BAR, BEAT, Note, STEP, Song};
+use crate::song::{BAR, BEAT, Layer, Note, STEP, Song};
 use crate::span::Track;
 use crate::strand::{Seams, Strand, Strands};
+use crate::sweep::{Grabs, Sounding, SweepDial, Turning};
 use crate::swing::Swing;
-use crate::synth::{BLOCK, Event, Press, Synth};
+use crate::synth::{BLOCK, Event, PARTS, Part, Press, Synth};
 use crate::table::{Asked, Lanes, Table};
 use crate::theremin::Theremin;
 use std::sync::Arc;
@@ -20,6 +21,9 @@ const LONGEST_TAIL_SECONDS: usize = 8;
 const LONGEST_EFFECT_SECONDS: usize = 30;
 /// What still sounds at the end of those is faded out.
 const LAST_FADE_SECONDS: usize = 3;
+
+/// After a song stopped, its effects stay where a move had them for so long, because its echoes are still heard.
+const EFFECTS_STAY_SECONDS: f32 = 10.0;
 
 /// How much is heard of both places around a change. After the last place comes one empty bar.
 const AROUND: i64 = 2 * BAR;
@@ -135,6 +139,10 @@ pub(crate) struct Player {
     riser: Riser,
     riser_gain: Gain,
     led: Option<Led>,
+    /// The knobs that somebody turned while it played.
+    grabs: Grabs,
+    /// Where moves had the effects when it stopped, and for how many seconds more they stay there.
+    left: Option<(Effects, f32)>,
 }
 
 impl Player {
@@ -172,6 +180,8 @@ impl Player {
             riser: Riser::new(sample_rate),
             riser_gain: Gain::default(),
             led: None,
+            grabs: Grabs::NONE,
+            left: None,
         }
     }
 
@@ -311,7 +321,66 @@ impl Player {
 
     pub fn asked(&self) -> Asked {
         let tempo = self.led.map_or(self.song.tempo, |led| led.tempo);
-        Asked::of(self.song.effects, self.song.mixer, tempo)
+        let left = || self.left.map_or(self.song.effects, |(effects, _)| effects);
+        let effects = self.swept_effects().unwrap_or_else(left);
+        Asked::of(effects, self.song.mixer, tempo)
+    }
+
+    /// Where the moves have the effects now, if there are any.
+    fn swept_effects(&self) -> Option<Effects> {
+        let hand = (&self.grabs, self.synth.parts());
+        let turning = turning(self.round()?, self.now?, hand);
+        let mut all = turning.effects().peekable();
+        all.peek()?;
+        Some(all.fold(self.song.effects, |now, (dial, value)| {
+            now.with(dial, value)
+        }))
+    }
+
+    /// Lets the effects stay a while where a move had them.
+    fn keep_effects(&mut self) {
+        self.left = if self.now.is_some() {
+            self.swept_effects()
+                .map(|effects| (effects, EFFECTS_STAY_SECONDS))
+        } else {
+            self.left
+                .map(|(effects, seconds)| (effects, seconds - self.block_seconds))
+                .filter(|(_, seconds)| *seconds > 0.0)
+        };
+    }
+
+    /// Turns the knobs of what sounds. What rings out of another part stays as it was.
+    fn sweep(&mut self, now: f64) {
+        let (own, parts) = (self.own(), *self.synth.parts());
+        let Some(round) = round_at(&self.song, (self.spot, self.tail), self.only, own) else {
+            return;
+        };
+        let place = self.spot.and_then(|spot| self.song.place(spot.place));
+        let section = place.map_or(own.0, |place| place.section);
+        let turning = turning(round, now, (&self.grabs, &parts));
+        self.synth.sweep(|press, voice| {
+            let (_, layer) = press.from.filter(|(from, _)| *from == section)?;
+            Some(turning.of(Sounding {
+                part: press.part,
+                voice,
+                is_step: layer.is_none(),
+            }))
+        });
+    }
+
+    /// A hand keeps its knob for a while, and a stopped song gives its effects back to it.
+    fn grab(&mut self, event: Event) {
+        let (part, dial, value) = match event {
+            Event::Knob { part, knob, value } => (part, SweepDial::Knob { knob }, value),
+            Event::Shape { part, dial, value } => (part, SweepDial::Shape { dial }, value),
+            Event::Effect { dial, value } => (0, SweepDial::Effect { dial }, value),
+            _ => return,
+        };
+        match self.now {
+            Some(now) => self.grabs.grab(part, dial, value, now),
+            None if matches!(event, Event::Effect { .. }) => self.left = None,
+            None => {}
+        }
     }
 
     /// Where the song is now, how much of it goes by in a block, and how it swings.
@@ -426,6 +495,7 @@ impl Player {
     }
 
     pub fn apply(&mut self, event: Event) {
+        self.grab(event);
         self.synth.apply(event);
     }
 
@@ -460,6 +530,7 @@ impl Player {
 
     /// This is where it is written, and not where it is heard.
     fn begin_at(&mut self, tick: i64) {
+        self.grabs = Grabs::NONE;
         self.synth.begin_song();
         self.due = tick;
         self.now = Some(self.song.swing.heard(tick as f64));
@@ -524,7 +595,11 @@ impl Player {
         let levels = self.song.mix.levels;
         let now = self.now;
         let clock = self.clock();
+        self.keep_effects();
         let beat = now.and_then(|now| self.advance(now, heard));
+        if let Some(now) = now.filter(|_| self.now.is_some()) {
+            self.sweep(now);
+        }
         let mut song = Lanes::default();
         self.synth.render_at(Some(clock), levels, &mut song);
         let mut lines = self.takes(now);
@@ -748,6 +823,21 @@ impl Player {
     }
 }
 
+fn turning<'a>(
+    (round, began): (Round<'a>, i64),
+    now: f64,
+    (grabs, parts): (&'a Grabs, &'a [Part; PARTS]),
+) -> Turning<'a, impl Iterator<Item = &'a Layer> + Clone> {
+    let passed = now - began as f64;
+    Turning {
+        layers: round.sweeping(passed),
+        passed,
+        now,
+        grabs,
+        parts,
+    }
+}
+
 /// A note that sounds, after the song was changed. Without a layer it stays where it is.
 fn moved(press: Press, old: &Song, song: &Song) -> Option<Press> {
     let (section, layer) = press.from?;
@@ -814,8 +904,7 @@ fn rendered<const CHANNELS: usize>(
 ) -> Vec<f32> {
     let mut player = Player::new(sample_rate, Arc::clone(song));
     let mut table = Table::new(sample_rate);
-    let asked = player.asked();
-    table.begin(&asked);
+    table.begin(&player.asked());
     let is_whole = song.is_arranged();
     let end = if is_whole {
         song.whole_length()
@@ -824,6 +913,7 @@ fn rendered<const CHANNELS: usize>(
     };
     let mut sound = Vec::new();
     let mut block = |player: &mut Player, table: &mut Table| {
+        let asked = player.asked();
         let (lanes, _) = player.render(&mut |_| {});
         for frame in table.next(&lanes, &[0.0; BLOCK], &asked) {
             sound.extend(channels(frame.map(finish)));
@@ -839,13 +929,14 @@ fn rendered<const CHANNELS: usize>(
         loops += BLOCK;
     }
     player.stop();
-    let has_effects = song.effects.is_on() || song.has_sends();
+    let has_effects = song.effects.is_on() || song.has_sends() || song.sweeps_effects();
     let longest = if has_effects {
         LONGEST_EFFECT_SECONDS
     } else {
         LONGEST_TAIL_SECONDS
     };
-    let is_over = |player: &Player, table: &Table| player.is_silent() && table.is_silent(&asked);
+    let is_over =
+        |player: &Player, table: &Table| player.is_silent() && table.is_silent(&player.asked());
     for _ in 0..longest * sample_rate as usize / BLOCK {
         if is_over(&player, &table) {
             break;

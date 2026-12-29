@@ -4,7 +4,8 @@ use crate::recorder::Recorder;
 use deck_core::{
     Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line, Mix, Mixer, Note, Output,
     PARTS, Part, Place, Placed, SAMPLE, SOUNDS, STEPS, SWITCHES, Sample, SectionName, Shape, Song,
-    Sound, Special, Starts, Strip, Switch, When, named_in, sound_at, switch_of,
+    Sound, Special, Starts, Strip, Sweep, SweepDial, SweepName, SweepPoint, Switch, When, Whose,
+    named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -247,6 +248,8 @@ pub struct ShownSong {
     open: usize,
     /// How the whole song goes. Empty while it is only one loop.
     order: Vec<Place>,
+    /// How many bars a slow move of the open part can have.
+    longest_move: u8,
     effects: Effects,
     easy: Easy,
     mix: Mix,
@@ -290,6 +293,49 @@ impl ShownNote {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "SlowKnob")]
+struct ShownKnob {
+    knob: u8,
+    name: &'static str,
+}
+
+fn shown_knobs(whose: &[Whose]) -> Vec<ShownKnob> {
+    let knobs = match whose {
+        [one] => one.knobs().collect(),
+        _ => Vec::new(),
+    };
+    let shown = |(knob, name)| ShownKnob { knob, name };
+    knobs.into_iter().map(shown).collect()
+}
+
+/// A slow move.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "Sweep")]
+struct ShownSweep {
+    dial: SweepDial,
+    /// The name of the knob, when it is one of the sound itself.
+    knob: Option<&'static str>,
+    /// What it turns the knob of. Nothing when that is the whole song.
+    sound: Option<String>,
+    #[ts(type = "number")]
+    ticks: i64,
+    points: Vec<SweepPoint>,
+}
+
+impl ShownSweep {
+    fn new(sweep: &Sweep, samples: &[Sample]) -> Self {
+        let SweepName { knob, sound } = sweep.name(samples);
+        Self {
+            dial: sweep.dial,
+            knob,
+            sound,
+            ticks: sweep.ticks,
+            points: sweep.points().to_vec(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[ts(export, rename = "Layer")]
 struct ShownLayer {
     muted: bool,
@@ -298,6 +344,10 @@ struct ShownLayer {
     strip: Strip,
     /// The names of the sounds in it.
     sounds: BTreeSet<String>,
+    /// The knobs of its sound that can be turned slowly. With more than one sound it has none.
+    knobs: Vec<ShownKnob>,
+    /// The knob that it turns. Such a layer has nothing else in it.
+    sweep: Option<ShownSweep>,
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
@@ -400,6 +450,8 @@ impl ShownLayer {
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),
+            knobs: shown_knobs(&layer.whose()),
+            sweep: (layer.sweep.as_ref()).map(|sweep| ShownSweep::new(sweep, samples)),
             lines: layer.lines.clone(),
             sung: layer.take.as_ref().map(|take| take.ticks),
             output: layer.output,
@@ -442,6 +494,7 @@ impl From<&Recorder> for ShownSong {
             sections: shown_sections(song),
             open: song.open(),
             order: song.order.clone(),
+            longest_move: song.longest_sweep(),
             effects: song.effects,
             easy: song.easy,
             mix: song.mix,

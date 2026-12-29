@@ -24,7 +24,7 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 8;
-/// A song without the second lot of sounds of Score, in which nobody typed the name of a part.
+/// A song without the second lot of sounds of Score, in which nobody typed the name of a part and no knob turns by itself.
 const CHANCE: u32 = 7;
 /// A song in which every note always plays, with the pitch it was made with.
 const MIXER: u32 = 6;
@@ -154,7 +154,7 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_second_lot() || song.has_own_names() {
+    if song.has_second_lot() || song.has_own_names() || song.has_sweeps() {
         FORMAT
     } else if song.has_extras() {
         CHANCE
@@ -497,10 +497,11 @@ pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
 mod tests {
     use super::*;
     use deck_core::{
-        Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, Effects, Ending, EndingKind, Event,
-        Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order, Output, OwnName,
-        Pace, Part, SOUNDS, STEP, Scale, SectionName, Shape, Solo, SoundGroup, Source, Speakers,
-        Strip, StripDial, Strum, When, changed, first_parts,
+        Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, EffectDial, Effects, Ending,
+        EndingKind, Event, Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange,
+        Order, Output, OwnName, Pace, Part, SOUNDS, STEP, Scale, SectionName, Shape, ShapeDial,
+        Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, SweepDial, When, changed,
+        first_parts,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1671,6 +1672,37 @@ mod tests {
         let text = written(&as_before)?;
         assert!(text.contains("\"format\":1") && !text.contains("volume\":1"));
         assert!(!text.contains("\"beat\"") && !text.contains("ending"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_with_a_move_says_so_and_opens_as_it_was() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let dial = SweepDial::Shape {
+            dial: ShapeDial::Cutoff,
+        };
+        let echo = SweepDial::Effect {
+            dial: EffectDial::Echo,
+        };
+        let slow = |dial| Change::Sweep {
+            layer: None,
+            dial,
+            from: 0.2,
+            to: 0.9,
+            bars: 2,
+        };
+        let song = beat().changed(slow(dial)).changed(slow(echo));
+        save(place.path(), "song-1", &song)?;
+        let file = place.path().join("song-1.json");
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"format\":8") && text.contains("\"sweep\""));
+        assert_eq!(open(place.path(), "song-1")?, song);
+        // Without its moves it is a song as before.
+        let layers = (0..2).map(|_| Change::RemoveLayer { layer: 0 });
+        let song = layers.fold(song, Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let text = std::fs::read_to_string(&file)?;
+        assert!(text.contains("\"format\":1") && !text.contains("sweep"));
         Ok(())
     }
 

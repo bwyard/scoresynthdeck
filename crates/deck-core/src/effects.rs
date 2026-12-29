@@ -62,6 +62,15 @@ impl Default for Effects {
 }
 
 impl Effects {
+    pub fn of(self, dial: EffectDial) -> f32 {
+        match dial {
+            EffectDial::Echo => self.echo,
+            EffectDial::EchoTime => self.echo_time,
+            EffectDial::Reverb => self.reverb,
+            EffectDial::Room => self.room,
+        }
+    }
+
     #[must_use]
     pub(crate) fn with(mut self, dial: EffectDial, value: f32) -> Self {
         if value.is_finite() {

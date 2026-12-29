@@ -73,6 +73,7 @@ import { createTrying } from './trying.svelte';
 import { createShow } from './show.svelte';
 import { createStage } from './stage.svelte';
 import { createTape } from './tape.svelte';
+import { createSweeping } from './sweeping.svelte';
 import { createTapping } from './tapping.svelte';
 import { type Hand, thereminFor } from './theremin';
 import type { Change } from './types/Change';
@@ -104,6 +105,7 @@ export type Side =
   | 'beat'
   | 'steps'
   | 'layers'
+  | 'sweep'
   | 'loops'
   | 'pull'
   | 'sounds'
@@ -569,6 +571,14 @@ export const createSession = (given: Deck, store: Store) => {
   const paged: Partial<Record<Side, Paged>> = { steps: listing };
   const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
+  const sweeping = createSweeping({
+    tape,
+    layering,
+    say,
+    leave: () => {
+      turnTheScreenTo('layers');
+    },
+  });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
   const pulling = createPulling({ deck, tape, layering, say });
@@ -608,6 +618,7 @@ export const createSession = (given: Deck, store: Store) => {
     build: arranging,
     steps: listing,
     layers: layering,
+    sweep: sweeping,
     chop: chopping,
     loops: keeping,
     pull: pulling,
@@ -1035,6 +1046,7 @@ export const createSession = (given: Deck, store: Store) => {
     listing,
     /** How loud every layer of the open part is, and the beat. */
     layering,
+    sweeping,
     /** What was played early or late, brought into time. */
     pulling,
     /** Loops that are kept for other songs. */

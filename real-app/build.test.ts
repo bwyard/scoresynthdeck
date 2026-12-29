@@ -332,6 +332,57 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Main');
   });
 
+  it('opens a filter slowly over a part that plays twice, and the sound file gets brighter', async () => {
+    await app.press('New');
+    await app.set('Loop', '2 bars');
+    await app.press('Pad 5');
+    await app.pressOnScreen('Beat');
+    await app.pressOnScreen('Show one sound');
+    for (const step of [1, 5, 9, 13]) await app.pressOnScreen(`Step ${String(step)}`);
+    await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(4);
+    await app.pressOnScreen('Show all sounds');
+    await openBuild();
+    await app.pressOnScreen('Copy');
+    await app.pressOnScreen('New part, place 1');
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('More often');
+    await app.pressOnScreen('Layers');
+    await app.pressOnScreen('Slow move');
+    await app.setOnScreen('What moves', 'Filter');
+    await expect.poll(() => app.text('.device')).toContain('goes from 20 to 100 in 4 bars');
+    await app.pressOnScreen('Make it');
+    await expect.poll(() => app.texts(ROWS)).toContainEqual(expect.stringContaining('4 bars'));
+    const { file } = await saveSong(app);
+    const bars = [0, 1, 2, 3].map((bar) => file.most(bar * BAR, (bar + 1) * BAR));
+    expect(bars).toEqual(bars.toSorted((a, b) => a - b));
+    expect(bars[3]).toBeGreaterThan(2 * (bars[0] ?? 1));
+  });
+
+  it('records a knob that is turned while the song plays, as a layer that Undo takes away', async () => {
+    const moves = async () => (await app.texts(ROWS)).filter((text) => text.includes(' move'));
+    await app.pressOnScreen('Main');
+    await app.pressOnScreen('Shape');
+    // Without Record it is only tried.
+    await app.press('Play');
+    await app.set('Edge', '30');
+    await app.press('Record');
+    await waitForRecording(app, 'Bar 1');
+    await app.set('Edge', '60');
+    await waitForRecording(app, 'Bar 2');
+    await app.set('Edge', '90');
+    await app.press('Finish');
+    await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
+    await app.press('Stop');
+    await openBuild();
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Layers');
+    await expect.poll(moves).toHaveLength(2);
+    expect((await moves())[1]).toContain('Edge move');
+    await app.press('Undo');
+    await expect.poll(moves).toHaveLength(1);
+    await app.pressOnScreen('Main');
+  });
+
   it('opens a song with a new synth in a short loop again, and it sounds the same', async () => {
     const pick = async (group: string, sound: string) => {
       await app.press('Sounds');

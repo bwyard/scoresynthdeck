@@ -173,7 +173,8 @@ export const rowText = (row: Row) => {
 };
 
 /** Why a layer has no lines, if it has none. */
-export const closedText = ({ notes, sounds, lines }: Layer) => {
+export const closedText = ({ notes, sounds, lines, sweep }: Layer) => {
+  if (sweep) return 'This turns a knob. It has no notes to change.';
   if (notes.length > 0 || sounds.length === 0) return undefined;
   return lines.length > 0
     ? 'This is a line of the theremin. You can change it in Theremin, with Draw.'
@@ -181,8 +182,8 @@ export const closedText = ({ notes, sounds, lines }: Layer) => {
 };
 
 /** Whether it is a layer that can be heard, but that has nothing in it yet. */
-export const isWaiting = ({ muted, notes, sounds, lines }: Layer) =>
-  !muted && [notes, sounds, lines].every((all) => all.length === 0);
+export const isWaiting = ({ muted, notes, sounds, lines, sweep }: Layer) =>
+  !muted && !sweep && [notes, sounds, lines].every((all) => all.length === 0);
 
 /** What is in a layer but not in the list. */
 export const USUAL = 'OK adds or takes out a note';

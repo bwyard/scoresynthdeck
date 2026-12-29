@@ -394,6 +394,18 @@ const lookBehindButtons = async (app: App) => {
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
+  const inSlowMove = await lookBehind('Slow move', async () =>
+    (await app.text('.device .knobs')).includes('What moves'),
+  );
+  // The layer that was chosen last can be a voice, which has no filter.
+  const hasMove = async () => /(Filter|Echo) move/.test(await app.text('.device'));
+  const inMoved = await lookBehind('Make it', hasMove);
+  // The deck itself has no Undo in its window.
+  await app.pressOnScreen('Take this layer out');
+  await until(
+    async () => !(await hasMove()),
+    () => 'the slow move is not taken out',
+  );
   const inLoops = await lookBehind('Kept loops', async () =>
     (await app.text('.device')).includes('Nothing is kept yet'),
   );
@@ -440,6 +452,8 @@ const lookBehindButtons = async (app: App) => {
     ...inNewLayer,
     ...inMore,
     ...inLayers,
+    ...inSlowMove,
+    ...inMoved,
     ...inLoops,
     ...inOnlyHere,
     ...inHere,

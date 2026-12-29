@@ -7,6 +7,7 @@ import { TURN } from './parts';
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { Change } from './types/Change';
+import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 import type { When } from './types/When';
 
@@ -19,6 +20,10 @@ type Row = {
   /** After how many bars it begins again, and whether that is with its part. The beat has one bar. */
   readonly bars: number;
   readonly isWhole: boolean;
+  /** How long it can be. A slow move can be longer than its part. */
+  readonly most: number;
+  /** Whether it turns a knob, and has nothing that is loud or soft. */
+  readonly isMove: boolean;
   /** In which bars it is heard while it is on. */
   readonly when: When;
   /** Whether it is so only here. */
@@ -49,37 +54,47 @@ const PRESS = 0.1;
 
 export const volumeText = (volume: number) => String(Math.round(volume * 100));
 
-export const rowsOf = ({ beat, beatDifferent, layers, bars }: Song): readonly Row[] => [
-  {
-    ...beat,
-    layer: null,
-    name: 'Beat',
-    bars: 1,
-    isWhole: true,
-    different: beatDifferent,
-    splits: false,
-  },
-  ...layers.map((one, layer) => ({
+const BEAT = {
+  layer: null,
+  name: 'Beat',
+  bars: 1,
+  isWhole: true,
+  most: 1,
+  isMove: false,
+  splits: false,
+} as const;
+const rowOf = (one: Layer, layer: number, song: Song): Row => {
+  const isMove = one.sweep !== null;
+  const most = isMove ? song.longestMove : song.bars;
+  const bars = roundOf(one, { bars: most });
+  return {
     layer,
     name: `${String(layer + 1)} ${layerName(one)}`,
     muted: one.muted,
     volume: one.volume,
     when: one.when,
-    bars: roundOf(one, { bars }),
-    isWhole: roundOf(one, { bars }) === bars,
+    bars,
+    isWhole: bars === most,
+    most,
+    isMove,
     different: one.different,
     splits: one.splits,
-  })),
+  };
+};
+export const rowsOf = (song: Song): readonly Row[] => [
+  { ...song.beat, ...BEAT, different: song.beatDifferent },
+  ...song.layers.map((one, layer) => rowOf(one, layer, song)),
 ];
 
+const roundText = ({ isMove, isWhole, bars, when }: Row) => {
+  if (isMove) return barsText(bars);
+  // What is only in one bar is not in every bar.
+  return isWhole || when === 'lastBar' ? '' : `every ${bars === 1 ? 'bar' : barsText(bars)}`;
+};
+
 /** What is special about it, for beside its name. */
-export const aboutRow = ({ isWhole, bars, when, different }: Row) =>
-  [
-    // What is only in one bar is not in every bar.
-    isWhole || when === 'lastBar' ? '' : `every ${bars === 1 ? 'bar' : barsText(bars)}`,
-    HEARD[when].about,
-    different ? 'different here' : '',
-  ]
+export const aboutRow = (row: Row) =>
+  [roundText(row), HEARD[row.when].about, row.different ? 'different here' : '']
     .filter(Boolean)
     .join(', ');
 
@@ -89,6 +104,16 @@ export const volumeAfter = (volume: number, by: number) => {
   const isPast = (volume - AS_MADE) * (next - AS_MADE) < 0;
   return isPast ? AS_MADE : inRange(next, 0, LOUDEST);
 };
+
+const loudnessSlider = ({ volume }: Row): Slider => ({
+  ...sliderOf(
+    { name: 'How loud', ends: ['Quiet', 'Loud'], choices: [] },
+    VOLUME_KNOB,
+    volume / LOUDEST,
+  ),
+  text: volumeText(volume),
+  most: LOUDEST * 100,
+});
 
 type Around = {
   readonly tape: Pick<Tape, 'song' | 'edit' | 'recording' | 'listening'>;
@@ -118,9 +143,9 @@ export const createLayering = ({ tape, say }: Around) => {
     });
   };
   const setVolume = (next: (volume: number) => number) =>
-    change(({ layer, volume }) => {
+    change(({ layer, volume, isMove }) => {
       const value = next(volume);
-      return value === volume ? undefined : { kind: 'loudness', layer, volume: value };
+      return isMove || value === volume ? undefined : { kind: 'loudness', layer, volume: value };
     });
   /** Off, or on in some bars or in all. */
   const setHeard = (next: (choice: number) => number) =>
@@ -133,11 +158,10 @@ export const createLayering = ({ tape, say }: Around) => {
         : { kind: 'mute', layer: row.layer, muted: true };
     });
 
-  const most = $derived(tape.song.bars);
   /** The beat is one bar, and a part of one bar leaves nothing to choose. */
-  const canBeShorter = $derived(row !== undefined && row.layer !== null && most > 1);
+  const canBeShorter = $derived(row !== undefined && row.most > 1);
   const setBars = (next: (bars: number) => number) =>
-    change(({ layer, bars }) => {
+    change(({ layer, bars, most }) => {
       const value = inRange(next(bars), 1, most);
       if (layer === null || value === bars) return undefined;
       return { kind: 'round', layer, bars: value === most ? null : value };
@@ -150,7 +174,8 @@ export const createLayering = ({ tape, say }: Around) => {
   const loop = $derived.by((): Loop | undefined => {
     const layer = row?.layer ?? null;
     const own = layer === null ? undefined : tape.song.layers[layer];
-    if (!canBeShorter || !row || layer === null || !own) return undefined;
+    if (!canBeShorter || !row || row.isMove || layer === null || !own) return undefined;
+    const { most } = row;
     return {
       // With a layer less, or in another part, that number can be another layer.
       key: [tape.song.open, tape.song.layers.length, layer].join(),
@@ -178,20 +203,12 @@ export const createLayering = ({ tape, say }: Around) => {
         // The whole name is in the list, and too long beside the other knobs.
         text: row.layer === null ? row.name : String(row.layer + 1),
       },
-      {
-        ...sliderOf(
-          { name: 'How loud', ends: ['Quiet', 'Loud'], choices: [] },
-          VOLUME_KNOB,
-          row.volume / LOUDEST,
-        ),
-        text: volumeText(row.volume),
-        most: LOUDEST * 100,
-      },
+      ...(row.isMove ? [] : [loudnessSlider(row)]),
       ...(canBeShorter
         ? [
             listSlider(
               { name: 'Length', knob: LENGTH_KNOB },
-              Array.from({ length: most }, (_, at) => barsText(at + 1)),
+              Array.from({ length: row.most }, (_, at) => barsText(at + 1)),
               row.bars - 1,
             ),
           ]
@@ -218,6 +235,13 @@ export const createLayering = ({ tape, say }: Around) => {
     /** The chosen layer as something with a length of its own, if it can have one. */
     get loop() {
       return loop;
+    },
+    /** Whether the chosen one can be shorter than it is at most. */
+    get canBeShorter() {
+      return canBeShorter;
+    },
+    longerBy: (by: number) => {
+      longer((bars) => bars + by);
     },
     louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
     /** Does the same with this layer in all other parts. */

@@ -161,6 +161,59 @@
       ]
     },
     {
+      "name": "the song turns a knob slowly, and the same knob again takes its place",
+      "does": [
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "sweep",
+              "layer": null,
+              "dial": { "kind": "shape", "dial": "cutoff" },
+              "from": 0.25,
+              "to": 1,
+              "bars": 2
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "sweep",
+              "layer": null,
+              "dial": { "kind": "shape", "dial": "cutoff" },
+              "from": 0.75,
+              "to": 0.5,
+              "bars": 1
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "sweep",
+              "layer": null,
+              "dial": { "kind": "effect", "dial": "echo" },
+              "from": 0,
+              "to": 7,
+              "bars": 99
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "round", "layer": 1, "bars": 1 } }],
+        ["edit", { "change": { "kind": "mute", "layer": 0, "muted": true } }],
+        ["edit", { "change": { "kind": "round", "layer": 1, "bars": null } }],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "a new layer waits for notes, and there is never a second empty one",
       "does": [
         ["edit", { "change": { "kind": "newLayer" } }],

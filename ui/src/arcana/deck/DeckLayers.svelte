@@ -1,10 +1,12 @@
 <script lang="ts">
   import { whereText } from '../../arranging';
+  import Slope from '../../glyphs/Slope.svelte';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
   import LoopButton from '../../sigils/LoopButton.svelte';
+  import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
@@ -12,6 +14,9 @@
   const { session }: Props = $props();
   const { layering, tape } = $derived(session);
   const row = $derived(layering.row);
+  const sweep = $derived(tape.song.layers[row?.layer ?? -1]?.sweep);
+  /** Where a move like this one is made. */
+  const remade = $derived(sweep?.sound ? `pick ${sweep.sound}` : 'pick any layer');
   /** A knob can choose a layer that is further down than the list shows. */
   const showWhen = (isChosen: boolean) => (row: Element) => {
     if (isChosen) row.scrollIntoView({ block: 'nearest' });
@@ -32,7 +37,7 @@
   <section>
     <Scroll name="All layers">
       {#each layering.rows as one, at (at)}
-        {const { name, muted, volume } = $derived(one)}
+        {const { name, muted, volume, isMove } = $derived(one)}
         {const about = $derived(aboutRow(one))}
         <div class="row" role="group" aria-label={name} {@attach showWhen(at === layering.at)}>
           <Button
@@ -44,7 +49,7 @@
             }}
             ><span class={{ muted }}>{name}</span>
             {#if about}<small>{about}</small>{/if}
-            <b>{volumeText(volume)}</b></Button
+            {#if !isMove}<b>{volumeText(volume)}</b>{/if}</Button
           >
           <Button
             aria-label="{name} is {muted ? 'off' : 'on'}"
@@ -56,24 +61,46 @@
     </Scroll>
     <div class="change" role="group" aria-label="Change this layer">
       {#if row}
-        <Turner
-          name="How loud"
-          text={volumeText(row.volume)}
-          less="Softer"
-          more="Louder"
-          onturn={layering.louder}
-        />
-        {#if isArranged}
-          <Button onclick={layering.everywhere}>As loud in all parts</Button>
+        {#if sweep}
+          <Slope {...sweep} />
+          <small>To change it, make it again: {remade}, then Slow move.</small>
+        {:else}
+          <Turner
+            name="How loud"
+            text={volumeText(row.volume)}
+            less="Softer"
+            more="Louder"
+            onturn={layering.louder}
+          />
+          {#if isArranged}
+            <Button onclick={layering.everywhere}>As loud in all parts</Button>
+          {/if}
+        {/if}
+        {#if row.isMove && layering.canBeShorter}
+          <Turner
+            name=""
+            label="Length"
+            text={barsText(row.bars)}
+            less="Shorter"
+            more="Longer"
+            onturn={layering.longerBy}
+          />
         {/if}
         {#if layering.loop}<LoopButton looping={session.looping} of="layer" />{/if}
-        <Button onclick={() => session.show('pull')}>Pull into time</Button>
+        {#if !row.isMove}
+          <Button onclick={() => session.show('pull')}>Pull into time</Button>
+        {/if}
         {#if layering.canSplit}
           <Button onclick={layering.split}>Split by sound</Button>
         {/if}
-        {#if row.layer !== null}
-          <Button onclick={layering.remove}>Take this layer out</Button>
-        {/if}
+        <div class="pair">
+          {#if !row.isMove}
+            <Button onclick={() => session.show('sweep')}>Slow move</Button>
+          {/if}
+          {#if row.layer !== null}
+            <Button onclick={layering.remove}>Take this layer out</Button>
+          {/if}
+        </div>
       {/if}
     </div>
   </section>
@@ -117,5 +144,11 @@
     /* Room for the line around the button that the arrows are at. */
     padding: 0.3em;
     margin: -0.3em;
+  }
+  .pair {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    gap: 0.4em;
   }
 </style>

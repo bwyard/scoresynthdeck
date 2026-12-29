@@ -2,7 +2,9 @@
 import type { Line } from "./Line";
 import type { Note } from "./Note";
 import type { Output } from "./Output";
+import type { SlowKnob } from "./SlowKnob";
 import type { Strip } from "./Strip";
+import type { Sweep } from "./Sweep";
 import type { When } from "./When";
 
 export type Layer = { muted: boolean, 
@@ -13,7 +15,15 @@ volume: number, strip: Strip,
 /**
  * The names of the sounds in it.
  */
-sounds: Array<string>, notes: Array<Note>, 
+sounds: Array<string>, 
+/**
+ * The knobs of its sound that can be turned slowly. With more than one sound it has none.
+ */
+knobs: Array<SlowKnob>, 
+/**
+ * The knob that it turns. Such a layer has nothing else in it.
+ */
+sweep: Sweep | null, notes: Array<Note>, 
 /**
  * What the theremin plays in it.
  */

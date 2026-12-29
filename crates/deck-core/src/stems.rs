@@ -49,9 +49,18 @@ fn named((sounds, before): &Kind) -> String {
     format!("{}{more}{number}", names.join(", "))
 }
 
+/// Moves turn the knobs of every layer, so each of these songs has all of them.
+fn only_sweeps(layers: Vec<Layer>) -> Vec<Layer> {
+    let layers = layers.into_iter();
+    layers.filter(|layer| layer.sweep.is_some()).collect()
+}
+
 /// What takes the place of a sound of the wanted layer stays there, without being heard. Lines of the theremin are
 /// never heard together, and layers that were one before can end each other's notes.
 fn covering(layer: Layer, is_together: bool) -> Option<Layer> {
+    if layer.sweep.is_some() {
+        return Some(layer);
+    }
     (is_together || !layer.lines.is_empty()).then(|| Layer {
         volume: 0.0,
         strip: Strip::default(),
@@ -88,7 +97,7 @@ fn only_layer(section: Section, wanted: &Kind, samples: &[Sample]) -> Section {
 
 fn without_sound(section: Section) -> Section {
     Section {
-        layers: Vec::new(),
+        layers: only_sweeps(section.layers),
         beat: Level {
             muted: true,
             ..section.beat
@@ -158,7 +167,7 @@ impl Song {
             name: BEAT.into(),
             is_off: !with_beat.iter().any(|section| is_heard(section.beat)),
             song: bare.clone().with_all_sections(|section| Section {
-                layers: Vec::new(),
+                layers: only_sweeps(section.layers),
                 ..section
             }),
         });

@@ -12,8 +12,8 @@ use crate::midi::Device;
 use crate::pretend_disk::Pretend;
 use crate::sounds;
 use deck_core::{
-    Alone, Arrange, BAR, BEAT, Change, Deck, Event, Extra, KEYS, Layer, Note, Order, Point, STEP,
-    Song, Span, SpanChange, Take, Track,
+    Alone, Arrange, BAR, BEAT, Change, Deck, EffectDial, Event, Extra, KEYS, Layer, Note, Order,
+    Point, STEP, Song, Span, SpanChange, SweepDial, Take, Track,
 };
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -31,6 +31,16 @@ fn config(cases: u32) -> ProptestConfig {
         // A failing case becomes a test of its own, not a file of numbers.
         failure_persistence: None,
         ..usual
+    }
+}
+
+fn slow(layer: Option<usize>, dial: SweepDial) -> Change {
+    Change::Sweep {
+        layer,
+        dial,
+        from: 0.1,
+        to: 0.9,
+        bars: 2,
     }
 }
 
@@ -79,6 +89,13 @@ fn full() -> Song {
         Change::Arrange {
             how: Arrange::Times { place: 0, times: 2 },
         },
+        slow(Some(0), SweepDial::Knob { knob: 1 }),
+        slow(
+            None,
+            SweepDial::Effect {
+                dial: EffectDial::Echo,
+            },
+        ),
     ]
     .into_iter()
     .fold(song, Song::changed)

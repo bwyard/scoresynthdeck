@@ -1,10 +1,11 @@
 use crate::alone::{Under, Waiting};
 use crate::easy::NOTES;
+use crate::effects::EffectDial;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
 use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, is_first};
 use crate::mixer::{Mixer, has};
-use crate::movement::{Clock, Movement, MovementDial, Mover};
+use crate::movement::{Clock, KNOB_SECONDS, Movement, MovementDial, Mover};
 use crate::presets::name_of;
 use crate::sample::{Cut, Play, SAMPLE, Sample};
 use crate::sampler;
@@ -14,6 +15,7 @@ use crate::shape::{Shape, ShapeDial, Shaper, glide, left, soften};
 use crate::song::{Note, Song};
 use crate::sounds::{SOUNDS, Sound, is_of_the_second_lot, sound_at};
 use crate::strip::{Strip, StripDial};
+use crate::sweep::Swept;
 use crate::table::{Lane, Lanes};
 use crate::wheels::Wheels;
 use prime_signal::{high_pass, low_pass};
@@ -51,6 +53,8 @@ const STOP_SECONDS: f32 = 0.005;
 const END_SECONDS: f32 = 1.0;
 /// Beats in a second when there is no song: 120 in a minute.
 const STANDING_BEATS: f64 = 2.0;
+/// Closer than this a knob is there.
+const THERE: f32 = 1e-4;
 
 /// What the keys or one pad play.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -144,6 +148,11 @@ pub enum Event {
         dial: MovementDial,
         value: f32,
     },
+    /// One of the effects over everything. The song has it too: this says when it was turned.
+    Effect {
+        dial: EffectDial,
+        value: f32,
+    },
     /// What the mixer does to it.
     Strip {
         part: u8,
@@ -210,6 +219,7 @@ impl Event {
                 | Self::Tune { .. }
                 | Self::Shape { .. }
                 | Self::Movement { .. }
+                | Self::Effect { .. }
                 | Self::Strip { .. }
         )
     }
@@ -331,6 +341,7 @@ pub fn changed(mut parts: [Part; PARTS], event: Event) -> [Part; PARTS] {
         }
         Event::NoteOn { .. }
         | Event::NoteOff { .. }
+        | Event::Effect { .. }
         | Event::Theremin { .. }
         | Event::Drawing { .. }
         | Event::AllOff => {}
@@ -445,6 +456,10 @@ struct Slot {
     rumble: f32,
     shaper: Shaper,
     mover: Mover,
+    /// Where the song has its knobs. When its part is over it stays like that, so that it rings out as it was.
+    swept: Swept,
+    /// Follow that, for the knobs of the sound itself. Nothing for one that no move turned.
+    knobs: [Option<f32>; KNOBS],
     /// How far it has followed the wheels of a keyboard.
     wheels: Wheels,
     /// The last sample, unless the voice was free, and what is left of the step from there to a sound that took over.
@@ -476,6 +491,8 @@ impl Slot {
             rumble: 0.0,
             shaper: Shaper::new(),
             mover: Mover::default(),
+            swept: Swept::default(),
+            knobs: [None; KNOBS],
             wheels: Wheels::default(),
             last: None,
             step: 0.0,
@@ -568,6 +585,8 @@ impl Slot {
         };
         self.shaper.begin(self.sounding);
         self.mover.begin(self.sounding, turn.seed);
+        self.swept = Swept::default();
+        self.knobs = [None; KNOBS];
         self.last = self.last.filter(|_| self.sounding);
         if !self.sounding {
             self.gain.restart();
@@ -585,6 +604,21 @@ impl Slot {
         self.leaves = 1.0;
     }
 
+    /// The part with its knobs where the song has them. A new note begins right there.
+    fn turned(&mut self, part: Part, block_seconds: f32) -> Part {
+        let mut part = self.swept.shaped(part);
+        let begins = self.age == 0;
+        let all = self.knobs.iter_mut().zip(self.swept.knobs());
+        for ((now, wanted), knob) in all.zip(&mut part.knobs) {
+            let to = wanted.unwrap_or(*knob);
+            let from = now.or(wanted.map(|wanted| if begins { wanted } else { *knob }));
+            let next = from.map(|from| low_pass(from, to, KNOB_SECONDS, block_seconds));
+            *now = next.filter(|next| wanted.is_some() || (next - to).abs() > THERE);
+            *knob = now.unwrap_or(*knob);
+        }
+        part
+    }
+
     /// The next block, as this part sounds now.
     fn render(
         &mut self,
@@ -596,6 +630,7 @@ impl Slot {
         let Stage { clock, pace, .. } = stage;
         self.count_down();
         let begins = self.age == 0;
+        let part = self.turned(part, pace.block_seconds);
         self.wheels = self.wheels.toward(wheels, begins, pace.block_seconds);
         let part = self.wheels.modded(part, sound);
         let held = self.held || self.age < self.least;
@@ -616,7 +651,8 @@ impl Slot {
         let (out, replaces) = self.bodies.block(&ask, stage.tools());
         let mut out = out.map(|x| self.heard(x, pace));
         let filtered = self.shaper.filtered(out, part.shape, pace.block_seconds);
-        self.listen(&out, &filtered, sound, part.movement.amount > 0.0, pace);
+        let changes = part.movement.amount > 0.0 || self.swept.is_on();
+        self.listen(&out, &filtered, sound, changes, pace);
         let before = self.volume.unwrap_or(part.volume);
         let now = low_pass(before, part.volume, VOLUME_SECONDS, pace.block_seconds);
         self.volume = Some(now);
@@ -856,6 +892,22 @@ impl Synth {
         self.parts = parts;
     }
 
+    pub(crate) fn parts(&self) -> &[Part; PARTS] {
+        &self.parts
+    }
+
+    /// Turns the knobs of the notes that the song plays. Where this gives nothing they stay where they are.
+    pub(crate) fn sweep(&mut self, to: impl Fn(&Press, &Part) -> Option<Swept>) {
+        for slot in self.slots.iter_mut().filter(|slot| slot.sounding) {
+            let press = &slot.press;
+            let part = press
+                .own
+                .as_ref()
+                .or_else(|| self.parts.get(usize::from(press.part)));
+            slot.swept = part.and_then(|part| to(press, part)).unwrap_or(slot.swept);
+        }
+    }
+
     /// The mix for what is played by hand. What sounds already goes there too, but a note of the song that
     /// is only tried stays where it is.
     pub(crate) fn set_mix(&mut self, mix: Mix) {
@@ -956,6 +1008,7 @@ impl Synth {
             | Event::Volume { .. }
             | Event::Shape { .. }
             | Event::Movement { .. }
+            | Event::Effect { .. }
             | Event::Strip { .. }
             | Event::Theremin { .. }
             | Event::Drawing { .. } => {}

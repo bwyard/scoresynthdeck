@@ -80,6 +80,15 @@ impl Shape {
         })
     }
 
+    pub fn of(self, dial: ShapeDial) -> f32 {
+        match dial {
+            ShapeDial::Attack => self.attack,
+            ShapeDial::Release => self.release,
+            ShapeDial::Cutoff => self.cutoff,
+            ShapeDial::Resonance => self.resonance,
+        }
+    }
+
     #[must_use]
     pub(crate) fn with(self, dial: ShapeDial, value: f32) -> Self {
         if !value.is_finite() {
