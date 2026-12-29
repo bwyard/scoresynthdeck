@@ -1,10 +1,12 @@
-import type { Group } from './types/Group';
-import type { Part } from './types/Part';
+import { keptAs, keyOf } from './kept';
 import { cutOf } from './samples';
+import type { Group } from './types/Group';
 import type { KeptSound } from './types/KeptSound';
 import type { OwnSample } from './types/OwnSample';
+import type { Part } from './types/Part';
 import type { Preset } from './types/Preset';
 import type { Sound } from './types/Sound';
+import type { Switch } from './types/Switch';
 
 /** How far a knob may be from its place and still be the same sound. */
 const CLOSE = 0.002;
@@ -17,15 +19,6 @@ export type Place = {
   /** Set when it was picked in the favourites, so that Previous and Next stay there. */
   readonly inFavourites?: true;
 };
-/** Everything there is to pick from. */
-export type Shelf = {
-  readonly groups: readonly Group[];
-  readonly sounds: readonly Sound[];
-  readonly samples?: readonly OwnSample[];
-  /** Sounds that somebody changed and kept. */
-  readonly mine?: readonly KeptSound[];
-  readonly favourites?: readonly Place[];
-};
 /** A sound to pick, and the group it is in. */
 export type Entry = {
   readonly place: Place;
@@ -33,18 +26,141 @@ export type Entry = {
   readonly group: string;
   /** Why it can't be used, if it can't. */
   readonly problem?: string;
+  /** The sounds of a group that are near to each other. A synth is in the family of its switch. */
+  readonly family?: string;
+  /** Whether it shows as soon as its group is opened. */
+  readonly isStarter?: boolean;
+  /** What makes it, and the switch that hides it. */
+  readonly synth?: string;
+  readonly switchId?: string | null;
+};
+/** Everything there is to pick from. */
+type Stock = {
+  readonly groups: readonly Group[];
+  readonly sounds: readonly Sound[];
+  readonly switches?: readonly Switch[];
+  readonly samples?: readonly OwnSample[];
+  /** Sounds that somebody changed and kept. */
+  readonly mine?: readonly KeptSound[];
+};
+type Listed = { readonly at: number; readonly preset: Preset };
+/** Made once for everything there is, because there can be many hundreds of sounds. */
+type Index = {
+  readonly entries: readonly Entry[];
+  readonly byPlace: ReadonlyMap<string, Entry>;
+  readonly byName: ReadonlyMap<string, Entry>;
+  readonly byGroup: ReadonlyMap<string, readonly Entry[]>;
+  readonly byList: ReadonlyMap<string, readonly Entry[]>;
+  readonly presets: readonly Preset[];
+  /** The ready-made sounds of every synth. */
+  readonly bySynth: ReadonlyMap<number, readonly Listed[]>;
+};
+export type Shelf = Stock & {
+  readonly index: Index;
+  readonly favourites?: readonly Place[];
+  /** What was chosen last, the newest first. */
+  readonly recent?: readonly Place[];
+  /** The switches that are off. */
+  readonly off?: readonly string[];
 };
 
 export const OWN = 'Make your own';
-export const FAVOURITES = 'Favourites';
+export const FAVOURITES = 'Favorites';
+export const RECENT = 'Recent';
 export const SAMPLES = 'My samples';
 export const MINE = 'My sounds';
 export const FIND = 'Find a sound';
 
 export const isSame = (a: Place | undefined, b: Place | undefined) =>
   a?.list === b?.list && a?.at === b?.at;
+const placeKey = ({ list, at }: Place) => `${list} ${String(at)}`;
 
-const allOf = (groups: readonly Group[]) => groups.flatMap(({ presets }) => presets);
+/** A damaged file does not always say what it is called. */
+export const keptName = ({ name }: KeptSound) => name || 'Sound without a name';
+
+/** The ready-made sounds, in the order of the screen. */
+const readyEntries = ({ groups, sounds }: Stock): readonly Entry[] =>
+  groups
+    .flatMap(({ name, presets }) => presets.map((preset) => ({ ...preset, group: name })))
+    .map(({ name, group, family, isStarter, sound }, at) => ({
+      place: { list: 'ready', at },
+      name,
+      group,
+      family,
+      isStarter,
+      synth: sounds[sound]?.name ?? '',
+      switchId: sounds[sound]?.switchId ?? null,
+    }));
+
+/** The synths, one switch after another. */
+const ownEntries = ({ sounds, switches = [] }: Stock): readonly Entry[] => {
+  const all = sounds.map(
+    ({ name, switchId }, at): Entry => ({
+      place: { list: 'own', at },
+      name,
+      group: OWN,
+      switchId,
+      family: switches.find(({ id }) => id === switchId)?.name ?? '',
+    }),
+  );
+  const orderOf = ({ switchId }: Entry) => switches.findIndex(({ id }) => id === switchId);
+  return all.toSorted((a, b) => orderOf(a) - orderOf(b));
+};
+
+/** Every sound once, group by group, with the synths of "Make your own" at the end. */
+const entriesOf = (stock: Stock): readonly Entry[] => [
+  ...readyEntries(stock),
+  ...(stock.samples ?? []).map(({ name, id }) => ({
+    name,
+    group: SAMPLES,
+    place: { list: 'sample', at: id } as const,
+  })),
+  ...(stock.mine ?? []).map((kept) => ({
+    name: keptName(kept),
+    group: MINE,
+    place: { list: 'mine', at: kept.id } as const,
+    ...(kept.problem === null ? {} : { problem: kept.problem }),
+  })),
+  ...ownEntries(stock),
+];
+
+const groupedBy = <Item, Key>(items: readonly Item[], keyFor: (item: Item) => Key) => {
+  const keyed = items.map((item) => ({ item, key: keyFor(item) }));
+  const itemsWith = (wanted: Key) =>
+    keyed.filter(({ key }) => key === wanted).map(({ item }) => item);
+  return new Map([...new Set(keyed.map(({ key }) => key))].map((key) => [key, itemsWith(key)]));
+};
+/** The first one with a key counts. */
+const firstBy = (entries: readonly Entry[], keyFor: (entry: Entry) => string) =>
+  new Map(entries.toReversed().map((entry) => [keyFor(entry), entry]));
+
+/** Puts everything there is on the shelf. */
+export const shelfOf = (stock: Stock): Shelf => {
+  const entries = entriesOf(stock);
+  const presets = stock.groups.flatMap((group) => group.presets);
+  return {
+    ...stock,
+    index: {
+      entries,
+      presets,
+      byPlace: firstBy(entries, ({ place }) => placeKey(place)),
+      byName: firstBy(entries, (entry) => keyOf(keptAs(entry))),
+      byGroup: groupedBy(entries, ({ group }) => group),
+      byList: groupedBy(entries, ({ place }) => place.list),
+      bySynth: groupedBy(
+        presets.map((preset, at) => ({ preset, at })),
+        ({ preset }) => preset.sound,
+      ),
+    },
+  };
+};
+
+export const allEntries = ({ index }: Shelf) => index.entries;
+export const entryAt = ({ index }: Shelf, place: Place) => index.byPlace.get(placeKey(place));
+
+/** Whether somebody turned off the synth that makes it. */
+export const isOff = ({ off = [] }: Shelf, { switchId }: Entry) =>
+  off.some((id) => id === switchId);
 
 /** How far the knobs of a part are from a ready-made sound. Knobs that do nothing do not count. */
 const distance = ({ sounds }: Shelf, part: Part, { sound, knobs }: Preset) =>
@@ -59,9 +175,6 @@ const distance = ({ sounds }: Shelf, part: Part, { sound, knobs }: Preset) =>
 export const isExactly = (shelf: Shelf, part: Part, preset: Preset) =>
   distance(shelf, part, preset) < CLOSE;
 
-/** A damaged file does not always say what it is called. */
-export const keptName = ({ name }: KeptSound) => name || 'Sound without a name';
-
 /** Where a sample is, when a part plays one. */
 export const samplePlace = (part: Part | undefined): Place | undefined => {
   const cut = cutOf(part);
@@ -72,91 +185,63 @@ export const samplePlace = (part: Part | undefined): Place | undefined => {
 export const placeOf = (shelf: Shelf, part: Part): Place => {
   const sample = samplePlace(part);
   if (sample) return sample;
-  const distances = allOf(shelf.groups).map((preset) => distance(shelf, part, preset));
-  const least = Math.min(...distances);
-  return least < Infinity
-    ? { list: 'ready', at: distances.indexOf(least) }
-    : { list: 'own', at: part.sound };
+  const all = shelf.index.bySynth.get(part.sound) ?? [];
+  const distances = all.map(({ preset }) => distance(shelf, part, preset));
+  const nearest = all[distances.indexOf(Math.min(...distances))];
+  return nearest ? { list: 'ready', at: nearest.at } : { list: 'own', at: part.sound };
 };
 
-type Listed = { readonly name: string; readonly id?: number };
-/** What there is to pick from in a list. */
-const listOf = (
-  { groups, sounds, samples = [], mine = [] }: Shelf,
-  { list }: Place,
-): readonly Listed[] =>
-  ({
-    ready: allOf(groups),
-    own: sounds,
-    sample: samples,
-    mine: mine.filter(({ problem }) => problem === null),
-  })[list];
-/** Whether the things of a list have numbers that stay the same when others come and go. */
-const isNumbered = ({ list }: Place) => list === 'sample' || list === 'mine';
-/** Where a place is in its list, counted from the first one. */
-const indexOf = (shelf: Shelf, place: Place) =>
-  isNumbered(place) ? listOf(shelf, place).findIndex(({ id }) => id === place.at) : place.at;
-const placeIn = (shelf: Shelf, place: Place, index: number): Place => ({
-  list: place.list,
-  at: isNumbered(place) ? (listOf(shelf, place)[index]?.id ?? 0) : index,
-});
+export const presetAt = ({ index }: Shelf, { list, at }: Place) =>
+  list === 'ready' ? index.presets[at] : undefined;
 
-export const presetAt = ({ groups }: Shelf, { list, at }: Place) =>
-  list === 'ready' ? allOf(groups)[at] : undefined;
-
-export const nameAt = (shelf: Shelf, place: Place) =>
-  listOf(shelf, place)[indexOf(shelf, place)]?.name;
+export const nameAt = (shelf: Shelf, place: Place) => {
+  const entry = entryAt(shelf, place);
+  return entry?.problem === undefined ? entry?.name : undefined;
+};
 
 /** Which favourite a place is, if it was picked there and still is one. */
 const favouriteAt = ({ favourites = [] }: Shelf, place: Place) =>
   place.inFavourites ? favourites.findIndex((favourite) => isSame(favourite, place)) : -1;
 
-/** The place a number of sounds further, round and round. */
+/** The place a number of sounds further, round and round, past what is hidden or can't be used. */
 export const further = (shelf: Shelf, place: Place, by: number): Place => {
   const favourites = (shelf.favourites ?? []).filter((one) => nameAt(shelf, one) !== undefined);
   const favourite = favouriteAt({ ...shelf, favourites }, place);
   const next = favourites[(favourite + by + favourites.length) % favourites.length];
   if (favourite >= 0 && next) return next;
-  const count = Math.max(listOf(shelf, place).length, 1);
-  return placeIn(shelf, place, (indexOf(shelf, place) + by + count) % count);
-};
-
-/** Every sound once, group by group, with the synths of "Make your own" at the end. */
-export const allEntries = ({
-  groups,
-  sounds,
-  samples = [],
-  mine = [],
-}: Shelf): readonly Entry[] => [
-  ...groups
-    .flatMap(({ name: group, presets }) => presets.map(({ name }) => ({ name, group })))
-    .map((entry, at) => ({ ...entry, place: { list: 'ready', at } as const })),
-  ...samples.map(({ name, id }) => ({
-    name,
-    group: SAMPLES,
-    place: { list: 'sample', at: id } as const,
-  })),
-  ...mine.map((kept) => ({
-    name: keptName(kept),
-    group: MINE,
-    place: { list: 'mine', at: kept.id } as const,
-    ...(kept.problem === null ? {} : { problem: kept.problem }),
-  })),
-  ...sounds.map(({ name }, at) => ({ name, group: OWN, place: { list: 'own', at } as const })),
-];
-
-/** What is in a group. A favourite keeps the name of the group it comes from. */
-export const entriesIn = (shelf: Shelf, group: string): readonly Entry[] => {
-  const all = allEntries(shelf);
-  if (group !== FAVOURITES) return all.filter((entry) => entry.group === group);
-  return (shelf.favourites ?? []).flatMap((place) =>
-    all.filter((entry) => isSame(entry.place, place)).map((entry) => ({ ...entry, place })),
+  const all = shelf.index.byList.get(place.list) ?? [];
+  const usable = all.filter(
+    (entry) => entry.problem === undefined && (isSame(entry.place, place) || !isOff(shelf, entry)),
   );
+  const at = usable.findIndex((entry) => isSame(entry.place, place));
+  return usable[(at + by + usable.length) % usable.length]?.place ?? place;
 };
+
+const placesIn = ({ favourites = [], recent = [] }: Shelf, group: string) =>
+  ({ [FAVOURITES]: favourites, [RECENT]: recent })[group];
+
+/** What shows in a group. A favourite keeps the name of the group it comes from. What plays `now` always shows. */
+export const entriesIn = (shelf: Shelf, group: string, now?: Place): readonly Entry[] => {
+  const places = placesIn(shelf, group);
+  if (places)
+    return places.flatMap((place) => {
+      const entry = entryAt(shelf, place);
+      return entry ? [{ ...entry, place }] : [];
+    });
+  const all = shelf.index.byGroup.get(group) ?? [];
+  return all.filter((entry) => !isOff(shelf, entry) || isSame(entry.place, now));
+};
+
+/** How many of a group are hidden, because their synth is off. */
+export const hiddenIn = (shelf: Shelf, group: string, now?: Place) =>
+  placesIn(shelf, group)
+    ? 0
+    : (shelf.index.byGroup.get(group)?.length ?? 0) - entriesIn(shelf, group, now).length;
 
 /** The names of all groups, in the order of the screen. */
 export const groupNames = ({ groups }: Shelf) => [
   FAVOURITES,
+  RECENT,
   SAMPLES,
   MINE,
   ...groups.map(({ name }) => name),
@@ -169,5 +254,14 @@ export const groupAt = (shelf: Shelf, place: Place) => {
   // One that was taken off the list is still a sample.
   if (place.list === 'sample') return SAMPLES;
   if (place.list === 'mine') return MINE;
-  return allEntries(shelf).find((entry) => isSame(entry.place, place))?.group ?? OWN;
+  return entryAt(shelf, place)?.group ?? OWN;
 };
+
+/** A few sounds with a name above them. */
+export type Family = { readonly name: string; readonly entries: readonly Entry[] };
+/** Sounds with their family, in the order they come. */
+export const familiesOf = (entries: readonly Entry[]): readonly Family[] =>
+  [...groupedBy(entries, ({ family = '' }) => family)].map(([name, all]) => ({
+    name,
+    entries: all,
+  }));

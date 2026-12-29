@@ -9,8 +9,8 @@ use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OwnSample, Tried};
 use crate::sound_file;
 use deck_core::{
-    Cut, Event, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, SAMPLE, Sample, Song, Wave,
-    hits, sound_at,
+    Cut, Event, Extra, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, SAMPLE, Sample, Song,
+    Wave, hits, sound_at,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -126,7 +126,8 @@ impl App {
     }
 
     pub fn undo(&self, window: &impl Window) -> Dressed {
-        self.sounds_step(window, Recorder::undone)
+        let now = self.wires.position();
+        self.sounds_step(window, |recorder| self.with_ahead(recorder.undone_at(now)))
     }
 
     pub fn dress(&self, new: &[(u8, Part)], window: &impl Window) -> Answer<Dressed> {
@@ -151,6 +152,7 @@ impl App {
             note: voice.note,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         };
         self.wires.order(Order::Hear(note, route));
     }

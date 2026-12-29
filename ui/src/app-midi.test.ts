@@ -79,6 +79,17 @@ describe('the knobs and pedals of a MIDI device', () => {
     expect(await screen.findByText('Launchkey, number 21 (not plugged in)')).toBeVisible();
   });
 
+  it('bend the pitch as far as somebody says', async () => {
+    const { deck, user } = await openPage();
+    const howFar = job('Pitch bend').getByRole('combobox', { name: 'How far the pitch goes' });
+    expect(howFar).toHaveDisplayValue('2 half steps up and down');
+    await user.selectOptions(howFar, '12 half steps up and down');
+    expect(deck.bend).toHaveBeenCalledExactlyOnceWith(12);
+    await waitFor(() => {
+      expect(howFar).toHaveDisplayValue('12 half steps up and down');
+    });
+  });
+
   it('learn nothing more after the page is left', async () => {
     const { deck, user } = await openPage();
     await user.click(button('Learn: Volume'));
@@ -111,7 +122,7 @@ describe('what a MIDI device does', () => {
   it('opens the next part, and the first one after the last', async () => {
     const { deck, user } = await open();
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     const nextPart = async (section: number) => {
       deck.tell('control', { kind: 'do', command: 'nextPart' });
       await waitFor(() => {

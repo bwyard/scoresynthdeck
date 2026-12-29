@@ -70,7 +70,7 @@
     <Button onclick={() => session.show('sample')}>Back to it</Button>
   </Where>
   {#if sample && !sample.isMissing}
-    <section class="seen">
+    <section class="seen" aria-label="The sample">
       <Waveform
         label="Touch a piece, or drag a line"
         outline={viewing.outline}
@@ -84,7 +84,7 @@
       />
       <Closer {viewing} around={piece?.from ?? 0} />
     </section>
-    <section class="ways">
+    <section class="ways" aria-label="How to cut it">
       {#each WAYS as { way, name } (way)}
         <Button
           size="tight"
@@ -111,7 +111,7 @@
         <span></span>
       {/if}
     </section>
-    <section class="pieces">
+    <section class="pieces" aria-label="This piece">
       <span role="group" aria-label="Piece">
         <Button
           size="tight"
@@ -135,7 +135,7 @@
         >
       </span>
       <Button size="tight" disabled={chopping.chosen === 0} onclick={chopping.removeLine}
-        >Take line away</Button
+        >Take line out</Button
       >
       <Button
         size="tight"

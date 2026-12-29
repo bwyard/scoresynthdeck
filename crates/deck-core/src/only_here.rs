@@ -1,9 +1,12 @@
 //! A part that is different in one place of the song only. It is a part of its own that follows the usual one
 //! in everything that was not changed in it.
 
+use crate::extra::{Special, in_order};
+use crate::hits::{Hit, in_time};
 use crate::mix::Level;
-use crate::sections::{Place, Section, SectionName};
-use crate::song::{Layer, Song};
+use crate::section_name::SectionName;
+use crate::sections::{Place, Section};
+use crate::song::{Layer, STEPS, Song};
 
 /// What it is after a change of the usual one, unless it was changed here before.
 fn followed<T: PartialEq>(before: &T, now: T, here: T) -> T {
@@ -29,11 +32,13 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
     let mut layer = Layer {
         id: here.id,
         notes: followed(&before.notes, now.notes.clone(), here.notes),
+        together: here.together,
         take: followed(&before.take, now.take.clone(), here.take),
         lines: followed(&before.lines, now.lines.clone(), here.lines),
         output: followed(&before.output, now.output, here.output),
         bars: followed(&before.bars, now.bars, here.bars),
         sweep: followed(&before.sweep, now.sweep.clone(), here.sweep),
+        strip: followed(&before.strip, now.strip, here.strip),
         ..Layer::default()
     };
     layer.set_level(level);
@@ -78,27 +83,62 @@ fn layers_followed(before: &[Layer], now: &[Layer], here: Vec<Layer>) -> Vec<Lay
     layers
 }
 
+/// All that a part plays in the beat: on the 16 steps, and between them, and what is special about it.
+type Steps = [Option<u8>; STEPS];
+type Row<'a> = (Option<&'a Steps>, (Vec<Hit>, Vec<Special>));
+
+fn row(section: &Section, part: usize) -> Row<'_> {
+    let hits = section.between.iter().copied();
+    let special = section.special.iter().copied();
+    (
+        section.steps.get(part),
+        (
+            hits.filter(|hit| usize::from(hit.part) == part).collect(),
+            special.filter(|it| usize::from(it.part) == part).collect(),
+        ),
+    )
+}
+
+type Beat = (Vec<Steps>, Vec<Hit>, Vec<Special>);
+
+/// The beat of every part goes along, unless it was changed here.
+fn beat_followed(before: &Section, now: &Section, here: &Section) -> Beat {
+    let rows = (0..here.steps.len()).map(|part| {
+        let mine = row(here, part);
+        if mine == row(before, part) {
+            row(now, part)
+        } else {
+            mine
+        }
+    });
+    let (steps, rest): (Vec<_>, Vec<_>) = rows.unzip();
+    let (between, special): (Vec<_>, Vec<_>) = rest.into_iter().unzip();
+    let steps = steps.into_iter().flatten().copied().collect();
+    (steps, in_time(between.concat()), in_order(special.concat()))
+}
+
 fn section_followed(before: &Section, now: &Section, here: Section) -> Section {
-    let rows = here.steps.into_iter().enumerate();
+    let (steps, between, special) = beat_followed(before, now, &here);
     Section {
         name: now.name,
         of: here.of,
         bars: followed(&before.bars, now.bars, here.bars),
-        steps: rows
-            .map(
-                |(part, here)| match (before.steps.get(part), now.steps.get(part)) {
-                    (Some(before), Some(now)) => followed(before, *now, here),
-                    _ => here,
-                },
-            )
-            .collect(),
+        steps,
+        between,
+        special,
         layers: layers_followed(&before.layers, &now.layers, here.layers),
         beat: level_followed(before.beat, now.beat, here.beat),
     }
 }
 
+/// The highest number of any layer.
+pub(crate) fn newest_number(sections: &[Section]) -> u32 {
+    let layers = sections.iter().flat_map(|section| &section.layers);
+    layers.map(|layer| layer.id).max().unwrap_or_default()
+}
+
 /// Gives every layer of these parts that has no number a new one.
-fn with_numbers(sections: &mut [Section], usual: usize) {
+pub(crate) fn with_numbers(sections: &mut [Section], usual: usize) {
     let mut family: Vec<&mut Layer> = (0..)
         .zip(sections)
         .filter(|(at, section)| *at == usual || section.of == Some(usual))
@@ -146,6 +186,8 @@ fn without(mut sections: Vec<Section>, gone: usize) -> (Vec<Section>, Option<usi
 fn is_as(section: &Section, usual: &Section) -> bool {
     section.bars == usual.bars
         && section.steps == usual.steps
+        && section.between == usual.between
+        && section.special == usual.special
         && section.beat == usual.beat
         && section.layers == usual.layers
 }
@@ -315,7 +357,8 @@ impl Song {
             return false;
         };
         let Some(at) = layer else {
-            return (&usual.steps, usual.beat) != (&self.steps, self.beat);
+            return (&usual.steps, &usual.between, &usual.special, usual.beat)
+                != (&self.steps, &self.between, &self.special, self.beat);
         };
         let here = self.layers.get(at);
         here.is_some_and(|here| numbered(&usual.layers, here.id) != Some(here))

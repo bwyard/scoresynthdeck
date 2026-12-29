@@ -7,7 +7,7 @@
 //! note, hands and seed give the same samples, bit for bit. [`Player`] is the only thing that changes in
 //! place, for whoever fills blocks of sound.
 //!
-//! Nothing is connected to the app yet.
+//! The app plays them in `deck-core`.
 
 mod bottle;
 mod hands;

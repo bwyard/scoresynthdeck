@@ -1,5 +1,7 @@
+import { beatOf, hitAt, moveHit } from './hits';
 import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
+import { createExtras } from './extras.svelte';
 import { createHearing } from './hearing.svelte';
 import {
   beatRows,
@@ -27,6 +29,7 @@ import {
   turnedBy,
   turnedTo,
   TURNS,
+  USUAL,
 } from './listing';
 import { layerName } from './layers';
 import { inRange, noteName } from './notes';
@@ -44,6 +47,8 @@ type Around = {
   readonly selected: () => number;
   readonly parts: () => number;
   readonly name: (part: number) => string;
+  /** Its sound, which another pad can have too. */
+  readonly soundOf: (part: number) => string | undefined;
   /** The note that a part adds. */
   readonly noteFor: (part: number) => number;
   readonly hear: (how: NoteChange) => void;
@@ -53,19 +58,20 @@ type Around = {
 };
 
 const RECORDS = 'Finish the recording first';
+const WRITES = 'What you play is written down';
 const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 const GO_ON_KNOB = 1;
 const GRID_KNOB = 2;
-/** What the buttons beside the list are for: one note, everything else, or the lines that are picked. */
-type Panel = 'note' | 'more' | 'lines';
+/** What the buttons are for: one note, what it has more, everything else, or the lines that are picked. */
+type Panel = 'note' | 'extra' | 'more' | 'lines';
 
 /** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
 export const createListing = (around: Around) => {
   const { tape, selected, parts, name, noteFor, hear, say } = around;
-  let isMore = $state(false);
-  /** How finely a layer is shown. The beat always has the same steps. */
-  let wantedGrid = $state(FIRST_GRID);
+  let open = $state<Exclude<Panel, 'lines'>>('note');
+  /** How finely the layers are shown, and the beats. */
+  const grids = $state({ layer: FIRST_GRID, beat: FIRST_GRID });
   let wanted = $state.raw<Shown | undefined>();
   let spot = $state.raw<Spot>({ step: 0, nth: 0 });
   /** Whether the list stays where it is while the song plays. It follows again after the next Play. */
@@ -88,13 +94,13 @@ export const createListing = (around: Around) => {
     return isWaiting(layer) ? `A note here gets ${name(selected())}` : hiddenText(layer, bars);
   });
 
-  const grid = $derived(shown.kind === 'beat' ? FIRST_GRID : wantedGrid);
+  const grid = $derived(grids[shown.kind]);
   const ticks = $derived(ticksOf(grid));
   const inBar = $derived(TICKS_IN_BAR / ticks);
-  /** A layer can be shorter than its part. */
-  const bars = $derived(roundOf(layer, tape.song));
-  const beat = $derived(shown.kind === 'beat' ? (tape.song.steps[shown.part] ?? []) : []);
-  const rows = $derived.by(() => (layer ? layerRows(layer, bars, ticks) : beatRows(beat)));
+  /** A layer can be shorter than its part. The beat goes round every bar. */
+  const bars = $derived(shown.kind === 'beat' ? 1 : roundOf(layer, tape.song));
+  const beat = $derived(shown.kind === 'beat' ? beatOf(tape.song, shown.part) : []);
+  const rows = $derived.by(() => (layer ? layerRows(layer, bars, ticks) : beatRows(beat, ticks)));
   const at = $derived(rowAt(rows, spot));
   const row = $derived<Row>(rows[at] ?? { step: 0, ticks, nth: 0 });
 
@@ -103,7 +109,7 @@ export const createListing = (around: Around) => {
       (part) =>
         part === selected() ||
         (shown.kind === 'beat' && part === shown.part) ||
-        tape.song.steps[part]?.some((note) => note !== null),
+        beatOf(tape.song, part).length > 0,
     );
     return [
       ...tape.song.layers.flatMap((one, index) =>
@@ -125,6 +131,13 @@ export const createListing = (around: Around) => {
 
   /** The part whose sound a new note gets. */
   const adding = $derived(shown.kind === 'beat' ? shown.part : selected());
+
+  const chosen = $derived(choices.findIndex((choice) => isSameShown(choice.shown, shown)));
+  /** Opens a layer, or the beat of a sound. */
+  const show = (next: Shown) => {
+    picking.close();
+    wanted = next;
+  };
 
   const isRecording = () => tape.recording || tape.listening;
   const isBusy = () => {
@@ -164,6 +177,10 @@ export const createListing = (around: Around) => {
       isHeld = true;
       spot = { step, nth: 0 };
     },
+    mark: () => {
+      const before = spot;
+      return () => spot === before;
+    },
     ticks: () => ticks,
     count: () => lastStepOf(rows) + 1,
     adding: () => ({ part: adding, note: noteFor(adding) }),
@@ -175,6 +192,17 @@ export const createListing = (around: Around) => {
   const hearing = createHearing(cursor, around.place);
   const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
 
+  const extras = createExtras({
+    shown: () => shown,
+    row: () => row,
+    parts,
+    name,
+    soundOf: around.soundOf,
+    soundAt: (index) => layer?.notes[index]?.sound,
+    onLine,
+    change,
+  });
+
   const add = async ({ step }: Row) => {
     const note = noteFor(adding);
     if (rows.some((one) => one.step === step && one.played?.note === note)) {
@@ -184,7 +212,7 @@ export const createListing = (around: Around) => {
     const before = spot;
     await change(
       shown.kind === 'beat'
-        ? { kind: 'step', part: shown.part, step, note }
+        ? hitAt(shown.part, step * ticks, note)
         : {
             kind: 'add',
             layer: shown.layer,
@@ -199,21 +227,26 @@ export const createListing = (around: Around) => {
     if (added && spot === before) spot = { step, nth: added.nth };
     say(`Added ${noteName(note)}. Undo takes it away`);
   };
+  /** So that a note can be added where there is none. */
+  const closeExtras = () => {
+    if (open === 'extra') open = 'note';
+  };
   const newLayer = async () => {
     if (isBusy()) return;
+    closeExtras();
     await tape.edit({ kind: 'newLayer' });
     wanted = { kind: 'layer', layer: tape.song.layers.findIndex(isWaiting) };
     spot = { step: 0, nth: 0 };
     say('Play a key, then press Add');
   };
-  const takeAway = async ({ step }: Row, { index = 0 }: Listed) => {
+  const takeAway = async ({ step }: Row, { index = 0, at = step * ticks }: Listed) => {
     const isDone = await (shown.kind === 'beat'
-      ? tape.edit({ kind: 'step', part: shown.part, step, note: null })
+      ? tape.edit(hitAt(shown.part, at, null))
       : change({ kind: 'remove', layer: shown.layer, index }));
-    if (isDone) say('Taken away. Undo brings it back');
+    if (isDone) say('Taken out. Undo brings it back');
   };
   const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
-    if (shown.kind === 'beat') return { kind: 'step', part: shown.part, step, note: value };
+    if (shown.kind === 'beat') return hitAt(shown.part, played?.at ?? step * ticks, value);
     const place = { layer: shown.layer, index: played?.index ?? 0 };
     if (what === 'note') return { kind: 'pitch', ...place, note: value };
     return what === 'loudness'
@@ -239,25 +272,23 @@ export const createListing = (around: Around) => {
     moves.set(from, to);
     if (spot === from) spot = to;
   };
-  const moveTo = (from: Spot, at: number, { index = 0 }: Listed) => {
-    if (shown.kind !== 'layer') return undefined;
-    const how = { kind: 'move', layer: shown.layer, index, at } as const;
-    return follow(from, how, (one) => one.played?.index === index);
-  };
-  const moveStep = (part: number, from: Spot, [step, to]: readonly [number, number]) => {
-    if (typeof beat[to] === 'number') {
-      say(`Step ${String(to + 1)} has a note already`);
+  const moveInBeat = (part: number, from: Spot, [at, to]: readonly [number, number]) => {
+    if (beat.some((one) => one.at === to)) {
+      say(`Step ${String(Math.floor(to / ticks) + 1)} has a note already`);
       return undefined;
     }
-    return follow(from, { kind: 'moveStep', part, from: step, to }, (one) => one.step === to);
+    return follow(from, moveHit(part, at, to), ({ played }) => played?.at === to);
+  };
+  const moveTo = (from: Spot, to: number, { index = 0, at = 0 }: Listed) => {
+    if (shown.kind === 'beat') return moveInBeat(shown.part, from, [at, to]);
+    const how = { kind: 'move', layer: shown.layer, index, at: to } as const;
+    return follow(from, how, (one) => one.played?.index === index);
   };
   const move = (by: number) =>
     onLine(({ step, played }, from) => {
       const to = step + by;
       if (!played || to < 0 || to > lastStep) return undefined;
-      return shown.kind === 'beat'
-        ? moveStep(shown.part, from, [step, to])
-        : moveTo(from, (played.at ?? 0) + by * ticks, played);
+      return moveTo(from, (played.at ?? 0) + by * ticks, played);
     });
   const straighten = () =>
     onLine(({ played }, from) => {
@@ -294,14 +325,11 @@ export const createListing = (around: Around) => {
   });
   /** Shows more steps or fewer, and stays at the same moment. No note is changed by it. */
   const setGrid = (next: number) => {
-    if (shown.kind === 'beat') {
-      say('The beat stays like this. A layer can have other steps');
-      return;
-    }
     const { step, played } = row;
     const moment = played?.at ?? step * ticks;
-    wantedGrid = inRange(next, 0, GRIDS.length - 1);
-    const same = rows.find((one) => one.played && one.played.index === played?.index);
+    grids[shown.kind] = inRange(next, 0, GRIDS.length - 1);
+    const isSame = (one?: Listed) => one?.at === played?.at && one?.index === played?.index;
+    const same = played && rows.find((one) => isSame(one.played));
     spot = same ?? { step: Math.floor(moment / ticks), nth: 0 };
     say('Every note stays where it is');
   };
@@ -313,10 +341,7 @@ export const createListing = (around: Around) => {
     ),
   );
 
-  const panel = $derived.by((): Panel => {
-    if (picking.isOpen) return 'lines';
-    return isMore ? 'more' : 'note';
-  });
+  const panel = $derived<Panel>(picking.isOpen ? 'lines' : open);
   const turnNote = (knob: number, next: (played: Listed, what: Turned) => number | undefined) => {
     const what = TURNS[knob - FIRST_TURN];
     if (what) void turn(what, (played) => next(played, what));
@@ -342,7 +367,7 @@ export const createListing = (around: Around) => {
       },
     },
     more: {
-      dials: () => [writing.slider(GO_ON_KNOB), ...(shown.kind === 'layer' ? [gridSlider] : [])],
+      dials: () => [writing.slider(GO_ON_KNOB), gridSlider],
       turnBy: (knob, clicks) => {
         if (knob === GO_ON_KNOB) writing.goOnFurther(clicks);
         if (knob === GRID_KNOB) setGrid(grid + clicks);
@@ -353,6 +378,7 @@ export const createListing = (around: Around) => {
         if (knob === GRID_KNOB) setGrid(chosenAt(gridSlider.choices, value));
       },
     },
+    extra: extras,
     lines: picking,
   };
   const dials = $derived.by((): readonly Slider[] =>
@@ -360,38 +386,54 @@ export const createListing = (around: Around) => {
   );
   /** After a copy, the button to paste is in reach. */
   const thenPaste = async (kept: Promise<boolean | undefined>) => {
-    if (await kept) isMore = true;
+    if (await kept) open = 'more';
   };
 
   return {
-    get choices() {
-      return choices;
+    /** All that it can show. */
+    get list() {
+      return {
+        name: 'What to show',
+        names: choices.map(({ name }) => name),
+        at: chosen,
+        pick: (at: number) => {
+          const choice = choices[at];
+          if (choice) show(choice.shown);
+        },
+      };
     },
-    /** Which of the choices is open. */
-    get chosen() {
-      return choices.findIndex((choice) => isSameShown(choice.shown, shown));
-    },
-    /** Opens a layer, or the beat of a sound. */
-    show: (next: Shown) => {
-      picking.close();
-      wanted = next;
-    },
+    show,
     writing,
     picking,
     hearing,
+    extras,
     get panel() {
       return panel;
     },
+    get isMore() {
+      return panel === 'more';
+    },
     /** Shows everything else that can be done, or goes back to the note of the line. */
     togglePanel: () => {
-      isMore = panel === 'note';
+      open = panel === 'note' ? 'more' : 'note';
       picking.close();
+    },
+    showMore: (isShown: boolean) => {
+      if (isShown) {
+        open = 'more';
+        picking.close();
+      } else if (open === 'more') open = 'note';
+    },
+    /** Shows what the note of this line can have beyond the note itself. */
+    showExtras: () => {
+      open = 'extra';
     },
     copy: () => thenPaste(picking.copy()),
     cut: () => thenPaste(picking.cut()),
     /** When another page opens. Nothing goes on there that can't be seen. */
     leave: () => {
       writing.stop();
+      open = 'note';
       picking.close();
       hearing.hearAll();
     },
@@ -410,7 +452,13 @@ export const createListing = (around: Around) => {
     },
     /** One line about what is shown. */
     get about() {
-      return writing.isOn ? 'What you play is written down' : about;
+      return writing.isOn ? WRITES : about;
+    },
+    /** The part of it that is not always so. */
+    get news() {
+      if (closed) return undefined;
+      if (writing.isOn) return WRITES;
+      return layer && about !== USUAL ? about : undefined;
     },
     get rows() {
       return rows;
@@ -438,7 +486,7 @@ export const createListing = (around: Around) => {
       return shown.kind === 'layer';
     },
     /** Whether this line plays now. */
-    isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, shown.kind === 'beat' ? 1 : bars)),
+    isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, bars)),
     get isFollowing() {
       return tape.playing && !isHeld;
     },

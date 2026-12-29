@@ -72,7 +72,7 @@
       {/each}
     </section>
   {/if}
-  <section class="second">
+  <section class="second" aria-label="Its key and more">
     {#each tunes as { name, now, by } (name)}
       <span role="group" aria-label={name}>
         <Button

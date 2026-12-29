@@ -9,7 +9,13 @@ beforeAll(async () => {
 });
 afterAll(() => real.close(app));
 
-const SHOW = 'What to show';
+const LAYERS = '.device [aria-label="What to show"] button';
+/** Opens the first layer from the list. */
+const showFirst = async () => {
+  await app.pressOnScreen('What to show');
+  const name = (await app.texts(LAYERS)).find((text) => text.startsWith('1 '));
+  await app.pressOnScreen(name ?? '1');
+};
 /** The notes in the list, from the top. */
 const NOTES = '.device [aria-label="Steps"] button b';
 const BUTTONS = '.device button';
@@ -59,6 +65,7 @@ describe('a whole song with only the page Notes', () => {
     await app.pressOnScreen('Main');
     await app.press('Note 60');
     await openNotes();
+    await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('More');
     await app.pressOnScreen('Keys write');
@@ -96,25 +103,26 @@ describe('a whole song with only the page Notes', () => {
   });
 
   it('puts notes between the steps, three in a beat', async () => {
-    await pressTimes('Fewer steps', 1);
-    await expect.poll(() => app.text('.device')).toContain('3 in a beat');
+    await pressTimes('Longer steps', 1);
+    await expect.poll(() => app.text('.device')).toContain('Eighth Triplet');
     await app.set('Line', 'Bar 1, step 11');
     await app.pressOnScreen('Close');
     await app.press('Note 72');
     await app.pressOnScreen('Add C5');
     await shows(['C4', 'E4', 'G4', 'C5']);
     await app.pressOnScreen('More');
-    await pressTimes('More steps', 1);
+    await pressTimes('Shorter steps', 1);
     await app.pressOnScreen('Close');
     await shows(['C4', 'E4', 'G4', 'C5']);
   });
 
   it('makes a second part with the same notes higher', async () => {
+    await app.pressOnScreen('More');
     await app.pressOnScreen('All parts');
-    await app.pressOnScreen('Copy this part and go on');
+    await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
     await app.pressOnScreen('Notes');
-    await app.setOnScreen(SHOW, '1 ');
+    await showFirst();
     await app.pressOnScreen('More');
     await app.pressOnScreen('Pick lines');
     await app.pressOnScreen('Pick all');
@@ -141,7 +149,7 @@ describe('a whole song with only the page Notes', () => {
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await openNotes();
-    await app.setOnScreen(SHOW, '1 ');
+    await showFirst();
     await shows(['F4', 'A4', 'C5', 'F5']);
   });
 });

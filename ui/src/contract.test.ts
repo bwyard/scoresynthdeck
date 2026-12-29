@@ -28,13 +28,19 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['learn', 'learn'],
   ['forget', 'forget'],
   ['reverse', 'turnRound'],
+  ['bend', 'bend'],
   ['shared_beat', 'sharedBeat'],
   ['share_beat', 'shareBeat'],
   ['use_output', 'useOutput'],
   ['plays_whole', 'playsWhole'],
+  ['play_once', 'playOnce'],
+  ['repeat', 'repeat'],
+  ['next_words', 'nextWords'],
+  ['pull_recorded', 'pullRecorded'],
   ['click', 'click'],
   ['volume', 'volume'],
   ['edit', 'edit'],
+  ['solo', 'solo'],
   ['hear', 'hear'],
   ['copy', 'copy'],
   ['paste', 'paste'],
@@ -62,6 +68,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['hear_loop', 'hearLoop'],
   ['throw_loop', 'throwLoop'],
   ['songs', 'songs'],
+  ['synths_used', 'synthsUsed'],
   ['open', 'open'],
   ['begin', 'begin'],
   ['check_leaving', 'checkLeaving'],
@@ -104,6 +111,9 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['use_sound', 'useSound'],
   ['name_sound', 'nameSound'],
   ['throw_sound', 'throwSound'],
+  ['note_clicks', 'noteClicks'],
+  ['click_notes', 'clickNotes'],
+  ['throw_click_notes', 'throwClickNotes'],
 ]);
 const ask = (to: Deck, [command, details]: Asked): unknown =>
   Reflect.apply(to[CALLS.get(command) ?? 'stop'], to, Object.values(details));
@@ -116,7 +126,7 @@ const stepsIn = (steps: unknown) =>
     ),
   );
 /** The pretend deck has a few sounds and jobs of its own, so those are not compared. */
-const OWN = ['sounds', 'sound', 'knobs', 'groups', 'parts', 'jobs', 'device'];
+const OWN = ['sounds', 'sound', 'knobs', 'groups', 'switches', 'parts', 'jobs', 'device'];
 const compared = (value: unknown): unknown =>
   JSON.parse(
     JSON.stringify(value ?? null, (name, inner: unknown) => {
@@ -126,6 +136,18 @@ const compared = (value: unknown): unknown =>
       return typeof inner === 'number' ? Number(inner.toFixed(5)) : inner;
     }),
   );
+
+/** It has sounds of its own on its pads. What the mixer does to them has to be the same. */
+const stripsOf = (parts: unknown) =>
+  (Array.isArray(parts) ? parts : []).map((part: { strip?: unknown }) => compared(part.strip));
+type Answer = { readonly told?: readonly (readonly [what: string, how: unknown])[] };
+const withoutSounds = (answer: unknown) => {
+  const { told = [], ...rest } = (answer ?? {}) as Answer;
+  return {
+    ...rest,
+    told: told.map(([what, how]) => [what, what === 'parts' ? stripsOf(how) : how]),
+  };
+};
 
 const answerOf = async (fake: Deck, asked: Asked) => {
   const tell = vi.fn<(what: string, how: unknown) => void>();
@@ -184,7 +206,8 @@ describe('the pretend deck answers as the real one', () => {
     const fake = createFakeDeck({}, []);
     await does.reduce(async (before, asked, at) => {
       await before;
-      expect([asked, await answerOf(fake, asked)]).toEqual([asked, wanted.get(name)?.[at]]);
+      const is = withoutSounds(await answerOf(fake, asked));
+      expect([asked, is]).toEqual([asked, withoutSounds(wanted.get(name)?.[at])]);
     }, Promise.resolve());
   });
 });

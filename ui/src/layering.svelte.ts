@@ -1,5 +1,6 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
+import type { Loop } from './length';
 import { inRange } from './notes';
 import { barsText, roundOf } from './song';
 import { TURN } from './parts';
@@ -27,6 +28,8 @@ type Row = {
   readonly when: When;
   /** Whether it is so only here. */
   readonly different: boolean;
+  /** Whether it has more than one sound that can get a layer of its own. */
+  readonly splits: boolean;
 };
 
 /** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
@@ -51,7 +54,15 @@ const PRESS = 0.1;
 
 export const volumeText = (volume: number) => String(Math.round(volume * 100));
 
-const BEAT = { layer: null, name: 'Beat', bars: 1, isWhole: true, most: 1, isMove: false } as const;
+const BEAT = {
+  layer: null,
+  name: 'Beat',
+  bars: 1,
+  isWhole: true,
+  most: 1,
+  isMove: false,
+  splits: false,
+} as const;
 const rowOf = (one: Layer, layer: number, song: Song): Row => {
   const isMove = one.sweep !== null;
   const most = isMove ? song.longestMove : song.bars;
@@ -67,6 +78,7 @@ const rowOf = (one: Layer, layer: number, song: Song): Row => {
     most,
     isMove,
     different: one.different,
+    splits: one.splits,
   };
 };
 export const rowsOf = (song: Song): readonly Row[] => [
@@ -159,6 +171,22 @@ export const createLayering = ({ tape, say }: Around) => {
     if (isIt) say('Finish the recording first');
     return isIt;
   };
+  const loop = $derived.by((): Loop | undefined => {
+    const layer = row?.layer ?? null;
+    const own = layer === null ? undefined : tape.song.layers[layer];
+    if (!canBeShorter || !row || row.isMove || layer === null || !own) return undefined;
+    const { most } = row;
+    return {
+      // With a layer less, or in another part, that number can be another layer.
+      key: [tape.song.open, tape.song.layers.length, layer].join(),
+      bars: row.bars,
+      most,
+      layers: [{ ...own, bars: null }],
+      change: (bars) => ({ kind: 'round', layer, bars: bars === most ? null : bars }),
+      isBusy,
+    };
+  });
+  const canSplit = $derived(row?.splits === true && !tape.recording && !tape.listening);
   const longer = (next: (bars: number) => number) => {
     if (canBeShorter && !isBusy()) void setBars(next);
   };
@@ -204,6 +232,11 @@ export const createLayering = ({ tape, say }: Around) => {
       choose(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
     },
+    /** The chosen layer as something with a length of its own, if it can have one. */
+    get loop() {
+      return loop;
+    },
+    /** Whether the chosen one can be shorter than it is at most. */
     get canBeShorter() {
       return canBeShorter;
     },
@@ -225,6 +258,18 @@ export const createLayering = ({ tape, say }: Around) => {
         return { kind: 'removeLayer', layer };
       });
     },
+    /** Whether every sound in it can get a layer of its own now. */
+    get canSplit() {
+      return canSplit;
+    },
+    split: () =>
+      inTurn(async () => {
+        const layer = row?.layer ?? null;
+        if (!canSplit || layer === null) return;
+        const before = rows.length;
+        if (!(await tape.edit({ kind: 'split', layer }))) return;
+        say(`It is ${String(rows.length - before + 1)} layers now. Undo makes it one again`);
+      }),
     get dials() {
       return dials;
     },

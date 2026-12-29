@@ -5,6 +5,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
@@ -16,6 +17,10 @@
   const sweep = $derived(tape.song.layers[row?.layer ?? -1]?.sweep);
   /** Where a move like this one is made. */
   const remade = $derived(sweep?.sound ? `pick ${sweep.sound}` : 'pick any layer');
+  /** A knob can choose a layer that is further down than the list shows. */
+  const showWhen = (isChosen: boolean) => (row: Element) => {
+    if (isChosen) row.scrollIntoView({ block: 'nearest' });
+  };
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -30,11 +35,11 @@
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
-    <Scroll>
+    <Scroll name="All layers">
       {#each layering.rows as one, at (at)}
         {const { name, muted, volume, isMove } = $derived(one)}
         {const about = $derived(aboutRow(one))}
-        <div class="row" role="group" aria-label={name}>
+        <div class="row" role="group" aria-label={name} {@attach showWhen(at === layering.at)}>
           <Button
             isLeft
             isOn={at === layering.at}
@@ -54,7 +59,7 @@
         </div>
       {/each}
     </Scroll>
-    <div class="change">
+    <div class="change" role="group" aria-label="Change this layer">
       {#if row}
         {#if sweep}
           <Slope {...sweep} />
@@ -71,15 +76,22 @@
             <Button onclick={layering.everywhere}>As loud in all parts</Button>
           {/if}
         {/if}
-        {#if layering.canBeShorter}
+        {#if row.isMove && layering.canBeShorter}
           <Turner
-            name={row.isMove ? '' : 'Length'}
+            name=""
             label="Length"
             text={barsText(row.bars)}
             less="Shorter"
             more="Longer"
             onturn={layering.longerBy}
           />
+        {/if}
+        {#if layering.loop}<LoopButton looping={session.looping} of="layer" />{/if}
+        {#if !row.isMove}
+          <Button onclick={() => session.show('pull')}>Pull into time</Button>
+        {/if}
+        {#if layering.canSplit}
+          <Button onclick={layering.split}>Split by sound</Button>
         {/if}
         <div class="pair">
           {#if !row.isMove}
@@ -126,6 +138,12 @@
     display: grid;
     align-content: start;
     gap: 0.4em;
+    /* The small screens that are only there to compare have less room. */
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for the line around the button that the arrows are at. */
+    padding: 0.3em;
+    margin: -0.3em;
   }
   .pair {
     display: grid;

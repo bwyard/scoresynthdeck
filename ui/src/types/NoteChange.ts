@@ -15,4 +15,16 @@ length: number, } | { "kind": "move", layer: number, index: number,
 /**
  * In ticks.
  */
-at: number, } | { "kind": "moveStep", part: number, from: number, to: number, } | { "kind": "step", part: number, step: number, note: number, };
+at: number, } | { "kind": "moveStep", part: number, from: number, to: number, } | { "kind": "hit", part: number, 
+/**
+ * In ticks.
+ */
+at: number, note: number, } | { "kind": "moveHit", part: number, 
+/**
+ * In ticks.
+ */
+from: number, to: number, } | { "kind": "chance", layer: number, index: number, chance: number, } | { "kind": "hitChance", part: number, 
+/**
+ * In ticks.
+ */
+at: number, chance: number, } | { "kind": "sound", layer: number, index: number, part: number, } | { "kind": "step", part: number, step: number, note: number, };

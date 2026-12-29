@@ -87,11 +87,11 @@ describe('the page Layers apart', () => {
     const { deck, user } = await openApart();
     expect(screen.queryByRole('button', { name: 'Whole song' })).toBeNull();
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     await user.click(button('Songs'));
     await user.click(button('Save its layers apart'));
     expect(button('Whole song')).toHaveAttribute('aria-pressed', 'true');
-    await user.click(button('Part 2'));
+    await user.click(button('New part'));
     expect(deck.layersApart).toHaveBeenLastCalledWith(false);
     await user.click(await screen.findByRole('button', { name: 'Make 2 files' }));
     expect(deck.saveApart).toHaveBeenLastCalledWith(false);

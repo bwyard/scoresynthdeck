@@ -7,23 +7,26 @@
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
+    /** Something to press at the begin of the line. */
+    before?: Snippet;
     /** Something to press at the end of the line. */
     children?: Snippet;
   };
   /** Where somebody is and how they got there. News takes the place of what comes next, but a trouble never does. */
-  const { news, path, next = '', children }: Props = $props();
+  const { news, path, next = '', before, children }: Props = $props();
   const BETWEEN = ' › ';
-  const before = untrack(() => news.said);
+  const old = untrack(() => news.said);
 </script>
 
-<header>
+<header role="group" aria-label="Where you are">
+  {@render before?.()}
   <div class={{ above: children }}>
     <h2>
       {#each path.filter(Boolean) as step, at (at)}
         {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
       {/each}
     </h2>
-    <p role="status" class={{ both: news.lasting }}>{newsText(news, { before, next })}</p>
+    <p role="status" class={{ both: news.lasting }}>{newsText(news, { before: old, next })}</p>
   </div>
   {@render children?.()}
 </header>

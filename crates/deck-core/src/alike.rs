@@ -67,6 +67,25 @@ impl Song {
                 ..section
             });
         };
+        self.with_same_layers(layer, |layer| layer.set_level(level))
+    }
+
+    /// The same, with the sliders of the mixer too, and on the same side. Its group stays its own.
+    #[must_use]
+    pub(crate) fn with_strip_everywhere(self, layer: usize) -> Self {
+        let Some(open) = self.layers.get(layer) else {
+            return self;
+        };
+        let (level, strip, speakers) = (open.level(), open.strip, open.output.speakers);
+        self.with_same_layers(layer, |layer| {
+            layer.set_level(level);
+            layer.strip = strip;
+            layer.output.speakers = speakers;
+        })
+    }
+
+    /// With a change of this layer of the open part, and of the one like it in every other part.
+    fn with_same_layers(self, layer: usize, change: impl Fn(&mut Layer)) -> Self {
         let samples = self.samples.clone();
         let mine = kinds(&self.layers, &samples)
             .into_iter()
@@ -80,7 +99,7 @@ impl Song {
                 .iter()
                 .position(|kind| *kind == mine);
             if let Some(layer) = same.and_then(|at| section.layers.get_mut(at)) {
-                layer.set_level(level);
+                change(layer);
             }
             section
         })

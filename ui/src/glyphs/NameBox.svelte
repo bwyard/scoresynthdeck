@@ -11,23 +11,25 @@
     label: string;
     /** What it is called now. */
     name?: string;
+    /** How many letters it can have. */
+    longest?: number;
     /** What the button says that takes the name. */
     done: string;
     ondone: (name: string) => void;
     onback: () => void;
   };
   /** A name to type, also without a keyboard. */
-  const { label, name = '', done, ondone, onback }: Props = $props();
+  const { label, name = '', longest = 40, done, ondone, onback }: Props = $props();
   let text = $derived(name);
   const isEmpty = $derived(text.trim() === '');
 </script>
 
-<div>
+<div role="group" aria-label="Type a name">
   <span>
     <TextBox
       {label}
       placeholder={label}
-      maxlength={40}
+      maxlength={longest}
       value={text}
       onchange={(next) => {
         text = next;
@@ -50,7 +52,7 @@
     {text}
     isName
     onchange={(next) => {
-      text = next;
+      text = [...next].slice(0, longest).join('');
     }}
   />
 </div>

@@ -32,6 +32,7 @@ fn saved(app: &App, folder: &Path, (tempo, bars): (f32, u8)) -> String {
         note: 60,
         velocity: 0.8,
         voice: first_parts()[usize::from(KEYS)],
+        extra: deck_core::Extra::default(),
     };
     let layer = Layer {
         notes: (0..bars).map(note).collect(),

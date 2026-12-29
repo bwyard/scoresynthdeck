@@ -1,22 +1,27 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { whereText } from '../../arranging';
+  import { partText } from '../../arranging';
+  import Namer from '../../glyphs/Namer.svelte';
   import StepRow from '../../glyphs/StepRow.svelte';
-  import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
+  import LineJumps from '../../sigils/LineJumps.svelte';
+  import StepExtras from '../../sigils/StepExtras.svelte';
   import StepLines from '../../sigils/StepLines.svelte';
   import StepNote from '../../sigils/StepNote.svelte';
-  import StepTools from '../../sigils/StepTools.svelte';
-  import Button from '../../sparks/Button.svelte';
-  import ChoiceBox from '../../sparks/ChoiceBox.svelte';
+  import TopLine from '../../sigils/TopLine.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
   type Props = { session: Session };
+  /** Which note is here? */
   const { session }: Props = $props();
-  const { listing, tape } = $derived(session);
-  const PANELS = { note: StepNote, more: StepTools, lines: StepLines } as const;
+  const { calm, listing, more, tape } = $derived(session);
+  const { names, at: shown, pick, name } = $derived(listing.list);
+  /** Beside the lines. What is behind More has a box of its own. */
+  const PANELS = { note: StepNote, extra: StepExtras, more: StepNote, lines: StepLines } as const;
   const Panel = $derived(PANELS[listing.panel]);
-  const isNote = $derived(listing.panel === 'note');
+  const isLines = $derived(listing.panel === 'lines');
+  const isAll = $derived(calm.has('every line'));
+  const hint = $derived(calm.hint('notes', 'Touch a line to choose it'));
 
   let list = $state<HTMLElement>();
   /** A line can be gone after OK. The arrows then go on from the one that is chosen. */
@@ -26,7 +31,7 @@
   };
   const pressLine = async () => {
     // With lines picked, OK is for going on, and never takes one of them away.
-    if (listing.panel !== 'lines') await listing.toggle();
+    if (!isLines) await listing.toggle();
     await goToLine();
   };
   let shownPanel = untrack(() => listing.panel);
@@ -34,34 +39,41 @@
   $effect(() => {
     if (listing.panel === shownPanel) return;
     shownPanel = listing.panel;
-    if (document.activeElement === document.body) void goToLine();
+    const isLost = document.activeElement === document.body;
+    if (isLines || listing.panel === 'extra' || (isLost && !more.box)) void goToLine();
   });
 </script>
 
 <div class="page">
-  <Where
-    news={session.news}
-    path={['Build', whereText(tape.song), 'Notes']}
-    next={listing.closed ? '' : listing.about}
-  >
-    <div class="layer">
-      <ChoiceBox
-        label="What to show"
-        choices={listing.choices}
-        at={listing.chosen}
-        onchange={(at) => {
-          const choice = listing.choices[at];
-          if (choice) listing.show(choice.shown);
-        }}
-      />
-    </div>
-    <Button onclick={listing.newLayer}>New layer</Button>
-    <Button onclick={session.commands.build}>All parts</Button>
-  </Where>
+  <TopLine {session} {hint} about={listing.news} where={partText(tape.song)}>
+    <Namer
+      name={names[shown] ?? ''}
+      before={{
+        name: 'Layer before',
+        isOff: shown <= 0,
+        go: () => {
+          pick(shown - 1);
+        },
+      }}
+      after={{
+        name: 'Layer after',
+        isOff: shown === names.length - 1,
+        go: () => {
+          pick(shown + 1);
+        },
+      }}
+      all={{
+        name,
+        go: () => {
+          more.open('list');
+        },
+      }}
+    />
+  </TopLine>
   {#if listing.closed}
     <p>{listing.closed}</p>
   {:else}
-    <section>
+    <section class={{ all: isAll }}>
       <div
         class="list"
         role="group"
@@ -84,10 +96,12 @@
             <StepRow
               {row}
               {isNow}
+              isLarge={!isAll}
               isChosen={at === listing.at}
               isPicked={listing.picking.has(row.step)}
               isFollowed={isNow && listing.isFollowing}
               onchoose={() => {
+                calm.use('notes');
                 listing.goTo(at);
               }}
               onok={pressLine}
@@ -95,45 +109,12 @@
           {/each}
         </Scroll>
       </div>
-      <div class="ways">
-        <Button
-          aria-label="Bar before"
-          note="bar"
-          disabled={!listing.hasBars}
-          onclick={() => {
-            listing.goToBar(-1);
-          }}>▲</Button
-        >
-        <Button
-          aria-label="Line before"
-          note="line"
-          onclick={() => {
-            listing.goTo(listing.at - 1);
-          }}>▲</Button
-        >
-        <Button
-          aria-label="Next line"
-          note="line"
-          onclick={() => {
-            listing.goTo(listing.at + 1);
-          }}>▼</Button
-        >
-        <Button
-          aria-label="Next bar"
-          note="bar"
-          disabled={!listing.hasBars}
-          onclick={() => {
-            listing.goToBar(1);
-          }}>▼</Button
-        >
-        <Button
-          aria-label={isNote ? 'More' : 'Close'}
-          note={isNote ? 'more' : 'close'}
-          isOn={!isNote}
-          onclick={listing.togglePanel}>{isNote ? '•••' : '✕'}</Button
-        >
-      </div>
-      <div class="change">
+      {#if isAll}
+        <div class="ways" role="group" aria-label="Go to another line">
+          <LineJumps {listing} />
+        </div>
+      {/if}
+      <div class="change" role="group" aria-label="Change it">
         <Panel {session} />
       </div>
     </section>
@@ -145,24 +126,28 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.35em;
+    gap: var(--gap);
     min-height: 0;
-  }
-  .layer {
-    max-width: 11.5em;
   }
   section {
     display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 0.8em;
+    min-height: 0;
+  }
+  .all {
     grid-template-columns: minmax(0, 1.25fr) 2.9em minmax(0, 1fr);
     gap: 0.6em;
-    min-height: 0;
   }
   .list {
     /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
-    --places: 2.9em 1.4em 2.6em 2em 2.4em minmax(0, 1fr);
+    --places: 2.9em 1.6em 3em 2.2em 2.6em minmax(0, 1fr);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
+  }
+  .all > .list {
+    --places: 2.9em 1.4em 2.6em 2em 2.4em minmax(0, 1fr);
   }
   .headings {
     display: grid;
@@ -192,7 +177,14 @@
   }
   .change {
     display: grid;
+    align-content: start;
+    gap: 0.8em;
+    min-height: 0;
+  }
+  .all > .change,
+  .change:has(> :global(:nth-child(4))) {
     align-content: space-between;
+    gap: 0;
   }
   p {
     align-self: center;

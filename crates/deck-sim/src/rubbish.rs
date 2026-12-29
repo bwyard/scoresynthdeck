@@ -12,8 +12,8 @@ use crate::midi::Device;
 use crate::pretend_disk::Pretend;
 use crate::sounds;
 use deck_core::{
-    Alone, Arrange, BAR, BEAT, Change, Deck, EffectDial, Event, KEYS, Layer, Note, Order, Point,
-    STEP, Song, Span, SpanChange, SweepDial, Take, Track,
+    Alone, Arrange, BAR, BEAT, Change, Deck, EffectDial, Event, Extra, KEYS, Layer, Note, Order,
+    Point, STEP, Song, Span, SpanChange, SweepDial, Take, Track,
 };
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -54,6 +54,7 @@ fn full() -> Song {
         note: 60,
         velocity: 0.5,
         voice: song.parts[0],
+        extra: Extra::default(),
     };
     let take = Take {
         id: 1,
@@ -79,6 +80,11 @@ fn full() -> Song {
     let (part, step, note) = (1, 0, Some(33));
     [
         Change::Step { part, step, note },
+        Change::Hit {
+            part,
+            at: 160,
+            note,
+        },
         Change::Arrange { how: Arrange::Copy },
         Change::Arrange {
             how: Arrange::Times { place: 0, times: 2 },
@@ -340,7 +346,7 @@ fn settings_work(bytes: &[u8], messages: &[Vec<u8>]) -> Result<(), TestCaseError
     put(&disk, "settings.json", bytes);
     let chosen = gear::read(songs(&disk));
     prop_assert!((0.0..=1.0).contains(&chosen.volume), "{}", chosen.volume);
-    let mut jobs = Jobs::new(chosen.jobs);
+    let mut jobs = Jobs::new(chosen.jobs, chosen.bend);
     for message in messages {
         jobs.hear("Keys", message);
     }
@@ -354,9 +360,11 @@ fn settings_work(bytes: &[u8], messages: &[Vec<u8>]) -> Result<(), TestCaseError
 fn message() -> impl Strategy<Value = Vec<u8>> {
     let notes = (0x80_u8..0xA0, 30_u8..70, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
     let knobs = (0xB0_u8..0xC0, 0_u8..=127, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
+    let wheels = (0xE0_u8..0xF0, 0_u8..=127, 0_u8..=127).prop_map(|(a, b, c)| vec![a, b, c]);
     prop_oneof![
         4 => notes,
         2 => knobs,
+        1 => wheels,
         1 => prop::collection::vec(any::<u8>(), 0..6),
     ]
 }

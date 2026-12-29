@@ -1,120 +1,61 @@
 <script lang="ts">
   import { partText } from '../../arranging';
-  import { colourOf, partName } from '../../parts';
-  import { noteName } from '../../notes';
+  import { colourOf } from '../../parts';
+  import Namer from '../../glyphs/Namer.svelte';
   import Button from '../../sparks/Button.svelte';
-  import { capital } from '../../paths';
   import type { Session } from '../../session.svelte';
+  import OtherSounds from '../../sigils/OtherSounds.svelte';
   import SongSettings from '../../sigils/SongSettings.svelte';
+  import StepPages from '../../sigils/StepPages.svelte';
   import Steps from '../../sigils/Steps.svelte';
-  import Swing from '../../sigils/Swing.svelte';
-  import Where from '../../glyphs/Where.svelte';
+  import TopLine from '../../sigils/TopLine.svelte';
 
   type Props = {
     session: Session;
     /** Shows all sounds at once, where there is room for them. */
     onall?: () => void;
   };
+  /** Which steps play? */
   const { session, onall }: Props = $props();
 
-  const others = $derived(
-    session.beatParts.filter(
-      (part) =>
-        part !== session.selected && session.tape.song.steps[part]?.some((note) => note !== null),
-    ),
-  );
+  const hint = $derived(session.calm.hint('beat', session.stepText));
+  const missed = $derived(session.beating.missedBy([session.selected]));
 </script>
 
 <div>
-  <Where
-    news={session.news}
-    path={['Beat', capital(partName(session.selected)), partText(session.tape.song)]}
-    next="Hit a pad to go to its beat"
-  />
-  <header>
-    <Button size="tight" aria-label="Sound before" onclick={session.commands.previousSound}
-      >◀</Button
-    >
-    <strong
-      style:color={colourOf(session.selected)}
-      class={{ playing: session.lights.isPlaying(session.selected) }}
-      >{session.padName(session.selected)}</strong
-    >
-    <Button size="tight" aria-label="Sound after" onclick={session.commands.nextSound}>▶</Button>
-    <p>
-      {session.stepNote === undefined
-        ? 'Touch a step to add it'
-        : `Touch a step to add ${noteName(session.stepNote)}`}
-    </p>
-    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
-  </header>
+  <TopLine {session} {hint} about={missed} where={partText(session.tape.song)}>
+    <Namer
+      name={session.padName(session.selected)}
+      colour={colourOf(session.selected)}
+      isPlaying={session.lights.isPlaying(session.selected)}
+      before={{ name: 'Sound before', go: session.commands.previousSound }}
+      after={{ name: 'Sound after', go: session.commands.nextSound }}
+      all={{ name: 'All sounds', go: session.commands.sounds }}
+    />
+  </TopLine>
   <Steps {session} />
-  <p class="others">
-    {#if others.length}
-      Also playing:
-      {#each others as part (part)}
-        <span style:--colour={colourOf(part)} class={{ playing: session.lights.isPlaying(part) }}
-          >{session.padName(part)}</span
-        >
-      {/each}
-    {:else}
-      No other sound has a beat yet
-    {/if}
-  </p>
-  <footer>
+  {#if session.calm.has('other sounds')}<OtherSounds {session} />{/if}
+  <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />
-    <Swing tape={session.tape} />
+    <i></i>
+    <StepPages beating={session.beating} />
+    {#if onall}<Button size="tight" onclick={onall}>Show all sounds</Button>{/if}
   </footer>
 </div>
 
 <style>
   div {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.3rem;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    white-space: nowrap;
-  }
-  /* Wide enough for a finger. */
-  header > :global(button) {
-    min-width: 44px;
-  }
-  strong {
-    padding: 0 0.4rem;
-    border-radius: 6px;
-    font-size: 1.5rem;
-    line-height: 1.2;
-  }
-  p {
-    margin: 0;
-    font-size: 1rem;
-    line-height: 1.25;
-  }
-  header p {
-    flex: 1;
-  }
-  .others {
-    padding: 2px 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  span {
-    padding: 0 0.3rem;
-    border-radius: 5px;
-    color: var(--colour);
-  }
-  .playing {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
+    gap: var(--gap);
   }
   footer {
     display: flex;
-    gap: 1.5rem;
+    align-items: center;
+    gap: 1rem;
+  }
+  i {
+    flex: 1;
   }
 </style>

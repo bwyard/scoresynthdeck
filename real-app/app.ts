@@ -14,15 +14,20 @@ import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
 import {
   buttonsOnOthers,
+  countNotes,
   findCap,
   findSpot,
+  fingerRoom,
+  framed,
   keepNews,
+  layoutOf,
   type Place,
   readNews,
   setTo,
   sizes,
   textOf,
   textThatDoesNotFit,
+  walkWithArrows,
 } from './inside';
 import { createProcesses, type Processes } from './processes';
 import { startSoundCard } from './sound-card';
@@ -32,6 +37,8 @@ import { whatStillWorks } from './still';
 const ROOT = resolve(import.meta.dirname, '..');
 const BUILT = resolve(ROOT, process.env.CARGO_TARGET_DIR ?? 'target', 'release', 'deck-sim');
 const HOLD = 60;
+/** Of the picture on the 8 inch screen, in millimetres. */
+const SCREEN_WIDTH = 172.8;
 
 /** Keeps the window so busy that it does nothing else for a while. */
 const beBusy = (milliseconds: number) => {
@@ -144,11 +151,13 @@ export const createApp = (options: Options) => {
         writeSync(line, Uint8Array.from(message)),
       /** Lets the window hang, and is over when it goes on. */
       hang: (milliseconds: number) => browser.run(beBusy, milliseconds),
+      countNotes: () => browser.run(countNotes),
       letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),
       texts: (selector: string) => browser.run(textOf, selector),
       text,
+      layoutOf: (selector: string) => browser.run(layoutOf, selector),
       textThatDoesNotFit: () => browser.run(textThatDoesNotFit),
       /** For a test that waits in vain: which part of the way from the deck to the window stands still. */
       whatStillWorks: () =>
@@ -160,6 +169,10 @@ export const createApp = (options: Options) => {
           players,
         }),
       buttonsOnOthers: () => browser.run(buttonsOnOthers),
+      framed: async () => (await browser.run(framed)).join(' and '),
+      walkWithArrows: () => browser.run(walkWithArrows),
+      /** Of a button on the 8 inch screen: how wide and how high, in millimetres. */
+      fingerRoom: (name: string) => browser.run(fingerRoom, name, SCREEN_WIDTH),
       /** What a second copy of the app says when somebody starts it now. */
       startAgain: async () => {
         const second = await openBrowser(processes, BUILT, environment);

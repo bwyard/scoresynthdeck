@@ -20,7 +20,7 @@
     <Button onclick={() => session.show('layers')}>Layers</Button>
   </Where>
   <section>
-    <Scroll>
+    <Scroll name="All kept loops">
       {#each keeping.loops as loop, at (loop.name)}
         <Button
           isLeft
@@ -37,7 +37,7 @@
         </p>
       {/each}
     </Scroll>
-    <div class="change">
+    <div class="change" role="group" aria-label="Keep, put and hear">
       {#if layering.row?.isMove}
         <p>A slow move stays in its song. Pick another layer to keep.</p>
       {:else if !keeping.isAsking}

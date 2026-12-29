@@ -56,15 +56,15 @@ describe.each([true, false])('Ending on Build, with only the screen of the deck:
   it('is chosen with the fourth knob, and is for one place', async () => {
     const { session, turn, user } = await openKnobs(device);
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     expect(session.dials.map(({ name, text }) => `${name} ${text}`)[3]).toBe('Ending None');
     turn(3, 1);
     await expect
       .poll(notes)
-      .toEqual(['Part 1, place 1, once', 'Part 2, place 2, once, silence 1 beat']);
+      .toEqual(['New part, place 1, once', 'New part, place 2, once, silence 1 beat']);
     turn(3, 100);
     await expect.poll(() => notes()[1]).toMatch(/once, fade out \d bars?$/);
-    await user.click(button(/^Part 1, place 1/));
+    await user.click(button(/^New part, place 1/));
     expect(session.dials[3]?.text).toBe('None');
   });
 

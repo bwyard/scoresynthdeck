@@ -248,6 +248,19 @@ impl Sweep {
         }
     }
 
+    /// Only what it is until then.
+    fn until(self, ticks: i64) -> Self {
+        let goes_on = self.points.last().is_some_and(|last| last.at >= ticks);
+        let end = value_at(&self.points, ticks as f64).filter(|_| goes_on);
+        let end = end.map(|value| SweepPoint { at: ticks, value });
+        let inside = self.points.into_iter().filter(|point| point.at < ticks);
+        Self {
+            ticks,
+            points: inside.chain(end).collect(),
+            ..self
+        }
+    }
+
     /// With a straight line between these two in place of what was there. The first one is not later.
     fn with_line(self, from: Option<SweepPoint>, to: SweepPoint) -> Self {
         let begin = from.map_or(to.at, |from| from.at);
@@ -460,6 +473,21 @@ impl Song {
         let length = layer.sweep_length();
         let sweep = layer.sweep.map(|sweep| sweep.lasting(length).turned(turn));
         self.with_sweep(Layer { sweep, ..layer })
+    }
+
+    /// With the moves of the open part no longer than so many bars. What came later in them is gone.
+    #[must_use]
+    pub fn with_moves_until(mut self, bars: u8) -> Self {
+        let bars = bars.max(1);
+        for layer in &mut self.layers {
+            let length = layer.sweep_length();
+            if length > i64::from(bars) * BAR {
+                let sweep = layer.sweep.take().map(|sweep| sweep.lasting(length));
+                layer.bars = sweep.as_ref().map_or(layer.bars, |_| Some(bars));
+                layer.sweep = sweep.map(|sweep| sweep.until(i64::from(bars) * BAR));
+            }
+        }
+        self
     }
 
     /// With as few points in its moves as they need. It is for when all of a turn is there.

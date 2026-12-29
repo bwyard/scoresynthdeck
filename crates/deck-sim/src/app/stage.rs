@@ -21,7 +21,7 @@ const CHANGED: &str =
 const LIVE: &str =
     "you play live, and that is not saved. Turn it off first in Settings, Playing live";
 
-/// Whether this takes something away that somebody made.
+/// Whether this takes something away that somebody made, or puts something else in its place.
 fn takes_away(change: Change) -> bool {
     matches!(
         change,
@@ -29,8 +29,14 @@ fn takes_away(change: Change) -> bool {
             | Change::ClearLines
             | Change::RemoveLayer { .. }
             | Change::Clear
+            | Change::Pull { .. }
+            | Change::StripEverywhere { .. }
+            | Change::Split { .. }
             | Change::Note {
                 how: NoteChange::Remove { .. }
+                    | NoteChange::Chance { .. }
+                    | NoteChange::HitChance { .. }
+                    | NoteChange::Sound { .. }
             }
             | Change::Notes {
                 how: SpanChange::TakeAway { .. }
@@ -64,7 +70,11 @@ impl App {
     }
 
     pub fn check_change(&self, change: Change) -> Answer<()> {
-        if takes_away(change) {
+        let is_cut = || match change {
+            Change::Bars { bars } => self.look(|recorder| recorder.song().is_cut_by(bars)),
+            _ => false,
+        };
+        if takes_away(change) || is_cut() {
             self.check_lock()?;
         }
         Ok(())
@@ -176,7 +186,7 @@ mod tests {
     use super::super::faults::{Plugs, RATE, USUAL, told};
     use super::*;
     use crate::midi::Device;
-    use deck_core::{BAR, KEYS, Layer, MixDial, Note, STEP, Song, When};
+    use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
     use proptest::prelude::*;
     use serde_json::{Value, json};
     use std::path::Path;
@@ -223,6 +233,7 @@ mod tests {
                     note,
                     velocity: 0.8,
                     voice,
+                    extra: Extra::default(),
                 }],
                 ..Layer::default()
             }]
@@ -489,11 +500,39 @@ mod tests {
             step: 0,
             note: 33,
         };
+        let pull = Pull {
+            grid: Grid::default(),
+            how_far: HowFar::FULLY,
+        };
         for how in [
             Change::Clear,
             Change::ClearLines,
             Change::Erase { from: 0, to: 9 },
             Change::RemoveLayer { layer: 0 },
+            Change::Pull { layer: 0, pull },
+            Change::Note {
+                how: NoteChange::Chance {
+                    layer: 0,
+                    index: 0,
+                    chance: 50,
+                },
+            },
+            Change::Note {
+                how: NoteChange::HitChance {
+                    part: 1,
+                    at: 0,
+                    chance: 50,
+                },
+            },
+            Change::Note {
+                how: NoteChange::Sound {
+                    layer: 0,
+                    index: 0,
+                    part: 3,
+                },
+            },
+            Change::StripEverywhere { layer: 0 },
+            Change::Split { layer: 0 },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },
             },
@@ -697,5 +736,93 @@ mod tests {
         app.step(Order::Song, |recorder| recorder.finished(None));
         let length = app.look(|recorder| recorder.song().layers[1].notes[0].length);
         assert!((length - BAR / 4).abs() < 60, "{length}");
+    }
+
+    /// What a second of a held key gives: how many hits, and what is heard of them.
+    fn second_of(plugs: &Plugs, app: &App) -> (usize, f32) {
+        let (mut hits, mut loudest) = (0, 0.0_f32);
+        for _ in 0..100 {
+            let sound = plugs.hear(app, BAR_FRAMES / 100);
+            loudest = sound.iter().fold(loudest, |most, x| most.max(x.abs()));
+            hits += told(app).iter().filter(|(what, _)| what == "loop").count();
+        }
+        (hits, loudest)
+    }
+
+    /// The song plays only silence, so that everything heard is from the hand.
+    fn on_stage_with_repeats() -> (tempfile::TempDir, Plugs, App, String) {
+        let (folder, plugs, app, name) = on_stage();
+        app.wires.order(Order::Click(false));
+        app.wires
+            .order(Order::Repeat(Some(deck_core::Grid::default())));
+        (folder, plugs, app, name)
+    }
+
+    #[test]
+    fn a_roll_recorded_while_playing_live_is_not_saved_and_goes_with_the_way_back() {
+        let (folder, plugs, app, name) = on_stage_with_repeats();
+        let saved = song_of(&app);
+        app.begin_live_in(folder.path()).unwrap();
+        let files = files_in(folder.path());
+        app.step(Order::Song, Recorder::started);
+        run(&app);
+        app.wires.order(key(60, true));
+        assert!(second_of(&plugs, &app).0 >= 15);
+        app.wires.order(key(60, false));
+        second_of(&plugs, &app);
+        let now = app.wires.position();
+        app.step(Order::Song, |recorder| recorder.finished(now));
+        let count = |song: &Song| {
+            song.layers
+                .iter()
+                .map(|layer| layer.notes.len())
+                .sum::<usize>()
+        };
+        assert!(count(&song_of(&app)) >= count(&saved) + 15);
+        app.keep_in(folder.path());
+        assert_eq!(files_in(folder.path()), files);
+
+        app.end_live_in(folder.path(), false, &Nobody).unwrap();
+        app.keep_in(folder.path());
+        assert_eq!(song_of(&app).layers, saved.layers);
+        let on_disk = files::open(folder.path(), &name).unwrap();
+        assert_eq!(on_disk.layers, saved.layers);
+    }
+
+    #[test]
+    fn panic_ends_every_repeat_and_the_next_press_repeats_again() {
+        let (_folder, plugs, app, _) = on_stage_with_repeats();
+        app.wires.order(key(60, true));
+        app.wires.order(key(64, true));
+        app.wires.order(Order::Hit {
+            part: 2,
+            velocity: 0.9,
+        });
+        let (hits, loudest) = second_of(&plugs, &app);
+        assert!(hits > 30 && loudest > 0.01, "{hits} {loudest}");
+        app.wires.order(Order::Panic);
+        plugs.hear(&app, BAR_FRAMES / 10);
+        told(&app);
+        let (hits, loudest) = second_of(&plugs, &app);
+        assert_eq!((hits, loudest.to_bits()), (0, 0));
+        // The hands come up later, and nothing begins again.
+        app.wires.order(key(60, false));
+        assert_eq!(second_of(&plugs, &app).0, 0);
+        app.wires.order(key(60, true));
+        assert!(second_of(&plugs, &app).0 > 5);
+    }
+
+    #[test]
+    fn a_locked_deck_still_repeats() {
+        let (_folder, plugs, app, _) = on_stage_with_repeats();
+        app.lock(true);
+        run(&app);
+        app.wires.order(key(60, true));
+        assert!(second_of(&plugs, &app).0 >= 15);
+        app.wires.order(key(60, false));
+        plugs.hear(&app, BAR_FRAMES / 10);
+        told(&app);
+        // The note of the song itself comes once in every bar.
+        assert!(second_of(&plugs, &app).0 <= 2);
     }
 }

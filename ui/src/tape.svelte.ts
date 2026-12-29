@@ -21,6 +21,10 @@ type Around = {
   readonly say: (message: string) => void;
   /** The place in the order that is chosen. */
   readonly chosen: () => number;
+  /** The first recording is over, and made the loop as long as it is. */
+  readonly onfirst: () => void;
+  /** Another song was begun, with nothing of the old one. */
+  readonly begun: () => void;
 };
 
 /** A knob that was turned again changes the layer it had. */
@@ -32,10 +36,11 @@ const addedText = (before: readonly Layer[], after: readonly Layer[]) => {
 };
 
 /** The song: playing, recording and changing it. */
-export const createTape = (deck: Deck, { say, chosen }: Around) => {
+export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) => {
   let song = $state.raw<Song>(EMPTY);
   const inOrder = createInOrder();
-  const follow = (ask: () => Promise<Song>) =>
+  /** Shows the song that this gives, unless something that was asked later is shown already. */
+  const take = (ask: () => Promise<Song>) =>
     inOrder(ask, (next) => {
       song = next;
     });
@@ -64,15 +69,20 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     saved = await deck.songs();
   };
 
+  /** Gives the reason when it could not. */
+  const tryEdit = async (change: Change) => {
+    try {
+      await take(() => deck.edit(change));
+      return undefined;
+    } catch (problem) {
+      return String(problem);
+    }
+  };
   /** Says whether it could. */
   const edit = async (change: Change) => {
-    try {
-      await follow(() => deck.edit(change));
-      return true;
-    } catch (problem) {
-      say(`Not done: ${String(problem)}`);
-      return false;
-    }
+    const problem = await tryEdit(change);
+    if (problem !== undefined) say(`Not done: ${problem}`);
+    return problem === undefined;
   };
 
   /** Plays from the beginning. What is recorded always goes into the part that is open. */
@@ -99,23 +109,32 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
 
   const isRecording = () => layersBefore !== null;
   const finishRecording = async (before: readonly Layer[]) => {
+    const isFirst = song.grows;
     layersBefore = null;
     paused = false;
-    await follow(() => deck.record(false));
+    await take(() => deck.record(false));
+    if (isFirst && song.layers.length > before.length) onfirst();
     say(addedText(before, song.layers));
   };
   const startRecording = async () => {
     layersBefore = song.layers;
     try {
-      await deck.record(true);
+      await take(() => deck.record(true));
     } catch (problem) {
       layersBefore = null;
       say(`Not recording: ${String(problem)}`);
       return;
     }
-    await runOpenPart();
+    // The first loop begins where it is counted in, also when only the click was going.
+    if (song.grows) await run(true, 'part');
+    else await runOpenPart();
     // Without any sound it is over already.
-    if (isRecording()) say('What you play or turn goes round in the loop');
+    if (isRecording())
+      say(
+        song.grows
+          ? 'Press Record again and it goes round'
+          : 'What you play or turn goes round in the loop',
+      );
   };
 
   /** Whether it is open, and still wanted. */
@@ -172,7 +191,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     }
     paused = !paused;
     say(paused ? 'Try anything. Nothing is recorded' : 'It records again');
-    await follow(() => deck.pause(paused));
+    await take(() => deck.pause(paused));
   };
 
   const hasStopped = () => {
@@ -267,6 +286,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
       waiting = playing ? to : null;
     },
     edit,
+    tryEdit,
     /** Changes the parts or their order, and says whether it could. */
     arrange: async (how: Arrange) => {
       if (layersBefore !== null || isListening()) {
@@ -295,10 +315,10 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
     playOnly: deck.playOnly,
     copy: deck.copy,
     paste: async (track: Track, at: number) => {
-      await follow(() => deck.paste(track, at));
+      await take(() => deck.paste(track, at));
     },
     draw: async (stroke: readonly Point[]) => {
-      await follow(() => deck.draw(stroke));
+      await take(() => deck.draw(stroke));
       say('Undo takes the last line away');
     },
     erase: async (from: number, to: number) => {
@@ -335,7 +355,7 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
         say('Finish the recording first');
         return;
       }
-      await follow(async () => (await deck.undo()).song);
+      await take(async () => (await deck.undo()).song);
       say(layersBefore === null ? 'Undone' : 'Undone. Again takes the one before');
     },
     /** Begins another song. The old one is kept in the list. */
@@ -346,11 +366,12 @@ export const createTape = (deck: Deck, { say, chosen }: Around) => {
       const message = await deck.begin().then(
         (old) => {
           if (microphone === 'open') microphone = 'closed';
+          begun();
           return old ? 'A new song. The other one is in Songs' : 'A new song';
         },
         (problem: unknown) => `No new song: ${String(problem)}`,
       );
-      await follow(async () => (await deck.everything()).song);
+      await take(async () => (await deck.everything()).song);
       await look();
       say(message);
     },

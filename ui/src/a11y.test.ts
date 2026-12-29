@@ -5,63 +5,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import page from '../index.html?raw';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
+import { jump } from './steer';
 import { createFakeDeck } from './test/fake-deck';
+import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
 
 /** Contrast needs a real page with sizes and colours, which the pretend one here does not have. */
 const RULES = { 'color-contrast': { enabled: false } };
 
-const SCREEN_PAGES = ['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help'] as const;
-const OWN = ['Sounds', 'My samples'] as const;
-const MINE = ['Sounds', 'My sounds'] as const;
-const CHANGE = [...OWN, 'Door', 'Change this sample'] as const;
-/** What is one or more buttons further than Main, and the name of what is there then. */
-const FURTHER = [
-  { page: 'Shape', way: ['Shape'], there: 'Start' },
-  { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
-  { page: 'Effects', way: ['Effects'], there: 'Reverb' },
-  { page: 'Groups', way: ['Groups'], there: 'Group 1' },
-  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
-  { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
-  { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
-  { page: 'My sounds', way: MINE, label: 'My sounds' },
-  { page: 'Name of a sound', way: [...MINE, 'Keep this sound'], label: 'Letters' },
-  { page: 'Open a sample', way: [...OWN, 'Open a sample'], label: 'Places' },
-  { page: 'Record a sample', way: [...OWN, 'Record a sample'], label: 'What the microphone hears' },
-  { page: 'Drum kits', way: [...OWN, 'Drum kits'], label: 'Kits' },
-  { page: 'Change this sample', way: CHANGE, label: 'How it plays' },
-  { page: 'Name of a sample', way: [...CHANGE, 'More', 'Give it a name'], label: 'Letters' },
-  { page: 'Cut it up', way: [...CHANGE, 'Cut it up'], label: 'Piece' },
-  { page: 'Pads it stops', way: ['Settings', 'Pads', 'Pads it stops'], label: 'Pads it stops' },
-  { page: 'Easier playing', way: ['Settings', 'Easier playing'], there: 'Scale' },
-  {
-    page: 'Speaker and microphone',
-    way: ['Settings', 'Speaker and microphone'],
-    label: 'Speaker to use',
-  },
-  { page: 'Screen and colours', way: ['Settings', 'Screen and colours'], label: 'Background' },
-  { page: 'Pads', way: ['Settings', 'Pads'], label: 'Which pad' },
-  { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
-  { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
-  { page: 'Notes', way: ['Build', 'Notes'], label: 'What to show' },
-  { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
-  { page: 'Layers', way: ['Build', 'Layers'], label: 'Beat' },
-  { page: 'Slow move', way: ['Build', 'Layers', 'Slow move'], there: 'What moves' },
-  { page: 'Kept loops', way: ['Build', 'Layers', 'Kept loops'], there: 'Kept loop' },
-  { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
-  {
-    page: 'Shared beat',
-    way: ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
-    label: 'Device that follows',
-  },
-  { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
-  { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
-] as const;
 const PC_PAGES = [
   { name: 'Try layouts and sizes', out: 'Done' },
   { name: 'Licences', out: 'Back' },
 ] as const;
 
-const open = async (device: boolean) => {
+const open = async (device: boolean, page = '') => {
   const deck = createFakeDeck({ device });
   const store = { getItem: () => null, setItem: () => undefined };
   const session = createSession(deck, store);
@@ -70,13 +26,30 @@ const open = async (device: boolean) => {
     expect(deck.keyboards).toHaveBeenCalled();
   });
   const shown = within(screen.getByRole('region', { name: 'Screen' }));
-  deck.addLayer();
+  await recordFor(page, deck, session);
   return { session, shown, user: userEvent.setup() };
 };
 
 const mistakes = async () => {
   const { violations } = await axe.run(document, { rules: RULES });
   return violations.map(({ id }) => id);
+};
+
+/** What the groups of a page are called, from the top bar to the last one. */
+const groupsOf = (screenOfDeck: HTMLElement, found: readonly string[] = []): readonly string[] => {
+  const before = document.activeElement;
+  const name = jump(screenOfDeck, found.length > 0 ? 'down' : 'ok') ?? 'no name';
+  return found.length > 0 && document.activeElement === before
+    ? found
+    : groupsOf(screenOfDeck, [...found, name]);
+};
+/** Everything has a group with a name of its own, so that a voice can say where somebody is. */
+const expectNamedGroups = () => {
+  const groups = groupsOf(screen.getByRole('region', { name: 'Screen' }));
+  expect(groups[0]).toBe('Top bar');
+  expect(groups.length).toBeGreaterThan(1);
+  expect(groups).not.toContain('no name');
+  expect(new Set(groups).size).toBe(groups.length);
 };
 
 beforeEach(() => {
@@ -94,17 +67,19 @@ describe.each([
     await user.click(shown.getByRole('button', { name }));
     expect(shown.getByRole('button', { name, current: 'page' })).toBeVisible();
     expect(await mistakes()).toEqual([]);
+    expectNamedGroups();
   });
 
-  it.each(FURTHER)('with $page open', async ({ way, ...found }) => {
-    const { session, shown, user } = await open(device);
+  it.each(FURTHER)('with $page open', async ({ page, way, ...found }) => {
+    const { session, shown, user } = await open(device, page);
     await way.reduce(async (before, step) => {
       await before;
       await user.click(await shown.findByRole('button', { name: step }));
     }, Promise.resolve());
     if ('there' in found) expect(session.dials.map(({ name }) => name)).toContain(found.there);
-    else expect(shown.getByLabelText(found.label)).toBeVisible();
+    else expect(await shown.findByLabelText(found.label)).toBeVisible();
     expect(await mistakes()).toEqual([]);
+    expectNamedGroups();
   });
 });
 

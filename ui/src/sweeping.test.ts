@@ -22,7 +22,7 @@ const FILTER: Sweep = {
   points: straightMove({ from: 0.2, to: 1, over: 2 }, 4),
 };
 const MOVE: Layer = { ...NEW_LAYER, bars: 4, sweep: FILTER };
-const NOTE = { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' };
+const NOTE = { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 };
 const ORGAN: Layer = {
   ...NEW_LAYER,
   sounds: ['Organ'],
@@ -33,6 +33,7 @@ const ORGAN: Layer = {
 const openPage = async (song: Partial<Song> = {}, layer = 'Beat') => {
   const opened = await openKnobs(true, { song: { ...EMPTY, layers: [ORGAN], ...song } });
   await opened.user.click(button('Build'));
+  await opened.user.click(button('More'));
   await opened.user.click(button('Layers'));
   const row = screen.getByRole('group', { name: layer });
   await opened.user.click(within(row).getByRole('button', { name: / [0-9]+$/ }));
@@ -100,6 +101,7 @@ describe('a slow move between the other layers', () => {
       song: { ...EMPTY, longestMove: 16, layers: [ORGAN, { ...MOVE, bars: 16 }] },
     });
     await user.click(button('Build'));
+    await user.click(button('More'));
     await user.click(button('Layers'));
     const row = screen.getByRole('group', { name: '2 Filter move: Organ' });
     await user.click(within(row).getByRole('button', { name: /16 bars/ }));
@@ -109,6 +111,7 @@ describe('a slow move between the other layers', () => {
     expect(names().slice(0, 3)).toEqual(['Layer', 'Length', 'Heard']);
     expect(screen.queryByRole('button', { name: 'Louder' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Slow move' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pull into time' })).toBeNull();
     session.turnTo(1, 0.3);
     await user.click(button('Shorter'));
     await waitFor(() => {
@@ -121,22 +124,27 @@ describe('a slow move between the other layers', () => {
     expect(deck.edit).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'loudness' }));
   });
 
-  it('is not in the list of notes, not in the groups and not among the loops to keep', async () => {
+  it('is not in the list of notes, not in the groups or the mixer and not among the loops to keep', async () => {
     const { session, user } = await openKnobs(true, {
       song: { ...EMPTY, layers: [MOVE, ORGAN] },
     });
     await user.click(button('Build'));
     await user.click(button('Notes'));
-    const choices = within(screen.getByRole('combobox', { name: 'What to show' }));
-    expect(choices.queryByRole('option', { name: /move/ })).toBeNull();
-    expect(choices.getByRole('option', { name: '2 Organ' })).toBeVisible();
+    await user.click(button(/^What to show/));
+    const choices = within(screen.getByRole('group', { name: 'What to show' }));
+    expect(choices.queryByRole('button', { name: /move/ })).toBeNull();
+    expect(choices.getByRole('button', { name: '2 Organ' })).toBeVisible();
     expect(session.mixing.sounding.map(({ name }) => name)).toEqual([
       'Pads and beat',
       'Piano keys',
       'Theremin',
       'Layer 2: Organ',
     ]);
+    const mixed = session.mixer.lines.map(({ name }) => name);
+    expect(mixed.filter((name) => name.startsWith('Layer'))).toEqual(['Layer 2: Organ']);
     session.layering.choose(1);
+    await session.show('pull');
+    expect(await screen.findByText('This turns a knob. It has no notes to pull.')).toBeVisible();
     await session.show('loops');
     expect(await screen.findByText(/A slow move stays in its song/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Keep / })).toBeNull();

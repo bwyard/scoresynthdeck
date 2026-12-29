@@ -5,16 +5,20 @@
     clippy::cast_precision_loss
 )]
 
+mod later_noise;
+
 use deck_core::{
-    BLOCK, Event, GROUPS, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts, name_of,
+    BLOCK, Event, GROUPS, Group, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts,
+    name_of,
 };
+use later_noise::after_notes;
 
 const RATE: u32 = 48_000;
 const SECOND: usize = 48_000;
-/// Noise and plucks differ every time, so they are played more than once.
+/// Every note of noise or of a plucked string is a little different, so more than one is played.
 const TIMES: usize = 6;
 /// Made of noise or of clashing tones, so they have no note to measure.
-const NO_NOTE: [&str; 17] = [
+const NO_NOTE: [&str; 46] = [
     "Swarm",
     "Wind",
     "Rain",
@@ -32,25 +36,74 @@ const NO_NOTE: [&str; 17] = [
     "Rim shot",
     "Shaker",
     "Tambourine",
+    "Clanging lead",
+    "Drifting saws",
+    "Noise",
+    "Tuned rain",
+    "Gusty wind",
+    "Deep snare",
+    "Crisp snare",
+    "Dusty clap",
+    "Wooden rim",
+    "Dry maracas",
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Whispering hat",
+    "Maraca",
+    "Cabasa",
+    "Shekere",
+    "Jingle ring",
+    "Sleigh bells",
+    "Bamboo chimes",
+    "Angklung",
+    "Sandpaper",
+    "Drinks can",
+    "Breaking sticks",
+    "Step in snow",
+    "Step on gravel",
+    "Coin in a mug",
+    // These two slide and tremble too much for this. `more_sounds.rs` measures them more exactly.
+    "Singing saw",
+    "Referee whistle",
 ];
 /// Too short to measure as it comes.
-const SHORT: &str = "Conga";
+const SHORT: [&str; 4] = ["Conga", "Tall conga", "Claves", "Round kick"];
 /// Over before its key is let go here. Another test measures how it fades.
-const DIES_AWAY: &str = "Donk";
+const DIES_AWAY: [&str; 4] = ["Donk", "Stab", "Quick synth", "Short pluck"];
+/// Their brightness does less than that of the others. The first three are thin metal, with nothing low in it that would
+/// be left when they are dark. The last one is nearly a single low wave, with little above it to make brighter or darker.
+const BRIGHT_ALREADY: [&str; 4] = [
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Barking electric piano",
+];
 /// The first one that Score makes. Before it are those of Plaits.
 const SCORE: u8 = 24;
+/// The first one of the second lot, whose knobs are measured in `more_sounds.rs`.
+const SECOND_LOT: u8 = 55;
 
-fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+fn turned(sound: u8, dials: &[(u8, f32)]) -> impl Iterator<Item = Event> {
     let knobs = dials.iter().map(|(knob, value)| Event::Knob {
         part: KEYS,
         knob: *knob,
         value: *value,
     });
     let chosen = [Event::Sound { part: KEYS, sound }];
-    heard(chosen.into_iter().chain(knobs), note)
+    chosen.into_iter().chain(knobs)
+}
+
+fn play(sound: u8, note: u8, dials: &[(u8, f32)]) -> Vec<f32> {
+    heard(turned(sound, dials), note)
 }
 
 fn ready(preset: &Preset, note: u8) -> Vec<f32> {
+    ready_after(0, preset, note)
+}
+
+/// With the noise that it has after this many other notes.
+fn ready_after(before: usize, preset: &Preset, note: u8) -> Vec<f32> {
     let Preset {
         sound,
         knobs,
@@ -63,7 +116,7 @@ fn ready(preset: &Preset, note: u8) -> Vec<f32> {
         knobs,
         shape,
     };
-    heard_for(3, [chosen], note)
+    heard_for(3, after_notes(before).chain([chosen]), note)
 }
 
 fn chosen(sound: u8, dials: &[(u8, f32)]) -> Synth {
@@ -169,7 +222,7 @@ fn cents_off(sound: &[f32], hz: f32) -> i16 {
 }
 
 fn ready_made() -> impl Iterator<Item = &'static Preset> {
-    GROUPS.iter().flat_map(|group| group.presets)
+    GROUPS.iter().flat_map(Group::presets)
 }
 
 /// How alike the sound is to itself one wave of this many Hz later. 1 is the same.
@@ -189,7 +242,7 @@ fn repeats(sound: &[f32], hz: f32) -> f32 {
 
 fn average(sound: u8, dials: &[(u8, f32)], measure: impl Fn(&[f32]) -> f32) -> f32 {
     (0..TIMES)
-        .map(|_| measure(&play(sound, 60, dials)))
+        .map(|before| measure(&heard(after_notes(before).chain(turned(sound, dials)), 60)))
         .sum::<f32>()
         / TIMES as f32
 }
@@ -208,66 +261,132 @@ fn dials(sound: &Sound, name: &str) -> Vec<u8> {
 }
 
 /// A song has the number of a sound and not its name, so this list may only get longer.
+const NAMES: [&str; 120] = [
+    "FM basses",
+    "FM keys",
+    "FM pads",
+    "Simple FM",
+    "Classic synth",
+    "Two waves",
+    "Swarm",
+    "Strings",
+    "Chords",
+    "Organ",
+    "Wavetable",
+    "Terrain",
+    "Phase",
+    "Folded wave",
+    "Game chip",
+    "Robot voice",
+    "Grains",
+    "Wind",
+    "Rain",
+    "Plucked string",
+    "Bells",
+    "Kick",
+    "Snare",
+    "Hi-hat",
+    "Supersaw",
+    "Growling bass",
+    "Booming bass",
+    "Donk",
+    "Hoover",
+    "Screaming lead",
+    "House piano",
+    "Six waves",
+    "Bowed string",
+    "Blown pipe",
+    "Machine kick",
+    "Booming kick",
+    "Distorted kick",
+    "Machine snare",
+    "Clap",
+    "Cowbell",
+    "Machine hat",
+    "Open machine hat",
+    "Crash cymbal",
+    "Ride cymbal",
+    "Round tom",
+    "Conga",
+    "Rim shot",
+    "Shaker",
+    "Tambourine",
+    "Big mono",
+    "Warm poly",
+    "Pocket chip",
+    "Little mono",
+    "Royal poly",
+    "BeepBox FM",
+    "Stab",
+    "Wobble bass",
+    "Acid bass",
+    "Rubbery acid",
+    "Drifting saws",
+    "Filter synth",
+    "Moving waves",
+    "Drifting pad",
+    "Crunching kick",
+    "Round kick",
+    "Deep snare",
+    "Crisp snare",
+    "Dusty clap",
+    "Humming tom",
+    "Tall conga",
+    "Wooden rim",
+    "Claves",
+    "Dry maracas",
+    "Buzzing cymbal",
+    "Tin hat",
+    "Open tin hat",
+    "Whispering hat",
+    "Plain synth",
+    "Quick synth",
+    "Clanging lead",
+    "Growling lead",
+    "Folding wave",
+    "Singing saw",
+    "Noise",
+    "Old strings",
+    "Round guitar",
+    "Bright guitar",
+    "Soft bass guitar",
+    "Plucked keys",
+    "Hollow string",
+    "Short pluck",
+    "Warm electric piano",
+    "Barking electric piano",
+    "Drawbar organ",
+    "Struck bar",
+    "Proud trumpet",
+    "Round trombone",
+    "Dark horn",
+    "Mellow horn",
+    "Buzzing reed",
+    "Tuned rain",
+    "Gusty wind",
+    "Buzzing sitar",
+    "Mandolin",
+    "Referee whistle",
+    "Empty bottle",
+    "Saxophone",
+    "Maraca",
+    "Cabasa",
+    "Shekere",
+    "Jingle ring",
+    "Sleigh bells",
+    "Bamboo chimes",
+    "Angklung",
+    "Sandpaper",
+    "Drinks can",
+    "Breaking sticks",
+    "Step in snow",
+    "Step on gravel",
+    "Coin in a mug",
+];
+
 #[test]
 fn every_sound_keeps_its_number() {
-    let names = [
-        "FM basses",
-        "FM keys",
-        "FM pads",
-        "Simple FM",
-        "Classic synth",
-        "Two waves",
-        "Swarm",
-        "Strings",
-        "Chords",
-        "Organ",
-        "Wavetable",
-        "Terrain",
-        "Phase",
-        "Folded wave",
-        "Game chip",
-        "Robot voice",
-        "Grains",
-        "Wind",
-        "Rain",
-        "Plucked string",
-        "Bells",
-        "Kick",
-        "Snare",
-        "Hi-hat",
-        "Supersaw",
-        "Growling bass",
-        "Booming bass",
-        "Donk",
-        "Hoover",
-        "Screaming lead",
-        "House piano",
-        "Six waves",
-        "Bowed string",
-        "Blown pipe",
-        "Machine kick",
-        "Booming kick",
-        "Distorted kick",
-        "Machine snare",
-        "Clap",
-        "Cowbell",
-        "Machine hat",
-        "Open machine hat",
-        "Crash cymbal",
-        "Ride cymbal",
-        "Round tom",
-        "Conga",
-        "Rim shot",
-        "Shaker",
-        "Tambourine",
-        "Big mono",
-        "Warm poly",
-        "Pocket chip",
-        "Little mono",
-        "Royal poly",
-        "BeepBox FM",
-    ];
-    assert_eq!(SOUNDS.map(|sound| sound.name), names);
+    assert_eq!(SOUNDS.map(|sound| sound.name), NAMES);
 }
 
 /// A sound without one could not be found among the others.
@@ -295,7 +414,7 @@ fn a_key_plays_its_own_note() {
         let long = dials(sound, "Length").into_iter().map(|dial| (dial, 1.0));
         let turned: Vec<_> = octaves
             .into_iter()
-            .chain(long.filter(|_| sound.name == SHORT))
+            .chain(long.filter(|_| SHORT.contains(&sound.name)))
             .collect();
         for note in [48_u8, 60, 67] {
             let hz = 440.0 * ((f32::from(note) - 69.0) / 12.0).exp2();
@@ -322,10 +441,12 @@ fn dials_do_what_their_words_say() {
             ("Length", length, 1.3),
             ("Fades out", length, 1.1),
         ] {
-            let measured = (sound.name, name) != (DIES_AWAY, "Fades out");
+            let measured = !DIES_AWAY.contains(&sound.name) || name != "Fades out";
             for dial in dials(sound, name).into_iter().filter(|_| measured) {
                 let [low, high] =
                     [0.1, 0.9].map(|value| average(number, &[(dial, value)], measure));
+                let is_less = name == "Brightness" && BRIGHT_ALREADY.contains(&sound.name);
+                let least = if is_less { 1.1 } else { least };
                 if high < low * least {
                     bad.push(format!("{} {name}: {low:.2} to {high:.2}", sound.name));
                 }
@@ -388,7 +509,8 @@ fn every_other_knob_of_score_does_what_its_words_say() {
         "Glide",
     ];
     let mut bad = vec![];
-    for (number, sound) in sounds().skip(usize::from(SCORE)) {
+    let first = sounds().take(usize::from(SECOND_LOT));
+    for (number, sound) in first.skip(usize::from(SCORE)) {
         for (knob, dial) in (0..).zip(sound.dials()) {
             let Some((name, note, measure, least)) =
                 meanings.iter().find(|(name, ..)| *name == dial.name)
@@ -724,7 +846,7 @@ fn every_key_of_the_organ_is_heard_however_bright_it_is() {
 fn ready_made_sounds_are_about_as_loud_as_each_other() {
     const NEAR: f32 = 17.0;
     let level = |preset: &Preset| {
-        let all = (0..TIMES).map(|_| loudness(&ready(preset, 60)));
+        let all = (0..TIMES).map(|before| loudness(&ready_after(before, preset, 60)));
         all.sum::<f32>() / TIMES as f32
     };
     let all: Vec<_> = ready_made()
@@ -752,8 +874,9 @@ const METAL: [&str; 7] = [
     "Metal wave",
 ];
 
-/// These are up to a fifth of a semitone off in the banks they come from. The waves of the last one are apart.
-const A_LITTLE_OFF: [&str; 7] = [
+/// These are up to a fifth of a semitone off in the banks they come from. The waves of "Growling bass" are apart. The
+/// last five have a filter that moves or a wave that bends another, which looks like that to this simple measure.
+const A_LITTLE_OFF: [&str; 12] = [
     "Synth clavinet",
     "Big church organ",
     "Deep bass",
@@ -761,9 +884,14 @@ const A_LITTLE_OFF: [&str; 7] = [
     "Old synth",
     "Texture",
     "Growling bass",
+    "Wobble bass",
+    "Rubbery acid",
+    "Deep rubber",
+    "Clanging lead",
+    "Nervous saw",
 ];
-/// Its waves drift so far apart that it has no steady pitch.
-const DRIFTS: &str = "Planets";
+/// Their waves drift so far apart, or they slide so far into their note, that they have no steady pitch.
+const DRIFTS: [&str; 4] = ["Planets", "Drifting saws", "Restless crowd", "Singing saw"];
 
 #[test]
 fn a_ready_made_sound_is_in_tune() {
@@ -771,7 +899,7 @@ fn a_ready_made_sound_is_in_tune() {
     for preset in GROUPS
         .iter()
         .filter(|group| !NOT_ONE_NOTE.contains(&group.name))
-        .flat_map(|group| group.presets)
+        .flat_map(Group::presets)
         .filter(|preset| !METAL.contains(&preset.name))
     {
         let played = ready(preset, 60);
@@ -780,7 +908,8 @@ fn a_ready_made_sound_is_in_tune() {
             .map(|down| repeats(&played[SECOND / 10..], hz / down))
             .into_iter()
             .fold(0.0, f32::max);
-        if best < 0.8 {
+        let drifts = DRIFTS.contains(&preset.name);
+        if best < if drifts { 0.5 } else { 0.8 } {
             bad.push(format!("{} {best:.2}", preset.name));
         }
         let most = if A_LITTLE_OFF.contains(&preset.name) {
@@ -789,17 +918,19 @@ fn a_ready_made_sound_is_in_tune() {
             10
         };
         let cents = usual_cents_off(preset, hz);
-        if preset.name != DRIFTS && cents.abs() > most {
+        if !drifts && cents.abs() > most {
             bad.push(format!("{} {cents} cents", preset.name));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The middle of a few plays, because a plucked string begins with other noise every time. One play in
+/// The middle of a few plays, because every note of a plucked string begins with other noise. One play in
 /// twenty of the muted string seems far off, which with five plays was sometimes the middle one.
 fn usual_cents_off(preset: &Preset, hz: f32) -> i16 {
-    let mut all = [(); 9].map(|()| cents_off(&ready(preset, 60)[SECOND / 10..], hz));
+    let mut all: [i16; 9] = std::array::from_fn(|before| {
+        cents_off(&ready_after(before, preset, 60)[SECOND / 10..], hz)
+    });
     all.sort_unstable();
     all[4]
 }
@@ -811,13 +942,15 @@ fn what_is_left_out_is_still_there() {
     assert!(
         NO_NOTE
             .iter()
-            .chain([&SHORT, &DIES_AWAY])
+            .chain(&SHORT)
+            .chain(&DIES_AWAY)
+            .chain(&BRIGHT_ALREADY)
             .all(|name| synths.contains(name))
     );
     let groups = GROUPS.map(|group| group.name);
     assert!(NOT_ONE_NOTE.iter().all(|name| groups.contains(name)));
     let ready: Vec<_> = ready_made().map(|preset| preset.name).collect();
-    for name in METAL.iter().chain(&A_LITTLE_OFF).chain([&DRIFTS]) {
+    for name in METAL.iter().chain(&A_LITTLE_OFF).chain(&DRIFTS) {
         assert!(ready.contains(name), "{name}");
     }
 }
@@ -894,14 +1027,30 @@ fn a_ready_made_sound_is_chosen_at_once_and_only_when_it_exists() {
     };
     let after = ready(2, 2.0);
     assert_eq!((after[3].sound, after[3].knobs), (2, [1.0; 4]));
-    assert_eq!(ready(99, 0.5), before);
+    assert_eq!(ready(200, 0.5), before);
     assert_eq!(ready(2, f32::NAN), before);
+}
+
+/// The knob says the same as the list of sounds.
+#[test]
+fn an_fm_sound_has_one_name_everywhere() {
+    let named = |preset: &Preset| {
+        let list = SOUNDS[usize::from(preset.sound)].dials().next().unwrap();
+        let choices = list.choices();
+        let before = choices.iter().rev().find(|one| one.from <= preset.knobs[0]);
+        before.map(|one| one.name.clone())
+    };
+    let all: Vec<_> = ready_made().filter(|preset| preset.sound < 3).collect();
+    assert!(all.len() > 50);
+    for preset in all {
+        assert_eq!(named(preset).as_deref(), Some(preset.name));
+    }
 }
 
 #[test]
 fn a_ready_made_sound_is_in_the_middle_of_its_place_in_a_list() {
     for (name, wanted) in [
-        ("Grand piano", "GRD PIANO1"),
+        ("Grand piano", "Grand piano"),
         ("Happy chord", "Major"),
         ("Sad strings", "Minor"),
         ("Dreamy chord", "Major 7"),

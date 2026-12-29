@@ -470,7 +470,7 @@ impl App {
         keeper.go_on_live(Song::clone(&sent.song));
         // Nothing is written down while somebody plays live.
         *kept = Kept {
-            song: Some(keeper.to_keep()),
+            song: Some(keeper.to_keep(None)),
             name: show.names().get(sent.at).cloned(),
             is_in_the_way: kept.is_in_the_way,
         };

@@ -1,7 +1,7 @@
 //! A part that is different in one place of the song only.
 
 use deck_core::{
-    Arrange, BAR, BLOCK, Change, Layer, Level, Note, NoteChange, Output, STEP, Section,
+    Arrange, BAR, BLOCK, Change, Extra, Layer, Level, Note, NoteChange, Output, STEP, Section,
     SectionName, Song, SoundGroup, Source, Span, SpanChange, Speakers, Take, Track, first_parts,
     render,
 };
@@ -20,6 +20,7 @@ fn note(at: i64, note: u8) -> Note {
         note,
         velocity: 0.8,
         voice: first_parts()[0],
+        extra: Extra::default(),
     }
 }
 
@@ -32,7 +33,11 @@ fn layer(first: u8) -> Layer {
 
 /// As the deck does it: after every change, what is different in one place goes with the rest.
 fn edit(song: &Song, change: Change) -> Song {
-    song.clone().changed(change).followed_from(song)
+    let next = song.clone().changed(change);
+    match change {
+        Change::Split { .. } => next,
+        _ => next.followed_from(song),
+    }
 }
 
 fn arrange(song: &Song, how: Arrange) -> Song {
@@ -109,6 +114,8 @@ fn part(song: &Song, section: usize) -> Section {
         of: None,
         bars: opened.bars,
         steps: opened.steps,
+        between: opened.between,
+        special: opened.special,
         layers: opened.layers.into_iter().map(bare).collect(),
         beat: opened.beat,
     }
@@ -457,6 +464,7 @@ fn change() -> impl Strategy<Value = Change> {
         1 => (proptest::option::of(layer.clone()), 0.0_f32..2.0)
             .prop_map(|(layer, volume)| Change::Loudness { layer, volume }),
         1 => layer.clone().prop_map(|layer| Change::RemoveLayer { layer }),
+        2 => layer.clone().prop_map(|layer| Change::Split { layer }),
         1 => (layer.clone(), proptest::option::of(1_u8..4))
             .prop_map(|(layer, bars)| Change::Round { layer, bars }),
         1 => layer.clone().prop_map(move |layer| Change::Output { source: Source::Layer { layer }, output }),
@@ -485,6 +493,7 @@ fn arranging() -> impl Strategy<Value = Arrange> {
         1 => Just(Arrange::Everywhere),
         1 => Just(Arrange::AsElsewhere),
         1 => Just(Arrange::Copy),
+        1 => place.clone().prop_map(|place| Arrange::Add { place }),
         1 => place.clone().prop_map(|section| Arrange::Again { section }),
         1 => place.clone().prop_map(|place| Arrange::Remove { place }),
         1 => (place.clone(), place).prop_map(|(from, to)| Arrange::Move { from, to }),

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Session } from '../../session.svelte';
+  import LoopRow from '../../sigils/LoopRow.svelte';
   import Screen from '../../sigils/Screen.svelte';
   import Button from '../../sparks/Button.svelte';
 
@@ -12,11 +13,17 @@
 
 <div>
   <Screen {session} />
-  <footer>
-    <p role="status" class={{ state: session.stage.text }}>
-      {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
-      {session.stage.after(session.message)}
-    </p>
+  <footer role="group" aria-label="Bottom bar">
+    <div class="news">
+      <p role="status" class={{ state: session.stage.text || session.looping.isNew }}>
+        {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
+        {session.stage.after(session.message)}
+      </p>
+      {#if isEffects}
+        <Button onclick={() => session.show('mixer')}>Mixer</Button>
+      {/if}
+    </div>
+    {#if session.looping.isNew}<LoopRow {session} />{/if}
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
       >{isMoving ? 'Move' : 'Shape'}</Button
@@ -35,15 +42,23 @@
 </div>
 
 <style>
-  div {
+  div:not(.news) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 0.4rem;
     min-height: 0;
   }
+  .news {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
   footer {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     align-items: center;
     gap: 0.6rem;
   }

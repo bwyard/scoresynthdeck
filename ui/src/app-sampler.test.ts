@@ -107,8 +107,8 @@ describe('own samples', () => {
     await waitFor(() => {
       expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 0 }));
     });
-    await user.click(press('Favourite'));
-    await user.click(press('Favourites'));
+    await user.click(press('Favorite'));
+    await user.click(press('Favorites'));
     expect(press('Door, My samples')).toBeVisible();
     await user.click(press('Main'));
     expect(page().getByText('Door')).toBeVisible();
@@ -291,7 +291,7 @@ describe('cutting a sample up', () => {
     touch(WAVE, 0.9, 'pointermove');
     touch(WAVE, 0.9, 'pointerup');
     expect(deck.hearAs.mock.lastCall?.[1].knobs[0]).toBeCloseTo(0.9);
-    await user.click(press('Take line away'));
+    await user.click(press('Take line out'));
     expect(page().getByText('3 of 3')).toBeVisible();
     // The Undo beside the screen takes back lines too, before anything of the song.
     await user.click(button('Undo'));

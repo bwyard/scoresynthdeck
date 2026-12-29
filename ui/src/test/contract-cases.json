@@ -52,6 +52,38 @@
       ]
     },
     {
+      "name": "the mixer turns a layer, a pad and the whole song, and undo leaves the whole song",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "reverb", "value": 0.8 } }],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "echo", "value": 7 } }],
+        ["edit", { "change": { "kind": "strip", "layer": 4, "dial": "echo", "value": 0.5 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "output",
+              "source": { "kind": "layer", "layer": 0 },
+              "output": { "group": "two", "speakers": "left" }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "strip", "layer": 0, "dial": "place", "value": 0.9 } }],
+        ["edit", { "change": { "kind": "off", "part": 3, "off": true } }],
+        ["edit", { "change": { "kind": "off", "part": 3, "off": true } }],
+        ["edit", { "change": { "kind": "mixer", "dial": "room", "value": -1 } }],
+        ["edit", { "change": { "kind": "makeRoom", "on": true } }],
+        ["edit", { "change": { "kind": "kick", "part": 5 } }],
+        ["play", { "event": { "kind": "strip", "part": 1, "dial": "reverb", "value": 0.5 } }],
+        ["solo", { "solo": { "kind": "part", "part": 1 } }],
+        ["solo", { "solo": null }],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "speed, effects and sliders stay in range and are not in undo",
       "does": [
         ["edit", { "change": { "kind": "tempo", "tempo": 120 } }],
@@ -370,11 +402,256 @@
       ]
     },
     {
+      "name": "a layer is pulled into time, a little or fully, and undo brings it back",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 230, "length": 100, "part": 16, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 700, "length": 100, "part": 16, "note": 62 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": {
+                "kind": "add",
+                "layer": 0,
+                "at": 7660,
+                "length": 100,
+                "part": 16,
+                "note": 64
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": 50
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "eighth", "triplet": true },
+                "howFar": 75
+              }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}],
+        ["lock", { "on": true }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": 100
+              }
+            }
+          }
+        ],
+        ["lock", { "on": false }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "pull",
+              "layer": 0,
+              "pull": {
+                "grid": { "length": "sixteenth", "triplet": false },
+                "howFar": 100
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "a layer is split by sound, but not while it is locked, and undo makes it one again",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 480, "length": 100, "part": 16, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 0, "length": 100, "part": 0, "note": 62 }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "split", "layer": 1 } }],
+        ["lock", { "on": true }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["lock", { "on": false }],
+        ["edit", { "change": { "kind": "loudness", "layer": 0, "volume": 0.5 } }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["edit", { "change": { "kind": "split", "layer": 0 } }],
+        ["undo", {}]
+      ]
+    },
+    {
+      "name": "the beat has notes between its steps",
+      "does": [
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": 35 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 480, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 100, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 3920, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": -80, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 17, "at": 160, "note": 33 } }],
+        [
+          "edit",
+          {
+            "change": { "kind": "note", "how": { "kind": "hit", "part": 1, "at": 160, "note": 40 } }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 160, "to": 320 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 320, "to": 480 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 480, "to": 80 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 80, "to": 3840 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 640, "to": 720 }
+            }
+          }
+        ],
+        ["copy", { "span": { "track": { "kind": "beat", "part": 1 }, "from": 0, "to": 480 } }],
+        ["paste", { "track": { "kind": "beat", "part": 1 }, "at": 960 }],
+        ["paste", { "track": { "kind": "beat", "part": 2 }, "at": 100 }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "fill",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 960 },
+                "every": 320,
+                "length": 320,
+                "part": 4,
+                "note": 36
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "higher",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 320, "to": 960 },
+                "by": 2
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "takeAway",
+                "span": { "track": { "kind": "beat", "part": 4 }, "from": 0, "to": 640 }
+              }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "hit", "part": 3, "at": 120, "note": null } }],
+        ["undo", {}],
+        ["undo", {}],
+        ["edit", { "change": { "kind": "clear" } }]
+      ]
+    },
+    {
       "name": "parts are copied, named, ordered and taken away",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "copy" } } }],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "name", "name": "Chorus" } } }],
+        [
+          "edit",
+          {
+            "change": { "kind": "arrange", "how": { "kind": "name", "name": { "Own": "Hook 2" } } }
+          }
+        ],
         ["edit", { "change": { "kind": "arrange", "how": { "kind": "again", "section": 0 } } }],
         [
           "edit",
@@ -501,6 +778,83 @@
       ]
     },
     {
+      "name": "the first recording is as long as it takes, and undo makes the loop as long as before",
+      "does": [
+        ["record", { "on": true }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["record", { "on": false }],
+        ["undo", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }]
+      ]
+    },
+    {
+      "name": "two bars that were picked stay picked, after New and after undo",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["undo", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["record", { "on": false }]
+      ]
+    },
+    {
+      "name": "a length that was picked stays, also in the next song",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["record", { "on": true }],
+        ["record", { "on": false }],
+        ["begin", {}],
+        ["record", { "on": true }],
+        ["edit", { "change": { "kind": "bars", "bars": 3 } }],
+        ["record", { "on": false }],
+        ["begin", {}]
+      ]
+    },
+    {
+      "name": "a lock only allows a loop in which every note is still heard",
+      "does": [
+        ["edit", { "change": { "kind": "bars", "bars": 4 } }],
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": {
+                "kind": "add",
+                "layer": 0,
+                "at": 7680,
+                "length": 240,
+                "part": 0,
+                "note": 60
+              }
+            }
+          }
+        ],
+        ["lock", { "on": true }],
+        ["edit", { "change": { "kind": "bars", "bars": 2 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 3 } }],
+        ["edit", { "change": { "kind": "bars", "bars": 8 } }],
+        ["lock", { "on": false }],
+        ["edit", { "change": { "kind": "bars", "bars": 1 } }],
+        ["undo", {}]
+      ]
+    },
+    {
+      "name": "a keyboard bends the pitch as far as somebody says, up to an octave",
+      "does": [
+        ["bend", { "notes": 7 }],
+        ["bend", { "notes": 99 }],
+        ["bend", { "notes": 0 }],
+        ["midi", {}]
+      ]
+    },
+    {
       "name": "nothing is recorded when nothing is played",
       "does": [
         ["record", { "on": true }],
@@ -518,6 +872,18 @@
         ["play_only", { "track": { "kind": "beat", "part": 1 } }],
         ["play_only", { "track": null }],
         ["hear", { "how": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["repeat", { "grid": { "length": "thirtySecond", "triplet": true } }],
+        ["play_once", { "event": { "kind": "noteOn", "part": 3, "note": 35, "velocity": 0.8 } }],
+        ["play_once", { "event": { "kind": "noteOff", "part": 3, "note": 35 } }],
+        ["repeat", { "grid": null }],
+        ["next_words", { "on": true }],
+        ["next_words", { "on": false }],
+        [
+          "pull_recorded",
+          { "pull": { "grid": { "length": "eighth", "triplet": true }, "howFar": 50 } }
+        ],
+        ["pull_recorded", { "pull": null }],
+        ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
         ["click", { "on": false }],
         ["knobs_turn", { "part": 2 }],
         ["volume", { "value": 0.5 }],
@@ -540,6 +906,175 @@
       ]
     },
     {
+      "name": "a note plays only sometimes, or with another sound",
+      "does": [
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
+        ["edit", { "change": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 160, "chance": 25 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 480, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 0 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 160, "chance": 30 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 0, "chance": 200 }
+            }
+          }
+        ],
+        ["undo", {}],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "step", "part": 1, "step": 0, "note": 40 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveHit", "part": 1, "from": 160, "to": 320 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "moveStep", "part": 1, "from": 0, "to": 4 }
+            }
+          }
+        ],
+        ["copy", { "span": { "track": { "kind": "beat", "part": 1 }, "from": 0, "to": 480 } }],
+        ["paste", { "track": { "kind": "beat", "part": 1 }, "at": 1920 }],
+        ["edit", { "change": { "kind": "step", "part": 1, "step": 4, "note": null } }],
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 0, "at": 0, "length": 240, "part": 0, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 0, "chance": 33 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 17 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 7, "chance": 33 }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}],
+        ["lock", { "on": true }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "chance", "layer": 0, "index": 0, "chance": 50 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "sound", "layer": 0, "index": 0, "part": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "hitChance", "part": 1, "at": 320, "chance": 75 }
+            }
+          }
+        ],
+        ["lock", { "on": false }]
+      ]
+    },
+    {
       "name": "a lock stops what takes something away, and nothing that is played",
       "does": [
         ["edit", { "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } }],
@@ -552,6 +1087,7 @@
         ["record", { "on": true }],
         ["forget", { "handle": null }],
         ["end_live", { "keeps": false }],
+        ["throw_click_notes", {}],
         ["lock", { "on": false }],
         ["check_leaving", {}],
         ["forget", { "handle": null }],
@@ -602,7 +1138,10 @@
     }
   ],
   "understood": [
+    ["synths_used", {}],
     ["gear", {}],
+    ["solo", { "solo": { "kind": "layer", "layer": 0 } }],
+    ["solo", { "solo": null }],
     ["use_speaker", { "id": "no such speaker" }],
     ["use_microphone", { "id": null }],
     ["try_microphone", { "on": false }],
@@ -669,6 +1208,24 @@
     ["kept_sounds", {}],
     ["use_sound", { "id": 1766000000, "part": 1 }],
     ["name_sound", { "id": 1766000000, "name": "Other" }],
-    ["throw_sound", { "id": 1766000000 }]
+    ["throw_sound", { "id": 1766000000 }],
+    [
+      "note_clicks",
+      {
+        "notes": [
+          {
+            "at": 1766000000000,
+            "page": "Main",
+            "name": "Shape",
+            "by": "arrows",
+            "arrow": "ok",
+            "did": true,
+            "times": 1
+          }
+        ]
+      }
+    ],
+    ["click_notes", {}],
+    ["throw_click_notes", {}]
   ]
 }

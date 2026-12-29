@@ -1,36 +1,21 @@
 <script lang="ts">
+  import Reading from '../glyphs/Reading.svelte';
   import { RELEASES } from '../releases';
   import type { Session } from '../session.svelte';
-  import Button from '../sparks/Button.svelte';
-  import Scroll from '../sparks/Scroll.svelte';
   import SettingsHead from './SettingsHead.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
-
-  let chosen = $state(0);
-  const release = $derived(RELEASES[chosen]);
 </script>
 
 <div class="page">
   <SettingsHead {session} page="news" next="What each version brought" />
-  <section>
-    <nav aria-label="Versions">
-      <Scroll>
-        {#each RELEASES as { version }, at (version)}
-          <Button
-            isOn={at === chosen}
-            aria-current={at === chosen ? 'page' : undefined}
-            onclick={() => {
-              chosen = at;
-            }}>Version {version}</Button
-          >
-        {/each}
-      </Scroll>
-    </nav>
-    <!-- The arrows move a text that is longer than its place. -->
-    <article data-reads>
-      {#if release}
+  <Reading
+    label="Versions"
+    pages={RELEASES.map(({ version }) => ({ title: `Version ${version}` }))}
+  >
+    {#snippet text(at: number)}
+      {#each RELEASES.slice(at, at + 1) as release (release.version)}
         <p>{release.date}</p>
         {#each release.parts as { name, items } (name)}
           <h3>{name}</h3>
@@ -38,9 +23,9 @@
             {#each items as item (item)}<li>{item}</li>{/each}
           </ul>
         {/each}
-      {/if}
-    </article>
-  </section>
+      {/each}
+    {/snippet}
+  </Reading>
 </div>
 
 <style>
@@ -49,20 +34,6 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.4rem;
     min-height: 0;
-  }
-  section {
-    display: grid;
-    grid-template-columns: 10rem minmax(0, 1fr);
-    gap: 0.9rem;
-    min-height: 0;
-  }
-  nav {
-    display: grid;
-    min-height: 0;
-  }
-  article {
-    min-height: 0;
-    overflow-y: auto;
   }
   p {
     margin: 0;

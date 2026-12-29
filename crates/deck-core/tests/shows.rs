@@ -24,6 +24,7 @@ fn layers(bars: u8, first: u8, length: i64) -> Vec<Layer> {
         note: first + bar,
         velocity: 0.8,
         voice: first_parts()[usize::from(KEYS)],
+        extra: deck_core::Extra::default(),
     };
     vec![Layer {
         notes: (0..bars).map(note).collect(),
@@ -320,6 +321,34 @@ fn the_echoes_of_the_old_song_ring_out_and_then_its_memory_is_free() {
     let last = stage.play([], bars(24));
     assert_eq!(loudest(&last[bars(22)..]), 0.0);
     assert!(kept.upgrade().is_none(), "nobody needs it any more");
+}
+
+#[test]
+fn a_sound_with_a_reverb_of_its_own_rings_out_after_its_song_and_the_next_song_has_none_of_it() {
+    let rings = |reverb: f32| {
+        let mut old = one_loop(1, 60);
+        old.layers[0].strip.reverb = reverb;
+        let old = Arc::new(old);
+        let kept = Arc::downgrade(&old);
+        let mut stage = Stage {
+            deck: Deck::new(RATE, old, Alone::default()),
+            heard: Vec::new(),
+            at: 0,
+        };
+        let empty = Song {
+            tempo: 240.0,
+            ..Song::default()
+        };
+        stage.play([Order::Click(false), ready(1, empty), run(false)], 9_600);
+        stage.play([Order::NextSong(true)], bars(1) - 9_600);
+        let after = stage.play([], bars(1));
+        let last = stage.play([Order::Settled(1)], bars(24));
+        assert_eq!(loudest(&last[bars(22)..]), 0.0);
+        assert!(kept.upgrade().is_none(), "nobody needs it any more");
+        loudest(&after[bars(1) / 2..])
+    };
+    assert!(rings(1.0) > 0.002);
+    assert_eq!(rings(0.0), 0.0);
 }
 
 fn key(note: u8) -> Order {

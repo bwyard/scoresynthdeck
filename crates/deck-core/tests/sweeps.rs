@@ -2,15 +2,16 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Alone, Arrange, BAR, BEAT, BLOCK, Change, Deck, EffectDial, Event, Layer, Note, NoteChange,
-    Order, Part, STEP, ShapeDial, Song, SweepDial, SweepPoint, Track, Turn, When, Whose, changed,
-    first_parts, render,
+    Alone, Arrange, BAR, BEAT, BLOCK, Change, Deck, EffectDial, Event, Extra, Layer, Note,
+    NoteChange, Order, Part, STEP, ShapeDial, Song, SweepDial, SweepPoint, Track, Turn, When,
+    Whose, changed, first_parts, render,
 };
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
 /// The sound that most slow filters are made with. It has as much above as below.
 const SUPERSAW: u8 = 24;
+const CALM: u8 = 1;
 /// At 240 beats in a minute.
 const BAR_FRAMES: usize = RATE as usize;
 const CUTOFF: SweepDial = SweepDial::Shape {
@@ -33,6 +34,7 @@ fn chords(bars: u8, sound: u8) -> Layer {
         note,
         velocity: 0.8,
         voice: voice(sound),
+        extra: Extra::default(),
     };
     let notes = (0..bars).flat_map(|bar| [48, 55].map(|key| note(bar, key)));
     Layer {
@@ -94,17 +96,17 @@ fn bars_of(sound: &[f32], frames: usize) -> Vec<f64> {
 }
 
 /// A part of 8 bars that plays twice, at the speed of most dance music.
-fn twice() -> Song {
+fn twice(sound: u8) -> Song {
     let song = Song {
         tempo: 128.0,
-        ..song(8, SUPERSAW)
+        ..song(8, sound)
     };
     arranged(song, Arrange::Times { place: 0, times: 2 })
 }
 
 #[test]
 fn a_filter_opens_steadily_over_sixteen_bars_of_a_part_that_plays_twice() {
-    let song = swept(twice(), CUTOFF, (0.2, 0.95), 16);
+    let song = swept(twice(SUPERSAW), CUTOFF, (0.2, 0.95), 16);
     assert_eq!(song.layers[1].bars, Some(16));
     let sound = sound(&song);
     let frames = RATE as usize * 60 * 4 / 128;
@@ -114,7 +116,9 @@ fn a_filter_opens_steadily_over_sixteen_bars_of_a_part_that_plays_twice() {
         assert!(pair[1] < pair[0] * 1.3, "bar {at} jumps: {bars:?}");
     }
     assert!(bars[15] > bars[0] * 4.0, "it hardly opens: {bars:?}");
-    // Inside a bar too it never jumps, not where the part goes round and not anywhere else.
+    // Inside a bar too it never jumps, not where the part goes round and not anywhere else. The voices of that sound
+    // beat against each other, which alone is more than this, so it is a calm one here.
+    let sound = self::sound(&swept(twice(CALM), CUTOFF, (0.2, 0.95), 16));
     let small = |bar: usize| {
         let bar = &sound[bar * frames..(bar + 1) * frames];
         let inner = &bar[frames / 4..frames * 7 / 8];
@@ -130,7 +134,7 @@ fn a_filter_opens_steadily_over_sixteen_bars_of_a_part_that_plays_twice() {
             .all(|pair| (0.8..1.25).contains(&(pair[1] / pair[0])));
         assert!(calm, "bar {bar}: {all:?}");
     }
-    let open = sound_of_steepest(&twice());
+    let open = sound_of_steepest(&twice(CALM));
     assert!(steepest(&sound) <= open * 1.05, "it clicks");
 }
 

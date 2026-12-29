@@ -1,14 +1,21 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
+use crate::extra::{Extra, Special};
+use crate::hits::Hit;
 use crate::line::{Line, Point};
 use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
 };
+use crate::mixer::{Mixer, MixerDial};
 use crate::notes::NoteChange;
+use crate::pull::Pull;
 use crate::sample::Sample;
-use crate::sections::{Arrange, Place, Round, Section, SectionName};
-use crate::sounds::is_from_before;
+use crate::section_name::SectionName;
+use crate::sections::{Arrange, Place, Round, Section};
+use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
+use crate::split::Together;
+use crate::strip::{Strip, StripDial};
 use crate::sweep::{Sweep, SweepDial};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -35,6 +42,9 @@ pub struct Note {
     pub note: u8,
     pub velocity: f32,
     pub voice: Part,
+    /// What it has beyond that. Most notes have nothing.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub extra: Extra,
 }
 
 impl Note {
@@ -45,6 +55,7 @@ impl Note {
             && usize::from(self.part) < PARTS
             && (0.0..=1.0).contains(&self.velocity)
             && self.voice.is_sound()
+            && self.extra.is_sound()
     }
 }
 
@@ -61,6 +72,8 @@ pub(crate) struct Due {
     pub route: Route,
     /// Which layer it is from. A step of the beat has none.
     pub layer: Option<usize>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -92,6 +105,12 @@ pub struct Layer {
     /// be more than its part has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sweep: Option<Sweep>,
+    /// What the mixer does to it, beside what it does to its sounds.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub strip: Strip,
+    /// Which other layers it was one with before that was split, when they need it to be heard as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Together>,
 }
 
 impl Default for Layer {
@@ -107,11 +126,34 @@ impl Default for Layer {
             bars: None,
             when: When::default(),
             sweep: None,
+            strip: Strip::default(),
+            together: None,
         }
     }
 }
 
 impl Layer {
+    /// Gets ready for a note of this sound, which a hand plays from these speakers, and says how the note is written.
+    /// A layer has one side for all of its notes. As soon as one of them has a place of its own, every note says where
+    /// it is, because both would add up. What the theremin plays can't say it, so its layer stays as it is.
+    #[must_use]
+    pub fn placed_for(mut self, mut voice: Part, speakers: Speakers) -> (Self, Part) {
+        let is_placed = voice.strip.is_placed();
+        let has_placed = self.notes.iter().any(|note| note.voice.strip.is_placed());
+        let says_places = self.lines.is_empty() && (is_placed || has_placed);
+        if !says_places {
+            return (self, voice);
+        }
+        let side = std::mem::take(&mut self.output.speakers);
+        for note in &mut self.notes {
+            note.voice.strip = note.voice.strip.heard_from(side);
+        }
+        if !is_placed {
+            voice.strip = voice.strip.heard_from(speakers);
+        }
+        (self, voice)
+    }
+
     pub(crate) fn level(&self) -> Level {
         Level {
             muted: self.muted,
@@ -130,6 +172,7 @@ impl Layer {
         Route {
             output: self.output,
             volume: self.volume,
+            strip: self.strip,
         }
     }
 
@@ -213,6 +256,12 @@ pub struct Song {
     pub parts: Vec<Part>,
     /// The note of every step of every part. The pattern is one bar and repeats.
     pub steps: Vec<[Option<u8>; STEPS]>,
+    /// The notes of the pattern that are not on one of these steps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub between: Vec<Hit>,
+    /// Which steps of the pattern have more than their note.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub special: Vec<Special>,
     pub layers: Vec<Layer>,
     /// Songs from before there were effects have none.
     #[serde(default)]
@@ -223,6 +272,9 @@ pub struct Song {
     /// The groups of sounds. In songs from before there were any, everything is at full.
     #[serde(default, skip_serializing_if = "is_first")]
     pub mix: Mix,
+    /// The mixer. In songs from before there was one it does nothing.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub mixer: Mixer,
     /// Whether the beat of the open part is heard, and how loud.
     #[serde(default, skip_serializing_if = "is_first")]
     pub beat: Level,
@@ -264,6 +316,13 @@ pub enum Change {
         step: u8,
         note: Option<u8>,
     },
+    /// The same at a moment of the bar, in ticks, which can be between two of the 16 steps.
+    Hit {
+        part: u8,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        at: i64,
+        note: Option<u8>,
+    },
     /// Turns a layer of the open part off or on, or its beat when there is no layer.
     Mute {
         layer: Option<usize>,
@@ -302,6 +361,35 @@ pub enum Change {
         dial: EffectDial,
         value: f32,
     },
+    /// Moves a slider of the mixer for a layer of the open part.
+    Strip {
+        layer: usize,
+        dial: StripDial,
+        value: f32,
+    },
+    /// Turns the layers of all other parts that sound the same off or on too, makes them as loud, and moves their
+    /// sliders of the mixer to the same places.
+    StripEverywhere {
+        layer: usize,
+    },
+    /// Turns the keys or a pad off or on, in the beat and by hand.
+    Off {
+        part: u8,
+        off: bool,
+    },
+    /// Moves a slider of the mixer for the whole song.
+    Mixer {
+        dial: MixerDial,
+        value: f32,
+    },
+    /// Lets everything step back when the kick is hit, or not. The pad that is the kick is kept from then on.
+    MakeRoom {
+        on: bool,
+    },
+    /// Says which pad is the kick.
+    Kick {
+        part: u8,
+    },
     /// Moves one of the sliders of the groups.
     Mix {
         dial: MixDial,
@@ -339,6 +427,16 @@ pub enum Change {
     Notes {
         how: SpanChange,
     },
+    /// Lets the notes of a layer of the open part begin on the nearest steps, or nearer to them. What the
+    /// microphone recorded and what the theremin plays stays.
+    Pull {
+        layer: usize,
+        pull: Pull,
+    },
+    /// Gives every sound in a layer of the open part a layer of its own.
+    Split {
+        layer: usize,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -354,6 +452,7 @@ impl Change {
             Self::Note { how } => how.is_turn(song),
             Self::Swing { .. }
             | Self::Loudness { .. }
+            | Self::Strip { .. }
             | Self::When { .. }
             | Self::Round { .. }
             | Self::Arrange {
@@ -382,6 +481,14 @@ impl Change {
                     how: Arrange::Ending { place: before, .. },
                 },
             ) => place == before,
+            (
+                Self::Strip { layer, dial, .. },
+                Self::Strip {
+                    layer: other,
+                    dial: before,
+                    ..
+                },
+            ) => (layer, dial) == (other, before),
             (Self::Swing { .. }, Self::Swing { .. }) => true,
             _ => false,
         }
@@ -396,10 +503,13 @@ impl Default for Song {
             bars: 2,
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
+            between: Vec::new(),
+            special: Vec::new(),
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
             mix: Mix::default(),
+            mixer: Mixer::default(),
             beat: Level::default(),
             name: None,
             of: None,
@@ -419,9 +529,24 @@ impl Song {
 
     /// Whether everything is played with a sound that the versions before our own synths have too.
     pub fn has_first_sounds(&self) -> bool {
+        self.sounds().all(is_from_before)
+    }
+
+    /// Whether anything is played with a sound that came after our first synths.
+    pub fn has_second_lot(&self) -> bool {
+        self.sounds().any(is_of_the_second_lot)
+    }
+
+    /// Whether somebody typed the name of a part.
+    pub fn has_own_names(&self) -> bool {
+        self.sections()
+            .any(|(name, _)| matches!(name, Some(SectionName::Own(_))))
+    }
+
+    fn sounds(&self) -> impl Iterator<Item = u8> {
         let notes = self.all_layers().flat_map(|layer| &layer.notes);
         let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
-        parts.map(|part| part.sound).all(is_from_before)
+        parts.map(|part| part.sound)
     }
 
     /// Whether any layer goes round by itself.
@@ -452,10 +577,15 @@ impl Song {
 
     /// Whether anything in its sound file comes from only one side.
     pub fn has_sides(&self) -> bool {
+        let is_aside = |strip: Strip| strip.side() != 0.0;
+        let notes = self.all_layers().flat_map(|layer| &layer.notes);
+        let sounds = self.parts.iter().chain(notes.map(|note| &note.voice));
         let layers = self.all_layers().map(|layer| layer.output);
         layers
             .chain([self.mix.beat])
             .any(|output| output.speakers != Speakers::Both)
+            || self.all_layers().any(|layer| is_aside(layer.strip))
+            || sounds.map(|part| part.strip).any(is_aside)
     }
 
     /// Whether everything is in its first group and place, with the sliders where they begin.
@@ -499,6 +629,35 @@ impl Song {
         }
     }
 
+    fn sent(mut self, source: Source, output: Output) -> Self {
+        if let Source::Layer { layer } = source
+            && let Some(layer) = self.layers.get_mut(layer)
+            && layer.output.speakers != output.speakers
+        {
+            layer.strip.place = Strip::default().place;
+        }
+        if let Some(place) = self.output_of(source) {
+            *place = output;
+        }
+        self
+    }
+
+    /// After how many bars a layer begins again. A slow move always says how long it is, and can be longer than its
+    /// part.
+    fn with_round(mut self, layer: usize, bars: Option<u8>) -> Self {
+        let bars = if self.is_sweep(layer) {
+            let longest = self.longest_sweep();
+            Some(bars.unwrap_or(longest).clamp(1, longest))
+        } else {
+            bars.map(|bars| bars.max(1))
+                .filter(|bars| *bars < self.bars)
+        };
+        if let Some(layer) = self.layers.get_mut(layer) {
+            layer.bars = bars;
+        }
+        self
+    }
+
     #[must_use]
     pub fn changed(mut self, change: Change) -> Self {
         match change {
@@ -514,8 +673,13 @@ impl Song {
                     .and_then(|steps| steps.get_mut(usize::from(step)))
                 {
                     *place = note.filter(|note| *note < NOTES);
+                    if place.is_none() {
+                        let at = i64::from(step) * STEP;
+                        self.special.retain(|it| (it.part, it.at) != (part, at));
+                    }
                 }
             }
+            Change::Hit { part, at, note } => return self.with_hit(part, at, note),
             Change::Mute { layer, muted } => {
                 self.with_level(layer, |level| Level { muted, ..level });
             }
@@ -530,12 +694,7 @@ impl Song {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
             }
-            Change::Round { layer, bars } if self.is_sweep(layer) => {
-                let longest = self.longest_sweep();
-                if let Some(layer) = self.layers.get_mut(layer) {
-                    layer.bars = Some(bars.unwrap_or(longest).clamp(1, longest));
-                }
-            }
+            Change::Round { layer, bars } => return self.with_round(layer, bars),
             Change::Sweep {
                 layer,
                 dial,
@@ -543,22 +702,16 @@ impl Song {
                 to,
                 bars,
             } => return self.swept((layer, dial), (from, to), bars),
-            Change::Round { layer, bars } => {
-                let bars = bars
-                    .map(|bars| bars.max(1))
-                    .filter(|bars| *bars < self.bars);
-                if let Some(layer) = self.layers.get_mut(layer) {
-                    layer.bars = bars;
-                }
-            }
             Change::LevelEverywhere { layer } => return self.with_level_everywhere(layer),
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
-            Change::Output { source, output } => {
-                if let Some(place) = self.output_of(source) {
-                    *place = output;
-                }
-            }
+            Change::Strip { .. }
+            | Change::StripEverywhere { .. }
+            | Change::Off { .. }
+            | Change::Mixer { .. }
+            | Change::MakeRoom { .. }
+            | Change::Kick { .. } => return self.mixed(change),
+            Change::Output { source, output } => return self.sent(source, output),
             Change::Erase { from, to } => {
                 let part = self.length();
                 let span = (from.min(to), from.max(to));
@@ -585,6 +738,8 @@ impl Song {
             Change::Tempo { .. } | Change::Loudness { .. } | Change::RemoveLayer { .. } => {}
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
+            Change::Pull { layer, pull } => return self.pulled(layer, pull),
+            Change::Split { layer } => return self.split(layer),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {
@@ -594,6 +749,7 @@ impl Song {
                     effects: self.effects,
                     easy: self.easy,
                     mix: self.mix,
+                    mixer: self.mixer,
                     samples: self.samples,
                     ..Self::default()
                 };
@@ -644,6 +800,7 @@ impl Song {
             && self.parts.iter().all(Part::is_sound)
             && self.easy.is_sound()
             && self.mix.is_sound()
+            && self.mixer.is_sound()
             && self.has_sound_sections()
     }
 }
@@ -661,6 +818,7 @@ mod tests {
             note,
             velocity: 0.5,
             voice: first_parts()[3],
+            extra: Extra::default(),
         }
     }
 

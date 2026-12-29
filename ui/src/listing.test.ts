@@ -24,6 +24,8 @@ const note = (at: number, more: Partial<Note> = {}): Note => ({
   note: 60,
   loudness: 0.8,
   sound: 'Organ',
+  part: 0,
+  chance: 100,
   ...more,
 });
 const layer = (notes: Note[], more: Partial<Layer> = {}): Layer => ({
@@ -117,9 +119,9 @@ describe('the lines of a layer', () => {
 
 describe('the lines of a beat', () => {
   it('are the 16 steps, with notes that have no loudness or length', () => {
-    const rows = beatRows(Array.from({ length: 16 }, (_, at) => (at === 4 ? 35 : null)));
+    const rows = beatRows([{ at: 960, note: 35 }]);
     expect(rows).toHaveLength(16);
-    expect(rows[4]?.played).toEqual({ note: 35 });
+    expect(rows[4]?.played).toEqual({ at: 960, note: 35 });
     expect(rows[4] && rowText(rows[4])).toBe('Bar 1, step 5, B1');
   });
 });

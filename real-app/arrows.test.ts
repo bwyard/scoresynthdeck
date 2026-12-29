@@ -1,0 +1,171 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type App, createApp } from './app';
+import { hear, hearNothing, PLACES } from './checks';
+
+const real = createApp({ width: 1280, height: 900, isDrawn: true });
+let app: App;
+beforeAll(async () => {
+  app = await real.open();
+});
+afterAll(() => real.close(app));
+
+const COPY = 'Copy';
+const TITLE = '.screen strong';
+/** Presses the arrows one after the other, and gives what was in the frame after each. */
+const walk = (arrows: string) =>
+  arrows.split(' ').reduce<Promise<readonly string[]>>(async (before, arrow) => {
+    const seen = await before;
+    await app.press(arrow);
+    return [...seen, await app.framed()];
+  }, Promise.resolve([]));
+const open = async (way: readonly string[]) => {
+  // The button of a page that is open already leads back to Main.
+  await ['Main', ...way].reduce(async (before, name) => {
+    await before;
+    // Effects stays on from the last page, and would be turned off.
+    const on = await app.texts('.device [aria-pressed="true"]');
+    const places = await app.texts(PLACES);
+    if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
+    // The page has other buttons once the copy is there, and nobody can walk over them before that.
+    if (name === COPY) await expect.poll(() => app.texts(PLACES)).toHaveLength(places.length + 1);
+  }, Promise.resolve());
+};
+
+describe('the arrows and OK', () => {
+  it('show where they are before the first press, and go over no row of Main', async () => {
+    expect(await app.framed()).toBe('Main');
+    const [before, ...rest] = await walk('▼ ▼ ▼ ▼');
+    expect(before).toContain('Sound before');
+    expect(rest[0]).toBe('Layers');
+    // Which one is the closest depends on how wide the words are here.
+    expect(['Shape', 'Effects', 'Theremin', 'Microphone']).toContain(rest[1]);
+    expect(rest[2]).toBe(rest[1]);
+    const back = await walk('▲ ▲ ▲');
+    expect(['Layers', 'Groups']).toContain(back[0]);
+    expect(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']).toContain(back[2]);
+    expect(back[1]).toContain('Sound ');
+  });
+
+  it('choose the next sound with OK, again and again', async () => {
+    await app.pressOnScreen('Main');
+    const first = await app.text(TITLE);
+    await walk('▼ ▶');
+    expect(await app.framed()).toContain('Sound after');
+    expect(await app.text(TITLE)).toBe(first);
+    await hearNothing(app);
+    await hear(app, () => app.press('OK'));
+    await expect.poll(() => app.text(TITLE)).not.toBe(first);
+    const second = await app.text(TITLE);
+    expect(await app.framed()).toContain('Sound after');
+    await app.press('OK');
+    await expect.poll(() => app.text(TITLE)).not.toBe(second);
+    await walk('◀');
+    await app.press('OK');
+    await expect.poll(() => app.text(TITLE)).toBe(second);
+    await app.press('OK');
+    await expect.poll(() => app.text(TITLE)).toBe(first);
+  });
+
+  it('jump to the next group when they are held, and back to the top bar with OK', async () => {
+    await app.pressOnScreen('Main');
+    const holdDown = async (arrow: string, there: string) => {
+      await app.hold(arrow);
+      await expect.poll(() => app.framed()).toContain(there);
+      await app.letGo();
+      expect(await app.framed()).toContain(there);
+    };
+    await holdDown('▼', 'Sound before');
+    await holdDown('▼', 'Shape');
+    expect(await app.text('.device footer [role=status]')).toBe('Bottom bar');
+    await holdDown('▲', 'Sound before');
+    await holdDown('▼', 'Shape');
+    await holdDown('OK', 'Main');
+    await holdDown('▼', 'Sound before');
+    expect(await walk('▲')).toEqual(['Main']);
+  });
+
+  it('leave room for a finger on the names of the other sounds', async () => {
+    const sizes = [
+      ...(await app.fingerRoom('Sound before')),
+      ...(await app.fingerRoom('Sound after')),
+    ];
+    expect(sizes).toHaveLength(4);
+    expect(Math.min(...sizes)).toBeGreaterThan(7);
+  });
+
+  it('go on from the same place after a pad was hit', async () => {
+    await app.pressOnScreen('Main');
+    await walk('▼ ▼');
+    await app.press('Pad 1');
+    expect(await app.framed()).toBe('Layers');
+    expect(await walk('▶')).toEqual(['Groups']);
+    await app.press('OK');
+    expect(await app.framed()).toBe('Main');
+    expect(await walk('▼')).toEqual(['Speakers']);
+    await app.pressOnScreen('Main');
+  });
+});
+
+const PAGES: readonly (readonly string[])[] = [
+  [],
+  ['Groups'],
+  ['Effects', 'Mixer'],
+  ['Effects', 'Mixer', 'Whole song'],
+  ['Theremin'],
+  ['Beat'],
+  ['Beat', 'Loop 2 bars'],
+  ['Beat', 'More'],
+  ['Sounds', 'Keys'],
+  ['Sounds', 'Keys', 'Organs'],
+  ['Sounds', 'Make your own'],
+  ['Sounds', 'My sounds'],
+  ['Sounds', 'My samples'],
+  ['Songs'],
+  ['Build', COPY],
+  ['Build', 'More'],
+  ['Build', 'More', 'Layers'],
+  ['Build', 'More', 'Layers', 'Pull into time'],
+  ['Build', 'More', 'Layers', 'Slow move'],
+  ['Build', 'More', 'Layers', 'Slow move'],
+  ['Build', 'Notes'],
+  ['Build', 'Notes', 'More'],
+  ['Build', 'Notes', 'What to show'],
+  ['Settings'],
+  ['Settings', 'Easier playing'],
+  ['Settings', 'Speaker and microphone'],
+  ['Settings', 'Screen and colours'],
+  ['Settings', 'Pads'],
+  ['Settings', 'Buttons'],
+  ['Settings', 'MIDI knobs and pedals'],
+  ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
+  ['Settings', 'Playing live'],
+  ['Settings', 'Songs for a show'],
+  ['Settings', 'Speed by hand'],
+  ['Settings', 'Which sounds show'],
+  ['Settings', 'Click notes'],
+  ['Help'],
+];
+
+describe('everything on the screen can be reached with the arrows', () => {
+  it.each(PAGES.map((way) => ({ page: ['Main', ...way].join(' > '), way })))(
+    '$page',
+    async ({ way }) => {
+      await open(way);
+      const { count, missed } = await app.walkWithArrows();
+      expect(count).toBeGreaterThan(7);
+      expect(missed).toEqual([]);
+    },
+  );
+
+  it.each(['Buttons A', 'Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
+    await app.press('Try layouts and sizes');
+    await app.press(tried);
+    await ['Main', 'Beat', 'Build'].reduce(async (before, page) => {
+      await before;
+      await app.pressOnScreen(page);
+      expect((await app.walkWithArrows()).missed).toEqual([]);
+    }, Promise.resolve());
+    await app.press('Back to the start');
+    await app.press('Done');
+  });
+});

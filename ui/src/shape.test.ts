@@ -1,3 +1,4 @@
+import { starter } from './test/fake-deck';
 import { screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { STILL } from './movement';
@@ -36,7 +37,7 @@ describe('shaping a sound', () => {
 
   it('picks a ready-made sound with its own shape, and does not call that changed', async () => {
     const own = { ...PLAIN, cutoff: 0.6 };
-    const presets = [{ name: 'Dark tone', sound: 3, knobs: [0.1, 0.5, 0.5, 0.5], shape: own }];
+    const presets = [{ ...starter('Dark tone', 3, 0.1, 'Soft'), shape: own }];
     const groups = [{ name: 'Leads', presets }];
     const part = {
       sound: 3,

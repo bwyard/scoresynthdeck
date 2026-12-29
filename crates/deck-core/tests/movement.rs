@@ -7,8 +7,8 @@
 )]
 
 use deck_core::{
-    Alone, BLOCK, Deck, Event, KEYS, Layer, Movement, MovementDial, Note, Order, Part, SOUNDS,
-    STEP, Shape, Song, Synth, changed, first_parts, render,
+    Alone, BLOCK, Deck, Event, Extra, KEYS, Layer, Movement, MovementDial, Note, Order, Part,
+    SOUNDS, STEP, Shape, Song, Synth, changed, first_parts, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -281,6 +281,7 @@ fn drifting_is_the_same_in_every_file_but_not_for_every_note() {
             note: 60,
             velocity: 0.8,
             voice: parts[0],
+            extra: Extra::default(),
         };
         let layer = Layer {
             notes: notes.iter().map(note).collect(),
@@ -411,6 +412,7 @@ fn a_layer_keeps_the_movement_it_was_recorded_with() {
             note: 60,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         };
         let song = Song {
             bars: 1,

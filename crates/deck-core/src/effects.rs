@@ -1,7 +1,7 @@
 //! Echo and reverb over everything that is heard.
 
 use crate::limiter::Limiter;
-use crate::mix::{Frame, middle};
+use crate::mix::{Frame, SILENCE, middle};
 use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
 use serde::{Deserialize, Serialize};
 
@@ -17,10 +17,14 @@ const RINGING: (f32, f32) = (0.8, 8.0);
 const REVERB_LEVEL: f32 = 1.5;
 /// How long a level takes from nothing to full.
 const LEVEL_SECONDS: f32 = 0.03;
+/// The tempo before there is a song.
+const FIRST_TEMPO: f32 = 100.0;
 /// About 70 dB down.
 pub(crate) const SILENT: f32 = 3e-4;
 /// The reverb can be silent for this long before it sounds again.
 const REVERB_GAP: f32 = 0.3;
+/// Where the echo of a single sound has its dial, which says how often it repeats.
+const OWN_ECHO: f32 = 0.5;
 
 /// What is done to the whole song. Every value goes from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -112,7 +116,24 @@ pub(crate) struct Wanted {
 
 impl Wanted {
     pub fn of(effects: Effects, tempo: f32) -> Self {
-        let is_on = effects.is_on();
+        Self::when(effects.is_on(), effects, tempo)
+    }
+
+    /// For the sounds that have an echo or a reverb of their own. How much of it they get is said there, and
+    /// how it sounds in the effects of the song.
+    pub fn of_sounds(effects: Effects, tempo: f32) -> Self {
+        let own = Effects {
+            echo: OWN_ECHO,
+            reverb: 1.0,
+            ..effects
+        };
+        Self {
+            echo: 1.0,
+            ..Self::when(true, own, tempo)
+        }
+    }
+
+    fn when(is_on: bool, effects: Effects, tempo: f32) -> Self {
         let (shortest, longer) = RINGING;
         let (few, more) = REPEATS;
         Self {
@@ -170,7 +191,7 @@ impl Rack {
     /// Takes all of its memory here, because the sound thread can't.
     pub fn new(sample_rate: u32) -> Self {
         let rate = sample_rate as f32;
-        let off = Wanted::of(Effects::default(), 100.0);
+        let off = Wanted::of(Effects::default(), FIRST_TEMPO);
         Self {
             sample_rate: rate,
             echo: Echo::new(off.echoes, LONGEST_ECHO, rate),
@@ -187,15 +208,29 @@ impl Rack {
     /// The sound with its effects. `click` is the part of it that gets none. An echo comes from the side of
     /// its sound, and the room from both.
     pub fn after(&mut self, sound: Frame, click: f32, wanted: &Wanted) -> Frame {
-        if !wanted.is_on && self.draining == 0 {
+        if self.rests(wanted) {
             return sound;
         }
+        let added = self.added(sound.map(|x| x - click), wanted);
+        [sound[0] + added[0], sound[1] + added[1]]
+    }
+
+    pub fn rests(&self, wanted: &Wanted) -> bool {
+        !wanted.is_on && self.draining == 0
+    }
+
+    /// Only what they add to a sound.
+    pub fn added(&mut self, sound: Frame, wanted: &Wanted) -> Frame {
         self.follow(wanted);
-        let entering = sound.map(|x| (x - click) * self.open);
+        let entering = sound.map(|x| x * self.open);
         let echo = self.echo.step(entering, wanted.echoes);
         let echo = echo.map(|x| x * self.echo_level);
         let heard = [entering[0] + echo[0], entering[1] + echo[1]];
         let room = middle(self.reverb.step(heard, wanted.room)) * self.reverb_level;
+        self.limited(echo, room)
+    }
+
+    fn limited(&mut self, echo: Frame, room: f32) -> Frame {
         let [left, right] = &mut self.limiters;
         let added = [left.next(echo[0] + room), right.next(echo[1] + room)];
         self.quiet = if added.iter().any(|x| x.abs() > SILENT) {
@@ -203,10 +238,11 @@ impl Rack {
         } else {
             self.quiet.saturating_add(1)
         };
-        [sound[0] + added[0], sound[1] + added[1]]
+        added
     }
 
-    /// Begins with a song at its levels, as if it had been there for a while. They have to be silent.
+    /// Begins with a song at its levels, as if it had been there for a while. Else a short hit on the first beat would
+    /// have no echo. They have to be silent.
     pub fn begin(&mut self, wanted: &Wanted) {
         self.echo.jump_to(wanted.echoes);
         self.reverb.jump_to(wanted.room);
@@ -215,6 +251,13 @@ impl Rack {
         self.reverb_level = wanted.reverb;
         self.quiet = 0;
         self.draining = 0;
+    }
+
+    /// Makes them as good as new. That clicks while they are heard.
+    pub fn clear(&mut self) {
+        self.silence();
+        self.limiters.iter_mut().for_each(Limiter::clear);
+        self.begin(&Wanted::of(Effects::default(), FIRST_TEMPO));
     }
 
     /// Whether anything was heard of them in this moment.
@@ -258,10 +301,71 @@ impl Rack {
     }
 }
 
+/// The echo and the reverb that single sounds have. They are there once for all of them, and rest while no
+/// sound has any.
+#[derive(Debug)]
+pub(crate) struct Own {
+    rack: Rack,
+    is_awake: bool,
+}
+
+impl Own {
+    pub fn new(sample_rate: u32) -> Self {
+        let rack = Rack::new(sample_rate);
+        Self {
+            rack,
+            is_awake: false,
+        }
+    }
+
+    pub fn is_silent(&self) -> bool {
+        !self.is_awake
+    }
+
+    /// Sleeps until a sound comes to it. It has to be silent.
+    pub fn rest(&mut self) {
+        self.is_awake = false;
+    }
+
+    pub fn silence(&mut self) {
+        self.rack.silence();
+    }
+
+    /// Makes it as good as new. That clicks while it is heard.
+    pub fn clear(&mut self) {
+        self.rack.clear();
+        self.is_awake = false;
+    }
+
+    pub fn wake(&mut self, wanted: &Wanted) {
+        if !self.is_awake {
+            self.is_awake = true;
+            self.rack.quiet = 0;
+            self.rack.echo_level = wanted.echo;
+            self.rack.reverb_level = wanted.reverb;
+            self.rack.echo.jump_to(wanted.echoes);
+            self.rack.reverb.jump_to(wanted.room);
+        }
+    }
+
+    /// What comes back. A sound with only an echo gets no reverb on it.
+    pub fn next(&mut self, [to_echo, to_reverb]: [Frame; 2], wanted: &Wanted) -> Frame {
+        if !self.is_awake {
+            return SILENCE;
+        }
+        let rack = &mut self.rack;
+        let echo = rack.echo.step(to_echo, wanted.echoes);
+        let echo = echo.map(|x| x * rack.echo_level);
+        let room = middle(rack.reverb.step(to_reverb, wanted.room)) * rack.reverb_level;
+        let added = rack.limited(echo, room);
+        self.is_awake = !rack.is_silent(wanted);
+        added
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mix::SILENCE;
 
     const RATE: u32 = 48_000;
     const TEMPO: f32 = 120.0;

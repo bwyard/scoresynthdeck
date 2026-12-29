@@ -3,6 +3,7 @@ import type { Line } from "./Line";
 import type { Note } from "./Note";
 import type { Output } from "./Output";
 import type { SlowKnob } from "./SlowKnob";
+import type { Strip } from "./Strip";
 import type { Sweep } from "./Sweep";
 import type { When } from "./When";
 
@@ -10,7 +11,7 @@ export type Layer = { muted: boolean,
 /**
  * From 0 to 2. At 1 it is as loud as it was made.
  */
-volume: number, 
+volume: number, strip: Strip, 
 /**
  * The names of the sounds in it.
  */
@@ -26,7 +27,11 @@ sweep: Sweep | null, notes: Array<Note>,
 /**
  * What the theremin plays in it.
  */
-lines: Array<Line>, output: Output, 
+lines: Array<Line>, 
+/**
+ * How long the microphone recorded into it, in ticks.
+ */
+sung: number | null, output: Output, 
 /**
  * After how many bars it begins again, if it does not go round with its part.
  */
@@ -38,4 +43,8 @@ when: When,
 /**
  * Whether it is different only here. That can only be in a part that follows another one.
  */
-different: boolean, };
+different: boolean, 
+/**
+ * Whether it has more than one sound that can get a layer of its own.
+ */
+splits: boolean, };

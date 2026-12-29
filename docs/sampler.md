@@ -24,7 +24,7 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 
 **Chopping**
 1. **Cut it up** on the page of the sample: **At its hits**, **Equal parts**, or touch the waveform
-2. Touch a piece to hear it. Drag a line to move it, and **Take line away** to remove it
+2. Touch a piece to hear it. Drag a line to move it, and **Take line out** to remove it
 3. **Put on the pads**. The pieces are places in the same recording, which never changes
 
 ## Where samples live
@@ -95,7 +95,7 @@ last letter, and keeps its number. An app from before the sampler refuses format
 of Synth Deck", and leaves the file as it was. Versions from before there were numbers find a sound they don't have and
 say that the file is damaged. They leave it whole too.
 
-A song with a slow move of a knob gets format **9**, and is refused in the same way. Without one, it is written as before.
+A song with a slow move of a knob gets format **8**, and is refused in the same way. Without one, it is written as before.
 
 A loop that is kept for other songs brings its samples along in the same way. If the song has no room for them, or a file
 is gone, nothing is put in and the message says why.

@@ -1,6 +1,8 @@
 import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import { BEAT, lengthName } from './lengths';
 import { inRange, noteName } from './notes';
 import { STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
+import type { Beaten } from './hits';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 import type { Track } from './types/Track';
@@ -13,7 +15,7 @@ export const isSameShown = (one: Shown, other: Shown) =>
     ? other.kind === 'layer' && one.layer === other.layer
     : other.kind === 'beat' && one.part === other.part;
 
-/** A note in the list. The steps of the beat have no loudness and no length of their own. */
+/** A note in the list. Those of the beat have no loudness and no length of their own. */
 export type Listed = {
   readonly note: number;
   /** Which note of the layer it is. */
@@ -25,6 +27,10 @@ export type Listed = {
   /** In steps of the list. */
   readonly length?: number;
   readonly sound?: string;
+  /** The pad it is from, or 0 for the piano. */
+  readonly part?: number;
+  /** How often it plays, in percent. Set when that is not always. */
+  readonly chance?: number;
   /** Set when it is between two steps. */
   readonly late?: string;
 };
@@ -39,15 +45,20 @@ export type Row = {
 /** Where somebody is in the list. */
 export type Spot = Pick<Row, 'step' | 'nth'>;
 
+/** The chance of a note that always plays, in percent. */
+export const ALWAYS = 100;
+export const chanceText = (chance: number) => `${String(chance)}%`;
+/** Only what is not usual is said about a note. */
+export const onlySometimes = (chance: number) => (chance === ALWAYS ? {} : { chance });
+
 const NOTES = 128;
 const BEATS = 4;
-const TICKS_IN_BEAT = TICKS_IN_BAR / BEATS;
 /** How many steps the list can have in a beat. With 3, 6 and 12 they are triplets. */
 export const GRIDS: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16];
-/** What the beat has, and how the list begins. */
+/** How the list begins. */
 export const FIRST_GRID = GRIDS.indexOf(STEPS / BEATS);
-export const ticksOf = (grid: number) => TICKS_IN_BEAT / (GRIDS[grid] ?? 1);
-export const gridText = (grid: number) => `${String(GRIDS[grid] ?? 1)} in a beat`;
+export const ticksOf = (grid: number) => BEAT / (GRIDS[grid] ?? 1);
+export const gridText = (grid: number) => lengthName(ticksOf(grid));
 /** One click of a knob, for the loudness. */
 const LOUDER = 5;
 const SHORTEST = 0.5;
@@ -71,7 +82,9 @@ const listed = (note: Note, index: number, showsSound: boolean, ticks: number): 
     at: note.at,
     loudness: note.loudness,
     length: note.length / ticks,
+    part: note.part,
     ...(showsSound ? { sound: note.sound } : {}),
+    ...onlySometimes(note.chance),
     ...(late ? { late } : {}),
   };
 };
@@ -100,11 +113,15 @@ export const layerRows = ({ notes, sounds }: Layer, bars: number, ticks = STEP_T
   );
 };
 
-export const beatRows = (steps: readonly (number | null)[]) =>
-  rowsFrom(STEPS, STEP_TICKS, (step) => {
-    const note = steps[step] ?? null;
-    return note === null ? [] : [{ note }];
-  });
+export const beatRows = (beat: readonly Beaten[], ticks = STEP_TICKS) =>
+  rowsFrom(TICKS_IN_BAR / ticks, ticks, (step) =>
+    beat
+      .filter(({ at }) => Math.floor(at / ticks) === step)
+      .map((one): Listed => {
+        const late = lateText(one.at, ticks);
+        return { ...one, ...(late ? { late } : {}) };
+      }),
+  );
 
 export const lastStepOf = (rows: readonly Row[]) => rows.at(-1)?.step ?? 0;
 
@@ -119,7 +136,7 @@ type When = Pick<Row, 'step' | 'ticks'>;
 export const barOf = ({ step, ticks }: When) => Math.floor((step * ticks) / TICKS_IN_BAR) + 1;
 /** Which step of its bar it is, from 1 on. */
 export const stepInBarOf = ({ step, ticks }: When) => (step % (TICKS_IN_BAR / ticks)) + 1;
-export const isBeat = ({ step, ticks }: When) => (step * ticks) % TICKS_IN_BEAT === 0;
+export const isBeat = ({ step, ticks }: When) => (step * ticks) % BEAT === 0;
 export const spotText = (when: When) =>
   `Bar ${String(barOf(when))}, step ${String(stepInBarOf(when))}`;
 
@@ -141,12 +158,13 @@ export const loudnessText = (loudness: number) => String(Math.round(loudness * 1
 export const rowText = (row: Row) => {
   const { played } = row;
   if (!played) return `${spotText(row)}, empty`;
-  const { note, loudness, length, sound, late } = played;
+  const { note, loudness, length, chance, sound, late } = played;
   return [
     spotText(row),
     noteName(note),
     loudness === undefined ? undefined : `loudness ${loudnessText(loudness)}`,
     length === undefined ? undefined : `length ${lengthText(length)}`,
+    chance === undefined ? undefined : `plays ${chanceText(chance)}`,
     sound,
     late,
   ]
@@ -168,11 +186,12 @@ export const isWaiting = ({ muted, notes, sounds, lines, sweep }: Layer) =>
   !muted && !sweep && [notes, sounds, lines].every((all) => all.length === 0);
 
 /** What is in a layer but not in the list. */
+export const USUAL = 'OK adds or takes out a note';
 export const hiddenText = ({ notes, lines }: Layer, bars: number) => {
   const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;
   if (after > 0) return `${String(after)} more after the end`;
   if (lines.length > 0) return 'The theremin plays here too';
-  return 'OK adds or takes away a note';
+  return USUAL;
 };
 
 /** What a knob can change about a note. */
@@ -182,13 +201,12 @@ const lengthsUpTo = (steps: number) => [
   SHORTEST,
   ...Array.from({ length: steps }, (_, at) => at + 1),
 ];
-/** The next length in the list, also from one that is between two of them. */
-const longer = (length: number, clicks: number, steps: number) => {
-  const all = lengthsUpTo(steps);
+/** The next one in a list that goes up, also from one that is between two of them. */
+export const nextIn = (all: readonly number[], now: number, clicks: number) => {
   const at =
-    clicks > 0 ? all.findLastIndex((one) => one <= length) : all.findIndex((one) => one >= length);
+    clicks > 0 ? all.findLastIndex((one) => one <= now) : all.findIndex((one) => one >= now);
   const from = at < 0 && clicks < 0 ? all.length : at;
-  return all[inRange(from + clicks, 0, all.length - 1)] ?? length;
+  return all[inRange(from + clicks, 0, all.length - 1)] ?? now;
 };
 /** To the next round number, so that every loudness can be found again. */
 const louder = (loudness: number, clicks: number) => {
@@ -202,22 +220,32 @@ export const turnedBy = (played: Listed, what: Turned, clicks: number, steps: nu
   const now = played[what];
   if (now === undefined) return undefined;
   if (what === 'note') return inRange(now + clicks, 0, NOTES - 1);
-  return what === 'loudness' ? louder(now, clicks) : longer(now, clicks, steps);
+  return what === 'loudness' ? louder(now, clicks) : nextIn(lengthsUpTo(steps), now, clicks);
 };
 
 const noteNames = Array.from({ length: NOTES }, (_, note) => noteName(note));
 /** What the knobs after the first one do to a note, in their order. */
 export const TURNS: readonly Turned[] = ['note', 'loudness', 'length'];
 
-const lengthSlider = (knob: number, length: number, steps: number): Slider => {
+type InList = { readonly names: readonly string[]; readonly at: number; readonly text: string };
+/** A knob that goes through a list. What is not in it goes in front, with its own `text`. */
+export const listedSlider = (
+  dial: Pick<Slider, 'name' | 'knob'>,
+  { names, at, text }: InList,
+): Slider =>
+  at < 0
+    ? { ...listSlider(dial, [text, ...names], 0), isElsewhere: true }
+    : listSlider(dial, names, at);
+/** Which one of the list itself this place is. Below 0 it is what goes in front. */
+export const ownAt = ({ isElsewhere }: Slider, at: number) => (isElsewhere ? at - 1 : at);
+
+/** A note that was played has a length of its own. */
+const lengthSlider = (knob: number, length: number, steps: number) => {
   const all = lengthsUpTo(steps);
-  const names = all.map(String);
-  const at = all.indexOf(length);
-  const text = lengthText(length);
-  // A note that was played has a length of its own, which goes in front of the list.
-  return at < 0
-    ? { ...listSlider({ name: 'Length', knob }, [text, ...names], 0), isElsewhere: true }
-    : listSlider({ name: 'Length', knob }, names, at);
+  return listedSlider(
+    { name: 'Length', knob },
+    { names: all.map(String), at: all.indexOf(length), text: lengthText(length) },
+  );
 };
 
 /** The knobs for a note. `from` is the first of them. */
@@ -249,5 +277,5 @@ export const turnedTo = (played: Listed, what: Turned, value: number, steps: num
   if (!slider) return undefined;
   const at = chosenAt(slider.choices, value);
   if (what === 'note') return at;
-  return slider.isElsewhere ? lengthsUpTo(steps)[at - 1] : lengthsUpTo(steps)[at];
+  return lengthsUpTo(steps)[ownAt(slider, at)];
 };
