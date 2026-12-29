@@ -2,12 +2,12 @@
 //! for the kick.
 
 use crate::alike::{kinds, named_in};
-use crate::mix::{Source, Speakers, is_first};
+use crate::mix::{Route, SoundGroup, Source, Speakers, is_first};
 use crate::presets::name_of;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Change, Layer, Song};
-use crate::strip::{Strip, StripDial};
+use crate::strip::{Strip, StripDial, Through};
 use crate::synth::{Event, KEYS, PARTS, Part};
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +25,11 @@ pub struct Mixer {
     pub room: f32,
     /// The pad that is the kick. Nothing until somebody turned that on.
     pub kick: Option<u8>,
+    /// The effect for the sounds of each group that have none of their own, and the one for everything.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub groups: [Through; 2],
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub through: Through,
     /// Pads that are quiet in the beat because only one sound is to be heard. A song never keeps that.
     #[serde(skip)]
     #[cfg_attr(feature = "types", ts(skip))]
@@ -57,6 +62,8 @@ impl Default for Mixer {
             is_making_room: false,
             room: FIRST_ROOM,
             kick: None,
+            groups: [Through::default(); 2],
+            through: Through::default(),
             quiet: 0,
         }
     }
@@ -93,12 +100,40 @@ impl Mixer {
         has(self.off, part)
     }
 
-    /// This one, with the same pads off as in another.
+    /// This one, with the same pads off as in another, and its ways through the effects.
     #[must_use]
     pub fn off_as(self, other: Self) -> Self {
         Self {
             off: other.off,
+            groups: other.groups,
+            through: other.through,
             ..self
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn with_group_through(mut self, group: SoundGroup, to: Through) -> Self {
+        let [one, two] = &mut self.groups;
+        *match group {
+            SoundGroup::One => one,
+            SoundGroup::Two => two,
+        } = to;
+        self
+    }
+
+    /// The effect that a sound goes through, its own or the one of its group.
+    pub(crate) fn way_of(self, route: Route) -> Through {
+        route
+            .strip
+            .through
+            .or(self.way_of_group(route.output.group))
+    }
+
+    pub(crate) fn way_of_group(self, group: SoundGroup) -> Through {
+        let [one, two] = self.groups;
+        match group {
+            SoundGroup::One => one,
+            SoundGroup::Two => two,
         }
     }
 
@@ -108,7 +143,11 @@ impl Mixer {
     }
 
     pub(crate) fn is_sound(&self) -> bool {
-        (0.0..=1.0).contains(&self.room) && self.off < 1 << PARTS && self.kick.is_none_or(is_pad)
+        (0.0..=1.0).contains(&self.room)
+            && self.off < 1 << PARTS
+            && self.kick.is_none_or(is_pad)
+            && self.groups.into_iter().all(Through::is_sound)
+            && self.through.is_sound()
     }
 }
 
@@ -200,6 +239,21 @@ impl Song {
             kicks().find(|(pad, (_, steps))| steps.iter().any(Option::is_some) || is_between(*pad));
         let guess = || played.or_else(|| kicks().next()).map_or(1, |(pad, _)| pad);
         self.mixer.kick.unwrap_or_else(guess)
+    }
+
+    /// Whether nothing in this song needs an effect made of boxes.
+    pub fn has_no_rigs(&self) -> bool {
+        let notes = self.all_layers().flat_map(|layer| &layer.notes);
+        let strips = self.parts.iter().chain(notes.map(|note| &note.voice));
+        self.rigs.is_empty()
+            && is_first(&self.mixer.groups)
+            && is_first(&self.mixer.through)
+            && strips
+                .map(|part| part.strip)
+                .all(|strip| is_first(&strip.through))
+            && self
+                .all_layers()
+                .all(|layer| is_first(&layer.strip.through))
     }
 
     /// Whether the mixer does nothing in this song.

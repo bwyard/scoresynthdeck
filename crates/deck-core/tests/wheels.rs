@@ -426,6 +426,7 @@ fn a_layer_with_its_own_mix_stays_as_it_was_played_also_when_it_is_split() {
         place: 0.8,
         echo: 0.4,
         reverb: 0.4,
+        ..Strip::default()
     };
     let split = song.clone().changed(Change::Split { layer: 0 });
     assert_eq!(split.layers.len(), 2);

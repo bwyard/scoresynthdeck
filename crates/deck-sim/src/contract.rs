@@ -50,8 +50,8 @@ struct Answered {
 /// The name that every saved song has in the files, whenever it was made.
 const SAVED: &str = "song-1766000000";
 /// The pretend deck has a few sounds and jobs of its own.
-const OWN: [&str; 8] = [
-    "sounds", "sound", "knobs", "groups", "switches", "parts", "jobs", "device",
+const OWN: [&str; 9] = [
+    "sounds", "sound", "knobs", "groups", "switches", "rack", "parts", "jobs", "device",
 ];
 /// What the song does by itself while it plays.
 const BY_ITSELF: [&str; 4] = ["step", "loop", "place", "end"];

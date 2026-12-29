@@ -7,18 +7,20 @@ use crate::app::sampler::with_sample;
 use crate::app::{App, Window};
 use crate::disk::Place;
 use crate::files::{self, Result, Saved, names, new_name, read_page, write_text};
-use crate::kits::{samples_for, song_with};
+use crate::kits::{rigs_for, samples_for, song_with};
 use crate::loops::in_plain_words;
 use crate::recorder::Recorder;
 use crate::samples::{self, LONGEST_NAME, Search, clean};
 use crate::shown::Dressed;
-use deck_core::{KEYS, Part, Sample, Song, Strip, first_parts, sample_of, sound_at};
+use deck_core::{KEYS, Part, Rig, Sample, Song, Strip, first_parts, sample_of, sound_at};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
+/// A sound without an effect made of boxes.
+const STRIP: u32 = 2;
 /// A sound that the mixer does nothing to, which the versions before the mixer can use too.
 const FIRST_STRIP: u32 = 1;
 /// The window knows no whole numbers above this.
@@ -39,6 +41,9 @@ struct Page {
     /// Those that it plays. The sound is in their own files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     samples: Vec<Sample>,
+    /// The effects of the song that it was in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rigs: Vec<Rig>,
 }
 
 /// A sound in the list of those that somebody kept.
@@ -202,6 +207,8 @@ impl App {
         let page = Page {
             format: if kept.strip == Strip::default() {
                 FIRST_STRIP
+            } else if kept.strip.through.rig == 0 {
+                STRIP
             } else {
                 FORMAT
             },
@@ -209,6 +216,7 @@ impl App {
             is_from_pad: part != KEYS,
             part: Part { stops: 0, ..kept },
             samples,
+            rigs: rigs_for(&[kept], &song),
         };
         let id = id_of(&new_name(place, Saved::Sound)?).ok_or("no name is free")?;
         write(place, id, page)
@@ -231,7 +239,7 @@ impl App {
         let before = self.look(|recorder| recorder.parts().get(usize::from(part)).copied());
         let before = before.ok_or("there is no such pad")?;
         let new = dressed_as(part, before, &page);
-        Ok(self.dress_with(&[(part, new)], &samples, window)?)
+        Ok(self.dress_with(&[(part, new)], &samples, Some(&page.rigs), window)?)
     }
 }
 
@@ -524,7 +532,7 @@ mod tests {
         let wrong = [
             ("{ half".to_owned(), "", DAMAGED),
             (
-                changed("\"format\": 1", "\"format\": 3"),
+                changed("\"format\": 1", "\"format\": 4"),
                 "Good",
                 files::TOO_NEW,
             ),

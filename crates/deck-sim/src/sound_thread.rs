@@ -7,11 +7,11 @@ use crate::beat::BeatWay;
 use crate::mic::Ear;
 use crate::second_core::SecondCore;
 use deck_core::{
-    Ahead, Arpeggio, Arrange, BAR, BEAT, Change, Chord, Cut, Easy, EffectDial, Event, Extra,
-    GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial, Note,
-    NoteChange, Order, Output, PADS, Part, Play, Point, Pull, SAMPLE, SOUNDS, STEP, Sample, Shape,
-    ShapeDial, Solo, Song, SoundGroup, Source, StripDial, Strum, SweepDial, Take, Track, Wave,
-    first_parts,
+    Ahead, Arpeggio, Arrange, BAR, BEAT, BoxKind, Change, Chord, Cut, Easy, EffectDial, Event,
+    Extra, GROUPS, Grid, Group, HowFar, KEYS, KNOBS, Layer, Led, MixDial, MixerDial, MovementDial,
+    Note, NoteChange, Order, Output, PADS, Part, Play, Point, Pull, RigCause, RigChange, RigFrom,
+    RigTarget, SAMPLE, SOUNDS, STEP, Sample, Sent, Shape, ShapeDial, Solo, Song, SoundGroup,
+    Source, StripDial, Strum, SweepDial, Take, Through, Track, Wave, first_parts,
 };
 use deck_watch::{Tally, Watched, watch};
 use serde::Serialize;
@@ -446,6 +446,90 @@ fn it_asks_for_no_memory_whatever_the_mixer_does() {
     playing.order([Order::Panic]);
     playing.pass(5, "panic");
     playing.pass(100, "it rings out");
+}
+
+#[test]
+fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
+    const RUN: Order = Order::Run {
+        count_in: false,
+        whole: true,
+    };
+    let mut playing = Playing::new(song());
+    playing.order([Order::Run {
+        count_in: false,
+        whole: true,
+    }]);
+    let ready = |rig, ready| Change::Rig {
+        rig,
+        how: RigChange::Ready { ready: Some(ready) },
+    };
+    let how = |how| Change::Rig { rig: 0, how };
+    let sent = |what, rig, share| Change::Through {
+        what,
+        to: Through { rig, share },
+    };
+    let group = SoundGroup::One;
+    let changes = [
+        ready(0, 0),
+        ready(1, 9),
+        ready(2, 16),
+        sent(Sent::Part { part: 1 }, 1, 1.0),
+        sent(Sent::Layer { layer: 0 }, 2, 0.5),
+        sent(Sent::Layer { layer: 1 }, 2, 1.0),
+        sent(Sent::Group { group }, 3, 0.7),
+        sent(Sent::Song, 1, 1.0),
+        how(RigChange::Slider {
+            slider: 2,
+            value: 1.0,
+        }),
+        how(RigChange::Add {
+            kind_of_box: BoxKind::Grains,
+            after: Some(0),
+        }),
+        how(RigChange::Remove { id: 1 }),
+        how(RigChange::Move {
+            what: RigTarget::Cable {
+                from: None,
+                to: Some(0),
+            },
+            toward: 0.0,
+            cause: RigCause::Hit {
+                from: RigFrom::Part { part: 1 },
+                up: 0.0,
+                stay: 0.1,
+                down: 0.1,
+            },
+        }),
+        sent(Sent::Song, 0, 1.0),
+        ready(0, 13),
+        how(RigChange::Ready { ready: None }),
+    ];
+    for change in changes {
+        playing.app.edit(change).unwrap();
+        playing.pass(6, &format!("{change:?}"));
+    }
+    for held in [true, false] {
+        playing.order([Order::HoldEffect {
+            rig: 1,
+            throw: held,
+            freeze: held,
+        }]);
+        playing.pass(6, "a button of an effect");
+    }
+    for change in [ready(0, 0), sent(Sent::Song, 1, 1.0)] {
+        playing.app.edit(change).unwrap();
+    }
+    playing.pass(6, "effects that sound at the end");
+    playing.order([Order::Stop, RUN]);
+    playing.pass(6, "it begins again while they ring");
+    playing.order([Order::Stop, RUN, Order::Stop, RUN]);
+    playing.pass(6, "it begins again, and again");
+    playing.order([Order::Panic]);
+    playing.pass(5, "panic");
+    playing.order([Order::Stop]);
+    playing.pass(100, "it rings out");
+    playing.order([RUN]);
+    playing.pass(6, "it begins again when nothing rings");
 }
 
 #[test]

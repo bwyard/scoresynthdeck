@@ -131,6 +131,7 @@ fn clicked() -> Song {
             place: 0.3,
             echo: 0.4,
             reverb: 0.2,
+            ..Strip::default()
         },
         ..Layer::default()
     };
@@ -413,6 +414,7 @@ fn a_recording_behind_many_sounds_is_heard_as_before_too() {
             place: 0.7,
             echo: 0.3,
             reverb: 0.8,
+            ..Strip::default()
         },
         ..Layer::default()
     };
@@ -743,6 +745,7 @@ fn any_layer() -> impl Strategy<Value = Layer> {
                 place,
                 echo,
                 reverb,
+                ..Strip::default()
             },
             notes,
             bars,

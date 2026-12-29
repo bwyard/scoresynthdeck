@@ -7,6 +7,7 @@ import type { Level } from "./Level";
 import type { Mix } from "./Mix";
 import type { Mixer } from "./Mixer";
 import type { Place } from "./Place";
+import type { Rig } from "./Rig";
 import type { Sample } from "./Sample";
 import type { Section } from "./Section";
 import type { Special } from "./Special";
@@ -44,6 +45,10 @@ order: Array<Place>,
  * How many bars a slow move of the open part can have.
  */
 longestMove: number, effects: Effects, easy: Easy, mix: Mix, mixer: Mixer, 
+/**
+ * The effects made of boxes, and how many points they take.
+ */
+rigs: Array<Rig>, points: number, 
 /**
  * The pad that is the kick, or would be the first guess.
  */

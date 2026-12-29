@@ -174,6 +174,8 @@ to start one by hand: a push to a pull request does that.
 - `cargo run --release --example speed -p deck-core` measures how much time the sound takes, for one note and for twelve
 - `cargo run --release --example mixer -p deck-core` does the same for the mixer with everything in it turned
 - `cargo run --release --example samples -p deck-core -- <folder>` writes a few sound files that are played with samples
+- `cargo run --release --example effects -p deck-core -- <folder>` plays a pad, drums and a lead through each ready effect
+  made of boxes. It tells how much louder and how much slower that is, and writes sound files if there is a folder
 
 Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a MIDI keyboard, drum machine or any other MIDI device, MIDI in Windows with a device, a real Pi, Pico or screen.
 

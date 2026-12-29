@@ -9,8 +9,8 @@ use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OwnSample, Tried};
 use crate::sound_file;
 use deck_core::{
-    Cut, Event, Extra, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, SAMPLE, Sample, Song,
-    Wave, hits, sound_at,
+    Cut, Event, Extra, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, Rig, SAMPLE, Sample,
+    Song, Wave, hits, sound_at,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -84,19 +84,21 @@ pub fn check_room(song: &Song) -> Answer<()> {
 }
 
 impl App {
-    /// Goes on with other sounds, which undo can take back.
+    /// Goes on with other sounds, which undo can take back. Those from somewhere else bring their effects.
     pub fn dress_with(
         &self,
         new: &[(u8, Part)],
         samples: &[Sample],
+        rigs: Option<&[Rig]>,
         window: &impl Window,
     ) -> Answer<Dressed> {
-        let wanted = self.look(|recorder| {
-            let recorder = recorder.clone().with_parts(new, samples);
-            Song::clone(recorder.song())
-        });
+        let step = |recorder: Recorder| match rigs {
+            Some(rigs) => recorder.with_parts_and_rigs(new, samples, rigs),
+            None => recorder.with_parts(new, samples),
+        };
+        let wanted = self.look(|recorder| Song::clone(step(recorder.clone()).song()));
         check_room(&wanted)?;
-        Ok(self.sounds_step(window, |recorder| recorder.with_parts(new, samples)))
+        Ok(self.sounds_step(window, step))
     }
 
     /// Takes a step that can change the sounds, and lets the sound thread and the window know which.
@@ -131,7 +133,7 @@ impl App {
     }
 
     pub fn dress(&self, new: &[(u8, Part)], window: &impl Window) -> Answer<Dressed> {
-        self.dress_with(new, &[], window)
+        self.dress_with(new, &[], None, window)
     }
 
     /// Lets a part be heard once as it would be, with a sample that is not in the song yet if there is one.
@@ -198,7 +200,7 @@ impl App {
             (None, Some(between)) => only_between(new, between),
             _ => new,
         };
-        self.dress_with(&[(part, new)], &[sample], window)
+        self.dress_with(&[(part, new)], &[sample], None, window)
     }
 
     /// Keeps a copy of a file, and plays it from now on with the keys or a pad.
@@ -290,7 +292,7 @@ impl App {
         window: &impl Window,
     ) -> Answer<(Dressed, Option<String>)> {
         let kit = kits::open(place, name).map_err(in_words)?;
-        let dressed = self.dress_with(&kit.parts(), &kit.samples, window)?;
+        let dressed = self.dress_with(&kit.parts(), &kit.samples, Some(&kit.rigs), window)?;
         let news = samples::news(&Song {
             samples: kit.samples,
             ..Song::default()
@@ -487,7 +489,7 @@ mod tests {
             wave: Arc::new(deck_core::Wave::new(48_000, vec![0.0; frames])),
             ..Sample::default()
         };
-        let try_it = |frames| app.dress_with(&[(1, part)], &[sample(frames)], &Nobody);
+        let try_it = |frames| app.dress_with(&[(1, part)], &[sample(frames)], None, &Nobody);
         assert!(try_it(MOST_FRAMES_IN_A_SONG + 1).is_err());
         assert!(app.look(|recorder| !recorder.can_undo()) && orders(&app).is_empty());
         assert!(try_it(1_000).is_ok());

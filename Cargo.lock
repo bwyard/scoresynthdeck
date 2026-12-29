@@ -682,9 +682,11 @@ dependencies = [
  "prime-random",
  "prime-signal",
  "proptest",
+ "score-cables",
  "score-effects",
  "score-voices",
  "serde",
+ "serde_json",
  "ts-rs",
 ]
 

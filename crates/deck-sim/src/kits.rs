@@ -3,14 +3,16 @@
 use crate::disk::Place;
 use crate::files::{Result, TOO_NEW};
 use crate::samples::{bring, clean, free};
-use deck_core::{Part, Sample, Song, Strip, first_parts, sample_of};
+use deck_core::{Part, Rig, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
 
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
 pub const FIRST: &str = "First kit";
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
+/// A kit without effects made of boxes.
+const STRIPS: u32 = 2;
 /// A kit that the mixer does nothing to, which the versions before the mixer can open too.
 const FIRST_STRIPS: u32 = 1;
 /// A larger file is no kit.
@@ -25,11 +27,16 @@ pub struct Kit {
     pub pads: Vec<Part>,
     /// Those that the pads play. The sound is in their own files.
     pub samples: Vec<Sample>,
+    /// The effects of the song that they were in. Each pad says which one it goes through.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rigs: Vec<Rig>,
 }
 
 fn format_of(pads: &[Part]) -> u32 {
     if pads.iter().all(|pad| pad.strip == Strip::default()) {
         FIRST_STRIPS
+    } else if pads.iter().all(|pad| pad.strip.through.rig == 0) {
+        STRIPS
     } else {
         FORMAT
     }
@@ -42,6 +49,7 @@ impl Kit {
         Self {
             format: format_of(&pads),
             samples: samples_for(&pads, song),
+            rigs: rigs_for(&pads, song),
             pads,
         }
     }
@@ -51,6 +59,7 @@ impl Kit {
             format: FIRST_STRIPS,
             pads: first_parts().into_iter().skip(1).collect(),
             samples: Vec::new(),
+            rigs: Vec::new(),
         }
     }
 
@@ -64,6 +73,14 @@ impl Kit {
 pub fn samples_for(parts: &[Part], song: &Song) -> Vec<Sample> {
     let is_used = |sample: &&Sample| parts.iter().any(|part| sample_of(part) == Some(sample.id));
     song.samples.iter().filter(is_used).cloned().collect()
+}
+
+/// The effects of this song, if one of these parts goes through one.
+pub fn rigs_for(parts: &[Part], song: &Song) -> Vec<Rig> {
+    if parts.iter().all(|part| part.strip.through.rig == 0) {
+        return Vec::new();
+    }
+    song.rigs.clone()
 }
 
 /// A song in which these parts play, and nothing else. Nothing when a file says what no part can be.
@@ -165,7 +182,7 @@ mod tests {
     use super::*;
     use crate::pretend_disk::{Goes, Pretend};
     use crate::samples::{keep as keep_sample, tests::tone};
-    use deck_core::{Cut, PADS, Play, SAMPLE};
+    use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
     use std::io::ErrorKind;
     use std::path::Path;
 
@@ -244,12 +261,19 @@ mod tests {
             assert_eq!(open(place, "One").unwrap(), Kit::of(song));
             let file = folder.path().join(FOLDER).join("One.json");
             let text = std::fs::read_to_string(file).unwrap();
-            [1, 2].map(|format| text.contains(&format!("\"format\": {format}")))
+            [1, 2, 3].map(|format| text.contains(&format!("\"format\": {format}")))
         };
         let mut song = Song::default();
-        assert_eq!(format(&song), [true, false]);
+        assert_eq!(format(&song), [true, false, false]);
         song.parts[5].strip.place = 0.2;
-        assert_eq!(format(&song), [false, true]);
+        assert_eq!(format(&song), [false, true, false]);
+        song = song.changed(Change::Rig {
+            rig: 0,
+            how: RigChange::Ready { ready: Some(1) },
+        });
+        assert_eq!(format(&song), [false, true, false]);
+        song.parts[5].strip.through.rig = 1;
+        assert_eq!(format(&song), [false, false, true]);
     }
 
     #[test]
@@ -301,7 +325,7 @@ mod tests {
         let file = folder.path().join(FOLDER).join("One.json");
         let text = std::fs::read_to_string(&file).unwrap();
         for (old, new, problem) in [
-            ("\"format\": 1", "\"format\": 3", "newer version"),
+            ("\"format\": 1", "\"format\": 4", "newer version"),
             ("\"volume\": 0.5", "\"volume\": 50", "damaged"),
             ("pads", "bads", "damaged"),
         ] {

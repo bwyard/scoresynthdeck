@@ -193,7 +193,7 @@ fn a_song_is_saved_with_the_chosen_word_while_the_robot_goes_on() {
         volume: 0.2,
         ..drum
     };
-    app.dress_with(&[(1, drum)], &[], &Nobody).unwrap();
+    app.dress_with(&[(1, drum)], &[], None, &Nobody).unwrap();
     assert_eq!(shown_and_saved(&app), (2, 0));
     app.step(Order::Song, Recorder::undone);
     assert_eq!(shown_and_saved(&app).1, 0);

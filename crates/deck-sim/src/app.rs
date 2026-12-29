@@ -882,6 +882,7 @@ impl App {
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
         self.end_trying();
+        let before = self.look(|recorder| *recorder.parts());
         let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
         // The song may go on from another moment then, so what is held ends here.
         let now = matches!(change, Change::Bars { .. }).then(|| self.wires.position());
@@ -896,6 +897,12 @@ impl App {
         };
         for event in back.into_iter().chain(turned) {
             self.wires.order(Order::Play(event));
+        }
+        // The deck plays the keys and pads with sounds of its own.
+        for (part, (old, to)) in (0..).zip(before.into_iter().zip(self.look(|it| *it.parts()))) {
+            if old != to {
+                self.wires.order(Order::Play(Event::Part { part, to }));
+            }
         }
         if is_new && let Change::Note { how } = change {
             self.hear(how);

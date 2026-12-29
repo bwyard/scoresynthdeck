@@ -1,12 +1,14 @@
 //! What still sounds of the song before, while the next one plays. It has its own voices, levels and effects, so
 //! nothing of the new song changes how it rings out.
 
-use crate::mix::{Frame, Gain, Mix, SILENCE, add};
+use crate::mix::{Frame, Gain, Mix, SILENCE};
 use crate::player::Player;
+use crate::racks::Rigged;
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
-use crate::table::{Carried, Lanes, Table};
+use crate::table::{Carried, Lane, Lanes, Table};
 use crate::theremin::Theremin;
+use crate::way::Way;
 use std::sync::Arc;
 
 /// Echoes longer than this are faded out, so that the memory of the old song is free again.
@@ -30,6 +32,7 @@ pub(crate) struct Voices<'a> {
     pub live: &'a mut Synth,
     pub theremin: &'a mut Theremin,
     pub theremin_gain: &'a mut Gain,
+    pub theremin_way: &'a mut Way,
     pub mix: &'a mut Mix,
     pub table: &'a mut Table,
 }
@@ -40,8 +43,11 @@ pub(crate) struct Ringing {
     live: Synth,
     theremin: Theremin,
     theremin_gain: Gain,
+    theremin_way: Way,
     mix: Mix,
     table: Table,
+    /// The effects made of boxes that the old song has.
+    rigged: Rigged,
     /// It holds this while there is no song before, so that nobody waits for the memory of one.
     nobody: Arc<Song>,
     sample_rate: usize,
@@ -68,8 +74,10 @@ impl Ringing {
             live,
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
+            theremin_way: Way::default(),
             mix: nobody.mix,
             table: Table::new(sample_rate),
+            rigged: Rigged::of(&nobody, nobody.tempo),
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
@@ -88,6 +96,7 @@ impl Ringing {
             live,
             theremin,
             theremin_gain,
+            theremin_way,
             mix,
             table,
         } = now;
@@ -96,10 +105,12 @@ impl Ringing {
         player.stop();
         live.apply(Event::AllOff);
         theremin.let_go();
+        table.let_go();
         std::mem::swap(player, &mut self.player);
         std::mem::swap(live, &mut self.live);
         std::mem::swap(theremin, &mut self.theremin);
         std::mem::swap(theremin_gain, &mut self.theremin_gain);
+        self.theremin_way = std::mem::take(theremin_way);
         std::mem::swap(table, &mut self.table);
         self.mix = std::mem::replace(mix, song.mix);
         self.ring_out();
@@ -111,7 +122,7 @@ impl Ringing {
         player.set_push(push);
         player.follow(led);
         player.run(false, is_whole);
-        table.begin(&player.asked());
+        table.begin(&player.asked(), &player.rigged());
     }
 
     /// Lets the same song begin again with voices and effects in which nothing is left, so that it sounds as in a file.
@@ -123,13 +134,14 @@ impl Ringing {
         self.player.play_as(player);
         std::mem::swap(player, &mut self.player);
         std::mem::swap(table, &mut self.table);
-        table.begin(&player.asked());
+        table.begin(&player.asked(), &player.rigged());
+        table.take_held_of(&mut self.table);
         self.ring_out();
         let short = SHORT_FADE_SECONDS * self.sample_rate as f32;
         if let Some(hand) = hand {
             self.song.1 = 1.0 / short;
-            // Its sound goes to the effects of the new song now. It leaves the old ones and comes to the new ones
-            // little by little, so that no echo has a click.
+            // Its sound goes to the table of the new song now. It leaves the old one and comes to the new one little by
+            // little, so that no echo has a click.
             self.table.carry(hand);
             table.carry(hand.turned());
             table.make_room_as(&self.table);
@@ -148,6 +160,7 @@ impl Ringing {
     }
 
     fn ring_out(&mut self) {
+        self.rigged = self.player.rigged();
         self.left = LONGEST_SECONDS * self.sample_rate;
         self.fade = LAST_FADE_SECONDS * self.sample_rate;
         self.quiet = 0;
@@ -204,13 +217,18 @@ impl Ringing {
         song.opened(&self.song_fade());
         let mut hands = Lanes::default();
         (self.live).render_at(Some(self.player.clock()), levels, &mut hands);
-        let gains = self
-            .theremin_gain
-            .next(levels.gains(self.mix.theremin.into()), seconds);
-        let hand = std::iter::repeat_with(|| self.theremin.next());
-        add(&mut hands.main, hand, gains);
+        let route = self.mix.theremin.into();
+        let gains = self.theremin_gain.next(levels.gains(route), seconds);
+        let hand = std::array::from_fn(|_| self.theremin.next());
+        let way = (self.live.way_of(route), Lane::Main);
+        let none = None::<std::iter::Empty<Frame>>;
+        self.theremin_way
+            .add(hand, gains, none, way, seconds, &mut hands);
         let asked = self.player.asked();
-        let sound = self.table.next(&song.and(&hands), &[0.0; BLOCK], &asked);
+        song.join(&hands);
+        let sound = self
+            .table
+            .next(&song, &[0.0; BLOCK], (&asked, &self.rigged));
         let fade = self.fade.max(1) as f32;
         for (frame, sound) in mix.iter_mut().zip(sound) {
             let gain = (self.left as f32 / fade).min(1.0);

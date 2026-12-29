@@ -33,7 +33,10 @@ mod plaits;
 mod player;
 mod presets;
 mod pull;
+mod racks;
+mod ready;
 mod repeats;
+mod rig;
 mod ringing;
 mod sample;
 mod sampler;
@@ -60,6 +63,7 @@ mod tapping;
 mod theremin;
 mod toggle;
 mod used;
+mod way;
 mod wheels;
 mod when;
 mod words;
@@ -85,6 +89,11 @@ pub use presets::{
     Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
 };
 pub use pull::{Ahead, HowFar, Pull, with_once};
+pub use ready::{BEATS, READY, Ready, Slider, SliderTurn, What};
+pub use rig::{
+    BoxDial, BoxKind, BoxSpec, MOST_POINTS, RIGS, Rig, RigCause, RigChange, RigEvery, RigFrom,
+    RigShape, RigTarget, SavedRig, Sent, box_specs, points,
+};
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,
 };
@@ -97,7 +106,7 @@ pub use sounds::{SOUNDS, Sound, sound_at};
 pub use span::{Clip, Span, SpanChange, Track};
 pub use split::Together;
 pub use stems::Stem;
-pub use strip::{Strip, StripDial};
+pub use strip::{Strip, StripDial, Through};
 pub use sweep::{Sweep, SweepDial, SweepName, SweepPoint, Turn, Whose};
 pub use swing::Swing;
 pub use synth::{BLOCK, Event, KEYS, KNOBS, PADS, PARTS, Part, Synth, changed, first_parts};

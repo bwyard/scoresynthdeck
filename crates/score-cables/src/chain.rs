@@ -284,6 +284,16 @@ impl<const BOXES: usize, const CABLES: usize, const MOVERS: usize, const LOOPS: 
         self.is_asleep = true;
     }
 
+    /// Makes it as good as new, and gives its boxes back. While something is heard, that clicks. It takes no memory.
+    ///
+    /// Grains go on with other random numbers than before, because they can't be set back.
+    pub fn clear(&mut self, store: &mut Shelf) {
+        for seat in self.seats.iter_mut().filter_map(Option::take) {
+            store.give_back(seat.unit);
+        }
+        *self = Self::new(self.rate, self.host);
+    }
+
     /// The next frame. The patch is looked at once in a [`TICK`], and what changed fades in and out.
     pub fn step(
         &mut self,

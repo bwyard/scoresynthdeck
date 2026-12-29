@@ -1,7 +1,8 @@
 use deck_core::{
     Ahead, Arrange, BAR, Change, Clip, EffectDial, Effects, Event, Extra, LONGEST, Layer, Line,
-    MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS, Part, Point, Pull, STEP, Sample, Song, Span,
-    SweepDial, SweepPoint, Take, Track, Turn, Whose, changed, chooses_word, first_parts, with_once,
+    MOST_FRAMES_IN_A_SONG, Mix, Note, Output, PARTS, Part, Point, Pull, Rig, STEP, Sample, Sent,
+    Song, Span, Strip, SweepDial, SweepPoint, Take, Track, Turn, Whose, changed, chooses_word,
+    first_parts, with_once,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -374,6 +375,37 @@ impl Recorder {
         .with_needed_samples()
     }
 
+    /// The same with sounds from somewhere else, whose effects come along.
+    pub fn with_parts_and_rigs(self, new: &[(u8, Part)], samples: &[Sample], rigs: &[Rig]) -> Self {
+        let mut song = Song::clone(&self.song);
+        let parts = new.iter().map(|(part, to)| {
+            let through = song.with_rig_of(rigs, to.strip.through);
+            let strip = Strip {
+                through,
+                ..to.strip
+            };
+            (*part, Part { strip, ..*to })
+        });
+        let parts: Vec<_> = parts.collect();
+        let before = Arc::clone(&self.song);
+        let count = self.before.len();
+        let has_changed = parts.iter().any(|(part, to)| {
+            let own = self.parts.get(usize::from(*part));
+            own.is_some_and(|own| own != to)
+        });
+        let mut next = Self {
+            song: Arc::new(song),
+            ..self
+        }
+        .with_parts(&parts, samples);
+        // Undo takes the effects away again too.
+        let last = count.min(MOST_UNDOS - 1);
+        if let Some(last) = next.before.get_mut(last).filter(|_| has_changed) {
+            last.song = before;
+        }
+        next
+    }
+
     /// Goes on with other sounds, and the samples they need. What was played in between stays as it is.
     pub fn with_parts(self, new: &[(u8, Part)], samples: &[Sample]) -> Self {
         let old = self.chosen_parts();
@@ -432,6 +464,22 @@ impl Recorder {
     /// What it goes on with. Where the open part is played differently, what is not different goes with it.
     fn next(&self, song: Song) -> Arc<Song> {
         Arc::new(song.followed_from(&self.song))
+    }
+
+    /// Sends the keys or a pad through an effect. All of one turn is one change.
+    fn sent(self, change: Change) -> Self {
+        let goes_on = self.goes_on(change);
+        let song = self.to_save().changed(change);
+        let is_same = song.parts == self.parts;
+        let new: Vec<_> = (0_u8..).zip(song.parts).collect();
+        let mut next = self.with_parts(&new, &[]);
+        if goes_on && !is_same {
+            next.before.pop();
+        }
+        Self {
+            turned: Some((change, Arc::clone(&next.song))),
+            ..next
+        }
     }
 
     /// Whether the loop goes on for as long as the first recording does.
@@ -518,6 +566,13 @@ impl Recorder {
     }
 
     fn changed(self, change: Change) -> Self {
+        if let Change::Through {
+            what: Sent::Part { .. },
+            ..
+        } = change
+        {
+            return self.sent(change);
+        }
         // What is recorded belongs to the part that is open, so that one stays open.
         let waits = matches!(
             change,
@@ -541,11 +596,18 @@ impl Recorder {
             return self.redrawn(next);
         }
         let mut before = Song::clone(&self.song);
+        // The guess is made from the pads as they sound now.
+        let guess = Some(before.kick_among(&self.parts));
         if let Change::MakeRoom { .. } = change {
-            // The guess is made from the pads as they sound now.
-            before.mixer.kick = Some(before.kick_among(&self.parts));
+            before.mixer.kick = guess;
         }
-        let next = before.changed(change);
+        let has_kick = before.mixer.kick.is_some();
+        let mut next = before.changed(change);
+        if let Change::Rig { .. } = change
+            && !has_kick
+        {
+            next.mixer.kick = next.mixer.kick.and(guess);
+        }
         let song = match change {
             // It splits the same part in other places too.
             Change::Split { .. } => Arc::new(next),
@@ -1343,8 +1405,8 @@ mod tests {
     use super::*;
     use deck_core::{
         Alone, BAR, BEAT, Deck, EffectDial, Ending, EndingKind, Grid, HowFar, MixDial, MixerDial,
-        NoteChange, Order, ShapeDial, SoundGroup, Source, SpanChange, Speakers, Strip, StripDial,
-        When, render_sides,
+        NoteChange, Order, RigChange, ShapeDial, SoundGroup, Source, SpanChange, Speakers, Strip,
+        StripDial, Through, When, render_sides,
     };
     use proptest::prelude::*;
 
@@ -2796,6 +2858,60 @@ mod tests {
     }
 
     #[test]
+    fn a_recorded_pad_keeps_its_place_and_its_effect() {
+        const KICK: (u8, u8) = (1, 33);
+        const HAT: (u8, u8) = (6, 72);
+        let ready = [(KICK.0, 1, 1.0), (HAT.0, 2, 0.0)].into_iter().fold(
+            Recorder::default().edited(to(Source::Beat, SoundGroup::Two, Speakers::Left)),
+            |it, (part, rig, value)| {
+                let dial = StripDial::Place;
+                let what = Sent::Part { part };
+                let to = Through { rig, share: 0.7 };
+                it.heard(None, Event::Strip { part, dial, value })
+                    .edited(Change::Through { what, to })
+            },
+        );
+        for keys in [[KICK, HAT], [HAT, KICK]] {
+            let recorded = (0..)
+                .zip(keys)
+                .fold(ready.clone().started(), |it, (at, key)| {
+                    let (part, note) = key;
+                    let velocity = 0.8;
+                    let press = Event::NoteOn {
+                        part,
+                        note,
+                        velocity,
+                    };
+                    let end = Event::NoteOff { part, note };
+                    played(it, &[(at * 480, press), (at * 480 + 200, end)])
+                });
+            let song = recorded.song();
+            let layer = &song.layers[0];
+            assert_eq!(layer.notes.len(), 2);
+            for (note, key) in layer.notes.iter().zip(keys) {
+                let (rig, right) = if key == KICK { (1, true) } else { (2, false) };
+                let strips = [note.voice.strip, layer.strip];
+                let to = strips.map(|strip| strip.through).into_iter();
+                let to: Vec<_> = to.filter(|through| through.rig > 0).collect();
+                assert_eq!(to, [Through { rig, share: 0.7 }], "{key:?} of {keys:?}");
+                let layer = Layer {
+                    notes: vec![Note { at: 0, ..*note }],
+                    ..layer.clone()
+                };
+                let alone = Song {
+                    layers: vec![layer],
+                    ..Song::clone(song)
+                };
+                let side = side_of(&render_sides(&Arc::new(alone), 48_000, 1));
+                assert!(
+                    side.abs() > 0.99 && (side > 0.0) == right,
+                    "{key:?}: {side}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_layer_keeps_the_side_of_groups_while_no_sound_has_a_place_of_its_own() {
         let ready = Recorder::default().edited(to(Source::Keys, SoundGroup::Two, Speakers::Left));
         let recorder = played(ready.started(), &[(0, on(60)), (90, off(60))]);
@@ -2858,6 +2974,46 @@ mod tests {
             (0, false, false),
         ];
         assert_eq!(steps, all);
+    }
+
+    #[test]
+    fn undo_takes_back_the_way_of_a_pad_and_a_whole_turn_at_once() {
+        let sent = |rig, share| Change::Through {
+            what: Sent::Part { part: 4 },
+            to: Through { rig, share },
+        };
+        let ready = Change::Rig {
+            rig: 0,
+            how: RigChange::Ready { ready: Some(0) },
+        };
+        let first = Recorder::default().edited(ready);
+        let turned = first.clone().edited(sent(1, 1.0));
+        let turned = turned.edited(sent(1, 0.6)).edited(sent(1, 0.4));
+        let way = |recorder: &Recorder| recorder.parts()[4].strip.through;
+        assert_eq!(way(&turned), Through { rig: 1, share: 0.4 });
+        let once = turned.undone();
+        assert_eq!(way(&once), Through::default());
+        assert_eq!(once.song().rigs, first.song().rigs);
+        assert_eq!(once.undone().song().rigs, []);
+    }
+
+    #[test]
+    fn a_sound_from_elsewhere_brings_its_effect_and_undo_takes_both_away() {
+        let there = Song::default().changed(Change::Rig {
+            rig: 2,
+            how: RigChange::Ready { ready: Some(3) },
+        });
+        let mut part = first_parts()[5];
+        part.strip.through = Through { rig: 3, share: 0.5 };
+        let with = Recorder::default().with_parts_and_rigs(&[(5, part)], &[], &there.rigs);
+        assert_eq!(
+            with.parts()[5].strip.through,
+            Through { rig: 1, share: 0.5 }
+        );
+        assert_eq!(with.song().rigs, [there.rigs[2]]);
+        let undone = with.undone();
+        assert_eq!(undone.song().rigs, []);
+        assert_eq!(undone.parts(), &first_parts());
     }
 
     #[test]

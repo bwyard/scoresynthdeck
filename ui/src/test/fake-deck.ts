@@ -643,9 +643,6 @@ const written = (
       return withSpan(song, change.how);
     case 'arrange':
       return arranged(song, change.how);
-    case 'erase':
-    case 'levelEverywhere':
-      return song;
     case 'clear':
       return { ...song, swing: 0, steps: emptySteps(), between: [], special: [], layers: [] };
     case 'output':
@@ -655,6 +652,9 @@ const written = (
       const sections = song.sections.map((it, at) => (at === song.open ? { ...it, bars } : it));
       return { ...song, bars, sections };
     }
+    // Not needed by any test. There is no page for the effects made of boxes yet.
+    default:
+      return song;
   }
 };
 const withBars = (song: Song, bars: number): Song => {
@@ -888,6 +888,7 @@ export const createFakeDeck = (
     sounds: SOUNDS,
     sampler: SAMPLER,
     groups: GROUPS,
+    rack: { ready: [], boxes: [], beats: [], most: 100 },
     switches: [...SWITCHES],
     parts: [...partsNow()],
     problem: null,

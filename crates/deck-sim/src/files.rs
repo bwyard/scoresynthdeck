@@ -24,7 +24,8 @@ const TAKE_BITS: u16 = 32;
 const LOUDEST: f32 = 8_388_607.0;
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
 const FORMAT: u32 = 8;
-/// A song without the second lot of sounds of Score, in which nobody typed the name of a part and no knob turns by itself.
+/// A song without the second lot of sounds of Score and without effects made of boxes, in which nobody typed the name of
+/// a part and no knob turns by itself.
 const CHANCE: u32 = 7;
 /// A song in which every note always plays, with the pitch it was made with.
 const MIXER: u32 = 6;
@@ -154,7 +155,7 @@ fn take_file(take: &Take) -> String {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_second_lot() || song.has_own_names() || song.has_sweeps() {
+    if song.has_second_lot() || song.has_own_names() || song.has_sweeps() || !song.has_no_rigs() {
         FORMAT
     } else if song.has_extras() {
         CHANCE
@@ -499,9 +500,9 @@ mod tests {
     use deck_core::{
         Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, EffectDial, Effects, Ending,
         EndingKind, Event, Extra, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange,
-        Order, Output, OwnName, Pace, Part, SOUNDS, STEP, Scale, SectionName, Shape, ShapeDial,
-        Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, SweepDial, When, changed,
-        first_parts,
+        Order, Output, OwnName, Pace, Part, RigChange, SOUNDS, STEP, Scale, SectionName, Sent,
+        Shape, ShapeDial, Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, SweepDial,
+        Through, When, changed, first_parts,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1492,6 +1493,40 @@ mod tests {
         let solo = plain.soloed(Solo::Part { part: 1 });
         save(place.path(), "song-1", &solo)?;
         assert_eq!(open(place.path(), "song-1")?.mixer, Song::default().mixer);
+        Ok(())
+    }
+
+    #[test]
+    fn a_song_with_effects_made_of_boxes_keeps_all_of_them_and_needs_this_version() -> Result<()> {
+        let place = tempfile::tempdir()?;
+        let ready = |rig, ready| Change::Rig {
+            rig,
+            how: RigChange::Ready { ready: Some(ready) },
+        };
+        let sent = |what, rig| Change::Through {
+            what,
+            to: Through { rig, share: 0.7 },
+        };
+        let group = SoundGroup::Two;
+        let ways = [
+            Sent::Part { part: 3 },
+            Sent::Layer { layer: 0 },
+            Sent::Group { group },
+            Sent::Song,
+        ];
+        let first = Song {
+            layers: vec![sung().layers.remove(0)],
+            ..Song::default()
+        };
+        for what in ways {
+            let song = first.clone().changed(ready(0, 0)).changed(ready(1, 11));
+            let song = song.changed(sent(what, 2));
+            assert!(!song.has_no_rigs() && song.rigs.len() == 2);
+            save(place.path(), "song-1", &song)?;
+            let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+            assert!(text.contains("\"format\":8"), "{text}");
+            assert_eq!(open(place.path(), "song-1")?, song);
+        }
         Ok(())
     }
 

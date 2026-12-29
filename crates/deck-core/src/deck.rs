@@ -2,7 +2,7 @@ use crate::easy::{NOTES, Notes};
 use crate::grid::Grid;
 use crate::hands::{Hands, Moment};
 use crate::leaving::Leaving;
-use crate::mix::{Frame, Gain, Mix, Route, SILENCE, add, middle};
+use crate::mix::{Frame, Gain, Mix, Route, SILENCE, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Led, Player};
 use crate::pull::Ahead;
@@ -12,10 +12,11 @@ use crate::song::{Note, Song};
 use crate::span::Track;
 use crate::swing::Swing;
 use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
-use crate::table::{Asked, Lanes, Table};
+use crate::table::{Asked, Lane, Lanes, Table};
 use crate::tapping::pushed;
 use crate::theremin::Theremin;
 use crate::toggle::Toggled;
+use crate::way::Way;
 use crate::wheels::Hand;
 use crate::words::{Turn, Words};
 use prime_osc::{lfo_sine, osc_step};
@@ -79,6 +80,14 @@ pub enum Order {
     Volume(f32),
     /// While it is on, a key that is let go sounds on, as with the pedal of a piano.
     Hold(bool),
+    /// Somebody holds a button of an effect of the song, or lets go. The first one is 0. No song keeps that.
+    HoldEffect {
+        rig: u8,
+        /// What comes in goes on into its echoes.
+        throw: bool,
+        /// What is in its loops goes round and round.
+        freeze: bool,
+    },
     /// While it is on, a key or pad that is held plays again by itself, this often.
     Repeat(Option<Grid>),
     /// While it is on, a robot voice says the next word of its list every time.
@@ -193,7 +202,7 @@ impl Click {
 pub struct SongHalf {
     player: Player,
     click: Click,
-    sound: [Lanes; BLOCKS],
+    sound: Box<[Lanes]>,
     /// The part of it that is the click, which gets no effects.
     clicks: [[f32; BLOCK]; BLOCKS],
     /// What the song asks of the effects in every block of it.
@@ -446,6 +455,7 @@ pub struct Deck<H> {
     block_seconds: f32,
     theremin: Theremin,
     theremin_gain: Gain,
+    theremin_way: Way,
     /// Where everything goes that is played by hand.
     mix: Mix,
     /// Away only while the helper has it.
@@ -459,7 +469,7 @@ pub struct Deck<H> {
     volume: f32,
     volume_gain: Gain,
     /// What the hands play.
-    played: [Lanes; BLOCKS],
+    played: Box<[Lanes]>,
     piece: [Frame; PIECE],
     frames: usize,
     used: usize,
@@ -573,6 +583,7 @@ impl<H: Helper> Deck<H> {
             block_seconds: BLOCK as f32 / sample_rate as f32,
             theremin: Theremin::new(sample_rate),
             theremin_gain: Gain::default(),
+            theremin_way: Way::default(),
             mix,
             song: Some(Box::new(SongHalf {
                 asked: [Asked::of(song.effects, song.mixer, song.tempo); BLOCKS],
@@ -584,7 +595,7 @@ impl<H: Helper> Deck<H> {
                     loudness: 0.0,
                     sample_rate: sample_rate as f32,
                 },
-                sound: [Lanes::default(); BLOCKS],
+                sound: vec![Lanes::default(); BLOCKS].into(),
                 clicks: [[0.0; BLOCK]; BLOCKS],
                 before: Ringing::new(sample_rate),
                 rung: [[SILENCE; BLOCK]; BLOCKS],
@@ -598,7 +609,7 @@ impl<H: Helper> Deck<H> {
             leaving: Leaving::default(),
             volume: 1.0,
             volume_gain: Gain::default(),
-            played: [Lanes::default(); BLOCKS],
+            played: vec![Lanes::default(); BLOCKS].into(),
             piece: [SILENCE; PIECE],
             frames: 0,
             used: 0,
@@ -859,6 +870,7 @@ impl<H: Helper> Deck<H> {
                 | Event::NoteOff { part: KEYS, note },
             ) => self.piano.lift(note, &mut tell),
             Order::Hold(on) => self.piano.hold(on, &mut tell),
+            Order::HoldEffect { rig, throw, freeze } => self.table.hold(rig, throw, freeze),
             Order::Play(event) | Order::PlayOnce(event) => {
                 match event {
                     Event::Theremin { pitch, volume } | Event::Drawing { pitch, volume } => {
@@ -936,8 +948,14 @@ impl<H: Helper> Deck<H> {
         let Some(SongHalf { player, before, .. }) = self.song.as_deref_mut() else {
             return;
         };
-        if is_from_the_start(order) {
+        let begins = match order {
+            Order::RunFrom { .. } | Order::Around { .. } => player.position().is_none(),
+            _ => false,
+        };
+        if is_from_the_start(order) || begins && self.table.has_sound_in_boxes() {
             before.begin_again(player, &mut self.table, hand);
+        } else if begins {
+            self.table.begin_boxes(&player.rigged());
         }
         conduct(player, order, heard);
     }
@@ -965,6 +983,7 @@ impl<H: Helper> Deck<H> {
             live: &mut self.live,
             theremin: &mut self.theremin,
             theremin_gain: &mut self.theremin_gain,
+            theremin_way: &mut self.theremin_way,
             mix: &mut self.mix,
             table: &mut self.table,
         };
@@ -1077,8 +1096,12 @@ impl<H: Helper> Deck<H> {
             clock = clock.map(Clock::next);
             let wanted = levels.gains(self.mix.theremin.into());
             let gains = self.theremin_gain.next(wanted, self.block_seconds);
-            let hand = std::iter::repeat_with(|| self.theremin.next());
-            add(&mut lanes.main, hand, gains);
+            let hand = std::array::from_fn(|_| self.theremin.next());
+            let route = self.mix.theremin.into();
+            let way = (self.live.way_of(route), Lane::Main);
+            let none = None::<std::iter::Empty<Frame>>;
+            self.theremin_way
+                .add(hand, gains, none, way, self.block_seconds, &mut lanes);
             *block = lanes;
         }
         self.song = self.helper.finish();
@@ -1087,14 +1110,25 @@ impl<H: Helper> Deck<H> {
                 song.player.apply(Event::Part { part, to: *to });
             }
         }
+        self.come_together(heard);
+    }
+
+    /// What the hands play and what the song plays, through the effects and on to the speakers.
+    fn come_together(&mut self, heard: &mut impl FnMut(Heard)) {
         if let Some(song) = &mut self.song {
-            let sounds = self.played.iter().zip(&song.sound).zip(&song.clicks);
+            let rigged = song.player.rigged();
+            let sounds = self
+                .played
+                .iter()
+                .zip(&mut song.sound[..])
+                .zip(&song.clicks);
             let sounds = sounds.zip(&song.rung).zip(&song.asked);
             let blocks = self.piece.chunks_mut(BLOCK).zip(sounds);
             for (block, ((((played, sound), clicks), rung), asked)) in
                 blocks.take(self.frames / BLOCK)
             {
-                let both = self.table.next(&played.and(sound), clicks, asked);
+                sound.join(played);
+                let both = self.table.next(sound, clicks, (asked, &rigged));
                 let gains = self.volume_gain.next([self.volume; 2], self.block_seconds);
                 let frames = block.iter_mut().zip(both).zip(rung);
                 for (((out, [left, right]), rung), gain) in frames.zip(gains) {

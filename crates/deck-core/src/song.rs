@@ -9,13 +9,14 @@ use crate::mix::{
 use crate::mixer::{Mixer, MixerDial};
 use crate::notes::NoteChange;
 use crate::pull::Pull;
+use crate::rig::{RIGS, Rig, RigChange, Sent};
 use crate::sample::Sample;
 use crate::section_name::SectionName;
 use crate::sections::{Arrange, Place, Round, Section};
 use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
 use crate::split::Together;
-use crate::strip::{Strip, StripDial};
+use crate::strip::{Strip, StripDial, Through};
 use crate::sweep::{Sweep, SweepDial};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -275,6 +276,9 @@ pub struct Song {
     /// The mixer. In songs from before there was one it does nothing.
     #[serde(default, skip_serializing_if = "is_first")]
     pub mixer: Mixer,
+    /// Effects made of boxes. A sound says which one it goes through.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rigs: Vec<Rig>,
     /// Whether the beat of the open part is heard, and how loud.
     #[serde(default, skip_serializing_if = "is_first")]
     pub beat: Level,
@@ -382,6 +386,16 @@ pub enum Change {
         dial: MixerDial,
         value: f32,
     },
+    /// Changes one of the effects of the song. The first one is 0.
+    Rig {
+        rig: u8,
+        how: RigChange,
+    },
+    /// Sends something through an effect of the song.
+    Through {
+        what: Sent,
+        to: Through,
+    },
     /// Lets everything step back when the kick is hit, or not. The pad that is the kick is kept from then on.
     MakeRoom {
         on: bool,
@@ -457,7 +471,9 @@ impl Change {
             | Self::Round { .. }
             | Self::Arrange {
                 how: Arrange::Ending { .. },
-            } => true,
+            }
+            | Self::Through { .. } => true,
+            Self::Rig { how, .. } => how.is_turn(),
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }
@@ -489,6 +505,20 @@ impl Change {
                     ..
                 },
             ) => (layer, dial) == (other, before),
+            (
+                Self::Rig { rig, how },
+                Self::Rig {
+                    rig: other,
+                    how: before,
+                },
+            ) => rig == other && how.goes_on_from(before),
+            (
+                Self::Through { what, to },
+                Self::Through {
+                    what: other,
+                    to: before,
+                },
+            ) => what == other && to.rig == before.rig,
             (Self::Swing { .. }, Self::Swing { .. }) => true,
             _ => false,
         }
@@ -510,6 +540,7 @@ impl Default for Song {
             easy: Easy::default(),
             mix: Mix::default(),
             mixer: Mixer::default(),
+            rigs: Vec::new(),
             beat: Level::default(),
             name: None,
             of: None,
@@ -705,6 +736,7 @@ impl Song {
             Change::LevelEverywhere { layer } => return self.with_level_everywhere(layer),
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
+            Change::Rig { .. } | Change::Through { .. } => return self.rigged(change),
             Change::Strip { .. }
             | Change::StripEverywhere { .. }
             | Change::Off { .. }
@@ -750,6 +782,7 @@ impl Song {
                     easy: self.easy,
                     mix: self.mix,
                     mixer: self.mixer,
+                    rigs: self.rigs,
                     samples: self.samples,
                     ..Self::default()
                 };
@@ -801,6 +834,7 @@ impl Song {
             && self.easy.is_sound()
             && self.mix.is_sound()
             && self.mixer.is_sound()
+            && self.rigs.len() <= RIGS
             && self.has_sound_sections()
     }
 }

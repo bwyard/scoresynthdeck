@@ -1,10 +1,41 @@
 //! What the mixer does to one sound: where it is, and how much of it goes to echo and reverb.
 
-use crate::mix::Speakers;
+use crate::mix::{Speakers, is_first};
+use crate::rig::RIGS;
 use serde::{Deserialize, Serialize};
 
 /// Where a slider begins that goes to both sides.
 const MIDDLE: f32 = 0.5;
+
+/// The effect of the song that something goes through: a sound, a layer, a group or all of it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
+#[serde(default)]
+pub struct Through {
+    /// Its number, from 1 to 8. At 0 there is none.
+    pub rig: u8,
+    /// How much goes through it. The rest stays as it is.
+    pub share: f32,
+}
+
+impl Default for Through {
+    /// Through none.
+    fn default() -> Self {
+        Self { rig: 0, share: 1.0 }
+    }
+}
+
+impl Through {
+    pub(crate) fn is_sound(self) -> bool {
+        usize::from(self.rig) <= RIGS && (0.0..=1.0).contains(&self.share)
+    }
+
+    /// This one, or the other if it is none.
+    #[must_use]
+    pub(crate) fn or(self, other: Self) -> Self {
+        if self.rig == 0 { other } else { self }
+    }
+}
 
 /// Every value goes from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -16,6 +47,8 @@ pub struct Strip {
     /// How much of it gets an echo. The echo of the whole song comes on top.
     pub echo: f32,
     pub reverb: f32,
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub through: Through,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +67,7 @@ impl Default for Strip {
             place: MIDDLE,
             echo: 0.0,
             reverb: 0.0,
+            through: Through::default(),
         }
     }
 }
@@ -56,6 +90,7 @@ impl Strip {
         [self.place, self.echo, self.reverb]
             .iter()
             .all(|x| (0.0..=1.0).contains(x))
+            && self.through.is_sound()
     }
 
     /// What a sound gets that has a strip of its own and is in a layer that has one too.
@@ -65,6 +100,7 @@ impl Strip {
             place: self.place + other.place - MIDDLE,
             echo: (self.echo + other.echo).min(1.0),
             reverb: (self.reverb + other.reverb).min(1.0),
+            through: self.through.or(other.through),
         }
     }
 
@@ -121,7 +157,7 @@ mod tests {
                 let strip = Strip::default().with(dial, value);
                 assert!(strip.is_sound(), "{dial:?}");
             }
-            assert_ne!(Strip::default().with(dial, 9.0), Strip::default());
+            assert_ne!(Strip::default().with(dial, 0.9), Strip::default());
             assert_eq!(Strip::default().with(dial, f32::NAN), Strip::default());
         }
         let broken = Strip {

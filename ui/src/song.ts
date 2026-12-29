@@ -35,6 +35,8 @@ export const EMPTY: Song = {
   easy: NO_HELP,
   mix: NO_MIX,
   mixer: NO_MIXER,
+  rigs: [],
+  points: 0,
   kick: 1,
   canUndo: false,
   samples: [],

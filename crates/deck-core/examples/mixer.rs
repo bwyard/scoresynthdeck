@@ -8,7 +8,7 @@
 
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, Event, KEYS, Layer, MixerDial, Note, Order, Song, Strip, Take,
-    first_parts,
+    Through, first_parts,
 };
 use std::sync::Arc;
 use std::time::Instant;
@@ -25,6 +25,7 @@ const ALL_ON: Strip = Strip {
     place: 0.7,
     echo: 0.4,
     reverb: 0.4,
+    through: Through { rig: 0, share: 1.0 },
 };
 const ONLY_PLACES: Strip = Strip {
     echo: 0.0,

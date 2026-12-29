@@ -5,7 +5,7 @@ use score_cables::{
     Cause, Chain, ChainOf, Clock, Dial, End, Every, Frame, Held, Hit, Host, Id, Module, Mover, Now,
     Patch, PatchOf, Refused, Shape, Shelf, Stock, SvfSettings, Target,
 };
-use score_effects::{Curve, DistortionSettings, EchoSettings, beats};
+use score_effects::{Curve, DistortionSettings, EchoSettings, ReverbSettings, beats};
 
 const RATE: f32 = 48_000.0;
 const SECOND: usize = 48_000;
@@ -134,6 +134,31 @@ fn a_loop_at_its_loudest_stays_below_the_limit_and_ends() {
     assert!(each.iter().all(|x| *x <= 2.0), "{each:?}");
     assert!(each[1] > 0.1, "{each:?}");
     assert_eq!(each[11], 0.0, "{each:?}");
+}
+
+#[test]
+fn a_chain_that_was_cleared_is_as_good_as_new() {
+    let (patch, _) = dub(0.9).unwrap();
+    let (patch, room) = patch
+        .put(Module::Reverb(ReverbSettings::default()))
+        .unwrap();
+    let patch = patch.join(End::In, End::Box(room), 0.5).unwrap();
+    let patch = patch.join(End::Box(room), End::Out, 0.5).unwrap();
+    // Not one box more than it needs, so that one that is not given back is missing.
+    let mut shelf = Shelf::new(Stock::of(&patch, 8), RATE);
+    let mut chain = Chain::new(RATE, Host::default());
+    let sound = |chain: &mut Chain, shelf: &mut Shelf| -> Vec<Frame> {
+        (0..SECOND as u64)
+            .map(|n| chain.step(hits(n), &patch, &at(n), shelf))
+            .collect()
+    };
+    let first = sound(&mut chain, &mut shelf);
+    chain.clear(&mut shelf);
+    assert!(chain.is_silent());
+    assert_eq!(sound(&mut chain, &mut shelf), first);
+    chain.clear(&mut shelf);
+    let mut other = Chain::new(RATE, Host::default());
+    assert_eq!(sound(&mut other, &mut shelf), first);
 }
 
 #[test]
