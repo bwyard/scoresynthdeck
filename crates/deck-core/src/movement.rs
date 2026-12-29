@@ -110,6 +110,11 @@ impl Movement {
         self.amount > 0.0
     }
 
+    /// Whether it is the pitch that moves, or would.
+    pub(crate) fn is_of_pitch(self, sound: &Sound) -> bool {
+        self.target(sound) == PITCH
+    }
+
     fn target(self, sound: &Sound) -> usize {
         let knobs = sound.moving_knobs();
         let at = chosen(self.what, FIRST_KNOB + knobs.clone().count());

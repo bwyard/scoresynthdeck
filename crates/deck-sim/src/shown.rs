@@ -4,8 +4,8 @@ use crate::recorder::Recorder;
 use deck_core::{
     BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line,
     MOST_POINTS, Mix, Mixer, Note, Output, PARTS, Part, Place, Placed, READY, Ready, SAMPLE,
-    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Song, Sound, Starts, Strip,
-    Switch, When, box_specs, named_in, points, sound_at, switch_of,
+    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Song, Sound, Special, Starts,
+    Strip, Switch, When, box_specs, named_in, points, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use serde::Serialize;
@@ -265,10 +265,14 @@ pub struct ShownSong {
     /// How late every second step is heard, from 0 to 1.
     swing: f32,
     bars: u8,
+    /// This is the first recording, and the loop is as long as that gets. Until then `bars` is the most it can be.
+    grows: bool,
     #[ts(type = "(number | null)[][]")]
     steps: Vec<[Option<u8>; STEPS]>,
     /// The notes of the beat that are not on one of these steps.
     between: Vec<Hit>,
+    /// Which steps of the beat have more than their note.
+    special: Vec<Special>,
     layers: Vec<ShownLayer>,
     beat: Level,
     /// Whether the beat is different only here.
@@ -303,6 +307,10 @@ struct ShownNote {
     loudness: f32,
     /// The name of its sound.
     sound: String,
+    /// The pad it is from, or 0 for the piano.
+    part: u8,
+    /// How often it plays, in percent.
+    chance: u8,
 }
 
 impl ShownNote {
@@ -313,6 +321,8 @@ impl ShownNote {
             note: note.note,
             loudness: note.velocity,
             sound: named_in(samples, &note.voice),
+            part: note.part,
+            chance: note.extra.chance,
         }
     }
 }
@@ -329,6 +339,9 @@ struct ShownLayer {
     notes: Vec<ShownNote>,
     /// What the theremin plays in it.
     lines: Vec<Line>,
+    /// How long the microphone recorded into it, in ticks.
+    #[ts(type = "number | null")]
+    sung: Option<i64>,
     output: Output,
     /// After how many bars it begins again, if it does not go round with its part.
     bars: Option<u8>,
@@ -336,6 +349,8 @@ struct ShownLayer {
     when: When,
     /// Whether it is different only here. That can only be in a part that follows another one.
     different: bool,
+    /// Whether it has more than one sound that can get a layer of its own.
+    splits: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -349,24 +364,29 @@ struct ShownSection {
     bars: u8,
 }
 
-/// A part without a name has its number. The second one with the same name says so.
+/// The name, or with the first number that no part before it has. Somebody can also type "Verse", or "Verse 2".
+fn free_title(name: SectionName, taken: &[String]) -> String {
+    std::iter::once(name.to_string())
+        .chain((2..=taken.len() + 1).map(|number| format!("{name} {number}")))
+        .find(|title| !taken.contains(title))
+        .unwrap_or_default()
+}
+
+/// Where a part is in the song says its number, so one without a name needs none. The second one with the same name
+/// says so.
 fn shown_sections(song: &Song) -> Vec<ShownSection> {
-    let names: Vec<_> = song.sections().map(|(name, _)| name).collect();
-    let usual = |at: &usize| song.of(*at).is_none();
-    let title_of = |at: usize| {
-        let before = (0..at).filter(usual);
-        let Some(name) = names.get(at).copied().flatten() else {
-            return format!("Part {}", before.count() + 1);
-        };
-        let same = before
-            .filter(|it| names.get(*it) == Some(&Some(name)))
-            .count();
-        if same == 0 {
-            format!("{name:?}")
-        } else {
-            format!("{name:?} {}", same + 1)
-        }
-    };
+    let titles = song
+        .sections()
+        .enumerate()
+        .fold(Vec::new(), |mut titles, (at, (name, _))| {
+            titles.push(match name {
+                _ if song.of(at).is_some() => String::new(),
+                Some(name) => free_title(name, &titles),
+                None => "New part".to_owned(),
+            });
+            titles
+        });
+    let title_of = |at: usize| titles.get(at).cloned().unwrap_or_default();
     let title = |at: usize| match song.of(at) {
         Some(usual) => format!("{}, only here", title_of(usual)),
         None => title_of(at),
@@ -419,11 +439,20 @@ impl ShownLayer {
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),
             lines: layer.lines.clone(),
+            sung: layer.take.as_ref().map(|take| take.ticks),
             output: layer.output,
             bars: layer.bars,
             when: layer.when,
             different: false,
+            splits: layer.can_split(),
         }
+    }
+}
+
+#[cfg(test)]
+impl ShownSong {
+    pub fn is_first_loop(&self) -> bool {
+        self.grows
     }
 }
 
@@ -436,6 +465,7 @@ impl From<&Recorder> for ShownSong {
             bars: song.bars,
             steps: song.steps.clone(),
             between: song.between.clone(),
+            special: song.special.clone(),
             layers: song
                 .layers
                 .iter()
@@ -453,6 +483,7 @@ impl From<&Recorder> for ShownSong {
             effects: song.effects,
             easy: song.easy,
             mix: song.mix,
+            grows: recorder.is_first_loop(),
             mixer: song.mixer,
             rigs: song.rigs.iter().map(|rig| (*rig).into()).collect(),
             points: points(&song.rigs),
@@ -592,7 +623,7 @@ impl From<Control> for Touched {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{Arrange, Change, Event};
+    use deck_core::{Arrange, Change, Event, OwnName};
     use serde_json::{Value, json, to_value};
 
     fn recorded(sounds: &[u8]) -> Recorder {
@@ -633,7 +664,8 @@ mod tests {
         );
         assert_eq!(layer["notes"].as_array().map(Vec::len), Some(3));
         let first = json!({
-            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name,
+            "at": 0, "length": 1, "note": 60, "loudness": 1.0, "sound": SOUNDS[3].name, "part": 0,
+            "chance": 100,
         });
         assert_eq!(layer["notes"][0], first);
         assert_eq!(song["canUndo"], json!(true));
@@ -641,7 +673,7 @@ mod tests {
     }
 
     #[test]
-    fn every_part_has_a_title_of_its_own() {
+    fn every_name_is_there_once_and_a_part_without_one_is_new() {
         let arrange = |recorder: Recorder, how| recorder.edited(Change::Arrange { how });
         let name = Some(SectionName::Verse);
         let song = [
@@ -653,8 +685,36 @@ mod tests {
         let recorder = song.into_iter().fold(Recorder::default(), arrange);
         let shown = ShownSong::from(&recorder);
         let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
-        assert_eq!(titles, ["Verse", "Part 2", "Verse 2"]);
+        assert_eq!(titles, ["Verse", "New part", "Verse 2"]);
         assert_eq!((shown.open, shown.order.len()), (2, 3));
+    }
+
+    #[test]
+    fn a_typed_name_never_looks_the_same_as_the_name_of_another_part() -> Result<(), &'static str> {
+        let own = |text: &str| OwnName::try_from(text.to_owned()).map(SectionName::Own);
+        let names = [
+            SectionName::Verse,
+            own("Verse")?,
+            own("Verse 3")?,
+            SectionName::Verse,
+        ];
+        let recorder = names
+            .into_iter()
+            .fold(Recorder::default(), |recorder, name| {
+                let name = Some(name);
+                recorder
+                    .edited(Change::Arrange {
+                        how: Arrange::Name { name },
+                    })
+                    .edited(Change::Arrange { how: Arrange::Copy })
+            });
+        let shown = ShownSong::from(&recorder);
+        let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Verse", "Verse 2", "Verse 3", "Verse 4", "New part"]
+        );
+        Ok(())
     }
 
     #[test]
@@ -672,7 +732,7 @@ mod tests {
             .fold(recorded(&[3]).finished(None), arrange);
         let shown = ShownSong::from(&recorder);
         let titles: Vec<_> = shown.sections.iter().map(|it| it.title.as_str()).collect();
-        assert_eq!(titles, ["Part 1", "Part 1, only here", "Part 2"]);
+        assert_eq!(titles, ["New part", "New part, only here", "New part"]);
         let of: Vec<_> = shown.sections.iter().map(|it| it.of).collect();
         assert_eq!(of, [None, Some(0), None]);
         assert!(!shown.layers[0].different && !shown.beat_different);

@@ -79,7 +79,9 @@ describe('which sounds show', () => {
     deck.play.mockClear();
     await press('Sounds');
     await press('Keys');
-    expect(shown().getByText(/^All 27 sounds of this group are switched off/)).toBeVisible();
+    const keys = PRESETS.filter(({ group }) => group === 'Keys').length;
+    const all = `All ${String(keys)} sounds of this group are switched off`;
+    expect(shown().getByText((text) => text.startsWith(all))).toBeVisible();
     await press('Favorites');
     await press('Trumpet, Strings, brass');
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ready' }));

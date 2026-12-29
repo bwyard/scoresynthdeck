@@ -1,5 +1,6 @@
 use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
+use crate::extra::{Extra, Special};
 use crate::hits::Hit;
 use crate::line::{Line, Point};
 use crate::mix::{
@@ -10,9 +11,11 @@ use crate::notes::NoteChange;
 use crate::pull::Pull;
 use crate::rig::{RIGS, Rig, RigChange, Sent};
 use crate::sample::Sample;
-use crate::sections::{Arrange, Place, Round, Section, SectionName};
-use crate::sounds::is_from_before;
+use crate::section_name::SectionName;
+use crate::sections::{Arrange, Place, Round, Section};
+use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
+use crate::split::Together;
 use crate::strip::{Strip, StripDial, Through};
 use crate::swing::Swing;
 use crate::synth::{PARTS, Part, first_parts};
@@ -39,6 +42,9 @@ pub struct Note {
     pub note: u8,
     pub velocity: f32,
     pub voice: Part,
+    /// What it has beyond that. Most notes have nothing.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub extra: Extra,
 }
 
 impl Note {
@@ -49,6 +55,7 @@ impl Note {
             && usize::from(self.part) < PARTS
             && (0.0..=1.0).contains(&self.velocity)
             && self.voice.is_sound()
+            && self.extra.is_sound()
     }
 }
 
@@ -65,6 +72,8 @@ pub(crate) struct Due {
     pub route: Route,
     /// Which layer it is from. A step of the beat has none.
     pub layer: Option<usize>,
+    /// The first of the layers that were one with that before it was split, or itself.
+    pub line: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -95,6 +104,9 @@ pub struct Layer {
     /// What the mixer does to it, beside what it does to its sounds.
     #[serde(default, skip_serializing_if = "is_first")]
     pub strip: Strip,
+    /// Which other layers it was one with before that was split, when they need it to be heard as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Together>,
 }
 
 impl Default for Layer {
@@ -110,6 +122,7 @@ impl Default for Layer {
             bars: None,
             when: When::default(),
             strip: Strip::default(),
+            together: None,
         }
     }
 }
@@ -236,6 +249,9 @@ pub struct Song {
     /// The notes of the pattern that are not on one of these steps.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub between: Vec<Hit>,
+    /// Which steps of the pattern have more than their note.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub special: Vec<Special>,
     pub layers: Vec<Layer>,
     /// Songs from before there were effects have none.
     #[serde(default)]
@@ -411,6 +427,10 @@ pub enum Change {
         layer: usize,
         pull: Pull,
     },
+    /// Gives every sound in a layer of the open part a layer of its own.
+    Split {
+        layer: usize,
+    },
     /// Changes the parts of the song, or their order.
     Arrange {
         how: Arrange,
@@ -494,6 +514,7 @@ impl Default for Song {
             parts: first_parts().to_vec(),
             steps: vec![[None; STEPS]; PARTS],
             between: Vec::new(),
+            special: Vec::new(),
             layers: Vec::new(),
             effects: Effects::default(),
             easy: Easy::default(),
@@ -519,9 +540,24 @@ impl Song {
 
     /// Whether everything is played with a sound that the versions before our own synths have too.
     pub fn has_first_sounds(&self) -> bool {
+        self.sounds().all(is_from_before)
+    }
+
+    /// Whether anything is played with a sound that came after our first synths.
+    pub fn has_second_lot(&self) -> bool {
+        self.sounds().any(is_of_the_second_lot)
+    }
+
+    /// Whether somebody typed the name of a part.
+    pub fn has_own_names(&self) -> bool {
+        self.sections()
+            .any(|(name, _)| matches!(name, Some(SectionName::Own(_))))
+    }
+
+    fn sounds(&self) -> impl Iterator<Item = u8> {
         let notes = self.all_layers().flat_map(|layer| &layer.notes);
         let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
-        parts.map(|part| part.sound).all(is_from_before)
+        parts.map(|part| part.sound)
     }
 
     /// Whether any layer goes round by itself.
@@ -627,6 +663,10 @@ impl Song {
                     .and_then(|steps| steps.get_mut(usize::from(step)))
                 {
                     *place = note.filter(|note| *note < NOTES);
+                    if place.is_none() {
+                        let at = i64::from(step) * STEP;
+                        self.special.retain(|it| (it.part, it.at) != (part, at));
+                    }
                 }
             }
             Change::Hit { part, at, note } => return self.with_hit(part, at, note),
@@ -690,6 +730,7 @@ impl Song {
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Pull { layer, pull } => return self.pulled(layer, pull),
+            Change::Split { layer } => return self.split(layer),
             Change::Arrange { how } => return self.arranged(how),
             Change::Clear => {
                 return Self {
@@ -770,6 +811,7 @@ mod tests {
             note,
             velocity: 0.5,
             voice: first_parts()[3],
+            extra: Extra::default(),
         }
     }
 

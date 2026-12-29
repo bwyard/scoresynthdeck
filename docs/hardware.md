@@ -23,6 +23,9 @@ The Pico shows up as a MIDI keyboard called "Synth Deck Panel".
 Switches count along the rows, row 0 first: 25 keys, 16 pads, then Play, Record, Click, Undo, Sounds,
 Octave down, Octave up, then the arrows Up, Left, OK, Right, Down. Knob 5 is the volume.
 
+**Planned, not in the firmware yet:** the scroll knob. It turns without an end and can be pressed. The deck has a slider for the
+volume now, so the scroll knob can have the two pins of knob 5. Its press is switch 54 of the 56 there is room for.
+
 A button sends 127 when it goes down and 0 when it is let go, so that the deck knows how long it was held.
 The octave buttons only send the new lowest note.
 
@@ -57,8 +60,12 @@ Everything else is made from it, and nothing is drawn by hand:
 | 7 inch, [Raspberry Pi Touch Display 2](https://pip-assets.raspberrypi.com/categories/1083-raspberry-pi-touch-display-2/documents/RP-009106-MM-8-touch-display-2-product-brief.pdf) | 189.3 x 120.2 | 154.6 x 86.9 | 28.2 x 19 |
 | 5 inch, [Waveshare DSI LCD (D)](https://www.waveshare.com/5inch-dsi-lcd-d.htm) | 126.9 x 70.7 | 110.3 x 62.3 | 22 x 14 |
 
-The other two are only there to compare, in "Try layouts and sizes" in the computer app. The same place has four
-layouts of the 8 inch one to try. They are in `ui/src/device/layouts.ts` until one is chosen.
+The other two are only there to compare, in "Try layouts and sizes" in the computer app. The same place has three
+layouts of the 8 inch one to try: the chosen one and two others, in `ui/src/device/layouts.ts`.
+
+`modules` has the chosen places for the fixed buttons: Play and Record are larger, Octave + is above Octave −, and a scroll knob is
+between the buttons and the arrows. The other two designs have no room for the arrows that far to the right, so they keep the
+places from before.
 
 The 8 inch one has larger pads (14.5 mm, 13 on the others) and white keys (14 x 17 mm, 12.5 x 15 on the others).
 Its black keys are wider, so that they fill their row.
@@ -178,6 +185,9 @@ Groups, Beat, Sounds and Build, and Main for a sound that needs only three knobs
 
 What belongs to a group also has a place: left, both or right. More speakers than two need more outputs than this
 sound card has.
+
+Group 1, Group 2 and Volume move 20 mm (Bourns PTA2043), and Fade moves 45 mm (PTA4543). So the pads have more room above them.
+In the other two designs the three still move 30 mm.
 
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.
 

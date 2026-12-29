@@ -67,6 +67,11 @@ describe('the deck itself', () => {
   });
 
   it('puts a triplet in the beat, says so on the other steps, and still has it when opened', async () => {
+    const turnSteps = async (name: string) => {
+      await app.pressOnScreen('More');
+      await app.pressOnScreen(name);
+      await app.pressOnScreen('Close');
+    };
     const isSaid = async () => {
       await expect
         .poll(() => app.text('.device'))
@@ -76,13 +81,13 @@ describe('the deck itself', () => {
     await app.pressOnScreen('New song');
     await showsEmptyBeat(app);
     expect(await app.layoutOf(STEPS)).toEqual({ rows: 2, columns: 8 });
-    await app.pressOnScreen('Longer steps');
+    await turnSteps('Longer steps');
     await expect.poll(() => app.layoutOf(STEPS)).toEqual({ rows: 2, columns: 6 });
     await app.pressOnScreen('Step 2');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
     expect(await app.buttonsOnOthers()).toEqual([]);
     expect(await app.textThatDoesNotFit()).toEqual([]);
-    await app.pressOnScreen('Shorter steps');
+    await turnSteps('Shorter steps');
     await isSaid();
     expect(await app.texts(STEPS_ON)).toEqual([]);
     expect(await app.buttonsOnOthers()).toEqual([]);
@@ -99,8 +104,8 @@ describe('the deck itself', () => {
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await app.pressOnScreen('Beat');
     await isSaid();
-    await app.pressOnScreen('Longer steps');
+    await turnSteps('Longer steps');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
-    await app.pressOnScreen('Shorter steps');
+    await turnSteps('Shorter steps');
   });
 });

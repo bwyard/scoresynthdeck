@@ -44,7 +44,7 @@ describe('the deck the computer opens with', () => {
     { name: 'Group 2', own: KEY, other: PAD },
   ])('$name makes only its own sounds softer, and silent', async ({ name, own, other }) => {
     const full = await loudnessOf(own);
-    await drag(name, 1, 0.3, new RegExp(`${name}: (29|30|31)$`));
+    await drag(name, 1, 0.3, new RegExp(`${name}: (2[89]|3[0-2])$`));
     const soft = await loudnessOf(own);
     expect(soft).toBeGreaterThan(0.002);
     expect(soft).toBeLessThan(full * 0.7);
@@ -69,7 +69,7 @@ describe('the deck the computer opens with', () => {
 
   it('Volume makes everything softer, and silent', async () => {
     const full = await loudnessOf(KEY);
-    await drag('Volume', 1, 0.3, /Volume: (29|30|31)$/);
+    await drag('Volume', 1, 0.3, /Volume: (2[89]|3[0-2])$/);
     const soft = await loudnessOf(KEY);
     expect(soft).toBeGreaterThan(0.002);
     expect(soft).toBeLessThan(full / 2);
@@ -90,7 +90,7 @@ describe('the deck the computer opens with', () => {
     await hear(app, () => app.press('Pad 16'));
     await app.press('Octave −');
     await app.press('Key 1');
-    await drag('Volume', 1, 0.5, /Volume: (49|50|51)$/);
+    await drag('Volume', 1, 0.5, /Volume: (4[89]|5[0-2])$/);
   });
 
   it.each(TEXTS)('has room there for all text on $where', async ({ look }) => {

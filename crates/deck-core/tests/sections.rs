@@ -1,8 +1,8 @@
 //! The parts of a song and their order.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Heard, Layer, Note, Order, Part,
-    Place, STEP, SectionName, Song, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
+    OwnName, Part, Place, STEP, SectionName, Song, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -324,6 +324,7 @@ fn a_long_note_ends_with_the_song_and_when_it_begins_again() {
             note: 60,
             velocity: 1.0,
             voice: organ,
+            extra: Extra::default(),
         }],
         ..Layer::default()
     }];
@@ -359,10 +360,41 @@ fn a_long_note_ends_with_the_song_and_when_it_begins_again() {
     assert!(bar(&mut deck, &mut orders, 0.1) < 0.001);
 }
 
+#[test]
+fn a_new_part_is_empty_and_comes_right_after_the_chosen_place() {
+    let song = arranged(
+        three_parts(),
+        &[
+            Arrange::Open { section: 0 },
+            Arrange::Times { place: 0, times: 2 },
+        ],
+    )
+    .changed(Change::Bars { bars: 3 });
+    let added = arranged(song.clone(), &[Arrange::Add { place: 0 }]);
+    assert_eq!(order(&added), [(0, 2), (3, 1), (1, 1), (2, 1)]);
+    assert_eq!((added.open(), bars(&added)), (3, vec![3, 1, 1, 3]));
+    assert!(added.is_sound() && added.layers.is_empty());
+    assert!(added.steps.iter().flatten().all(Option::is_none));
+    let kept = |song: &Song| arranged(song.clone(), &[Arrange::Open { section: 0 }]).steps;
+    assert_eq!(kept(&added), kept(&song));
+    let last = arranged(song.clone(), &[Arrange::Add { place: 2 }]);
+    assert_eq!(order(&last), [(0, 2), (1, 1), (2, 1), (3, 1)]);
+    assert_eq!(arranged(song.clone(), &[Arrange::Add { place: 3 }]), song);
+}
+
+#[test]
+fn a_song_of_one_part_gets_an_order_with_a_new_one_and_at_most_sixteen() {
+    let one = arranged(Song::default(), &[Arrange::Add { place: 0 }]);
+    assert_eq!(order(&one), [(0, 1), (1, 1)]);
+    let full = arranged(one, &[Arrange::Add { place: 0 }; 20]);
+    assert_eq!(full.sections().count(), 16);
+}
+
 fn any_change() -> impl Strategy<Value = Arrange> {
     let at = 0..5_usize;
     prop_oneof![
         Just(Arrange::Copy),
+        at.clone().prop_map(|place| Arrange::Add { place }),
         at.clone().prop_map(|section| Arrange::Open { section }),
         at.clone().prop_map(|section| Arrange::Again { section }),
         at.clone().prop_map(|place| Arrange::Remove { place }),
@@ -377,6 +409,9 @@ fn any_change() -> impl Strategy<Value = Arrange> {
         }),
         Just(Arrange::Name {
             name: Some(SectionName::Verse)
+        }),
+        "[a-zA-Z0-9]{1,20}".prop_map(|text| Arrange::Name {
+            name: OwnName::try_from(text).ok().map(SectionName::Own),
         }),
     ]
 }

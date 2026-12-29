@@ -7,7 +7,7 @@ use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
 
-/// In layers after these a recording is heard without echo and reverb of its own.
+/// Recordings after these, in the layers of one part, are heard without echo and reverb of their own.
 pub(crate) const MOST_RECORDINGS: usize = 32;
 /// How much of a jump is left after every sample. It is gone within about 15 ms.
 const JUMP_LEFT: f32 = 0.99;
@@ -147,6 +147,11 @@ impl Strands {
             }
             None => lanes.add(sound, gains, None::<std::iter::Empty<Frame>>, Lane::Main),
         }
+    }
+
+    /// Makes them as good as new.
+    pub fn clear(&mut self) {
+        self.each.fill((Strand::default(), false));
     }
 
     /// After a block. What was not heard in it begins anew.

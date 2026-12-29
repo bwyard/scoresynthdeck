@@ -2,7 +2,7 @@
 
 use crate::beat::ChosenBeat;
 use crate::disk::Place;
-use crate::jobs::Assigned;
+use crate::jobs::{Assigned, USUAL_BEND};
 use crate::samples::free;
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
@@ -42,6 +42,8 @@ pub struct Chosen {
     pub is_locked: bool,
     /// Whether the deck leads other devices or follows one.
     pub beat: ChosenBeat,
+    /// How many half steps a keyboard bends the pitch.
+    pub bend: u8,
 }
 
 impl Default for Chosen {
@@ -53,6 +55,7 @@ impl Default for Chosen {
             jobs: Vec::new(),
             is_locked: false,
             beat: ChosenBeat::default(),
+            bend: USUAL_BEND,
         }
     }
 }
@@ -261,6 +264,7 @@ mod tests {
                 way: BeatWay::Leads,
                 output: Some("Drums".into()),
             },
+            bend: 7,
         };
         write(place.path(), &chosen).unwrap();
         assert_eq!(read(place.path()), chosen);

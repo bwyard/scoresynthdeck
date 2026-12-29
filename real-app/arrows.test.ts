@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing } from './checks';
+import { hear, hearNothing, PLACES } from './checks';
 
 const real = createApp({ width: 1280, height: 900, isDrawn: true });
 let app: App;
@@ -9,6 +9,7 @@ beforeAll(async () => {
 });
 afterAll(() => real.close(app));
 
+const COPY = 'Copy';
 const TITLE = '.screen strong';
 /** Presses the arrows one after the other, and gives what was in the frame after each. */
 const walk = (arrows: string) =>
@@ -23,7 +24,10 @@ const open = async (way: readonly string[]) => {
     await before;
     // Effects stays on from the last page, and would be turned off.
     const on = await app.texts('.device [aria-pressed="true"]');
+    const places = await app.texts(PLACES);
     if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
+    // The page has other buttons once the copy is there, and nobody can walk over them before that.
+    if (name === COPY) await expect.poll(() => app.texts(PLACES)).toHaveLength(places.length + 1);
   }, Promise.resolve());
 };
 
@@ -109,16 +113,21 @@ const PAGES: readonly (readonly string[])[] = [
   ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
   ['Beat'],
+  ['Beat', 'Loop 2 bars'],
+  ['Beat', 'More'],
   ['Sounds', 'Keys'],
   ['Sounds', 'Keys', 'Organs'],
   ['Sounds', 'Make your own'],
   ['Sounds', 'My sounds'],
   ['Sounds', 'My samples'],
   ['Songs'],
-  ['Build', 'Copy this part and go on'],
-  ['Build', 'Layers'],
-  ['Build', 'Layers', 'Pull into time'],
+  ['Build', COPY],
+  ['Build', 'More'],
+  ['Build', 'More', 'Layers'],
+  ['Build', 'More', 'Layers', 'Pull into time'],
   ['Build', 'Notes'],
+  ['Build', 'Notes', 'More'],
+  ['Build', 'Notes', 'What to show'],
   ['Settings'],
   ['Settings', 'Easier playing'],
   ['Settings', 'Speaker and microphone'],
@@ -131,6 +140,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Settings', 'Songs for a show'],
   ['Settings', 'Speed by hand'],
   ['Settings', 'Which sounds show'],
+  ['Settings', 'Click notes'],
   ['Help'],
 ];
 
@@ -145,7 +155,7 @@ describe('everything on the screen can be reached with the arrows', () => {
     },
   );
 
-  it.each(['Buttons A', 'Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
+  it.each(['Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
     await app.press('Try layouts and sizes');
     await app.press(tried);
     await ['Main', 'Beat', 'Build'].reduce(async (before, page) => {

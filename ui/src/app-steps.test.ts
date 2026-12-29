@@ -1,26 +1,29 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
+import type { UserEvent } from '@testing-library/user-event';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import type { Arrow } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
+import { inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
 const NOTES: Note[] = [
-  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
-  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
+  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
+  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ', part: 0, chance: 100 },
 ];
 const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
 const VOICE: Layer = { ...NEW_LAYER, sounds: ['Microphone'] };
 
 const openSteps = async (layers: Layer[] = [TUNE]) => {
   const all = await openKnobs(true);
+  all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
   await all.user.click(screen.getByRole('button', { name: 'Build' }));
   await all.user.click(screen.getByRole('button', { name: 'Notes' }));
-  await screen.findByRole('combobox', { name: 'What to show' });
+  await screen.findByRole('group', { name: 'Change it' });
   return {
     ...all,
     press: (arrow: Arrow) => {
@@ -29,6 +32,11 @@ const openSteps = async (layers: Layer[] = [TUNE]) => {
   };
 };
 const line = (name: RegExp | string) => screen.getByRole('button', { name });
+const shownNow = () => screen.getByRole('button', { name: /^What to show/ });
+const pickShown = async (user: UserEvent, name: string) => {
+  await user.click(shownNow());
+  await user.click(line(name));
+};
 const chosen = () =>
   within(screen.getByRole('group', { name: 'Steps' })).getByRole('button', { pressed: true });
 
@@ -40,6 +48,8 @@ describe('two quick presses of Later', () => {
       note,
       loudness: 0.8,
       sound: 'Organ',
+      part: 0,
+      chance: 100,
     }));
     const { session } = await openSteps([{ ...TUNE, notes: chord }]);
     const { listing, tape } = session;
@@ -88,8 +98,8 @@ describe('the list of steps', () => {
   it('is a page of Build, and goes back to the parts', async () => {
     const { user } = await openSteps();
     expect(line('Build')).toHaveAttribute('aria-current', 'page');
-    await user.click(line('All parts'));
-    expect(line('Copy this part and go on')).toBeVisible();
+    await inMore(user, 'All parts');
+    expect(line('Copy')).toBeVisible();
   });
 
   it('has lines that are thinner than the buttons, so that more of them fit', async () => {
@@ -152,7 +162,7 @@ describe('the list of steps', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added B1. Undo takes it away');
     await user.click(line('Lower note'));
     expect(chosen()).toHaveAccessibleName(/step 2, A#1/);
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'note',
       how: { kind: 'remove', layer: 0, index: 2 },
@@ -183,7 +193,7 @@ describe('the list of steps', () => {
     await user.click(line('Add G4'));
     expect(deck.edit).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('status')).toHaveTextContent('G4 is here. Play another key');
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(chosen()).toHaveAccessibleName(/step 1, E4/);
   });
 
@@ -219,7 +229,15 @@ describe('the list of steps', () => {
   });
 
   it('jumps to the same step of the next bar and back, and stays in the loop', async () => {
-    const later: Note = { at: 4320, length: 240, note: 67, loudness: 0.8, sound: 'Organ' };
+    const later: Note = {
+      at: 4320,
+      length: 240,
+      note: 67,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    };
     const { deck, user } = await openSteps([{ ...TUNE, notes: [...NOTES, later] }]);
     await user.click(line(/^Bar 1, step 3/));
     deck.hear.mockClear();
@@ -247,7 +265,7 @@ describe('the list of steps', () => {
   it('shows what Undo brings back', async () => {
     const { deck, user, session } = await openSteps();
     const { song } = session.tape;
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
     deck.undo.mockResolvedValueOnce({ parts: [], song });
     await session.commands.undo();
@@ -286,7 +304,15 @@ describe('the list of steps', () => {
   });
 
   it('puts a note that is early for the first step on it, over the end of the loop', async () => {
-    const early: Note = { at: 7600, length: 240, note: 60, loudness: 0.8, sound: 'Organ' };
+    const early: Note = {
+      at: 7600,
+      length: 240,
+      note: 60,
+      loudness: 0.8,
+      sound: 'Organ',
+      part: 0,
+      chance: 100,
+    };
     const { user } = await openSteps([{ ...TUNE, notes: [early] }]);
     await user.click(line(/^Bar 2, step 16, C4/));
     await user.click(line('Put on step 1'));
@@ -312,9 +338,9 @@ describe('the list of steps', () => {
 
   it('writes a tune from nothing, in a new layer', async () => {
     const { deck, session, user } = await openSteps([]);
-    await user.click(line('New layer'));
+    await inMore(user, 'New layer');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'newLayer' });
-    expect(screen.getByRole('combobox')).toHaveDisplayValue('1 Empty');
+    expect(shownNow()).toHaveTextContent('1 Empty');
     expect(screen.getByRole('status')).toHaveTextContent('Play a key, then press Add');
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
@@ -328,19 +354,19 @@ describe('the list of steps', () => {
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
     });
-    expect(screen.getByRole('combobox')).toHaveDisplayValue('1 Empty');
+    expect(shownNow()).toHaveTextContent('1 Empty');
     await session.commands.undo();
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toHaveDisplayValue('Beat of pad 3, Kick B1');
+      expect(shownNow()).toHaveTextContent('Beat of pad 3, Kick B1');
     });
   });
 
   it('opens the new layer when there are others, and none while it records', async () => {
     const { deck, session, user } = await openSteps([TUNE, VOICE]);
-    await user.click(line('New layer'));
-    expect(screen.getByRole('combobox')).toHaveDisplayValue('3 Empty');
+    await inMore(user, 'New layer');
+    expect(shownNow()).toHaveTextContent('3 Empty');
     await session.commands.record();
-    await user.click(line('New layer'));
+    await inMore(user, 'New layer');
     expect(deck.edit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toHaveTextContent('Finish the recording first');
   });
@@ -352,7 +378,7 @@ describe('the list of steps', () => {
 
   it('adds the first note to an empty layer', async () => {
     const { user } = await openSteps([{ ...TUNE, sounds: [], notes: [] }]);
-    expect(screen.getByRole('combobox', { name: 'What to show' })).toHaveDisplayValue('1 Empty');
+    expect(shownNow()).toHaveTextContent('1 Empty');
     await user.click(line('Add C4'));
     expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
   });
@@ -391,7 +417,7 @@ describe('the list of steps', () => {
     await session.commands.record();
     turn(1, 1);
     expect(await screen.findByText('Finish the recording first')).toBeVisible();
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).not.toHaveBeenCalled();
     turn(0, 1);
     await waitFor(() => {
@@ -401,7 +427,7 @@ describe('the list of steps', () => {
 
   it('says so when a layer has no notes to change', async () => {
     const { user, names } = await openSteps([TUNE, VOICE]);
-    await user.selectOptions(screen.getByRole('combobox'), '2 Microphone');
+    await pickShown(user, '2 Microphone');
     expect(screen.getByText(/It has no notes to change/)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull();
     expect(names()).toEqual(['This sound']);
@@ -411,7 +437,7 @@ describe('the list of steps', () => {
     const { deck, turn, names, user } = await openSteps([]);
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     await waitFor(() => {
-      expect(screen.getByRole('combobox')).toHaveDisplayValue('Beat of pad 3, Kick B1');
+      expect(shownNow()).toHaveTextContent('Beat of pad 3, Kick B1');
     });
     await user.click(line('Add B1'));
     expect(deck.edit).toHaveBeenLastCalledWith({
@@ -422,7 +448,7 @@ describe('the list of steps', () => {
     turn(1, 2);
     expect(await screen.findByRole('button', { name: 'Bar 1, step 1, C#2' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
-    await user.click(line('Take away'));
+    await user.click(line('Take out'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 0, note: null });
   });
 

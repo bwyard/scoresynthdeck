@@ -145,14 +145,8 @@ const speakersOf = ({ width }: DeckSize): readonly Item[] => [
   part('Left speaker', { x: 4, ...SPEAKER }, 'known'),
   part('Right speaker', { x: width - 4 - SPEAKER.width, ...SPEAKER }, 'known'),
 ];
-const MICROPHONE = part('Microphone', {
-  x: 234,
-  y: 27,
-  z: 0,
-  width: 10,
-  height: 8,
-  depth: 4,
-});
+const microphoneOf = ({ microphone = { x: 234, y: 27 } }: DeckSize) =>
+  part('Microphone', { ...microphone, z: 0, width: 10, height: 8, depth: 4 });
 
 const POST = 7;
 /** Screws from below hold the front at these places. Hooks hold it at the back edge. */
@@ -205,14 +199,13 @@ const grille = ({ x, y, width, height }: Area, step: number, across: number): re
     across,
   }));
 };
-const soundHolesOf = (deck: DeckSize): readonly Hole[] => [
-  ...speakersOf(deck).flatMap((speaker) => grille(speaker, 4, 2.2)),
-  {
-    x: MICROPHONE.x + MICROPHONE.width / 2,
-    y: MICROPHONE.y + MICROPHONE.height / 2,
-    across: 1.6,
-  },
-];
+const soundHolesOf = (deck: DeckSize): readonly Hole[] => {
+  const { x, y, width, height } = microphoneOf(deck);
+  return [
+    ...speakersOf(deck).flatMap((speaker) => grille(speaker, 4, 2.2)),
+    { x: x + width / 2, y: y + height / 2, across: 1.6 },
+  ];
+};
 
 /** What is joined to what inside, by a cable. */
 type Kind = 'sound' | 'data' | 'power';
@@ -239,7 +232,7 @@ export type Design = {
 /** Everything that follows from a design. */
 export const planOf = (design: Design) => {
   const { deck, ports, hooks = [], piRight = 0 } = design;
-  const parts = [...design.parts, ...speakersOf(deck), MICROPHONE];
+  const parts = [...design.parts, ...speakersOf(deck), microphoneOf(deck)];
   const nuts = ports.flatMap((port) => nutsOf(deck, port));
   const posts = postsOf(deck, design.inside);
   const sockets = ports.map((port) => roomFor(deck, port));

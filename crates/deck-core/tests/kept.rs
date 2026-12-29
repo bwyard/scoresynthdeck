@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
-    Arrange, BAR, Change, Event, Layer, Note, PARTS, Part, Point, STEP, STEPS, Song, Take, changed,
-    first_parts, render,
+    Arrange, BAR, Change, Event, Extra, Layer, Note, PARTS, Part, Point, STEP, STEPS, Song, Take,
+    changed, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -22,6 +22,7 @@ fn note(at: i64, note: u8, sound: u8) -> Note {
         note,
         velocity: 0.8,
         voice: voice(sound),
+        extra: Extra::default(),
     }
 }
 
@@ -183,12 +184,6 @@ fn a_loop_from_one_place_has_no_ties_to_its_old_song() {
 
 type Step = (usize, usize, u8);
 
-/// Noise is different every time, so only the other sounds can be compared sample by sample.
-fn is_steady(step: Step, sounds: &[u8]) -> bool {
-    let one = beat(&[step], sounds);
-    sound(&one) == sound(&one)
-}
-
 /// A beat in its own song, and as a kept loop in another one.
 fn both(steps: &[Step], sounds: &[u8], volume: f32) -> [Song; 2] {
     let mut old = beat(steps, sounds);
@@ -214,8 +209,6 @@ fn has_every_step(old: &Song, new: &Song) -> bool {
         && layer.volume.to_bits() == old.beat.volume.to_bits()
 }
 
-/// How loud this was could not be compared: a plucked string is six times as loud in one play as in another
-/// one of the same song. In 200 plays of each step, both songs were equally loud on average.
 #[test]
 fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
     let steps = [
@@ -230,12 +223,6 @@ fn a_kept_beat_with_noise_in_it_is_the_same_beat() {
     let sounds = [2, 18, 8, 5, 1, 7, 21, 20, 1, 19, 21, 8, 11, 16, 19, 13];
     let [old, new] = both(&steps, &sounds, 1.566_871_4);
     assert!(has_every_step(&old, &new));
-    let steady: Vec<Step> = steps
-        .into_iter()
-        .filter(|step| is_steady(*step, &sounds))
-        .collect();
-    assert_eq!(steady.len(), 4);
-    let [old, new] = both(&steady, &sounds, 1.566_871_4);
     assert_eq!(sound(&old), sound(&new));
 }
 
@@ -284,9 +271,7 @@ proptest! {
         sounds in proptest::collection::vec(0_u8..24, 16),
         volume in 0.2_f32..2.0,
     ) {
-        let steady: Vec<_> = steps.into_iter().filter(|step| is_steady(*step, &sounds)).collect();
-        prop_assume!(!steady.is_empty());
-        let [old, new] = both(&steady, &sounds, volume);
+        let [old, new] = both(&steps, &sounds, volume);
         prop_assert!(sound(&new) == sound(&old));
     }
 

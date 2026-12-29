@@ -141,9 +141,16 @@ const deckWith = (panel: Panel) => {
 
 type Controls = ReturnType<typeof deckWith>;
 /** A slider moves in its slot. The rest of it is hidden behind the front. */
-export type DeckSize = Controls & { readonly sliders: readonly Item[] };
+export type DeckSize = Controls & {
+  readonly sliders: readonly Item[];
+  /** Goes through a list, and is pressed for OK. */
+  readonly scroll?: Item;
+  /** Where the microphone is, when it is not at its usual place. */
+  readonly microphone?: Pick<Area, 'x' | 'y'>;
+};
 
-/** How far a slider moves. The sizes of its body come from its maker, Bourns (PTA3043 and PTA4543). */
+/** How far a slider moves. The sizes of its body come from its maker, Bourns (PTA2043, PTA3043 and PTA4543). */
+const SHORTEST = { travel: 20, body: 35 } as const;
 const SHORT = { travel: 30, body: 45 } as const;
 const LONG = { travel: 45, body: 60 } as const;
 const SLOT = { width: 3, more: 3 } as const;
@@ -153,7 +160,7 @@ type Way = 'up' | 'across';
 const slider = (
   name: string,
   way: Way,
-  size: typeof SHORT | typeof LONG,
+  size: { readonly travel: number; readonly body: number },
   at: readonly [number, number],
 ): Item => {
   const [x, y] = at;
@@ -180,12 +187,18 @@ const slider = (
 /**
  * Like the mixer between two record players. Each group has its own volume, `Fade` goes from one to the other. The one for the volume is there instead of the last knob.
  */
-const SLIDERS: readonly Item[] = [
-  slider('Fade', 'across', LONG, [152, 131.5]),
-  slider('Group 1', 'up', SHORT, [218, 104]),
-  slider('Group 2', 'up', SHORT, [236, 104]),
-  slider('Volume', 'up', SHORT, [254, 104]),
-];
+const FADE = slider('Fade', 'across', LONG, [152, 131.5]);
+const uprights = (size: typeof SHORT | typeof SHORTEST, y: number) =>
+  (
+    [
+      ['Group 1', 218],
+      ['Group 2', 236],
+      ['Volume', 254],
+    ] as const
+  ).map(([name, x]) => slider(name, 'up', size, [x, y]));
+const SLIDERS: readonly Item[] = [FADE, ...uprights(SHORT, 104)];
+/** With less travel, so that the pads above them have more room. */
+export const SHORTER_SLIDERS: readonly Item[] = [FADE, ...uprights(SHORTEST, 114)];
 /** All the room its cap comes to. */
 export const reachOf = (item: Item): Area => {
   const slot = item.window ?? item;

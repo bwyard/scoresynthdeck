@@ -1,62 +1,35 @@
 <script lang="ts">
-  import ButtonRow from '../glyphs/ButtonRow.svelte';
-  import Turner from '../glyphs/Turner.svelte';
-  import { lengthText, loudnessText } from '../listing';
-  import { noteName } from '../notes';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
+  import NoteTurners from './NoteTurners.svelte';
 
   type Props = { session: Session };
+  /** The note of one line: what it is, how loud and how long. */
   const { session }: Props = $props();
   const { listing } = $derived(session);
   const { played } = $derived(listing.row);
-  const text = <Value,>(value: Value | undefined, inWords: (value: Value) => string) =>
-    value === undefined ? undefined : inWords(value);
-  const turners = $derived([
-    {
-      what: 'note',
-      name: 'Note',
-      text: text(played?.note, noteName),
-      less: 'Lower note',
-      more: 'Higher note',
-    },
-    {
-      what: 'loudness',
-      name: 'Loudness',
-      text: text(played?.loudness, loudnessText),
-      less: 'Softer',
-      more: 'Louder',
-    },
-    {
-      what: 'length',
-      name: 'Length',
-      text: text(played?.length, lengthText),
-      less: 'Shorter',
-      more: 'Longer',
-    },
-  ] as const);
-  const { rightStep } = $derived(listing);
+  const isAll = $derived(session.calm.has('every line'));
 </script>
 
-<!-- Everything about the note of one line. -->
-<Turner
-  name="Step"
-  text={played && String(listing.stepInBar)}
-  less="Earlier"
-  more="Later"
-  onturn={listing.move}
-  fix={rightStep === undefined
-    ? undefined
-    : { name: `Put on step ${String(rightStep + 1)}`, onclick: listing.straighten }}
+<NoteTurners
+  {listing}
+  show={[...(isAll ? (['step'] as const) : []), 'note', 'loudness', 'length']}
 />
-{#each turners as { what, ...turner } (what)}
-  <Turner {...turner} onturn={(by) => listing.nudge(what, by)} />
-{/each}
-<ButtonRow>
+<div>
   {#if !played || listing.hasChords}
     <Button onclick={listing.add}>Add {listing.adds}</Button>
   {/if}
   {#if played}
-    <Button onclick={listing.toggle}>Take away</Button>
+    <Button onclick={listing.toggle}>Take out</Button>
   {/if}
-</ButtonRow>
+</div>
+
+<style>
+  div {
+    display: grid;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    gap: 0.3em;
+    white-space: nowrap;
+  }
+</style>

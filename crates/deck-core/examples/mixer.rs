@@ -46,6 +46,7 @@ fn chord(first: u8) -> Layer {
             sound: ORGAN,
             ..voice
         },
+        extra: deck_core::Extra::default(),
     };
     Layer {
         notes: (0..3).map(note).collect(),

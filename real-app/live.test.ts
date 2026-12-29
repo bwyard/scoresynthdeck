@@ -145,7 +145,7 @@ describe('a show', () => {
 
   it('goes on to the next part at the next bar', async () => {
     await app.pressOnScreen('Build');
-    await app.pressOnScreen('Copy this part and go on');
+    await app.pressOnScreen('Copy');
     await openLive();
     await app.press('Play');
     await app.pressOnScreen('Next part');

@@ -109,6 +109,7 @@ fn pad() -> Song {
         note,
         velocity: 0.6,
         voice,
+        extra: deck_core::Extra::default(),
     });
     song.layers = vec![Layer {
         notes: notes.to_vec(),
@@ -455,16 +456,16 @@ fn play_sounds_as_the_file_also_after_a_stop() {
 fn play_soon_after_a_stop_has_its_whole_first_beat() {
     for name in ["Jet", "Big hall", "Dub echo", "Slow swirl"] {
         let song = through(with_ready(clear_beat(), 0, name));
-        let after = |orders: Vec<Order>| {
-            let mut played = Played::new(&song);
-            played.next(2.0, [RUN]);
-            played.next(1.0, [Order::Stop]);
-            played.next(0.5, orders)
-        };
-        let (left, both) = (after(vec![]), after(vec![RUN]));
-        let new: Vec<_> = both.iter().zip(&left).map(|(a, b)| a - b).collect();
-        let far = furthest(&new, &file(&song, 0.5));
+        let mut played = Played::new(&song);
+        played.next(2.0, [RUN]);
+        played.next(1.0, [Order::Stop]);
+        let (new, wanted) = (played.next(0.5, [RUN]), file(&song, 0.5));
+        // What still rang is gone by then.
+        let faded = (0.031 * RATE as f32) as usize * 2;
+        let far = furthest(&new[faded..], &wanted[faded..]);
         assert!(far < 0.01, "{name}: {far}");
+        let begin = decibels(&new[..faded], &wanted[..faded]);
+        assert!(begin > -1.0, "{name}: {begin}");
     }
 }
 

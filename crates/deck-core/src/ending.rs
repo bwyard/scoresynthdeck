@@ -139,6 +139,11 @@ impl Riser {
         }
     }
 
+    /// Makes it as good as new.
+    pub fn clear(&mut self) {
+        *self = Self::new(self.sample_rate as u32);
+    }
+
     pub fn is_silent(&self) -> bool {
         self.volume < SILENT
     }
@@ -153,7 +158,7 @@ impl Riser {
     /// The next block. Without a place in the rise it goes away.
     pub fn next(&mut self, passed: Option<f32>) -> [f32; BLOCK] {
         if passed.is_none() && self.is_silent() {
-            *self = Self::new(self.sample_rate as u32);
+            self.clear();
             return [0.0; BLOCK];
         }
         self.passed = passed.unwrap_or(self.passed);

@@ -93,7 +93,7 @@ describe('another device', () => {
     const { deck, user } = await open();
     expect(deck.playsWhole).toHaveBeenLastCalledWith(false);
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     await user.click(await screen.findByRole('button', { name: 'Whole song' }));
     await waitFor(() => {
       expect(deck.playsWhole).toHaveBeenLastCalledWith(true);

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
+  import BeatMore from '../../sigils/BeatMore.svelte';
+  import BuildMore from '../../sigils/BuildMore.svelte';
+  import ClickSettings from '../../sigils/ClickSettings.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
@@ -28,6 +31,10 @@
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
+  import ListSheet from '../../sigils/ListSheet.svelte';
+  import NameSheet from '../../sigils/NameSheet.svelte';
+  import NotesMore from '../../sigils/NotesMore.svelte';
+  import LoopSheet from '../../sigils/LoopSheet.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import ChopPage from '../../sigils/ChopPage.svelte';
   import KitsPage from '../../sigils/KitsPage.svelte';
@@ -97,6 +104,7 @@
     show: ShowSettings,
     tapping: TappingSettings,
     shows: ShowsSettings,
+    clicks: ClickSettings,
     files: SampleFiles,
     record: RecordPage,
     sample: SamplePage,
@@ -107,6 +115,19 @@
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
+
+  const MORE: Partial<Record<Side, typeof DeckMain>> = {
+    beat: BeatMore,
+    build: BuildMore,
+    steps: NotesMore,
+  };
+  /** What is open over the page. */
+  const Over = $derived.by(() => {
+    if (session.looping.isOpen) return LoopSheet;
+    if (session.more.box === 'list') return ListSheet;
+    if (session.more.box === 'name') return NameSheet;
+    return session.more.box === 'more' ? MORE[session.side] : undefined;
+  });
 
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'loops', 'pull'].includes(session.side));
@@ -128,6 +149,12 @@
       share: ((edges[at + 1] ?? 1) - (edges[at] ?? 0)) * 100,
       dial: dials[at - knobsFrom],
     })),
+  );
+  /** Beside the names of the other knobs is room to say that click notes are on. A row without names stays empty. */
+  const free = $derived(
+    session.clicks.isOn && knobs.some(({ dial }) => dial)
+      ? knobs.findLast(({ dial }) => !dial)?.name
+      : undefined,
   );
 </script>
 
@@ -159,11 +186,15 @@
       >
     {/each}
   </nav>
-  <Content {session} />
+  <div class="page" inert={Over !== undefined}><Content {session} /></div>
+  {#if Over}<div class="sheet"><Over {session} /></div>{/if}
+  {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
-      <span style:flex-basis="{share}%"
-        >{#if dial}{dial.isPlainAlone ? '' : dial.name} <b>{dial.text}</b>{/if}</span
+      <span class={{ free: name === free }} style:flex-basis="{share}%"
+        >{#if dial}{dial.isPlainAlone ? '' : dial.name}
+          <b>{dial.text}</b>{:else if name === free}<small aria-hidden="true">Click notes on</small
+          >{/if}</span
       >
     {/each}
   </div>
@@ -171,6 +202,7 @@
 
 <style>
   section {
+    position: relative;
     zoom: var(--zoom);
     box-sizing: border-box;
     padding: 0.5rem 0 0.4rem;
@@ -192,8 +224,23 @@
     --big: 4.5em;
     --time: 2em;
   }
-  section > :global(:not(.knobs)) {
+  nav,
+  .page > :global(*) {
     margin: 0 0.75rem;
+  }
+  .page {
+    display: contents;
+  }
+  /* Right under the button it belongs to. */
+  .sheet {
+    position: absolute;
+    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem 2.4rem;
+    z-index: 1;
+    display: grid;
+    align-items: start;
+  }
+  .page[inert] > :global(*) {
+    opacity: 0.6;
   }
   section :global(:focus) {
     outline: 3px solid #fff;
@@ -235,6 +282,32 @@
   }
   .knobs span:first-child {
     text-align: left;
+  }
+  /* In the edge above the buttons, where nothing else is. */
+  section > .noting {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: none;
+  }
+  /* It takes no room from the names of the knobs, and is only there when it fits. */
+  .knobs .free {
+    container-type: inline-size;
+    text-align: right;
+  }
+  small {
+    display: none;
+    font-size: 0.875rem;
+    color: var(--accent);
+  }
+  @container (min-width: 6.5rem) {
+    small {
+      display: inline;
+    }
   }
   b {
     color: var(--accent);

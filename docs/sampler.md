@@ -24,7 +24,7 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 
 **Chopping**
 1. **Cut it up** on the page of the sample: **At its hits**, **Equal parts**, or touch the waveform
-2. Touch a piece to hear it. Drag a line to move it, and **Take line away** to remove it
+2. Touch a piece to hear it. Drag a line to move it, and **Take line out** to remove it
 3. **Put on the pads**. The pieces are places in the same recording, which never changes
 
 ## Where samples live

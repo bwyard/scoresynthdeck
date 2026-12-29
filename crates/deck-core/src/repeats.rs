@@ -73,8 +73,8 @@ pub(crate) struct Repeats {
     held: [Option<Held>; MOST],
     /// Where the beat is, in ticks.
     at: f64,
-    /// What begins now is only heard once.
-    is_ignoring: bool,
+    /// What begins now of this part is only heard once.
+    ignored: Option<u8>,
 }
 
 impl Default for Repeats {
@@ -83,7 +83,7 @@ impl Default for Repeats {
             grid: None,
             held: [None; MOST],
             at: 0.0,
-            is_ignoring: false,
+            ignored: None,
         }
     }
 }
@@ -97,8 +97,8 @@ impl Repeats {
         self.grid = grid;
     }
 
-    pub fn ignore(&mut self, is_ignoring: bool) {
-        self.is_ignoring = is_ignoring;
+    pub fn ignore(&mut self, part: Option<u8>) {
+        self.ignored = part;
     }
 
     pub fn is_on(&self) -> bool {
@@ -122,7 +122,7 @@ impl Repeats {
                 velocity,
             } => {
                 self.forget(|held| (held.part, held.note) == (part, note));
-                if self.is_ignoring {
+                if self.ignored == Some(part) {
                     return;
                 }
                 if self.held.iter().all(Option::is_none) {

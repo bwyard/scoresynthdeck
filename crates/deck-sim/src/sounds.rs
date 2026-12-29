@@ -248,7 +248,7 @@ mod tests {
     use super::*;
     use crate::pretend_disk::{Goes, Pretend};
     use crate::samples::tests::tone;
-    use deck_core::{BEAT, Change, Event, Layer, Movement, Note, Order, SOUNDS, Shape};
+    use deck_core::{BEAT, Change, Event, Extra, Layer, Movement, Note, Order, SOUNDS, Shape};
     use proptest::prelude::*;
     use std::cell::RefCell;
     use std::collections::BTreeSet;
@@ -314,6 +314,7 @@ mod tests {
             note,
             velocity: 0.7,
             voice,
+            extra: Extra::default(),
         };
         let layer = Layer {
             notes: vec![note(0, 45), note(BEAT, 64)],

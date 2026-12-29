@@ -1,8 +1,8 @@
 //! Changing one note at a time.
 
 use deck_core::{
-    Alone, Arrange, BAR, Change, Deck, KEYS, Layer, Note, NoteChange, Order, Route, STEP, Song,
-    first_parts, render,
+    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Route, STEP,
+    Song, first_parts, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -15,6 +15,7 @@ fn note(at: i64, note: u8) -> Note {
         note,
         velocity: 0.5,
         voice: first_parts()[9],
+        extra: Extra::default(),
     }
 }
 

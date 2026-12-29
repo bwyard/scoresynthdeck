@@ -135,7 +135,7 @@
         >
       </span>
       <Button size="tight" disabled={chopping.chosen === 0} onclick={chopping.removeLine}
-        >Take line away</Button
+        >Take line out</Button
       >
       <Button
         size="tight"

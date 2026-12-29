@@ -4,7 +4,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
-  import { barsText } from '../../song';
+  import LoopButton from '../../sigils/LoopButton.svelte';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
 
@@ -12,6 +12,10 @@
   const { session }: Props = $props();
   const { layering, tape } = $derived(session);
   const row = $derived(layering.row);
+  /** A knob can choose a layer that is further down than the list shows. */
+  const showWhen = (isChosen: boolean) => (row: Element) => {
+    if (isChosen) row.scrollIntoView({ block: 'nearest' });
+  };
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -30,7 +34,7 @@
       {#each layering.rows as one, at (at)}
         {const { name, muted, volume } = $derived(one)}
         {const about = $derived(aboutRow(one))}
-        <div class="row" role="group" aria-label={name}>
+        <div class="row" role="group" aria-label={name} {@attach showWhen(at === layering.at)}>
           <Button
             isLeft
             isOn={at === layering.at}
@@ -62,16 +66,11 @@
         {#if isArranged}
           <Button onclick={layering.everywhere}>As loud in all parts</Button>
         {/if}
-        {#if layering.canBeShorter}
-          <Turner
-            name="Length"
-            text={barsText(row.bars)}
-            less="Shorter"
-            more="Longer"
-            onturn={layering.longerBy}
-          />
-        {/if}
+        {#if layering.loop}<LoopButton looping={session.looping} of="layer" />{/if}
         <Button onclick={() => session.show('pull')}>Pull into time</Button>
+        {#if layering.canSplit}
+          <Button onclick={layering.split}>Split by sound</Button>
+        {/if}
         {#if row.layer !== null}
           <Button onclick={layering.remove}>Take this layer out</Button>
         {/if}

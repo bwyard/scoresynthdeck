@@ -12,6 +12,8 @@ const openBeat = async (isDevice = true) => {
   const opened = await openKnobs(isDevice);
   await opened.user.click(button('Beat'));
   if (isDevice) {
+    await opened.user.click(button('More'));
+    await opened.user.click(button('Show them on the steps'));
     opened.deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     await waitFor(() => {
       expect(opened.session.selected).toBe(3);
@@ -157,6 +159,6 @@ describe('the page Notes of a beat', () => {
     const before = session.tape.song;
     await session.listing.move(1);
     expect(session.tape.song).toBe(before);
-    expect(session.message).toBe('Step 3 has a note already');
+    expect(session.news.said.text).toBe('Step 3 has a note already');
   });
 });

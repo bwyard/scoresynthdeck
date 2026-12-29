@@ -41,6 +41,7 @@ fn with_notes(notes: impl Iterator<Item = (i64, i64, u8)>) -> Song {
         note,
         velocity: 0.6,
         voice,
+        extra: deck_core::Extra::default(),
     });
     let layer = Layer {
         notes: notes.collect(),

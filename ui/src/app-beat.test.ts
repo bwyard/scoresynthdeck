@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, open } from './test/app';
+import { button, inMore, open } from './test/app';
 
 describe('the beat on the deck', () => {
   it('puts the sound of the pad that was hit on the steps that are touched', async () => {
@@ -20,6 +20,7 @@ describe('the beat on the deck', () => {
     deck.tell('live', { kind: 'noteOn', part: 1, note: 33, velocity: 1 });
     deck.tell('live', { kind: 'noteOff', part: 1, note: 33 });
     await user.click(button('Beat'));
+    await inMore(user, 'Show them on the steps');
     expect(screen.getByText('No other sound has a beat yet')).toBeVisible();
     await user.click(button('Step 5'));
     deck.tell('live', { kind: 'noteOn', part: 2, note: 34, velocity: 1 });

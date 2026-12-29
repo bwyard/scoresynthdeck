@@ -53,10 +53,14 @@
     {#if pulling.stays}
       <p>{pulling.stays}</p>
     {:else}
-      <div class="pair">
-        <Button onclick={() => pulling.pull('little')}>Pull it a little</Button>
-        <Button onclick={() => pulling.pull('fully')}>Pull it fully</Button>
-      </div>
+      <Turner
+        name="How far"
+        text={pulling.strengthText}
+        less="Less far"
+        more="Further"
+        onturn={pulling.turnStrength}
+      />
+      <Button onclick={pulling.pull}>Pull this layer</Button>
     {/if}
   </section>
   <small>
@@ -84,14 +88,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
-    gap: 0.8em;
+    align-content: start;
+    gap: 0.4em 0.8em;
     /* So that the page stays still when a layer has nothing to pull. */
-    min-height: 3.3em;
+    min-height: 7em;
   }
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.4em;
+  section > :global(button) {
+    grid-column: 1 / -1;
   }
   span {
     white-space: nowrap;

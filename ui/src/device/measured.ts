@@ -59,7 +59,8 @@ const outsideOf = ({ deck: { width, height } }: Plan) =>
 const front = (plan: Plan) => {
   const { deck, soundHoles } = plan;
   const { width, height } = deck;
-  const { glass, pads, knobs, keys, buttons, arrows, sliders } = deck;
+  const { glass, pads, knobs, keys, buttons, arrows, sliders, scroll } = deck;
+  const pressed = [...buttons, ...(scroll ? [scroll] : [])];
   const lowest = Math.max(...keys.map(({ y }) => y));
   const upright = sliders.filter((slider) => slider.height > slider.width);
   const sides = [glass.x, glass.x + glass.width];
@@ -73,7 +74,7 @@ const front = (plan: Plan) => {
     ...soundHoles.map((hole) => ring(hole.x, hole.y, hole.across)),
     text(...middleOf(glass), `Hole for the screen: ${say(glass.width)} x ${say(glass.height)}`),
     across([0, width], -17),
-    across([0, ...sides, ...columns([...buttons, ...arrows]), width], -8),
+    across([0, ...sides, ...columns([...pressed, ...arrows]), width], -8),
     across(
       [0, ...columns([...knobs, ...sliders.slice(0, 1)]), ...columns(upright), width],
       height + 9,
@@ -81,7 +82,7 @@ const front = (plan: Plan) => {
     across([0, ...columns(keys.filter(({ y }) => y === lowest)), width], height + 18),
     down([0, height], -21, height),
     down([0, ...ends, ...rows([...knobs, ...keys]), height], -11, height),
-    down([0, ...rows(buttons), ...rows(pads), ...rows(upright), height], width + 13, height),
+    down([0, ...rows(pressed), ...rows(pads), ...rows(upright), height], width + 13, height),
   ].join('\n');
 };
 

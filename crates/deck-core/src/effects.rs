@@ -232,7 +232,8 @@ impl Rack {
         added
     }
 
-    /// Begins with a song at its levels, as if it had been there for a while. They have to be silent.
+    /// Begins with a song at its levels, as if it had been there for a while. Else a short hit on the first beat would
+    /// have no echo. They have to be silent.
     pub fn begin(&mut self, wanted: &Wanted) {
         self.echo.jump_to(wanted.echoes);
         self.reverb.jump_to(wanted.room);
@@ -321,9 +322,10 @@ impl Own {
         self.rack.silence();
     }
 
+    /// Makes it as good as new. That clicks while it is heard.
     pub fn clear(&mut self) {
-        self.is_awake = false;
         self.rack.clear();
+        self.is_awake = false;
     }
 
     pub fn wake(&mut self, wanted: &Wanted) {

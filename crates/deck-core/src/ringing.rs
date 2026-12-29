@@ -5,7 +5,7 @@ use crate::mix::{Frame, Gain, Mix, SILENCE};
 use crate::player::Player;
 use crate::song::Song;
 use crate::synth::{BLOCK, Event, Synth};
-use crate::table::{Edge, Lane, Lanes, Table};
+use crate::table::{Carried, Lane, Lanes, Table};
 use crate::theremin::Theremin;
 use crate::way::Way;
 use std::sync::Arc;
@@ -13,9 +13,17 @@ use std::sync::Arc;
 /// Echoes longer than this are faded out, so that the memory of the old song is free again.
 const LONGEST_SECONDS: usize = 20;
 const LAST_FADE_SECONDS: usize = 5;
+/// How long the old sound is still heard when the same song begins again.
+const SHORT_FADE_SECONDS: f32 = 0.03;
 /// How much of a jump is left after every sample. It is gone within about 15 ms.
 const JUMP_LEFT: f32 = 0.99;
 const NOTHING: f32 = 1e-6;
+
+/// What is left of a jump after one more sample.
+pub(crate) fn fading(jump: Frame) -> Frame {
+    let left = jump.map(|x| x * JUMP_LEFT);
+    left.map(|x| if x.abs() < NOTHING { 0.0 } else { x })
+}
 
 /// Everything that makes the sound of a song.
 pub(crate) struct Voices<'a> {
@@ -37,13 +45,15 @@ pub(crate) struct Ringing {
     theremin_way: Way,
     mix: Mix,
     table: Table,
-    /// What is left in them of somebody who plays along, after their song began again.
-    hand: Edge,
     /// It holds this while there is no song before, so that nobody waits for the memory of one.
     nobody: Arc<Song>,
     sample_rate: usize,
     /// Frames until all of it has to be over. With none left nothing rings.
     left: usize,
+    /// How many of them it fades.
+    fade: usize,
+    /// How loud what the song plays still is, and how much of that goes in every frame. The echoes are not in it.
+    song: (f32, f32),
     /// Frames since anything of it was heard.
     quiet: usize,
     last: Frame,
@@ -64,10 +74,11 @@ impl Ringing {
             theremin_way: Way::default(),
             mix: nobody.mix,
             table: Table::new(sample_rate),
-            hand: Edge::default(),
             nobody,
             sample_rate: sample_rate as usize,
             left: 0,
+            fade: 0,
+            song: (1.0, 0.0),
             quiet: 0,
             last: SILENCE,
             jump: SILENCE,
@@ -98,8 +109,7 @@ impl Ringing {
         self.theremin_way = std::mem::take(theremin_way);
         std::mem::swap(table, &mut self.table);
         self.mix = std::mem::replace(mix, song.mix);
-        self.left = LONGEST_SECONDS * self.sample_rate;
-        self.quiet = 0;
+        self.ring_out();
         live.set_parts(song.first());
         live.take_song(&song);
         player.set_parts(&song);
@@ -107,18 +117,14 @@ impl Ringing {
         player.set_song(song);
         player.set_push(push);
         player.follow(led);
-        table.begin(&player.asked());
         player.run(false, is_whole);
+        table.begin(&player.asked());
     }
 
-    /// Lets the same song begin again, with effects made of boxes in which nothing is left, so that they sound as in a
-    /// file. What rings in the old ones rings out here. `hand` is the last of what is played by hand, which goes on in
-    /// the new ones. It gives back whether that has to come there little by little.
-    pub fn begin_again(&mut self, player: &mut Player, table: &mut Table, hand: Edge) -> bool {
-        if !table.has_sound_in_boxes() {
-            table.begin_boxes(&player.asked());
-            return false;
-        }
+    /// Lets the same song begin again with voices and effects in which nothing is left, so that it sounds as in a file.
+    /// The old sound fades quickly. `hand` is the last that was heard of somebody who plays along. Then the echoes ring
+    /// out, because those of their notes are in them too.
+    pub fn begin_again(&mut self, player: &mut Player, table: &mut Table, hand: Option<Carried>) {
         self.make_room();
         player.stop();
         self.player.play_as(player);
@@ -126,10 +132,19 @@ impl Ringing {
         std::mem::swap(table, &mut self.table);
         table.begin(&player.asked());
         table.take_held_of(&mut self.table);
-        self.hand = hand;
-        self.left = LONGEST_SECONDS * self.sample_rate;
-        self.quiet = 0;
-        true
+        self.ring_out();
+        let short = SHORT_FADE_SECONDS * self.sample_rate as f32;
+        if let Some(hand) = hand {
+            self.song.1 = 1.0 / short;
+            // Its sound goes to the table of the new song now. It leaves the old one and comes to the new one little by
+            // little, so that no echo has a click.
+            self.table.carry(hand);
+            table.carry(hand.turned());
+            table.make_room_as(&self.table);
+        } else {
+            self.fade = short as usize;
+            self.left = self.fade;
+        }
     }
 
     /// A third song is too much. Of the oldest only a short fade is left.
@@ -140,7 +155,15 @@ impl Ringing {
         }
     }
 
-    /// Ends all of it at once, and lets go of its song. It clicks while it is still heard.
+    fn ring_out(&mut self) {
+        self.left = LONGEST_SECONDS * self.sample_rate;
+        self.fade = LAST_FADE_SECONDS * self.sample_rate;
+        self.quiet = 0;
+        self.song = (1.0, 0.0);
+    }
+
+    /// Ends all of it at once, and lets go of its song. The voices and effects are as good as new after it. It clicks
+    /// while it is still heard.
     pub fn rest(&mut self) {
         if self.left == 0 {
             return;
@@ -151,7 +174,6 @@ impl Ringing {
         self.theremin.cut();
         self.player.rest(&self.nobody);
         self.table.clear();
-        self.hand = Edge::default();
     }
 
     /// Ends it when nobody can hear it, as for Panic.
@@ -169,16 +191,25 @@ impl Ringing {
         for frame in &mut mix {
             *frame = [frame[0] + self.jump[0], frame[1] + self.jump[1]];
             self.last = *frame;
-            let left = self.jump.map(|jump| jump * JUMP_LEFT);
-            self.jump = left.map(|jump| if jump.abs() < NOTHING { 0.0 } else { jump });
+            self.jump = fading(self.jump);
         }
         mix
+    }
+
+    /// How loud what the song plays still is in every frame of the next block.
+    fn song_fade(&mut self) -> [f32; BLOCK] {
+        std::array::from_fn(|_| {
+            let (gain, step) = self.song;
+            self.song.0 = (gain - step).max(0.0);
+            gain
+        })
     }
 
     fn ring(&mut self, mix: &mut [Frame; BLOCK]) {
         let seconds = BLOCK as f32 / self.sample_rate as f32;
         let levels = self.mix.levels;
-        let (song, _) = self.player.render(&mut |_| {});
+        let (mut song, _) = self.player.render(&mut |_| {});
+        song.opened(&self.song_fade());
         let mut hands = Lanes::default();
         (self.live).render_at(Some(self.player.clock()), levels, &mut hands);
         let route = self.mix.theremin.into();
@@ -188,16 +219,15 @@ impl Ringing {
         let none = None::<std::iter::Empty<Frame>>;
         self.theremin_way
             .add(hand, gains, none, way, seconds, &mut hands);
-        self.hand.go(&mut hands, 1.0);
         let asked = self.player.asked();
         let sound = self.table.next(&song.and(&hands), &[0.0; BLOCK], &asked);
-        let fade = (LAST_FADE_SECONDS * self.sample_rate) as f32;
+        let fade = self.fade.max(1) as f32;
         for (frame, sound) in mix.iter_mut().zip(sound) {
             let gain = (self.left as f32 / fade).min(1.0);
             *frame = sound.map(|x| x * gain);
             self.left = self.left.saturating_sub(1);
         }
-        let sounds = !self.player.is_silent()
+        let sounds = (!self.player.is_silent() && self.song.0 > 0.0)
             || !self.live.is_silent()
             || !self.theremin.is_silent()
             || self.table.is_heard(&asked);

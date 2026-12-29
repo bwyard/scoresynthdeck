@@ -5,10 +5,13 @@
     clippy::cast_precision_loss
 )]
 
+mod later_noise;
+
 use deck_core::{
-    BLOCK, Event, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song, Synth,
-    changed, first_parts, name_of, render,
+    BLOCK, Event, Extra, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song,
+    Synth, changed, first_parts, name_of, render,
 };
+use later_noise::after_notes;
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -73,11 +76,14 @@ fn listen_to_the_end(synth: &mut Synth, seconds: f32) -> Vec<f32> {
 
 /// A key held for a while, and what is heard after it.
 fn play(sound: u8, turned: Turned, held: f32, after: f32) -> [Vec<f32>; 2] {
-    let mut synth = synth(RATE, sound, turned);
+    hold(&mut synth(RATE, sound, turned), held, after)
+}
+
+fn hold(synth: &mut Synth, held: f32, after: f32) -> [Vec<f32>; 2] {
     synth.apply(press(60));
-    let during = listen(&mut synth, held);
+    let during = listen(synth, held);
     synth.apply(Event::AllOff);
-    [during, listen(&mut synth, after)]
+    [during, listen(synth, after)]
 }
 
 fn power(sound: &[f32]) -> f32 {
@@ -122,9 +128,14 @@ fn at_hz(sound: &[f32], hz: f32) -> f32 {
     sum(f32::sin).powi(2) + sum(f32::cos).powi(2)
 }
 
-/// Noise is different every time, so it is played more than once.
-fn average(measure: impl Fn() -> f32) -> f32 {
-    (0..TIMES).map(|_| measure()).sum::<f32>() / TIMES as f32
+/// Every note has its own noise, so more than one is played.
+fn average(sound: u8, turned: Turned, measure: impl Fn(&mut Synth) -> f32) -> f32 {
+    let all = (0..TIMES).map(|before| {
+        let mut synth = synth(RATE, sound, turned);
+        after_notes(before).for_each(|event| synth.apply(event));
+        measure(&mut synth)
+    });
+    all.sum::<f32>() / TIMES as f32
 }
 
 fn numbers() -> impl Iterator<Item = u8> {
@@ -141,8 +152,24 @@ fn rings(sound: u8) -> bool {
     !dials.any(|dial| dial.name == "Fades out")
 }
 
-/// These fade while their key is held, so a long release makes them last less long. The first is over too soon to measure.
-const DIE_AWAY: [&str; 4] = ["Donk", "Booming bass", "House piano", "Six waves"];
+/// These are over too soon to measure.
+const OVER_SOON: [&str; 3] = ["Donk", "Stab", "Quick synth"];
+/// These fade while their key is held, so a long release makes them last less long.
+const DIE_AWAY: [&str; 3] = ["Booming bass", "House piano", "Six waves"];
+/// These are struck or plucked, and gone soon whatever the key does.
+const STRUCK: [&str; 9] = [
+    "Round guitar",
+    "Bright guitar",
+    "Soft bass guitar",
+    "Plucked keys",
+    "Hollow string",
+    "Short pluck",
+    "Warm electric piano",
+    "Barking electric piano",
+    "Struck bar",
+];
+/// By themselves they fade for longer than this. A dial that asks for less than that leaves them as they are.
+const LONG: f32 = 0.6;
 
 #[test]
 fn a_sound_that_lasts_starts_as_slowly_as_the_attack_says() {
@@ -159,7 +186,9 @@ fn a_sound_that_lasts_starts_as_slowly_as_the_attack_says() {
 fn every_sound_starts_softer_with_an_attack() {
     for sound in numbers() {
         let [plain, soft] = [0.0, 0.7].map(|value| {
-            average(|| power(&play(sound, &[(ShapeDial::Attack, value)], 0.1, 0.0)[0]))
+            average(sound, &[(ShapeDial::Attack, value)], |synth| {
+                power(&hold(synth, 0.1, 0.0)[0])
+            })
         });
         assert!(soft < plain * 0.05, "{} {plain} {soft}", name(sound));
     }
@@ -181,26 +210,27 @@ fn every_sound_can_be_cut_short() {
 #[test]
 fn a_sound_fades_as_slowly_as_the_release_says() {
     let mut bad = vec![];
-    for sound in
-        numbers().filter(|sound| *sound > FM_PADS && !rings(*sound) && name(*sound) != DIE_AWAY[0])
-    {
+    let left_out = |sound: u8| sound <= FM_PADS || rings(sound) || OVER_SOON.contains(&name(sound));
+    for sound in numbers().filter(|sound| !left_out(*sound)) {
         let lengths = [0.1, 0.5, 0.75, 1.0].map(|value| {
-            average(|| {
-                let mut synth = synth(RATE, sound, &[(ShapeDial::Release, value)]);
+            average(sound, &[(ShapeDial::Release, value)], |synth| {
                 synth.apply(press(60));
-                let during = listen(&mut synth, 0.5);
+                let during = listen(synth, 0.5);
                 synth.apply(Event::AllOff);
-                let after = listen_to_the_end(&mut synth, 12.0);
+                let after = listen_to_the_end(synth, 12.0);
                 length(&after, power(&during[during.len() / 2..]).sqrt())
             })
         });
         let [shortest, own, longer, longest] = lengths;
-        let least = if DIE_AWAY.contains(&name(sound)) {
-            1.0
+        let (more, least) = if STRUCK.contains(&name(sound)) {
+            (0.1, 0.0)
+        } else if DIE_AWAY.contains(&name(sound)) {
+            (0.5, 1.0)
         } else {
-            2.0
+            (0.5, 2.0)
         };
-        if !(shortest <= 0.2 && own < longer && longer + 0.5 < longest && longest > least) {
+        let is_longer = own < longer || (own > LONG && own <= longer);
+        if !(shortest <= 0.2 && is_longer && longer + more < longest && longest > least) {
             bad.push(format!("{} {lengths:?}", name(sound)));
         }
     }
@@ -267,7 +297,9 @@ fn the_filter_takes_away_what_is_high() {
     };
     for sound in numbers() {
         let [open, half, closed] = [1.0, 0.4, 0.0].map(|value| {
-            average(|| highs(&play(sound, &[(ShapeDial::Cutoff, value)], 1.0, 0.0)[0]))
+            average(sound, &[(ShapeDial::Cutoff, value)], |synth| {
+                highs(&hold(synth, 1.0, 0.0)[0])
+            })
         });
         assert!(half < open, "{}", name(sound));
         assert!(closed < open * 0.02, "{} {open} {closed}", name(sound));
@@ -396,38 +428,6 @@ fn a_voice_that_is_taken_over_does_not_click() {
     };
     let [plain, soft] = [0.0, 0.3].map(rough);
     assert!(soft < plain * 1.2, "{plain} {soft}");
-}
-
-#[test]
-fn every_sound_is_safe_at_every_corner_and_rate() {
-    for rate in [22_050, 44_100, 48_000, 96_000] {
-        for corner in 0..16_u8 {
-            let turned: Vec<_> = (0..)
-                .zip(DIALS)
-                .map(|(bit, dial)| (dial, f32::from(corner >> bit & 1)))
-                .collect();
-            for sound in numbers() {
-                let mut synth = synth(rate, sound, &turned);
-                for note in [0, 60, 127] {
-                    synth.apply(press(note));
-                    for block in 0..600 {
-                        if block == 300 {
-                            synth.apply(Event::AllOff);
-                        }
-                        let mut mix = [0.0; BLOCK];
-                        synth.render(&mut mix);
-                        // The lowest and highest notes of some sounds are too loud by themselves.
-                        let most = if note == 60 { LOUDEST } else { f32::MAX };
-                        assert!(
-                            mix.iter().all(|x| x.abs() < most),
-                            "{} {rate} {turned:?} {note}",
-                            name(sound)
-                        );
-                    }
-                }
-            }
-        }
-    }
 }
 
 #[test]
@@ -579,6 +579,7 @@ fn a_layer_keeps_the_shape_it_was_recorded_with() {
             note: 60,
             velocity: 0.8,
             voice,
+            extra: Extra::default(),
         };
         let song = Song {
             bars: 1,

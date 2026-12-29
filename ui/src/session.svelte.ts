@@ -33,12 +33,15 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createCalm } from './calm.svelte';
 import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
+import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
+import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
@@ -52,6 +55,7 @@ import { createHolding } from './holding';
 import { type Arrow, isArrow, type Steering } from './steer';
 import { isSameShape, PLAIN, shapeBy, shapeSliders, shapeTo } from './shape';
 import { cutOf, SAMPLE, sampleName } from './samples';
+import { createClickNotes } from './clicks.svelte';
 import { createCapture } from './capture.svelte';
 import { createChopping } from './chopping.svelte';
 import { createSampling } from './sampling.svelte';
@@ -60,6 +64,7 @@ import { createPulling } from './pulling.svelte';
 import { createRecent } from './recent.svelte';
 import { createRepeating } from './repeating.svelte';
 import { createReturning } from './returning.svelte';
+import { createTalking } from './talking.svelte';
 import { createRuler } from './ruler.svelte';
 import { createShowing } from './showing.svelte';
 import { TEMPO } from './song';
@@ -122,6 +127,7 @@ export type Side =
   | 'show'
   | 'tapping'
   | 'shows'
+  | 'clicks'
   | 'files'
   | 'record'
   | 'sample'
@@ -144,7 +150,14 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
 type Front = 'deck' | 'computer';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
-export const createSession = (deck: Deck, store: Store) => {
+export const createSession = (given: Deck, store: Store) => {
+  /** What somebody uses, for test sessions. It also sees whether a press asks anything of the deck. */
+  const clicks = createClickNotes(
+    given,
+    () => side,
+    () => tape.playing || tape.recording || tape.listening,
+  );
+  const deck = clicks.watched;
   let sounds = $state.raw<readonly Sound[]>([]);
   /** What the knobs do while a sample plays. */
   let sampler = $state.raw<Sound | null>(null);
@@ -189,6 +202,9 @@ export const createSession = (deck: Deck, store: Store) => {
   const tape = createTape(deck, {
     say,
     chosen: () => placeAt(tape.song, workingAt),
+    onfirst: () => {
+      looping.begin();
+    },
     begun: () => {
       mixer.leave();
     },
@@ -198,6 +214,12 @@ export const createSession = (deck: Deck, store: Store) => {
     tape.show(dressed.song);
   };
   const stage = createStage({ deck, say, wear });
+  const looping = createLooping({
+    tape,
+    layer: () => layering.loop,
+    isLocked: () => stage.isLocked,
+    say,
+  });
   const concert = createShow({
     deck,
     tape,
@@ -231,6 +253,7 @@ export const createSession = (deck: Deck, store: Store) => {
   });
 
   const favourites = createFavourites(store);
+  const calm = createCalm(store);
   const recent = createRecent(store);
   const showing = createShowing({
     store,
@@ -373,11 +396,12 @@ export const createSession = (deck: Deck, store: Store) => {
   const drawing = createDrawing(deck, tape);
   const lights = createLights();
   const repeating = createRepeating({ deck, say });
+  const talking = createTalking(deck);
   const beating = createBeating(tape);
   const fingers = createFingers((event, by) => {
     // A note never goes to the part the keys played before.
     tellKeys();
-    const isTrying = by === PREVIEW_HAND && repeating.isOn;
+    const isTrying = by === PREVIEW_HAND && (repeating.isOn || talking.isOn);
     (isTrying ? deck.playOnce : deck.play)(event);
   });
   const buttons = createButtons(store, (jobs) => {
@@ -401,6 +425,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const tellAgain = () => {
     deck.click(tape.clicking);
     repeating.tell();
+    talking.tell();
     deck.keysPlay(keysPart);
     toldKeys = keysPart;
   };
@@ -535,11 +560,14 @@ export const createSession = (deck: Deck, store: Store) => {
     selected: () => selected,
     parts: () => parts.length,
     name: padName,
+    soundOf: nameFor,
     noteFor,
     hear: deck.hear,
     place: () => arranging.at,
     say,
   });
+  const paged: Partial<Record<Side, Paged>> = { steps: listing };
+  const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
@@ -564,6 +592,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
+    isNaming: () => more.box === 'name',
     choose: (next) => {
       const isOther = next !== workingAt;
       workingAt = next;
@@ -659,6 +688,8 @@ export const createSession = (deck: Deck, store: Store) => {
     if (next !== 'loops') keeping.leave();
     if (next !== 'mixer') mixer.leave();
     if (next !== 'midi') midi.close();
+    looping.leave();
+    more.close();
   };
   const turnTheScreenTo = (next: Side) => {
     endUnseen(next);
@@ -677,6 +708,7 @@ export const createSession = (deck: Deck, store: Store) => {
     gear: () => gear.look(),
     settings: () => Promise.all([gear.look(), concert.look()]),
     midi: () => Promise.all([midi.look(), sharing.look()]),
+    clicks: () => clicks.look(),
     files: () => sampling.openFiles(),
     kits: () => sampling.lookAtKits(),
   };
@@ -725,6 +757,7 @@ export const createSession = (deck: Deck, store: Store) => {
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: () => {
+      looping.leave();
       listing.hearing.hearAll();
       return tape.toggleRecord();
     },
@@ -771,14 +804,16 @@ export const createSession = (deck: Deck, store: Store) => {
     nextSong: concert.next,
     panic: stage.panic,
   };
-  const arrows = createHolding<Arrow>(
-    (arrow) => steering?.step(arrow),
-    (arrow) => {
-      if (arrow === 'left' || arrow === 'right') return;
+  const step = (arrow: Arrow) => {
+    clicks.steering(arrow, false, () => steering?.step(arrow));
+  };
+  const arrows = createHolding<Arrow>(step, (arrow) => {
+    if (arrow === 'left' || arrow === 'right') return;
+    clicks.steering(arrow, true, () => {
       const group = steering?.jump(arrow);
       if (group !== undefined) say(group);
-    },
-  );
+    });
+  });
   /** Left and right have nothing to wait for, but never go before what is still down. */
   const pressArrow = (arrow: Arrow) => {
     if (arrow !== 'left' && arrow !== 'right') {
@@ -786,11 +821,11 @@ export const createSession = (deck: Deck, store: Store) => {
       return;
     }
     arrows.finish();
-    steering?.step(arrow);
+    step(arrow);
   };
   const run = (command: Command) => orSay('That did not work', commands[command]);
   const pressButton = (button: string) => {
-    if (isArrow(button)) steering?.step(button);
+    if (isArrow(button)) step(button);
     const job = buttons.jobOf(button);
     if (job) void run(job);
   };
@@ -820,6 +855,7 @@ export const createSession = (deck: Deck, store: Store) => {
     const job = buttons.jobOf(button);
     if (!job) return;
     arrows.finish();
+    clicks.fromMidi(job);
     obey(job, at);
   };
 
@@ -843,8 +879,14 @@ export const createSession = (deck: Deck, store: Store) => {
     if (control.kind === 'lowest') lowest = control.note;
     if (control.kind === 'press') pressed(control.button, control.at);
     if (control.kind === 'release' && isArrow(control.button)) arrows.letGo(control.button);
-    if (control.kind === 'turn') turnBy(control.knob, control.by);
-    if (control.kind === 'do' && isCommand(control.command)) obey(control.command, control.at);
+    if (control.kind === 'turn') {
+      clicks.fromMidi('Knobs');
+      turnBy(control.knob, control.by);
+    }
+    if (control.kind === 'do' && isCommand(control.command)) {
+      clicks.fromMidi(control.command);
+      obey(control.command, control.at);
+    }
   };
 
   /** Nothing plays any more, and nobody asked for that. */
@@ -865,7 +907,10 @@ export const createSession = (deck: Deck, store: Store) => {
     loop: ([to, note]) => {
       lights.flash(to, note);
     },
-    step: tape.moveTo,
+    step: (step) => {
+      tape.moveTo(step);
+      looping.moveTo(step);
+    },
     place: tape.reach,
     waiting: tape.wait,
     arrived: (place) => {
@@ -913,6 +958,12 @@ export const createSession = (deck: Deck, store: Store) => {
 
   return {
     tape,
+    /** How long the loop is. */
+    looping,
+    /** The box over a page with what is needed less often. */
+    more,
+    /** What somebody wants to see on the calm pages, and which hints are not needed any more. */
+    calm,
     /** What makes it safe to play for others. */
     stage,
     /** The songs of a show. */
@@ -955,6 +1006,8 @@ export const createSession = (deck: Deck, store: Store) => {
     /** Which layout and size of the deck are shown. */
     trying,
     coach,
+    /** What somebody uses, for test sessions. */
+    clicks,
     commands,
     pressButton,
     get sounds() {
@@ -976,6 +1029,7 @@ export const createSession = (deck: Deck, store: Store) => {
     easy,
     /** Whether what is held plays again by itself. */
     repeating,
+    talking,
     beating,
     /** The list of steps, where every note can be changed. */
     listing,
@@ -1044,6 +1098,12 @@ export const createSession = (deck: Deck, store: Store) => {
     get stepNote() {
       const note = noteFor(selected);
       return selected !== PIANO && note === part?.note ? undefined : note;
+    },
+    /** What a touch on a step does, in words. */
+    get stepText() {
+      const note = noteFor(selected);
+      const isOwn = selected !== PIANO && note === part?.note;
+      return isOwn ? 'Touch a step to add it' : `Touch a step to add ${noteName(note)}`;
     },
     /** Whether the beat shows one sound, or all of them where there is room. */
     get isOneSound() {

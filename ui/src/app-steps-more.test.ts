@@ -1,15 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
+import type { UserEvent } from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Arrow } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
+import { inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 
 const NOTES: Note[] = [
-  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ' },
-  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ' },
+  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
+  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ', part: 0, chance: 100 },
 ];
 const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
 const EMPTY: Layer = NEW_LAYER;
@@ -17,6 +19,11 @@ const VOICE: Layer = { ...NEW_LAYER, sounds: ['Microphone'] };
 const FIRST = { kind: 'layer', layer: 0 } as const;
 
 const line = (name: RegExp | string) => screen.getByRole('button', { name });
+const shownNow = () => screen.getByRole('button', { name: /^What to show/ });
+const pickShown = async (user: UserEvent, name: string) => {
+  await user.click(shownNow());
+  await user.click(line(name));
+};
 const chosen = () =>
   within(screen.getByRole('group', { name: 'Steps' }))
     .getAllByRole('button')
@@ -24,6 +31,7 @@ const chosen = () =>
 
 const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
   const all = await openKnobs(isDeck);
+  all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
   await all.user.click(line('Build'));
@@ -80,7 +88,7 @@ describe('writing with the keys', () => {
     expect(notes()).toHaveLength(2);
     expect(status()).toHaveTextContent('Wrote B1. Undo takes it away');
     expect(chosen()).toHaveAccessibleName('Bar 1, step 3, empty');
-    expect(screen.getByRole('combobox')).toHaveDisplayValue('1 Organ');
+    expect(shownNow()).toHaveTextContent('1 Organ');
   });
 
   it('puts keys that are pressed together on one step', async () => {
@@ -172,7 +180,7 @@ describe('writing with the keys', () => {
       { kind: 'step', part: 3, step: 0, note: 40 },
       { kind: 'step', part: 5, step: 1, note: 36 },
     ]);
-    expect(screen.getByRole('combobox')).toHaveDisplayValue(/^Beat of pad 5/);
+    expect(shownNow()).toHaveTextContent(/^Beat of pad 5/);
     await user.click(line('Keys write'));
     await waitFor(() => {
       expect(deck.keysPlay).toHaveBeenLastCalledWith(0);
@@ -318,8 +326,10 @@ describe('picking lines', () => {
     await user.click(line('Copy'));
     expect(deck.copy).toHaveBeenLastCalledWith({ track: FIRST, from: 0, to: 720 });
     expect(status()).toHaveTextContent('Copied 2 notes. Paste puts them in');
-    await user.selectOptions(screen.getByRole('combobox'), '2 Empty');
+    await user.click(line('Close'));
+    await pickShown(user, '2 Empty');
     await user.click(line('Bar 1, step 5, empty'));
+    await user.click(line('More'));
     await user.click(line('Paste'));
     await user.click(line('Paste'));
     expect(notes(1)).toEqual([
@@ -403,9 +413,10 @@ describe('picking lines', () => {
     await user.click(line('Cut'));
     expect(notes()).toEqual([]);
     expect(status()).toHaveTextContent('Cut 2 notes');
-    await user.click(line('All parts'));
-    await user.click(line('Copy this part and go on'));
+    await inMore(user, 'All parts');
+    await user.click(line('Copy'));
     await user.click(line('Notes'));
+    await user.click(line('More'));
     await user.click(line('Paste'));
     expect(session.tape.song.open).toBe(1);
     expect(notes()).toHaveLength(2);
@@ -531,7 +542,7 @@ describe('picking lines', () => {
       expect(line('Paste')).toBeVisible();
     });
     await waitFor(() => {
-      expect(chosen()).toHaveFocus();
+      expect(line('Close')).toHaveFocus();
     });
   });
 

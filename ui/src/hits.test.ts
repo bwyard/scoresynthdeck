@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterText, beatOf, beatSteps, hitAt, isStepNow, moveHit, pagesOf, showing } from './hits';
+import { beatOf, beatSteps, hitAt, isStepNow, moveHit, pagesOf, showing, stepText } from './hits';
 import { ALL_GRIDS, gridText, ticksIn } from './lengths';
 import type { Grid } from './types/Grid';
 
@@ -12,6 +12,7 @@ const song = {
     { part: 1, at: 160, note: 34 },
     { part: 1, at: 1040, note: 35 },
   ],
+  special: [],
 };
 const notes = (...at: readonly number[]) => at.map((at) => ({ at, note: 40 }));
 
@@ -42,7 +43,11 @@ describe('the steps of the page', () => {
       { step: 1, at: 240, note: null, after: 1 },
       { step: 2, at: 480, note: 40, after: 0 },
     ]);
-    expect([0, 1, 2].map(afterText)).toEqual(['', ', 1 note after it', ', 2 notes after it']);
+    expect([0, 1, 2].map((after) => stepText({ after }))).toEqual([
+      '',
+      ', 1 note after it',
+      ', 2 notes after it',
+    ]);
   });
 
   it('never leave a note out: it is on a step, or counted at the one before it', () => {

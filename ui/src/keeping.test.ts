@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutLoop, loopNote, loopTitle } from './keeping.svelte';
-import { button, status } from './test/app';
+import { button, status, inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { KeptLoop } from './types/KeptLoop';
 
@@ -25,7 +25,7 @@ const openLoops = async () => {
   const opened = await openKnobs(true);
   opened.deck.addLayer();
   await opened.user.click(button('Build'));
-  await opened.user.click(button('Layers'));
+  await inMore(opened.user, 'Layers');
   await opened.user.click(
     within(screen.getByRole('group', { name: '1 Organ' })).getByRole('button', { name: /100/ }),
   );
@@ -157,7 +157,7 @@ describe('hearing a kept loop first', () => {
 
   it('is over when the song changes or plays, and never stops that', async () => {
     const { deck, user, session } = await hearing();
-    await user.click(button('Put Microphone in Part 1'));
+    await user.click(button('Put Microphone in New part'));
     await waitFor(() => {
       expect(session.keeping.isHearing).toBe(false);
     });
@@ -212,12 +212,12 @@ describe('throwing a kept loop away', () => {
     await user.click(button('No'));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(deck.throwLoop).not.toHaveBeenCalled();
-    expect(button('Put Microphone in Part 1')).toBeEnabled();
+    expect(button('Put Microphone in New part')).toBeEnabled();
   });
 
   it('is done after Yes, and the song keeps what it has', async () => {
     const { deck, user, session } = await openLoops();
-    await user.click(button('Put Microphone in Part 1'));
+    await user.click(button('Put Microphone in New part'));
     await waitFor(() => {
       expect(session.tape.song.layers).toHaveLength(2);
     });
@@ -266,7 +266,7 @@ describe('throwing a kept loop away', () => {
     await waitFor(() => {
       expect(status()).toHaveTextContent('Not thrown away: the file is in use');
     });
-    expect(button('Put Microphone in Part 1')).toBeEnabled();
+    expect(button('Put Microphone in New part')).toBeEnabled();
   });
 });
 
@@ -286,10 +286,10 @@ describe('the page Kept loops', () => {
   it('puts the chosen one in the open part, and says what happens to a voice', async () => {
     const { deck, user, session } = await openLoops();
     expect(screen.getByText(/recorded at speed 80/)).toBeVisible();
-    await user.click(button('Put Microphone in Part 1'));
+    await user.click(button('Put Microphone in New part'));
     expect(deck.putLoop).toHaveBeenCalledExactlyOnceWith(LOOP.name);
     await waitFor(() => {
-      expect(status()).toHaveTextContent('Microphone is in Part 1. Undo takes it out');
+      expect(status()).toHaveTextContent('Microphone is in New part. Undo takes it out');
     });
     expect(session.tape.song.layers).toHaveLength(2);
     await session.commands.undo();
@@ -307,7 +307,7 @@ describe('the page Kept loops', () => {
       expect(session.keeping.at).toBe(1);
     });
     turn(0, 5);
-    await user.click(button('Put Microphone in Part 1'));
+    await user.click(button('Put Microphone in New part'));
     expect(deck.putLoop).toHaveBeenCalledExactlyOnceWith(LOOP.name);
   });
 
@@ -335,11 +335,11 @@ describe('the page Kept loops', () => {
       expect(status()).toHaveTextContent('Not kept: there is nothing in it yet');
     });
     deck.putLoop.mockRejectedValueOnce('its recording is gone');
-    await user.click(button('Put Microphone in Part 1'));
+    await user.click(button('Put Microphone in New part'));
     await waitFor(() => {
       expect(status()).toHaveTextContent('Not put in: its recording is gone');
     });
-    expect(button('Put Microphone in Part 1')).toBeEnabled();
+    expect(button('Put Microphone in New part')).toBeEnabled();
   });
 
   it('says what to do when nothing is kept yet', async () => {

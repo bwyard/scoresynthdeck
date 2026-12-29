@@ -674,6 +674,7 @@ dependencies = [
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
+ "deck-models",
  "deck-synths",
  "hound",
  "mi-plaits-dsp",
@@ -1993,7 +1994,6 @@ dependencies = [
 [[package]]
 name = "mi-plaits-dsp"
 version = "0.1.0"
-source = "git+https://github.com/sourcebox/mi-plaits-dsp-rs?rev=d615458aab7239eee544811de8d76ae7ac6b07db#d615458aab7239eee544811de8d76ae7ac6b07db"
 dependencies = [
  "dyn-clone",
  "num-traits",

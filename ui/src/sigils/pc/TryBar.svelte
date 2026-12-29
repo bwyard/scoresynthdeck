@@ -13,7 +13,7 @@
   const lines = $derived([
     {
       name: `${layout.title}:`,
-      words: isPlanned ? layout.words : `A, B and C are only there for ${String(PLANNED)} inch.`,
+      words: isPlanned ? layout.words : `B and C are only there for ${String(PLANNED)} inch.`,
     },
     {
       name: `${String(deck.panel.inches)} inch:`,

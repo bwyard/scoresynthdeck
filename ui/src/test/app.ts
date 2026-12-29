@@ -34,4 +34,16 @@ export const button = (name: string | RegExp) => {
   if (!found || more.length) throw new Error(`${String(all.length)} buttons: ${String(name)}`);
   return found;
 };
+/** Presses these in the box behind More, and closes it when it is still there. */
+export const inMore = async (
+  user: ReturnType<typeof userEvent.setup>,
+  ...names: readonly string[]
+) => {
+  await [...['More'], ...names].reduce(async (before, name) => {
+    await before;
+    await user.click(button(name));
+  }, Promise.resolve());
+  const close = screen.queryByRole('button', { name: 'Close' });
+  if (close) await user.click(close);
+};
 export const status = () => screen.getByRole('status');

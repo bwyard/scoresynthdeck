@@ -27,6 +27,7 @@ const describeIt = (element: Element, size: string) =>
 it.each([
   'Main',
   'Beat',
+  'More of Beat',
   'Sounds',
   'Find a sound',
   'Songs',
@@ -55,6 +56,11 @@ it.each([
   'Cut it up',
   'Pads it stops',
   'Pull into time',
+  'Build',
+  'More of Build',
+  'Notes',
+  'More of Notes',
+  'What to show',
 ])('can be read and touched on the real screen: %s', async (page) => {
   const session = createSession(createFakeDeck({ device: true }), {
     getItem: () => null,
@@ -67,7 +73,7 @@ it.each([
   });
   const shown = within(await screen.findByRole('region', { name: 'Screen' }));
   const change = ['Sounds', 'My samples', 'Door', 'Change this sample'];
-  const ways: Readonly<Record<string, readonly string[]>> = {
+  const ways: Readonly<Record<string, readonly (string | RegExp)[]>> = {
     'Find a sound': ['Sounds', page],
     Mixer: ['Effects', page],
     'Whole song': ['Effects', 'Mixer', page],
@@ -81,7 +87,12 @@ it.each([
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
     'Pads it stops': ['Settings', 'Pads', page],
-    'Pull into time': ['Build', 'Layers', page],
+    'More of Beat': ['Beat', 'More'],
+    'More of Build': ['Build', 'Copy', 'More'],
+    Notes: ['Build', 'Notes'],
+    'More of Notes': ['Build', 'Notes', 'More'],
+    'What to show': ['Build', 'Notes', /^What to show/],
+    'Pull into time': ['Build', 'More', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],

@@ -82,7 +82,7 @@
         <Button disabled={show.at === 0} onclick={show.earlier}>Earlier</Button>
         <Button disabled={show.at >= now.songs.length - 1} onclick={show.later}>Later</Button>
       </div>
-      <Button disabled={now.songs.length === 0} onclick={show.takeOut}>Take it out</Button>
+      <Button disabled={now.songs.length === 0} onclick={show.takeOut}>Take out</Button>
       <Button
         isOn={now.byItself}
         aria-pressed={now.byItself}

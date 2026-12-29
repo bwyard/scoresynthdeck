@@ -17,7 +17,11 @@ sounds: Array<string>, notes: Array<Note>,
 /**
  * What the theremin plays in it.
  */
-lines: Array<Line>, output: Output, 
+lines: Array<Line>, 
+/**
+ * How long the microphone recorded into it, in ticks.
+ */
+sung: number | null, output: Output, 
 /**
  * After how many bars it begins again, if it does not go round with its part.
  */
@@ -29,4 +33,8 @@ when: When,
 /**
  * Whether it is different only here. That can only be in a part that follows another one.
  */
-different: boolean, };
+different: boolean, 
+/**
+ * Whether it has more than one sound that can get a layer of its own.
+ */
+splits: boolean, };

@@ -1,4 +1,4 @@
-import { listKnobs } from './dials';
+import { type Listed, listKnobs } from './dials';
 import { endingList, endingName, endingText } from './ending';
 import { barsText } from './song';
 import { createTurns } from './turns';
@@ -8,7 +8,9 @@ import type { Place } from './types/Place';
 import type { SectionName } from './types/SectionName';
 import type { Song } from './types/Song';
 
-const NAMES: Readonly<Record<SectionName, true>> = {
+/** The names that are there to pick. Every other one was typed. */
+type ReadyName = Extract<SectionName, string>;
+const NAMES: Readonly<Record<ReadyName, true>> = {
   Intro: true,
   Verse: true,
   Chorus: true,
@@ -17,11 +19,17 @@ const NAMES: Readonly<Record<SectionName, true>> = {
   Break: true,
   End: true,
 };
-const isName = (name: string): name is SectionName => Object.hasOwn(NAMES, name);
-const ALL_NAMES: readonly SectionName[] = Object.keys(NAMES).filter(isName);
+const isName = (name: string): name is ReadyName => Object.hasOwn(NAMES, name);
+const ALL_NAMES: readonly ReadyName[] = Object.keys(NAMES).filter(isName);
 const NO_NAME = 'No name';
 /** What the open part can be called. */
 export const NAME_CHOICES = [NO_NAME, ...ALL_NAMES].map((name) => ({ name }));
+/** As many letters as fit on the button of a part. */
+export const LONGEST_NAME = 20;
+const ownNameOf = (song: Song) => {
+  const name = song.sections[song.open]?.name;
+  return typeof name === 'object' ? name?.Own : undefined;
+};
 export const MOST_TIMES = 16;
 const MOST_PARTS = 16;
 const MOST_PLACES = 64;
@@ -63,12 +71,27 @@ export const aboutWhere = (song: Song, at: number) => {
 
 export const timesText = (times: number) => (times === 1 ? 'once' : `${String(times)} times`);
 
+/** What makes a place special, in as few words as there is room for. Most of them need none. */
+export const partNote = (song: Song, at: number) => {
+  const order = orderOf(song);
+  const place = order[at];
+  if (!place) return '';
+  const { section, times, ending } = place;
+  const first = order.findIndex((one) => one.section === section);
+  const bars = (one: number) => song.sections[one]?.bars ?? 0;
+  const isEqual = order.every((one) => bars(one.section) === bars(section));
+  return [
+    ...(isEqual ? [] : [barsText(bars(section))]),
+    ...(times > 1 ? [timesText(times)] : []),
+    ...(first < at ? [`same as ${String(first + 1)}`] : []),
+    ...(ending ? [endingName(ending).toLowerCase()] : []),
+  ].join(', ');
+};
+
 /** A place of the song in a few words. */
 export const placeWords = (song: Song, { section, times, ending }: Place, at: number) => {
   const title = titleOf(song, section);
   const often = timesText(times);
-  /** There is no room for how long an ending is. */
-  const [short, long] = ending ? [endingName(ending), endingText(ending)] : [];
   const words = (...all: readonly (string | undefined)[]) =>
     all
       .filter(Boolean)
@@ -76,8 +99,11 @@ export const placeWords = (song: Song, { section, times, ending }: Place, at: nu
       .join(', ');
   return {
     title,
-    note: words(barsText(song.sections[section]?.bars ?? 0), often, short),
-    name: `${title}, ${words(`place ${String(at + 1)}`, often, long)}`,
+    name: `${title}, ${words(
+      `place ${String(at + 1)}`,
+      often,
+      ending ? endingText(ending) : undefined,
+    )}`,
   };
 };
 
@@ -97,10 +123,12 @@ type Around = {
   >;
   readonly chosen: () => number;
   readonly choose: (place: number) => void;
+  /** Whether the names are open, so that a knob goes through them. */
+  readonly isNaming: () => boolean;
 };
 
 /** Puts the parts of a song in order, on the screen or with the knobs. */
-export const createArranging = ({ tape, chosen, choose }: Around) => {
+export const createArranging = ({ tape, chosen, choose, isNaming }: Around) => {
   const order = () => orderOf(tape.song);
   const inTurn = createTurns();
   const at = () => placeAt(tape.song, chosen());
@@ -126,7 +154,26 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
   const setTimes = (times: number) => change({ kind: 'times', place: at(), times });
   const bars = () => (tape.song.sections[now().section]?.bars ?? 1) * now().times;
   const numbers = () => order().map((_, place) => String(place + 1));
-  const knobs = listKnobs(() => [
+  const ownName = () => ownNameOf(tape.song);
+  const nameNow = () => {
+    const name = tape.song.sections[tape.song.open]?.name;
+    const ready = ALL_NAMES.findIndex((one) => one === name) + 1;
+    return ownName() === undefined ? ready : NAME_CHOICES.length;
+  };
+  const giveName = (name: SectionName | null) => change({ kind: 'name', name });
+  const setName = async (choice: number) => {
+    // The last one is the typed name, which the part has already.
+    if (choice < NAME_CHOICES.length) await giveName(ALL_NAMES[choice - 1] ?? null);
+  };
+  const names = (): readonly Listed[] => [
+    {
+      name: 'Name',
+      choices: [...NAME_CHOICES.map(({ name }) => name), ownName() ?? []].flat(),
+      at: nameNow(),
+      choose: setName,
+    },
+  ];
+  const places = (): readonly Listed[] => [
     {
       name: 'Part',
       choices: order().map(({ section }) => titleOf(tape.song, section)),
@@ -140,7 +187,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
       now: now().ending,
       choose: (ending) => change({ kind: 'ending', place: at(), ending }),
     }),
-  ]);
+  ];
+  const knobs = listKnobs(() => (isNaming() ? names() : places()));
 
   return {
     get dials() {
@@ -155,10 +203,13 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     get times() {
       return now().times;
     },
-    /** Which of `NAME_CHOICES` the open part has. */
+    /** Which of `NAME_CHOICES` the open part has. A typed name comes after them. */
     get name() {
-      const name = tape.song.sections[tape.song.open]?.name;
-      return name ? ALL_NAMES.indexOf(name) + 1 : 0;
+      return nameNow();
+    },
+    /** What somebody typed for the open part. */
+    get ownName() {
+      return ownName();
     },
     /** Whether the open part is played more than once, so that one place can be different. */
     get hasOthers() {
@@ -174,7 +225,8 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     onlyHere: () => inTurn(() => change({ kind: 'here', place: at() })),
     everywhere: () => inTurn(() => change({ kind: 'everywhere' })),
     asElsewhere: () => inTurn(() => change({ kind: 'asElsewhere' })),
-    get canCopy() {
+    /** Whether there is room for one more part. */
+    get canAdd() {
       return (
         tape.song.sections.filter(({ of }) => of === null).length < MOST_PARTS &&
         order().length < MOST_PLACES
@@ -183,13 +235,15 @@ export const createArranging = ({ tape, chosen, choose }: Around) => {
     get canRepeat() {
       return order().length < MOST_PLACES;
     },
-    setName: (choice: number) =>
-      inTurn(() => change({ kind: 'name', name: ALL_NAMES[choice - 1] ?? null })),
+    setName: (choice: number) => inTurn(() => setName(choice)),
+    setOwnName: (name: string) => inTurn(() => giveName({ Own: name })),
     pick: (place: number) => inTurn(() => pick(place)),
     pickNext: () => inTurn(pickNext),
     moveBy: (by: number) => inTurn(() => moveTo(at() + by)),
     timesBy: (by: number) => inTurn(() => setTimes(now().times + by)),
     copy: () => inTurn(() => change({ kind: 'copy' }, order().length)),
+    /** An empty part right after this place. */
+    add: () => inTurn(() => change({ kind: 'add', place: at() }, at() + 1)),
     again: () => inTurn(() => change({ kind: 'again', section: now().section }, order().length)),
     remove: () => inTurn(() => change({ kind: 'remove', place: at() }, Math.max(at() - 1, 0))),
   };
