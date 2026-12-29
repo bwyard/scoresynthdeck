@@ -1,23 +1,26 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { secondsOf } from '../length';
+  import { goInto } from '../over';
   import type { Session } from '../session.svelte';
-  import { LOOPS } from '../song';
+  import { barsText, LOOPS } from '../song';
   import Button from '../sparks/Button.svelte';
 
   type Props = { session: Session };
   /** Eight large boxes to choose how long the loop is. It is heard at once, so it stays open. */
   const { session }: Props = $props();
   const { looping, tape } = $derived(session);
-  const { bars, tempo } = $derived(tape.song);
-  /** The arrows begin at the length it has. */
-  const begin = (sheet: HTMLElement) => {
-    sheet.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
-  };
+  const { tempo } = $derived(tape.song);
+  const { bars, most, boxes } = $derived(looping.chosen);
+  // It also leaves when its layer is gone, and then it stays away.
+  onDestroy(() => {
+    looping.close();
+  });
 </script>
 
-<section aria-label="Loop" {@attach begin}>
+<section aria-label="Loop" {@attach goInto('[aria-pressed=true]')}>
   <header>
-    <h2>Loop {looping.boxes.seconds} seconds</h2>
+    <h2>Loop {barsText(boxes.count)}, {boxes.seconds} seconds</h2>
     <Button onclick={looping.close}>Close</Button>
   </header>
   <div>
@@ -25,6 +28,7 @@
       <button
         type="button"
         class={{ inside: length <= bars }}
+        disabled={length > most}
         aria-pressed={length === bars}
         aria-label="{length}, {secondsOf(length, tempo)} seconds"
         onclick={() => looping.choose(length)}

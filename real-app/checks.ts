@@ -93,8 +93,9 @@ export const isInTune = (app: App, place: number) => {
 
 export const CHOSEN_NOTE = '.device [data-chosen] b';
 
-/** What the page Notes can show: every layer and every beat. */
-const SHOWN = '.device [aria-label="What to show"] option';
+/** What the page Notes shows now, and all that it can show. */
+const SHOWN = '.device strong';
+const LIST = '.device [aria-label="What to show"] button';
 
 /**
  * Writes a note in the beat and one in a new layer, changes them and takes all of it back. Each is seen
@@ -114,6 +115,11 @@ export const writesNotes = async (app: App) => {
       () => `${button} plays ${app.ear.notes(57, 71).join()} and not ${String(note)}`,
     );
   };
+  const inMore = async (act: () => Promise<unknown>) => {
+    await app.pressOnScreen('More');
+    await act();
+    await app.pressOnScreen('Close');
+  };
   // Pressed on its own page, Build goes back to Main.
   await app.pressOnScreen('Main');
   await app.pressOnScreen('Build');
@@ -124,20 +130,23 @@ export const writesNotes = async (app: App) => {
   await shows(['C4']);
   await hearNote('Higher note', 61);
   await shows(['C#4']);
-  await app.pressOnScreen('Next line');
-  await shows([]);
-  await hearNote('Line before', 61);
+  await inMore(async () => {
+    await app.pressOnScreen('Next line');
+    await shows([]);
+    await hearNote('Line before', 61);
+  });
   await app.press('Undo');
   await shows(['C4']);
   await app.press('Undo');
   await shows([]);
+  await app.pressOnScreen('More');
   await app.pressOnScreen('New layer');
   await hearNothing(app);
   await app.press('Play');
   await app.press('Stop');
   await hearNote('Add C4', 60);
   await shows(['C4']);
-  await hearNote('Later', 60);
+  await inMore(() => hearNote('Later', 60));
   await until(
     async () => (await app.texts('.device [data-chosen] .number'))[0] === '2',
     () => 'Later does not move the note to step 2',
@@ -150,9 +159,10 @@ export const writesNotes = async (app: App) => {
   await shows([]);
   await app.press('Undo');
   await until(
-    async () => !(await app.texts(SHOWN)).includes('1 Empty'),
+    async () => (await app.text(SHOWN)) !== '1 Empty',
     () => 'Undo does not take the new layer away',
   );
+  await app.pressOnScreen('More');
   await app.pressOnScreen('All parts');
   await until(
     async () => (await app.texts(PLACES)).length > 0,
@@ -262,6 +272,53 @@ const lookAtFamilies = async (app: App) => {
   }, Promise.resolve([]));
 };
 
+const ALL_SOUNDS = 'Show all sounds';
+const ONE_SOUND = 'Show one sound';
+
+/** Beat with short steps, which take the most room, and its box More. It ends on Main. */
+const lookInBeat = async (app: App) => {
+  const { mistakesOn } = createLook(app);
+  const shows = (words: string) =>
+    until(
+      async () => (await app.text('.device')).includes(words),
+      () => `Beat does not show "${words}"`,
+    );
+  const twice = async (button: string) => {
+    await app.pressOnScreen(button);
+    await app.pressOnScreen(button);
+  };
+  await app.pressOnScreen('Beat');
+  await until(
+    async () => (await app.texts(STEPS)).length > 0,
+    () => 'the page Beat shows no steps',
+  );
+  // Only "More controls" has room for all sounds at once. There the length of a step has its own buttons.
+  const hasAll = (await app.text('.device')).includes(ONE_SOUND);
+  const lookAtAll = async () => {
+    await twice('Shorter steps');
+    await shows('Beats 1');
+    const found = await mistakesOn('Beat, all sounds');
+    await twice('Longer steps');
+    await app.pressOnScreen(ONE_SOUND);
+    await shows(ALL_SOUNDS);
+    return found;
+  };
+  const withAll = hasAll ? await lookAtAll() : [];
+  await app.pressOnScreen('More');
+  await shows('Other sounds');
+  await twice('Shorter steps');
+  const inMore = await mistakesOn('Beat, More');
+  await app.pressOnScreen('Close');
+  await shows('Beats 1');
+  const withOne = await mistakesOn('Beat, one sound');
+  await app.pressOnScreen('More');
+  await twice('Longer steps');
+  await app.pressOnScreen('Close');
+  if (hasAll) await app.pressOnScreen(ALL_SOUNDS);
+  await app.pressOnScreen('Main');
+  return [...withAll, ...inMore, ...withOne];
+};
+
 /** What only opens behind a button of another page. It ends on Main. */
 const lookBehindButtons = async (app: App) => {
   const { lookBehind } = createLook(app);
@@ -312,16 +369,22 @@ const lookBehindButtons = async (app: App) => {
   );
   await app.pressOnScreen('Effects');
   await app.pressOnScreen('Build');
-  const inParts = await lookBehind(
-    'Copy this part and go on',
-    async () => (await app.texts(PLACES)).length > 1,
-  );
+  const inParts = await lookBehind('Copy', async () => (await app.texts(PLACES)).length > 1);
   // It opens the first layer, or the beat when there is none.
   const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
+  const inShown = await lookBehind('What to show', async () => (await app.texts(LIST)).length > 0);
+  await app.pressOnScreen('Close');
+  const inNotesMore = await lookBehind('More', async () =>
+    (await app.text('.device')).includes('Keys write'),
+  );
   const inNewLayer = await lookBehind('New layer', async () =>
     (await app.text('.device')).includes('then press Add'),
   );
+  await app.pressOnScreen('More');
   await app.pressOnScreen('All parts');
+  const inMore = await lookBehind('More', async () =>
+    (await app.text('.device')).includes('Less often'),
+  );
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
@@ -330,28 +393,22 @@ const lookBehindButtons = async (app: App) => {
   );
   await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
+  await app.pressOnScreen('More');
   const inOnlyHere = await lookBehind('Play it again later', async () =>
     (await app.text('.device')).includes('Only here'),
   );
   const inHere = await lookBehind('Only here', async () =>
     (await app.text('.device')).includes('and nowhere else'),
   );
-  await app.pressOnScreen('Take it out');
-  await app.pressOnScreen('Take it out');
+  await app.pressOnScreen('Close');
+  await app.pressOnScreen('Take out');
+  await app.pressOnScreen('Take out');
   await app.pressOnScreen('Songs');
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
-  await app.pressOnScreen('Beat');
-  await app.pressOnScreen('Shorter steps');
-  const inShortSteps = await lookBehind('Shorter steps', async () =>
-    (await app.text('.device')).includes('Beats 1'),
-  );
-  await app.pressOnScreen('Longer steps');
-  await app.pressOnScreen('Longer steps');
   await app.pressOnScreen('Main');
   return [
-    ...inShortSteps,
     ...inFind,
     ...inShape,
     ...inMove,
@@ -371,7 +428,10 @@ const lookBehindButtons = async (app: App) => {
     ...inEffects,
     ...inParts,
     ...inNotes,
+    ...inShown,
+    ...inNotesMore,
     ...inNewLayer,
+    ...inMore,
     ...inLayers,
     ...inLoops,
     ...inOnlyHere,
@@ -388,4 +448,5 @@ export const TEXTS = [
   { where: 'every page and every group of sounds', look: lookAtPages },
   { where: 'every family of sounds', look: lookAtFamilies },
   { where: 'every page behind another one', look: lookBehindButtons },
+  { where: 'Beat with short steps', look: lookInBeat },
 ] as const;

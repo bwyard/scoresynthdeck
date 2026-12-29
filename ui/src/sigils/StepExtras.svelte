@@ -1,6 +1,7 @@
 <script lang="ts">
   import Turner from '../glyphs/Turner.svelte';
   import type { Session } from '../session.svelte';
+  import Button from '../sparks/Button.svelte';
   import ChoiceBox from '../sparks/ChoiceBox.svelte';
 
   type Props = { session: Session };
@@ -31,6 +32,7 @@
     In a beat, all notes have the sound of their pad.
   {/if}
 </p>
+<Button onclick={listing.togglePanel}>Close</Button>
 
 <style>
   label {

@@ -51,10 +51,8 @@ const openExtras = async (more: Partial<Song> = {}) => {
 const openBeat = async () => {
   const all = await openExtras();
   await all.session.tape.edit({ kind: 'step', part: 3, step: 0, note: 35 });
-  await all.user.selectOptions(
-    screen.getByRole('combobox', { name: 'What to show' }),
-    screen.getByRole('option', { name: /^Beat of pad 3/ }),
-  );
+  await all.user.click(line(/^What to show/));
+  await all.user.click(line(/^Beat of pad 3/));
   all.deck.edit.mockClear();
   return all;
 };
@@ -186,6 +184,7 @@ describe('the page of the extras', () => {
 
   it('makes way for the note in a new layer, and when somebody comes back', async () => {
     const { user } = await openExtras();
+    await user.click(line('More'));
     await user.click(line('New layer'));
     expect(await screen.findByRole('button', { name: /^Add / })).toBeVisible();
     await user.click(line(/^Add /));
@@ -194,7 +193,7 @@ describe('the page of the extras', () => {
     await user.click(line('Main'));
     await user.click(line('Build'));
     await user.click(line('Notes'));
-    expect(line('Take away')).toBeVisible();
+    expect(line('Take out')).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Chance' })).toBeNull();
   });
 

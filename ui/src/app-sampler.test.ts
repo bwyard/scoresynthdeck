@@ -291,7 +291,7 @@ describe('cutting a sample up', () => {
     touch(WAVE, 0.9, 'pointermove');
     touch(WAVE, 0.9, 'pointerup');
     expect(deck.hearAs.mock.lastCall?.[1].knobs[0]).toBeCloseTo(0.9);
-    await user.click(press('Take line away'));
+    await user.click(press('Take line out'));
     expect(page().getByText('3 of 3')).toBeVisible();
     // The Undo beside the screen takes back lines too, before anything of the song.
     await user.click(button('Undo'));

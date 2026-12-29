@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutLoop, loopNote, loopTitle } from './keeping.svelte';
-import { button, status } from './test/app';
+import { button, status, inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { KeptLoop } from './types/KeptLoop';
 
@@ -25,7 +25,7 @@ const openLoops = async () => {
   const opened = await openKnobs(true);
   opened.deck.addLayer();
   await opened.user.click(button('Build'));
-  await opened.user.click(button('Layers'));
+  await inMore(opened.user, 'Layers');
   await opened.user.click(
     within(screen.getByRole('group', { name: '1 Organ' })).getByRole('button', { name: /100/ }),
   );

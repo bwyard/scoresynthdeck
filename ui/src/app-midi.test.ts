@@ -122,7 +122,7 @@ describe('what a MIDI device does', () => {
   it('opens the next part, and the first one after the last', async () => {
     const { deck, user } = await open();
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     const nextPart = async (section: number) => {
       deck.tell('control', { kind: 'do', command: 'nextPart' });
       await waitFor(() => {

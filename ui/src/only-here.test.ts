@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutWhere, whereText } from './arranging';
 import { EMPTY } from './song';
-import { button, open } from './test/app';
+import { button, open, inMore } from './test/app';
 import type { Song } from './types/Song';
 
 /** A part in the order, and the parts that others follow. */
@@ -61,9 +61,9 @@ const chosen = () =>
 const openTwice = async () => {
   const all = await open();
   await all.user.click(button('Build'));
-  await all.user.click(button('Copy this part and go on'));
+  await all.user.click(button('Copy'));
   await all.user.click(button(/^Part 1, place 1/));
-  await all.user.click(button('Play it again later'));
+  await inMore(all.user, 'Play it again later');
   return all;
 };
 
@@ -72,8 +72,11 @@ describe('a change for only one place', () => {
     const { user } = await open();
     await user.click(button('Build'));
     const isAsked = () => screen.queryByRole('group', { name: 'What a change is for' }) !== null;
+    await user.click(button('More'));
     expect(isAsked()).toBe(false);
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Close'));
+    await user.click(button('Copy'));
+    await user.click(button('More'));
     expect(isAsked()).toBe(false);
     await user.click(button('Play it again later'));
     expect(isAsked()).toBe(true);
@@ -81,6 +84,7 @@ describe('a change for only one place', () => {
 
   it('is for everywhere until somebody chooses only here', async () => {
     const { deck, user } = await openTwice();
+    await user.click(button('More'));
     expect(chosen()).toEqual(['Everywhere']);
     await user.click(button('Only here'));
     expect(deck.edit).toHaveBeenLastCalledWith({
@@ -94,7 +98,7 @@ describe('a change for only one place', () => {
 
   it('is said on every page where something can be changed', async () => {
     const { user } = await openTwice();
-    await user.click(button('Only here'));
+    await inMore(user, 'Only here');
     const says = (text: string) => screen.queryAllByText(text).length;
     await user.click(button('Main'));
     expect(says('Part 1, only here')).toBeGreaterThan(0);
@@ -107,31 +111,35 @@ describe('a change for only one place', () => {
     await user.click(button('Draw'));
     expect(says('Part 1, only here')).toBeGreaterThan(0);
     await user.click(button('Build'));
-    await user.click(button('Layers'));
+    await inMore(user, 'Layers');
     expect(says('Part 1, only here')).toBeGreaterThan(0);
     await user.click(button('Notes'));
     expect(says('Part 1, only here')).toBeGreaterThan(0);
-    await user.click(button('All parts'));
-    await user.click(button('Everywhere'));
+    await inMore(user, 'All parts');
+    await inMore(user, 'Everywhere');
     await user.click(button('Beat'));
+    await user.click(button('Step 2'));
     expect(says('Part 1, everywhere')).toBeGreaterThan(0);
   });
 
   it('goes to the usual part and back, and becomes as elsewhere again', async () => {
     const { deck, user } = await openTwice();
-    await user.click(button('Only here'));
+    await inMore(user, 'Only here');
+    await user.click(button('More'));
     await user.click(button('Everywhere'));
     expect(button(/^Part 1, place 1/)).toHaveAttribute('aria-pressed', 'true');
     // The first place is the last one that is as usual, so it stays that.
     expect(button('Only here')).toBeDisabled();
     expect(within(what()).getByText(/so this one stays the usual one$/)).toBeVisible();
+    await user.click(button('Close'));
     await user.click(button(/^Part 1, only here, place 3/));
-    await user.click(button('As elsewhere again'));
+    await inMore(user, 'As elsewhere again');
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'arrange',
       how: { kind: 'asElsewhere' },
     });
     expect(button(/^Part 1, place 3/)).toHaveAttribute('aria-pressed', 'true');
+    await user.click(button('More'));
     expect(chosen()).toEqual(['Everywhere']);
   });
 
@@ -139,9 +147,10 @@ describe('a change for only one place', () => {
     const { deck, user } = await openTwice();
     await user.click(button(/^Record/));
     const asked = deck.edit.mock.calls.length;
-    await user.click(button('Only here'));
+    await inMore(user, 'Only here');
     expect(screen.getAllByText('Finish the recording first')[0]).toBeVisible();
     expect(deck.edit).toHaveBeenCalledTimes(asked);
+    await user.click(button('More'));
     expect(chosen()).toEqual(['Everywhere']);
   });
 
@@ -154,7 +163,7 @@ describe('a change for only one place', () => {
       beatDifferent: true,
       layers: song.layers.map((layer) => ({ ...layer, different: false })),
     });
-    await user.click(button('Layers'));
+    await inMore(user, 'Layers');
     const row = (name: string) => screen.getByRole('group', { name });
     expect(within(row('Beat')).getByText('different here')).toBeVisible();
     expect(within(row('1 Organ')).queryByText('different here')).toBeNull();

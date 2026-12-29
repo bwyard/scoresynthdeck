@@ -9,7 +9,7 @@ beforeAll(async () => {
 });
 afterAll(() => real.close(app));
 
-const COPY = 'Copy this part and go on';
+const COPY = 'Copy';
 const TITLE = '.screen strong';
 /** Presses the arrows one after the other, and gives what was in the frame after each. */
 const walk = (arrows: string) =>
@@ -113,7 +113,8 @@ const PAGES: readonly (readonly string[])[] = [
   ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
   ['Beat'],
-  ['Beat', 'Loop 4.8 s'],
+  ['Beat', 'Loop 2 bars'],
+  ['Beat', 'More'],
   ['Sounds', 'Keys'],
   ['Sounds', 'Keys', 'Organs'],
   ['Sounds', 'Make your own'],
@@ -121,9 +122,12 @@ const PAGES: readonly (readonly string[])[] = [
   ['Sounds', 'My samples'],
   ['Songs'],
   ['Build', COPY],
-  ['Build', 'Layers'],
-  ['Build', 'Layers', 'Pull into time'],
+  ['Build', 'More'],
+  ['Build', 'More', 'Layers'],
+  ['Build', 'More', 'Layers', 'Pull into time'],
   ['Build', 'Notes'],
+  ['Build', 'Notes', 'More'],
+  ['Build', 'Notes', 'What to show'],
   ['Settings'],
   ['Settings', 'Easier playing'],
   ['Settings', 'Speaker and microphone'],

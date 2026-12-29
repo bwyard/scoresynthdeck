@@ -185,11 +185,12 @@ export const isWaiting = ({ muted, notes, sounds, lines }: Layer) =>
   !muted && [notes, sounds, lines].every((all) => all.length === 0);
 
 /** What is in a layer but not in the list. */
+export const USUAL = 'OK adds or takes out a note';
 export const hiddenText = ({ notes, lines }: Layer, bars: number) => {
   const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;
   if (after > 0) return `${String(after)} more after the end`;
   if (lines.length > 0) return 'The theremin plays here too';
-  return 'OK adds or takes away a note';
+  return USUAL;
 };
 
 /** What a knob can change about a note. */

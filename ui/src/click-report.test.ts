@@ -62,8 +62,8 @@ describe('the report of click notes', () => {
   });
 
   it('finds what was taken back right away', () => {
-    const wrong = press(1, 'Build', 'Take it out');
-    expect(regretted([wrong, press(3, 'Build', 'Undo')])).toEqual(['Build: Take it out']);
+    const wrong = press(1, 'Build', 'Take out');
+    expect(regretted([wrong, press(3, 'Build', 'Undo')])).toEqual(['Build: Take out']);
     expect(regretted([wrong, press(3, 'Build', 'Undo'), press(4, 'Build', 'Undo')])).toHaveLength(
       1,
     );

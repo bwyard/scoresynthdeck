@@ -56,7 +56,7 @@ describe.each([true, false])('Ending on Build, with only the screen of the deck:
   it('is chosen with the fourth knob, and is for one place', async () => {
     const { session, turn, user } = await openKnobs(device);
     await user.click(button('Build'));
-    await user.click(button('Copy this part and go on'));
+    await user.click(button('Copy'));
     expect(session.dials.map(({ name, text }) => `${name} ${text}`)[3]).toBe('Ending None');
     turn(3, 1);
     await expect

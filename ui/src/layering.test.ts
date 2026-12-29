@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
 import { EMPTY } from './song';
-import { button } from './test/app';
+import { button, inMore } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
@@ -12,7 +12,7 @@ const openLayers = async () => {
   opened.deck.addLayer();
   opened.deck.addLayer();
   await opened.user.click(button('Build'));
-  await opened.user.click(button('Layers'));
+  await inMore(opened.user, 'Layers');
   const row = (name: string) => screen.getByRole('group', { name });
   return {
     ...opened,
@@ -283,8 +283,8 @@ describe('the page Layers', () => {
     const { deck, user, pick } = await openLayers();
     expect(screen.queryByRole('button', { name: 'As loud in all parts' })).toBeNull();
     await user.click(button('All parts'));
-    await user.click(button('Copy this part and go on'));
-    await user.click(button('Layers'));
+    await user.click(button('Copy'));
+    await inMore(user, 'Layers');
     await pick('1 Organ');
     await user.click(button('As loud in all parts'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'levelEverywhere', layer: 0 });

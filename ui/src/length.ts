@@ -1,4 +1,5 @@
 import { STEPS, TICKS_IN_BAR } from './song';
+import type { Change } from './types/Change';
 import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 
@@ -14,6 +15,18 @@ export type Boxed = {
   readonly at: number | null;
   readonly part: number;
   readonly seconds: string;
+};
+
+/** Anything that goes round and can get another length: a part, or a layer such as a kept loop. */
+export type Loop = {
+  /** Which one it is. Another one never takes its place. */
+  readonly key: string;
+  readonly bars: number;
+  readonly most: number;
+  /** What can end up outside of it. */
+  readonly layers: readonly Layer[];
+  readonly change: (bars: number) => Change;
+  readonly isBusy: () => boolean;
 };
 
 /** The first recording has as many boxes as it has filled until now. */
@@ -40,7 +53,7 @@ const isLonger = ({ sung, lines }: Layer, song: Bars) =>
   Math.max(sung ?? 0, ...lines.map((line) => line.at(-1)?.at ?? 0)) > endOf(song);
 
 /** What is not heard any more because the loop is too short for it, in words. */
-export const outsideText = (song: Pick<Song, 'bars' | 'layers'>) => {
+export const outsideText = (song: Pick<Loop, 'bars' | 'layers'>) => {
   const count = song.layers.reduce((sum, layer) => sum + outsideOf(layer, song), 0);
   if (count === 1) return '1 note is outside now. Undo brings it back.';
   if (count > 1) return `${String(count)} notes are outside now. Undo brings them back.`;

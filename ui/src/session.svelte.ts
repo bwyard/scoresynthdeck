@@ -33,6 +33,7 @@ import { type Command, isCommand } from './commands';
 import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
+import { createCalm } from './calm.svelte';
 import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
@@ -40,6 +41,7 @@ import { createLights } from './lights.svelte';
 import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
 import { createMaster } from './master.svelte';
+import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
 import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
@@ -212,7 +214,12 @@ export const createSession = (given: Deck, store: Store) => {
     tape.show(dressed.song);
   };
   const stage = createStage({ deck, say, wear });
-  const looping = createLooping({ tape, isLocked: () => stage.isLocked, say });
+  const looping = createLooping({
+    tape,
+    layer: () => layering.loop,
+    isLocked: () => stage.isLocked,
+    say,
+  });
   const concert = createShow({
     deck,
     tape,
@@ -246,6 +253,7 @@ export const createSession = (given: Deck, store: Store) => {
   });
 
   const favourites = createFavourites(store);
+  const calm = createCalm(store);
   const recent = createRecent(store);
   const showing = createShowing({
     store,
@@ -558,6 +566,8 @@ export const createSession = (given: Deck, store: Store) => {
     place: () => arranging.at,
     say,
   });
+  const paged: Partial<Record<Side, Paged>> = { steps: listing };
+  const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
   const keeping = createKeeping({ deck, tape, layering, say });
   const tapping = createTapping({ deck, say });
@@ -678,6 +688,7 @@ export const createSession = (given: Deck, store: Store) => {
     if (next !== 'mixer') mixer.leave();
     if (next !== 'midi') midi.close();
     looping.leave();
+    more.close();
   };
   const turnTheScreenTo = (next: Side) => {
     endUnseen(next);
@@ -948,6 +959,10 @@ export const createSession = (given: Deck, store: Store) => {
     tape,
     /** How long the loop is. */
     looping,
+    /** The box over a page with what is needed less often. */
+    more,
+    /** What somebody wants to see on the calm pages, and which hints are not needed any more. */
+    calm,
     /** What makes it safe to play for others. */
     stage,
     /** The songs of a show. */
@@ -1082,6 +1097,12 @@ export const createSession = (given: Deck, store: Store) => {
     get stepNote() {
       const note = noteFor(selected);
       return selected !== PIANO && note === part?.note ? undefined : note;
+    },
+    /** What a touch on a step does, in words. */
+    get stepText() {
+      const note = noteFor(selected);
+      const isOwn = selected !== PIANO && note === part?.note;
+      return isOwn ? 'Touch a step to add it' : `Touch a step to add ${noteName(note)}`;
     },
     /** Whether the beat shows one sound, or all of them where there is room. */
     get isOneSound() {

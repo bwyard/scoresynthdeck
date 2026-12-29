@@ -63,13 +63,13 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     'Sound before | Sound after | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
-    'Sound before | Sound after | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+    'Sound before | Sound after | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
   ),
   steps: list(
-    'Loop … | What to show | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take away | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Fewer steps | More steps | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+    'Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
-    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Shorter | Longer | Pull into time | Split by sound | Take this layer out',
+    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Pull into time | Split by sound | Take this layer out',
   ),
   loops: list('Layers | Hear it | Throw away | No | Yes, throw away | Keep … | Put …'),
   pull: [
@@ -86,7 +86,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   songs: list('New song | Save this song | Save its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
-    'Loop … | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy this part and go on | Play it again later | Take it out | Layers | Notes',
+    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | ◀ Earlier | Later ▶ | Less often | More often | Copy | Play it again later | Take out | Layers | Notes',
   ),
   settings: namesOf(PAGES),
   help: [],
@@ -132,7 +132,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   show: [
     ...OF_SETTINGS,
     ...list(
-      'Next song | Go on by itself | End the show | Keep the changed ones too | End it, all as saved | Go on with the show | Add songs | That is all | Earlier | Later | Take it out | Start with this song',
+      'Next song | Go on by itself | End the show | Keep the changed ones too | End it, all as saved | Go on with the show | Add songs | That is all | Earlier | Later | Take out | Start with this song',
     ),
   ],
   tapping: [...OF_SETTINGS, ...list('Tap the speed | Hold for slower | Hold for faster')],
@@ -164,7 +164,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   chop: [
     ...SEEN,
     ...list(
-      'Undo line | Back to it | Touch a piece, or drag a line | At its hits | Equal parts | By hand | Hits: fewer | Hits: more | Pieces: fewer | Pieces: more | Piece before | Next piece | Take line away | One at a time | Put on the pads',
+      'Undo line | Back to it | Touch a piece, or drag a line | At its hits | Equal parts | By hand | Hits: fewer | Hits: more | Pieces: fewer | Pieces: more | Piece before | Next piece | Take line out | One at a time | Put on the pads',
     ),
   ],
 };
@@ -220,6 +220,7 @@ const LISTS = [
   'Sounds',
   'The show',
   'The sound and its layers',
+  'What to show',
   'Which pad',
 ];
 

@@ -180,6 +180,7 @@ describe('hold to repeat', () => {
 describe('pull into time', () => {
   it('writes what a hand plays on the nearest step', async () => {
     await app.pressOnScreen('Build');
+    await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Pull into time');
     await app.pressOnScreen('Eighth');
@@ -201,6 +202,7 @@ describe('pull into time', () => {
     await app.press('Undo');
     await expect.poll(() => written(app)).toEqual([]);
     await app.pressOnScreen('Build');
+    await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Pull into time');
     await app.pressOnScreen('Off');
@@ -363,7 +365,7 @@ describe('a song of two parts', () => {
     await expect.poll(() => app.texts(LINES)).toHaveLength(0);
     await drawAcross(0.5);
     await app.pressOnScreen('Build');
-    await app.pressOnScreen('Copy this part and go on');
+    await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
     await openLines();
     await app.pressOnScreen('Clear');
@@ -415,6 +417,7 @@ describe('the list of steps', () => {
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Build');
     await app.pressOnScreen('Notes');
+    await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('Add C4');
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('C4');
@@ -487,6 +490,7 @@ describe('groups and the volume, while notes are changed', () => {
     await app.press('New');
     await app.press('Note 60');
     await openNotes();
+    await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await hearNothing(app);
     await hear(app, () => app.pressOnScreen('Add C4'));

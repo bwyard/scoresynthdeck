@@ -29,6 +29,7 @@ import {
   turnedBy,
   turnedTo,
   TURNS,
+  USUAL,
 } from './listing';
 import { layerName } from './layers';
 import { inRange, noteName } from './notes';
@@ -57,11 +58,12 @@ type Around = {
 };
 
 const RECORDS = 'Finish the recording first';
+const WRITES = 'What you play is written down';
 const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 const GO_ON_KNOB = 1;
 const GRID_KNOB = 2;
-/** What the buttons beside the list are for: one note, what it has more, everything else, or the lines that are picked. */
+/** What the buttons are for: one note, what it has more, everything else, or the lines that are picked. */
 type Panel = 'note' | 'extra' | 'more' | 'lines';
 
 /** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
@@ -123,6 +125,13 @@ export const createListing = (around: Around) => {
 
   /** The part whose sound a new note gets. */
   const adding = $derived(shown.kind === 'beat' ? shown.part : selected());
+
+  const chosen = $derived(choices.findIndex((choice) => isSameShown(choice.shown, shown)));
+  /** Opens a layer, or the beat of a sound. */
+  const show = (next: Shown) => {
+    picking.close();
+    wanted = next;
+  };
 
   const isRecording = () => tape.recording || tape.listening;
   const isBusy = () => {
@@ -228,7 +237,7 @@ export const createListing = (around: Around) => {
     const isDone = await (shown.kind === 'beat'
       ? tape.edit(hitAt(shown.part, at, null))
       : change({ kind: 'remove', layer: shown.layer, index }));
-    if (isDone) say('Taken away. Undo brings it back');
+    if (isDone) say('Taken out. Undo brings it back');
   };
   const changeOf = (what: Turned, { step, played }: Row, value: number): NoteChange => {
     if (shown.kind === 'beat') return hitAt(shown.part, played?.at ?? step * ticks, value);
@@ -375,18 +384,19 @@ export const createListing = (around: Around) => {
   };
 
   return {
-    get choices() {
-      return choices;
+    /** All that it can show. */
+    get list() {
+      return {
+        name: 'What to show',
+        names: choices.map(({ name }) => name),
+        at: chosen,
+        pick: (at: number) => {
+          const choice = choices[at];
+          if (choice) show(choice.shown);
+        },
+      };
     },
-    /** Which of the choices is open. */
-    get chosen() {
-      return choices.findIndex((choice) => isSameShown(choice.shown, shown));
-    },
-    /** Opens a layer, or the beat of a sound. */
-    show: (next: Shown) => {
-      picking.close();
-      wanted = next;
-    },
+    show,
     writing,
     picking,
     hearing,
@@ -394,10 +404,19 @@ export const createListing = (around: Around) => {
     get panel() {
       return panel;
     },
+    get isMore() {
+      return panel === 'more';
+    },
     /** Shows everything else that can be done, or goes back to the note of the line. */
     togglePanel: () => {
       open = panel === 'note' ? 'more' : 'note';
       picking.close();
+    },
+    showMore: (isShown: boolean) => {
+      if (isShown) {
+        open = 'more';
+        picking.close();
+      } else if (open === 'more') open = 'note';
     },
     /** Shows what the note of this line can have beyond the note itself. */
     showExtras: () => {
@@ -408,8 +427,8 @@ export const createListing = (around: Around) => {
     /** When another page opens. Nothing goes on there that can't be seen. */
     leave: () => {
       writing.stop();
+      open = 'note';
       picking.close();
-      closeExtras();
       hearing.hearAll();
     },
     playFrom: async () => {
@@ -427,7 +446,13 @@ export const createListing = (around: Around) => {
     },
     /** One line about what is shown. */
     get about() {
-      return writing.isOn ? 'What you play is written down' : about;
+      return writing.isOn ? WRITES : about;
+    },
+    /** The part of it that is not always so. */
+    get news() {
+      if (closed) return undefined;
+      if (writing.isOn) return WRITES;
+      return layer && about !== USUAL ? about : undefined;
     },
     get rows() {
       return rows;

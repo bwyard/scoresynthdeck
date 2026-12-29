@@ -15,6 +15,8 @@
 
   type Props = {
     row: Row;
+    /** Large enough for a finger, with less at its end. */
+    isLarge?: boolean;
     isChosen: boolean;
     /** Whether it is one of the lines that are changed together. */
     isPicked: boolean;
@@ -24,12 +26,22 @@
     onchoose: () => void;
     onok: () => void;
   };
-  const { row, isChosen, isPicked, isNow, isFollowed, onchoose, onok }: Props = $props();
+  const {
+    row,
+    isLarge = false,
+    isChosen,
+    isPicked,
+    isNow,
+    isFollowed,
+    onchoose,
+    onok,
+  }: Props = $props();
   const { nth, played } = $derived(row);
   const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
 
-  const rest = ({ chance, late, sound }: Listed) =>
-    [chance === undefined ? undefined : chanceText(chance), late, sound].filter(Boolean).join(', ');
+  const chanceOf = ({ chance }: Listed) => (chance === undefined ? '' : chanceText(chance));
+  const rest = (played: Listed) =>
+    [chanceOf(played), played.late, played.sound].filter(Boolean).join(', ');
 
   /** When a knob goes to another line, the arrows go on from there. */
   const bring = (line: HTMLElement) => {
@@ -41,7 +53,10 @@
 <!-- A line is too thin to be sure of, so a finger only chooses it. OK, which has no place, does more. -->
 <button
   type="button"
-  class={['row', { beat: isBeat(row), bar: isFirst, now: isNow, picked: isPicked, on: isChosen }]}
+  class={[
+    'row',
+    { beat: isBeat(row), bar: isFirst, now: isNow, picked: isPicked, on: isChosen, large: isLarge },
+  ]}
   data-chosen={isChosen ? '' : undefined}
   aria-pressed={isChosen}
   aria-label="{rowText(row)}{isPicked ? ', picked' : ''}"
@@ -59,7 +74,7 @@
     <b>{noteName(played.note)}</b>
     <span class="number">{played.loudness === undefined ? '' : loudnessText(played.loudness)}</span>
     <span class="number">{played.length === undefined ? '' : lengthText(played.length)}</span>
-    <small>{rest(played)}</small>
+    <small>{isLarge ? chanceOf(played) : rest(played)}</small>
   {/if}
 </button>
 
@@ -80,6 +95,13 @@
     background: #26232c;
     border: 0;
     border-radius: 4px;
+  }
+  .large {
+    height: auto;
+    min-height: 44px;
+  }
+  .large b {
+    font-size: 1.25em;
   }
   .beat {
     background: #46414f;

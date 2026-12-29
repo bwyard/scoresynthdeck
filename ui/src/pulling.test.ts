@@ -33,6 +33,7 @@ const open = async () => {
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => user.click(button(name));
   await press('Build');
+  await press('More');
   await press('Layers');
   await press('Pull into time');
   await played(deck);

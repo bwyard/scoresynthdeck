@@ -63,12 +63,27 @@ export const aboutWhere = (song: Song, at: number) => {
 
 export const timesText = (times: number) => (times === 1 ? 'once' : `${String(times)} times`);
 
+/** What makes a place special, in as few words as there is room for. Most of them need none. */
+export const partNote = (song: Song, at: number) => {
+  const order = orderOf(song);
+  const place = order[at];
+  if (!place) return '';
+  const { section, times, ending } = place;
+  const first = order.findIndex((one) => one.section === section);
+  const bars = (one: number) => song.sections[one]?.bars ?? 0;
+  const isEqual = order.every((one) => bars(one.section) === bars(section));
+  return [
+    ...(isEqual ? [] : [barsText(bars(section))]),
+    ...(times > 1 ? [timesText(times)] : []),
+    ...(first < at ? [`same as ${String(first + 1)}`] : []),
+    ...(ending ? [endingName(ending).toLowerCase()] : []),
+  ].join(', ');
+};
+
 /** A place of the song in a few words. */
 export const placeWords = (song: Song, { section, times, ending }: Place, at: number) => {
   const title = titleOf(song, section);
   const often = timesText(times);
-  /** There is no room for how long an ending is. */
-  const [short, long] = ending ? [endingName(ending), endingText(ending)] : [];
   const words = (...all: readonly (string | undefined)[]) =>
     all
       .filter(Boolean)
@@ -76,8 +91,11 @@ export const placeWords = (song: Song, { section, times, ending }: Place, at: nu
       .join(', ');
   return {
     title,
-    note: words(barsText(song.sections[section]?.bars ?? 0), often, short),
-    name: `${title}, ${words(`place ${String(at + 1)}`, often, long)}`,
+    name: `${title}, ${words(
+      `place ${String(at + 1)}`,
+      often,
+      ending ? endingText(ending) : undefined,
+    )}`,
   };
 };
 

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
   import type { Session, Side } from '../../session.svelte';
+  import BeatMore from '../../sigils/BeatMore.svelte';
+  import BuildMore from '../../sigils/BuildMore.svelte';
   import ClickSettings from '../../sigils/ClickSettings.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
@@ -29,6 +31,8 @@
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
   import DeckTheremin from './DeckTheremin.svelte';
+  import ListSheet from '../../sigils/ListSheet.svelte';
+  import NotesMore from '../../sigils/NotesMore.svelte';
   import LoopSheet from '../../sigils/LoopSheet.svelte';
   import Sounds from '../../sigils/Sounds.svelte';
   import ChopPage from '../../sigils/ChopPage.svelte';
@@ -111,6 +115,18 @@
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
+  const MORE: Partial<Record<Side, typeof DeckMain>> = {
+    beat: BeatMore,
+    build: BuildMore,
+    steps: NotesMore,
+  };
+  /** What is open over the page. */
+  const Over = $derived.by(() => {
+    if (session.looping.isOpen) return LoopSheet;
+    if (session.more.box === 'list') return ListSheet;
+    return session.more.box === 'more' ? MORE[session.side] : undefined;
+  });
+
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'loops', 'pull'].includes(session.side));
   const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
@@ -168,8 +184,8 @@
       >
     {/each}
   </nav>
-  <div class="page" inert={session.looping.isOpen}><Content {session} /></div>
-  {#if session.looping.isOpen}<div class="sheet"><LoopSheet {session} /></div>{/if}
+  <div class="page" inert={Over !== undefined}><Content {session} /></div>
+  {#if Over}<div class="sheet"><Over {session} /></div>{/if}
   {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
   <div class="knobs">
     {#each knobs as { name, share, dial } (name)}
@@ -216,8 +232,10 @@
   /* Right under the button it belongs to. */
   .sheet {
     position: absolute;
-    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem auto;
+    inset: calc(1.7rem + 44px + var(--touch)) 0.75rem 2.4rem;
     z-index: 1;
+    display: grid;
+    align-items: start;
   }
   .page[inert] > :global(*) {
     opacity: 0.6;
