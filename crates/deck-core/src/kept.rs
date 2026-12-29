@@ -3,19 +3,37 @@
 use crate::mixer::has;
 use crate::rig::taken;
 use crate::song::{BAR, Layer, Song};
-use crate::strip::Through;
+use crate::strip::{Strip, Through};
 use crate::synth::PARTS;
 use crate::when::When;
 use std::mem::take;
 
 const BEAT: &str = "Beat";
 
-/// Sends a layer and each of its notes through other effects.
-fn sent_on(layer: &mut Layer, mut to: impl FnMut(Through) -> Through) {
-    let notes = layer.notes.iter_mut().map(|note| &mut note.voice.strip);
-    for strip in std::iter::once(&mut layer.strip).chain(notes) {
-        strip.through = to(strip.through);
-    }
+/// Sends a layer and each of its notes through other effects. What `to` needs goes from one to the next.
+fn sent_on<T>(layer: Layer, first: T, to: impl Fn(T, Through) -> (T, Through)) -> (T, Layer) {
+    let (first, through) = to(first, layer.strip.through);
+    let strip = Strip {
+        through,
+        ..layer.strip
+    };
+    let none = Vec::with_capacity(layer.notes.len());
+    let (last, notes) =
+        layer
+            .notes
+            .into_iter()
+            .fold((first, none), |(now, mut notes), mut note| {
+                let (next, through) = to(now, note.voice.strip.through);
+                note.voice.strip.through = through;
+                notes.push(note);
+                (next, notes)
+            });
+    let layer = Layer {
+        notes,
+        strip,
+        ..layer
+    };
+    (last, layer)
 }
 
 impl Song {
@@ -34,8 +52,9 @@ impl Song {
         // In the other song it is in another group.
         let group = self.mixer.way_of_group(layer.output.group);
         layer.strip.through = layer.strip.through.or(group);
-        let mut rigs = Vec::new();
-        sent_on(&mut layer, |through| taken(&self.rigs, &mut rigs, through));
+        let (rigs, layer) = sent_on(layer, Vec::new(), |rigs, through| {
+            taken(&self.rigs, rigs, through)
+        });
         let song = Self {
             tempo: self.tempo,
             bars,
@@ -71,15 +90,17 @@ impl Song {
 
     /// With a kept loop as one more layer of the open part. It goes where the piano keys go, and round by
     /// itself when it is not as long as the part.
-    pub fn with_kept(mut self, mut kept: Self) -> Option<Self> {
-        let mut layer = take(&mut kept.layers).into_iter().next()?;
-        sent_on(&mut layer, |through| self.with_rig_of(&kept.rigs, through));
-        self.layers.push(Layer {
-            output: self.mix.keys,
-            bars: (kept.bars != self.bars).then_some(kept.bars),
+    pub fn with_kept(self, mut kept: Self) -> Option<Self> {
+        let layer = take(&mut kept.layers).into_iter().next()?;
+        let (mut song, layer) = sent_on(layer, self, |song, through| {
+            song.with_rig_of(&kept.rigs, through)
+        });
+        song.layers.push(Layer {
+            output: song.mix.keys,
+            bars: (kept.bars != song.bars).then_some(kept.bars),
             ..layer
         });
-        Some(self.with_samples(&kept.samples))
+        Some(song.with_samples(&kept.samples))
     }
 
     /// Only a kept loop, as it would sound in this song: with its speed, its swing and its effects, and round by
