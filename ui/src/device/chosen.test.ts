@@ -16,8 +16,9 @@ describe('the deck that is drawn', () => {
 
   it('has the holes of a speaker on the left and on the right, and one of the microphone', () => {
     const { soundHoles, width } = CHOSEN_DECK;
-    const isLeft = soundHoles.filter(({ x }) => x < 30);
-    const isRight = soundHoles.filter(({ x }) => x > width - 30);
+    const speakers = soundHoles.filter(({ across }) => across > 2);
+    const isLeft = speakers.filter(({ x }) => x < 30);
+    const isRight = speakers.filter(({ x }) => x > width - 30);
     expect([isLeft.length, isRight.length, soundHoles.length]).toEqual([35, 35, 71]);
   });
 
@@ -44,7 +45,7 @@ describe('the caps of the sliders', () => {
       const { width, height } = reachOf(slider);
       return Math.max(width, height) - CAP.long;
     });
-    expect(travels).toEqual([45, 30, 30, 30]);
+    expect(travels).toEqual([45, 20, 20, 20]);
   });
 });
 

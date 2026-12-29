@@ -123,11 +123,13 @@ export const createApp = (options: Options) => {
       if ('problem' in spot) throw new Error(spot.problem);
       return spot;
     };
+    /** A hand that goes to an end pushes a little too far. One pixel less is not the end on a short slider. */
+    const pushedTo = (part: number) => ({ 0: -0.1, 1: 1.1 })[part] ?? part;
     /** Takes the cap of a drawn slider with the mouse, and moves it. Both places go from 0 to 1. */
     const drag = async (name: string, from: number, to: number) => {
       await browser.holdAt(await capOf(name, from));
       await browser.slideTo(await capOf(name, (from + to) / 2));
-      await browser.slideTo(await capOf(name, to));
+      await browser.slideTo(await capOf(name, pushedTo(to)));
       await browser.letGo();
     };
     if (!options.device && !options.isDrawn) await press('More controls');

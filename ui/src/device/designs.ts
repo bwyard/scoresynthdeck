@@ -1,4 +1,4 @@
-import { type DeckSize, PLANNED_DECK } from './decks';
+import { type DeckSize, PLANNED_DECK, SHORTER_SLIDERS } from './decks';
 import type { Item } from './measurements';
 import {
   BIG_JACK,
@@ -14,6 +14,7 @@ import {
   type Wire,
   XLR,
 } from './plan';
+import { allBy, at, type Changes, placed } from './places';
 
 /**
  * The decks we can choose from. All have the same screen, keys, pads and knobs.
@@ -297,6 +298,45 @@ const separate: Design = {
   ],
   modules: MODULES,
 };
+/**
+ * Where the fixed buttons are. Play and Record are larger, and Octave + is above Octave −. The arrows need the room that
+ * only `modules` has on the right.
+ */
+const BUTTON_SPOTS: Changes['spots'] = {
+  Play: at(201, 5, 13, 13.5),
+  Record: at(201, 20, 13, 13.5),
+  Click: at(217, 5),
+  Sounds: at(217, 18.5),
+  Undo: at(232, 5),
+  'Octave +': at(247, 5),
+  'Octave −': at(247, 18.5),
+};
+const SCROLL: Item = {
+  ...part('Scroll knob', { ...at(231, 23.5, 14, 14), z: 0, depth: 10 }),
+  shape: 'round',
+  opening: 'front',
+};
+const withPlaces = (deck: DeckSize): DeckSize => {
+  const { screen, knobs, keys } = deck;
+  const move = placed({
+    spots: BUTTON_SPOTS,
+    by: { ...allBy(deck.arrows, [10.9, 0]), ...allBy(deck.pads, [0, 8]) },
+  });
+  const [arrows, pads] = [deck.arrows.map(move), deck.pads.map(move)];
+  const buttons = Object.keys(BUTTON_SPOTS)
+    .flatMap((name) => deck.buttons.filter((button) => button.name === name))
+    .map(move);
+  return {
+    ...deck,
+    buttons,
+    arrows,
+    pads,
+    sliders: SHORTER_SLIDERS,
+    scroll: SCROLL,
+    microphone: { x: 279, y: 50 },
+    front: [screen, ...buttons, ...arrows, SCROLL, ...pads, ...knobs, ...keys, ...SHORTER_SLIDERS],
+  };
+};
 /** Its back edge is a little too full for the size of the smallest one. */
 const SLIGHTLY_WIDER = 9;
 const PI_BESIDE = 7.5;
@@ -306,7 +346,7 @@ const modules: Design = {
   ...separate,
   id: 'modules',
   title: 'Theremin and strum plate hook on',
-  deck: widerBy(SLIGHTLY_WIDER),
+  deck: withPlaces(widerBy(SLIGHTLY_WIDER)),
   inside: OWN_BOARDS_INSIDE,
   piRight: PI_BESIDE,
   ports: [...WITH_MODULES, ...SIDES, MODULE_LEFT, MODULE_RIGHT],

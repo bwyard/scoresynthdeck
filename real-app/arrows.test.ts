@@ -157,7 +157,7 @@ describe('everything on the screen can be reached with the arrows', () => {
     },
   );
 
-  it.each(['Buttons A', 'Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
+  it.each(['Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
     await app.press('Try layouts and sizes');
     await app.press(tried);
     await ['Main', 'Beat', 'Build'].reduce(async (before, page) => {

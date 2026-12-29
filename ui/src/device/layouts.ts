@@ -1,71 +1,32 @@
 import { CHOSEN_DECK, CHOSEN_PLAN, type DrawnDeck, type Piece } from './chosen';
 import type { Area, Item } from './measurements';
+import { allBy, at, type Changes, placed } from './places';
 import type { Hole } from './plan';
 
 /**
  * Other places for the fixed buttons, only to try them. Each one is a few changes to the chosen design. When one of
  * them is chosen, it goes into the design, and this file and trying.svelte.ts can go.
  */
-type Spot = Partial<Area>;
-type Places = Readonly<Record<string, Spot>>;
-type Changes = {
-  /** Where something is now, by its name. */
-  readonly spots: Places;
-  /** How far something goes to the right and down. */
-  readonly by: Readonly<Record<string, readonly [right: number, down: number]>>;
-};
-
-const at = (x: number, y: number, width = 12, height = 12): Area => ({ x, y, width, height });
 const { deck, items, soundHoles } = CHOSEN_PLAN;
 
-const allBy = (list: readonly Item[], right: number) =>
-  Object.fromEntries(list.map(({ name }) => [name, [right, 0] as const]));
-
-const TIDY: Changes = {
-  spots: {
-    Play: at(201, 5, 13, 13.5),
-    Record: at(201, 20, 13, 13.5),
-    Click: at(217, 5),
-    Sounds: at(217, 18.5),
-    Undo: at(232, 5),
-    'Octave +': at(247, 5),
-    'Octave −': at(247, 18.5),
-  },
-  by: allBy(deck.arrows, 10.9),
-};
 /** The screws and one speaker go out of the way of the octave buttons. */
 const BY_HAND: Changes = {
   spots: {
     Undo: at(202, 5),
     Click: at(218.5, 5),
     Sounds: at(232, 5),
-    Play: at(273.5, 104, 18, 15),
-    Record: at(273.5, 120.5, 18, 15),
+    Play: at(273.5, 108.5, 18, 14),
+    Record: at(273.5, 123.5, 18, 14),
+    'Scroll knob': { x: 247.7, y: 28 },
     'Octave +': at(3.5, 125, 13, 12),
     'Octave −': at(3.5, 138, 13, 12),
     'Screw 1': { x: 26.7, y: 146 },
     'Screw 2': { x: 26.7, y: 178 },
     'Headphones 1': { x: 36 },
   },
-  by: { ...allBy(deck.keys, 9), 'Left speaker': [0, 6] },
+  by: { ...allBy(deck.keys, [9, 0]), 'Left speaker': [0, 6] },
 };
 const FREE = at(202, 20, 14, 14);
-
-const movedTo = (item: Item, { x = item.x, y = item.y, ...size }: Spot): Item => ({
-  ...item,
-  ...size,
-  x,
-  y,
-  ...(item.window && {
-    window: { ...item.window, x: item.window.x + x - item.x, y: item.window.y + y - item.y },
-  }),
-});
-const placed =
-  ({ spots, by }: Changes) =>
-  (item: Item): Item => {
-    const [right, down] = by[item.name] ?? [0, 0];
-    return movedTo(item, { x: item.x + right, y: item.y + down, ...spots[item.name] });
-  };
 
 const turned = <Any extends Area>(area: Any): Any => ({
   ...area,
@@ -92,6 +53,7 @@ const PARTNERS: Readonly<Record<string, string>> = {
 const TURNED: ReadonlySet<string> = new Set([
   ...[deck.screen, ...deck.buttons].map(({ name }) => name),
   'Microphone',
+  'Scroll knob',
   'Screw 3',
 ]);
 
@@ -140,6 +102,7 @@ const drawnAt = (list: readonly Item[], buttons: readonly string[]): DrawnDeck =
     knobs: deck.knobs.map(now),
     sliders: deck.sliders.map(now),
     keys: deck.keys.map(now),
+    ...(deck.scroll && { scroll: now(deck.scroll) }),
     front: deck.front.map(now),
     soundHoles: soundHoles.map(holeAt),
   };
@@ -157,7 +120,7 @@ const MIRRORED_ORDER: readonly Piece[] = [
 ];
 
 type Layout = {
-  readonly id: 'now' | 'a' | 'b' | 'c';
+  readonly id: 'now' | 'b' | 'c';
   readonly title: string;
   /** What is different, in one line. */
   readonly words: string;
@@ -168,18 +131,10 @@ type Layout = {
 export type LayoutId = Layout['id'];
 
 const OCTAVES = ['Octave +', 'Octave −'] as const;
-const tidy = items.map(placed(TIDY));
 const byHand = items.map(placed(BY_HAND));
 const forLeftHand = mirror(byHand);
 export const LAYOUTS: readonly Layout[] = [
   { id: 'now', title: 'Now', words: 'As it is planned today.', items, deck: CHOSEN_DECK },
-  {
-    id: 'a',
-    title: 'A',
-    words: 'Tidy. Play and Record are larger, and Octave + is above Octave −.',
-    items: tidy,
-    deck: drawnAt(tidy, ['Play', 'Record', 'Click', 'Sounds', 'Undo', ...OCTAVES]),
-  },
   {
     id: 'b',
     title: 'B',
