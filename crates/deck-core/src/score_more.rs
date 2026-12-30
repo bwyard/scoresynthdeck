@@ -96,7 +96,7 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
         &plain(
             "bass-303",
             &[
-                live(BRIGHTNESS, Live::Filter, -3.0, 2.0),
+                turns(BRIGHTNESS, Turns::Following(-3.0, 2.0)),
                 live(SQUELCH, Live::Resonance, 0.0, 1.6),
                 sets(FALLS, "filterAdsr.decay", 0.05, 2.0),
             ],
@@ -114,7 +114,7 @@ pub(crate) const MORE_BY_SCORE: [Sound; 47] = [
                 ("filterType", Setting::Word("diode")),
             ],
             knobs: &[
-                live(BRIGHTNESS, Live::Filter, -2.5, 2.0),
+                turns(BRIGHTNESS, Turns::Following(-2.5, 2.0)),
                 live(SQUELCH, Live::Resonance, 0.0, 1.6),
                 sets(FALLS, "filterAdsr.decay", 0.05, 2.0),
             ],
