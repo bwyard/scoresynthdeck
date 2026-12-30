@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { createSession } from './session.svelte';
 import { jump } from './steer';
 import { createFakeDeck } from './test/fake-deck';
 import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
+import { onScreen } from './test/app';
 
 /** Contrast needs a real page with sizes and colours, which the pretend one here does not have. */
 const RULES = { 'color-contrast': { enabled: false } };
@@ -25,7 +26,7 @@ const open = async (device: boolean, page = '') => {
   await waitFor(() => {
     expect(deck.keyboards).toHaveBeenCalled();
   });
-  const shown = within(screen.getByRole('region', { name: 'Screen' }));
+  const shown = onScreen();
   await recordFor(page, deck, session);
   return { session, shown, user: userEvent.setup() };
 };

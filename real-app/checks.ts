@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
 import type { App } from './app';
@@ -471,3 +471,18 @@ export const TEXTS = [
   { where: 'every page behind another one', look: lookBehindButtons },
   { where: 'Beat with short steps', look: lookInBeat },
 ] as const;
+
+export const expectRoom = async (app: App) => {
+  const tooLong = await app.textThatDoesNotFit();
+  if (tooLong.length > 0) throw new Error(`these words do not fit: ${tooLong.join(', ')}`);
+};
+/** The bytes of the sound file of the song that is open. */
+export const soundOf = async (app: App) => {
+  const { name } = await saveSong(app);
+  return readFileSync(join(app.songs, `${name}.wav`));
+};
+export const openNotes = async (app: App) => {
+  await app.pressOnScreen('Main');
+  await app.pressOnScreen('Build');
+  await app.pressOnScreen('Notes');
+};

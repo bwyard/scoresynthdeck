@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { easyText, NO_HELP, SETTINGS } from './easy';
 import { openKnobs } from './test/open-knobs';
 import type { Easy } from './types/Easy';
+import { onScreen } from './test/app';
 
 const open = async (device = true) => {
   const { deck, session, user, turn } = await openKnobs(device);
-  const page = within(screen.getByRole('region', { name: 'Screen' }));
+  const page = onScreen();
   const press = (name: string) => user.click(page.getByRole('button', { name }));
   const edited = (easy: Partial<Easy>) => {
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'easy', easy: { ...NO_HELP, ...easy } });

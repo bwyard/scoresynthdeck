@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import App from '../App.svelte';
 import type { Store } from '../buttons.svelte';
@@ -34,6 +34,9 @@ export const button = (name: string | RegExp) => {
   if (!found || more.length) throw new Error(`${String(all.length)} buttons: ${String(name)}`);
   return found;
 };
+/** What is on the screen of the deck, without the buttons beside it. */
+export const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
+export const buttonOnScreen = (name: string | RegExp) => onScreen().getByRole('button', { name });
 /** Presses these in the box behind More, and closes it when it is still there. */
 export const inMore = async (
   user: ReturnType<typeof userEvent.setup>,

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { render, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterAll, describe, expect, it } from 'vitest';
 import App from './App.svelte';
@@ -7,6 +7,7 @@ import { noteName } from './clicks.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
 import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
+import { onScreen } from './test/app';
 
 const PAGES = [...SCREEN_PAGES.map((page) => ({ page, way: [page] })), ...FURTHER];
 /** What the pretend deck has sounds, samples, songs and files of. A real one has names from its owner there. */
@@ -33,7 +34,7 @@ describe.each([
       expect(deck.keyboards).toHaveBeenCalled();
     });
     await recordFor(page, deck, session);
-    const shown = within(screen.getByRole('region', { name: 'Screen' }));
+    const shown = onScreen();
     const user = userEvent.setup();
     await way.reduce(async (before, step) => {
       await before;

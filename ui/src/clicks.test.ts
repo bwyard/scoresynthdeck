@@ -4,12 +4,11 @@ import App from './App.svelte';
 import { SETTLE, withNote, WRITE_EVERY } from './clicks.svelte';
 import { HOLD_MS } from './holding';
 import { createSession } from './session.svelte';
-import { createStore } from './test/app';
+import { createStore, onScreen } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { ClickNote } from './types/ClickNote';
 
 const SIGN = { name: 'Click notes are on' };
-const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
 const button = (name: string | RegExp) => onScreen().getByRole('button', { name });
 /** A finger. It also touches a button that is off, which hears nothing of it. */
 const touch = async (thing: Element) => {

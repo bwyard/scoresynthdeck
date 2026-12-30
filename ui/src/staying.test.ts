@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepPlace, stayAt, steer } from './steer';
-import { button, open } from './test/app';
+import { button, open, buttonOnScreen } from './test/app';
 
 const framed = () => document.querySelector('[data-at]')?.textContent.trim();
 
@@ -111,8 +111,6 @@ describe('the frame, when what it is at is replaced', () => {
 });
 
 describe('OK twice on a button that is replaced', () => {
-  const page = () => within(screen.getByRole('region', { name: 'Screen' }));
-  const press = (name: string | RegExp) => page().getByRole('button', { name });
   const openAt = async (...way: readonly string[]) => {
     const { deck, user } = await open();
     await way.reduce(async (before, name) => {
@@ -130,15 +128,15 @@ describe('OK twice on a button that is replaced', () => {
 
   it('ends a recording, and stays where it was recorded', async () => {
     const { ok } = await openAt('Sounds', 'My samples', 'Record a sample');
-    press(/^Start recording/).focus();
+    buttonOnScreen(/^Start recording/).focus();
     await ok('End recording');
     await ok('Record again');
-    expect(press('Give it a name')).toBeVisible();
+    expect(buttonOnScreen('Give it a name')).toBeVisible();
   });
 
   it('goes live, asks how to end it, and stays live', async () => {
     const { deck, ok } = await openAt('Settings', 'Playing live');
-    press('Play live').focus();
+    buttonOnScreen('Play live').focus();
     await ok('Stop playing live');
     await ok('Stay live');
     await ok('Stop playing live');

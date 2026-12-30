@@ -4,7 +4,7 @@ import { outsideText } from './length';
 import { EMPTY, TICKS_IN_BAR } from './song';
 import { steer } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
-import { button, openDrawn, status } from './test/app';
+import { button, openDrawn, status, onScreen } from './test/app';
 import type { Song } from './types/Song';
 
 const note = (bar: number) => ({
@@ -18,7 +18,6 @@ const note = (bar: number) => ({
 });
 const layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [note(1), note(3), note(4)] };
 const LOOP: Song = { ...EMPTY, bars: 4, layers: [layer], canUndo: true };
-const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
 const sheet = () => within(onScreen().getByRole('region', { name: 'Loop' }));
 const loopButton = (length: string) => onScreen().getByRole('button', { name: `Loop ${length}` });
 

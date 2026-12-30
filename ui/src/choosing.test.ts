@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OWN } from './ready';
-import { createStore } from './test/app';
+import { createStore, onScreen } from './test/app';
 import {
   buttonsIn,
   familiesShown,
@@ -15,7 +15,6 @@ import {
   playing,
   press,
   reachable,
-  shown,
   soundsShown,
   where,
 } from './test/choosing';
@@ -72,7 +71,7 @@ describe.each([
       const seen = await inTurn(next, async () => {
         await turn(1, 1);
         const now = session.nameFor(0) ?? '';
-        const button = shown().getByRole('button', { name: now });
+        const button = onScreen().getByRole('button', { name: now });
         expect(button).toHaveAttribute('aria-pressed', 'true');
         return now;
       });
@@ -91,7 +90,7 @@ describe.each([
       rect.mockImplementation(function (this: HTMLElement) {
         return places.get(this) ?? new DOMRect(-9999, -9999, 0, 0);
       });
-      const reached = reachable(shown().getByRole('button', { name: group }));
+      const reached = reachable(onScreen().getByRole('button', { name: group }));
       const missed = buttonsIn(list()).filter((it) => !reached.has(it));
       if (family) await press(family);
       return missed.map(labelOf);
@@ -119,7 +118,10 @@ describe.each([
     // What plays now always shows, also when it is hidden.
     await press('◀ Groups');
     expect(where()).toBe('Piano › Plucked › Banjo');
-    expect(shown().getByRole('button', { name: 'Banjo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(onScreen().getByRole('button', { name: 'Banjo' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 
@@ -179,8 +181,8 @@ describe('a group', () => {
         expect(list().scrollTop).toBeGreaterThan(0);
       });
       const first = PRESETS.find((one) => one.family === family && !one.isStarter)?.name ?? '';
-      expect(isInView(shown().getByRole('button', { name: first }))).toBe(true);
-      expect(isInView(shown().getByRole('heading', { name: family }))).toBe(true);
+      expect(isInView(onScreen().getByRole('button', { name: first }))).toBe(true);
+      expect(isInView(onScreen().getByRole('heading', { name: family }))).toBe(true);
     },
   );
 
@@ -190,7 +192,7 @@ describe('a group', () => {
     await waitFor(() => {
       expect(list().scrollTop).toBeGreaterThan(0);
     });
-    expect(isInView(shown().getByRole('button', { name }))).toBe(true);
+    expect(isInView(onScreen().getByRole('button', { name }))).toBe(true);
   });
 
   it('has the synths under the names of their switches', async () => {
@@ -206,7 +208,9 @@ describe('a group', () => {
     await press('Keys');
     await press('Jazz organ');
     await press('Favorite');
-    expect(shown().getByRole('button', { name: 'Jazz organ' })).toHaveTextContent('Jazz organ ★');
+    expect(onScreen().getByRole('button', { name: 'Jazz organ' })).toHaveTextContent(
+      'Jazz organ ★',
+    );
   });
 });
 
@@ -278,7 +282,7 @@ describe('twice as many sounds', () => {
     await press('Favorite');
     await press('Settings');
     await press(/^Which sounds show/);
-    await fireEvent.click(shown().getByRole('switch', { name: 'BeepBox FM' }));
+    await fireEvent.click(onScreen().getByRole('switch', { name: 'BeepBox FM' }));
     await press('Main');
     expect(session.shelf.off).toEqual(['beepbox']);
     expect(session.shelf.index).toBe(index);

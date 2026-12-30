@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
-import type { UserEvent } from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Arrow } from './steer';
@@ -7,23 +6,11 @@ import { NEW_LAYER } from './test/fake-deck';
 import { inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
-import type { Note } from './types/Note';
+import { TUNE, VOICE, line, pickShown, shownNow } from './test/steps';
 
-const NOTES: Note[] = [
-  { at: 0, length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, chance: 100 },
-  { at: 540, length: 400, note: 64, loudness: 0.5, sound: 'Organ', part: 0, chance: 100 },
-];
-const TUNE: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: NOTES };
 const EMPTY: Layer = NEW_LAYER;
-const VOICE: Layer = { ...NEW_LAYER, sounds: ['Microphone'] };
 const FIRST = { kind: 'layer', layer: 0 } as const;
 
-const line = (name: RegExp | string) => screen.getByRole('button', { name });
-const shownNow = () => screen.getByRole('button', { name: /^What to show/ });
-const pickShown = async (user: UserEvent, name: string) => {
-  await user.click(shownNow());
-  await user.click(line(name));
-};
 const chosen = () =>
   within(screen.getByRole('group', { name: 'Steps' }))
     .getAllByRole('button')

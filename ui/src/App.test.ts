@@ -5,7 +5,7 @@ import { nameOf } from './help';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
-import { button, createStore, open, status } from './test/app';
+import { button, createStore, open, status, onScreen } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 it('shows nothing until it knows whether it is the deck or a computer', async () => {
@@ -160,7 +160,7 @@ it.each([true, false])(
   'has the same pages on the deck and the computer, and a beat that fits it: deck %s',
   async (device) => {
     const { user } = await open({ device });
-    const shown = within(screen.getByRole('region', { name: 'Screen' }));
+    const shown = onScreen();
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
     expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
     await user.click(shown.getByRole('button', { name: 'Beat' }));

@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import type { Store } from './buttons.svelte';
-import { createStore } from './test/app';
+import { createStore, onScreen } from './test/app';
 import {
   inTurn,
   labelOf,
@@ -10,13 +10,12 @@ import {
   part,
   playing,
   press,
-  shown,
   soundsShown,
   status,
 } from './test/choosing';
 import { PRESETS, REAL, startingOff } from './test/real-sounds';
 
-const switchCalled = (name: string) => shown().getByRole('switch', { name });
+const switchCalled = (name: string) => onScreen().getByRole('switch', { name });
 const toggle = async (...names: readonly string[]) => {
   await press('Settings');
   await press(/^Which sounds show/);
@@ -27,10 +26,10 @@ describe('which sounds show', () => {
   it('starts with all of them, and says how many each switch has', async () => {
     const { deck } = await open();
     await press('Settings');
-    const page = shown().getByRole('button', { name: /^Which sounds show/ });
+    const page = onScreen().getByRole('button', { name: /^Which sounds show/ });
     expect(page).toHaveTextContent('All of them');
     await fireEvent.click(page);
-    const switches = shown().getAllByRole('switch');
+    const switches = onScreen().getAllByRole('switch');
     expect(switches.map(labelOf)).toEqual(REAL.switches.map(({ name }) => name));
     const counts = switches.map((it) => Number(/· (\d+)/.exec(it.textContent)?.[1]));
     expect(counts.reduce((sum, count) => sum + count, 0)).toBe(PRESETS.length);
@@ -44,7 +43,7 @@ describe('which sounds show', () => {
     await toggle('BeepBox FM');
     expect(switchCalled('BeepBox FM')).toHaveAttribute('aria-checked', 'false');
     await press('All settings');
-    expect(shown().getByRole('button', { name: /^Which sounds show/ })).toHaveTextContent(
+    expect(onScreen().getByRole('button', { name: /^Which sounds show/ })).toHaveTextContent(
       '8 of 9 kinds are on',
     );
     first.unmount();
@@ -53,7 +52,7 @@ describe('which sounds show', () => {
     expect(soundsShown()).not.toContain('Banjo');
     const hidden = PRESETS.filter((one) => one.group === 'Plucked' && one.switchId === 'beepbox');
     const text = `${String(hidden.length)} more are switched off`;
-    expect(shown().getByText(text)).toBeVisible();
+    expect(onScreen().getByText(text)).toBeVisible();
     await press('Which sounds show');
     await fireEvent.click(switchCalled('BeepBox FM'));
     await press('Sounds');
@@ -81,7 +80,7 @@ describe('which sounds show', () => {
     await press('Keys');
     const keys = PRESETS.filter(({ group }) => group === 'Keys').length;
     const all = `All ${String(keys)} sounds of this group are switched off`;
-    expect(shown().getByText((text) => text.startsWith(all))).toBeVisible();
+    expect(onScreen().getByText((text) => text.startsWith(all))).toBeVisible();
     await press('Favorites');
     await press('Trumpet, Strings, brass');
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ready' }));
@@ -132,7 +131,7 @@ describe('which sounds show', () => {
       const { session } = await openSounds(REAL, store);
       expect(session.showing.off).toEqual([]);
       await press('Recent');
-      expect(shown().getByText(/^Nothing yet\./)).toBeVisible();
+      expect(onScreen().getByText(/^Nothing yet\./)).toBeVisible();
     },
   );
 });

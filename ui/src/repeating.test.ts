@@ -1,14 +1,14 @@
-import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { NO_HELP } from './easy';
 import { openKnobs } from './test/open-knobs';
+import { onScreen } from './test/app';
 
 const NAMES = ['Quarter', 'Eighth', '16th', '32nd'];
 const LENGTHS = ['quarter', 'eighth', 'sixteenth', 'thirtySecond'];
 
 const open = async (device = true) => {
   const opened = await openKnobs(device);
-  const page = within(screen.getByRole('region', { name: 'Screen' }));
+  const page = onScreen();
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => opened.user.click(button(name));
   return { ...opened, page, button, press };

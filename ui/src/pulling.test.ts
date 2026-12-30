@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import type { Deck } from './deck';
 import { PIANO } from './parts';
 import { stays } from './pulling.svelte';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
+import { onScreen } from './test/app';
 
 /** A deck with two layers of the organ, which begin at these moments. */
 const LAYERS = [[230, 700], [10]];
@@ -29,7 +30,7 @@ const played = (deck: Deck) =>
 const open = async () => {
   const opened = await openKnobs(true);
   const { deck, user } = opened;
-  const page = within(screen.getByRole('region', { name: 'Screen' }));
+  const page = onScreen();
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => user.click(button(name));
   await press('Build');
