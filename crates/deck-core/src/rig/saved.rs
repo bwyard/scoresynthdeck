@@ -2,6 +2,7 @@
 
 use super::boxes::{BoxKind, DIALS, choice_of, chosen, name_of, named};
 use super::moves::RigCause;
+use super::units::RigUnit;
 use super::{Rig, end, start};
 use crate::mix::is_first;
 use crate::ready::READY;
@@ -27,8 +28,10 @@ pub struct SavedRig {
     ready: Option<String>,
     #[serde(default)]
     sliders: [f32; 4],
-    /// In the order of the sound.
     boxes: Vec<SavedBox>,
+    /// In the order of the sound.
+    #[serde(default)]
+    row: Vec<RigUnit>,
     cables: Vec<SavedCable>,
     #[serde(default)]
     movers: Vec<SavedMover>,
@@ -122,6 +125,7 @@ impl From<Rig> for SavedRig {
             ready: ready.map(|ready| ready.name.to_owned()),
             sliders: rig.sliders,
             boxes: boxes.collect(),
+            row: rig.row.iter().collect(),
             cables: rig
                 .patch
                 .cables()
@@ -185,6 +189,7 @@ impl From<SavedRig> for Rig {
             next: Some(saved.next)
                 .filter(|next| next.is_sound())
                 .unwrap_or_default(),
+            row: saved.row.into_iter().collect(),
             ..Self::default()
         };
         let boxes = saved.boxes.into_iter();
@@ -195,7 +200,7 @@ impl From<SavedRig> for Rig {
         });
         let movers = saved.movers.into_iter();
         let patch = movers.fold(joined, |patch, own| own.put_in(&patch).unwrap_or(patch));
-        Self { patch, ..rig }
+        Self { patch, ..rig }.in_a_row()
     }
 }
 

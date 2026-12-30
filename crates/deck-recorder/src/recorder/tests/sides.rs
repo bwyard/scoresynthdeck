@@ -318,3 +318,51 @@ fn a_change_of_a_note_and_of_its_group_are_undone_one_by_one() {
         assert!((recorder.song().mix.levels.fade - 0.2).abs() < f32::EPSILON);
     }
 }
+
+#[test]
+fn a_pad_gets_an_effect_and_undo_goes_back_one_step_at_a_time() {
+    let effects = |how| Change::Effects {
+        what: Sent::Part { part: 4 },
+        how,
+    };
+    let slid = |value| effects(RigChange::Slider { slider: 0, value });
+    let ready = effects(RigChange::Ready { ready: Some(0) });
+    let first = Recorder::default().edited(ready);
+    assert_eq!(first.parts()[4].strip.through.rig, 1);
+    assert_eq!(first.song().parts[4], first.parts()[4]);
+    let turned = first.clone().edited(slid(0.7)).edited(slid(0.9));
+    assert_ne!(turned.song().rigs, first.song().rigs);
+    let once = turned.undone();
+    assert_eq!(once.song().rigs, first.song().rigs);
+    assert_eq!(once.parts()[4].strip.through.rig, 1);
+    let none = once.undone();
+    assert_eq!(none.song().rigs, []);
+    assert_eq!(none.parts(), &first_parts());
+    // What can't be done is no step.
+    let out = effects(RigChange::TakeOut { id: Some(9) });
+    assert!(!none.edited(out).can_undo());
+}
+
+#[test]
+fn a_first_turn_of_a_shared_effect_is_one_step_with_the_rest_of_the_turn() {
+    let sent = |part| Change::Through {
+        what: Sent::Part { part },
+        to: Through { rig: 1, share: 1.0 },
+    };
+    let ready = Change::Rig {
+        rig: 0,
+        how: RigChange::Ready { ready: Some(0) },
+    };
+    let both = [ready, sent(4), sent(5)];
+    let shared = both.into_iter().fold(Recorder::default(), Recorder::edited);
+    let slid = |value| Change::Effects {
+        what: Sent::Part { part: 4 },
+        how: RigChange::Slider { slider: 0, value },
+    };
+    let turned = shared.clone().edited(slid(0.7)).edited(slid(0.9));
+    let ways = |it: &Recorder| [4, 5].map(|part| it.parts()[part].strip.through.rig);
+    assert_eq!(ways(&turned), [2, 1]);
+    let once = turned.undone();
+    assert_eq!(ways(&once), [1, 1]);
+    assert_eq!(once.song().rigs, shared.song().rigs);
+}

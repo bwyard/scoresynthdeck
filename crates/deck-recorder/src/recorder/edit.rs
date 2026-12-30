@@ -26,6 +26,10 @@ impl Recorder {
         if let Change::Through {
             what: Sent::Part { .. },
             ..
+        }
+        | Change::Effects {
+            what: Sent::Part { .. },
+            ..
         } = change
         {
             return self.sent(change);
@@ -60,7 +64,7 @@ impl Recorder {
         }
         let has_kick = before.mixer.kick.is_some();
         let mut next = before.changed(change);
-        if let Change::Rig { .. } = change
+        if let Change::Rig { .. } | Change::Effects { .. } = change
             && !has_kick
         {
             next.mixer.kick = next.mixer.kick.and(guess);
@@ -123,13 +127,23 @@ impl Recorder {
         }
     }
 
-    /// Sends the keys or a pad through an effect. All of one turn is one change.
+    /// Sends the keys or a pad through an effect, or changes the one it has. All of one turn is one change.
     fn sent(self, change: Change) -> Self {
         let goes_on = self.goes_on(change);
-        let song = self.to_save().changed(change);
-        let is_same = song.parts == self.parts;
-        let new: Vec<_> = (0_u8..).zip(song.parts).collect();
-        let mut next = self.with_parts(&new, &[]);
+        let Song {
+            parts, rigs, mixer, ..
+        } = self.to_save().changed(change);
+        let is_same = parts == self.parts;
+        let song = Song {
+            rigs,
+            mixer,
+            ..Song::clone(&self.song)
+        };
+        if is_same && song != *self.song {
+            return self.gone_on_to(Arc::new(song), change);
+        }
+        let new: Vec<_> = (0_u8..).zip(parts).collect();
+        let mut next = self.with_parts_in(song, &new, &[]);
         if goes_on && !is_same {
             next.before.pop();
         }
@@ -184,6 +198,11 @@ impl Recorder {
             parts.push((*part, Part { strip, ..*to }));
             (song, parts)
         });
+        self.with_parts_in(song, &parts, samples)
+    }
+
+    /// The same in a song that has other effects by now. Undo takes them away again too.
+    fn with_parts_in(self, song: Song, parts: &[(u8, Part)], samples: &[Sample]) -> Self {
         let before = Arc::clone(&self.song);
         let count = self.before.len();
         let has_changed = parts.iter().any(|(part, to)| {
@@ -194,8 +213,7 @@ impl Recorder {
             song: Arc::new(song),
             ..self
         }
-        .with_parts(&parts, samples);
-        // Undo takes the effects away again too.
+        .with_parts(parts, samples);
         let last = count.min(MOST_UNDOS - 1);
         if let Some(last) = next.before.get_mut(last).filter(|_| has_changed) {
             last.song = before;

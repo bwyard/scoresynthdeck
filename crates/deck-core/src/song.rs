@@ -391,6 +391,11 @@ pub enum Change {
         rig: u8,
         how: RigChange,
     },
+    /// Changes the effect that something goes through. It gets one of its own when it has none.
+    Effects {
+        what: Sent,
+        how: RigChange,
+    },
     /// Sends something through an effect of the song.
     Through {
         what: Sent,
@@ -473,7 +478,7 @@ impl Change {
                 how: Arrange::Ending { .. },
             }
             | Self::Through { .. } => true,
-            Self::Rig { how, .. } => how.is_turn(),
+            Self::Rig { how, .. } | Self::Effects { how, .. } => how.is_turn(),
             Self::Notes { how } => {
                 matches!(how, SpanChange::Higher { .. } | SpanChange::Louder { .. })
             }
@@ -512,6 +517,13 @@ impl Change {
                     how: before,
                 },
             ) => rig == other && how.goes_on_from(before),
+            (
+                Self::Effects { what, how },
+                Self::Effects {
+                    what: other,
+                    how: before,
+                },
+            ) => what == other && how.goes_on_from(before),
             (
                 Self::Through { what, to },
                 Self::Through {
@@ -736,7 +748,9 @@ impl Song {
             Change::LevelEverywhere { layer } => return self.with_level_everywhere(layer),
             Change::Effect { dial, value } => self.effects = self.effects.with(dial, value),
             Change::Mix { dial, value } => self.mix.levels = self.mix.levels.with(dial, value),
-            Change::Rig { .. } | Change::Through { .. } => return self.rigged(change),
+            Change::Rig { .. } | Change::Effects { .. } | Change::Through { .. } => {
+                return self.rigged(change);
+            }
             Change::Strip { .. }
             | Change::StripEverywhere { .. }
             | Change::Off { .. }

@@ -154,6 +154,7 @@ impl Song {
     pub(crate) fn rigged(self, change: Change) -> Self {
         match change {
             Change::Rig { rig, how } => self.with_rig_changed(rig, how),
+            Change::Effects { what, how } => self.with_effects_of(what, how),
             Change::Through { what, to } if to.is_sound() => self.sent_through(what, to),
             _ => self,
         }
@@ -178,6 +179,69 @@ impl Song {
         } else {
             self
         }
+    }
+
+    /// Changes the effect of one sound, and of nothing else. If others go through the same one, it gets one of its own
+    /// first. It is the same song when all effects are taken.
+    fn with_effects_of(self, what: Sent, how: RigChange) -> Self {
+        let Some(way) = self.way_of(what) else {
+            return self;
+        };
+        let used = numbered(&self.rigs, way.rig).filter(|rig| !rig.is_empty());
+        let own = used.filter(|_| self.ways_to(way.rig) == 1);
+        let start = used.copied().unwrap_or_default();
+        let free = || (1..=RIGS as u8).find(|rig| self.is_free(*rig, way.rig));
+        let Some(number) = own.map(|_| way.rig).or_else(free) else {
+            return self;
+        };
+        let at = number - 1;
+        let place = usize::from(at);
+        let placed = Self {
+            rigs: with_rig(self.rigs.clone(), place, &start),
+            ..self.clone()
+        };
+        let next = placed.with_rig_changed(at, how);
+        let new = next.rigs.get(place).copied().unwrap_or_default();
+        let is_too_full = !fits(&next.rigs) && points(&next.rigs) >= points(&self.rigs);
+        if new == start || is_too_full {
+            return self;
+        }
+        let to = if new.is_empty() {
+            Through::default()
+        } else {
+            Through { rig: number, ..way }
+        };
+        next.sent_through(what, to)
+    }
+
+    /// Whether there is no effect here, and nothing waits for one. The sound that looks for a place can.
+    fn is_free(&self, rig: u8, own: u8) -> bool {
+        let is_empty = numbered(&self.rigs, rig).is_none_or(Rig::is_empty);
+        is_empty && self.ways_to(rig) == usize::from(rig == own)
+    }
+
+    fn way_of(&self, what: Sent) -> Option<Through> {
+        match what {
+            Sent::Part { part } => Some(self.parts.get(usize::from(part))?.strip.through),
+            Sent::Layer { layer } => Some(self.layers.get(layer)?.strip.through),
+            Sent::Group { group } => Some(self.mixer.way_of_group(group)),
+            Sent::Song => Some(self.mixer.through),
+        }
+    }
+
+    /// How many sounds, notes and effects go into this one.
+    fn ways_to(&self, rig: u8) -> usize {
+        let strips = self.all_layers().flat_map(|layer| {
+            let notes = layer.notes.iter().map(|note| note.voice.strip);
+            notes.chain([layer.strip])
+        });
+        let strips = strips.chain(self.parts.iter().map(|part| part.strip));
+        let ways = strips.map(|strip| strip.through);
+        ways.chain(self.mixer.groups)
+            .chain([self.mixer.through])
+            .chain(self.rigs.iter().map(Rig::next))
+            .filter(|way| way.rig == rig)
+            .count()
     }
 
     fn would_go_in_a_circle(&self, rig: u8, how: RigChange) -> bool {
@@ -246,5 +310,77 @@ mod tests {
         assert_eq!(ready("Big hall").mixer.kick, None);
         let song = ready("Pumping room");
         assert_eq!(song.mixer.kick, Some(Song::default().kick()));
+    }
+
+    const PAD: Sent = Sent::Part { part: 1 };
+    const KEYS: Sent = Sent::Part { part: 0 };
+
+    fn put(song: Song, what: Sent, kind_of_box: BoxKind) -> Song {
+        let how = RigChange::Put { kind_of_box };
+        song.changed(Change::Effects { what, how })
+    }
+
+    fn effect_of(song: &Song, what: Sent) -> Option<Rig> {
+        numbered(&song.rigs, song.way_of(what)?.rig).copied()
+    }
+
+    #[test]
+    fn a_sound_gets_an_effect_of_its_own_and_loses_it_again() {
+        let sounds = [
+            PAD,
+            KEYS,
+            Sent::Song,
+            Sent::Group {
+                group: SoundGroup::Two,
+            },
+        ];
+        let kinds = [
+            BoxKind::Filter,
+            BoxKind::Echo,
+            BoxKind::Phaser,
+            BoxKind::Level,
+        ];
+        let all = sounds.into_iter().zip(kinds);
+        let song = all.fold(Song::default(), |song, (what, kind)| put(song, what, kind));
+        assert_eq!(song.rigs.len(), 4);
+        for (what, kind) in sounds.into_iter().zip(kinds) {
+            let own = effect_of(&song, what).unwrap();
+            let boxes: Vec<_> = own
+                .patch
+                .boxes()
+                .map(|(_, own)| BoxKind::of(&own))
+                .collect();
+            assert_eq!(boxes, [kind]);
+        }
+        let none = sounds.into_iter().fold(song, |song, what| {
+            let how = RigChange::TakeOut { id: Some(0) };
+            song.changed(Change::Effects { what, how })
+        });
+        assert_eq!(none, Song::default());
+    }
+
+    #[test]
+    fn a_change_for_one_sound_leaves_the_others_as_they_are() {
+        let to = Through { rig: 1, share: 0.3 };
+        let song = put(Song::default(), PAD, BoxKind::Filter);
+        let song = song.changed(Change::Through { what: KEYS, to });
+        let next = put(song.clone(), KEYS, BoxKind::Echo);
+        assert_eq!(effect_of(&next, PAD), effect_of(&song, PAD));
+        assert_eq!(effect_of(&next, KEYS).unwrap().patch.boxes().count(), 2);
+        assert_eq!(next.way_of(KEYS), Some(Through { rig: 2, share: 0.3 }));
+        // Now both have their own.
+        assert_eq!(put(next, KEYS, BoxKind::Level).rigs.len(), 2);
+    }
+
+    #[test]
+    fn without_a_free_place_nothing_changes() {
+        let sounds = (0..=RIGS as u8).map(|part| Sent::Part { part });
+        let full = sounds.fold(Song::default(), |song, what| {
+            put(song, what, BoxKind::Level)
+        });
+        assert_eq!(full.rigs.len(), RIGS);
+        assert_eq!(full.parts[RIGS].strip.through, Through::default());
+        let what = Sent::Layer { layer: 9 };
+        assert_eq!(put(full.clone(), what, BoxKind::Level), full);
     }
 }

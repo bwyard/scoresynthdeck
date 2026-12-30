@@ -44,6 +44,15 @@ fn takes_away(change: Change) -> bool {
             | Change::Rig {
                 how: RigChange::Ready { .. }
                     | RigChange::Remove { .. }
+                    | RigChange::TakeOut { .. }
+                    | RigChange::Cut { .. }
+                    | RigChange::Still { .. },
+                ..
+            }
+            | Change::Effects {
+                how: RigChange::Ready { .. }
+                    | RigChange::Remove { .. }
+                    | RigChange::TakeOut { .. }
                     | RigChange::Cut { .. }
                     | RigChange::Still { .. },
                 ..
