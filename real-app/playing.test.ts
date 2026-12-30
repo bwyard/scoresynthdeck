@@ -15,6 +15,7 @@ import {
   STATUS,
   waitForRecording,
   writesNotes,
+  openNotes,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -466,11 +467,6 @@ describe('the list of steps', () => {
 
 describe('groups and the volume, while notes are changed', () => {
   const GROUP = '.device [aria-label^="Layer 1:"] [aria-pressed=true]';
-  const openNotes = async () => {
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
-  };
   const openGroups = async () => {
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Groups');
@@ -489,7 +485,7 @@ describe('groups and the volume, while notes are changed', () => {
   it('puts a layer that was made on Notes in the group of the piano', async () => {
     await app.press('New');
     await app.press('Note 60');
-    await openNotes();
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await hearNothing(app);
@@ -502,12 +498,12 @@ describe('groups and the volume, while notes are changed', () => {
     await app.pressOnScreen('Layer 1 › Group 1');
     await expect.poll(() => app.text(GROUP)).toBe('Group 1');
     await app.set('Group 1', '0');
-    await openNotes();
+    await openNotes(app);
     expect(await loudnessAfter('Higher note', 'C#4')).toBeLessThan(0.0005);
     await openGroups();
     await app.set('Group 1', '100');
     await app.set('Group 2', '0');
-    await openNotes();
+    await openNotes(app);
     expect(await loudnessAfter('Higher note', 'D4')).toBeGreaterThan(0.02);
   });
 
@@ -524,7 +520,7 @@ describe('groups and the volume, while notes are changed', () => {
   });
 
   it('makes a changed note softer with the volume of everything, which Undo leaves alone', async () => {
-    await openNotes();
+    await openNotes(app);
     const full = await loudnessAfter('Higher note', 'D#4');
     await app.set('Volume', '30');
     await app.press('Undo');
@@ -543,7 +539,7 @@ describe('groups and the volume, while notes are changed', () => {
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await openGroups();
     expect(await app.text(GROUP)).toBe('Group 1');
-    await openNotes();
+    await openNotes(app);
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D#4');
   });
 });

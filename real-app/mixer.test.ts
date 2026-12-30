@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, saveSong, STATUS } from './checks';
+import { hear, hearNothing, saveSong, STATUS, expectRoom } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -14,9 +14,6 @@ const OTHER = '3 Snare';
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
 
-const hasRoom = async () => {
-  expect(await app.textThatDoesNotFit()).toEqual([]);
-};
 const loudest = async (pad: string) => {
   await hearNothing(app);
   app.ear.forget();
@@ -30,11 +27,11 @@ describe('the mixer', () => {
     await app.press('New');
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Effects');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Mixer');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Whole song');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Whole song');
   });
 
@@ -71,7 +68,7 @@ describe('the mixer', () => {
     await app.pressOnScreen('Place');
     await app.setOnScreen(KICK, '100');
     await expect.poll(() => app.texts(`.device [aria-label="${KICK}"] b`)).toEqual(['Right 100']);
-    await hasRoom();
+    await expectRoom(app);
     // Otherwise the screen still has the name of the first file.
     await app.pressOnScreen(`Only ${OTHER}`);
     await app.pressOnScreen(`Only ${OTHER}`);

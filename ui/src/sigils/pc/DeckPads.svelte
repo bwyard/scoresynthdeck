@@ -11,11 +11,6 @@
 
   let group = $state<HTMLElement>();
   const roving = createRoving(() => pads.length, 4);
-  const moveFrom = (at: number) => (key: string) => {
-    const next = roving.after(at, key);
-    if (next !== undefined) group?.querySelectorAll('button')[next]?.focus();
-    return next !== undefined;
-  };
 </script>
 
 <!-- They have no words, as on the real one. The name of the sound is said when the mouse is on it. -->
@@ -30,7 +25,7 @@
         { lit: session.lights.isPlaying(at + 1), chosen: session.selected === at + 1 },
       ]}
       tabindex={roving.tabindex(at)}
-      onmove={moveFrom(at)}
+      onmove={(key) => roving.move(group, at, key)}
       onpress={(by) => {
         roving.stay(at);
         session.hitPad(by, at + 1);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { noteName } from '../notes';
+  import { percent } from '../placing';
   import { placeIn } from '../pointing';
   import type { Session } from '../session.svelte';
   import { type Hand, MARKS, noteAt, placeOfNote } from '../theremin';
@@ -10,7 +11,6 @@
 
   let hand = $state.raw<Hand | undefined>();
   let finger: number | undefined;
-  const percent = (part: number) => `${String(part * 100)}%`;
 
   type Pointer = PointerEvent & { currentTarget: HTMLElement };
   const move = (event: Pointer) => {

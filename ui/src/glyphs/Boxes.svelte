@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { percent } from '../placing';
   import type { Boxed } from '../length';
 
   type Props = { boxes: Boxed };
@@ -13,7 +14,7 @@
   {#each all as box (box)}
     <i
       class={{ now: box === at, later: at !== null && box > at }}
-      style:--part={box === at ? `${String(boxes.part * 100)}%` : undefined}
+      style:--part={box === at ? percent(boxes.part) : undefined}
     ></i>
   {/each}
 </span>

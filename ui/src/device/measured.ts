@@ -1,4 +1,4 @@
-import { type Area, CASE, type Item } from './measurements';
+import { type Area, CASE, type Item, middleOf } from './measurements';
 import { depthOf, FOOT, type Plan, type Port, PORT_DEPTH } from './plan';
 
 /** Tabloid, on its side. It can be printed smaller: the numbers are what counts. */
@@ -35,7 +35,6 @@ const down = (places: readonly number[], x: number, length: number) =>
   )}</g>`;
 
 const shown = (item: Item) => item.window ?? item;
-const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
 /** These lie right below another part, so their names stand lower. */
 const LOWER: readonly string[] = ['Heat sink', 'USB hub', 'Insulation'];
 const wordsAt = (item: Item) => {

@@ -37,6 +37,9 @@ export const LENGTHS: readonly { readonly length: NoteLength; readonly name: str
   ['quarter', 'eighth', 'sixteenth', 'thirtySecond'] as const
 ).map((length) => ({ length, name: lengthName(TICKS[length]) }));
 
+/** How long a step is until somebody says something else. */
+export const FIRST_GRID: Grid = { length: 'sixteenth', triplet: false };
+
 /** How long a step is. Three triplets take the time of two. */
 export const ticksIn = ({ length, triplet }: Grid) =>
   triplet ? (TICKS[length] * 2) / 3 : TICKS[length];

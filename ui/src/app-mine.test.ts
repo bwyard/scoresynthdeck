@@ -1,17 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { STILL } from './movement';
 import { SAMPLE } from './samples';
 import { PLAIN } from './shape';
-import { button, createStore, open, status } from './test/app';
+import { button, createStore, open, status, onScreen, buttonOnScreen } from './test/app';
 import type { KeptSound } from './types/KeptSound';
 import type { Part } from './types/Part';
 
-const page = () => within(screen.getByRole('region', { name: 'Screen' }));
-const press = (name: string | RegExp) => page().getByRole('button', { name });
-const where = () => page().getByRole('heading', { level: 2 }).textContent.trim();
+const where = () => onScreen().getByRole('heading', { level: 2 }).textContent.trim();
 const sounds = () =>
-  page()
+  onScreen()
     .getAllByRole('button')
     .filter((it) => it.hasAttribute('aria-pressed') && it.getAttribute('aria-label') === null)
     .map((it) => it.textContent.trim());
@@ -41,12 +39,12 @@ const openMine = async (
   const { deck, user } = await open(start, store);
   deck.setKept(kept);
   await user.click(button('Sounds'));
-  await user.click(press('My sounds'));
+  await user.click(buttonOnScreen('My sounds'));
   const type = async (letters: string) => {
-    await user.click(press('Clear'));
+    await user.click(buttonOnScreen('Clear'));
     await letters.split('').reduce(async (before, letter) => {
       await before;
-      await user.click(press(letter));
+      await user.click(buttonOnScreen(letter));
     }, Promise.resolve());
   };
   return { deck, user, type, store };
@@ -61,25 +59,25 @@ const playedBy = (part: Part) => Array.from({ length: 17 }, () => part);
 describe('keeping a sound', () => {
   it('asks for a name, and then the sound is called that', async () => {
     const { deck, user, type } = await openMine([], { parts: playedBy(TURNED) });
-    expect(page().getByText(/^Nothing is kept yet/)).toBeVisible();
-    expect(press('Rename')).toBeDisabled();
-    expect(press('Throw away')).toBeDisabled();
-    await user.click(press('Keep this sound'));
+    expect(onScreen().getByText(/^Nothing is kept yet/)).toBeVisible();
+    expect(buttonOnScreen('Rename')).toBeDisabled();
+    expect(buttonOnScreen('Throw away')).toBeDisabled();
+    await user.click(buttonOnScreen('Keep this sound'));
     await type('RUST');
-    await user.click(press('Keep it'));
+    await user.click(buttonOnScreen('Keep it'));
     expect(deck.keepSound).toHaveBeenCalledWith(0, 'Rust');
     await waitFor(() => {
       expect(where()).toBe('Piano › My sounds › Rust');
     });
     expect(status()).toHaveTextContent('Kept as Rust. It is in My sounds in every song');
-    expect(press('Rust')).toHaveAttribute('aria-pressed', 'true');
+    expect(buttonOnScreen('Rust')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('takes a name from the keyboard at once, and plays nothing of it', async () => {
     const { deck, user } = await openMine();
-    await user.click(press('Keep this sound'));
+    await user.click(buttonOnScreen('Keep this sound'));
     await user.keyboard('a r2 ');
-    expect(page().getByRole('textbox')).toHaveValue('Classic syntha r2 ');
+    expect(onScreen().getByRole('textbox')).toHaveValue('Classic syntha r2 ');
     expect(deck.play).not.toHaveBeenCalled();
     expect(deck.record).not.toHaveBeenCalled();
     expect(deck.run).not.toHaveBeenCalled();
@@ -87,9 +85,9 @@ describe('keeping a sound', () => {
 
   it('keeps the sound that was there when somebody began, whatever is hit meanwhile', async () => {
     const { deck, user } = await openMine();
-    await user.click(press('Keep this sound'));
+    await user.click(buttonOnScreen('Keep this sound'));
     await hit(user, 3);
-    await user.click(press('Keep it'));
+    await user.click(buttonOnScreen('Keep it'));
     expect(deck.keepSound).toHaveBeenCalledWith(0, 'Classic synth');
     await waitFor(() => {
       expect(status()).toHaveTextContent('Kept as Classic synth');
@@ -100,21 +98,21 @@ describe('keeping a sound', () => {
 
   it('keeps nothing when somebody goes back, or when the disk is full', async () => {
     const { deck, user } = await openMine();
-    await user.click(press('Keep this sound'));
-    await user.click(press('Back'));
+    await user.click(buttonOnScreen('Keep this sound'));
+    await user.click(buttonOnScreen('Back'));
     expect(deck.keepSound).not.toHaveBeenCalled();
     deck.keepSound.mockRejectedValueOnce('the disk is full');
-    await user.click(press('Keep this sound'));
-    await user.click(press('Keep it'));
+    await user.click(buttonOnScreen('Keep this sound'));
+    await user.click(buttonOnScreen('Keep it'));
     await waitFor(() => {
       expect(status()).toHaveTextContent('Not kept: the disk is full');
     });
-    expect(page().getByText(/^Nothing is kept yet/)).toBeVisible();
+    expect(onScreen().getByText(/^Nothing is kept yet/)).toBeVisible();
   });
 
   it('says that it is changed when a knob is turned after that', async () => {
     const { deck, user } = await openMine([keptAs(5, 'Rust')], { parts: playedBy(TURNED) });
-    await user.click(press('Rust'));
+    await user.click(buttonOnScreen('Rust'));
     expect(where()).toBe('Piano › My sounds › Rust');
     const turned = { ...TURNED, knobs: [0.9, 0.72, 0.5, 0.5] };
     deck.tell('parts', playedBy(turned));
@@ -136,14 +134,14 @@ describe('keeping a sound', () => {
 describe('using a kept sound', () => {
   it('goes on pad after pad, and is heard', async () => {
     const { deck, user } = await openMine([keptAs(5, 'Rust'), keptAs(6, 'Glow')]);
-    await user.click(press('Rust'));
+    await user.click(buttonOnScreen('Rust'));
     expect(deck.useSound).toHaveBeenLastCalledWith(5, 0);
     await waitFor(() => {
       expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 0 }));
     });
     await hit(user, 4);
-    expect(press('My sounds')).toHaveAttribute('aria-current', 'true');
-    await user.click(press('Glow'));
+    expect(buttonOnScreen('My sounds')).toHaveAttribute('aria-current', 'true');
+    await user.click(buttonOnScreen('Glow'));
     expect(deck.useSound).toHaveBeenLastCalledWith(6, 4);
     await waitFor(() => {
       expect(button(/^Pad 4, Glow/)).toBeVisible();
@@ -154,45 +152,45 @@ describe('using a kept sound', () => {
 
   it('is found by its letters and can be a favourite, also under another name', async () => {
     const { deck, user, type } = await openMine([keptAs(5, 'Rust')]);
-    await user.click(press('Rust'));
-    await user.click(press('Favorite'));
-    await user.click(press('Rename'));
+    await user.click(buttonOnScreen('Rust'));
+    await user.click(buttonOnScreen('Favorite'));
+    await user.click(buttonOnScreen('Rename'));
     await type('GLOW');
-    await user.click(press('Take this name'));
+    await user.click(buttonOnScreen('Take this name'));
     expect(deck.nameSound).toHaveBeenCalledWith(5, 'Glow');
-    await user.click(await page().findByRole('button', { name: 'Favorites' }));
-    expect(press('Glow, My sounds')).toHaveAttribute('aria-pressed', 'true');
-    await user.click(press('Find a sound'));
-    await user.click(press('G'));
-    await user.click(press('L'));
-    expect(press('Glow, My sounds')).toBeVisible();
+    await user.click(await onScreen().findByRole('button', { name: 'Favorites' }));
+    expect(buttonOnScreen('Glow, My sounds')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(buttonOnScreen('Find a sound'));
+    await user.click(buttonOnScreen('G'));
+    await user.click(buttonOnScreen('L'));
+    expect(buttonOnScreen('Glow, My sounds')).toBeVisible();
   });
 
   it('gives the new name to the one that was asked about, whatever is hit meanwhile', async () => {
     const { deck, user, type } = await openMine([keptAs(5, 'Rust'), keptAs(6, 'Glow')]);
     await hit(user, 3);
-    await user.click(press('Glow'));
+    await user.click(buttonOnScreen('Glow'));
     await hit(user, 2);
-    await user.click(press('Rust'));
-    await user.click(press('Rename'));
+    await user.click(buttonOnScreen('Rust'));
+    await user.click(buttonOnScreen('Rename'));
     await hit(user, 3);
     await type('BASS');
-    await user.click(press('Take this name'));
+    await user.click(buttonOnScreen('Take this name'));
     expect(deck.nameSound).toHaveBeenCalledWith(5, 'Bass');
-    await user.click(press('Rename'));
+    await user.click(buttonOnScreen('Rename'));
     await hit(user, 4);
-    await user.click(press('Take this name'));
+    await user.click(buttonOnScreen('Take this name'));
     expect(deck.nameSound).toHaveBeenLastCalledWith(6, 'Glow');
   });
 
   it('goes back to the name of the old sound with Undo', async () => {
     const { deck, user } = await openMine([keptAs(5, 'Rust')]);
-    await user.click(press('Keys'));
-    await user.click(press('Church organ'));
+    await user.click(buttonOnScreen('Keys'));
+    await user.click(buttonOnScreen('Church organ'));
     const organ = { ...TURNED, knobs: [0.9, 0.5, 0.5, 0.5], shape: PLAIN, movement: STILL };
     deck.tell('parts', playedBy(organ));
-    await user.click(press('My sounds'));
-    await user.click(press('Rust'));
+    await user.click(buttonOnScreen('My sounds'));
+    await user.click(buttonOnScreen('Rust'));
     expect(where()).toBe('Piano › My sounds › Rust');
     deck.tell('parts', playedBy(organ));
     await waitFor(() => {
@@ -203,14 +201,14 @@ describe('using a kept sound', () => {
   it('is known again when a song with it opens, and not when another synth took its place', async () => {
     const start = { parts: playedBy(TURNED) };
     const { deck, user } = await openMine([keptAs(5, 'Rust')], start);
-    await user.click(press('Songs'));
-    await user.click(await page().findByRole('button', { name: /2025/ }));
+    await user.click(buttonOnScreen('Songs'));
+    await user.click(await onScreen().findByRole('button', { name: /2025/ }));
     await waitFor(() => {
-      expect(page().getByText('Rust')).toBeVisible();
+      expect(onScreen().getByText('Rust')).toBeVisible();
     });
     deck.tell('parts', playedBy({ ...TURNED, sound: 2 }));
     await waitFor(() => {
-      expect(page().queryByText('Rust')).not.toBeInTheDocument();
+      expect(onScreen().queryByText('Rust')).not.toBeInTheDocument();
     });
   });
 
@@ -218,10 +216,10 @@ describe('using a kept sound', () => {
     const cut = { id: 7, root: 60, fine: 0, play: 'held', backwards: true, piece: 0 } as const;
     const door = { ...TURNED, sound: SAMPLE, sample: cut };
     const { user } = await openMine([keptAs(5, 'Creak', door)]);
-    await user.click(press('Creak'));
+    await user.click(buttonOnScreen('Creak'));
     expect(where()).toBe('Piano › My sounds › Creak');
-    await user.click(press('My samples'));
-    await user.click(press('Door'));
+    await user.click(buttonOnScreen('My samples'));
+    await user.click(buttonOnScreen('Door'));
     await waitFor(() => {
       expect(where()).toMatch(/^Piano › My samples › Door/);
     });
@@ -231,18 +229,18 @@ describe('using a kept sound', () => {
 describe('a kept sound that is not wanted or can not be used', () => {
   it('is only thrown away after a question, and what plays it plays on', async () => {
     const { deck, user } = await openMine([keptAs(5, 'Rust')], { parts: playedBy(TURNED) });
-    await user.click(press('Rust'));
-    await user.click(press('Throw away'));
-    expect(page().getByRole('alert')).toHaveTextContent(
+    await user.click(buttonOnScreen('Rust'));
+    await user.click(buttonOnScreen('Throw away'));
+    expect(onScreen().getByRole('alert')).toHaveTextContent(
       'Throw Rust away for good? Songs that have it keep it.',
     );
-    await user.click(press('No'));
+    await user.click(buttonOnScreen('No'));
     expect(deck.throwSound).not.toHaveBeenCalled();
-    await user.click(press('Throw away'));
-    await user.click(press('Yes, throw away'));
+    await user.click(buttonOnScreen('Throw away'));
+    await user.click(buttonOnScreen('Yes, throw away'));
     expect(deck.throwSound).toHaveBeenCalledWith(5);
     await waitFor(() => {
-      expect(page().getByText(/^Nothing is kept yet/)).toBeVisible();
+      expect(onScreen().getByText(/^Nothing is kept yet/)).toBeVisible();
     });
     expect(where()).not.toContain('Rust');
     expect(deck.dress).not.toHaveBeenCalled();
@@ -251,13 +249,13 @@ describe('a kept sound that is not wanted or can not be used', () => {
   it('is in the list, says why, plays nothing and can be thrown away', async () => {
     const { deck, user } = await openMine([DAMAGED, keptAs(5, 'Rust')]);
     const before = where();
-    await user.click(press(/^Sound without a name/));
+    await user.click(buttonOnScreen(/^Sound without a name/));
     expect(deck.useSound).not.toHaveBeenCalled();
-    expect(page().getByText("You can't use this one: the file is damaged.")).toBeVisible();
-    expect(press('Rename')).toBeDisabled();
+    expect(onScreen().getByText("You can't use this one: the file is damaged.")).toBeVisible();
+    expect(buttonOnScreen('Rename')).toBeDisabled();
     expect(where()).toBe(before);
-    await user.click(press('Throw away'));
-    await user.click(press('Yes, throw away'));
+    await user.click(buttonOnScreen('Throw away'));
+    await user.click(buttonOnScreen('Yes, throw away'));
     expect(deck.throwSound).toHaveBeenCalledWith(9);
     await waitFor(() => {
       expect(sounds()).toEqual(['Rust']);
@@ -266,7 +264,7 @@ describe('a kept sound that is not wanted or can not be used', () => {
 
   it('is passed by the knob and by Next sound', async () => {
     const { deck, user } = await openMine([keptAs(5, 'Rust'), DAMAGED, keptAs(6, 'Glow')]);
-    await user.click(press('Rust'));
+    await user.click(buttonOnScreen('Rust'));
     deck.tell('control', { kind: 'turn', knob: 1, by: 1 });
     await waitFor(() => {
       expect(deck.useSound).toHaveBeenLastCalledWith(6, 0);

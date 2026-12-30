@@ -1,13 +1,14 @@
-import { cleanup, screen, within } from '@testing-library/svelte';
+import { cleanup } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { createFakeDeck } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Everything } from './types/Everything';
 import type { Sound } from './types/Sound';
+import { onScreen } from './test/app';
 
 const openPage = async (start: Partial<Everything> = {}) => {
   const opened = await openKnobs(true, start);
-  const page = within(screen.getByRole('region', { name: 'Screen' }));
+  const page = onScreen();
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => opened.user.click(button(name));
   await press('Settings');

@@ -158,6 +158,9 @@ export const shelfOf = (stock: Stock): Shelf => {
 export const allEntries = ({ index }: Shelf) => index.entries;
 export const entryAt = ({ index }: Shelf, place: Place) => index.byPlace.get(placeKey(place));
 
+/** What makes it, when that is not its name already. */
+export const synthOf = ({ name, synth }: Entry) => synth !== name && synth;
+
 /** Whether somebody turned off the synth that makes it. */
 export const isOff = ({ off = [] }: Shelf, { switchId }: Entry) =>
   off.some((id) => id === switchId);

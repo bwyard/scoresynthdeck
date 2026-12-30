@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Entry, isOff, isSame, type Place, type Shelf } from '../ready';
+  import { type Entry, isOff, isSame, type Place, type Shelf, synthOf } from '../ready';
   import Scroll from '../sparks/Scroll.svelte';
   import SoundButton from './SoundButton.svelte';
 
@@ -16,8 +16,6 @@
     onpick: (place: Place) => void;
   };
   const { shelf, entries, place, columns, showsGroup = false, empty, onpick }: Props = $props();
-
-  const synthOf = ({ name, synth }: Entry) => synth !== name && synth;
 </script>
 
 {#if entries.length > 0}

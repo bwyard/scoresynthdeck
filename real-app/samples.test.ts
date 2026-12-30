@@ -2,7 +2,7 @@ import { copyFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, SAVED, STATUS } from './checks';
+import { hear, hearNothing, SAVED, STATUS, expectRoom } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -51,9 +51,6 @@ const hearNote = async (button: string, note: number) => {
   await expect.poll(() => app.ear.notes(50, 80)).toEqual([note]);
   await app.letGo();
 };
-const hasRoom = async () => {
-  expect(await app.textThatDoesNotFit()).toEqual([]);
-};
 const openOwn = async () => {
   await app.pressOnScreen('Main');
   await app.pressOnScreen('Sounds');
@@ -81,16 +78,16 @@ describe('a sample', () => {
     writeFileSync(join(app.songs, 'Other.ogg'), 'another kind');
     await app.press('Note 60');
     await openOwn();
-    await hasRoom();
+    await expectRoom(app);
     await openFile('Glass.wav');
-    await hasRoom();
+    await expectRoom(app);
     expect(await app.text(OUTSIDE_LIST)).toContain("1 other sound file can't be opened");
     await useIt('the piano');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('More');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Give it a name');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Back');
     await hearNote('Note 60', 60);
     await hearNote('Note 67', 67);
@@ -103,7 +100,7 @@ describe('a sample', () => {
     await app.press('Pad 2');
     await openOwn();
     await openFile(name);
-    await hasRoom();
+    await expectRoom(app);
     await useIt('pad 2');
     await app.pressOnScreen('Goes round');
     await hearNote('Pad 2', 69);
@@ -128,20 +125,20 @@ describe('a sample', () => {
     await useIt('pad 1');
     await app.pressOnScreen('Cut it up');
     await expect.poll(() => app.text(PIECE)).toContain('1 of 3');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Put on the pads');
     await expect.poll(() => app.texts(PIECE)).toHaveLength(0);
     await hearNote('Pad 1', 60);
     await hearNote('Pad 2', 67);
     await hearNote('Pad 3', 72);
     await openOwn();
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Change this sample');
     await app.pressOnScreen('Pads it stops');
-    await hasRoom();
+    await expectRoom(app);
     await openOwn();
     await app.pressOnScreen('Drum kits');
-    await hasRoom();
+    await expectRoom(app);
     await app.press('Undo');
     await app.press('Undo');
     await app.press('Pad 1');
@@ -188,20 +185,20 @@ describe('a sample', () => {
   it('is recorded straight onto a pad, by a microphone that only hears this app', async () => {
     await app.press('Pad 4');
     await openOwn();
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Record a sample');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Start recording for pad 4');
     await expect.poll(() => app.text('.device')).toContain('It listens');
     // Half of a second of silence, which is not part of the sound.
     await hearNothing(app);
     await app.press('Note 60', 'window', 1500);
     await expect.poll(() => app.text('.device')).toContain('It hears you');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('End recording');
     await expect.poll(() => app.text(STATUS)).toContain('is on pad 4 now');
     await app.press('Pad 4');
-    await hasRoom();
+    await expectRoom(app);
     await hearNote('Pad 4', 60);
     expect(readdirSync(join(app.songs, 'samples'))).toContainEqual(
       expect.stringMatching(/^Recording 1 .*.wav$/),

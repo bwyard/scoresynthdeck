@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { DIALS, isPartOff, NO_MIXER, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
+import { onScreen } from './test/app';
 
 const PLACE = DIALS[1];
 const ECHO = DIALS[2];
@@ -25,7 +26,7 @@ describe('the way to the mixer', () => {
   it('is there with the effects, and nothing else on Main goes away or gets another name', async () => {
     const { effects, user } = await openKnobs(true);
     const names = () =>
-      within(screen.getByRole('region', { name: 'Screen' }))
+      onScreen()
         .getAllByRole('button')
         .map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
     const before = names();

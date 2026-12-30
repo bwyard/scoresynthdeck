@@ -12,6 +12,7 @@ import {
   STATUS,
   STEPS_ON,
   waitForRecording,
+  soundOf,
 } from './checks';
 import { openSoundFile } from './sound-file';
 
@@ -427,10 +428,6 @@ describe('a whole song with only Build and what it opens', () => {
   });
 
   it('gives every sound of a layer one of its own, and the sound file stays the same to the last bit', async () => {
-    const soundOf = async () => {
-      const { name } = await saveSong(app);
-      return readFileSync(join(app.songs, `${name}.wav`));
-    };
     // The first row is the beat.
     const layers = async () => (await app.texts('.device [data-scrolls] [role=group]')).length - 1;
     await app.press('New');
@@ -448,11 +445,11 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await pickLayer('1 ');
-    const one = await soundOf();
+    const one = await soundOf(app);
     await app.pressOnScreen('Split by sound');
     await expect.poll(() => app.text(STATUS)).toContain('It is 3 layers now');
     expect(await layers()).toBe(3);
-    expect((await soundOf()).equals(one)).toBe(true);
+    expect((await soundOf(app)).equals(one)).toBe(true);
     await app.press('Undo');
     await expect.poll(layers).toBe(1);
   });

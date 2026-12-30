@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import App from '../App.svelte';
 import type { Store } from '../buttons.svelte';
@@ -7,16 +7,15 @@ import { createSession } from '../session.svelte';
 import { type Arrow, steer } from '../steer';
 import type { Everything } from '../types/Everything';
 import type { Part } from '../types/Part';
-import { createStore } from './app';
+import { buttonOnScreen, createStore, onScreen } from './app';
 import { createFakeDeck } from './fake-deck';
 import { PRESETS, REAL } from './real-sounds';
 
-export const shown = () => within(screen.getByRole('region', { name: 'Screen' }));
 export const press = async (name: string | RegExp) => {
-  await fireEvent.click(shown().getByRole('button', { name }));
+  await fireEvent.click(buttonOnScreen(name));
 };
-export const where = () => shown().getByRole('heading', { level: 2 }).textContent.trim();
-export const status = () => shown().getByRole('status').textContent.trim();
+export const where = () => onScreen().getByRole('heading', { level: 2 }).textContent.trim();
+export const status = () => onScreen().getByRole('status').textContent.trim();
 
 export const open = async (
   start: Partial<Everything> = REAL,

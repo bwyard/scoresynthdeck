@@ -2,14 +2,13 @@ import { waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { PLAIN } from './shape';
-import { createStore } from './test/app';
+import { createStore, onScreen } from './test/app';
 import {
   inTurn,
   openSounds,
   part,
   playing,
   press,
-  shown,
   soundsShown,
   status,
   where,
@@ -22,7 +21,7 @@ const TURNED = part('Grand piano', {
   movement: { what: 0.3, amount: 0.7, speed: 0.2, kind: 0.9 },
   volume: 0.35,
 });
-const back = () => shown().queryByRole('button', { name: /^Back to/ });
+const back = () => onScreen().queryByRole('button', { name: /^Back to/ });
 
 describe('the way back to the sound somebody came with', () => {
   it('has its knobs, its shape and its movement, after however many others', async () => {
@@ -58,7 +57,7 @@ describe('the way back to the sound somebody came with', () => {
     deck.tapButton('ok');
     await tick();
     expect(session.side).toBe('sounds');
-    expect(shown().getByRole('button', { name: 'Favorite' })).toHaveFocus();
+    expect(onScreen().getByRole('button', { name: 'Favorite' })).toHaveFocus();
   });
 
   it('is there for every pad by itself', async () => {

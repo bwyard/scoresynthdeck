@@ -2,7 +2,7 @@
   import BlockName from '../glyphs/BlockName.svelte';
   import SoundButton from '../glyphs/SoundButton.svelte';
   import SwitchedOff from '../glyphs/SwitchedOff.svelte';
-  import { type Entry, isOff, isSame } from '../ready';
+  import { type Entry, isOff, isSame, synthOf } from '../ready';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
   import Scroll from '../sparks/Scroll.svelte';
@@ -15,7 +15,6 @@
 
   const more = $derived(`More ${browsing.open.toLowerCase()}`);
 
-  const synthOf = ({ name, synth }: Entry) => synth !== name && synth;
   const hasStar = ({ place }: Entry) =>
     shelf.favourites?.some((favourite) => isSame(favourite, place)) ?? false;
   const showSwitches = () => session.show('shows');

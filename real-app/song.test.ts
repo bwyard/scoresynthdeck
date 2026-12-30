@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, saveSong } from './checks';
+import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, saveSong, openNotes } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -35,11 +35,6 @@ const pressTimes = async (name: string, times: number): Promise<void> => {
   await app.pressOnScreen(name);
   await pressTimes(name, times - 1);
 };
-const openNotes = async () => {
-  await app.pressOnScreen('Main');
-  await app.pressOnScreen('Build');
-  await app.pressOnScreen('Notes');
-};
 /** What it shows changes a moment after a button is pressed. */
 const shows = async (notes: readonly string[]) => {
   await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toEqual(notes);
@@ -49,7 +44,7 @@ describe('a whole song with only the page Notes', () => {
   it('fills a beat, one note every four steps', async () => {
     await app.press('New');
     await app.press('Pad 1');
-    await openNotes();
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('Pick lines');
     await app.pressOnScreen('Pick all');
@@ -64,7 +59,7 @@ describe('a whole song with only the page Notes', () => {
   it('writes what the piano keys play in a new layer', async () => {
     await app.pressOnScreen('Main');
     await app.press('Note 60');
-    await openNotes();
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('More');
@@ -148,7 +143,7 @@ describe('a whole song with only the page Notes', () => {
     await app.press('New');
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
-    await openNotes();
+    await openNotes(app);
     await showFirst();
     await shows(['F4', 'A4', 'C5', 'F5']);
   });

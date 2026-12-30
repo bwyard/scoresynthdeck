@@ -11,6 +11,7 @@ export type Box = {
 };
 export type Area = Pick<Box, 'x' | 'y' | 'width' | 'height'>;
 export type Shape = 'round' | 'square';
+export const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
 type Opening = 'none' | 'front';
 
 export type Item = Box & {

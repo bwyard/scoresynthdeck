@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, saveSong, showSound, SOUNDS, STATUS } from './checks';
+import { hear, hearNothing, showSound, SOUNDS, STATUS, expectRoom, soundOf } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -14,9 +14,6 @@ afterAll(() => real.close(app));
 const TITLE = '.screen strong';
 const PATH = '.device h2';
 
-const hasRoom = async () => {
-  expect(await app.textThatDoesNotFit()).toEqual([]);
-};
 const openGroup = async (group: string) => {
   await app.pressOnScreen('Main');
   await app.pressOnScreen('Sounds');
@@ -30,10 +27,6 @@ const type = async (letters: string) => {
   }, Promise.resolve());
 };
 const keptFiles = () => readdirSync(app.songs).filter((name) => /^sound-\d+\.json$/.test(name));
-const soundOf = async () => {
-  const { name } = await saveSong(app);
-  return readFileSync(join(app.songs, `${name}.wav`));
-};
 
 describe('a sound that somebody changed', () => {
   it('is kept under a name', async () => {
@@ -47,20 +40,20 @@ describe('a sound that somebody changed', () => {
     await app.set('Start', '20');
     await openGroup('My sounds');
     await expect.poll(() => app.text('.device')).toContain('Nothing is kept yet');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Keep this sound');
-    await hasRoom();
+    await expectRoom(app);
     await type('RUST');
     await app.pressOnScreen('Keep it');
     await expect.poll(() => app.text(PATH)).toBe('Piano › My sounds › Rust');
-    await hasRoom();
+    await expectRoom(app);
     expect(keptFiles()).toHaveLength(1);
     await app.pressOnScreen('Keep this sound');
     await app.pressOnScreen('Keep it');
     await expect.poll(() => app.text(PATH)).toBe('Piano › My sounds › Rust 2');
     expect(keptFiles()).toHaveLength(2);
     await app.pressOnScreen('Throw away');
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Yes, throw away');
     await expect.poll(() => app.texts(SOUNDS)).toEqual(['Rust']);
     expect(keptFiles()).toHaveLength(1);
@@ -87,20 +80,20 @@ describe('a sound that somebody changed', () => {
   it('stays in the song as it was when it is thrown away', async () => {
     await app.pressOnScreen('Beat');
     await app.pressOnScreen('Step 1 of pad 5');
-    const before = await soundOf();
+    const before = await soundOf(app);
     writeFileSync(join(app.songs, 'sound-7.json'), '{ half');
     await openGroup('My sounds');
     await expect.poll(() => app.texts(SOUNDS)).toHaveLength(2);
     await app.pressOnScreen('Sound without a name');
     await expect.poll(() => app.text('.device')).toContain('the file is damaged');
     await expect.poll(() => app.text(STATUS)).toContain("can't be used");
-    await hasRoom();
+    await expectRoom(app);
     await app.pressOnScreen('Rust');
     await app.pressOnScreen('Throw away');
     await app.pressOnScreen('Yes, throw away');
     await expect.poll(() => app.texts(SOUNDS)).toHaveLength(1);
     expect(keptFiles()).toEqual(['sound-7.json']);
-    expect((await soundOf()).equals(before)).toBe(true);
+    expect((await soundOf(app)).equals(before)).toBe(true);
     await hearNothing(app);
     await hear(app, () => app.press('Pad 5'));
   });

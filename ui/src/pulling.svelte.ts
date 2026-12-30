@@ -1,7 +1,7 @@
 import type { Deck } from './deck';
 import { chosenAt, listSlider, type Slider } from './dials';
 import type { Layering } from './layering.svelte';
-import { ALL_GRIDS, gridText, isSameGrid } from './lengths';
+import { ALL_GRIDS, FIRST_GRID, gridText, isSameGrid } from './lengths';
 import { inRange } from './notes';
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
@@ -55,7 +55,7 @@ const pulledText = ({ grid, howFar }: Pull) => {
 
 /** Pull into time. It is for playing, so no song has it, and it is off when the app begins. */
 export const createPulling = ({ deck, tape, layering, say }: Around) => {
-  let grid = $state.raw<Grid>({ length: 'sixteenth', triplet: false });
+  let grid = $state.raw(FIRST_GRID);
   let recorded = $state<Recorded>('off');
   let strengthAt = $state(STRENGTHS.length - 1);
   const strength = $derived(STRENGTHS[strengthAt] ?? 100);
