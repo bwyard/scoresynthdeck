@@ -17,7 +17,7 @@ use crate::midi::{self, Reach};
 use crate::pulse::Nurse;
 use crate::shown::{ShownSong, Touch, Touched};
 use deck_core::{
-    BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps,
+    BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps, loudest,
 };
 use deck_files::Saved;
 use deck_files::disk::Place;
@@ -587,8 +587,8 @@ impl App {
         };
         let is_lost = microphone.is_lost();
         let ear = &microphone.ear;
-        let sound = std::iter::from_fn(|| ear.sound.pop());
-        let loudest = sound.fold(0.0_f32, |most, x| most.max(x.abs()));
+        let sound: Vec<f32> = std::iter::from_fn(|| ear.sound.pop()).collect();
+        let loudest = loudest(&sound);
         window.tell("loudness", (!is_lost).then_some(loudest));
         if is_lost {
             trying.end();

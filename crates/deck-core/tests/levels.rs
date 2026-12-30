@@ -1,10 +1,14 @@
 //! How loud each layer is, and the beat, beside the groups and everything else.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Level, MixDial, Note, NoteChange, Order,
-    Point, Song, Take, Track, first_parts, render,
+    Point, Song, Take, Track, first_parts, loudest, render,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -20,15 +24,6 @@ fn loudness(song: &Song, layer: Option<usize>, volume: f32) -> Song {
 
 fn mute(song: &Song, layer: Option<usize>, muted: bool) -> Song {
     song.clone().changed(Change::Mute { layer, muted })
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
-fn steepest(sound: &[f32]) -> f32 {
-    let jumps = sound.windows(2).map(|two| (two[1] - two[0]).abs());
-    jumps.fold(0.0, f32::max)
 }
 
 /// Without all the numbers when it is not.
@@ -184,13 +179,13 @@ fn a_volume_that_changes_while_it_sounds_does_not_crackle() {
         (song(vec![hummed()]), FIRST),
         (song(vec![line()]), FIRST),
     ] {
-        let steady = steepest(&swapped(&song, &song));
+        let steady = steepest(&swapped(&song, &song), 1);
         for next in [
             loudness(&song, layer, 0.0),
             loudness(&song, layer, 0.4),
             mute(&song, layer, true),
         ] {
-            let moved = steepest(&swapped(&song, &next));
+            let moved = steepest(&swapped(&song, &next), 1);
             assert!(moved < steady * 1.3, "{moved} and {steady}");
         }
     }

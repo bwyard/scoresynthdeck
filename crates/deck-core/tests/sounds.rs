@@ -9,7 +9,7 @@ mod later_noise;
 
 use deck_core::{
     BLOCK, Event, GROUPS, Group, KEYS, Part, Preset, SOUNDS, Shape, Sound, Synth, first_parts,
-    name_of,
+    loudest, name_of,
 };
 use later_noise::after_notes;
 
@@ -776,7 +776,7 @@ fn every_ready_made_sound_is_heard_and_none_is_far_too_loud() {
     for preset in ready_made() {
         for note in [36, 60, 84] {
             let sound = ready(preset, note);
-            let loudest = sound.iter().fold(0.0_f32, |a, b| a.max(b.abs()));
+            let loudest = loudest(&sound);
             // The deck softens short peaks above 1. High drops of rain can be higher still.
             let most = if note == 60 { 2.5 } else { 8.0 };
             if !(0.05..most).contains(&loudest) {

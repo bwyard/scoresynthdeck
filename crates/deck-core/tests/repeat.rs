@@ -4,7 +4,7 @@
 use deck_core::{
     Alone, Arpeggio, BAR, BEAT, BLOCK, Change, Chord, Cut, Deck, Easy, Event, Extra, Grid, Heard,
     KEYS, Layer, Note, NoteLength, Order, PARTS, Part, Play, SAMPLE, SOUNDS, STEP, Sample, Song,
-    Swing, Wave, first_parts,
+    Swing, Wave, first_parts, loudest,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -181,10 +181,6 @@ fn near(told: &[f64], wanted: &[f64]) {
     for (one, other) in told.iter().zip(wanted) {
         assert!((one - other).abs() <= 1.0, "{told:?} is not {wanted:?}");
     }
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
 }
 
 /// The same orders, and every hit of its own made by a hand in the same block, with nothing that repeats.

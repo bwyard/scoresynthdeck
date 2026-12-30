@@ -7,10 +7,14 @@
 
 mod later_noise;
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     BLOCK, Event, Extra, GROUPS, Group, KEYS, Layer, Note, SOUNDS, STEP, Shape, ShapeDial, Song,
-    Synth, changed, first_parts, name_of, render,
+    Synth, changed, first_parts, loudest, name_of, render,
 };
+use ear::steepest;
 use later_noise::after_notes;
 use std::sync::Arc;
 
@@ -88,16 +92,6 @@ fn hold(synth: &mut Synth, held: f32, after: f32) -> [Vec<f32>; 2] {
 
 fn power(sound: &[f32]) -> f32 {
     sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
-fn roughest(sound: &[f32]) -> f32 {
-    sound
-        .windows(2)
-        .fold(0.0, |most, two| most.max((two[1] - two[0]).abs()))
 }
 
 /// Seconds until it stays 40 dB below `top`.
@@ -381,7 +375,7 @@ fn a_dial_that_is_turned_during_a_note_does_not_click() {
                 synth.apply(press(36));
                 let mut plain = hum(&[]);
                 plain.apply(press(36));
-                let usual = roughest(&listen(&mut plain, 1.0)[4_800..]);
+                let usual = steepest(&listen(&mut plain, 1.0)[4_800..], 1);
                 listen(&mut synth, 0.15);
                 if !held {
                     synth.apply(Event::AllOff);
@@ -389,7 +383,7 @@ fn a_dial_that_is_turned_during_a_note_does_not_click() {
                 let before = listen(&mut synth, 0.05);
                 synth.apply(turn(dial, to));
                 let sound = [before, listen(&mut synth, 0.3)].concat();
-                let rough = roughest(&sound);
+                let rough = steepest(&sound, 1);
                 assert!(
                     rough < usual * 1.6,
                     "{dial:?} {from} {to} {held}: {rough} {usual}"
@@ -409,7 +403,7 @@ fn a_shaped_note_starts_and_ends_without_a_click() {
     let during = listen(&mut synth, 0.3);
     synth.apply(Event::AllOff);
     let sound = [during, listen(&mut synth, 0.2)].concat();
-    assert!(roughest(&sound) < roughest(&plain) * 1.6);
+    assert!(steepest(&sound, 1) < steepest(&plain, 1) * 1.6);
     assert!(sound[0].abs() < 1e-3 && loudest(&sound[sound.len() - 480..]) < 1e-6);
 }
 
@@ -424,7 +418,7 @@ fn a_voice_that_is_taken_over_does_not_click() {
                 listen(&mut synth, 0.05)
             })
             .collect();
-        roughest(&sound[SECOND..])
+        steepest(&sound[SECOND..], 1)
     };
     let [plain, soft] = [0.0, 0.3].map(rough);
     assert!(soft < plain * 1.2, "{plain} {soft}");

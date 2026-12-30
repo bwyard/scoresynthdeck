@@ -2,7 +2,7 @@
 
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
-    OwnName, Part, Place, STEP, SectionName, Song, render,
+    OwnName, Part, Place, STEP, SectionName, Song, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -329,7 +329,6 @@ fn a_long_note_ends_with_the_song_and_when_it_begins_again() {
         ..Layer::default()
     }];
     let song = Arc::new(song);
-    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
     let mut deck = Deck::new(RATE, Arc::clone(&song), Alone::default());
     let mut orders = vec![
         Order::Run {

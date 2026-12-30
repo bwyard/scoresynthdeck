@@ -1,6 +1,6 @@
 //! Which part the piano keys play, and which note a pad plays when it is hit.
 
-use deck_core::{Alone, Deck, Event, Heard, KEYS, Order, first_parts};
+use deck_core::{Alone, Deck, Event, Heard, KEYS, Order, first_parts, loudest};
 use std::sync::Arc;
 
 fn on(note: u8) -> Order {
@@ -129,8 +129,7 @@ fn a_pad_plays_the_note_it_was_given_and_the_held_one_ends() {
                 }
             },
         );
-        let end = output.iter().skip(90_000);
-        (notes, end.fold(0.0_f32, |most, x| most.max(x.abs())))
+        (notes, loudest(&output[90_000..]))
     };
     // An organ goes on for as long as it is held.
     let organ = Order::Play(Event::Sound { part: 3, sound: 9 });

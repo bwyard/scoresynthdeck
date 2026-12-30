@@ -2,10 +2,14 @@
 //! echoes.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Effects, Ending, EndingKind, Event, Heard, KEYS,
-    Layer, Note, Order, STEP, Song, Swing, first_parts,
+    Layer, Note, Order, STEP, Song, Swing, first_parts, loudest,
 };
+use ear::steepest;
 use proptest::prelude::*;
 use std::sync::Arc;
 
@@ -118,16 +122,6 @@ fn ready(number: u64, song: Song) -> Order {
 
 const fn bars(bars: usize) -> usize {
     bars * BAR_FRAMES
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
-}
-
-fn steepest(sound: &[f32]) -> f32 {
-    sound
-        .windows(2)
-        .fold(0.0, |most, pair| most.max((pair[1] - pair[0]).abs()))
 }
 
 #[test]
@@ -426,11 +420,11 @@ fn the_change_does_not_click_whenever_it_comes() {
         ];
         let last = stage.play(three, bars(1) + 4_800);
         let whole: Vec<f32> = before.iter().chain(&after).chain(&last).copied().collect();
-        let calm = steepest(&stage_alone(&quiet(40), bars(1)));
+        let calm = steepest(&stage_alone(&quiet(40), bars(1)), 1);
         assert!(
-            steepest(&whole) <= calm * 1.1,
+            steepest(&whole, 1) <= calm * 1.1,
             "{} {calm}",
-            steepest(&whole)
+            steepest(&whole, 1)
         );
         assert_eq!(stage.when(Heard::Changed { number: 2 }).len(), 1);
     }

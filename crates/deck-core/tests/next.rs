@@ -1,10 +1,14 @@
 //! The next part begins at the next bar, and Panic ends all that sounds while the song goes on.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Effects, Event, Extra, Heard, KEYS, Layer, Note,
-    Order, STEP, Song, first_parts,
+    Order, STEP, Song, first_parts, loudest,
 };
+use ear::steepest;
 use proptest::prelude::*;
 use std::sync::Arc;
 
@@ -251,17 +255,6 @@ fn wet(beat_only: bool) -> Song {
     song
 }
 
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
-}
-
-/// The biggest step from one frame to the next.
-fn steepest(sound: &[f32]) -> f32 {
-    sound
-        .windows(2)
-        .fold(0.0, |most, pair| most.max((pair[1] - pair[0]).abs()))
-}
-
 fn key(note: u8) -> Order {
     Order::Play(Event::NoteOn {
         part: KEYS,
@@ -293,7 +286,7 @@ fn panic_does_not_click() {
     let after = stage.play([Order::Panic], 4_800);
     let whole: Vec<f32> = before.iter().chain(&after).copied().collect();
     let around = &whole[before.len() - 1..];
-    assert!(steepest(around) <= steepest(&before) * 1.05);
+    assert!(steepest(around, 1) <= steepest(&before, 1) * 1.05);
     assert!(loudest(&after[QUIET..]) < 1e-6);
 }
 

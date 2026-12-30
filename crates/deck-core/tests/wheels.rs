@@ -1,10 +1,14 @@
 //! The pitch and Mod of a keyboard.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Change, Deck, Event, Extra, KEYS, Layer, Movement, MovementDial, Note, Order, Output,
     Part, SOUNDS, STEP, Song, Strip, StripDial, first_parts, render,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
@@ -299,13 +303,6 @@ fn a_change_of_a_knob_does_not_let_go() {
     assert_ne!(play(2.0), play(0.0));
 }
 
-/// The biggest step from one sample to the next.
-fn roughest(sound: &[f32]) -> f32 {
-    sound
-        .windows(2)
-        .fold(0.0, |most, two| most.max((two[1] - two[0]).abs()))
-}
-
 #[test]
 fn nothing_clicks_however_quickly_they_move() {
     for (number, sound) in (0_u8..).zip(&SOUNDS) {
@@ -313,11 +310,10 @@ fn nothing_clicks_however_quickly_they_move() {
             let mut deck = deck(number);
             listen(&mut deck, [key(60)], 0.2);
             let turned = [first, second, third].map(|[bend, how]| {
-                roughest(&listen(
-                    &mut deck,
-                    [Order::Bend(bend), Order::Mod(how)],
-                    0.1,
-                ))
+                steepest(
+                    &listen(&mut deck, [Order::Bend(bend), Order::Mod(how)], 0.1),
+                    1,
+                )
             });
             turned.into_iter().fold(0.0, f32::max)
         };

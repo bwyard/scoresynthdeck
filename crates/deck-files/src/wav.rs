@@ -1,6 +1,6 @@
 //! Writes WAV files, and reads those that somebody else made. Anything can be in them.
 
-use deck_core::{MOST_FRAMES, Wave};
+use deck_core::{MOST_FRAMES, Wave, loudest};
 use hound::{Sample, SampleFormat, WavReader, WavSpec, WavWriter};
 use std::io::{BufWriter, Cursor, Seek, Write};
 
@@ -82,7 +82,7 @@ fn as_one(sound: Vec<f32>, channels: usize) -> Vec<f32> {
 
 /// Sound that goes over the loudest there is, which numbers with a point can, comes back under it.
 fn within_bounds(sound: Vec<f32>) -> Vec<f32> {
-    let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+    let loudest = loudest(&sound);
     if loudest <= 1.0 {
         return sound;
     }

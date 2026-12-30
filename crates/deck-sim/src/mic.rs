@@ -6,7 +6,7 @@ use crate::pulse::{Nurse, Pulse};
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use crossbeam_queue::ArrayQueue;
-use deck_core::Take;
+use deck_core::{Take, loudest};
 use std::error::Error;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, OnceLock};
@@ -263,7 +263,7 @@ impl Catch {
             x.map_or(0.0, |x| x * (to_an_end / fade).min(1.0))
         };
         let sound: Vec<f32> = (first..last).map(sample).collect();
-        let loudest = sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+        let loudest = loudest(&sound);
         if loudest < SILENT {
             return None;
         }

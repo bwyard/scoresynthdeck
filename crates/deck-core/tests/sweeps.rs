@@ -1,11 +1,15 @@
 //! Slow moves: the song turns a knob by itself, and that is measured in the sound.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, BEAT, BLOCK, Change, Deck, EffectDial, Event, Extra, Layer, Note,
     NoteChange, Order, Part, STEP, ShapeDial, Song, SweepDial, SweepPoint, Track, Turn, When,
     Whose, changed, first_parts, render,
 };
+use ear::steepest;
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -80,11 +84,6 @@ fn brightness(sound: &[f32]) -> f64 {
     (power(&steps) / power(sound).max(1e-12)).sqrt()
 }
 
-fn steepest(sound: &[f32]) -> f32 {
-    let steps = sound.windows(2).map(|x| (x[1] - x[0]).abs());
-    steps.fold(0.0, f32::max)
-}
-
 fn bits(sound: &[f32]) -> Vec<u32> {
     sound.iter().map(|x| x.to_bits()).collect()
 }
@@ -135,11 +134,11 @@ fn a_filter_opens_steadily_over_sixteen_bars_of_a_part_that_plays_twice() {
         assert!(calm, "bar {bar}: {all:?}");
     }
     let open = sound_of_steepest(&twice(CALM));
-    assert!(steepest(&sound) <= open * 1.05, "it clicks");
+    assert!(steepest(&sound, 1) <= open * 1.05, "it clicks");
 }
 
 fn sound_of_steepest(song: &Song) -> f32 {
-    steepest(&sound(song))
+    steepest(&sound(song), 1)
 }
 
 #[test]
