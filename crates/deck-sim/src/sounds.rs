@@ -4,17 +4,17 @@
 //! never looks at these files: it has its own copy of all settings.
 
 use crate::app::sampler::with_sample;
-use crate::app::{App, Window};
-use crate::disk::Place;
-use crate::files::{self, Result, Saved, names, new_name, read_page, write_text};
-use crate::kits::{rigs_for, samples_for, song_with};
+use crate::app::{App, Window, locked};
 use crate::loops::in_plain_words;
-use crate::samples::{self, LONGEST_NAME, Search, clean};
 use crate::shown::Dressed;
 use deck_core::{KEYS, Part, Rig, Sample, Song, Strip, first_parts, sample_of, sound_at};
+use deck_files::disk::Place;
+use deck_files::kits::{rigs_for, samples_for, song_with};
+use deck_files::samples::{self, LONGEST_NAME, Search, clean};
+use deck_files::{Result, Saved, names, new_name, read_page, write_text};
 use deck_recorder::Recorder;
 use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
@@ -80,9 +80,9 @@ fn song_of(page: &Page) -> Option<Song> {
 }
 
 fn read(place: Place, id: u64) -> Result<(Page, Song)> {
-    let page: Page = read_page(place, &file_of(id), FORMAT)?.1;
+    let page: Page = read_page(place, &file_of(id), FORMAT)?;
     if sound_at(page.part.sound).is_none() {
-        return Err(files::TOO_NEW.into());
+        return Err(deck_files::TOO_NEW.into());
     }
     let song = song_of(&page).ok_or("the file is damaged")?;
     Ok((page, song))
@@ -102,7 +102,7 @@ fn look(place: Place, search: &Search, id: u64) -> KeptSound {
         Ok((page, song)) => shown(search, id, page, &song),
         Err(problem) => KeptSound {
             id,
-            name: files::title_of(place, &file_of(id)).unwrap_or_default(),
+            name: deck_files::title_of(place, &file_of(id)).unwrap_or_default(),
             part: None,
             problem: Some(in_plain_words(problem.as_ref())),
         },
@@ -166,15 +166,15 @@ fn write(place: Place, id: u64, page: Page) -> Result<KeptSound> {
 
 /// Gives a sound another name. One that this app can't read stays as it is, or it would lose what is in it.
 pub fn rename(place: Place, id: u64, name: &str) -> Result<KeptSound> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    files::check(place, Saved::Sound, &file_of(id))?;
+    let _alone = locked(&WRITING);
+    deck_files::check(place, Saved::Sound, &file_of(id))?;
     let page = read(place, id).map_err(|problem| in_plain_words(problem.as_ref()))?;
     let title = title_for(place, name, Some(id))?;
     write(place, id, Page { title, ..page.0 })
 }
 
 pub fn throw(place: Place, id: u64) -> Result<()> {
-    files::throw(place, Saved::Sound, &file_of(id))
+    deck_files::throw(place, Saved::Sound, &file_of(id))
 }
 
 /// This part with a kept sound. A pad keeps which others it stops, and the keys and pads their own notes.
@@ -202,7 +202,7 @@ impl App {
         let kept = song.parts.get(usize::from(part)).copied();
         let kept = kept.ok_or("there is no such pad")?;
         let samples = samples_for(&[kept], &song);
-        let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _alone = locked(&WRITING);
         place.make()?;
         let page = Page {
             format: if kept.strip == Strip::default() {
@@ -230,7 +230,7 @@ impl App {
         part: u8,
         window: &impl Window,
     ) -> Result<Dressed> {
-        files::check(place, Saved::Sound, &file_of(id))?;
+        deck_files::check(place, Saved::Sound, &file_of(id))?;
         let (page, song) = read(place, id).map_err(|problem| in_plain_words(problem.as_ref()))?;
         let samples = samples::bring(place, song).samples;
         if let Some(sample) = samples.iter().find(|sample| sample.is_missing()) {
@@ -246,9 +246,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pretend_disk::{Goes, Pretend};
-    use crate::samples::tests::tone;
     use deck_core::{BEAT, Change, Event, Extra, Layer, Movement, Note, Order, SOUNDS, Shape};
+    use deck_files::pretend::tone;
+    use deck_files::pretend::{Goes, Pretend};
     use proptest::prelude::*;
     use std::cell::RefCell;
     use std::collections::BTreeSet;
@@ -426,7 +426,7 @@ mod tests {
         assert_eq!(list(place)[0].part, Some(turned(3)));
         throw(place, kept.id).unwrap();
         assert_eq!(list(place), []);
-        assert_eq!(files::open(folder.path(), &name).unwrap(), song);
+        assert_eq!(deck_files::open(folder.path(), &name).unwrap(), song);
         assert_eq!(song.parts[5].knobs, turned(3).knobs);
         assert!(other.use_sound_in(place, kept.id, 5, &Nobody).is_err());
         // Neither a song nor a loop.
@@ -534,12 +534,12 @@ mod tests {
             (
                 changed("\"format\": 1", "\"format\": 4"),
                 "Good",
-                files::TOO_NEW,
+                deck_files::TOO_NEW,
             ),
             (
                 changed("\"sound\": 3", "\"sound\": 199"),
                 "Good",
-                files::TOO_NEW,
+                deck_files::TOO_NEW,
             ),
             (changed("0.61", "61.0"), "Good", DAMAGED),
             (changed("\"sound\": 3", "\"sound\": 255"), "Good", DAMAGED),
@@ -547,7 +547,7 @@ mod tests {
             (
                 "{\"format\":9,\"title\":\"Later\"}".to_owned(),
                 "Later",
-                files::TOO_NEW,
+                deck_files::TOO_NEW,
             ),
         ];
         for (id, (text, ..)) in (1..).zip(&wrong) {

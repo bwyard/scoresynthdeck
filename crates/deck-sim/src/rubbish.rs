@@ -4,17 +4,16 @@
 //! `PROPTEST_CASES=100000` looks for longer.
 
 use crate::app::App;
-use crate::disk::Place;
-use crate::files;
 use crate::gear;
 use crate::jobs::Jobs;
 use crate::midi::Device;
-use crate::pretend_disk::Pretend;
 use crate::sounds;
 use deck_core::{
     Alone, Arrange, BAR, BEAT, Change, Deck, EffectDial, Event, Extra, KEYS, Layer, Note, Order,
     Point, STEP, Song, Span, SpanChange, SweepDial, Take, Track,
 };
+use deck_files::disk::Place;
+use deck_files::pretend::Pretend;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -223,7 +222,7 @@ fn put(disk: &Pretend, name: &str, bytes: &[u8]) {
 /// The files of the full song.
 fn disk() -> Pretend {
     let disk = Pretend::empty();
-    files::save(songs(&disk), "song-1", &full()).unwrap();
+    deck_files::save(songs(&disk), "song-1", &full()).unwrap();
     disk
 }
 
@@ -264,7 +263,7 @@ fn play(song: &Song) -> Result<(), TestCaseError> {
 fn opens_well(bytes: &[u8]) -> Result<(), TestCaseError> {
     let disk = disk();
     put(&disk, "song-1.json", bytes);
-    let Ok(song) = files::open(songs(&disk), "song-1") else {
+    let Ok(song) = deck_files::open(songs(&disk), "song-1") else {
         return Ok(());
     };
     prop_assert!(song.is_sound());
@@ -290,8 +289,8 @@ fn opens_well(bytes: &[u8]) -> Result<(), TestCaseError> {
     let edited = edits.into_iter().fold(song, Song::changed);
     prop_assert!(edited.is_sound(), "it is damaged after a change");
     play(&edited)?;
-    files::save(songs(&disk), "song-2", &edited).unwrap();
-    let again = files::open(songs(&disk), "song-2").map_err(|error| error.to_string());
+    deck_files::save(songs(&disk), "song-2", &edited).unwrap();
+    let again = deck_files::open(songs(&disk), "song-2").map_err(|error| error.to_string());
     prop_assert_eq!(again, Ok(edited));
     Ok(())
 }
@@ -300,7 +299,7 @@ fn opens_well(bytes: &[u8]) -> Result<(), TestCaseError> {
 fn kept_sound() -> (u64, Vec<u8>) {
     let disk = Pretend::empty();
     App::quiet().keep_sound_in(songs(&disk), 3, "Rust").unwrap();
-    let name = files::names(songs(&disk), files::Saved::Sound).remove(0);
+    let name = deck_files::names(songs(&disk), deck_files::Saved::Sound).remove(0);
     let id = name.trim_start_matches("sound-").parse().unwrap();
     (id, songs(&disk).read(&format!("{name}.json")).unwrap())
 }
@@ -421,7 +420,7 @@ proptest! {
     ) {
         let disk = disk();
         put(&disk, "microphone-1.wav", &bytes);
-        play(&files::open(songs(&disk), "song-1").unwrap())?;
+        play(&deck_files::open(songs(&disk), "song-1").unwrap())?;
     }
 
     #[test]
@@ -436,10 +435,10 @@ proptest! {
             take: layer.take.map(|take| Take { sound: sound.clone().into(), id: 2, ..take }),
             ..layer
         });
-        files::save(songs(&disk), "song-2", &song).unwrap();
-        let opened = files::open(songs(&disk), "song-2").unwrap();
+        deck_files::save(songs(&disk), "song-2", &song).unwrap();
+        let opened = deck_files::open(songs(&disk), "song-2").unwrap();
         let wanted = if sound.iter().all(|x| x.is_finite()) { sound } else { vec![] };
-        for take in opened.all_layers().filter_map(|layer| layer.take.as_ref()) {
+        for take in opened.takes() {
             prop_assert_eq!(&*take.sound, wanted.as_slice());
         }
         play(&opened)?;

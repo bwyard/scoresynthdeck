@@ -153,7 +153,7 @@ fn a_first_recording_that_is_cut_short_comes_back_as_long_as_it_was() {
         hit(&deck, 1.0);
     }
     app.keep_in(folder.path());
-    let (kept, _) = files::kept(folder.path()).unwrap();
+    let (kept, _) = deck_files::kept(folder.path()).unwrap();
     assert_eq!((kept.bars, kept.layers[0].notes.len()), (3, 3));
     // The sound file is made of this one.
     let (_, saved) = app.save_in(folder.path()).unwrap();

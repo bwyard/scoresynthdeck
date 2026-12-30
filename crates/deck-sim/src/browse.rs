@@ -1,6 +1,6 @@
 //! The folders and sound files of this computer or deck, to pick a sample from. It only looks.
 
-use crate::sound_file::ENDINGS;
+use deck_files::sound_file::ENDINGS;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -156,11 +156,11 @@ pub fn read(file: &Path) -> Result<Vec<u8>, String> {
     if !about.is_file() {
         return Err("this is no file".into());
     }
-    if about.len() > crate::wav::MOST_BYTES {
+    if about.len() > deck_files::wav::MOST_BYTES {
         return Err(format!(
             "it is {} MB, and the most is {} MB",
             about.len() / 1_000_000,
-            crate::wav::MOST_BYTES / 1_000_000
+            deck_files::wav::MOST_BYTES / 1_000_000
         ));
     }
     fs::read(file).map_err(gone)
@@ -226,7 +226,7 @@ mod tests {
         assert!(read(&place.path().join("gone.wav")).is_err());
         assert_eq!(read(place.path()), Err("this is no file".into()));
         let long = fs::File::create(place.path().join("long.wav")).unwrap();
-        long.set_len(crate::wav::MOST_BYTES + 1).unwrap();
+        long.set_len(deck_files::wav::MOST_BYTES + 1).unwrap();
         let problem = read(&place.path().join("long.wav")).unwrap_err();
         assert!(problem.contains("the most is"), "{problem}");
     }

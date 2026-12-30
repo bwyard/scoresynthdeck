@@ -6,11 +6,11 @@
 use crate::app::App;
 use crate::app::sampler::own_samples;
 use crate::browse::{self, Begin, Folder};
-use crate::kits;
-use crate::samples;
 use crate::shown::{Dressed, OwnSample, Recorded, Tried};
 use crate::sounds::{self, KeptSound};
 use deck_core::Part;
+use deck_files::kits;
+use deck_files::samples;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
 

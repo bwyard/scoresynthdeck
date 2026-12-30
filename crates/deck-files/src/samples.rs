@@ -2,14 +2,14 @@
 //! is ever deleted, and one that is kept never changes.
 
 use crate::disk::Place;
-use crate::files::Result;
+use crate::saved::{Result, alone, free_file};
 use crate::sound_file::{self, ENDINGS};
 use crate::wav;
 use deck_core::{MOST_FRAMES_IN_A_SONG, Part, Sample, Song, Wave, sample_of};
 use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 pub const FOLDER: &str = "samples";
 const LIST: &str = "samples.json";
@@ -147,21 +147,9 @@ pub fn list(place: Place) -> Vec<Kept> {
 fn write_list(place: Place, samples: Vec<Kept>) -> Result<()> {
     let text = serde_json::to_string_pretty(&List { samples })?;
     if place.has(LIST)? && written(place).is_none() {
-        place.rename(LIST, &free(place, "samples-damaged")?)?;
+        place.rename(LIST, &free_file(place, "samples-damaged")?)?;
     }
     place.write(LIST, NEW_LIST, |file| Ok(file.write_all(text.as_bytes())?))
-}
-
-/// The first name like this that nothing has.
-pub fn free(place: Place, begin: &str) -> Result<String> {
-    (1..u32::MAX)
-        .map(|at| format!("{begin}-{at}.json"))
-        .find_map(|name| match place.has(&name) {
-            Ok(true) => None,
-            Ok(false) => Some(Ok(name)),
-            Err(error) => Some(Err(error.into())),
-        })
-        .unwrap_or_else(|| Err("no name is free".into()))
 }
 
 /// The first name like this, with a number, that no sample has. One that was taken off the list still has its name.
@@ -176,7 +164,7 @@ pub fn next_name(place: Place, begin: &str) -> String {
 
 /// Keeps a copy of a file, and puts it in the list. The name it has there already stays.
 pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = alone(&WRITING);
     let id = number(file);
     place.make()?;
     place.with_folder(FOLDER, |place| {
@@ -191,35 +179,30 @@ pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
             let new = file_name(name, id, file);
             place.write(&new, &format!("{id:x}.new"), |copy| copy.write_all(file))?;
         }
-        let mut samples = all(place);
-        let known = samples.iter_mut().find(|kept| kept.id == id);
-        let kept = match known {
-            Some(kept) => {
-                if kept.hidden {
-                    kept.name = named(name);
-                }
-                kept.hidden = false;
-                kept.clone()
-            }
-            None => return Err("the copy is not there".into()),
-        };
-        write_list(place, samples)?;
-        Ok(kept)
+        with_changed(place, id, |kept| Kept {
+            name: if kept.hidden { named(name) } else { kept.name },
+            hidden: false,
+            ..kept
+        })
     })
 }
 
 /// Changes what the list says of one sample.
 pub fn change(place: Place, id: u64, change: impl Fn(Kept) -> Kept) -> Result<Kept> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    place.with_folder(FOLDER, |place| {
-        let samples: Vec<Kept> = all(place)
-            .into_iter()
-            .map(|kept| if kept.id == id { change(kept) } else { kept })
-            .collect();
-        let changed = samples.iter().find(|kept| kept.id == id).cloned();
-        write_list(place, samples)?;
-        changed.ok_or_else(|| "that sample is not there any more".into())
-    })
+    let _alone = alone(&WRITING);
+    place.with_folder(FOLDER, |place| with_changed(place, id, change))
+}
+
+/// Writes the list with one sample changed, and gives that one.
+fn with_changed(place: Place, id: u64, change: impl Fn(Kept) -> Kept) -> Result<Kept> {
+    let samples = all(place).into_iter();
+    let samples: Vec<Kept> = samples
+        .map(|kept| if kept.id == id { change(kept) } else { kept })
+        .collect();
+    let changed = samples.iter().find(|kept| kept.id == id).cloned();
+    let changed = changed.ok_or("that sample is not there any more")?;
+    write_list(place, samples)?;
+    Ok(changed)
 }
 
 pub fn rename(place: Place, id: u64, name: &str) -> Result<Kept> {
@@ -232,6 +215,7 @@ pub fn rename(place: Place, id: u64, name: &str) -> Result<Kept> {
 
 /// Looks for the files of samples. Reading all of them takes a while, so that is only done when it has to be, and
 /// once for everything that is looked up with the same one.
+#[derive(Debug)]
 pub struct Search<'a> {
     place: Place<'a>,
     names: Vec<String>,
@@ -398,30 +382,12 @@ pub fn news(song: &Song) -> Option<String> {
 }
 
 #[cfg(test)]
-pub mod tests {
+mod tests {
     use super::*;
-    use crate::pretend_disk::{Goes, Pretend};
+    use crate::pretend::{Goes, Pretend, tone};
     use deck_core::{Cut, SAMPLE, first_parts};
     use std::io::ErrorKind;
     use std::path::Path;
-
-    /// A WAV file with a tone of this many moments in it.
-    pub fn tone(frames: u16, pitch: f32) -> Vec<u8> {
-        let mut file = std::io::Cursor::new(Vec::new());
-        let spec = hound::WavSpec {
-            channels: 1,
-            sample_rate: 48_000,
-            bits_per_sample: 16,
-            sample_format: hound::SampleFormat::Int,
-        };
-        let mut wav = hound::WavWriter::new(&mut file, spec).unwrap();
-        for at in 0..frames {
-            let x = (f32::from(at) * pitch).sin() * 16_000.0;
-            wav.write_sample(x as i16).unwrap();
-        }
-        wav.finalize().unwrap();
-        file.into_inner()
-    }
 
     /// A song whose first pad plays this.
     fn song_with(kept: &Kept) -> Song {
@@ -674,41 +640,6 @@ pub mod tests {
                 }
             }
         }
-    }
-
-    /// A song that plays a sample whose file is nowhere.
-    pub fn with_a_missing_sample() -> Song {
-        let mut parts = first_parts();
-        let cut = serde_json::from_str(r#"{"id":5,"root":60}"#).unwrap();
-        parts[1] = Part {
-            sound: SAMPLE,
-            sample: Some(cut),
-            ..parts[1]
-        };
-        Song {
-            parts: parts.to_vec(),
-            samples: vec![Sample {
-                id: 5,
-                name: "Gone".into(),
-                ..Sample::default()
-            }],
-            ..Song::default()
-        }
-    }
-
-    /// How many more steps of the disk it takes when there are five samples more.
-    pub fn steps_for_five_more(disk: &Pretend, folder: &Path, look: impl Fn(Place)) -> usize {
-        let steps = |disk: &Pretend| {
-            disk.goes(Goes::Well);
-            look(Place::on(disk, folder));
-            disk.steps()
-        };
-        let before = steps(disk);
-        for pitch in 1_u8..=5 {
-            let file = tone(100, f32::from(pitch) / 10.0);
-            keep(Place::on(disk, folder), "More", &file).unwrap();
-        }
-        steps(disk) - before
     }
 
     /// Its copy is the same file, so it is as small as it was, and another program can open it too.

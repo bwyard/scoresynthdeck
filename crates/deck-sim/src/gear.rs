@@ -1,11 +1,11 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
 use crate::beat::ChosenBeat;
-use crate::disk::Place;
 use crate::jobs::{Assigned, USUAL_BEND};
-use crate::samples::free;
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
+use deck_files::disk::Place;
+use deck_files::free_file;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::io;
@@ -152,7 +152,7 @@ pub fn read<'a>(place: impl Into<Place<'a>>) -> Chosen {
 /// Keeps settings that could not be read, or not all of them, beside the next ones.
 pub fn set_aside(place: Place) -> Result<(), Box<dyn std::error::Error>> {
     if place.has(FILE)? {
-        place.copy(FILE, &free(place, "settings-damaged")?)?;
+        place.copy(FILE, &free_file(place, "settings-damaged")?)?;
     }
     Ok(())
 }

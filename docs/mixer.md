@@ -121,5 +121,5 @@ is four to six times slower. Nobody has measured it.
 | Layer files are not the song | The sum of all files next to the song |
 | **Off** or **Solo** forgets something, or Solo is saved | Hands, beat, layers and other parts; the song stays the same |
 | Undo, kept loops, kits or a copy forget the mixer | One test for each |
-| An older song or a broken file | Formats and rubbish: `files.rs`, `rubbish.rs` |
+| An older song or a broken file | Formats and rubbish: `crates/deck-files/src/tests`, `rubbish.rs` |
 | It takes too long | `speed.rs`, and the table above |

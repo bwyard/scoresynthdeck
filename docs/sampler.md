@@ -150,7 +150,7 @@ Fades out while a sample plays, as they are for every other sound.
 | Risk | Test |
 |---|---|
 | A song loses its samples, or saving it does | `samples.rs`: moved, renamed, gone, changed; saved and opened again |
-| An old song sounds different or gets another file | `files.rs`: the text of old songs; the known sounds |
+| An old song sounds different or gets another file | `crates/deck-files/src/tests`: the text of old songs; the known sounds |
 | A broken or strange file stops the app or eats its memory | `wav.rs` and `sound_file.rs`: every kind of file, cut off in many places, random rubbish |
 | Silence without a word | `samples.rs`, `app-sampler.test.ts`: the message, and which pads |
 | The sound thread waits or asks for memory | `sound_thread.rs`: samples played, changed, stopped and replaced |

@@ -29,7 +29,7 @@ The app is meant to be played with hardware, and to play other hardware. So neit
 
 - 54 of the files in `deck-core` need each other in one circle. So they can't be cut apart as they are
 - In `deck-sim` 14 files do
-- The disk, the WAV files and the jobs need no other file of `deck-sim`
+- The jobs need no other file of `deck-sim`
 
 ## The crates
 
@@ -48,7 +48,7 @@ From low to high. Each may use the ones above it in the list.
 | `deck-engine` | joins all of it and plays the song | `deck`, `player`, `table`, `ringing` |
 | `deck-controls` | what each button, knob, pad and pedal does, wherever it is, and which lights are on | parts of `deck-sim` and of the window |
 | `deck-recorder` | what is played goes into the song, with Undo | is there |
-| `deck-files` | songs, kits, samples and sound files on the disk | `disk`, `files`, `kits`, `samples`, `wav` |
+| `deck-files` | songs, kits, samples, shows and sound files on the disk | is there |
 | `deck-midi` | notes, knobs and the clock from and to other gear | `midi`, `beat`, `pulse` |
 | `deck-audio` | speakers, microphone and the sound thread | `audio`, `mic`, `sound_thread` |
 
@@ -56,7 +56,7 @@ The apps move to `apps/`: the PC app (now `deck-sim`), and later the one for the
 
 ## Order
 
-1. `deck-recorder` (done) and `deck-files`: little depends on them, so they show whether this works well
+1. `deck-recorder` and `deck-files` (done): little depended on them, so they showed whether this works well
 2. `deck-song`: opens the big circle. The settings of a sound are data and go here, what makes the sound goes to
    `deck-voices`. It is the hardest step
 3. `deck-voices`, `deck-effects`, `deck-hands`. What is left of `deck-core` is `deck-engine`

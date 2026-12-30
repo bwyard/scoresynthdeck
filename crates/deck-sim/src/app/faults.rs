@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::gear::Chosen;
-use crate::pretend_disk::{Goes, Pretend};
 use crate::second_core::SecondCore;
 use deck_core::{Alone, KEYS, Layer};
+use deck_files::pretend::{Goes, Pretend};
 use serde_json::{Value, json};
 use std::io::ErrorKind;
 
@@ -51,23 +51,22 @@ fn after() -> Song {
 
 /// Everything in it, with every recording. Two songs are also the same when only their recordings differ.
 fn whole(song: &Song) -> (Song, Vec<f32>) {
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let sound = takes.flat_map(|take| take.sound.to_vec()).collect();
+    let sound = song.takes().flat_map(|take| take.sound.to_vec()).collect();
     (song.clone(), sound)
 }
 
 fn kept(disk: &Pretend) -> Song {
-    files::kept(songs(disk)).unwrap().0
+    deck_files::kept(songs(disk)).unwrap().0
 }
 
 fn saved(disk: &Pretend) -> Song {
-    files::open(songs(disk), NAME).unwrap()
+    deck_files::open(songs(disk), NAME).unwrap()
 }
 
 /// A disk on which the first song is kept and saved, and is safe from a power cut.
 fn with_a_song() -> Pretend {
     let disk = Pretend::empty();
-    files::keep(songs(&disk), &before(), Some(NAME)).unwrap();
+    deck_files::keep(songs(&disk), &before(), Some(NAME)).unwrap();
     disk
 }
 
@@ -110,7 +109,7 @@ fn begins_with(told: &[Value], words: &str) -> bool {
 #[test]
 fn after_a_power_cut_at_any_step_of_saving_the_old_song_or_the_new_one_opens() {
     let disk = with_a_song();
-    let keep = |disk: &Pretend| files::keep(songs(disk), &after(), Some(NAME));
+    let keep = |disk: &Pretend| deck_files::keep(songs(disk), &after(), Some(NAME));
     let steps = steps_of(&disk, |disk| keep(disk).unwrap());
     assert!(steps > 10, "{steps}");
     let either = [before(), after()].map(|song| whole(&song));
@@ -309,7 +308,7 @@ fn a_last_song_that_can_not_be_read_or_moved_is_never_written_over() {
 fn somebody_hears_where_a_damaged_song_went() {
     let disk = Pretend::empty();
     let place = songs(&disk);
-    let damage = |file: &mut dyn crate::disk::NewFile| file.write_all(b"{ half");
+    let damage = |file: &mut dyn deck_files::disk::NewFile| file.write_all(b"{ half");
     place.write("current.json", "new", damage).unwrap();
     let app = App::quiet();
     app.bring_back(place);
@@ -328,7 +327,7 @@ fn somebody_hears_where_a_damaged_song_went() {
 fn a_silent_recording_is_told_until_the_song_is_changed_or_another_one_is_open() {
     const SILENT: &str = "A recording in this song is silent: ";
     let disk = with_a_song();
-    let damage = |file: &mut dyn crate::disk::NewFile| file.write_all(b"no sound");
+    let damage = |file: &mut dyn deck_files::disk::NewFile| file.write_all(b"no sound");
     let place = songs(&disk);
     place.write("microphone-1.wav", "new", damage).unwrap();
     let is_told = |app: &App| app.trouble().is_some_and(|text| text.starts_with(SILENT));
@@ -374,7 +373,7 @@ fn a_real_full_disk_is_told_and_the_last_good_song_stays() {
     app.go_on_with(after());
     app.keep_in(place.path());
     assert!(begins_with(&told_of_trouble(&app), "Not saved: "));
-    let kept = || whole(&files::kept(place.path()).unwrap().0);
+    let kept = || whole(&deck_files::kept(place.path()).unwrap().0);
     assert_eq!(kept(), whole(&before()));
     std::fs::remove_file(&new).unwrap();
     app.keep_in(place.path());

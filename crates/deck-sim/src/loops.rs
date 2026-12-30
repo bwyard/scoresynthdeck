@@ -2,11 +2,11 @@
 
 use crate::app::App;
 use crate::app::sampler::check_room;
-use crate::disk::Place;
-use crate::files::{self, Result, Saved, look_at_loop, names, open_loop, save_loop};
-use crate::samples::{self, Search};
 use crate::shown::ShownSong;
 use deck_core::{Order, Song};
+use deck_files::disk::Place;
+use deck_files::samples::{self, Search};
+use deck_files::{Result, Saved, look_at_loop, names, open_loop, save_loop};
 use deck_recorder::Recorder;
 use serde::Serialize;
 use std::error::Error;
@@ -69,7 +69,7 @@ pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
     let place = place.into();
     let look = |search: &Search, name: String| match look_at_loop(place, &name) {
         Ok((title, song)) => {
-            let is_whole = files::has_recordings(place, &song);
+            let is_whole = deck_files::has_recordings(place, &song);
             let gone = (!is_whole).then(|| "its recording is gone".into());
             KeptLoop {
                 problem: gone.or_else(|| samples::first_missing(search, &song)),
@@ -77,7 +77,7 @@ pub fn list<'a>(place: impl Into<Place<'a>>) -> Vec<KeptLoop> {
             }
         }
         Err(problem) => {
-            let title = files::title_of(place, &name).unwrap_or_default();
+            let title = deck_files::title_of(place, &name).unwrap_or_default();
             KeptLoop::unread(name, title, problem.as_ref())
         }
     };
@@ -125,7 +125,7 @@ impl App {
 
     /// Throws a kept loop away. Every song that has it keeps it.
     pub fn throw_loop_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<()> {
-        files::throw(place.into(), Saved::Loop, name)?;
+        deck_files::throw(place.into(), Saved::Loop, name)?;
         self.end_trying();
         Ok(())
     }
@@ -135,9 +135,9 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::tests::quiet;
-    use crate::pretend_disk::Pretend;
-    use crate::samples::tests::{steps_for_five_more, with_a_missing_sample};
     use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
+    use deck_files::pretend::Pretend;
+    use deck_files::pretend::{steps_for_five_more, with_a_missing_sample};
     use std::fs;
     use std::path::Path;
 
@@ -458,7 +458,7 @@ mod tests {
         assert_eq!(list(folder), [beat]);
         assert_eq!(fs::read_dir(folder)?.count(), files - 1);
         assert_eq!(app.look(Recorder::to_save), song);
-        assert_eq!(files::open(folder, &saved)?, song);
+        assert_eq!(deck_files::open(folder, &saved)?, song);
         let sound = song.layers[0].take.as_ref().map(|take| take.sound.len());
         assert_eq!(sound, Some(100));
         // Undo is for the song, so it brings no loop back.

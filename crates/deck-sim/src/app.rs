@@ -10,18 +10,18 @@ mod stage;
 use crate::apart::{self, SavedApart};
 use crate::audio::{self, Begin, Watch, Wires};
 use crate::beat::{Beat, cables};
-use crate::disk::Place;
-use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
 use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::pulse::Nurse;
-use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
 use deck_core::{
     BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps,
 };
+use deck_files::Saved;
+use deck_files::disk::Place;
+use deck_files::samples;
 use deck_recorder::Keeper;
 use deck_recorder::Recorder;
 use serde::Serialize;
@@ -151,7 +151,7 @@ impl Trouble {
 
 /// What is missing or different in a song that was opened.
 fn not_heard(place: Place, song: &Song) -> Option<String> {
-    let news = [samples::news(song), files::silent(place, song)];
+    let news = [samples::news(song), deck_files::silent(place, song)];
     let news: Vec<_> = news.into_iter().flatten().collect();
     (!news.is_empty()).then(|| news.join(". "))
 }
@@ -214,7 +214,7 @@ impl App {
             audio::start(wires, with).map_err(|error| error.to_string())
         });
         let keyboards = Arc::default();
-        let folder: Option<Arc<Path>> = files::folder().ok().map(Arc::from);
+        let folder: Option<Arc<Path>> = deck_files::folder().ok().map(Arc::from);
         let (chosen, settings) = folder.as_deref().map_or_default(gear::read_or_soft);
         let is_in_the_way = settings.is_some();
         let trouble = Trouble {
@@ -651,15 +651,15 @@ impl App {
     fn bring_back<'a>(&self, place: impl Into<Place<'a>>) {
         let place = place.into();
         let mut kept = locked(&self.kept);
-        match files::kept(place) {
+        match deck_files::kept(place) {
             Ok((song, name)) => {
                 locked(&self.trouble).recording = not_heard(place, &song);
                 self.step(Order::Open, |recorder| recorder.opened(song));
                 kept.name = name;
             }
             // It also fails when there is no song yet.
-            Err(problem) if files::has_kept(place) => {
-                let aside = files::set_aside(place);
+            Err(problem) if deck_files::has_kept(place) => {
+                let aside = deck_files::set_aside(place);
                 kept.is_in_the_way = aside.is_err();
                 let whereabouts = aside.map_or_default(|name| format!(". It is now {name}"));
                 locked(&self.trouble).opening = Some(format!(
@@ -686,7 +686,7 @@ impl App {
             return Ok(());
         }
         let written = make_way(kept, place)
-            .and_then(|()| files::keep(place, &song, kept.name.as_deref()))
+            .and_then(|()| deck_files::keep(place, &song, kept.name.as_deref()))
             .map_err(|error| error.to_string());
         let problem = written.as_ref().err();
         locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
@@ -708,7 +708,8 @@ impl App {
             if locked(&self.keeper).to_keep(None).is_empty() {
                 return Ok(None);
             }
-            let name = files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
+            let name =
+                deck_files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
             kept.name = Some(name);
             kept.song = None;
         }
@@ -987,7 +988,9 @@ impl App {
     /// Goes on with a saved song. The one that was being made is saved first, and stays when that fails.
     pub fn open_in<'a>(&self, place: impl Into<Place<'a>>, name: &str) -> Result<(), String> {
         let place = place.into();
-        self.open_with(place, name, |known| files::open_beside(place, name, known))
+        self.open_with(place, name, |known| {
+            deck_files::open_beside(place, name, known)
+        })
     }
 
     /// With what reads the song. It gets the samples that need not be read again.
@@ -995,7 +998,7 @@ impl App {
         &self,
         place: Place,
         name: &str,
-        read: impl Fn(&[Sample]) -> files::Result<Song>,
+        read: impl Fn(&[Sample]) -> deck_files::Result<Song>,
     ) -> Result<(), String> {
         let read = |known: &[Sample]| read(known).map_err(|error| error.to_string());
         self.check_leaving()?;
@@ -1223,8 +1226,8 @@ fn new_number(now: SystemTime) -> u64 {
 
 /// Moves a song that can't be read out of the way before another one takes its place.
 fn make_way(kept: &mut Kept, place: Place) -> Result<(), Box<dyn std::error::Error>> {
-    if kept.is_in_the_way && files::has_kept(place) {
-        files::set_aside(place)?;
+    if kept.is_in_the_way && deck_files::has_kept(place) {
+        deck_files::set_aside(place)?;
     }
     kept.is_in_the_way = false;
     Ok(())
@@ -1567,7 +1570,7 @@ pub(crate) mod tests {
         let app = quiet();
         app.bring_back(place.path());
         app.keep_in(place.path());
-        assert!(files::kept(place.path()).is_err());
+        assert!(deck_files::kept(place.path()).is_err());
         app.step(Order::Song, |recorder| {
             recorder
                 .edited(Change::Bars { bars: 4 })
@@ -1593,7 +1596,7 @@ pub(crate) mod tests {
             recorder.edited(Change::Bars { bars: 4 })
         });
         app.keep_in(place.path());
-        assert_eq!(files::kept(place.path()).unwrap().0.bars, 4);
+        assert_eq!(deck_files::kept(place.path()).unwrap().0.bars, 4);
         let texts: Vec<String> = std::fs::read_dir(place.path())
             .unwrap()
             .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
@@ -1612,10 +1615,10 @@ pub(crate) mod tests {
             recorder.edited(Change::Bars { bars: 4 })
         });
         app.keep_in(&folder);
-        assert!(files::kept(&folder).is_err());
+        assert!(deck_files::kept(&folder).is_err());
         std::fs::remove_file(&folder).unwrap();
         app.keep_in(&folder);
-        assert_eq!(files::kept(&folder).unwrap().0.bars, 4);
+        assert_eq!(deck_files::kept(&folder).unwrap().0.bars, 4);
     }
 
     fn with_bars(app: &App, bars: u8) {
@@ -1639,15 +1642,15 @@ pub(crate) mod tests {
         let (name, _) = app.save_in(place.path()).unwrap();
         with_bars(&app, 4);
         app.keep_in(place.path());
-        assert_eq!(files::open(place.path(), &name).unwrap().bars, 4);
+        assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 4);
 
         let later = quiet();
         later.bring_back(place.path());
         with_bars(&later, 8);
         later.keep_in(place.path());
-        assert_eq!(files::open(place.path(), &name).unwrap().bars, 8);
+        assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 8);
         assert_eq!(later.save_in(place.path()).unwrap().0, name);
-        assert_eq!(files::names(place.path(), Saved::Song), [name]);
+        assert_eq!(deck_files::names(place.path(), Saved::Song), [name]);
     }
 
     #[test]
@@ -1662,10 +1665,10 @@ pub(crate) mod tests {
         with_bars(&app, 8);
         app.open_in(place.path(), &first).unwrap();
         assert_eq!(app.look(|recorder| recorder.song().bars), 4);
-        let songs = files::names(place.path(), Saved::Song);
+        let songs = deck_files::names(place.path(), Saved::Song);
         let bars = songs
             .iter()
-            .map(|name| files::open(place.path(), name).unwrap().bars);
+            .map(|name| deck_files::open(place.path(), name).unwrap().bars);
         assert_eq!(bars.collect::<Vec<_>>(), [8, 4]);
     }
 
@@ -1676,7 +1679,7 @@ pub(crate) mod tests {
         let open = |name: &str| {
             let is_first = AtomicBool::new(true);
             let read = |known: &[Sample]| {
-                let song = files::open_beside(place.path().into(), name, known);
+                let song = deck_files::open_beside(place.path().into(), name, known);
                 if is_first.swap(false, Ordering::Relaxed) {
                     with_bars(&app, 8);
                 }
@@ -1684,7 +1687,7 @@ pub(crate) mod tests {
             };
             app.open_with(place.path().into(), name, read).unwrap();
         };
-        let bars = |name: &str| files::open(place.path(), name).unwrap().bars;
+        let bars = |name: &str| deck_files::open(place.path(), name).unwrap().bars;
         with_beat(&app);
         with_bars(&app, 4);
         let first = app.begin_in(place.path()).unwrap().unwrap();
@@ -1706,15 +1709,15 @@ pub(crate) mod tests {
         assert_eq!(app.begin_in(place.path()).unwrap(), None);
         assert!(app.save_in(place.path()).is_err());
         assert_eq!(
-            files::names(place.path(), Saved::Song),
+            deck_files::names(place.path(), Saved::Song),
             Vec::<String>::new()
         );
         with_beat(&app);
         let (name, song) = app.save_in(place.path()).unwrap();
         app.begin_in(place.path()).unwrap();
         app.keep_in(place.path());
-        assert_eq!(files::open(place.path(), &name).unwrap(), song);
-        assert_eq!(files::names(place.path(), Saved::Song), [name]);
+        assert_eq!(deck_files::open(place.path(), &name).unwrap(), song);
+        assert_eq!(deck_files::names(place.path(), Saved::Song), [name]);
     }
 
     #[test]
@@ -1737,7 +1740,7 @@ pub(crate) mod tests {
         app.keep_in(&folder);
         let text = std::fs::read_to_string(folder.join("song-1.json")).unwrap();
         assert_eq!(text, "{ half");
-        assert_eq!(files::names(&folder, Saved::Song).len(), 2);
+        assert_eq!(deck_files::names(&folder, Saved::Song).len(), 2);
     }
 
     /// An open microphone that hears this from now on, for one round.
@@ -1777,7 +1780,7 @@ pub(crate) mod tests {
 
     fn wait_until_written(place: &Path, song: &Song) {
         let begin = Instant::now();
-        while files::kept(place).map_or(true, |(kept, _)| kept != *song) {
+        while deck_files::kept(place).map_or(true, |(kept, _)| kept != *song) {
             assert!(begin.elapsed() < 3 * KEEP_EVERY, "it is never written");
             sleep(Duration::from_millis(5));
         }
@@ -1787,7 +1790,7 @@ pub(crate) mod tests {
         /// What is in the file after the song was written down.
         fn keep_and_look(&self, place: &Path) -> Song {
             self.keep_in(place);
-            files::kept(place).unwrap().0
+            deck_files::kept(place).unwrap().0
         }
     }
 
@@ -1832,7 +1835,7 @@ pub(crate) mod tests {
         assert!(ended.is_ok(), "it waits for the disk");
         // The one that writes comes to it now, and has to wait. After that it writes all of it.
         sleep(Duration::from_millis(50));
-        assert!(files::kept(place.path()).is_err());
+        assert!(deck_files::kept(place.path()).is_err());
         drop(writing);
         wait_until_written(place.path(), &app.look(Recorder::to_save));
     }
@@ -1891,9 +1894,8 @@ pub(crate) mod tests {
             let app = quiet();
             app.step(Order::Song, |recorder| recorder.with_take(take));
             let (name, _) = app.save_in(place.path()).unwrap();
-            let song = files::open(place.path(), &name).unwrap();
-            let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-            takes.flat_map(|take| take.sound.to_vec()).next()
+            let song = deck_files::open(place.path(), &name).unwrap();
+            song.takes().flat_map(|take| take.sound.to_vec()).next()
         });
         assert_eq!(heard, [Some(0.25), Some(0.5)]);
     }

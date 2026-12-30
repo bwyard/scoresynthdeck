@@ -8,8 +8,8 @@
 //! 5. The deck leaves the device that it follows: `the_next_song_stays_with_the_device_that_the_deck_follows`
 
 use super::*;
-use crate::shows::List;
 use deck_core::{BAR, Event, KEYS, Layer, Note, first_parts};
+use deck_files::shows::List;
 use std::thread::sleep;
 
 /// How often the app looks what happened, in seconds.

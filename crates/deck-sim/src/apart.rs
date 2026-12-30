@@ -1,7 +1,7 @@
 //! Saves every layer of a song as a sound file of its own, to go on with them in another program.
 
-use crate::files::{Result, check_length, sound_of, write_sound};
 use deck_core::Song;
+use deck_files::{Result, check_length, sound_of, write_sound};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -141,11 +141,11 @@ fn write_all(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::{Saved, names};
     use deck_core::{
         Arrange, BAR, Change, Event, Extra, GROUPS, Group, Layer, Note, SOUNDS, SoundGroup, Source,
         Speakers, Take, first_parts, name_of,
     };
+    use deck_files::{Saved, names};
     use proptest::prelude::*;
 
     const RATE: u32 = 48_000;

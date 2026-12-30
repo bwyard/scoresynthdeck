@@ -1,13 +1,13 @@
 //! Records from the microphone straight onto the keys or a pad.
 
 use super::{App, Window, locked};
-use crate::disk::Place;
 use crate::mic::Microphone;
-use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OverBecause, Recorded, SoFar};
 use crate::trim::trimmed;
-use crate::wav;
 use deck_core::{MOST_FRAMES, Sample};
+use deck_files::disk::Place;
+use deck_files::samples::{self, Kept};
+use deck_files::wav;
 use std::sync::Arc;
 
 type Answer<T> = Result<T, String>;
@@ -171,10 +171,10 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::sampler::own_samples;
-    use crate::disk::Place;
     use crate::mic::Ear;
-    use crate::pretend_disk::{Goes, Pretend};
     use deck_core::{Event, KEYS, Order, Part, Play};
+    use deck_files::disk::Place;
+    use deck_files::pretend::{Goes, Pretend};
     use deck_recorder::Recorder;
     use serde::Serialize;
     use serde_json::{Value, json};

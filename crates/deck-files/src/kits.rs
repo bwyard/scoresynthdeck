@@ -1,11 +1,11 @@
 //! Drum kits: what the 16 pads play, under a name.
 
 use crate::disk::Place;
-use crate::files::{Result, TOO_NEW, notes_file};
-use crate::samples::{bring, clean, free};
+use crate::samples::{bring, clean};
+use crate::saved::{Result, TOO_NEW, alone, free_file, notes_file};
 use deck_core::{Part, Rig, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
@@ -116,7 +116,7 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
         return Err(format!("{FIRST} is always the one of a new song. Take another name").into());
     }
     let text = serde_json::to_string_pretty(kit)?;
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = alone(&WRITING);
     place.make()?;
     place.with_folder(FOLDER, |place| -> Result<()> {
         place.make()?;
@@ -139,15 +139,20 @@ pub fn keep(place: Place, name: &str, kit: &Kit, replaces: bool) -> Result<Strin
 
 /// For a kit that is not in the list any more. It begins with a letter that no name can have.
 fn name_away(place: Place, name: &str) -> Result<String> {
-    free(place, &format!("~{name}"))
+    free_file(place, &format!("~{name}"))
+}
+
+/// The one of a new song has no file.
+fn check(place: Place, name: &str) -> Result<()> {
+    let is_there = names(place).iter().skip(1).any(|known| known == name);
+    let gone = || "that kit is not there any more".into();
+    is_there.then_some(()).ok_or_else(gone)
 }
 
 /// Takes a kit off the list. Its file stays.
 pub fn hide(place: Place, name: &str) -> Result<()> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    if !names(place).iter().skip(1).any(|known| known == name) {
-        return Err("that kit is not there any more".into());
-    }
+    let _alone = alone(&WRITING);
+    check(place, name)?;
     place.with_folder(FOLDER, |place| {
         Ok(place.rename(&notes_file(name), &name_away(place, name)?)?)
     })
@@ -158,9 +163,7 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
     if name == FIRST {
         return Ok(Kit::first());
     }
-    if !names(place).iter().any(|known| known == name) {
-        return Err("that kit is not there any more".into());
-    }
+    check(place, name)?;
     let text = place.with_folder(FOLDER, |place| place.read_up_to(&notes_file(name), MOST))?;
     let kit: Kit = serde_json::from_slice(&text).map_err(|_| "its file is damaged")?;
     if kit.format > FORMAT {
@@ -176,8 +179,8 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pretend_disk::{Goes, Pretend};
-    use crate::samples::{keep as keep_sample, tests::tone};
+    use crate::pretend::{Goes, Pretend, tone};
+    use crate::samples::keep as keep_sample;
     use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
     use std::io::ErrorKind;
     use std::path::Path;

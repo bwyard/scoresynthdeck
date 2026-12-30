@@ -522,6 +522,11 @@ impl Song {
         self.rounds().flat_map(|round| round.layers)
     }
 
+    /// What the microphone recorded, in all parts.
+    pub fn takes(&self) -> impl Iterator<Item = &Take> {
+        self.all_layers().filter_map(|layer| layer.take.as_ref())
+    }
+
     /// The song with every layer of all parts changed.
     #[must_use]
     pub fn with_all_layers(self, change: impl Fn(Layer) -> Layer) -> Self {

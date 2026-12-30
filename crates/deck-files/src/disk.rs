@@ -1,5 +1,6 @@
 //! The disk that songs and settings are on. A test can give another one, on which anything can go wrong.
 
+use std::fmt::Debug;
 use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ pub trait NewFile: Write + Seek {
     fn settle(&self) -> Result<()>;
 }
 
-pub trait Disk: Send + Sync {
+pub trait Disk: Debug + Send + Sync {
     fn make_folder(&self, folder: &Path) -> Result<()>;
     fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>>;
     /// At most so many bytes, from the beginning.
@@ -92,7 +93,7 @@ impl Disk for Computer {
 }
 
 /// A folder on a disk.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Place<'a> {
     folder: &'a Path,
     disk: &'a dyn Disk,
@@ -113,7 +114,7 @@ impl<'a> From<&'a PathBuf> for Place<'a> {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "pretend"))]
 impl<'a> Place<'a> {
     pub fn on(disk: &'a dyn Disk, folder: &'a Path) -> Self {
         Self { folder, disk }
@@ -206,7 +207,7 @@ impl Place<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pretend_disk::Pretend;
+    use crate::pretend::Pretend;
     use std::io::SeekFrom;
 
     fn on_both(test: impl Fn(&dyn Disk, &Path)) {

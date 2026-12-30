@@ -1,0 +1,26 @@
+[package]
+name = "deck-files"
+description = "Songs, kits, samples, shows and sound files on the disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A disk in memory on which anything can go wrong. Only for the tests of other crates.
+pretend = []
+
+[dependencies]
+deck-core.workspace = true
+hound.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+symphonia.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
