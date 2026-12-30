@@ -172,7 +172,7 @@ describe('the effects from the mixer', () => {
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'effects', what: { kind: 'song' } }),
     );
-    expect(await screen.findByText('Effects of Whole song')).toBeVisible();
+    expect(await screen.findByText('Effects of the whole song')).toBeVisible();
   });
 
   it('are for the chosen layer, also when a pad is hit, and lead back', async () => {

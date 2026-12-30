@@ -10,6 +10,7 @@
   const { chaining, more } = $derived(session);
   const { chosen, effects } = $derived(chaining);
   const isOfSound = $derived(chaining.what.kind === 'part');
+  const owner = $derived(chaining.what.kind === 'song' ? 'the whole song' : chaining.soundName);
 
   const openReady = () => {
     chaining.listReady();
@@ -24,7 +25,7 @@
 <div class="page">
   <Where
     news={session.news}
-    path={[isOfSound ? 'Sounds' : 'Mixer', `Effects of ${chaining.soundName}`]}
+    path={[isOfSound ? 'Sounds' : 'Mixer', `Effects of ${owner}`]}
     next="The sound goes through them from left to right. {chaining.used} used"
   >
     {#if !isOfSound}
@@ -144,7 +145,7 @@
     flex: 0 0 auto;
     max-width: 8em;
     font-weight: bold;
-    line-height: 1.1;
+    line-height: 1.35;
   }
   i {
     font-style: normal;
@@ -177,7 +178,6 @@
     justify-items: center;
     padding: 0.2em 0;
     border-radius: 8px;
-    line-height: 1.15;
     white-space: nowrap;
   }
   .knob > div {
@@ -197,6 +197,9 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0.4em;
+  }
+  .choices {
+    grid-auto-columns: minmax(0, 13em);
   }
   p {
     margin: 0;
