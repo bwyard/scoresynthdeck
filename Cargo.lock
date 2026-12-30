@@ -675,6 +675,7 @@ name = "deck-core"
 version = "0.1.0"
 dependencies = [
  "deck-models",
+ "deck-sounds",
  "deck-synths",
  "hound",
  "mi-plaits-dsp",
@@ -708,6 +709,7 @@ dependencies = [
 name = "deck-models"
 version = "0.1.0"
 dependencies = [
+ "deck-sounds",
  "hound",
  "prime-osc",
  "prime-random",
@@ -754,9 +756,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-sounds"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "deck-synths"
 version = "0.1.0"
 dependencies = [
+ "deck-sounds",
  "prime-interp",
  "prime-osc",
  "prime-random",

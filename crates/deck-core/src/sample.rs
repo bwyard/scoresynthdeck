@@ -1,6 +1,6 @@
 //! A recording that plays like a sound, and how a part plays it.
 
-use crate::synth::KNOBS;
+use deck_sounds::KNOBS;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 use std::fmt;

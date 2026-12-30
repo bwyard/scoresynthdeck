@@ -1,10 +1,14 @@
 //! The mixer: what it does to each sound and to the whole song, and that it does nothing at rest.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, Change, Deck, Event, KEYS, Layer, MixerDial, Note, Order, Output, PADS,
-    STEP, Solo, Song, SoundGroup, Source, Speakers, Strip, StripDial, Take, render_sides,
+    STEP, Solo, Song, SoundGroup, Source, Speakers, Strip, StripDial, Take, loudest, render_sides,
 };
+use ear::steepest;
 use proptest::prelude::*;
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
@@ -43,15 +47,6 @@ impl Played {
 
 fn sides(sound: &[f32]) -> Sides {
     [0, 1].map(|side| sound.iter().skip(side).step_by(2).copied().collect())
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
-fn steepest(sound: &[f32]) -> f32 {
-    let jumps = sound.windows(2).map(|two| (two[1] - two[0]).abs());
-    jumps.fold(0.0, f32::max)
 }
 
 fn strength(sound: &[f32]) -> f32 {
@@ -595,7 +590,7 @@ fn panic_ends_every_echo() {
     let [before, _] = played.next(2.0, [RUN]);
     assert!(loudest(&before) > 0.05);
     let [end, _] = played.next(0.05, [Order::Stop, Order::Panic]);
-    assert!(steepest(&end) < steepest(&before) * 1.1);
+    assert!(steepest(&end, 1) < steepest(&before, 1) * 1.1);
     let [after, _] = played.next(3.0, []);
     assert!(loudest(&after) < 1e-3, "{}", loudest(&after));
 }
@@ -638,14 +633,14 @@ proptest! {
         // Low sounds, so that every step would be seen beside them.
         let mut song = with(vec![hum(1, 80.0, 0.1), organ(36)]);
         let mut played = Played::new(&song);
-        let mut before = played.next(1.0, [RUN]).map(|side| steepest(&side));
+        let mut before = played.next(1.0, [RUN]).map(|side| steepest(&side, 1));
         for turn in turns {
             song = song.changed(turn);
             let turned = played.next(0.05, [send(&song)]);
-            let after = played.next(0.05, []).map(|side| steepest(&side));
+            let after = played.next(0.05, []).map(|side| steepest(&side, 1));
             for (side, most) in turned.iter().zip([0, 1].map(|n| before[n].max(after[n]))) {
                 prop_assert!(side.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
-                prop_assert!(steepest(side) < most * 1.2 + 0.002, "{turn:?} {} {most}", steepest(side));
+                prop_assert!(steepest(side, 1) < most * 1.2 + 0.002, "{turn:?} {} {most}", steepest(side, 1));
             }
             before = after;
         }
@@ -665,8 +660,8 @@ fn a_switch_that_is_turned_while_the_kick_sounds_does_not_click() {
         let turned = changed(&song, &[Change::MakeRoom { on }]);
         let [one, _] = played.next(0.05, [hit(KICK, 33), send(&turned)]);
         let [two, _] = played.next(0.25, [hit(KICK, 33)]);
-        let most = steepest(&plain) * 1.3 + 0.01;
-        assert!(steepest(&one) < most && steepest(&two) < most, "{on}");
+        let most = steepest(&plain, 1) * 1.3 + 0.01;
+        assert!(steepest(&one, 1) < most && steepest(&two, 1) < most, "{on}");
     }
 }
 

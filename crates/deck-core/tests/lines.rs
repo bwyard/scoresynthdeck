@@ -1,8 +1,12 @@
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
-    Alone, BAR, BEAT, Change, Deck, Event, Layer, Line, Order, Point, STEP, Song, render,
+    Alone, BAR, BEAT, Change, Deck, Event, Layer, Line, Order, Point, STEP, Song, loudest, render,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -37,10 +41,6 @@ fn drawn(strokes: &[&[Point]]) -> Song {
 
 fn sound(song: &Song, times: u16) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, times)
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 /// The note that is heard, from how often the sound goes up through zero.
@@ -226,9 +226,7 @@ fn nothing_clicks() {
         to: 3 * BEAT + STEP,
     });
     let sound = sound(&song, 3);
-    let steepest = sound
-        .windows(2)
-        .fold(0.0_f32, |most, two| most.max((two[1] - two[0]).abs()));
+    let steepest = steepest(&sound, 1);
     // The highest note by itself moves this fast at most. The loudest of the theremin is 0.6, and
     // the deck plays everything at half.
     let hertz = 440.0 * ((84.0_f32 - 69.0) / 12.0).exp2();

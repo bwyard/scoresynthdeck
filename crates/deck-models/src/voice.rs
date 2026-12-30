@@ -1,7 +1,7 @@
 //! One note of any instrument, from its first sample until it is over.
 
 use crate::bottle::Bottle;
-use crate::hands::{Hands, Knobs, Note};
+use crate::hands::{Hands, Note};
 use crate::instruments::{Instrument, Make};
 use crate::line::{Line, Lines};
 use crate::mandolin::Mandolin;
@@ -10,6 +10,7 @@ use crate::saxophone::Saxophone;
 use crate::shakers::Shaker;
 use crate::sitar::Sitar;
 use crate::whistle::Whistle;
+use deck_sounds::Knobs;
 use std::fmt::Debug;
 
 /// The knobs are looked at once in this many samples. It counts from the start of the note, so the size of a
@@ -160,7 +161,7 @@ impl Voice {
             ..note
         }
         .safe(instrument.range);
-        let Hands { knobs, .. } = Hands { knobs, held: true }.safe(instrument.knobs);
+        let Hands { knobs, .. } = Hands { knobs, held: true }.safe(instrument.sound.knobs);
         Self(match instrument.make {
             Make::Sitar => Any::Sitar(Playing::start(Sitar::new(&note), note, knobs, lines)),
             Make::Mandolin => {

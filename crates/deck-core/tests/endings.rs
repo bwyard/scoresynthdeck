@@ -1,9 +1,14 @@
 //! How a part ends before the next one begins: with a silence, a fade or a rise.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Layer, Order, Song, Take, render,
+    Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Layer, Order, Song, Take,
+    loudest, render,
 };
+use ear::steepest;
 use proptest::prelude::*;
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -72,17 +77,6 @@ fn sound(song: &Song) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, 1)
 }
 
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
-}
-
-/// The biggest step from one sample to the next. A click is a big one.
-fn roughest(sound: &[f32]) -> f32 {
-    sound
-        .windows(2)
-        .fold(0.0, |most, x| most.max((x[1] - x[0]).abs()))
-}
-
 #[test]
 fn before_a_silence_all_is_as_it_was_and_the_next_part_begins_at_once() {
     let plain = sound(&two_parts());
@@ -95,7 +89,7 @@ fn before_a_silence_all_is_as_it_was_and_the_next_part_begins_at_once() {
     assert!(loudest(&song[2 * BAR_FRAMES..next]) > 0.1);
     let is_same = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-4;
     assert!(song[next..].iter().zip(&plain[next..]).all(is_same));
-    assert!(roughest(&song) < 0.01, "{}", roughest(&song));
+    assert!(steepest(&song, 1) < 0.01, "{}", steepest(&song, 1));
 }
 
 #[test]
@@ -108,7 +102,7 @@ fn a_fade_gets_softer_until_it_is_silent() {
     assert!(fading.windows(2).all(|x| x[1] < x[0]), "{fading:?}");
     assert!(fading[7] < 0.01, "{fading:?}");
     assert!(loudest(&song[2 * BAR_FRAMES + 1_500..]) > FULL);
-    assert!(roughest(&song) < 0.01);
+    assert!(steepest(&song, 1) < 0.01);
 }
 
 #[test]
@@ -299,7 +293,7 @@ fn an_ending_can_be_changed_while_it_plays_without_a_click() {
         BEAT_FRAMES / 4,
     ));
     assert!(loudest(&heard[heard.len() - 1_000..]) > FULL);
-    assert!(roughest(&heard) < 0.01, "{}", roughest(&heard));
+    assert!(steepest(&heard, 1) < 0.01, "{}", steepest(&heard, 1));
 }
 
 #[test]
@@ -341,7 +335,7 @@ proptest! {
         prop_assert_eq!(&heard[..same], &plain[..same]);
         prop_assert!(heard.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
         let has_rise = [first, last].iter().flatten().any(|it| it.kind == Rise);
-        prop_assert!(has_rise || roughest(&heard) < 0.01);
+        prop_assert!(has_rise || steepest(&heard, 1) < 0.01);
         let after = begin + 1_500..begin + BAR_FRAMES - length(last).min(BAR_FRAMES);
         if after.start < after.end {
             let (a, b) = (&heard[after.clone()], &plain[after]);

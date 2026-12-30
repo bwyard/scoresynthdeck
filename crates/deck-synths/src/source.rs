@@ -1,7 +1,8 @@
 //! What every voice is made of: slow settings that follow the knobs, and a quick step for every sample.
 
+use crate::BLOCK;
 use crate::past::Past;
-use crate::{BLOCK, KNOBS};
+use deck_sounds::{KNOBS, place_of};
 
 pub(crate) const LOWEST_HZ: f32 = 8.0;
 /// The highest pitch, as a share of the sample rate.
@@ -20,17 +21,9 @@ pub(crate) fn above(hz: f32, octaves: f32, rate: f32) -> f32 {
     playable(hz * octaves.exp2(), rate)
 }
 
-/// The end of a dial is reached a little early, so that the last choice is as easy to find as the others.
-const STRETCH: f32 = 1.02;
-
 /// The one of a list that a knob is at.
 pub(crate) fn choice<T: Copy, const N: usize>(all: &[T; N], knob: f32) -> Option<T> {
-    all.get(place_in(N, knob)).copied()
-}
-
-/// Which one that is.
-pub(crate) fn place_in(count: usize, knob: f32) -> usize {
-    ((knob * STRETCH * count as f32) as usize).min(count.saturating_sub(1))
+    all.get(place_of(knob, N)).copied()
 }
 
 /// An ear hears less of a low note, and more of the overtones of a high one. This makes all keys as loud as

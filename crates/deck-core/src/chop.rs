@@ -1,6 +1,7 @@
 //! Finds the hits in a recording, to cut it there. A hit is where one of three ranges, from low to high, gets louder
 //! within a few hundredths of a second.
 
+use crate::loudest::loudest;
 use crate::sample::Wave;
 
 /// More pieces than this can't be told apart on the screen.
@@ -100,14 +101,13 @@ fn peaks(rises: &[f32], least: f32) -> Vec<(usize, f32)> {
 
 /// The first moment of a hit, that is somewhere around this one: where it gets louder than it was.
 fn begin(sound: &[f32], around: usize, hop: usize) -> usize {
-    let loudest = |from: usize, to: usize| {
+    let between = |from: usize, to: usize| {
         let part = sound.get(from.min(sound.len())..to.min(sound.len()));
-        let part = part.unwrap_or_default();
-        part.iter().fold(0.0_f32, |top, x| top.max(x.abs()))
+        loudest(part.unwrap_or_default())
     };
     let from = around.saturating_sub(hop);
-    let before = loudest(from.saturating_sub(2 * hop), from);
-    let after = loudest(around, around + 4 * hop);
+    let before = between(from.saturating_sub(2 * hop), from);
+    let after = between(around, around + 4 * hop);
     let limit = before + (after - before).max(0.0) * 0.1;
     let here = sound.iter().enumerate().skip(from).take(5 * hop);
     let mut louder = here.filter(|(_, x)| x.abs() > limit).map(|(at, _)| at);
@@ -138,8 +138,7 @@ pub fn hits(wave: &Wave, (from, to): (f32, f32), sensitivity: f32) -> Vec<f32> {
         .map(|(at, _)| begin(sound, at * hop, hop).saturating_sub(early))
         .collect();
     let lead = starts.first().copied().unwrap_or(sound.len());
-    let top = |part: &[f32]| part.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
-    let is_heard = top(sound.get(..lead).unwrap_or_default()) > 0.01 * top(sound);
+    let is_heard = loudest(sound.get(..lead).unwrap_or_default()) > 0.01 * loudest(sound);
     if (is_heard && lead > hop * APART) || starts.is_empty() {
         starts.insert(0, 0);
         starts.truncate(MOST_PIECES);

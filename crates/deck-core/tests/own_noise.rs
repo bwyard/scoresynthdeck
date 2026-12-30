@@ -1,7 +1,7 @@
 //! Every voice has its own row of random numbers, and nothing else can touch it.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts};
+use deck_core::{BLOCK, Event, KEYS, SOUNDS, ShapeDial, Synth, first_parts, loudest};
 use std::hint::spin_loop;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -76,10 +76,6 @@ fn play(rate: u32, sound: u8, notes: usize, mut beside: impl FnMut()) -> Vec<Vec
                 .collect()
         })
         .collect()
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 #[test]

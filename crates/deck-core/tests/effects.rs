@@ -6,9 +6,14 @@
     clippy::float_cmp
 )]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
-    Alone, Change, Deck, EffectDial, Effects, Event, GROUPS, Group, KEYS, Order, Song, render,
+    Alone, Change, Deck, EffectDial, Effects, Event, GROUPS, Group, KEYS, Order, Song, loudest,
+    render,
 };
+use ear::sharpest;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -51,10 +56,6 @@ fn hit(effects: Effects) -> Song {
         step: 0,
         note: Some(33),
     })
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 struct Played(Deck<Alone>, u32);
@@ -220,14 +221,6 @@ fn nothing_is_louder_than_full_however_much_piles_up() {
     assert!(loudest(&sound) > 0.5);
     let after = played.next(1.0, [LET_GO]);
     assert!(loudest(&after) <= 1.0);
-}
-
-/// The sharpest corner in a sound.
-fn sharpest(sound: &[f32]) -> f32 {
-    sound
-        .windows(3)
-        .map(|three| (three[2] - 2.0 * three[1] + three[0]).abs())
-        .fold(0.0, f32::max)
 }
 
 #[test]

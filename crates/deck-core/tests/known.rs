@@ -18,10 +18,14 @@
     reason = "a test may write and use files. Only the sound thread may not"
 )]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BEAT, Change, Deck, EffectDial, Extra, Layer, Movement, Note, Order, Output,
-    Point, STEP, Shape, Song, SoundGroup, Source, Speakers, Take, render_sides,
+    Point, STEP, Shape, Song, SoundGroup, Source, Speakers, Take, loudest, render_sides,
 };
+use ear::steepest;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -280,26 +284,20 @@ fn a_known_song_is_the_same_every_time_to_the_last_bit() {
     }
 }
 
-/// The largest step from one sample to the next. A click is one that the sound itself never makes.
-fn steepest(sound: &[f32]) -> f32 {
-    let step = |frames: &[f32]| (frames[0] - frames[SIDES]).abs();
-    sound.windows(SIDES + 1).map(step).fold(0.0, f32::max)
-}
-
 #[test]
 fn known_songs_stay_within_their_limits() {
     // The bright bells of the chords go up and down this fast by themselves, for as long as they sound.
     let most = [0.1, 0.7, 0.2];
     for ((name, song), most) in all().into_iter().zip(most) {
         let sound = heard(&song);
-        let loudest = sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+        let loudest = loudest(&sound);
         let power = sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32;
         let level = 10.0 * power.log10();
         // What stays on one side of zero wears a speaker out, and nobody hears it.
         let aside = (sound.chunks(SECOND * SIDES))
             .map(|second| (second.iter().sum::<f32>() / second.len() as f32).abs())
             .fold(0.0, f32::max);
-        let steepest = steepest(&sound);
+        let steepest = steepest(&sound, SIDES);
         println!("{name}: loudest {loudest}, {level} dB, {aside} aside, steepest {steepest}");
         assert!((0.2..0.98).contains(&loudest), "{name}: loudest {loudest}");
         assert!((-30.0..-8.0).contains(&level), "{name}: {level} dB");

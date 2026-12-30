@@ -342,7 +342,7 @@ mod tests {
     fn loudest(deck: &mut Deck<Alone>, app: &App) -> f32 {
         let mut sound = vec![0.0; 96_000];
         deck.fill(&mut sound, 1, || app.wires.orders.pop(), |_| {});
-        sound.iter().fold(0.0, |most, x| most.max(x.abs()))
+        deck_core::loudest(&sound)
     }
 
     #[test]

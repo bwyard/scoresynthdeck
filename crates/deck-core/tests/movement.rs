@@ -8,7 +8,7 @@
 
 use deck_core::{
     Alone, BLOCK, Deck, Event, Extra, KEYS, Layer, Movement, MovementDial, Note, Order, Part,
-    SOUNDS, STEP, Shape, Song, Synth, changed, first_parts, render,
+    SOUNDS, STEP, Shape, Song, Synth, changed, first_parts, loudest, render,
 };
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -82,10 +82,6 @@ fn held(sound: u8, movement: Movement, note: u8, seconds: f32) -> Vec<f32> {
     let mut synth = synth(RATE, sound, movement);
     synth.apply(press(note));
     listen(&mut synth, seconds)
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 fn roughest(sound: &[f32]) -> f32 {

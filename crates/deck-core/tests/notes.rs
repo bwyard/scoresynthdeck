@@ -2,7 +2,7 @@
 
 use deck_core::{
     Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Route, STEP,
-    Song, first_parts, render,
+    Song, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -328,7 +328,6 @@ fn a_note_that_is_tried_is_heard_with_its_own_sound_and_then_ends() {
         assert_eq!(told, 0, "nobody played it by hand");
         sound
     };
-    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
     let (one, other) = (heard(0), heard(12));
     assert!(loudest(&one[..24_000]) > 0.02 && loudest(&other[..24_000]) > 0.02);
     assert_ne!(one, other);

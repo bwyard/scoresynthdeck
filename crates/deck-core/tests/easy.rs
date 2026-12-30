@@ -1,6 +1,6 @@
 use deck_core::{
     Alone, Arpeggio, BEAT, Change, Chord, Deck, Easy, Event, Heard, KEYS, Order, Pace, SOUNDS,
-    Scale, Song, Strum,
+    Scale, Song, Strum, loudest,
 };
 use proptest::prelude::*;
 use std::collections::VecDeque;
@@ -54,10 +54,6 @@ fn live(heard: &[Heard]) -> Vec<Event> {
             _ => None,
         })
         .collect()
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 #[test]

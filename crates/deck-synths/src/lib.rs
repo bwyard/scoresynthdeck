@@ -40,11 +40,10 @@ mod voice;
 mod warm;
 mod waves;
 
+pub use deck_sounds::{Dial, KNOBS, Knobs, Sound};
 pub use slide::{GLIDE, Slide, glide_seconds};
-pub use sounds::{Dial, KINDS, Kind, Sound, Touch};
+pub use sounds::{KINDS, Kind, Touch};
 pub use voice::{Note, Voice};
 
 /// How many samples it takes a voice to look at its knobs again.
 pub const BLOCK: usize = 12;
-/// A sound can use fewer. The rest does nothing.
-pub const KNOBS: usize = 4;

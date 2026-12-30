@@ -97,7 +97,7 @@ fn waves_that_move_or_have_another_below_are_as_clean() {
     const MOVES_HZ: f32 = 10.0;
     let mut bad = vec![];
     let mut clean = |kind: Kind, (wave, rest): (u8, [f32; 3]), key: u8, below: f32, beside: f32| {
-        let count = kind.sound().dials[0].choices.len() as u8;
+        let count = kind.sound().dials[0].choices().len() as u8;
         let [brightness, third, fourth] = rest;
         let knobs = [pick(wave, count), brightness, third, fourth];
         let sound = played(kind, hz_of(key), knobs, RATE, 2.5);
@@ -144,7 +144,7 @@ fn every_octave_is_as_loud_as_the_others() {
     let mut bad = vec![];
     for kind in CONNECTED {
         let dials = kind.sound().dials;
-        let choices = dials[0].choices.len().max(1) as u8;
+        let choices = dials[0].choices().len().max(1) as u8;
         for choice in 0..choices {
             let knobs = with(kind, &[(0, pick(choice, choices))]);
             let all: Vec<f64> = [36, 48, 60, 72, 84, 96]
@@ -181,7 +181,7 @@ fn stays_for_a_minute(kind: Kind, knobs: [f32; KNOBS], hz: f32) {
 fn a_minute_at_every_corner_stays_heard_and_within_bounds() {
     let mut cases = vec![];
     for kind in CONNECTED {
-        let choices = kind.sound().dials[0].choices.len() as u8;
+        let choices = kind.sound().dials[0].choices().len() as u8;
         for first in (0..choices).map(|at| pick(at, choices)) {
             for corner in 0..8_u8 {
                 let at = |bit: u8| f32::from(corner >> bit & 1);

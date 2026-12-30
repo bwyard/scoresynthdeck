@@ -1,5 +1,7 @@
 //! Finds where the sound is in what a microphone heard, and makes it loud enough to play.
 
+use deck_core::loudest;
+
 /// Anything softer is the noise of the microphone itself.
 const SILENT: f32 = 0.003;
 const LOUD_ENOUGH: f32 = 0.7;
@@ -25,10 +27,6 @@ pub struct Trimmed {
     pub sound: Vec<f32>,
     /// Where it begins and ends in that, from 0 to 1.
     pub between: (f32, f32),
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
 }
 
 /// How loud the room is when nobody makes a sound.

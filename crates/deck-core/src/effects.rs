@@ -366,6 +366,7 @@ impl Own {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loudest::loudest;
 
     const RATE: u32 = 48_000;
     const TEMPO: f32 = 120.0;
@@ -505,7 +506,6 @@ mod tests {
             .collect();
         let room = added(&entering, &wanted(0.0, 0.6));
         let both = added(&sound, &wanted(0.8, 0.6));
-        let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
         assert!(loudest(&echoes) > 0.03 && loudest(&room) > 0.01);
         for ((both, echo), room) in both.iter().zip(&echoes).zip(&room) {
             assert!((both - echo - room).abs() < 1e-3, "{both} {echo} {room}");

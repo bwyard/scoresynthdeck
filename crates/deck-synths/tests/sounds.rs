@@ -261,10 +261,10 @@ fn the_metal_of_pocket_chip_has_the_pitch_of_its_key() {
 #[test]
 fn every_choice_of_waves_sounds_different() {
     for kind in KINDS {
-        if kind.sound().dials[0].choices.is_empty() {
+        if !kind.sound().dials[0].is_list() {
             continue;
         }
-        let count = kind.sound().dials[0].choices.len() as u8;
+        let count = kind.sound().dials[0].choices().len() as u8;
         let with_wave = |at| with(kind, &[(0, pick(at, count))]);
         let all: Vec<_> = (0..count)
             .map(|at| played(kind, 110.0, with_wave(at), RATE, 0.5))

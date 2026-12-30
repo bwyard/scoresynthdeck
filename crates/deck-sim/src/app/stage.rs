@@ -193,6 +193,7 @@ mod tests {
     use super::super::faults::{Plugs, RATE, USUAL, told};
     use super::*;
     use crate::midi::Device;
+    use deck_core::loudest;
     use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
     use proptest::prelude::*;
     use serde_json::{Value, json};
@@ -628,10 +629,6 @@ mod tests {
         assert_eq!(only(&told, "arrived"), [] as [Value; 0]);
         assert_eq!(app.look(|recorder| recorder.song().open()), 0);
         assert_eq!(only(&told, "loop").last(), Some(&json!([0, 40])));
-    }
-
-    fn loudest(sound: &[f32]) -> f32 {
-        sound.iter().fold(0.0, |most, x| most.max(x.abs()))
     }
 
     /// Nobody passes anything on here, so this is a window that hangs.

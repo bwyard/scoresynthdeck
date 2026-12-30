@@ -3,7 +3,7 @@
 
 use deck_core::{
     Alone, BEAT, BLOCK, Change, Cut, Deck, Event, Extra, Heard, KEYS, Layer, Note, Order, Part,
-    Play, SAMPLE, STEP, Sample, Song, Wave, first_parts, name_of, render,
+    Play, SAMPLE, STEP, Sample, Song, Wave, first_parts, loudest, name_of, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -91,10 +91,6 @@ fn hit(part: u8) -> Order {
 fn lift(part: u8) -> Order {
     let velocity = 0.0;
     Order::Hit { part, velocity }
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 fn end(sound: &[f32]) -> f32 {

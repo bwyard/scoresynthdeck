@@ -4,7 +4,7 @@ use super::{App, Window, locked};
 use crate::mic::Microphone;
 use crate::shown::{Dressed, OverBecause, Recorded, SoFar};
 use crate::trim::trimmed;
-use deck_core::{MOST_FRAMES, Sample};
+use deck_core::{MOST_FRAMES, Sample, loudest};
 use deck_files::disk::Place;
 use deck_files::samples::{self, Kept};
 use deck_files::wav;
@@ -44,7 +44,7 @@ impl Sampling {
         self.sound
             .extend(std::iter::from_fn(|| ear.sound.pop()).take(room));
         let new = self.sound.get(before..).unwrap_or_default();
-        let loudness = new.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+        let loudness = loudest(new);
         let over = if self.sound.len() >= MOST_FRAMES {
             Some(OverBecause::Full)
         } else {
@@ -266,10 +266,7 @@ mod tests {
         let song = app.look(Recorder::to_save);
         let wave = &song.samples[0].wave;
         assert_eq!((wave.frames(), wave.rate()), (RATE as usize, RATE));
-        let most = wave
-            .sound()
-            .iter()
-            .fold(0.0_f32, |most, x| most.max(x.abs()));
+        let most = loudest(wave.sound());
         assert!((most - 0.7).abs() < 0.01, "{most}");
         // It is over, and undo gives the pad what it had.
         assert_eq!(told(&app), []);
