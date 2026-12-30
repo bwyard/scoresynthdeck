@@ -11,11 +11,11 @@ use crate::apart::{self, SavedApart};
 use crate::audio::{self, Begin, Watch, Wires};
 use crate::beat::{Beat, cables};
 use crate::gear::{self, Chosen, Gear, Kind};
-use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::pulse::Nurse;
 use crate::shown::{ShownSong, Touch, Touched};
+use deck_controls::{Does, Handle, Jobs, Midi};
 use deck_core::{
     BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps, loudest,
 };
@@ -488,7 +488,12 @@ impl App {
             (jobs.presses(), news)
         };
         for command in presses {
-            window.tell("control", Touch::now(Touched::Do { command }));
+            window.tell(
+                "control",
+                Touch::now(Touched::Do {
+                    command: command.id(),
+                }),
+            );
         }
         if let Some((assigned, bend, shown)) = news {
             let mut chosen = locked(&self.chosen);
@@ -2090,7 +2095,7 @@ pub(crate) mod tests {
         let window = Notebook::default();
         let turn = |value: u8| {
             app.reach()
-                .with_jobs(|jobs| assert!(jobs.hear("Keys", &[0xB0, 21, value])));
+                .with_jobs(|jobs| assert!(midi::follow(jobs, "Keys", &[0xB0, 21, value])));
             app.turn_all(&window);
         };
         app.learn(Some(job));
@@ -2155,7 +2160,7 @@ pub(crate) mod tests {
         app.learn(Some("undo"));
         let press = |value| {
             app.reach()
-                .with_jobs(|jobs| jobs.hear("Keys", &[0xB0, 64, value]));
+                .with_jobs(|jobs| midi::follow(jobs, "Keys", &[0xB0, 64, value]));
         };
         press(127);
         press(0);
@@ -2201,6 +2206,32 @@ pub(crate) mod tests {
         told(&app, []);
         app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).jobs, []);
+    }
+
+    /// Goes over the whole list, each from the settings that the version before wrote.
+    #[test]
+    fn every_job_there_is_reaches_the_deck_or_the_window() {
+        let jobs = json!(quiet().midi())["jobs"].clone();
+        for job in jobs.as_array().unwrap() {
+            let id = job["id"].as_str().unwrap();
+            let place = tempfile::tempdir().unwrap();
+            let handle = r#"{"device":"Keys","kind":"control","channel":0,"number":21}"#;
+            let settings =
+                format!(r#"{{"volume":0.5,"jobs":[{{"handle":{handle},"job":"{id}"}}]}}"#);
+            std::fs::write(place.path().join("settings.json"), settings).unwrap();
+            let read = gear::read(place.path());
+            let app = App {
+                jobs: Arc::new(Mutex::new(Jobs::new(read.jobs, read.bend))),
+                ..quiet()
+            };
+            let (device, window) = (midi::Device::new("Keys".into(), false), Notebook::default());
+            for value in [0, 127, 32] {
+                device.hear(&app.reach(), &[0xB0, 21, value]);
+                app.turn_all(&window);
+            }
+            let has_told = !locked(&window.0).is_empty() || !told(&app, []).is_empty();
+            assert!(has_told || !app.wires.orders.is_empty(), "{id}");
+        }
     }
 
     #[test]

@@ -1,0 +1,23 @@
+[package]
+name = "deck-controls"
+description = "What each button, knob, pad and pedal does. No screen, no MIDI port, no sound"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Writes the types the window uses.
+types = ["dep:ts-rs"]
+
+[dependencies]
+deck-core.workspace = true
+serde.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
