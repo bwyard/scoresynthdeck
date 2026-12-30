@@ -8,7 +8,7 @@ use crate::song::{BAR, BEAT, Layer, Song};
 use crate::sounds::sound_at;
 use crate::synth::{PARTS, Part};
 use crate::when::When;
-use deck_dials::KNOBS;
+use deck_sounds::KNOBS;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 

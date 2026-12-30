@@ -1,7 +1,7 @@
 //! The names of what the engines of Plaits pick from.
 
 use crate::fm::PRESETS;
-use deck_dials::Choice;
+use deck_sounds::Choice;
 
 /// What the sounds of a bank of the FM are called here. A ready-made sound has the same name. The names inside the
 /// banks are short for something, in capitals.

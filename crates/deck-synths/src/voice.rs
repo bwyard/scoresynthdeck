@@ -14,7 +14,7 @@ use crate::source::{Moving, Place, Ramp, pairs, playable};
 use crate::sync::Sync;
 use crate::toy::Toy;
 use crate::warm::{self, Warm};
-use deck_dials::{Dial, KNOBS};
+use deck_sounds::{Dial, KNOBS};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_curve_step};
 use prime_signal::low_pass;
 
@@ -192,7 +192,7 @@ impl Voice {
     /// pitch it had when there is glide.
     #[must_use]
     pub fn play(self, kind: Kind, note: Note) -> Self {
-        let is_held = self.held && self.kind == kind && kind.sound().touch == Touch::Held;
+        let is_held = self.held && self.kind == kind && kind.touch() == Touch::Held;
         if is_held && note.glide > 0.0 {
             self.slide_to(note)
         } else {
@@ -302,7 +302,7 @@ impl Voice {
     fn play_on(self, out: &mut [f32]) -> Self {
         let mut past = self.past;
         let maker = self.maker.play(self.at, out, &mut past, self.rate);
-        let level = self.kind.sound().level;
+        let level = self.kind.synth().level;
         for (at, x) in (self.at..).zip(out.iter_mut()) {
             let [gain, seam] = self.levels.at(at);
             *x = *x * level * gain + seam;

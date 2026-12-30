@@ -40,9 +40,9 @@ mod voice;
 mod warm;
 mod waves;
 
-pub use deck_dials::{Dial, KNOBS};
+pub use deck_sounds::{Dial, KNOBS, Knobs, Sound};
 pub use slide::{GLIDE, Slide, glide_seconds};
-pub use sounds::{KINDS, Kind, Sound, Touch};
+pub use sounds::{KINDS, Kind, Touch};
 pub use voice::{Note, Voice};
 
 /// How many samples it takes a voice to look at its knobs again.

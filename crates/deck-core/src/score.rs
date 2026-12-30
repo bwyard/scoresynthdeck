@@ -7,7 +7,7 @@ use crate::family::Engine;
 use crate::shape::{glide, left};
 use crate::sounds::SOUNDS;
 use crate::synth::BLOCK;
-use deck_dials::{Dial, KNOBS, place_of};
+use deck_sounds::{Dial, KNOBS, place_of};
 use prime_osc::note_to_freq;
 use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
@@ -440,7 +440,7 @@ mod tests {
     fn stops(knob: Knob) -> Vec<f32> {
         let count = knob.count();
         let at = |place: usize| match knob.turns {
-            Turns::Pick(..) => deck_dials::middle_of(place, count),
+            Turns::Pick(..) => deck_sounds::middle_of(place, count),
             _ => place as f32 / (count as f32 - 1.0).max(1.0),
         };
         (0..count).map(at).collect()

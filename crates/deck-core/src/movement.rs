@@ -2,7 +2,7 @@
 
 use crate::sounds::Sound;
 use crate::synth::Part;
-use deck_dials::KNOBS;
+use deck_sounds::KNOBS;
 use prime_interp::smoothstep;
 use prime_osc::{lfo_sine, lfo_square, lfo_triangle};
 use prime_random::prng_next;

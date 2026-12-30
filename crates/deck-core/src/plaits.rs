@@ -3,7 +3,7 @@
 use crate::family::{Ask, LIFTED};
 use crate::fm::Rings;
 use crate::synth::{BLOCK, Part};
-use deck_dials::{Dial, KNOBS};
+use deck_sounds::{Dial, KNOBS};
 use mi_plaits_dsp::utils::random;
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_osc::note_to_freq;

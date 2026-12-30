@@ -62,7 +62,7 @@ fn evenness(sound: &[f32]) -> f32 {
 }
 
 fn measures(instrument: &Instrument) -> Vec<Measure> {
-    match instrument.name {
+    match instrument.sound.name {
         "Sitar" => vec![sharpness, sliding, lasting],
         "Mandolin" => vec![fullness, drifting, lowness, lasting],
         "Whistle" => vec![loudness, sharpness, wobble, wobbles],
@@ -75,10 +75,10 @@ fn measures(instrument: &Instrument) -> Vec<Measure> {
 /// The middle of what is measured for many seeds, with one knob somewhere else.
 fn measured(instrument: &Instrument, knob: usize, place: f32) -> f32 {
     const SEEDS: u32 = 15;
-    let mut knobs = instrument.knobs;
+    let mut knobs = instrument.sound.knobs;
     knobs[knob] = place;
     // What moves by itself hides the rest.
-    match (instrument.name, knob) {
+    match (instrument.sound.name, knob) {
         ("Whistle", 1) => knobs[2] = 0.0,
         ("Blown bottle", 2) => knobs[1] = 0.0,
         ("Saxophone", 1) => knobs[3] = 0.0,
@@ -97,10 +97,16 @@ fn measured(instrument: &Instrument, knob: usize, place: f32) -> f32 {
 fn every_knob_does_what_its_words_say() {
     let wrong: Vec<_> = INSTRUMENTS
         .iter()
-        .flat_map(|instrument| (0..instrument.dials.len()).map(move |knob| (instrument, knob)))
+        .flat_map(|instrument| {
+            (0..instrument.sound.dials.len()).map(move |knob| (instrument, knob))
+        })
         .map(|(instrument, knob)| {
             let ends = [0.0, 1.0].map(|place| measured(instrument, knob, place));
-            (instrument.name, instrument.dials[knob].name, ends)
+            (
+                instrument.sound.name,
+                instrument.sound.dials[knob].name,
+                ends,
+            )
         })
         .filter(|(_, _, [low, high])| *high < 1.1 * low)
         .collect();
@@ -110,9 +116,9 @@ fn every_knob_does_what_its_words_say() {
 #[test]
 fn every_dial_has_words_and_a_measure() {
     for instrument in &INSTRUMENTS {
-        assert_eq!(instrument.dials.len(), measures(instrument).len());
-        assert!(!instrument.name.is_empty() && !instrument.about.is_empty());
-        for dial in instrument.dials {
+        assert_eq!(instrument.sound.dials.len(), measures(instrument).len());
+        assert!(!instrument.sound.name.is_empty() && !instrument.sound.about.is_empty());
+        for dial in instrument.sound.dials {
             assert!(!dial.name.is_empty() && dial.ends[0] != dial.ends[1]);
         }
     }

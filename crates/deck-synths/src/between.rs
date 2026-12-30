@@ -2,7 +2,7 @@
 //! one begins where nothing is heard, and fades in.
 
 use crate::sounds::Kind;
-use deck_dials::{KNOBS, place_of};
+use deck_sounds::{KNOBS, place_of};
 use prime_interp::smoothstep;
 
 /// How long each of the two fades takes.

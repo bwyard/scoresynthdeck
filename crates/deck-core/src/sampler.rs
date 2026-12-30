@@ -7,7 +7,7 @@ use crate::score::fade_seconds;
 use crate::shape::{glide, left};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, Part};
-use deck_dials::{Dial, between};
+use deck_sounds::{Dial, between};
 use prime_interp::smoothstep;
 use std::sync::LazyLock;
 

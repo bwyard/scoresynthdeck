@@ -8,7 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-deck-dials.workspace = true
+deck-sounds.workspace = true
 prime-interp.workspace = true
 prime-osc.workspace = true
 prime-random.workspace = true

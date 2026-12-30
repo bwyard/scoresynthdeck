@@ -6,10 +6,10 @@ use proptest::prelude::*;
 
 /// A few places for every knob an instrument has.
 fn corners(instrument: &Instrument) -> impl Iterator<Item = Knobs> {
-    let count = instrument.dials.len();
+    let count = instrument.sound.dials.len();
     let ends = (0..1_usize << count)
         .map(move |bits| std::array::from_fn(|knob| if bits >> knob & 1 == 1 { 1.0 } else { 0.0 }));
-    ends.chain([[0.5; KNOBS], instrument.knobs])
+    ends.chain([[0.5; KNOBS], instrument.sound.knobs])
 }
 
 /// Keys over the whole range, a little less than a fifth apart.
@@ -24,7 +24,7 @@ fn keys(instrument: &Instrument) -> impl Iterator<Item = f32> {
 fn blown() -> impl Iterator<Item = Instrument> {
     INSTRUMENTS
         .into_iter()
-        .filter(|instrument| !instrument.fades)
+        .filter(|instrument| !instrument.sound.fades)
 }
 
 /// How far a note is from its pitch, once it has settled.
@@ -33,7 +33,7 @@ fn off(instrument: &Instrument, note: Note, knobs: Knobs) -> f32 {
     let rate = note.sample_rate;
     let sound = held(instrument, note, knobs, 0.6);
     // The sitar slides for a quarter of a second, and high notes of the mandolin are soon over.
-    let from = if instrument.name == "Sitar" {
+    let from = if instrument.sound.name == "Sitar" {
         0.3
     } else {
         0.15
@@ -146,7 +146,7 @@ fn every_note_is_heard_and_never_too_loud() {
                 assert!(
                     (0.03..1.0).contains(&loudest),
                     "{} {hz} Hz {knobs:?}: {loudest}",
-                    instrument.name
+                    instrument.sound.name
                 );
             }
         }
@@ -161,10 +161,10 @@ fn harder_is_louder() {
                 velocity,
                 ..note(330.0)
             };
-            measure::loudness(&held(&instrument, note, instrument.knobs, 0.5))
+            measure::loudness(&held(&instrument, note, instrument.sound.knobs, 0.5))
         };
-        assert!(at(0.9) > 1.4 * at(0.3), "{}", instrument.name);
-        assert_eq!(at(0.0), 0.0, "{}", instrument.name);
+        assert!(at(0.9) > 1.4 * at(0.3), "{}", instrument.sound.name);
+        assert_eq!(at(0.0), 0.0, "{}", instrument.sound.name);
     }
 }
 
@@ -172,14 +172,23 @@ fn harder_is_louder() {
 fn a_note_starts_without_a_click() {
     for instrument in INSTRUMENTS {
         for hz in [110.0, 440.0] {
-            let sound = held(&instrument, note(hz), instrument.knobs, 0.5);
-            assert!(sound[0].abs() < 0.01, "{}: {}", instrument.name, sound[0]);
+            let sound = held(&instrument, note(hz), instrument.sound.knobs, 0.5);
+            assert!(
+                sound[0].abs() < 0.01,
+                "{}: {}",
+                instrument.sound.name,
+                sound[0]
+            );
         }
     }
     for instrument in blown() {
-        let sound = held(&instrument, note(220.0), instrument.knobs, 0.8);
+        let sound = held(&instrument, note(220.0), instrument.sound.knobs, 0.8);
         let (start, rest) = sound.split_at(2_400);
-        assert!(corner(start) < 1.2 * corner(rest), "{}", instrument.name);
+        assert!(
+            corner(start) < 1.2 * corner(rest),
+            "{}",
+            instrument.sound.name
+        );
     }
 }
 
@@ -189,7 +198,7 @@ fn letting_go_does_not_click() {
         .into_iter()
         .filter(|instrument| instrument.in_tune)
     {
-        let knobs = instrument.knobs;
+        let knobs = instrument.sound.knobs;
         let sound = play(&instrument, note(330.0), 1.0, |at| Hands {
             knobs,
             held: at < 0.5,
@@ -198,7 +207,7 @@ fn letting_go_does_not_click() {
         assert!(
             after < 1.2 * before,
             "{}: {before} {after}",
-            instrument.name
+            instrument.sound.name
         );
     }
 }
@@ -210,9 +219,9 @@ fn a_knob_that_jumps_does_not_click() {
         .into_iter()
         .filter(|instrument| instrument.in_tune)
     {
-        for knob in 0..instrument.dials.len() {
+        for knob in 0..instrument.sound.dials.len() {
             let at = |place| {
-                let mut knobs = instrument.knobs;
+                let mut knobs = instrument.sound.knobs;
                 knobs[knob] = place;
                 knobs
             };
@@ -228,11 +237,11 @@ fn a_knob_that_jumps_does_not_click() {
                     .into_iter()
                     .fold(0.0, f32::max);
                 let heard = corner(&moved[14_400..]);
-                let name = instrument.dials[knob].name;
+                let name = instrument.sound.dials[knob].name;
                 assert!(
                     heard < 1.5 * most,
                     "{} {name}: {most} {heard}",
-                    instrument.name
+                    instrument.sound.name
                 );
             }
         }
@@ -262,7 +271,7 @@ fn every_note_ends_in_silence() {
             assert!(
                 seconds < 1.5,
                 "{} {hz} {knobs:?}: {seconds}",
-                instrument.name
+                instrument.sound.name
             );
             player.fill(&mut block);
             assert!(player.is_over() && block.iter().all(|x| *x == 0.0));
@@ -274,13 +283,13 @@ fn every_note_ends_in_silence() {
 fn some_fade_by_themselves_and_the_others_last() {
     for instrument in INSTRUMENTS {
         let mut player = Player::new(measure::RATE);
-        player.start(&instrument, note(220.0), instrument.knobs);
+        player.start(&instrument, note(220.0), instrument.sound.knobs);
         let seconds = seconds_until_over(&mut player);
         assert_eq!(
             seconds < 15.0,
-            instrument.fades,
+            instrument.sound.fades,
             "{}: {seconds}",
-            instrument.name
+            instrument.sound.name
         );
     }
 }
@@ -290,12 +299,12 @@ fn a_used_player_sounds_like_a_new_one() {
     for (first, second) in INSTRUMENTS.iter().zip(INSTRUMENTS.iter().rev()) {
         let heard = |player: &mut Player| {
             let mut block = vec![0.0; 4_800];
-            player.start(second, note(200.0), second.knobs);
+            player.start(second, note(200.0), second.sound.knobs);
             player.fill(&mut block);
             block
         };
         let mut used = Player::new(48_000.0);
-        used.start(first, note(300.0), first.knobs);
+        used.start(first, note(300.0), first.sound.knobs);
         used.fill(&mut vec![0.0; 3_000]);
         assert_eq!(heard(&mut used), heard(&mut Player::new(48_000.0)));
     }

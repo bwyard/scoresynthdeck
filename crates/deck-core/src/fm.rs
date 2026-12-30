@@ -2,7 +2,7 @@
 
 use crate::plaits::FM_ENGINES;
 use crate::synth::Part;
-use deck_dials::place_of;
+use deck_sounds::place_of;
 use mi_plaits_dsp::fm::algorithms::Algorithms;
 use mi_plaits_dsp::fm::dx_units::{operator_envelope_increment, rate_scaling};
 use mi_plaits_dsp::fm::patch::{Envelope, Patch, SYX_SIZE};
@@ -94,7 +94,7 @@ mod tests {
 
     fn part(preset: usize, length: f32) -> Part {
         let mut part = first_parts()[0];
-        let sound = deck_dials::middle_of(preset, PRESETS);
+        let sound = deck_sounds::middle_of(preset, PRESETS);
         part.knobs = [sound, 0.5, length, 0.5];
         part
     }

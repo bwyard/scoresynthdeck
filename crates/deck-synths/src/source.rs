@@ -2,7 +2,7 @@
 
 use crate::BLOCK;
 use crate::past::Past;
-use deck_dials::{KNOBS, place_of};
+use deck_sounds::{KNOBS, place_of};
 
 pub(crate) const LOWEST_HZ: f32 = 8.0;
 /// The highest pitch, as a share of the sample rate.

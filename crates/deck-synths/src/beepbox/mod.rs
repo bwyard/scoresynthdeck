@@ -18,7 +18,7 @@ use data::{
     Envelope, FM_SOUNDS, Filter, FilterKind, FmSound, LAYOUTS, LOOPS, Layout, Loops, MOST_BENDING,
     MOST_FEEDBACK, Moves, Operator, Vibrato,
 };
-use deck_dials::KNOBS;
+use deck_sounds::KNOBS;
 pub use levels::LEVELS;
 pub(crate) use names::NAMES;
 use prime_osc::{AdsrParams, lfo_cosine, lfo_sine};

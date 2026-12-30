@@ -8,7 +8,7 @@ use crate::sampler::SAMPLER;
 use crate::score::fade_seconds;
 use crate::score_more::MORE_BY_SCORE;
 use crate::score_sounds::BY_SCORE;
-use deck_dials::{Dial, KNOBS, between, picks, picks_unevenly};
+use deck_sounds::{Dial, KNOBS, between, picks, picks_unevenly};
 
 /// A sound somebody can pick.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +29,17 @@ const FADE: Dial = between("Fades out", "Quickly", "Slowly");
 const MOVING_DIALS: usize = 3;
 
 impl Sound {
+    /// One that a crate below makes, as it describes it there.
+    pub(crate) const fn made(sound: &deck_sounds::Sound, engine: Engine) -> Self {
+        Self {
+            name: sound.name,
+            about: sound.about,
+            knobs: sound.knobs,
+            engine,
+            fades: sound.fades,
+        }
+    }
+
     /// How loud a key is. Some engines get far quieter in the highest octaves, and this brings most of that back.
     pub(crate) fn level_at(&self, knobs: [f32; KNOBS], note: u8) -> f32 {
         let place = f32::from(note);

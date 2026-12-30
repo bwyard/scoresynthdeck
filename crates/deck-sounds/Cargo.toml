@@ -1,6 +1,6 @@
 [package]
-name = "deck-dials"
-description = "What a knob does, in plain words, and what it picks from. Data only"
+name = "deck-sounds"
+description = "What a sound says about itself: its name, what it is, and what its knobs do. Data only"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

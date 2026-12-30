@@ -1,11 +1,10 @@
 //! Everything that can be played, with what its knobs do in plain words.
 
-use crate::hands::Knobs;
 use crate::shakers::{
     ANGKLUNG, BAMBOO, CABASA, CAN, COIN, GRAVEL, Kind, MARACA, SANDPAPER, SHEKERE, SLEIGH_BELLS,
     SNOW, STICKS, TAMBOURINE,
 };
-use deck_dials::{Dial, KNOBS, between};
+use deck_sounds::{Dial, KNOBS, Sound, between};
 
 /// Which model plays it.
 #[derive(Clone, Copy, Debug)]
@@ -20,14 +19,7 @@ pub(crate) enum Make {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Instrument {
-    pub name: &'static str,
-    pub about: &'static str,
-    /// What the knobs do, from the first. There can be fewer than there are knobs.
-    pub dials: &'static [Dial],
-    /// Where the knobs are at first.
-    pub knobs: Knobs,
-    /// It fades by itself. The others last as long as the key is held.
-    pub fades: bool,
+    pub sound: Sound,
     /// Whether the keys play notes. If not, they only make it higher or lower.
     pub in_tune: bool,
     /// How many times higher than its key it sounds.
@@ -61,11 +53,13 @@ const SHAKEN: &[Dial] = &[
 
 const fn shaken(name: &'static str, about: &'static str, kind: &'static Kind) -> Instrument {
     Instrument {
-        name,
-        about,
-        dials: SHAKEN,
-        knobs: [0.5; KNOBS],
-        fades: true,
+        sound: Sound {
+            name,
+            about,
+            dials: SHAKEN,
+            knobs: [0.5; KNOBS],
+            fades: true,
+        },
         in_tune: false,
         transposes: 1.0,
         range: (65.0, 1_050.0),
@@ -75,69 +69,79 @@ const fn shaken(name: &'static str, about: &'static str, kind: &'static Kind) ->
 
 pub const INSTRUMENTS: [Instrument; 18] = [
     Instrument {
-        name: "Sitar",
-        about: "A long Indian lute. Every note slides into place, a little differently each time.",
-        dials: &[
-            between("Buzz", "Clean", "Rattling"),
-            between("Slide", "Straight", "Bent"),
-            LENGTH,
-        ],
-        knobs: [0.5, 0.5, 0.6, 0.5],
-        fades: true,
+        sound: Sound {
+            name: "Sitar",
+            about: "A long Indian lute. Every note slides into place, a little differently each time.",
+            dials: &[
+                between("Buzz", "Clean", "Rattling"),
+                between("Slide", "Straight", "Bent"),
+                LENGTH,
+            ],
+            knobs: [0.5, 0.5, 0.6, 0.5],
+            fades: true,
+        },
         in_tune: true,
         transposes: 1.0,
         range: (55.0, 1_800.0),
         make: Make::Sitar,
     },
     Instrument {
-        name: "Mandolin",
-        about: "Every note is two strings at once, on a small wooden body.",
-        dials: &[
-            between("Pluck", "At the end", "In the middle"),
-            between("Strings", "Together", "Apart"),
-            between("Body", "Small", "Large"),
-            LENGTH,
-        ],
-        knobs: [0.35, 0.3, 0.5, 0.5],
-        fades: true,
+        sound: Sound {
+            name: "Mandolin",
+            about: "Every note is two strings at once, on a small wooden body.",
+            dials: &[
+                between("Pluck", "At the end", "In the middle"),
+                between("Strings", "Together", "Apart"),
+                between("Body", "Small", "Large"),
+                LENGTH,
+            ],
+            knobs: [0.35, 0.3, 0.5, 0.5],
+            fades: true,
+        },
         in_tune: true,
         transposes: 1.0,
         range: (55.0, 2_100.0),
         make: Make::Mandolin,
     },
     Instrument {
-        name: "Whistle",
-        about: "A referee's whistle with a pea in it. It sounds two octaves above the key.",
-        dials: &[
-            BREATH,
-            AIR,
-            between("Pea", "None", "Rattling"),
-            between("Roll", "Slow", "Fast"),
-        ],
-        knobs: [0.7, 0.3, 0.5, 0.4],
-        fades: false,
+        sound: Sound {
+            name: "Whistle",
+            about: "A referee's whistle with a pea in it. It sounds two octaves above the key.",
+            dials: &[
+                BREATH,
+                AIR,
+                between("Pea", "None", "Rattling"),
+                between("Roll", "Slow", "Fast"),
+            ],
+            knobs: [0.7, 0.3, 0.5, 0.4],
+            fades: false,
+        },
         in_tune: true,
         transposes: 4.0,
         range: (500.0, 4_300.0),
         make: Make::Whistle,
     },
     Instrument {
-        name: "Blown bottle",
-        about: "Somebody blows across the top of an empty bottle.",
-        dials: &[BREATH, AIR, WAVER],
-        knobs: [0.4, 0.4, 0.2, 0.5],
-        fades: false,
+        sound: Sound {
+            name: "Blown bottle",
+            about: "Somebody blows across the top of an empty bottle.",
+            dials: &[BREATH, AIR, WAVER],
+            knobs: [0.4, 0.4, 0.2, 0.5],
+            fades: false,
+        },
         in_tune: true,
         transposes: 1.0,
         range: (55.0, 1_800.0),
         make: Make::Bottle,
     },
     Instrument {
-        name: "Saxophone",
-        about: "A reed on a tube. With Tone on Hollow it is closer to a clarinet.",
-        dials: &[BREATH, AIR, between("Tone", "Nasal", "Hollow"), WAVER],
-        knobs: [0.5, 0.3, 0.3, 0.2],
-        fades: false,
+        sound: Sound {
+            name: "Saxophone",
+            about: "A reed on a tube. With Tone on Hollow it is closer to a clarinet.",
+            dials: &[BREATH, AIR, between("Tone", "Nasal", "Hollow"), WAVER],
+            knobs: [0.5, 0.3, 0.3, 0.2],
+            fades: false,
+        },
         in_tune: true,
         transposes: 1.0,
         range: (55.0, 1_050.0),

@@ -23,8 +23,8 @@ mod string;
 mod voice;
 mod whistle;
 
-pub use deck_dials::{Dial, KNOBS};
-pub use hands::{Hands, Knobs, Note};
+pub use deck_sounds::{Dial, KNOBS, Knobs, Sound};
+pub use hands::{Hands, Note};
 pub use instruments::{INSTRUMENTS, Instrument};
 pub use line::{Lines, lines};
 pub use player::Player;

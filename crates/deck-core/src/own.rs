@@ -7,14 +7,7 @@ use deck_synths::{Kind, Note, Voice};
 use prime_osc::note_to_freq;
 
 const fn own(kind: Kind) -> Sound {
-    let sound = kind.sound();
-    Sound {
-        name: sound.name,
-        about: sound.about,
-        knobs: sound.knobs,
-        engine: Engine::Own(kind),
-        fades: false,
-    }
+    Sound::made(kind.sound(), Engine::Own(kind))
 }
 
 /// Brings all of them to the loudness of the others.

@@ -20,7 +20,7 @@ use crate::sweep::Swept;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
 use crate::wheels::Wheels;
-use deck_dials::KNOBS;
+use deck_sounds::KNOBS;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;

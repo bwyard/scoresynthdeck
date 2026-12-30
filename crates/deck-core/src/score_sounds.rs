@@ -3,7 +3,7 @@
 use crate::family::Engine;
 use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::sounds::{BRIGHTNESS, LENGTH, Sound};
-use deck_dials::{Dial, KNOBS, between, picks};
+use deck_sounds::{Dial, KNOBS, between, picks};
 use score_voices::Setting;
 
 pub(crate) const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {

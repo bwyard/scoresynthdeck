@@ -12,7 +12,7 @@ use crate::sampler::{self, SamplerBody};
 use crate::score::{Instruments, Played, Recipe, ScoreNote};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, Part};
-use deck_dials::{Dial, KNOBS};
+use deck_sounds::{Dial, KNOBS};
 use deck_synths::Kind;
 
 /// What makes a sound, and what its first knobs do.

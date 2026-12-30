@@ -3,7 +3,7 @@
 use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::score_sounds::{DROP, GRIT, SPREAD, TOUCH, drum, held, length, live, sets};
 use crate::sounds::{BRIGHTNESS, Sound};
-use deck_dials::{Dial, between, picks};
+use deck_sounds::{Dial, between, picks};
 use score_voices::Setting;
 
 const fn turns(dial: Dial, turns: Turns) -> Knob {

@@ -73,7 +73,7 @@ mod words;
 pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};
 pub use deck::{Alone, Deck, Heard, Helper, Order, Passed, SongHalf};
-pub use deck_dials::{Choice, Dial, KNOBS};
+pub use deck_sounds::{Choice, Dial, KNOBS};
 pub use easy::{Arpeggio, Chord, Easy, Pace, Scale, Strum};
 pub use effects::{EffectDial, Effects};
 pub use ending::{Ending, EndingKind};

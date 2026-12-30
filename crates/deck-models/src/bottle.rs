@@ -4,10 +4,11 @@
 //! Different here: only the hollow itself is heard, so that it does not thump when it starts, and some of the
 //! breath beside it.
 
-use crate::hands::{Knobs, Note};
+use crate::hands::Note;
 use crate::line::Lines;
 use crate::parts::{Ring, Turning, between, jet, noise};
 use crate::voice::{Model, Stepped};
+use deck_sounds::Knobs;
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step, lfo_sine, osc_step};
 use std::f32::consts::PI;
 
