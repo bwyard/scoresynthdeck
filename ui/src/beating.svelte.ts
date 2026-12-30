@@ -1,12 +1,11 @@
 import { beatOf, beatSteps, pagesOf, showing } from './hits';
-import { ALL_GRIDS, gridText, isSameGrid, ticksIn } from './lengths';
+import { ALL_GRIDS, FIRST_GRID, gridText, isSameGrid, ticksIn } from './lengths';
 import { inRange } from './notes';
 import type { Tape } from './tape.svelte';
-import type { Grid } from './types/Grid';
 
 /** Which steps the page of the beat shows. That changes no note, and no song has it. */
 export const createBeating = (tape: Pick<Tape, 'song' | 'step'>) => {
-  let grid = $state.raw<Grid>({ length: 'sixteenth', triplet: false });
+  let grid = $state.raw(FIRST_GRID);
   let wantedPage = $state(0);
   const ticks = $derived(ticksIn(grid));
   const pages = $derived(pagesOf(grid));

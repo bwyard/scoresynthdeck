@@ -19,3 +19,6 @@ export const placeIn = ({ currentTarget, offsetX, offsetY }: Pointing) => {
   const { width, height } = sizeOf(currentTarget);
   return { right: offsetX / width, down: offsetY / height };
 };
+
+/** Tells the fingers apart that are down at the same time, and from the keys of a computer. */
+export const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;

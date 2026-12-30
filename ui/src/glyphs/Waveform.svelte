@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { inRange } from '../notes';
+  import { percent } from '../placing';
   import { placeIn } from '../pointing';
 
   export type Mark = {
@@ -29,7 +31,7 @@
     const bottom = outline.map(([low], at) => place(at, low)).toReversed();
     return [...top, ...bottom].join(' ');
   });
-  const percent = (part: number) => `${String(Math.min(Math.max(part, 0), 1) * 100)}%`;
+  const inside = (part: number) => percent(inRange(part, 0, 1));
   /** A name needs this much room before the next line. Without it only the chosen one has a name. */
   const ROOM = 0.045;
   const seen = $derived(
@@ -73,11 +75,11 @@
     <polygon {points} />
   </svg>
   {#if range}
-    <span class="dark" style:left="0" style:width={percent(range[0])}></span>
-    <span class="dark" style:left={percent(range[1])} style:right="0"></span>
+    <span class="dark" style:left="0" style:width={inside(range[0])}></span>
+    <span class="dark" style:left={inside(range[1])} style:right="0"></span>
   {/if}
   {#each seen as { at, name, isChosen, isNamed } (name)}
-    <span class={['mark', { chosen: isChosen, last: at > 0.9 }]} style:left={percent(at)}
+    <span class={['mark', { chosen: isChosen, last: at > 0.9 }]} style:left={inside(at)}
       >{#if isNamed}<b>{name}</b>{/if}</span
     >
   {/each}

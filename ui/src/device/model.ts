@@ -1,4 +1,4 @@
-import { type Area, CASE, type Item } from './measurements';
+import { type Area, CASE, type Item, middleOf } from './measurements';
 import { depthOf, HOOK, type Nut, type Plan, type Port, PORT_DEPTH } from './plan';
 
 /** Between a part and the edge of its hole. */
@@ -37,8 +37,6 @@ const covered = (item: Item, window: Area) =>
 const open = (item: Item) =>
   `translate(${list(item.x - GAP, item.y - GAP, -1)}) ${outline({ ...item, depth: CASE.wall + 2 }, GAP)} // ${item.name}`;
 const hole = (item: Item) => (item.window ? covered(item, item.window) : open(item));
-
-const middleOf = ({ x, y, width, height }: Area) => [x + width / 2, y + height / 2] as const;
 
 const post = (item: Item) => {
   const nut = item.depth - SCREW.nutDepth + CASE.wall;

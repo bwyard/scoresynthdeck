@@ -1,5 +1,5 @@
 import type { Deck } from './deck';
-import { gridText } from './lengths';
+import { FIRST_GRID, gridText } from './lengths';
 import type { Grid } from './types/Grid';
 import type { NoteLength } from './types/NoteLength';
 
@@ -11,7 +11,7 @@ type Around = {
 /** Hold to repeat. It is for playing, so no song has it, and it is off when the app begins. */
 export const createRepeating = ({ deck, say }: Around) => {
   let isOn = $state(false);
-  let grid = $state.raw<Grid>({ length: 'sixteenth', triplet: false });
+  let grid = $state.raw(FIRST_GRID);
   const text = $derived(isOn ? gridText(grid) : '');
   const tell = () => {
     deck.repeat(isOn ? grid : null);

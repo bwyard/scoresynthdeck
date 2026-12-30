@@ -2,6 +2,7 @@
   import { letter } from '../../keyboard';
   import { noteName, pianoKeys, shortName } from '../../notes';
   import { colourOf } from '../../parts';
+  import { finger } from '../../pointing';
   import type { Session } from '../../session.svelte';
 
   type Props = { session: Session };
@@ -10,7 +11,6 @@
   const KEY_COUNT = 25;
   const keys = $derived(pianoKeys(session.lowest, KEY_COUNT));
   const whites = $derived(keys.filter((key) => !key.isBlack).length);
-  const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
 <section>

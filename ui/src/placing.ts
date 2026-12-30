@@ -11,6 +11,9 @@ export const placer =
     return `position: absolute; box-sizing: border-box; left: ${left ?? ''}; top: ${top ?? ''}; width: ${wide ?? ''}; height: ${high ?? ''}`;
   };
 
+/** A part of a whole, from 0 to 1, for a style. */
+export const percent = (part: number) => `${String(part * 100)}%`;
+
 /** The same place for something that lies down, and is then turned up around its middle. */
 export const lying = ({ x, y, width, height }: Area): Area => ({
   x: x + (width - height) / 2,

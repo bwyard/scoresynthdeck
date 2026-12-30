@@ -11,11 +11,6 @@
   const notes = $derived(keys.map((key, at) => ({ key, note: session.lowest + at })));
   let group = $state<HTMLElement>();
   const roving = createRoving(() => keys.length, 1);
-  const moveFrom = (at: number) => (key: string) => {
-    const next = roving.after(at, key);
-    if (next !== undefined) group?.querySelectorAll('button')[next]?.focus();
-    return next !== undefined;
-  };
 </script>
 
 <div bind:this={group} role="group" aria-label="Piano keys">
@@ -23,7 +18,7 @@
     <Held
       label="{key.name}, {noteName(note)}"
       tabindex={roving.tabindex(at)}
-      onmove={moveFrom(at)}
+      onmove={(key) => roving.move(group, at, key)}
       style={place(key)}
       class={[
         isBlack(note) ? 'black' : 'white',

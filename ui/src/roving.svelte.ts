@@ -15,12 +15,13 @@ export const createRoving = (count: () => number, columns: number) => {
   return {
     /** Only the one where somebody was last is a stop for Tab. */
     tabindex: (at: number) => (at === now ? 0 : -1),
-    /** Which one this key goes to, if it is an arrow. */
-    after: (at: number, key: string) => {
+    /** Goes from this one to the next in `group`, if the key is an arrow. Says whether it was one. */
+    move: (group: HTMLElement | undefined, at: number, key: string) => {
       const way = WAYS[key];
-      if (way === undefined) return undefined;
+      if (way === undefined) return false;
       now = inRange(at + way, 0, count() - 1);
-      return now;
+      group?.querySelectorAll('button')[now]?.focus();
+      return true;
     },
     stay: (at: number) => {
       now = at;

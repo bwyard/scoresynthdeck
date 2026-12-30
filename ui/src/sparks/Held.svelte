@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import { finger } from '../pointing';
 
   type Props = Pick<HTMLButtonAttributes, 'class' | 'style' | 'title' | 'tabindex'> & {
     label: string;
@@ -13,8 +14,6 @@
     children?: Snippet;
   };
   const { label, onpress, onslide, onmove, children, ...rest }: Props = $props();
-
-  const finger = (event: PointerEvent) => `p${String(event.pointerId)}`;
 </script>
 
 <button

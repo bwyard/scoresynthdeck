@@ -4,6 +4,7 @@
   import { lengthOf, penIn, type Place } from '../drawing';
   import Curve from '../glyphs/Curve.svelte';
   import { noteName } from '../notes';
+  import { percent } from '../placing';
   import { placeIn, sizeOf } from '../pointing';
   import { STEPS } from '../song';
   import type { Tape } from '../tape.svelte';
@@ -19,7 +20,6 @@
   const playing = $derived(
     tape.step === null || tape.step < 0 ? undefined : tape.step / (tape.song.bars * STEPS),
   );
-  const percent = (part: number) => `${String(part * 100)}%`;
 
   let width = $state(0);
   let height = $state(0);

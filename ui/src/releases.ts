@@ -1,4 +1,5 @@
 import changelog from '../../CHANGELOG.md?raw';
+import { capital } from './paths';
 
 type Part = { readonly name: string; readonly items: readonly string[] };
 export type Release = {
@@ -13,8 +14,6 @@ const NAMES: Readonly<Record<string, string>> = {
   'Performance Improvements': 'Faster',
   'Bug Fixes': 'Fixed',
 };
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Without the links to the code, which say nothing to somebody who plays. */
 const plain = (line: string) =>
