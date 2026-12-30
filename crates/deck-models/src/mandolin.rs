@@ -2,7 +2,8 @@
 //! almost in tune, heard from both ends, so that some tones are missing depending on where they are plucked.
 //!
 //! Different here: STK plucks with recordings of a real body. This has no recordings. A short click of noise
-//! plucks the strings, and they shake a body of five tones, which were chosen and not measured.
+//! plucks the strings, and they shake a body of five tones, which were chosen and not measured. The strings lose less
+//! of a high note, so that it rings for as long as it should.
 
 use crate::hands::{Knobs, Note};
 use crate::line::Lines;

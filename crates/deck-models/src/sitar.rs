@@ -2,7 +2,7 @@
 //! of tune and slides to its note, and that loses its low tones before its high ones.
 //!
 //! Different here: how far it slides and how long it rings have a knob, a note rings equally long at every
-//! sample rate, and the string rattles on its bridge.
+//! sample rate, the string rattles on its bridge, and the pluck does not push it to one side, where it would stay.
 
 use crate::hands::{Knobs, Note};
 use crate::line::Lines;

@@ -2,7 +2,7 @@
 //! rings at one pitch, and a stream of air that pushes it in the same rhythm.
 //!
 //! Different here: only the hollow itself is heard, so that it does not thump when it starts, and some of the
-//! breath beside it.
+//! breath beside it. The air pushes harder on high notes, where being a sample late counts.
 
 use crate::hands::{Knobs, Note};
 use crate::line::Lines;
