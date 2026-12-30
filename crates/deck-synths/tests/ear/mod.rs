@@ -61,7 +61,7 @@ pub fn plain(kind: Kind) -> [f32; KNOBS] {
 
 /// The middle of a place in a list.
 pub fn pick(at: u8, count: u8) -> f32 {
-    (f32::from(at) + 0.5) / (f32::from(count) * 1.02)
+    deck_sounds::middle_of(at.into(), count.into())
 }
 
 pub fn later(sound: &[f32]) -> &[f32] {
@@ -80,6 +80,12 @@ pub fn loudest(sound: &[f32]) -> f32 {
 pub fn height(sound: &[f32]) -> f32 {
     let steps: Vec<f32> = sound.windows(2).map(|two| two[1] - two[0]).collect();
     loudness(&steps) / loudness(sound)
+}
+
+/// How far it jumps at most from one moment to the next, on the same side.
+pub fn steepest(sound: &[f32], sides: usize) -> f32 {
+    let steps = sound.windows(sides + 1).map(|x| (x[sides] - x[0]).abs());
+    steps.fold(0.0, f32::max)
 }
 
 /// The sharpest corner in a sound. A click is one.

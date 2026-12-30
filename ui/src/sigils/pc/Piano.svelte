@@ -1,6 +1,6 @@
 <script lang="ts">
   import { letter } from '../../keyboard';
-  import { noteName, pianoKeys, shortName } from '../../notes';
+  import { KEY_COUNT, noteName, pianoKeys, shortName } from '../../notes';
   import { colourOf } from '../../parts';
   import { finger } from '../../pointing';
   import type { Session } from '../../session.svelte';
@@ -8,7 +8,6 @@
   type Props = { session: Session };
   const { session }: Props = $props();
 
-  const KEY_COUNT = 25;
   const keys = $derived(pianoKeys(session.lowest, KEY_COUNT));
   const whites = $derived(keys.filter((key) => !key.isBlack).length);
 </script>

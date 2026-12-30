@@ -1,8 +1,12 @@
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, EffectDial, Event, Extra, GROUPS, Group, Heard, KEYS, KNOBS,
     Layer, MovementDial, Note, Order, PADS, SOUNDS, STEP, Shape, ShapeDial, Song, Synth, Take,
-    changed, first_parts, name_of, render,
+    changed, first_parts, loudest, name_of, render,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -28,10 +32,6 @@ fn seconds(synth: &mut Synth, seconds: f32) -> Vec<f32> {
             mix
         })
         .collect()
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 fn listen(deck: &mut Deck<Alone>, orders: Vec<Order>, frames: usize) -> (Vec<f32>, Vec<Heard>) {
@@ -341,15 +341,6 @@ fn what_the_microphone_heard_can_be_muted_and_is_not_heard_in_the_count_in() {
     assert!(loudest(&sound[3 * RATE as usize - 480..]) > 0.1);
 }
 
-/// The biggest step from one sample to the next.
-fn roughest(sound: &[f32]) -> f32 {
-    sound
-        .iter()
-        .zip(sound.iter().skip(1))
-        .map(|(one, next)| (next - one).abs())
-        .fold(0.0, f32::max)
-}
-
 #[test]
 fn a_recording_stops_and_is_muted_without_a_click() {
     let hum = |muted| {
@@ -373,7 +364,7 @@ fn a_recording_stops_and_is_muted_without_a_click() {
         let (after, _) = listen(&mut deck, vec![order], 4_800);
         let sound = [before, after].concat();
         assert!(loudest(&sound) > 0.2);
-        assert!(roughest(&sound) < 0.02, "{}", roughest(&sound));
+        assert!(steepest(&sound, 1) < 0.02, "{}", steepest(&sound, 1));
         assert!(loudest(&sound[8_000..]) < 1e-3);
     }
 }
@@ -441,11 +432,6 @@ fn volume_makes_a_part_louder_and_silent() {
 
 #[test]
 fn turning_the_volume_down_does_not_make_the_sound_jump() {
-    let jump = |sound: &[f32]| {
-        sound
-            .windows(2)
-            .fold(0.0_f32, |most, pair| most.max((pair[1] - pair[0]).abs()))
-    };
     let mut synth = Synth::new(RATE, first_parts());
     synth.apply(on(KEYS, 48));
     seconds(&mut synth, 0.3);
@@ -455,7 +441,7 @@ fn turning_the_volume_down_does_not_make_the_sound_jump() {
         value: 0.0,
     });
     let after = seconds(&mut synth, 0.2);
-    assert!(jump(&after) <= jump(&before) * 1.5);
+    assert!(steepest(&after, 1) <= steepest(&before, 1) * 1.5);
     assert!(loudest(&after[after.len() / 2..]) < 1e-3);
 }
 

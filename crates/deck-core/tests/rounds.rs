@@ -2,7 +2,7 @@
 
 use deck_core::{
     Arrange, BAR, BEAT, Change, Extra, Layer, Line, Note, NoteChange, Point, STEP, Song, Span,
-    SpanChange, Take, Track, first_parts, render,
+    SpanChange, Take, Track, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -135,7 +135,7 @@ fn a_voice_goes_round_too_and_has_the_same_sound_every_time() {
     let wave = |frame: usize| (frame as f32 * 0.05).sin() * 0.4;
     let heard = sound(&song(4, vec![sung(hum(1, wave), Some(1))]));
     let bar = |nth: usize| &heard[nth * FRAMES_IN_A_BAR + 2_000..][..40_000];
-    let loudest = bar(3).iter().fold(0.0_f32, |most, x| most.max(x.abs()));
+    let loudest = loudest(bar(3));
     assert!(loudest > 0.15, "{loudest}");
     for nth in 1..4 {
         let is_same = bar(0)

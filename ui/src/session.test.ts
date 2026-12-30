@@ -52,6 +52,32 @@ describe('following the deck', () => {
     expect(deck.play).toHaveBeenLastCalledWith(expect.objectContaining({ part: PIANO, note: 52 }));
   });
 
+  it('shows the keys of a MIDI keyboard wherever its octave buttons take them', async () => {
+    const { deck, session } = await begin();
+    const tap = (note: number) => {
+      deck.tell('live', { kind: 'noteOn', part: PIANO, note, velocity: 0.8 });
+      deck.tell('key', note);
+      deck.tell('live', { kind: 'noteOff', part: PIANO, note });
+      return session.lowest;
+    };
+    expect([48, 72, 36, 60, 24, 12, 0, 24].map(tap)).toEqual([48, 48, 36, 36, 24, 12, 0, 0]);
+    expect([84, 108, 120].map(tap)).toEqual([60, 84, 96]);
+  });
+
+  it('stays where a key is held while the other hand plays far away', async () => {
+    const { deck, session } = await begin();
+    const press = (note: number) => {
+      deck.tell('live', { kind: 'noteOn', part: PIANO, note, velocity: 0.8 });
+      deck.tell('key', note);
+    };
+    press(50);
+    press(90);
+    expect(session.lowest).toBe(48);
+    deck.tell('live', { kind: 'noteOff', part: PIANO, note: 50 });
+    press(91);
+    expect(session.lowest).toBe(72);
+  });
+
   it('keeps only the newest part of the wave', async () => {
     const { deck, session } = await begin();
     expect(session.wave).toHaveLength(512);

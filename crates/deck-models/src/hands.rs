@@ -1,8 +1,6 @@
 //! What somebody plays, made safe before any model hears it.
 
-pub const KNOBS: usize = 4;
-/// From 0 to 1 each.
-pub type Knobs = [f32; KNOBS];
+use deck_sounds::Knobs;
 
 pub(crate) const MIDDLE_C: f32 = 261.626;
 const SAMPLE_RATES: (f32, f32) = (8_000.0, 192_000.0);
@@ -84,6 +82,7 @@ impl Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use deck_sounds::KNOBS;
 
     #[test]
     fn a_note_outside_the_range_moves_by_octaves() {

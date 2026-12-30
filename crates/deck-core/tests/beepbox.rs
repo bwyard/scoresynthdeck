@@ -1,7 +1,7 @@
 //! Measures the ready-made sounds with settings from `BeepBox` against what those settings mean.
 #![allow(clippy::unwrap_used, clippy::cast_precision_loss)]
 
-use deck_core::{BLOCK, Event, GROUPS, Group, KEYS, Preset, Shape, Synth, first_parts};
+use deck_core::{BLOCK, Event, GROUPS, Group, KEYS, Preset, Shape, Synth, first_parts, loudest};
 use std::collections::BTreeSet;
 use std::f32::consts::TAU;
 
@@ -92,10 +92,6 @@ fn level(sound: &[f32], hz: f32) -> f32 {
             (re + x * window * cos, im + x * window * sin)
         });
     10.0 * (re * re + im * im).max(1e-12).log10()
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |loudest, x| x.abs().max(loudest))
 }
 
 /// Only these and the synths of our own have a shape, so a new one cannot be forgotten here.

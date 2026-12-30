@@ -3,6 +3,7 @@ use crate::easy::NOTES;
 use crate::effects::EffectDial;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
+use crate::loudest::loudest;
 use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, is_first};
 use crate::mixer::{Mixer, has};
 use crate::movement::{Clock, KNOB_SECONDS, Movement, MovementDial, Mover};
@@ -19,6 +20,7 @@ use crate::sweep::Swept;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
 use crate::wheels::Wheels;
+use deck_sounds::KNOBS;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -26,7 +28,6 @@ use std::sync::Arc;
 
 /// Frames worked out at a time. A note can start at any block, so this is also how exact its timing is.
 pub const BLOCK: usize = 12;
-pub const KNOBS: usize = 4;
 pub const PADS: usize = 16;
 /// The part the piano keys play. Pad `n`, from 0, is part `n + 1`.
 pub const KEYS: u8 = 0;
@@ -760,10 +761,7 @@ impl Slot {
         moves: bool,
         pace: Pace,
     ) {
-        let loudest = heard
-            .iter()
-            .chain(filtered)
-            .fold(0.0_f32, |top, x| top.max(x.abs()));
+        let loudest = loudest(heard).max(loudest(filtered));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
         let goes_on = if let Some(is_over) = self.bodies.is_over(sound.engine) {

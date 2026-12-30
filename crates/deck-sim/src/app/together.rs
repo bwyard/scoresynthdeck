@@ -6,7 +6,7 @@ use super::*;
 use crate::loops;
 use deck_core::{
     Arrange, BAR, BEAT, Ending, EndingKind, Extra, KEYS, Layer, Note, Output, Part, SOUNDS, STEP,
-    When, render,
+    When, loudest, render,
 };
 use deck_files::pretend::tone;
 use std::path::PathBuf;
@@ -120,10 +120,6 @@ fn sound(song: &Song) -> Vec<f32> {
 /// Without a word about which moment differs, because there are hundreds of thousands.
 fn is_same(one: &[f32], other: &[f32]) -> bool {
     one == other
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 #[test]

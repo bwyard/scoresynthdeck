@@ -1,10 +1,14 @@
 //! Effects made of boxes, in a song.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::float_cmp)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, BAR, BoxKind, Change, Deck, EffectDial, Event, Layer, Note, Order, READY, Rig,
-    RigChange, STEP, Sent, ShapeDial, Song, SoundGroup, SweepDial, Through, render_sides,
+    RigChange, STEP, Sent, ShapeDial, Song, SoundGroup, SweepDial, Through, loudest, render_sides,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -32,22 +36,12 @@ impl Played {
     }
 }
 
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
 fn strength(sound: &[f32]) -> f32 {
     (sound.iter().map(|x| x * x).sum::<f32>() / sound.len() as f32).sqrt()
 }
 
 fn decibels(sound: &[f32], than: &[f32]) -> f32 {
     20.0 * (strength(sound) / strength(than)).log10()
-}
-
-/// The highest step from one sample to the next on one side.
-fn steepest(sound: &[f32]) -> f32 {
-    let steps = sound.windows(3).map(|three| (three[2] - three[0]).abs());
-    steps.fold(0.0, f32::max)
 }
 
 /// The sharpest corner on one side. A small click shows here also under a loud and steady sound.
@@ -197,7 +191,7 @@ fn what_goes_through_the_one_for_everything_is_not_lost() {
 fn changes_while_it_plays_do_not_click() {
     let song = with_ready(with_ready(pad(), 0, "Small room"), 1, "Slow swirl");
     let mut played = Played::new(&song);
-    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..], 2);
     let mut steps = Vec::new();
     let mut now = song;
     let changes = [
@@ -220,7 +214,7 @@ fn changes_while_it_plays_do_not_click() {
     ];
     for change in changes {
         now = now.changed(change);
-        steps.push((change, steepest(&played.next(0.3, [send(&now)]))));
+        steps.push((change, steepest(&played.next(0.3, [send(&now)]), 2)));
     }
     for (change, step) in steps {
         assert!(step < quiet * 1.6, "{change:?}: {step} and {quiet}");
@@ -231,7 +225,7 @@ fn changes_while_it_plays_do_not_click() {
 fn going_elsewhere_in_the_song_does_not_click() {
     let song = through(with_ready(pad(), 0, "Slow swirl"));
     let mut played = Played::new(&song);
-    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..], 2);
     // Held by hand, so that only what moves goes elsewhere.
     let keys = [57, 60, 64].map(|note| {
         Order::Play(Event::NoteOn {
@@ -243,10 +237,10 @@ fn going_elsewhere_in_the_song_does_not_click() {
     let mut empty = song;
     empty.layers.clear();
     played.next(1.0, [send(&empty)].into_iter().chain(keys));
-    let loud = steepest(&played.next(1.0, []));
+    let loud = steepest(&played.next(1.0, []), 2);
     let from = BAR / 2 + 7;
     let jumps = played.next(0.5, [Order::RunFrom { from, place: None }]);
-    assert!(steepest(&jumps) < loud.max(quiet) * 1.6);
+    assert!(steepest(&jumps, 2) < loud.max(quiet) * 1.6);
 }
 
 #[test]
@@ -526,8 +520,8 @@ fn what_rings_in_an_effect_goes_on_when_it_comes_to_everything_or_leaves_it() {
                 let far = furthest(&tail(&[*after]), &tail(&[Change::Swing { amount: 0.0 }]));
                 assert!(far < 2e-4, "{name}, {before:?} and {after:?}: {far}");
             }
-            let steps = steepest(&tail(&afters));
-            assert!(steps < 1.6 * steepest(&still) + 1e-3, "{name}: {steps}");
+            let steps = steepest(&tail(&afters), 2);
+            assert!(steps < 1.6 * steepest(&still, 2) + 1e-3, "{name}: {steps}");
         }
     }
 }
@@ -537,11 +531,11 @@ fn an_effect_comes_to_everything_and_leaves_it_without_a_click() {
     for name in ["Dub echo", "Big hall", "Metal room"] {
         let song = with_ready(with_ready(pad(), 0, name), 1, "Slow swirl").changed(layer(1));
         let mut played = Played::new(&song);
-        let quiet = steepest(&played.next(3.0, [RUN])[96_000..]);
+        let quiet = steepest(&played.next(3.0, [RUN])[96_000..], 2);
         let mut now = song;
         for change in [whole(1), whole(0), whole(2), layer(0), whole(1), whole(0)] {
             now = now.changed(change);
-            let step = steepest(&played.next(0.4, [send(&now)]));
+            let step = steepest(&played.next(0.4, [send(&now)]), 2);
             assert!(step < quiet * 1.6, "{name}, {change:?}: {step} and {quiet}");
         }
     }
@@ -702,7 +696,7 @@ fn a_row_of_effects_is_never_a_circle() {
 fn where_an_effect_goes_on_changes_without_a_click() {
     let song = two(pad(), "Small room", "Slow swirl");
     let mut played = Played::new(&song);
-    let quiet = steepest(&played.next(2.0, [RUN])[96_000..]);
+    let quiet = steepest(&played.next(2.0, [RUN])[96_000..], 2);
     let mut now = song;
     for changes in [
         &[onward(0, 2, 1.0)][..],
@@ -720,7 +714,7 @@ fn where_an_effect_goes_on_changes_without_a_click() {
             .iter()
             .fold(now, |song, change| song.changed(*change));
         let sound = played.next(0.4, [send(&now)]);
-        let step = steepest(&sound);
+        let step = steepest(&sound, 2);
         assert!(step < quiet * 1.6, "{changes:?}: {step} and {quiet}");
         assert!(loudest(&sound[19_200..]) > 0.01, "{changes:?}");
     }

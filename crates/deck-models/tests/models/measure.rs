@@ -7,7 +7,7 @@ pub const RATE: f32 = 48_000.0;
 pub fn named(name: &str) -> Instrument {
     *deck_models::INSTRUMENTS
         .iter()
-        .find(|instrument| instrument.name == name)
+        .find(|instrument| instrument.sound.name == name)
         .unwrap()
 }
 

@@ -274,6 +274,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press a piano key with the mouse, or slide over the keys. The letters on the keys work on your keyboard.',
       '[Octave down] and [Octave up] move the piano lower and higher. So do Z and X.',
+      'With a MIDI keyboard the piano on the screen goes along when you play a key that it does not show.',
       'Hit [Pad 9]. It lasts as long as you hold it. Drums end by themselves.',
       'The screen shows which notes you play, and the name of the chord if it knows it.',
     ],

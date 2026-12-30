@@ -38,6 +38,7 @@ From low to high. Each may use the ones above it in the list.
 | Crate | Its job | From |
 |---|---|---|
 | `score-cables` | boxes, cables and movers | is there |
+| `deck-sounds` | what a sound says about itself: its name, what it is, and what its knobs do. It makes no sound | is there |
 | `deck-synths`, `deck-models` | our synths and modeled instruments | are there |
 | `deck-clock` | the beat that is shared with other gear | is there |
 | `deck-panel` | the keys, pads, knobs and buttons of the real deck as messages. The firmware uses it too | is there |
@@ -56,7 +57,9 @@ The apps move to `apps/`: the PC app (now `deck-sim`), and later the one for the
 
 ## Order
 
-1. `deck-recorder` and `deck-files` (done): little depended on them, so they showed whether this works well
+1. `deck-recorder` and `deck-files` (done): little depended on them, so they showed whether this works well. Then
+   `deck-sounds` (done): our synths and the models had the same description each for themselves. `deck-core` has its own
+   list with what plays each sound, until `deck-voices` is there
 2. `deck-song`: opens the big circle. The settings of a sound are data and go here, what makes the sound goes to
    `deck-voices`. It is the hardest step
 3. `deck-voices`, `deck-effects`, `deck-hands`. What is left of `deck-core` is `deck-engine`

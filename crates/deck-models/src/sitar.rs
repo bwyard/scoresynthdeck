@@ -4,11 +4,12 @@
 //! Different here: how far it slides and how long it rings have a knob, a note rings equally long at every
 //! sample rate, the string rattles on its bridge, and the pluck does not push it to one side, where it would stay.
 
-use crate::hands::{Knobs, Note};
+use crate::hands::Note;
 use crate::line::Lines;
 use crate::parts::{OneZero, between, by_ratio, follow, left, noise, share};
 use crate::string::{Loss, Tuning, Vibration};
 use crate::voice::{Model, Stepped};
+use deck_sounds::Knobs;
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step};
 use std::f32::consts::TAU;
 

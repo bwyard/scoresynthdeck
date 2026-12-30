@@ -5,10 +5,11 @@
 //! Different here: one key is one shake, it rings on when the energy is gone, and the key and a knob make the
 //! whole thing smaller or larger.
 
-use crate::hands::{Knobs, MIDDLE_C, Note};
+use crate::hands::{MIDDLE_C, Note};
 use crate::line::Lines;
 use crate::parts::{Ring, Turning, by_ratio, left, noise};
 use crate::voice::{Model, Stepped};
+use deck_sounds::Knobs;
 use prime_random::{prng_next, prng_range_usize};
 
 const MOST_TONES: usize = 7;

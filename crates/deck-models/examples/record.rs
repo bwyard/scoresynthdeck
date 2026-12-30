@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut after = vec![0.0; SAMPLE_RATE as usize * 3 / 10];
     for instrument in &INSTRUMENTS {
         let mut player = Player::new(SAMPLE_RATE as f32);
-        let file = folder.join(format!("{}.wav", instrument.name));
+        let file = folder.join(format!("{}.wav", instrument.sound.name));
         let mut file = hound::WavWriter::create(file, format)?;
         for (seed, hz) in (1..).zip(TUNE) {
             let note = Note {
@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 seed,
                 sample_rate: SAMPLE_RATE as f32,
             };
-            player.start(instrument, note, instrument.knobs);
+            player.start(instrument, note, instrument.sound.knobs);
             player.fill(&mut held);
             player.release();
             player.fill(&mut after);

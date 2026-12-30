@@ -12,6 +12,7 @@ publish.workspace = true
 types = ["dep:ts-rs"]
 
 [dependencies]
+deck-sounds.workspace = true
 deck-models.workspace = true
 deck-synths.workspace = true
 score-cables.workspace = true

@@ -5,7 +5,7 @@ import { chordName } from './chords';
 import { chosenAt, listSlider, middleOf, optionsOf, slidersOf } from './dials';
 import { createFingers } from './fingers';
 import { actionOf, letter } from './keyboard';
-import { isBlack, movedBy, noteName, pianoKeys } from './notes';
+import { isBlack, movedBy, movedTo, noteName, pianoKeys } from './notes';
 import { setKnob, turned } from './parts';
 import { further, shelfOf } from './ready';
 import { barsText, placeText, stepInBar, stepsText } from './song';
@@ -32,7 +32,20 @@ describe('notes', () => {
   });
 
   it('stay on the piano when the octave goes too far', () => {
-    expect([movedBy(48, 1), movedBy(24, -1), movedBy(84, 1)]).toEqual([60, 24, 84]);
+    expect([movedBy(48, 1), movedBy(0, -1), movedBy(96, 1)]).toEqual([60, 0, 96]);
+  });
+
+  it.each([
+    ['a note that shows', 60, 48],
+    ['the lowest and the highest that show', 72, 48],
+    ['one below', 47, 36],
+    ['one above', 73, 60],
+    ['two octaves below', 24, 24],
+    ['the lowest there is', 0, 0],
+    ['the highest of a small keyboard', 120, 96],
+    ['the highest there is', 127, 96],
+  ])('move by whole octaves to show %s', (_, note, lowest) => {
+    expect(movedTo(48, note)).toBe(lowest);
   });
 });
 

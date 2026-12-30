@@ -10,7 +10,6 @@ pub mod data;
 mod levels;
 mod names;
 
-use crate::KNOBS;
 use crate::chorus::{ChorusState, chorus_step, chorus_tuning};
 use crate::past::Past;
 use crate::source::{Place, Source, choice, playable};
@@ -19,6 +18,7 @@ use data::{
     Envelope, FM_SOUNDS, Filter, FilterKind, FmSound, LAYOUTS, LOOPS, Layout, Loops, MOST_BENDING,
     MOST_FEEDBACK, Moves, Operator, Vibrato,
 };
+use deck_sounds::KNOBS;
 pub use levels::LEVELS;
 pub(crate) use names::NAMES;
 use prime_osc::{AdsrParams, lfo_cosine, lfo_sine};

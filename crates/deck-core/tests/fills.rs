@@ -1,10 +1,14 @@
 //! Layers and beats that are heard only in the last bar of a place, or in all bars but that one.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Extra, Layer, Level, Note, Order, Point, STEP, Song,
-    Take, Track, When, first_parts, render,
+    Take, Track, When, first_parts, loudest, render,
 };
+use ear::steepest;
 use proptest::prelude::*;
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -75,15 +79,6 @@ fn when(song: Song, layer: Option<usize>, when: When) -> Song {
 
 fn sound(song: &Song) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, 1)
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
-}
-
-fn roughest(sound: &[f32]) -> f32 {
-    let steps = sound.windows(2).map(|x| (x[1] - x[0]).abs());
-    steps.fold(0.0, f32::max)
 }
 
 /// The bars in which anything is loud.
@@ -169,7 +164,11 @@ fn a_voice_comes_and_goes_without_a_click() {
     for (only, heard) in [(LastBar, vec![3]), (NotLastBar, vec![0, 1, 2])] {
         let sound = sound(&song(4, vec![hum(4, only)]));
         assert_eq!(bars_heard(&sound), heard);
-        assert!(roughest(&sound) < 0.01, "{only:?} {}", roughest(&sound));
+        assert!(
+            steepest(&sound, 1) < 0.01,
+            "{only:?} {}",
+            steepest(&sound, 1)
+        );
     }
 }
 

@@ -5,7 +5,7 @@
     reason = "it tells on the screen what it found"
 )]
 
-use deck_core::{BLOCK, Event, KEYS, SOUNDS, Sound, Synth, first_parts};
+use deck_core::{BLOCK, Event, KEYS, SOUNDS, Sound, Synth, first_parts, loudest};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
@@ -80,7 +80,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let name = format!("{:02} {} {take}.wav", number + 1, sound.name);
             let heard = recorded(number, note);
             write(&folder.join(&name), &heard)?;
-            let loudest = heard.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
+            let loudest = loudest(&heard);
             println!("| {name} | {knobs} | {loudest:.2} |");
         }
     }

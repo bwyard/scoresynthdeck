@@ -1,9 +1,8 @@
 //! From one sound of a list to another in the middle of a note, without a tick: the first one fades out, the other
 //! one begins where nothing is heard, and fades in.
 
-use crate::KNOBS;
 use crate::sounds::Kind;
-use crate::source::place_in;
+use deck_sounds::{KNOBS, place_of};
 use prime_interp::smoothstep;
 
 /// How long each of the two fades takes.
@@ -22,7 +21,7 @@ pub(crate) struct Between {
 /// Every sound of this list is made in its own way. In the other lists the waves are alike and in step.
 fn is_far_apart(kind: Kind, before: [f32; KNOBS], wanted: [f32; KNOBS]) -> bool {
     let ([before, ..], [wanted, ..]) = (before, wanted);
-    let place = |knob| place_in(crate::beepbox::NAMES.len(), knob);
+    let place = |knob| place_of(knob, crate::beepbox::NAMES.len());
     kind == Kind::BeepBoxFm && place(before) != place(wanted)
 }
 

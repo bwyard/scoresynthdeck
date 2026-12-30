@@ -1,7 +1,9 @@
 //! The volume of everything that is heard.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
-use deck_core::{Alone, Change, Deck, EffectDial, Event, KEYS, Layer, Order, Song, Take, render};
+use deck_core::{
+    Alone, Change, Deck, EffectDial, Event, KEYS, Layer, Order, Song, Take, loudest, render,
+};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -80,10 +82,6 @@ fn everything(mut deck: Deck<Alone>) -> Vec<f32> {
 fn is_same(one: &[f32], other: &[f32]) -> bool {
     let bits = |sound: &[f32]| sound.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
     bits(one) == bits(other)
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
 }
 
 #[test]
