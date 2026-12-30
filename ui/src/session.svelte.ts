@@ -48,7 +48,7 @@ import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine
 import { createMine } from './mine.svelte';
 import { createMixer } from './mixer.svelte';
 import { createMixing } from './mixing';
-import { inRange, movedBy, noteName } from './notes';
+import { inRange, isShown, movedBy, movedTo, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { createHolding } from './holding';
@@ -881,7 +881,16 @@ export const createSession = (given: Deck, store: Store) => {
     selected = event.part;
     hear(event.part, event.note);
   };
+  /**
+   * A MIDI keyboard never says that its octave buttons were pressed. Its next key does. With more keys than the
+   * screen has, two hands would move it back and forth, so it stays where it shows a key that is down.
+   */
+  const showKey = (note: number) => {
+    const holds = lights.held(keysPart).some((held) => held !== note && isShown(lowest, held));
+    if (!holds) lowest = movedTo(lowest, note);
+  };
   const followKey = (note: number) => {
+    showKey(note);
     // In the beat the keys play the chosen sound. On the other pages they are the piano.
     if (keysPart === PIANO) selected = PIANO;
     if (selected === PIANO) hear(PIANO, note);

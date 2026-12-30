@@ -106,6 +106,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
 | Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
+| A small MIDI keyboard with 25 keys: its Pitch, Mod and Sustain buttons are heard, in the numbers that a real one sent, and the piano on the screen goes along with its octave buttons, which send nothing themselves | inside `crates/deck-sim/src/midi.rs`, `ui/src/session.test.ts`, `ui/src/pure.test.ts` |
 | Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-sim/src/jobs.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
 | Click notes: only while they are on, and never a name that somebody made up, on every page | `ui/src/clicks.test.ts`, `ui/src/click-names.test.ts`, `crates/deck-sim/src/clicks.rs` |
 

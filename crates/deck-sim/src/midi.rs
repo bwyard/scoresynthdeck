@@ -303,6 +303,11 @@ mod tests {
     use super::*;
     use crate::beat::ChosenBeat;
     use crate::beat::cables::pretend::NoSockets;
+    use deck_core::{Alone, Deck};
+
+    fn loudest(sound: &[f32]) -> f32 {
+        sound.iter().fold(0.0, |most, x| x.abs().max(most))
+    }
 
     #[test]
     fn everything_the_panel_plays_is_understood() {
@@ -443,6 +448,64 @@ mod tests {
             panic!("{orders:?}");
         };
         assert_eq!([down, up, middle, none], [-2.0, 1.0, 0.0, 0.0]);
+    }
+
+    const RATE: usize = 48_000;
+
+    /// Messages of a device, each with the milliseconds before it, and what is heard from the last one on.
+    fn played(messages: &[(usize, [u8; 3])]) -> Vec<f32> {
+        let (reach, device) = (reach(), Device::new("Keys".into(), false));
+        let mut deck = Deck::new(RATE as u32, Arc::default(), Alone::default());
+        let mut fill = |milliseconds: usize| {
+            let mut sound = vec![0.0; RATE * milliseconds / 1_000];
+            deck.fill(&mut sound, 1, || reach.wires.orders.pop(), |_| {});
+            sound
+        };
+        for (before, message) in messages {
+            fill(*before);
+            device.hear(&reach, message);
+        }
+        fill(700)
+    }
+
+    /// The Hz between two lowest and highest ones at which a sound repeats most.
+    fn pitch(sound: &[f32], (low, high): (f32, f32)) -> f32 {
+        let alike =
+            |lag: usize| -> f32 { sound.iter().zip(&sound[lag..]).map(|(a, b)| a * b).sum() };
+        let rate = RATE as f32;
+        let lags = (rate / high) as usize..=(rate / low) as usize;
+        let best = lags.max_by(|a, b| alike(*a).total_cmp(&alike(*b)));
+        rate / best.unwrap() as f32
+    }
+
+    /// In the numbers and at the times of a real small keyboard. Its buttons slide to the end in 100 to 150 ms.
+    #[test]
+    fn the_pitch_mod_and_sustain_buttons_of_a_small_keyboard_are_heard() {
+        const KEY: (usize, [u8; 3]) = (10, [0x90, 48, 96]);
+        const LET_GO: (usize, [u8; 3]) = (400, [0x80, 48, 64]);
+        let still = played(&[KEY, (150, [0xE0, 0, 64])]);
+        let hz = |low, high| pitch(&played(&[KEY, (150, [0xE0, low, high])]), (105.0, 160.0));
+        for (heard, wanted) in [
+            (pitch(&still, (105.0, 160.0)), 130.8),
+            (hz(0, 0), 116.5),
+            (hz(127, 127), 146.8),
+        ] {
+            assert!((heard - wanted).abs() < 1.0, "{heard} and not {wanted} Hz");
+        }
+
+        let modded = played(&[KEY, (150, [0xB0, 1, 127])]);
+        let apart = still.iter().zip(&modded).map(|(a, b)| a - b);
+        let apart: Vec<f32> = apart.collect();
+        assert!(loudest(&apart) > loudest(&still) / 10.0);
+
+        let held = played(&[KEY, (390, [0xB0, 64, 127]), LET_GO, (500, [0xFE, 0, 0])]);
+        let ended = played(&[KEY, (390, [0xB0, 64, 0]), LET_GO, (500, [0xFE, 0, 0])]);
+        assert!(
+            loudest(&held) > 10.0 * loudest(&ended),
+            "{} {}",
+            loudest(&held),
+            loudest(&ended)
+        );
     }
 
     /// Its next release belongs to the job, so nobody else would end the note.
