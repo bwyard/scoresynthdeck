@@ -38,6 +38,7 @@ From low to high. Each may use the ones above it in the list.
 | Crate | Its job | From |
 |---|---|---|
 | `score-cables` | boxes, cables and movers | is there |
+| `deck-dials` | what a knob does, in plain words, and what it picks from | is there |
 | `deck-synths`, `deck-models` | our synths and modeled instruments | are there |
 | `deck-clock` | the beat that is shared with other gear | is there |
 | `deck-panel` | the keys, pads, knobs and buttons of the real deck as messages. The firmware uses it too | is there |

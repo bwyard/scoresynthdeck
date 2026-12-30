@@ -1,17 +1,11 @@
 //! Everything that can be played, with what its knobs do in plain words.
 
-use crate::hands::{KNOBS, Knobs};
+use crate::hands::Knobs;
 use crate::shakers::{
     ANGKLUNG, BAMBOO, CABASA, CAN, COIN, GRAVEL, Kind, MARACA, SANDPAPER, SHEKERE, SLEIGH_BELLS,
     SNOW, STICKS, TAMBOURINE,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Dial {
-    pub name: &'static str,
-    /// What the lowest and the highest place do.
-    pub ends: [&'static str; 2],
-}
+use deck_dials::{Dial, KNOBS, between};
 
 /// Which model plays it.
 #[derive(Clone, Copy, Debug)]
@@ -52,13 +46,6 @@ impl Instrument {
     pub fn keys(&self) -> (f32, f32) {
         let (lowest, highest) = self.range;
         (lowest / self.transposes, highest / self.transposes)
-    }
-}
-
-const fn between(name: &'static str, low: &'static str, high: &'static str) -> Dial {
-    Dial {
-        name,
-        ends: [low, high],
     }
 }
 

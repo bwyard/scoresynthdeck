@@ -1,9 +1,9 @@
 //! More sounds that Score makes. They come after our own synths, because a song knows a sound by its place.
 
-use crate::dials::{Dial, List, between, picks};
 use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::score_sounds::{DROP, GRIT, SPREAD, TOUCH, drum, held, length, live, sets};
 use crate::sounds::{BRIGHTNESS, Sound};
+use deck_dials::{Dial, between, picks};
 use score_voices::Setting;
 
 const fn turns(dial: Dial, turns: Turns) -> Knob {
@@ -42,10 +42,7 @@ const fn one_of(
     words: &'static [&'static str],
     choices: &'static [&'static str],
 ) -> Knob {
-    turns(
-        picks(name, List::Words(words)),
-        Turns::Pick(setting, choices),
-    )
+    turns(picks(name, words), Turns::Pick(setting, choices))
 }
 
 const SHORT_STRING: &[Knob] = &[TONE, length("envelope.decay", 0.15, 5.0), VIBRATO];

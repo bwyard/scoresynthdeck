@@ -1,31 +1,7 @@
 use crate::slide::{GLIDE, glide_seconds};
 use crate::voice::fade_seconds;
-use crate::{KNOBS, beepbox, big, little, pocket, royal, warm};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Dial {
-    pub name: &'static str,
-    /// What the lowest and the highest place do.
-    pub ends: [&'static str; 2],
-    /// What it picks from. Empty when it turns smoothly between its ends.
-    pub choices: &'static [&'static str],
-}
-
-pub(crate) const fn between(name: &'static str, low: &'static str, high: &'static str) -> Dial {
-    Dial {
-        name,
-        ends: [low, high],
-        choices: &[],
-    }
-}
-
-pub(crate) const fn picks(name: &'static str, choices: &'static [&'static str]) -> Dial {
-    Dial {
-        name,
-        ends: ["", ""],
-        choices,
-    }
-}
+use crate::{beepbox, big, little, pocket, royal, warm};
+use deck_dials::{Dial, KNOBS, between, picks};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {

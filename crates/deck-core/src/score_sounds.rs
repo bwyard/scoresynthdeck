@@ -1,10 +1,9 @@
 //! The sounds that Score makes: what they are called, what their knobs do, and which instrument plays them.
 
-use crate::dials::{Dial, List, between, picks};
 use crate::family::Engine;
 use crate::score::{Knob, Live, PLACES, Recipe, Turns};
 use crate::sounds::{BRIGHTNESS, LENGTH, Sound};
-use crate::synth::KNOBS;
+use deck_dials::{Dial, KNOBS, between, picks};
 use score_voices::Setting;
 
 pub(crate) const fn live(dial: Dial, what: Live, low: f32, high: f32) -> Knob {
@@ -30,7 +29,7 @@ const fn one_of(
     choices: &'static [&'static str],
 ) -> Knob {
     Knob {
-        dial: picks(name, List::Words(words)),
+        dial: picks(name, words),
         turns: Turns::Pick("sound", choices),
         places: PLACES,
     }

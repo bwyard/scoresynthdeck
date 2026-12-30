@@ -1,5 +1,5 @@
-use crate::dials::{Dial, List, between, picks};
 use crate::family::{Engine, LIFTED};
+use crate::lists::{Bank, CHORDS, FM_BASSES, FM_KEYS, FM_PADS, SPEECH};
 use crate::model::BY_MODELS;
 use crate::own::BY_US;
 use crate::plaits::{GAME_CHIP, Plaits};
@@ -8,7 +8,7 @@ use crate::sampler::SAMPLER;
 use crate::score::fade_seconds;
 use crate::score_more::MORE_BY_SCORE;
 use crate::score_sounds::BY_SCORE;
-use crate::synth::KNOBS;
+use deck_dials::{Dial, KNOBS, between, picks, picks_unevenly};
 
 /// A sound somebody can pick.
 #[derive(Clone, Copy, Debug)]
@@ -121,13 +121,13 @@ const fn fading(
 
 pub(crate) const BRIGHTNESS: Dial = between("Brightness", "Dark", "Bright");
 pub(crate) const LENGTH: Dial = between("Length", "Short", "Long");
-const CHORD: Dial = picks("Chord", List::Chords);
+const CHORD: Dial = picks("Chord", &CHORDS);
 const WAVE: Dial = between("Wave", "A", "B");
 const OVERTONES: Dial = between("Overtones", "Low", "High");
 const LEAN: Dial = between("Lean", "Even", "Slanted");
 
-const fn fm(bank: usize) -> [Dial; 3] {
-    [picks("Sound", List::Presets(bank)), BRIGHTNESS, LENGTH]
+const fn fm(names: &'static Bank) -> [Dial; 3] {
+    [picks("Sound", names), BRIGHTNESS, LENGTH]
 }
 
 /// Whether a sound was there before the synths of our own. A song without them opens in older versions.
@@ -173,21 +173,21 @@ const BY_PLAITS: [Sound; 24] = [
         2,
         "FM basses",
         "32 bass and synth sounds. Many of them play an octave below the key.",
-        &fm(0),
+        &fm(&FM_BASSES),
         [0.0, 0.5, 0.5, 0.5],
     ),
     fading(
         3,
         "FM keys",
         "32 pianos, bells and plucked strings, with a few drums at the end of the list.",
-        &fm(1),
+        &fm(&FM_KEYS),
         [0.291, 0.5, 0.5, 0.5],
     ),
     fading(
         4,
         "FM pads",
         "32 organs, strings, brass and slow, soft sounds. A few organs have no brightness to change.",
-        &fm(2),
+        &fm(&FM_PADS),
         [0.75, 0.5, 0.5, 0.5],
     ),
     held(
@@ -299,7 +299,7 @@ const BY_PLAITS: [Sound; 24] = [
         "Robot voice",
         "Sings vowels, or says words. Pick a list with Says, then a word.",
         &[
-            picks("Says", List::Speech),
+            picks_unevenly("Says", SPEECH),
             between("Voice", "Deep", "Squeaky"),
             between("Vowel", "First", "Last"),
         ],

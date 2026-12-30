@@ -1,3 +1,4 @@
+use crate::BLOCK;
 use crate::beepbox::{self, BeepBox, SETTINGS};
 use crate::between::Between;
 use crate::big::{self, Big};
@@ -13,7 +14,7 @@ use crate::source::{Moving, Place, Ramp, pairs, playable};
 use crate::sync::Sync;
 use crate::toy::Toy;
 use crate::warm::{self, Warm};
-use crate::{BLOCK, KNOBS};
+use deck_dials::{Dial, KNOBS};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_curve_step};
 use prime_signal::low_pass;
 
@@ -374,7 +375,7 @@ impl Voice {
         let mut dials = self.kind.sound().dials.iter();
         let after = pairs(before, wanted, |before, wanted| {
             // The way from one choice to another would lead through the others.
-            if dials.next().is_some_and(|dial| !dial.choices.is_empty()) {
+            if dials.next().is_some_and(Dial::is_list) {
                 wanted
             } else {
                 low_pass(before, wanted, KNOB_SECONDS, seconds)

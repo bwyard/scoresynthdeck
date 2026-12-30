@@ -1,9 +1,10 @@
 //! The only thing here that changes in place, for whoever fills blocks of sound.
 
-use crate::hands::{Hands, KNOBS, Knobs, Note, safe_rate};
+use crate::hands::{Hands, Knobs, Note, safe_rate};
 use crate::instruments::Instrument;
 use crate::line::{Lines, lines};
 use crate::voice::Voice;
+use deck_dials::KNOBS;
 
 /// Plays one note at a time. All its memory is set aside by [`new`](Self::new).
 #[derive(Clone, Debug)]

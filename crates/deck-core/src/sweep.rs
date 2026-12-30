@@ -6,8 +6,9 @@ use crate::sample::Sample;
 use crate::shape::ShapeDial;
 use crate::song::{BAR, BEAT, Layer, Song};
 use crate::sounds::sound_at;
-use crate::synth::{KNOBS, PARTS, Part};
+use crate::synth::{PARTS, Part};
 use crate::when::When;
+use deck_dials::KNOBS;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 

@@ -1,10 +1,10 @@
 //! Plays the models of real instruments, from `deck-models`.
 
-use crate::dials::{Dial, between};
 use crate::family::{Ask, Engine, Tools};
 use crate::shape::{glide, left};
 use crate::sounds::Sound;
-use crate::synth::{BLOCK, KNOBS};
+use crate::synth::BLOCK;
+use deck_dials::{Dial, KNOBS};
 use deck_models::{INSTRUMENTS, Instrument, Note, Player};
 use prime_osc::note_to_freq;
 use prime_signal::delay_read;
@@ -83,9 +83,7 @@ pub(crate) const BY_MODELS: [Sound; 18] = {
 
 impl Model {
     pub fn dial(self, knob: usize) -> Option<Dial> {
-        let dial = self.instrument.dials.get(knob)?;
-        let [low, high] = dial.ends;
-        Some(between(dial.name, low, high))
+        self.instrument.dials.get(knob).copied()
     }
 
     /// One whose last knob is free gets the one that fades it.

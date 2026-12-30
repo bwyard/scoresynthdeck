@@ -1,6 +1,7 @@
 //! What somebody plays, made safe before any model hears it.
 
-pub const KNOBS: usize = 4;
+use deck_dials::KNOBS;
+
 /// From 0 to 1 each.
 pub type Knobs = [f32; KNOBS];
 

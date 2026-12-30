@@ -3,12 +3,11 @@
 //! An instrument takes memory while it is set up, which the sound thread can't do. So every setting that a knob can
 //! reach is set up once, before anything plays, and a note only picks one.
 
-use crate::dials::Dial;
 use crate::family::Engine;
-use crate::fm::STRETCH;
 use crate::shape::{glide, left};
 use crate::sounds::SOUNDS;
-use crate::synth::{BLOCK, KNOBS};
+use crate::synth::BLOCK;
+use deck_dials::{Dial, KNOBS, place_of};
 use prime_osc::note_to_freq;
 use prime_signal::{low_pass_coefficient, low_pass_step};
 use score_voices::{Instrument, Key, Knobs, LiveNote, Setting};
@@ -126,7 +125,7 @@ impl Knob {
     fn place(self, value: f32) -> usize {
         let last = self.count() - 1;
         let place = match self.turns {
-            Turns::Pick(_, choices) => (value * STRETCH * choices.len() as f32) as usize,
+            Turns::Pick(_, choices) => place_of(value, choices.len()),
             _ => (value * last as f32).round() as usize,
         };
         place.min(last)
@@ -441,7 +440,7 @@ mod tests {
     fn stops(knob: Knob) -> Vec<f32> {
         let count = knob.count();
         let at = |place: usize| match knob.turns {
-            Turns::Pick(..) => (place as f32 + 0.5) / (count as f32 * STRETCH),
+            Turns::Pick(..) => deck_dials::middle_of(place, count),
             _ => place as f32 / (count as f32 - 1.0).max(1.0),
         };
         (0..count).map(at).collect()

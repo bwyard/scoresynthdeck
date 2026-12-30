@@ -674,6 +674,7 @@ dependencies = [
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
+ "deck-dials",
  "deck-models",
  "deck-synths",
  "hound",
@@ -689,6 +690,13 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "deck-dials"
+version = "0.1.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]
@@ -708,6 +716,7 @@ dependencies = [
 name = "deck-models"
 version = "0.1.0"
 dependencies = [
+ "deck-dials",
  "hound",
  "prime-osc",
  "prime-random",
@@ -757,6 +766,7 @@ dependencies = [
 name = "deck-synths"
 version = "0.1.0"
 dependencies = [
+ "deck-dials",
  "prime-interp",
  "prime-osc",
  "prime-random",

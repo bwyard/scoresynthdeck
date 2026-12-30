@@ -1038,12 +1038,12 @@ fn an_fm_sound_has_one_name_everywhere() {
         let list = SOUNDS[usize::from(preset.sound)].dials().next().unwrap();
         let choices = list.choices();
         let before = choices.iter().rev().find(|one| one.from <= preset.knobs[0]);
-        before.map(|one| one.name.clone())
+        before.map(|one| one.name)
     };
     let all: Vec<_> = ready_made().filter(|preset| preset.sound < 3).collect();
     assert!(all.len() > 50);
     for preset in all {
-        assert_eq!(named(preset).as_deref(), Some(preset.name));
+        assert_eq!(named(preset), Some(preset.name));
     }
 }
 

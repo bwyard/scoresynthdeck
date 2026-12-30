@@ -2,14 +2,13 @@
 
 use crate::plaits::FM_ENGINES;
 use crate::synth::Part;
+use deck_dials::place_of;
 use mi_plaits_dsp::fm::algorithms::Algorithms;
 use mi_plaits_dsp::fm::dx_units::{operator_envelope_increment, rate_scaling};
 use mi_plaits_dsp::fm::patch::{Envelope, Patch, SYX_SIZE};
 use mi_plaits_dsp::resources::sysex::{SYX_BANK_0, SYX_BANK_1, SYX_BANK_2};
 
 pub(crate) const PRESETS: usize = 32;
-/// The end of the dial is reached a little early, for chords too.
-pub(crate) const STRETCH: f32 = 1.02;
 /// The envelopes were made for this rate.
 const ENVELOPE_RATE: f32 = 44_100.0;
 /// 60 dB. An envelope counts in halvings.
@@ -78,7 +77,7 @@ impl Rings {
     pub fn seconds(&self, engine: usize, part: &Part, note: u8) -> Option<f32> {
         let bank = engine.checked_sub(*FM_ENGINES.start())?;
         let [sound, _, length, _] = part.knobs;
-        let preset = ((sound * STRETCH * PRESETS as f32) as usize).min(PRESETS - 1);
+        let preset = place_of(sound, PRESETS);
         let ring = self.0.get(bank)?.get(preset)?;
         let slower = (-8.0 * (length - FASTEST_LENGTH).abs()).exp2();
         Some(ring.seconds / (rate_scaling(f32::from(note), ring.scaling) * slower))
@@ -95,7 +94,7 @@ mod tests {
 
     fn part(preset: usize, length: f32) -> Part {
         let mut part = first_parts()[0];
-        let sound = (preset as f32 + 0.5) / (STRETCH * PRESETS as f32);
+        let sound = deck_dials::middle_of(preset, PRESETS);
         part.knobs = [sound, 0.5, length, 0.5];
         part
     }

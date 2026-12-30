@@ -1,9 +1,9 @@
 //! Plays the engines of Plaits, each with what is odd about it.
 
-use crate::dials::Dial;
 use crate::family::{Ask, LIFTED};
 use crate::fm::Rings;
-use crate::synth::{BLOCK, KNOBS, Part};
+use crate::synth::{BLOCK, Part};
+use deck_dials::{Dial, KNOBS};
 use mi_plaits_dsp::utils::random;
 use mi_plaits_dsp::voice::{Modulations, Patch, Voice};
 use prime_osc::note_to_freq;

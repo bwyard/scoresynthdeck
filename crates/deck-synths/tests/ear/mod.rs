@@ -61,7 +61,7 @@ pub fn plain(kind: Kind) -> [f32; KNOBS] {
 
 /// The middle of a place in a list.
 pub fn pick(at: u8, count: u8) -> f32 {
-    (f32::from(at) + 0.5) / (f32::from(count) * 1.02)
+    deck_dials::middle_of(at.into(), count.into())
 }
 
 pub fn later(sound: &[f32]) -> &[f32] {

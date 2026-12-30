@@ -1,4 +1,4 @@
-use crate::sounds::{Dial, between};
+use deck_dials::{Dial, between};
 
 /// How long the slide from one note to the next takes. It goes with every sound.
 pub const GLIDE: Dial = between("Glide", "At once", "Slow");
