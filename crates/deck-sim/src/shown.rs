@@ -3,9 +3,9 @@
 use deck_core::{
     BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line,
     MOST_POINTS, Mix, Mixer, Note, Output, PARTS, Part, Place, Placed, READY, Ready, SAMPLE,
-    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Song, Sound, Special, Starts,
-    Strip, Sweep, SweepDial, SweepName, SweepPoint, Switch, When, Whose, box_specs, named_in,
-    points, sound_at, switch_of,
+    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Slider, Song, Sound, Special,
+    Starts, Strip, Sweep, SweepDial, SweepName, SweepPoint, Switch, When, Whose, box_specs,
+    named_in, points, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use deck_recorder::Recorder;
@@ -133,14 +133,27 @@ pub struct ShownRack {
 #[ts(export, rename = "Ready")]
 struct ShownReady {
     name: &'static str,
-    /// The names of its four main sliders, and where each is at first.
-    sliders: Vec<(&'static str, f32)>,
+    /// Its four main sliders.
+    sliders: Vec<ShownSlider>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "ReadySlider")]
+#[serde(rename_all = "camelCase")]
+struct ShownSlider {
+    name: &'static str,
+    /// Whether it goes through the list of beats.
+    is_in_beats: bool,
 }
 
 pub fn rack() -> ShownRack {
+    let slider = |own: Slider| ShownSlider {
+        name: own.name,
+        is_in_beats: own.is_in_beats(),
+    };
     let ready = |ready: &Ready| ShownReady {
         name: ready.name,
-        sliders: ready.sliders.map(|own| (own.name, own.first)).to_vec(),
+        sliders: ready.sliders.map(slider).to_vec(),
     };
     ShownRack {
         ready: READY.iter().map(ready).collect(),
@@ -483,7 +496,10 @@ impl ShownLayer {
         Self {
             muted: layer.muted,
             volume: layer.volume,
-            strip: layer.strip,
+            strip: Strip {
+                through: layer.way(),
+                ..layer.strip
+            },
             sounds: layer.sounds(samples),
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))

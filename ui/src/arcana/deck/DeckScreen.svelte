@@ -18,6 +18,7 @@
   import type { Command } from '../../commands';
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
+  import DeckEffects from './DeckEffects.svelte';
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckLayers from './DeckLayers.svelte';
@@ -83,7 +84,7 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin, the groups and the mixer are opened on Main and the others in Settings, so they have no button at the top. */
+  /** The theremin, the groups, the mixer and effects are opened on another page and the others in Settings, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
@@ -95,6 +96,7 @@
     easy: DeckEasy,
     groups: DeckGroups,
     mixer: DeckMixer,
+    effects: DeckEffects,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
@@ -137,6 +139,7 @@
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
     if (session.side === 'apart') return 'songs';
+    if (session.side === 'effects' && session.chaining.what.kind === 'part') return 'sounds';
     return isInBuild ? 'build' : session.side;
   });
 

@@ -154,6 +154,54 @@ fn an_effect_that_nothing_goes_through_changes_no_sample() {
     }
 }
 
+fn effect(how: RigChange) -> Change {
+    let what = Sent::Layer { layer: 0 };
+    Change::Effects { what, how }
+}
+
+#[test]
+fn an_effect_that_is_put_on_a_sound_is_heard_and_not_when_it_is_off_or_out() {
+    let plain = file(&lead(), 2.0);
+    let heard = [
+        BoxKind::Echo,
+        BoxKind::Reverb,
+        BoxKind::Filter,
+        BoxKind::Distortion,
+        BoxKind::Chorus,
+        BoxKind::Phaser,
+    ];
+    for kind_of_box in heard {
+        let on = lead().changed(effect(RigChange::Put { kind_of_box }));
+        let changed = furthest(&file(&on, 2.0), &plain);
+        assert!(changed > 0.01, "{kind_of_box:?}: {changed}");
+        let id = Some(0);
+        for how in [RigChange::Off { id, off: true }, RigChange::TakeOut { id }] {
+            let without = file(&on.clone().changed(effect(how)), 2.0);
+            let left = furthest(&without, &plain);
+            assert!(left < 1e-4, "{kind_of_box:?}, {how:?}: {left}");
+        }
+    }
+}
+
+#[test]
+fn the_order_of_a_row_is_heard() {
+    let put = |song: Song, kind_of_box| song.changed(effect(RigChange::Put { kind_of_box }));
+    // A new one bends only a little. The seventh setting is how hard it bends.
+    let harder = RigChange::Dial {
+        id: 1,
+        dial: 6,
+        value: 1.0,
+    };
+    let row = put(put(lead(), BoxKind::Echo), BoxKind::Distortion).changed(effect(harder));
+    let how = RigChange::Shift {
+        id: Some(1),
+        later: false,
+    };
+    let other = row.clone().changed(effect(how));
+    let far = furthest(&file(&row, 2.0), &file(&other, 2.0));
+    assert!(far > 0.01, "{far}");
+}
+
 #[test]
 fn every_way_through_an_effect_is_heard() {
     let song = with_ready(pad(), 0, "Small room");

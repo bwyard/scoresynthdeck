@@ -1,6 +1,124 @@
 {
   "same": [
     {
+      "name": "a pad and a layer get effects in a row, and lose them again",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "svf" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "echo" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "shift", "id": 1, "later": false }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "shift", "id": 1, "later": false }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "dial", "id": 0, "dial": 2, "value": 300 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "choice", "id": 0, "choice": 2 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "beats", "id": 1, "beats": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "off", "id": 0, "off": true }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "layer", "layer": 0 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "takeOut", "id": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "takeOut", "id": 0 }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "the beat is shared with another device",
       "does": [
         ["shared_beat", {}],
@@ -1138,6 +1256,26 @@
     }
   ],
   "understood": [
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "effects",
+          "what": { "kind": "part", "part": 1 },
+          "how": { "kind": "ready", "ready": 0 }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "effects",
+          "what": { "kind": "part", "part": 1 },
+          "how": { "kind": "slider", "slider": 0, "value": 0.5 }
+        }
+      }
+    ],
     ["edit", { "change": { "kind": "rig", "rig": 0, "how": { "kind": "ready", "ready": 0 } } }],
     [
       "edit",
