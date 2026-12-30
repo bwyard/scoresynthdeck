@@ -457,6 +457,33 @@ fn dials_do_what_their_words_say() {
 }
 
 /// How a sound begins, before its body is heard.
+/// All of them, so that a new one can't stop in the middle of the keys and play its last octave again.
+#[test]
+fn whatever_has_a_clear_note_still_has_the_right_one_on_high_keys() {
+    let mut bad = vec![];
+    let mut count = 0;
+    for (number, sound) in
+        sounds().filter(|(_, sound)| !NO_NOTE.contains(&sound.name) && !SHORT.contains(&sound.name))
+    {
+        let clear = |note: u8| {
+            let hz = 440.0 * ((f32::from(note) - 69.0) / 12.0).exp2();
+            repeats(&play(number, note, &[])[SECOND / 20..], hz)
+        };
+        if clear(60) < 0.9 {
+            continue;
+        }
+        count += 1;
+        for note in [84, 96] {
+            let clear = clear(note);
+            if clear < 0.8 {
+                bad.push(format!("{} {note} {clear:.2}", sound.name));
+            }
+        }
+    }
+    assert!(count > 50, "{count}");
+    assert!(bad.is_empty(), "{count} {bad:#?}");
+}
+
 fn first_brightness(sound: &[f32]) -> f32 {
     brightness(&sound[..SECOND / 200])
 }
