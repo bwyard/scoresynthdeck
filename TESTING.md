@@ -180,7 +180,7 @@ to start one by hand: a push to a pull request does that.
   made of boxes. It tells how much louder and how much slower that is, and writes sound files if there is a folder
 
 Not tested: samples on a real Pi, with its speed and memory, recordings with real voices and instruments, a real sound card on Linux, a drum machine or any other MIDI device than the keyboard below, a real Pi, Pico or screen.
-nTried by hand: a Korg nanoKEY2 in Windows. Its keys play. What its keys, Pitch, Mod and Sustain send was written down and is in a
+Tried by hand: a Korg nanoKEY2 in Windows. Its keys play. What its keys, Pitch, Mod and Sustain send was written down and is in a
 test. Whether Pitch, Mod and Sustain are heard with the real one was not tried yet with a version that has them.
 
 ## Trying the deck out with somebody
