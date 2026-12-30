@@ -4,9 +4,9 @@
 use super::{App, Window, locked};
 use crate::disk::Place;
 use crate::files::{self, Saved};
-use crate::recorder::Recorder;
 use crate::shown::{Dressed, Stage};
 use deck_core::{Arrange, Change, Event, NoteChange, Order, RigChange, SpanChange};
+use deck_recorder::Recorder;
 use std::sync::atomic::Ordering;
 
 type Answer<T> = Result<T, String>;

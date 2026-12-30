@@ -12,7 +12,7 @@ const ALLOWED: readonly Allowed[] = [
   },
   {
     one: 'crates/deck-core/src/sweep.rs turns_same',
-    other: 'crates/deck-sim/src/recorder.rs is_of',
+    other: 'crates/deck-recorder/src/recorder/turning.rs is_of',
     why: 'One line for two types that have nothing else in common',
   },
 ];

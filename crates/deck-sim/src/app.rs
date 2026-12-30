@@ -14,16 +14,16 @@ use crate::disk::Place;
 use crate::files::{self, Saved};
 use crate::gear::{self, Chosen, Gear, Kind};
 use crate::jobs::{Does, Handle, Jobs, Midi};
-use crate::keeper::Keeper;
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::pulse::Nurse;
-use crate::recorder::Recorder;
 use crate::samples;
 use crate::shown::{ShownSong, Touch, Touched};
 use deck_core::{
     BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps,
 };
+use deck_recorder::Keeper;
+use deck_recorder::Recorder;
 use serde::Serialize;
 use std::hash::{BuildHasher, RandomState};
 use std::path::Path;

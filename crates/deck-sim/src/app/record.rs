@@ -174,8 +174,8 @@ mod tests {
     use crate::disk::Place;
     use crate::mic::Ear;
     use crate::pretend_disk::{Goes, Pretend};
-    use crate::recorder::Recorder;
     use deck_core::{Event, KEYS, Order, Part, Play};
+    use deck_recorder::Recorder;
     use serde::Serialize;
     use serde_json::{Value, json};
     use std::io::ErrorKind;

@@ -3,7 +3,7 @@ use deck_core::{Arrange, Change, Sample, Solo, Song};
 use std::sync::Arc;
 
 /// Holds the recorder, and every song the sound thread may still have, so that it never frees one.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Keeper {
     recorder: Recorder,
     /// The song from before somebody began to play live. While it is here, it is the one that is saved.

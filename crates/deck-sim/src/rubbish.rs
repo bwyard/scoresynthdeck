@@ -314,7 +314,7 @@ fn sound_works(id: u64, bytes: &[u8]) -> Result<(), TestCaseError> {
     let app = App::quiet();
     let went = app.use_sound_in(songs(&disk), id, 5, &crate::sound_thread::Nobody);
     prop_assert_eq!(went.is_ok(), list[0]["problem"].is_null(), "{}", list);
-    let song = app.look(crate::recorder::Recorder::to_save);
+    let song = app.look(deck_recorder::Recorder::to_save);
     prop_assert!(song.is_sound());
     let step = Change::Step {
         part: 5,

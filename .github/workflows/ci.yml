@@ -153,7 +153,7 @@ jobs:
       - *install
       - run: pnpm vite build ui
       - run: pnpm vitest run --root ui src/contract.test.ts src/app-trouble.test.ts
-      - run: cargo test --release --locked -p deck-watch -p deck-sim
+      - run: cargo test --release --locked -p deck-watch -p deck-recorder -p deck-sim
       - run: cargo test --release --locked -p deck-core --test known --test speed
 
   dependencies:

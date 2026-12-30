@@ -19,7 +19,6 @@ mod disk;
 mod files;
 mod gear;
 mod jobs;
-mod keeper;
 mod kits;
 mod loops;
 mod mic;
@@ -30,7 +29,6 @@ mod pen;
 #[cfg(test)]
 mod pretend_disk;
 mod pulse;
-mod recorder;
 #[cfg(test)]
 mod rubbish;
 mod sampler_commands;

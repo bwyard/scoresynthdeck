@@ -15,6 +15,7 @@ publish = false
 deck-clock = { path = "crates/deck-clock" }
 deck-core = { path = "crates/deck-core" }
 deck-panel = { path = "crates/deck-panel" }
+deck-recorder = { path = "crates/deck-recorder" }
 deck-models = { path = "crates/deck-models" }
 deck-synths = { path = "crates/deck-synths" }
 deck-watch = { path = "crates/deck-watch" }

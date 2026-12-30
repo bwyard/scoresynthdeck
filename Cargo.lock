@@ -707,6 +707,15 @@ name = "deck-panel"
 version = "0.1.0"
 
 [[package]]
+name = "deck-recorder"
+version = "0.1.0"
+dependencies = [
+ "deck-core",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "deck-sim"
 version = "0.1.0"
 dependencies = [
@@ -715,6 +724,7 @@ dependencies = [
  "deck-clock",
  "deck-core",
  "deck-panel",
+ "deck-recorder",
  "deck-watch",
  "gtk",
  "hound",
