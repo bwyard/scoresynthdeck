@@ -4,7 +4,7 @@
 use super::*;
 use crate::gear::Chosen;
 use crate::second_core::SecondCore;
-use deck_core::{Alone, KEYS, Layer};
+use deck_core::{Alone, KEYS, Layer, loudest};
 use deck_files::pretend::{Goes, Pretend};
 use serde_json::{Value, json};
 use std::io::ErrorKind;
@@ -660,7 +660,6 @@ fn the_sound_comes_back_with_the_speaker_as_it_was_and_without_old_keys() {
     assert_eq!((app.problem(), told(&app)), (None, vec![back()]));
     let silence = plugs.hear(&app, 4_800);
     assert!(silence.iter().all(|x| x.to_bits() == 0), "old keys sound");
-    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
     let [before, now] = [before, plugs.key(&app)].map(|sound| loudest(&sound));
     assert!(
         before > 0.01 && (now / before - 1.0).abs() < 0.05,

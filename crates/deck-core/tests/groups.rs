@@ -1,11 +1,15 @@
 //! Groups of sounds: their volumes, the fade between them and the speaker they come from.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, BAR, BLOCK, Change, Deck, Event, Extra, KEYS, Layer, MixDial, Note, NoteChange, Order,
-    Output, Point, STEP, Song, SoundGroup, Source, Speakers, Synth, Take, first_parts, render,
-    render_sides,
+    Output, Point, STEP, Song, SoundGroup, Source, Speakers, Synth, Take, first_parts, loudest,
+    render, render_sides,
 };
+use ear::steepest;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -49,16 +53,6 @@ fn sides(sound: &[f32]) -> Sides {
 /// Without all the numbers when it is not.
 fn is_same(one: &[f32], other: &[f32]) -> bool {
     one == other
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
-/// How far the sound jumps at most from one sample to the next.
-fn steepest(sound: &[f32]) -> f32 {
-    let jumps = sound.windows(2).map(|two| (two[1] - two[0]).abs());
-    jumps.fold(0.0, f32::max)
 }
 
 fn press(part: u8, note: u8) -> Order {
@@ -325,10 +319,10 @@ fn moving_a_slider_never_clicks_and_is_done_soon() {
             assert!(loudest(&before) > 0.05, "{source:?}");
             assert_eq!(loudest(&off), 0.0, "{source:?} {dial:?}");
             assert!(
-                steepest(&whole) <= steepest(&before) * 1.2 + 1e-3,
+                steepest(&whole, 1) <= steepest(&before, 1) * 1.2 + 1e-3,
                 "{source:?} {dial:?}: {} after {}",
-                steepest(&whole),
-                steepest(&before)
+                steepest(&whole, 1),
+                steepest(&before, 1)
             );
         }
     }
@@ -354,10 +348,10 @@ fn another_group_or_speaker_is_heard_at_once_and_without_a_click() {
         for side in [0, 1] {
             let whole = [&before[side][..], &gone[side], &back[side]].concat();
             assert!(
-                steepest(&whole) <= steepest(&before[side]) * 1.2 + 2e-3,
+                steepest(&whole, 1) <= steepest(&before[side], 1) * 1.2 + 2e-3,
                 "{source:?}: {} after {}",
-                steepest(&whole),
-                steepest(&before[side])
+                steepest(&whole, 1),
+                steepest(&before[side], 1)
             );
         }
     }

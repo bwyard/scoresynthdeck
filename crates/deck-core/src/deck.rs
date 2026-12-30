@@ -1149,12 +1149,9 @@ impl<H: Helper> Deck<H> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loudest::loudest;
 
     const RATE: u32 = 48_000;
-
-    fn loudest(sound: &[f32]) -> f32 {
-        sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-    }
 
     fn deck() -> Deck<Alone> {
         Deck::new(RATE, Arc::default(), Alone::default())

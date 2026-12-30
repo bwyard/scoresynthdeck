@@ -82,6 +82,12 @@ pub fn height(sound: &[f32]) -> f32 {
     loudness(&steps) / loudness(sound)
 }
 
+/// How far it jumps at most from one moment to the next, on the same side.
+pub fn steepest(sound: &[f32], sides: usize) -> f32 {
+    let steps = sound.windows(sides + 1).map(|x| (x[sides] - x[0]).abs());
+    steps.fold(0.0, f32::max)
+}
+
 /// The sharpest corner in a sound. A click is one.
 pub fn sharpest(sound: &[f32]) -> f32 {
     let corners = sound.windows(3).map(|x| (x[2] - 2.0 * x[1] + x[0]).abs());

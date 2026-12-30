@@ -3,6 +3,7 @@ use crate::easy::NOTES;
 use crate::effects::EffectDial;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
+use crate::loudest::loudest;
 use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, is_first};
 use crate::mixer::{Mixer, has};
 use crate::movement::{Clock, KNOB_SECONDS, Movement, MovementDial, Mover};
@@ -760,10 +761,7 @@ impl Slot {
         moves: bool,
         pace: Pace,
     ) {
-        let loudest = heard
-            .iter()
-            .chain(filtered)
-            .fold(0.0_f32, |top, x| top.max(x.abs()));
+        let loudest = loudest(heard).max(loudest(filtered));
         self.age = self.age.saturating_add(1);
         self.quiet = if loudest < SILENT { self.quiet + 1 } else { 0 };
         let goes_on = if let Some(is_over) = self.bodies.is_over(sound.engine) {

@@ -88,6 +88,7 @@ impl Theremin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loudest::loudest;
 
     const RATE: u32 = 48_000;
 
@@ -95,10 +96,6 @@ mod tests {
         (0..(seconds * RATE as f32) as usize)
             .map(|_| theremin.next())
             .collect()
-    }
-
-    fn loudest(sound: &[f32]) -> f32 {
-        sound.iter().fold(0.0, |top, x| top.max(x.abs()))
     }
 
     /// How often it goes up through zero in a second.

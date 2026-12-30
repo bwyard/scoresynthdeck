@@ -4,7 +4,7 @@
 use deck_core::{
     Alone, Arpeggio, Arrange, BAR, BEAT, BLOCK, Change, Cut, Deck, Easy, Ending, EndingKind, Event,
     Extra, Heard, KEYS, Layer, Note, Order, Pace, Part, Play, Point, SAMPLE, STEP, Sample, Song,
-    Swing, Take, Wave, first_parts, render,
+    Swing, Take, Wave, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -65,10 +65,6 @@ fn written_out(notes: &[Note]) -> Vec<Note> {
 
 fn sound(song: &Song) -> Vec<f32> {
     render(&Arc::new(song.clone()), RATE, 2)
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
 }
 
 fn whole(count_in: bool) -> Order {

@@ -1,11 +1,15 @@
 //! A song that is played from its start sounds as its sound file, to the sample, whatever was played before.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+#[path = "../../deck-synths/tests/ear/mod.rs"]
+mod ear;
+
 use deck_core::{
     Alone, BAR, BEAT, BLOCK, Change, Cut, Deck, Effects, Event, Extra, KEYS, Layer, MixerDial,
     Movement, Note, Order, Part, Play, Point, SAMPLE, SOUNDS, Sample, Shape, Song, StripDial, Take,
-    Wave, first_parts, render_sides,
+    Wave, first_parts, loudest, render_sides,
 };
+use ear::steepest;
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -132,10 +136,6 @@ impl Stage {
     }
 }
 
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |top, x| top.max(x.abs()))
-}
-
 /// The first frame after `from` that is not the same.
 fn differs(played: &[f32], file: &[f32], from: usize) -> Option<usize> {
     let frames = BAR_FRAMES - BLOCK;
@@ -233,11 +233,6 @@ fn key(on: bool) -> Order {
     })
 }
 
-fn steepest(sound: &[f32]) -> f32 {
-    let steps = sound.windows(SIDES + 1).map(|x| (x[SIDES] - x[0]).abs());
-    steps.fold(0.0, f32::max)
-}
-
 /// A calm sound without a note of its own after it, so that a click would be steeper than all of it.
 #[test]
 fn what_still_sounds_ends_without_a_click() {
@@ -269,10 +264,10 @@ fn what_still_sounds_ends_without_a_click() {
             let around = [&before[before.len() - SIDES..], &after].concat();
             assert!(loudest(&before) > 0.02);
             assert!(
-                steepest(&around) <= steepest(&before) * 1.1,
+                steepest(&around, SIDES) <= steepest(&before, SIDES) * 1.1,
                 "{effects:?} after {wait}: {} and {}",
-                steepest(&around),
-                steepest(&before)
+                steepest(&around, SIDES),
+                steepest(&before, SIDES)
             );
             assert!(loudest(&after[FADED * SIDES..]) < 1e-6, "it goes on");
         }
@@ -407,7 +402,7 @@ fn a_held_key_has_no_click_in_its_echoes_when_the_song_begins() {
     let before = stage.play([key(true)], RATE as usize);
     let after = stage.play([RUN], RATE as usize);
     let settled = &before[before.len() / 2..];
-    assert!(steepest(&after) <= steepest(settled) * 1.1);
+    assert!(steepest(&after, SIDES) <= steepest(settled, SIDES) * 1.1);
 }
 
 /// Everything else is a lot quieter just after a kick. A held key goes on from there.

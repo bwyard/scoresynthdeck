@@ -3,7 +3,7 @@
 
 use deck_core::{
     Alone, Arrange, BAR, BLOCK, Change, Deck, Ending, EndingKind, Extra, Heard, Layer, Note, Order,
-    STEP, Song, first_parts,
+    STEP, Song, first_parts, loudest,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -107,10 +107,6 @@ impl Player {
 
 fn around(place: usize) -> Order {
     Order::Around { place }
-}
-
-fn loudest(sound: &[f32]) -> f32 {
-    sound.iter().fold(0.0, |most, x| most.max(x.abs()))
 }
 
 #[test]

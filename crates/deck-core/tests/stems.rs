@@ -3,7 +3,7 @@
 
 use deck_core::{
     Arrange, BAR, Change, Event, Extra, Layer, Note, Part, Point, STEP, Song, Take, changed,
-    first_parts, render,
+    first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -132,7 +132,6 @@ fn a_line_that_is_covered_in_the_song_is_covered_in_its_file() {
     assert_eq!(names(&both), ["1 Theremin", "2 Theremin 2"]);
     let sound = |song: &Song| render(&Arc::new(song.clone()), RATE, 1);
     let below = sound(&stems[0].song);
-    let loudest = |sound: &[f32]| sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
     // A bar takes a second and a half. The first moments are left out, where it still fades.
     assert!(loudest(&below[9_600..34_000]) < 1e-3);
     assert!(loudest(&below[40_000..70_000]) > 0.05);
