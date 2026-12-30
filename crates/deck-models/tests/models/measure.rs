@@ -83,6 +83,9 @@ fn lowest(sound: &[f32], from: usize, to: usize) -> usize {
 /// The pitch in Hz: the shortest time after which the sound repeats itself, measured over many waves. Nothing
 /// when it does not repeat.
 pub fn pitch(sound: &[f32], rate: f32, about: f32) -> Option<f32> {
+    // Something that stands still is not heard, but it looks alike at every distance.
+    let still = sound.iter().sum::<f32>() / sound.len() as f32;
+    let sound: &[f32] = &sound.iter().map(|x| x - still).collect::<Vec<_>>();
     let wave = rate / about;
     let (from, to) = ((wave / 4.5).max(2.0) as usize, (wave * 4.5) as usize);
     let all: Vec<_> = (from..=to).map(|later| unlike(sound, later)).collect();
@@ -90,8 +93,9 @@ pub fn pitch(sound: &[f32], rate: f32, about: f32) -> Option<f32> {
     if best > 0.4 {
         return None;
     }
-    // Two waves later it is just as alike, so take the first dip that is nearly the best.
-    let first = all.iter().position(|&x| x < best * 1.5 + 0.05)?;
+    // Two waves later it is just as alike, or more so when one wave ends between two samples. So take the first dip
+    // that is nearly the best.
+    let first = all.iter().position(|&x| x < best * 1.5 + 0.08)?;
     let bottom = (first..all.len() - 1)
         .find(|&at| all[at + 1] >= all[at])
         .unwrap_or(first);

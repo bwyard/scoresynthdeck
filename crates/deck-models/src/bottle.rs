@@ -9,7 +9,7 @@ use crate::line::Lines;
 use crate::parts::{Ring, Turning, between, jet, noise};
 use crate::voice::{Model, Stepped};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step, lfo_sine, osc_step};
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 const BREATH: AdsrParams = AdsrParams {
     attack: 0.04,
@@ -33,6 +33,8 @@ pub(crate) struct Bottle {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Settings {
     hollow: Ring,
+    /// How strongly the air drives the hollow.
+    drive: f32,
     pressure: f32,
     rough: f32,
     airy: f32,
@@ -64,8 +66,12 @@ impl Model for Bottle {
 
     fn settings(&self, note: &Note, [breath, air, waver, _]: Knobs) -> Settings {
         let radius = Ring::radius(BAND_HZ, note.dt());
+        let hollow = Ring::new(tuned(note), radius, note.dt());
+        // The air comes a sample late, and so pushes a high note less in its rhythm.
+        let in_rhythm = (TAU * note.hz * note.dt()).cos();
         Settings {
-            hollow: Ring::new(tuned(note), radius, note.dt()),
+            hollow,
+            drive: hollow.even() / in_rhythm.max(0.5),
             pressure: between(1.05, 1.3, breath),
             rough: 4.0 * air,
             airy: 0.08 * air,
@@ -85,7 +91,7 @@ impl Model for Bottle {
         let difference = pressure - ringing;
         let rough = now.rough * hiss * pressure * (1.0 + difference);
         let push = pressure + rough - jet(difference) * difference;
-        let hollow = now.hollow.step(self.hollow, now.hollow.even() * push);
+        let hollow = now.hollow.step(self.hollow, now.drive * push);
 
         let [sound, _] = hollow;
         Stepped {

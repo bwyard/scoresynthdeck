@@ -6,11 +6,11 @@
 
 use crate::hands::{Knobs, Note};
 use crate::line::Lines;
-use crate::parts::{OneZero, Ring, Turning, between, by_ratio, noise};
+use crate::parts::{OneZero, Ring, Turning, between, by_ratio, left, noise};
 use crate::string::{Loss, Tuning, Vibration};
 use crate::voice::{Model, Stepped};
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step};
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 const PICK: AdsrParams = AdsrParams {
     attack: 0.0005,
@@ -20,11 +20,9 @@ const PICK: AdsrParams = AdsrParams {
 };
 /// The furthest each string is from the note, in cents, one below it and one above.
 const FURTHEST_APART: f32 = 14.0;
-/// STK takes the middle of two samples, and then high notes are over at once.
-const STEEL: OneZero = OneZero {
-    now: 0.88,
-    before: 0.12,
-};
+/// How much of the sample before is in the loss of a steel string. STK takes half, and then high notes are over at
+/// once.
+const STEEL: f32 = 0.12;
 /// This note rings as long as the knob says, and higher ones shorter.
 const MIDDLE_HZ: f32 = 440.0;
 /// Leaves room for the loudest pluck.
@@ -74,6 +72,20 @@ pub(crate) struct Settings {
     dt: f32,
 }
 
+/// Takes away high tones, but never so much that the note itself is over before `seconds`.
+fn steel(note: &Note, seconds: f32) -> OneZero {
+    let kept = left(seconds, 1.0 / note.hz);
+    let turned = 1.0 - (TAU * note.hz * note.dt()).cos();
+    // How strong a tone comes out, squared, is 1 - 2 now before turned.
+    let most = (1.0 - kept * kept) / (2.0 * turned);
+    let before = 0.5 * (1.0 - (1.0 - 4.0 * most).max(0.0).sqrt());
+    let before = before.min(STEEL);
+    OneZero {
+        now: 1.0 - before,
+        before,
+    }
+}
+
 fn body(size: f32, dt: f32) -> [(Ring, f32); TONES] {
     let higher = by_ratio(1.7, 0.6, size);
     BODY.map(|tone| {
@@ -112,9 +124,10 @@ impl Model for Mandolin {
     type Settings = Settings;
 
     fn settings(&self, note: &Note, [place, apart, size, length]: Knobs) -> Settings {
+        let seconds = by_ratio(0.3, 5.0, length) * (MIDDLE_HZ / note.hz).sqrt();
         let loss = Loss {
-            filter: STEEL,
-            seconds: by_ratio(0.3, 5.0, length) * (MIDDLE_HZ / note.hz).sqrt(),
+            filter: steel(note, seconds),
+            seconds,
         };
         let away = (apart * FURTHEST_APART / 1_200.0).exp2();
         let place = between(0.06, 0.45, place);

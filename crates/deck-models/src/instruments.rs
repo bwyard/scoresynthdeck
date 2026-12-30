@@ -62,6 +62,10 @@ const fn between(name: &'static str, low: &'static str, high: &'static str) -> D
     }
 }
 
+/// Just below the lowest C of a piano, and just above its highest.
+const LOWEST: f32 = 32.0;
+const HIGHEST: f32 = 4_200.0;
+
 const BREATH: Dial = between("Breath", "Soft", "Hard");
 const AIR: Dial = between("Air", "Clear", "Breathy");
 const WAVER: Dial = between("Waver", "Still", "Trembling");
@@ -99,7 +103,7 @@ pub const INSTRUMENTS: [Instrument; 18] = [
         fades: true,
         in_tune: true,
         transposes: 1.0,
-        range: (55.0, 1_800.0),
+        range: (LOWEST, HIGHEST),
         make: Make::Sitar,
     },
     Instrument {
@@ -115,7 +119,7 @@ pub const INSTRUMENTS: [Instrument; 18] = [
         fades: true,
         in_tune: true,
         transposes: 1.0,
-        range: (55.0, 2_100.0),
+        range: (LOWEST, HIGHEST),
         make: Make::Mandolin,
     },
     Instrument {
@@ -142,7 +146,8 @@ pub const INSTRUMENTS: [Instrument; 18] = [
         fades: false,
         in_tune: true,
         transposes: 1.0,
-        range: (55.0, 1_800.0),
+        // Below it the breath pulls the note out of tune.
+        range: (55.0, HIGHEST),
         make: Make::Bottle,
     },
     Instrument {
@@ -153,7 +158,7 @@ pub const INSTRUMENTS: [Instrument; 18] = [
         fades: false,
         in_tune: true,
         transposes: 1.0,
-        range: (55.0, 1_050.0),
+        range: (LOWEST, HIGHEST),
         make: Make::Saxophone,
     },
     shaken("Maraca", "A gourd with beans in it.", &MARACA),
