@@ -340,6 +340,18 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'Give a sound its own effects',
+    steps: [
+      'Hit a pad or a piano key, press [Sounds], then Its effects. The page is for that sound. Hit another pad, and it is for that one.',
+      'Press + Add effect and pick one. The sound goes through all of them, from left to right.',
+      'Or press Ready-made ▾ and pick one that is made already. It takes the place of what is there.',
+      'Touch an effect to see its knobs. Drag a knob up or down, or use the sliders under the screen for the lighter ones.',
+      'Earlier and Later change the order. Turn off lets you hear the sound without it. Take out takes it away.',
+      'A layer and the whole song can have effects too: open the Mixer, choose a layer or Whole song, then press Its effects.',
+      'What you recorded before keeps the effect it had. Change it for its layer.',
+    ],
+  },
+  {
     title: 'Mix all the sounds',
     steps: [
       'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
@@ -758,6 +770,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
       'Echo time goes with the beat. Room size goes from a small room to a hall.',
       'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+    ],
+  },
+  {
+    title: 'Give a sound its own effects',
+    steps: [
+      'Hit a pad or a key, press [Sounds], then Its effects. + Add effect puts one more at the end.',
+      'The sound goes through them from left to right. Earlier and Later change the order.',
+      'Touch an effect, and the first four knobs turn it. When it has more, Knobs 1 to 4 goes to the next ones.',
+      'Ready-made ▾ has effects that are made already. For a layer or the whole song, press Its effects in the Mixer.',
     ],
   },
   {

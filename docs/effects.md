@@ -1,9 +1,27 @@
 # Effects that can be built
 
-The page is not built yet.
+An effect is a **chain**: some boxes, and cables between them. The page shows it as a **row**: the sound goes through one
+thing after another, from left to right. There is no page for the cables yet.
 
-An effect is a **chain**: some boxes, and cables between them. A beginner picks a ready one by its name and turns four
-sliders. **Open it up** shows the boxes and cables, and everything in them can be changed.
+## The page
+
+It is **Its effects** on **Sounds**, for the chosen pad or the keys, and **Its effects** in the **Mixer**, for the chosen layer or the
+whole song.
+
+- **Ready-made** puts one of the ready ones in the place of everything that is there. It is one thing in the row, with four
+  sliders, however many boxes it has
+- **+ Add effect** puts one more box at the end
+- **Earlier** and **Later** move the chosen one. **Turn off** lets the sound go past it, and it keeps its settings. **Take out**
+  takes it away
+- The first four knobs turn the chosen one. A box with more settings goes on to the next four
+- A new echo keeps time with the song: three quarters of a beat. Its time can be set in seconds too
+- The page says how many of the 100 points all effects of the song use. What does not fit is not added, and it says so
+
+A change on the page is for that one sound. If another sound, a recorded note or an effect uses the same chain, the sound gets
+its own copy first. If there is no free place among the 8, nothing changes. A chain without anything in it is given back.
+
+A recorded loop keeps the effect it was played with. When all notes of a layer have the same one, the page of that layer shows
+it, and a change there is for the whole layer.
 
 ## The parts
 
@@ -12,7 +30,7 @@ crates/score-cables   boxes, cables, loops, movers, limits. Only score-effects a
                      It knows no deck, no file and no names for the screen, so it can move to Score as it is
 crates/deck-core     which sound goes to which chain, the ready ones, Hold, Undo
 crates/deck-sim      saving
-ui                   the page
+ui                   the page: `boxes.ts` (names, knobs), `chaining.svelte.ts` (what it does), `DeckEffects.svelte`
 ```
 
 ### Boxes
@@ -142,8 +160,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | Echo time | 4 seconds |
 | Work of all chains together | 100 points. A box takes as many as was measured for it. 100 points are no more than 10% of a PC core, measured on one PC |
 
-- The page always shows how full it is. A box or cable that doesn't fit is refused with a sentence that says why. Nothing is
-  left out without a word
+- The page always shows how full it is, and says when a box doesn't fit
 - A chain that hears nothing and gives nothing sleeps and takes no work. It still counts in the points, so a song that fits
   can always play
 - What gives way first on a small computer: modes of the resonator, then grains at once, then the number of points. A song
@@ -161,6 +178,7 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 ## Saving
 
 - A song with chains has format 8. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
+- The row is saved with the chain. A file without one has all its boxes as one thing in the row
 - All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
   changing old songs
 - The effect of a sound goes along with kept sounds, kits and kept loops, with all that it goes on into, to free places in the
@@ -186,5 +204,4 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 | Undo, copies, kits, layer files or the lock forget it | One test for each |
 | Too slow | The cost of each box, and of 16 pads, 4 keys and 8 layers with all 100 points |
 
-The largest risk is not the sound but the page: cables are hard to use with a finger and four arrows. So cables are made
-by touching one box, then **Cable to**, then the other box. Nothing has to be dragged.
+Cables are hard to use with a finger and four arrows. That is why the page has a row.

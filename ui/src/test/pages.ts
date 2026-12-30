@@ -30,6 +30,16 @@ export const FURTHER = [
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
   { page: 'Mixer', way: ['Effects', 'Mixer'], label: 'What the sliders show' },
   { page: 'Mixer of the whole song', way: ['Effects', 'Mixer', 'Whole song'], there: 'Room' },
+  {
+    page: 'Effects of a sound',
+    way: ['Sounds', 'Its effects', '+ Add effect', 'Echo'],
+    label: 'Echo',
+  },
+  {
+    page: 'Ready-made effects',
+    way: ['Sounds', 'Its effects', /^Ready-made/],
+    label: 'Ready-made effects',
+  },
   { page: 'Groups', way: ['Groups'], there: 'Group 1' },
   { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },

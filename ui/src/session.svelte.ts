@@ -34,6 +34,7 @@ import { createButtons, type Store } from './buttons.svelte';
 import type { Action } from './keyboard';
 import { createGear } from './gear.svelte';
 import { createCalm } from './calm.svelte';
+import { createChaining, NO_RACK } from './chaining.svelte';
 import { createKeeping } from './keeping.svelte';
 import { createLayering } from './layering.svelte';
 import { createListing } from './listing.svelte';
@@ -81,6 +82,8 @@ import type { DeckEvent } from './types/DeckEvent';
 import type { Dressed } from './types/Dressed';
 import type { Everything } from './types/Everything';
 import type { Part } from './types/Part';
+import type { Rack } from './types/Rack';
+import type { Sent } from './types/Sent';
 import type { Sound } from './types/Sound';
 import type { Switch } from './types/Switch';
 
@@ -118,6 +121,7 @@ export type Side =
   | 'easy'
   | 'groups'
   | 'mixer'
+  | 'effects'
   | 'gear'
   | 'looks'
   | 'pad'
@@ -167,6 +171,8 @@ export const createSession = (given: Deck, store: Store) => {
   /** What can be turned off, so that a part of the sounds does not show. */
   let switches = $state.raw<readonly Switch[]>([]);
   let parts = $state.raw<readonly Part[]>([]);
+  /** What effects there are. */
+  let rack = $state.raw<Rack>(NO_RACK);
   /** Which front page it needs. Nobody knows until the deck has answered. */
   let front = $state<Front | undefined>();
   let selected = $state(PIANO);
@@ -568,7 +574,15 @@ export const createSession = (given: Deck, store: Store) => {
     place: () => arranging.at,
     say,
   });
-  const paged: Partial<Record<Side, Paged>> = { steps: listing };
+  const chaining = createChaining({
+    tape,
+    rack: () => rack,
+    parts: () => parts,
+    selected: () => selected,
+    name: padName,
+    say,
+  });
+  const paged: Partial<Record<Side, Paged>> = { steps: listing, effects: chaining };
   const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
   const sweeping = createSweeping({
@@ -615,6 +629,7 @@ export const createSession = (given: Deck, store: Store) => {
     easy,
     groups: mixing,
     mixer,
+    effects: chaining,
     build: arranging,
     steps: listing,
     layers: layering,
@@ -746,7 +761,7 @@ export const createSession = (given: Deck, store: Store) => {
     picked = { ...picked, ...Object.fromEntries(kept) };
   };
   const take = (all: Everything) => {
-    ({ sounds, sampler, groups, switches, parts } = all);
+    ({ sounds, sampler, groups, switches, parts, rack } = all);
     returning.forget();
     recent.renew();
     mixer.leave();
@@ -1072,6 +1087,12 @@ export const createSession = (given: Deck, store: Store) => {
     mixing,
     /** Every sound with its sliders. */
     mixer,
+    /** The effects of one sound, of a layer or of the whole song. */
+    chaining,
+    showEffects: (sent: Sent | null) => {
+      chaining.begin(sent);
+      return show('effects');
+    },
     /** The sliders beside the screen. */
     faders,
     get dials() {

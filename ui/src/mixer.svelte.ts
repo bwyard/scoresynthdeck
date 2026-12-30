@@ -20,6 +20,7 @@ import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { Change } from './types/Change';
 import type { Part } from './types/Part';
+import type { Sent } from './types/Sent';
 import type { Solo } from './types/Solo';
 
 /** The mixer has a volume from 0 to 1 for everything. A layer can be twice as loud as it was made. */
@@ -190,6 +191,11 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
       isWhole = !isWhole;
     },
     choose,
+    /** What the page of effects is for from here. It goes along with the chosen pad. */
+    get sent(): Sent | null {
+      if (isWhole) return { kind: 'song' };
+      return chosen.kind === 'layer' ? chosen : null;
+    },
     slide: (one: Pick<Line, 'which'>, value: number) => {
       choose(one.which);
       return set(one, shown, () => value);
