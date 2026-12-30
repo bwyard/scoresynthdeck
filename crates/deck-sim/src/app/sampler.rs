@@ -2,15 +2,15 @@
 
 use super::{App, Window, locked};
 use crate::browse;
-use crate::disk::Place;
-use crate::kits::{self, Kit};
-use crate::samples::{self, Kept};
 use crate::shown::{Dressed, OwnSample, Tried};
-use crate::sound_file;
 use deck_core::{
     Cut, Event, Extra, KEYS, MOST_FRAMES_IN_A_SONG, Note, Order, Part, Play, Rig, SAMPLE, Sample,
     Song, Wave, hits, sound_at,
 };
+use deck_files::disk::Place;
+use deck_files::kits::{self, Kit};
+use deck_files::samples::{self, Kept};
+use deck_files::sound_file;
 use deck_recorder::Recorder;
 use std::path::Path;
 use std::sync::Arc;
@@ -314,9 +314,8 @@ pub fn own_samples(place: Place) -> Vec<OwnSample> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files;
-    use crate::samples::tests::tone;
     use deck_core::{Change, Heard};
+    use deck_files::pretend::tone;
     use serde::Serialize;
 
     struct Nobody;
@@ -415,7 +414,7 @@ mod tests {
         assert!(last.trouble().unwrap().contains("Missing: Kick"));
         last.edit(Change::Bars { bars: 4 }).unwrap();
         last.keep_in(folder.path());
-        let song = files::kept(folder.path()).unwrap().0;
+        let song = deck_files::kept(folder.path()).unwrap().0;
         assert_eq!((song.bars, song.samples.len()), (4, 1));
         assert!(song.parts[3].sample.is_some());
         // The same file, from anywhere, brings it back.

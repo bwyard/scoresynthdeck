@@ -25,6 +25,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `crates/deck-models` | Models of real instruments: sitar, mandolin, whistle, bottle, saxophone and shakers |
 | `crates/deck-panel` | What the keys, pads, knobs and buttons send, as MIDI |
 | `crates/deck-clock` | Playing in time with other devices, with a MIDI clock: the maths, without any device |
+| `crates/deck-files` | Songs, kits, samples, shows and sound files on the disk |
 | `crates/deck-recorder` | What is played goes into the song, with undo: no screen, no disk, no sound |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, the beat it shares with other MIDI devices, files and the window |
 | `ui` | What is on the screen (Svelte) |

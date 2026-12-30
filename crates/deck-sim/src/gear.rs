@@ -1,11 +1,11 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
 use crate::beat::ChosenBeat;
-use crate::disk::Place;
 use crate::jobs::{Assigned, USUAL_BEND};
-use crate::samples::free;
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
+use deck_files::disk::Place;
+use deck_files::samples::free;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::io;

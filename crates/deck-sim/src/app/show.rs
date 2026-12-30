@@ -3,11 +3,11 @@
 //! them is changed.
 
 use super::{App, Kept, Window, locked, not_heard};
-use crate::disk::Place;
-use crate::files::{self, Saved};
 use crate::shown::{Dressed, Show, ShowSong};
-use crate::shows::{self, List, MOST, Wrong};
 use deck_core::{Layer, Order, Sample, Song, Take, Wave};
+use deck_files::Saved;
+use deck_files::disk::Place;
+use deck_files::shows::{self, List, MOST, Wrong};
 use deck_recorder::Keeper;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Weak};
@@ -231,7 +231,7 @@ impl App {
         let place = Place::from(self.folder()?);
         self.show()?;
         let songs = locked(&self.show).names().to_vec();
-        let can_open = |name: &String| files::look_at_song(place, name).is_ok();
+        let can_open = |name: &String| deck_files::look_at_song(place, name).is_ok();
         let (at, name) = (songs.iter().enumerate().skip(from))
             .find(|(_, name)| can_open(name))
             .ok_or("there is no song in the list that can be opened")?;
@@ -301,7 +301,7 @@ impl App {
                 return;
             };
             let known = self.look(|recorder| recorder.song().samples.clone());
-            match files::open_beside(folder.into(), &name, &known) {
+            match deck_files::open_beside(folder.into(), &name, &known) {
                 Ok(song) => {
                     self.send_next(turn, at, song);
                     return;
@@ -534,13 +534,13 @@ impl App {
     }
 
     /// Puts every song that was changed in the show in the list, beside the saved one.
-    pub fn keep_show_changes(&self, place: Place) -> files::Result<()> {
+    pub fn keep_show_changes(&self, place: Place) -> deck_files::Result<()> {
         let mut show = locked(&self.show);
         let Some(on) = &mut show.on else {
             return Ok(());
         };
         while let Some(song) = on.changed.last() {
-            files::save(place, &files::new_name(place, Saved::Song)?, song)?;
+            deck_files::save(place, &deck_files::new_name(place, Saved::Song)?, song)?;
             on.changed.pop();
         }
         Ok(())

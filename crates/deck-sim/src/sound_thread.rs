@@ -749,7 +749,7 @@ fn it_asks_for_no_memory_when_one_song_of_a_show_follows_another() {
             .step(Order::Open, |recorder| recorder.opened(song));
         playing.app.save_in(folder.path()).unwrap().0
     });
-    let list = crate::shows::List {
+    let list = deck_files::shows::List {
         songs: songs.to_vec(),
         by_itself: false,
     };

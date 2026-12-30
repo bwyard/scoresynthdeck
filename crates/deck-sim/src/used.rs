@@ -1,10 +1,11 @@
 //! Which synths somebody uses, so that a new version hides none of them.
 
 use crate::app::App;
-use crate::disk::Place;
-use crate::files::{self, Result, Saved};
-use crate::{kits, sounds};
+use crate::sounds;
 use deck_core::{Song, first_parts};
+use deck_files::disk::Place;
+use deck_files::kits;
+use deck_files::{Result, Saved};
 use deck_recorder::Recorder;
 use std::collections::BTreeSet;
 
@@ -21,10 +22,10 @@ fn in_kit(place: Place, name: &str) -> Result<BTreeSet<u8>> {
 /// Everything that is kept in this folder: songs, loops, kits and sounds. When one of them can't be read nobody knows
 /// what is in it, so that is a problem and not an empty answer.
 fn in_folder(place: Place) -> Result<BTreeSet<u8>> {
-    let songs = files::names(place, Saved::Song).into_iter();
-    let songs = songs.map(|name| Ok(files::look_at_song(place, &name)?.synths_used()));
-    let loops = files::names(place, Saved::Loop).into_iter();
-    let loops = loops.map(|name| Ok(files::look_at_loop(place, &name)?.1.synths_used()));
+    let songs = deck_files::names(place, Saved::Song).into_iter();
+    let songs = songs.map(|name| Ok(deck_files::look_at_song(place, &name)?.synths_used()));
+    let loops = deck_files::names(place, Saved::Loop).into_iter();
+    let loops = loops.map(|name| Ok(deck_files::look_at_loop(place, &name)?.1.synths_used()));
     let kits = kits::names(place).into_iter();
     let kits = kits.map(|name| in_kit(place, &name));
     let sounds = sounds::list(place).into_iter().map(|kept| {
@@ -47,8 +48,8 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::Window;
-    use crate::kits::Kit;
     use deck_core::{Change, Layer, Note, Part, STEP};
+    use deck_files::kits::Kit;
     use serde::Serialize;
 
     struct Nobody;
@@ -105,8 +106,8 @@ mod tests {
             layers: vec![layer],
             ..Song::default()
         };
-        files::save(place, "song-1766000000", &song).unwrap();
-        files::save_loop(place, "Loop".into(), &song_on(2, CHIP)).unwrap();
+        deck_files::save(place, "song-1766000000", &song).unwrap();
+        deck_files::save_loop(place, "Loop".into(), &song_on(2, CHIP)).unwrap();
         kits::keep(place, "Kit", &Kit::of(&song_on(3, WIND)), false).unwrap();
         app.dress(&[(0, with(BIG_MONO))], &Nobody).unwrap();
         let all = BTreeSet::from([WIND, BIG_MONO, CHIP, BEEPBOX]);

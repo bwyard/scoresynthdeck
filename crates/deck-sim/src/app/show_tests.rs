@@ -48,7 +48,7 @@ fn sample(folder: &std::path::Path, height: f32) -> Sample {
         wav.write_sample(height).unwrap();
     }
     wav.finalize().unwrap();
-    let kept = crate::samples::keep(folder.into(), "Hum", &file.into_inner()).unwrap();
+    let kept = deck_files::samples::keep(folder.into(), "Hum", &file.into_inner()).unwrap();
     Sample {
         id: kept.id,
         wave: Arc::new(Wave::new(8_000, vec![height; 4_000])),
@@ -180,11 +180,11 @@ impl Stage {
     }
 
     fn saved(&self, at: usize) -> Song {
-        files::open(self.folder.path(), &self.names[at]).unwrap()
+        deck_files::open(self.folder.path(), &self.names[at]).unwrap()
     }
 
     fn songs(&self) -> Vec<String> {
-        files::names(self.folder.path(), Saved::Song)
+        deck_files::names(self.folder.path(), Saved::Song)
     }
 
     fn edit(&self, change: Change) {
@@ -345,7 +345,7 @@ fn the_changes_of_every_song_are_offered_at_the_end() {
         let songs = stage.songs().into_iter();
         let mut new: Vec<_> = songs
             .filter(|name| !stage.names.contains(name))
-            .map(|name| files::open(stage.folder.path(), &name).unwrap())
+            .map(|name| deck_files::open(stage.folder.path(), &name).unwrap())
             .map(|song| (note_of(&song), song.samples.len(), song.tempo))
             .collect();
         new.sort_by_key(|(note, ..)| *note);
@@ -375,7 +375,7 @@ fn a_changed_song_does_not_hold_its_samples_in_the_memory_and_still_has_them_whe
     stage.app.end_show(true, &Nobody).unwrap();
     let kept = stage.songs().into_iter();
     let kept: Vec<_> = kept.filter(|name| !stage.names.contains(name)).collect();
-    let song = files::open(stage.folder.path(), &kept[0]).unwrap();
+    let song = deck_files::open(stage.folder.path(), &kept[0]).unwrap();
     assert_eq!(song.samples, stage.saved(0).samples);
     assert_eq!(song.samples[0].wave.frames(), 4_000);
 }
@@ -394,7 +394,7 @@ fn closing_the_app_in_a_show_keeps_the_changes_of_all_songs_beside_them() {
     let songs = stage.songs().into_iter();
     let mut new: Vec<_> = songs
         .filter(|name| !stage.names.contains(name))
-        .map(|name| files::open(stage.folder.path(), &name).unwrap())
+        .map(|name| deck_files::open(stage.folder.path(), &name).unwrap())
         .map(|song| (note_of(&song), song.tempo))
         .collect();
     new.sort_by_key(|(note, _)| *note);

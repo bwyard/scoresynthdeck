@@ -692,6 +692,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-files"
+version = "0.1.0"
+dependencies = [
+ "deck-core",
+ "hound",
+ "proptest",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "tempfile",
+]
+
+[[package]]
 name = "deck-models"
 version = "0.1.0"
 dependencies = [
@@ -723,6 +736,7 @@ dependencies = [
  "crossbeam-queue",
  "deck-clock",
  "deck-core",
+ "deck-files",
  "deck-panel",
  "deck-recorder",
  "deck-watch",
@@ -732,7 +746,6 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
- "symphonia",
  "tauri",
  "tauri-build",
  "tempfile",

@@ -1,11 +1,20 @@
-//! A disk in memory. It can fail at any step, or lose its power and forget what was not settled.
+//! Only for tests, of other crates too: a disk in memory, and what can be put on it. The disk can fail at any step, or
+//! lose its power and forget what was not settled.
 
-use crate::app::locked;
-use crate::disk::{Disk, NewFile};
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::missing_panics_doc,
+    reason = "a test may stop here"
+)]
+
+use crate::disk::{Disk, NewFile, Place};
+use crate::samples::keep;
+use deck_core::{Part, SAMPLE, Sample, Song, first_parts};
 use std::collections::BTreeMap;
 use std::io::{Cursor, Error, ErrorKind, Result, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 type Names = BTreeMap<PathBuf, usize>;
 
@@ -70,6 +79,10 @@ fn with_change(names: &mut Names, change: &Renamed) {
     };
 }
 
+fn locked(inside: &Mutex<Inside>) -> MutexGuard<'_, Inside> {
+    inside.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 fn missing() -> Error {
     ErrorKind::NotFound.into()
 }
@@ -92,6 +105,7 @@ impl Pretend {
     }
 
     /// The same disk, which goes on by itself.
+    #[must_use]
     pub fn copy(&self) -> Self {
         Self(Arc::new(Mutex::new(locked(&self.0).clone())))
     }
@@ -154,7 +168,7 @@ impl Write for Writing {
             bytes.len() / 2
         };
         self.sound.write_all(&bytes[..taken])?;
-        inside.files[self.file] = self.sound.get_ref().clone();
+        inside.files[self.file].clone_from(self.sound.get_ref());
         went.map(|()| taken)
     }
 
@@ -256,4 +270,57 @@ impl Disk for Pretend {
         here.filter_map(|file| file.to_str().map(str::to_owned))
             .collect()
     }
+}
+
+/// A WAV file with a tone of this many moments in it.
+pub fn tone(frames: u16, pitch: f32) -> Vec<u8> {
+    let mut file = std::io::Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 48_000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut wav = hound::WavWriter::new(&mut file, spec).unwrap();
+    for at in 0..frames {
+        let x = (f32::from(at) * pitch).sin() * 16_000.0;
+        wav.write_sample(x as i16).unwrap();
+    }
+    wav.finalize().unwrap();
+    file.into_inner()
+}
+
+/// A song that plays a sample whose file is nowhere.
+pub fn with_a_missing_sample() -> Song {
+    let mut parts = first_parts();
+    let cut = serde_json::from_str(r#"{"id":5,"root":60}"#).unwrap();
+    parts[1] = Part {
+        sound: SAMPLE,
+        sample: Some(cut),
+        ..parts[1]
+    };
+    Song {
+        parts: parts.to_vec(),
+        samples: vec![Sample {
+            id: 5,
+            name: "Gone".into(),
+            ..Sample::default()
+        }],
+        ..Song::default()
+    }
+}
+
+/// How many more steps of the disk it takes when there are five samples more.
+pub fn steps_for_five_more(disk: &Pretend, folder: &Path, look: impl Fn(Place)) -> usize {
+    let steps = |disk: &Pretend| {
+        disk.goes(Goes::Well);
+        look(Place::on(disk, folder));
+        disk.steps()
+    };
+    let before = steps(disk);
+    for pitch in 1_u8..=5 {
+        let file = tone(100, f32::from(pitch) / 10.0);
+        keep(Place::on(disk, folder), "More", &file).unwrap();
+    }
+    steps(disk) - before
 }

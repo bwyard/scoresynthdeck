@@ -98,7 +98,7 @@ describe('a sample', () => {
 
   /** Half a second of 440 Hz. */
   it.each(['tone.mp3', 'tone.flac'])('can be %s', async (name) => {
-    const tones = join(import.meta.dirname, '../crates/deck-sim/src/tones');
+    const tones = join(import.meta.dirname, '../crates/deck-files/src/tones');
     copyFileSync(join(tones, name), join(app.songs, name));
     await app.press('Pad 2');
     await openOwn();

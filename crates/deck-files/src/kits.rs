@@ -1,8 +1,8 @@
 //! Drum kits: what the 16 pads play, under a name.
 
 use crate::disk::Place;
-use crate::files::{Result, TOO_NEW, notes_file};
 use crate::samples::{bring, clean, free};
+use crate::saved::{Result, TOO_NEW, notes_file};
 use deck_core::{Part, Rig, Sample, Song, Strip, first_parts, sample_of};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
@@ -176,8 +176,8 @@ pub fn open(place: Place, name: &str) -> Result<Kit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pretend_disk::{Goes, Pretend};
-    use crate::samples::{keep as keep_sample, tests::tone};
+    use crate::pretend::{Goes, Pretend, tone};
+    use crate::samples::keep as keep_sample;
     use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
     use std::io::ErrorKind;
     use std::path::Path;

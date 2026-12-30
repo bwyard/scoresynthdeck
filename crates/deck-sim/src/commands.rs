@@ -7,14 +7,14 @@ use crate::apart::{self, LayerApart, SavedApart};
 use crate::app::{App, is_device};
 use crate::beat::{BeatWay, SharedBeat};
 use crate::clicks::{self, ClickFile, ClickNote};
-use crate::files::{self, Saved};
 use crate::gear::Gear;
 use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, Show, ShownSong, groups, rack, sampler, sounds, switches};
-use crate::shows::List;
 use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Solo, Span, Track};
+use deck_files::Saved;
+use deck_files::shows::List;
 use std::collections::BTreeSet;
 use tauri::{AppHandle, Builder, Runtime, State};
 
@@ -406,7 +406,7 @@ pub fn volume(app: State<App>, value: f32) {
 pub async fn save(app: State<'_, App>) -> Answer<String> {
     let folder = app.folder()?;
     let (name, song) = app.save_in(folder)?;
-    files::save_sound(folder, &name, song).map_err(in_words)?;
+    deck_files::save_sound(folder, &name, song).map_err(in_words)?;
     Ok(name)
 }
 
@@ -471,7 +471,7 @@ pub async fn throw_loop(app: State<'_, App>, name: String) -> Answer<()> {
 #[tauri::command]
 pub fn songs(app: State<App>) -> Vec<String> {
     app.folder()
-        .map_or_default(|folder| files::names(folder, Saved::Song))
+        .map_or_default(|folder| deck_files::names(folder, Saved::Song))
 }
 
 #[tauri::command]

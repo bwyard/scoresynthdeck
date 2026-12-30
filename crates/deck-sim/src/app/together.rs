@@ -4,11 +4,11 @@
 use super::faults::{Plugs, RATE, USUAL, told};
 use super::*;
 use crate::loops;
-use crate::samples::tests::tone;
 use deck_core::{
     Arrange, BAR, BEAT, Ending, EndingKind, Extra, KEYS, Layer, Note, Output, Part, SOUNDS, STEP,
     When, render,
 };
+use deck_files::pretend::tone;
 use std::path::PathBuf;
 
 const PAD: u8 = 2;

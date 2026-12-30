@@ -15,34 +15,25 @@ mod clicks;
 mod commands;
 #[cfg(test)]
 mod contract;
-mod disk;
-mod files;
 mod gear;
 mod jobs;
-mod kits;
 mod loops;
 mod mic;
 mod midi;
 mod only_one;
 #[cfg(target_os = "linux")]
 mod pen;
-#[cfg(test)]
-mod pretend_disk;
 mod pulse;
 #[cfg(test)]
 mod rubbish;
 mod sampler_commands;
-mod samples;
 mod second_core;
 mod shown;
-mod shows;
-mod sound_file;
 #[cfg(test)]
 mod sound_thread;
 mod sounds;
 mod trim;
 mod used;
-mod wav;
 
 use app::{App, is_device};
 use tauri::Manager;
@@ -65,7 +56,7 @@ fn main() -> tauri::Result<()> {
     start_again_for_nvidia();
 
     let context = tauri::generate_context!();
-    let held = files::folder().map(|folder| only_one::hold(&folder, only_one::PATIENCE));
+    let held = deck_files::folder().map(|folder| only_one::hold(&folder, only_one::PATIENCE));
     // It is held until the app ends.
     let Ok(_held) = held.unwrap_or(Ok(None)) else {
         return only_one::say_so(context);
