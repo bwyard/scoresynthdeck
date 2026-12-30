@@ -468,7 +468,7 @@ mod tests {
         fill(700)
     }
 
-    /// The Hz between two lowest and highest ones at which a sound repeats most.
+    /// How many times in a second a sound repeats, looked for between `low` and `high`.
     fn pitch(sound: &[f32], (low, high): (f32, f32)) -> f32 {
         let alike =
             |lag: usize| -> f32 { sound.iter().zip(&sound[lag..]).map(|(a, b)| a * b).sum() };
