@@ -25,7 +25,7 @@ const AFTER_FIRST = 'Main right after the first recording';
 /** What is one or more buttons further than Main, and the name of what is there then. */
 export const FURTHER = [
   { page: AFTER_FIRST, way: [], label: /^Loop / },
-  { page: 'Shape', way: ['Shape'], there: 'Start' },
+  { page: 'Shape', way: ['Shape'], there: 'Attack' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
   { page: 'Mixer', way: ['Effects', 'Mixer'], label: 'What the sliders show' },

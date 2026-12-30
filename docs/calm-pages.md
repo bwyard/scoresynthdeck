@@ -50,8 +50,8 @@ are welcome, but no row may go.**
 
 | Before | Now |
 | --- | --- |
-| Sound before | `Beat` > `Sound before` |
-| Sound after | `Beat` > `Sound after` |
+| Sound before | `Beat` > `Previous sound` |
+| Sound after | `Beat` > `Next sound` |
 | The list of all sounds, as on the page Sounds | `Beat` > `All sounds` > `Find a sound` |
 | The name of the sound, which lights up | `Beat` > `Kick A1` |
 | The part it is for | `Beat` > `Step 2` > `in Verse, everywhere` |

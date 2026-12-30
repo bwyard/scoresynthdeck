@@ -26,7 +26,7 @@ type Job = {
   readonly ends: [string, string];
 };
 /** The sliders, which are the first three knobs on the page Groups. */
-const JOBS: readonly Job[] = [
+export const MIX_DIALS: readonly Job[] = [
   { dial: 'fade', name: 'Fade', ends: ['1', '2'] },
   { dial: 'one', name: 'Group 1', ends: ['Quiet', 'Loud'] },
   { dial: 'two', name: 'Group 2', ends: ['Quiet', 'Loud'] },
@@ -83,17 +83,17 @@ type Editor = { readonly song: () => Song; readonly edit: (change: Change) => un
 /** The two groups of sounds: how loud they are, what is in them, and from which speaker it comes. */
 export const createMixing = ({ song, edit }: Editor) => {
   const turnTo = (knob: number, value: number) => {
-    const dial = JOBS[knob]?.dial;
+    const dial = MIX_DIALS[knob]?.dial;
     return dial && edit({ kind: 'mix', dial, value: inRange(value) });
   };
   return {
     get dials() {
       const { levels } = song().mix;
-      return JOBS.map((job, knob) => sliderFor(levels, job, knob));
+      return MIX_DIALS.map((job, knob) => sliderFor(levels, job, knob));
     },
     turnTo,
     turnBy: (knob: number, clicks: number) => {
-      const dial = JOBS[knob]?.dial;
+      const dial = MIX_DIALS[knob]?.dial;
       if (dial) turnTo(knob, turnedFrom(dial, song().mix.levels[dial], clicks * TURN));
     },
     /** Everything that makes sound, and where it goes. */

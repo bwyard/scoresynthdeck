@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../../arranging';
+  import { COMMANDS } from '../../commands';
   import { colourOf } from '../../parts';
   import Namer from '../../glyphs/Namer.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -28,8 +29,8 @@
       name={session.padName(session.selected)}
       colour={colourOf(session.selected)}
       isPlaying={session.lights.isPlaying(session.selected)}
-      before={{ name: 'Sound before', go: session.commands.previousSound }}
-      after={{ name: 'Sound after', go: session.commands.nextSound }}
+      before={{ name: COMMANDS.previousSound, go: session.commands.previousSound }}
+      after={{ name: COMMANDS.nextSound, go: session.commands.nextSound }}
       all={{ name: 'All sounds', go: session.commands.sounds }}
     />
   </TopLine>

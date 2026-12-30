@@ -49,7 +49,7 @@ describe('a sound that moves by itself', () => {
     await user.click(effects);
     expect(shape).toHaveTextContent('Shape');
     await user.click(shape);
-    expect(names()[0]).toBe('Start');
+    expect(names()[0]).toBe('Attack');
   });
 
   it('says that the sound was changed', async () => {

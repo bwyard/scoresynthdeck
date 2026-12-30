@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../arranging';
+  import { COMMANDS } from '../commands';
   import Boxes from '../glyphs/Boxes.svelte';
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
@@ -47,13 +48,13 @@
   <div class="beside">
     <button
       type="button"
-      aria-label="Sound before, {before}"
+      aria-label="{COMMANDS.previousSound}, {before}"
       disabled={!before}
       onclick={session.commands.previousSound}>◀ {before}</button
     >
     <button
       type="button"
-      aria-label="Sound after, {after}"
+      aria-label="{COMMANDS.nextSound}, {after}"
       disabled={!after}
       onclick={session.commands.nextSound}>{after} ▶</button
     >

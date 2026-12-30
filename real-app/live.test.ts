@@ -221,10 +221,10 @@ describe('songs for a show', () => {
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Speed by hand');
     await expectRoom(app);
-    await app.holdOnScreen('Hold for faster', 0.5, 0.5);
+    await app.holdOnScreen('Nudge faster', 0.5, 0.5);
     const pushed = () => app.texts('[aria-pressed=true]');
-    await expect.poll(async () => (await pushed()).join()).toContain('Hold for faster');
+    await expect.poll(async () => (await pushed()).join()).toContain('Nudge faster');
     await app.letGo();
-    await expect.poll(async () => (await pushed()).join()).not.toContain('Hold for faster');
+    await expect.poll(async () => (await pushed()).join()).not.toContain('Nudge faster');
   });
 });

@@ -349,7 +349,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More often');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Slow move');
-    await app.setOnScreen('What moves', 'Filter');
+    await app.setOnScreen('What moves', 'Cutoff');
     await expect.poll(() => app.text('.device')).toContain('goes from 20 to 100 in 4 bars');
     await app.pressOnScreen('Make it');
     await expect.poll(() => app.texts(ROWS)).toContainEqual(expect.stringContaining('4 bars'));
@@ -365,12 +365,12 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Shape');
     // Without Record it is only tried.
     await app.press('Play');
-    await app.set('Edge', '30');
+    await app.set('Resonance', '30');
     await app.press('Record');
     await waitForRecording(app, 'Bar 1');
-    await app.set('Edge', '60');
+    await app.set('Resonance', '60');
     await waitForRecording(app, 'Bar 2');
-    await app.set('Edge', '90');
+    await app.set('Resonance', '90');
     await app.press('Finish');
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
@@ -378,7 +378,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await expect.poll(moves).toHaveLength(2);
-    expect((await moves())[1]).toContain('Edge move');
+    expect((await moves())[1]).toContain('Resonance move');
     await app.press('Undo');
     await expect.poll(moves).toHaveLength(1);
     await app.pressOnScreen('Main');

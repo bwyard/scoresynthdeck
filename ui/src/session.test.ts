@@ -591,7 +591,7 @@ describe('the names of the pads', () => {
       expect(session.isChanged).toBe(false);
     });
 
-    it('go on from the new sound with Sound −', async () => {
+    it('go on from the new sound with Previous sound', async () => {
       const { deck, session } = await openKit(3, ORGAN_KNOBS);
       session.commands.previousSound();
       expect(session.nameFor(3)).toBe('Church organ');

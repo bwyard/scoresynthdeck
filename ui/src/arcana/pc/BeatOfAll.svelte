@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../../arranging';
+  import { COMMANDS } from '../../commands';
   import { beatOf, isStepNow, notesIn, stepText } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
   import Where from '../../glyphs/Where.svelte';
@@ -89,7 +90,7 @@
             {#if isChosen}
               <button
                 type="button"
-                aria-label="Sound before"
+                aria-label={COMMANDS.previousSound}
                 onclick={session.commands.previousSound}>◀</button
               >
             {/if}
@@ -102,8 +103,10 @@
               }}>{part === PIANO ? '' : part} {name}</button
             >
             {#if isChosen}
-              <button type="button" aria-label="Sound after" onclick={session.commands.nextSound}
-                >▶</button
+              <button
+                type="button"
+                aria-label={COMMANDS.nextSound}
+                onclick={session.commands.nextSound}>▶</button
               >
             {/if}
           </span>

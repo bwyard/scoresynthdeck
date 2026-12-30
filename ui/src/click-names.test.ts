@@ -65,7 +65,7 @@ describe('a name that somebody made up', () => {
   });
 
   it('is left out of the button that has it', () => {
-    expect(nameFor('pads', { ...thing, name: `Sound before, ${secret}` })).toBe('Sound before');
+    expect(nameFor('pads', { ...thing, name: `Previous sound, ${secret}` })).toBe('Previous sound');
     expect(nameFor('loops', { ...thing, name: `Keep ${secret}` })).toBe('Keep …');
     expect(nameFor('files', { ...thing, name: `◀ Out of ${secret}` })).toBe('◀ Out of …');
   });

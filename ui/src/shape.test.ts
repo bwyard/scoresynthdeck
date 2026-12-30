@@ -9,7 +9,7 @@ describe('shaping a sound', () => {
   it('works with the sliders of the computer', async () => {
     const { deck, session, shape, user } = await open(false);
     await user.click(shape);
-    expect(screen.getByRole('slider', { name: 'Filter' })).toHaveValue('100');
+    expect(screen.getByRole('slider', { name: 'Cutoff' })).toHaveValue('100');
     session.turnTo(2, 0.4);
     expect(deck.play).toHaveBeenLastCalledWith({
       kind: 'shape',

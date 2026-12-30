@@ -28,7 +28,7 @@ describe('echo and reverb', () => {
     expect(effects).toHaveAttribute('aria-pressed', 'true');
     expect(shape).toHaveAttribute('aria-pressed', 'false');
     await user.click(shape);
-    expect(names()[0]).toBe('Start');
+    expect(names()[0]).toBe('Attack');
     await session.show('sounds');
     expect(names()[0]).toBe('Group');
   });

@@ -18,7 +18,7 @@ const PAGES: readonly Page[] = [
     page: 'shape',
     there: ['shape'],
     back: ['shape', 'shape'],
-    names: ['Start', 'Fade', 'Filter', 'Edge'],
+    names: ['Attack', 'Release', 'Cutoff', 'Resonance'],
     turns: [
       ['attack', 10, 0.3],
       ['release', -5, 0.35],
