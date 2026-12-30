@@ -1,12 +1,12 @@
 //! What the microphone heard. Each recording has a file of its own beside the songs, and never changes.
 
 use crate::disk::Place;
-use crate::export::write_wav;
-use crate::saved::Result;
+use crate::saved::{Result, alone};
+use crate::wav::write_wav;
 use deck_core::{Song, Take};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 const TAKE_BITS: u16 = 32;
 
@@ -22,25 +22,26 @@ fn take_file(take: &Take) -> String {
 
 /// Writes what the microphone heard, unless that was done before. A recording never changes.
 pub(crate) fn write_takes(place: Place, song: &Song) -> Result<()> {
-    let _alone = WRITING_TAKES.lock().unwrap_or_else(PoisonError::into_inner);
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    for take in takes.filter(|take| !take.sound.is_empty()) {
-        let file = take_file(take);
-        if place.has(&file)? {
-            continue;
-        }
-        let new = format!("microphone-{}.new", take.id);
-        let spec = hound::WavSpec {
-            channels: 1,
-            sample_rate: take.sample_rate,
-            bits_per_sample: TAKE_BITS,
-            sample_format: hound::SampleFormat::Float,
-        };
-        place.write(&file, &new, |file| {
-            write_wav(file, spec, take.sound.iter().copied())
-        })?;
+    let _alone = alone(&WRITING_TAKES);
+    let mut takes = song.takes().filter(|take| !take.sound.is_empty());
+    takes.try_for_each(|take| write_take(place, take))
+}
+
+fn write_take(place: Place, take: &Take) -> Result<()> {
+    let file = take_file(take);
+    if place.has(&file)? {
+        return Ok(());
     }
-    Ok(())
+    let new = format!("microphone-{}.new", take.id);
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: take.sample_rate,
+        bits_per_sample: TAKE_BITS,
+        sample_format: hound::SampleFormat::Float,
+    };
+    place.write(&file, &new, |file| {
+        Ok(write_wav(file, spec, take.sound.iter().copied())?)
+    })
 }
 
 fn sound_in(file: &[u8]) -> std::result::Result<Vec<f32>, hound::Error> {
@@ -63,22 +64,21 @@ fn take_sound(place: Place, take: &Take) -> std::result::Result<Vec<f32>, String
 /// The sound of every take, by its number. A copied part has the same ones, which are read once. Without
 /// its file a take is silent, so that the rest of the song still opens.
 pub(crate) fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>> {
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let takes: BTreeMap<_, _> = takes.map(|take| (take.id, take)).collect();
     let read = |take| take_sound(place, take).unwrap_or_default().into();
-    takes
-        .into_iter()
-        .map(|(id, take)| (id, read(take)))
-        .collect()
+    let takes = by_number(song.takes()).into_iter();
+    takes.map(|(id, take)| (id, read(take))).collect()
+}
+
+/// Each once, also when it is in more than one part.
+fn by_number<'a>(takes: impl Iterator<Item = &'a Take>) -> BTreeMap<u64, &'a Take> {
+    takes.map(|take| (take.id, take)).collect()
 }
 
 /// How many recordings of an open song are silent, and why.
 pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
     let place = place.into();
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let empty = takes.filter(|take| take.sound.is_empty());
-    let empty: BTreeMap<_, _> = empty.map(|take| (take.id, take)).collect();
-    let problems = empty
+    let empty = song.takes().filter(|take| take.sound.is_empty());
+    let problems = by_number(empty)
         .into_values()
         .filter_map(|take| take_sound(place, take).err());
     let problems: Vec<_> = problems.collect();
@@ -93,8 +93,7 @@ pub fn silent<'a>(place: impl Into<Place<'a>>, song: &Song) -> Option<String> {
 pub fn has_recordings(place: Place, song: &Song) -> bool {
     /// Enough to see what kind of file it is, and how long.
     const HEAD: u64 = 4_096;
-    let mut takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    takes.all(|take| {
+    song.takes().all(|take| {
         let head = place.begin_of(&take_file(take), HEAD).unwrap_or_default();
         hound::WavReader::new(&head[..]).is_ok_and(|file| file.duration() > 0)
     })

@@ -5,7 +5,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// A larger file would fill the memory of a deck. No song that somebody made is near it: 80 000 notes fit in.
 pub(crate) const MOST_NOTES: u64 = 32 << 20;
@@ -25,7 +26,7 @@ pub fn folder() -> Result<PathBuf> {
 
 /// What stands in the file next to the song.
 #[derive(Debug, Default, Deserialize, Serialize)]
-pub struct Head {
+pub(crate) struct Head {
     #[serde(default)]
     pub format: u32,
     /// The saved song that the one being made belongs to.
@@ -74,20 +75,33 @@ pub fn is_name(kind: Saved, name: &str) -> bool {
 
 /// A name that nothing has yet. It is the time in seconds, or the next one that is free.
 pub fn new_name<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Result<String> {
-    free_name(place.into(), kind.start(), Duration::as_secs)
+    free_name(place.into(), kind.start())
 }
 
-pub(crate) fn free_name(place: Place, begin: &str, count: fn(&Duration) -> u64) -> Result<String> {
-    let now = count(&SystemTime::now().duration_since(UNIX_EPOCH)?);
-    (now..u64::MAX)
-        .map(|number| format!("{begin}{number}"))
-        // One that can't be looked at may be there.
-        .find_map(|name| match place.has(&notes_file(&name)) {
-            Ok(true) => None,
-            Ok(false) => Some(Ok(name)),
-            Err(error) => Some(Err(error.into())),
-        })
-        .unwrap_or_else(|| Err("no name is free".into()))
+pub(crate) fn free_name(place: Place, begin: &str) -> Result<String> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    first_free(place, (now..u64::MAX).map(|at| format!("{begin}{at}")))
+}
+
+/// The first file like this, with a number, that is not there yet.
+pub fn free_file(place: Place, begin: &str) -> Result<String> {
+    let names = (1..u32::MAX).map(|at| format!("{begin}-{at}"));
+    Ok(notes_file(&first_free(place, names)?))
+}
+
+/// One that can't be looked at may be there, so that is a problem.
+fn first_free(place: Place, mut names: impl Iterator<Item = String>) -> Result<String> {
+    let free = names.find_map(|name| match place.has(&notes_file(&name)) {
+        Ok(true) => None,
+        Ok(false) => Some(Ok(name)),
+        Err(error) => Some(Err(error.into())),
+    });
+    free.unwrap_or_else(|| Err("no name is free".into()))
+}
+
+/// Only one thread at a time goes on from here, as long as it has what this gives.
+pub(crate) fn alone(writing: &Mutex<()>) -> MutexGuard<'_, ()> {
+    writing.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) fn notes_file(name: &str) -> String {
@@ -103,8 +117,16 @@ pub fn write_text(place: Place, name: &str, text: &str) -> Result<()> {
 
 pub const TOO_NEW: &str = "it was made with a newer version of Synth Deck";
 
-/// What is in a file and in its head, unless its format is newer than this app knows.
-pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> Result<(Head, T)> {
+/// What is in a file, unless its format is newer than this app knows.
+pub fn read_page<T: DeserializeOwned>(place: Place, name: &str, newest: u32) -> Result<T> {
+    Ok(read_with_head(place, name, newest)?.1)
+}
+
+pub(crate) fn read_with_head<T: DeserializeOwned>(
+    place: Place,
+    name: &str,
+    newest: u32,
+) -> Result<(Head, T)> {
     let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
     let head: Head = serde_json::from_str(&text)?;
     if head.format > newest {

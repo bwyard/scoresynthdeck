@@ -4,7 +4,7 @@
 //! never looks at these files: it has its own copy of all settings.
 
 use crate::app::sampler::with_sample;
-use crate::app::{App, Window};
+use crate::app::{App, Window, locked};
 use crate::loops::in_plain_words;
 use crate::shown::Dressed;
 use deck_core::{KEYS, Part, Rig, Sample, Song, Strip, first_parts, sample_of, sound_at};
@@ -14,7 +14,7 @@ use deck_files::samples::{self, LONGEST_NAME, Search, clean};
 use deck_files::{Result, Saved, names, new_name, read_page, write_text};
 use deck_recorder::Recorder;
 use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
@@ -80,7 +80,7 @@ fn song_of(page: &Page) -> Option<Song> {
 }
 
 fn read(place: Place, id: u64) -> Result<(Page, Song)> {
-    let page: Page = read_page(place, &file_of(id), FORMAT)?.1;
+    let page: Page = read_page(place, &file_of(id), FORMAT)?;
     if sound_at(page.part.sound).is_none() {
         return Err(deck_files::TOO_NEW.into());
     }
@@ -166,7 +166,7 @@ fn write(place: Place, id: u64, page: Page) -> Result<KeptSound> {
 
 /// Gives a sound another name. One that this app can't read stays as it is, or it would lose what is in it.
 pub fn rename(place: Place, id: u64, name: &str) -> Result<KeptSound> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = locked(&WRITING);
     deck_files::check(place, Saved::Sound, &file_of(id))?;
     let page = read(place, id).map_err(|problem| in_plain_words(problem.as_ref()))?;
     let title = title_for(place, name, Some(id))?;
@@ -202,7 +202,7 @@ impl App {
         let kept = song.parts.get(usize::from(part)).copied();
         let kept = kept.ok_or("there is no such pad")?;
         let samples = samples_for(&[kept], &song);
-        let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _alone = locked(&WRITING);
         place.make()?;
         let page = Page {
             format: if kept.strip == Strip::default() {

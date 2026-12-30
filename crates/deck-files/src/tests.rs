@@ -5,10 +5,10 @@ mod recordings;
 mod saving;
 mod versions;
 
-use crate::export::WAV;
 use crate::recordings::{MOST_SOUND, write_takes};
 use crate::saved::{MOST_NOTES, notes_file};
 use crate::songs::{CURRENT, FORMAT, belonging_to, write_notes};
+use crate::wav::WAV;
 use crate::*;
 use deck_core::{
     Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, EffectDial, Effects, Ending, EndingKind,
@@ -53,8 +53,7 @@ fn sung() -> Song {
 }
 
 fn heard(song: &Song) -> Vec<f32> {
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    takes.flat_map(|take| take.sound.to_vec()).collect()
+    song.takes().flat_map(|take| take.sound.to_vec()).collect()
 }
 
 fn takes_in(folder: &Path) -> Result<usize> {

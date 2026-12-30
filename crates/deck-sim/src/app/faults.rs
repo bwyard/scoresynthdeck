@@ -51,8 +51,7 @@ fn after() -> Song {
 
 /// Everything in it, with every recording. Two songs are also the same when only their recordings differ.
 fn whole(song: &Song) -> (Song, Vec<f32>) {
-    let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-    let sound = takes.flat_map(|take| take.sound.to_vec()).collect();
+    let sound = song.takes().flat_map(|take| take.sound.to_vec()).collect();
     (song.clone(), sound)
 }
 

@@ -45,7 +45,7 @@ impl Gone {
     /// Of what the old song has and the new one has not.
     fn of(old: &Song, new: &Song) -> Self {
         let samples: BTreeSet<u64> = new.samples.iter().map(|sample| sample.id).collect();
-        let takes = takes_of(old).map(|take| Arc::downgrade(&take.sound));
+        let takes = old.takes().map(|take| Arc::downgrade(&take.sound));
         let gone = old.samples.iter().filter(|it| !samples.contains(&it.id));
         Self {
             waves: gone.map(|sample| Arc::downgrade(&sample.wave)).collect(),
@@ -128,13 +128,9 @@ impl Showing {
     }
 }
 
-fn takes_of(song: &Song) -> impl Iterator<Item = &Take> {
-    song.all_layers().filter_map(|layer| layer.take.as_ref())
-}
-
 /// A changed song without the sound that is in files already, because it is in the memory for the whole show.
 fn only_notes(mut song: Song, before: &Song) -> Song {
-    let known: BTreeSet<u64> = takes_of(before).map(|take| take.id).collect();
+    let known: BTreeSet<u64> = before.takes().map(|take| take.id).collect();
     song.samples = (song.samples.into_iter())
         .map(|sample| Sample {
             wave: Arc::default(),

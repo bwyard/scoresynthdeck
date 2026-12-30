@@ -438,7 +438,7 @@ proptest! {
         deck_files::save(songs(&disk), "song-2", &song).unwrap();
         let opened = deck_files::open(songs(&disk), "song-2").unwrap();
         let wanted = if sound.iter().all(|x| x.is_finite()) { sound } else { vec![] };
-        for take in opened.all_layers().filter_map(|layer| layer.take.as_ref()) {
+        for take in opened.takes() {
             prop_assert_eq!(&*take.sound, wanted.as_slice());
         }
         play(&opened)?;

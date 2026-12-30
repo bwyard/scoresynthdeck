@@ -1895,8 +1895,7 @@ pub(crate) mod tests {
             app.step(Order::Song, |recorder| recorder.with_take(take));
             let (name, _) = app.save_in(place.path()).unwrap();
             let song = deck_files::open(place.path(), &name).unwrap();
-            let takes = song.all_layers().filter_map(|layer| layer.take.as_ref());
-            takes.flat_map(|take| take.sound.to_vec()).next()
+            song.takes().flat_map(|take| take.sound.to_vec()).next()
         });
         assert_eq!(heard, [Some(0.25), Some(0.5)]);
     }

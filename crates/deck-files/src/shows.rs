@@ -3,10 +3,10 @@
 use crate::disk::Place;
 use crate::recordings::has_recordings;
 use crate::samples::{self, Search};
-use crate::saved::{Result, Saved, is_name, read_page, write_text};
+use crate::saved::{Result, Saved, free_file, is_name, read_page, write_text};
 use crate::songs::look_at_song;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 
 const NAME: &str = "show";
@@ -44,7 +44,7 @@ struct Page<'a> {
 /// why.
 pub fn read(place: Place) -> (List, Option<String>) {
     match read_page::<List>(place, NAME, FORMAT) {
-        Ok((_, list)) => (kept(list), None),
+        Ok(list) => (kept(list), None),
         Err(problem) => {
             let is_missing = problem
                 .downcast_ref::<std::io::Error>()
@@ -70,7 +70,7 @@ fn kept(list: List) -> List {
 pub fn write(place: Place, list: &List) -> Result<()> {
     place.make()?;
     if place.has(FILE)? && read(place).1.is_some() {
-        place.rename(FILE, &samples::free(place, "show-damaged")?)?;
+        place.rename(FILE, &free_file(place, "show-damaged")?)?;
     }
     let format = FORMAT;
     let text = serde_json::to_string(&Page { format, list })?;
@@ -88,15 +88,10 @@ pub struct Wrong {
 /// What is wrong with these songs, by their names.
 pub fn wrong_in(place: Place, songs: &[String]) -> BTreeMap<String, Wrong> {
     samples::searching(place, |search| {
-        let mut wrong = BTreeMap::new();
-        for name in songs {
-            if !wrong.contains_key(name)
-                && let Some(why) = wrong_with(place, search, name)
-            {
-                wrong.insert(name.clone(), why);
-            }
-        }
-        wrong
+        // One that is in the list more than once is looked at once.
+        let names: BTreeSet<_> = songs.iter().collect();
+        let wrong = |name: &String| Some((name.clone(), wrong_with(place, search, name)?));
+        names.into_iter().filter_map(wrong).collect()
     })
 }
 

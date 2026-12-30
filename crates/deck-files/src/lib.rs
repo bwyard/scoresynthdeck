@@ -28,7 +28,8 @@ pub mod wav;
 pub use export::{check_length, save_sound, sound_of, write_sound};
 pub use recordings::{has_recordings, silent};
 pub use saved::{
-    Result, Saved, TOO_NEW, check, folder, names, new_name, read_page, throw, title_of, write_text,
+    Result, Saved, TOO_NEW, check, folder, free_file, names, new_name, read_page, throw, title_of,
+    write_text,
 };
 #[cfg(any(test, feature = "pretend"))]
 pub use songs::open;

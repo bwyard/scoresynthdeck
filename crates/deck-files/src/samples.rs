@@ -2,14 +2,14 @@
 //! is ever deleted, and one that is kept never changes.
 
 use crate::disk::Place;
-use crate::saved::Result;
+use crate::saved::{Result, alone, free_file};
 use crate::sound_file::{self, ENDINGS};
 use crate::wav;
 use deck_core::{MOST_FRAMES_IN_A_SONG, Part, Sample, Song, Wave, sample_of};
 use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 pub const FOLDER: &str = "samples";
 const LIST: &str = "samples.json";
@@ -147,21 +147,9 @@ pub fn list(place: Place) -> Vec<Kept> {
 fn write_list(place: Place, samples: Vec<Kept>) -> Result<()> {
     let text = serde_json::to_string_pretty(&List { samples })?;
     if place.has(LIST)? && written(place).is_none() {
-        place.rename(LIST, &free(place, "samples-damaged")?)?;
+        place.rename(LIST, &free_file(place, "samples-damaged")?)?;
     }
     place.write(LIST, NEW_LIST, |file| Ok(file.write_all(text.as_bytes())?))
-}
-
-/// The first name like this that nothing has.
-pub fn free(place: Place, begin: &str) -> Result<String> {
-    (1..u32::MAX)
-        .map(|at| format!("{begin}-{at}.json"))
-        .find_map(|name| match place.has(&name) {
-            Ok(true) => None,
-            Ok(false) => Some(Ok(name)),
-            Err(error) => Some(Err(error.into())),
-        })
-        .unwrap_or_else(|| Err("no name is free".into()))
 }
 
 /// The first name like this, with a number, that no sample has. One that was taken off the list still has its name.
@@ -176,7 +164,7 @@ pub fn next_name(place: Place, begin: &str) -> String {
 
 /// Keeps a copy of a file, and puts it in the list. The name it has there already stays.
 pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = alone(&WRITING);
     let id = number(file);
     place.make()?;
     place.with_folder(FOLDER, |place| {
@@ -191,35 +179,30 @@ pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
             let new = file_name(name, id, file);
             place.write(&new, &format!("{id:x}.new"), |copy| copy.write_all(file))?;
         }
-        let mut samples = all(place);
-        let known = samples.iter_mut().find(|kept| kept.id == id);
-        let kept = match known {
-            Some(kept) => {
-                if kept.hidden {
-                    kept.name = named(name);
-                }
-                kept.hidden = false;
-                kept.clone()
-            }
-            None => return Err("the copy is not there".into()),
-        };
-        write_list(place, samples)?;
-        Ok(kept)
+        with_changed(place, id, |kept| Kept {
+            name: if kept.hidden { named(name) } else { kept.name },
+            hidden: false,
+            ..kept
+        })
     })
 }
 
 /// Changes what the list says of one sample.
 pub fn change(place: Place, id: u64, change: impl Fn(Kept) -> Kept) -> Result<Kept> {
-    let _alone = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    place.with_folder(FOLDER, |place| {
-        let samples: Vec<Kept> = all(place)
-            .into_iter()
-            .map(|kept| if kept.id == id { change(kept) } else { kept })
-            .collect();
-        let changed = samples.iter().find(|kept| kept.id == id).cloned();
-        write_list(place, samples)?;
-        changed.ok_or_else(|| "that sample is not there any more".into())
-    })
+    let _alone = alone(&WRITING);
+    place.with_folder(FOLDER, |place| with_changed(place, id, change))
+}
+
+/// Writes the list with one sample changed, and gives that one.
+fn with_changed(place: Place, id: u64, change: impl Fn(Kept) -> Kept) -> Result<Kept> {
+    let samples = all(place).into_iter();
+    let samples: Vec<Kept> = samples
+        .map(|kept| if kept.id == id { change(kept) } else { kept })
+        .collect();
+    let changed = samples.iter().find(|kept| kept.id == id).cloned();
+    let changed = changed.ok_or("that sample is not there any more")?;
+    write_list(place, samples)?;
+    Ok(changed)
 }
 
 pub fn rename(place: Place, id: u64, name: &str) -> Result<Kept> {

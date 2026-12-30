@@ -4,11 +4,11 @@ use crate::disk::Place;
 use crate::recordings::{take_sounds, write_takes};
 use crate::samples;
 use crate::saved::{
-    Head, MOST_NOTES, Result, Saved, check, free_name, new_name, notes_file, read_page, write_text,
+    Head, MOST_NOTES, Result, Saved, check, free_name, new_name, notes_file, read_with_head,
+    write_text,
 };
 use deck_core::{Layer, Sample, Song, Take};
 use serde::Serialize;
-use std::time::Duration;
 
 /// The song that is being made. It is not in the list of saved songs.
 pub(crate) const CURRENT: &str = "current";
@@ -92,7 +92,7 @@ pub(crate) fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> 
 
 /// A song without what the microphone heard and without its samples, which are in other files.
 fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
-    let (head, song): (Head, Song) = read_page(place, name, FORMAT)?;
+    let (head, song): (Head, Song) = read_with_head(place, name, FORMAT)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
@@ -138,7 +138,7 @@ pub fn keep<'a>(place: impl Into<Place<'a>>, song: &Song, saved_as: Option<&str>
 pub fn set_aside<'a>(place: impl Into<Place<'a>>) -> Result<String> {
     let place = place.into();
     let begin = format!("{CURRENT}-damaged-");
-    let aside = notes_file(&free_name(place, &begin, Duration::as_secs)?);
+    let aside = notes_file(&free_name(place, &begin)?);
     place.rename(&notes_file(CURRENT), &aside)?;
     Ok(aside)
 }
@@ -186,10 +186,7 @@ pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
     check(place, Saved::Loop, name)?;
     let song = with_sounds(place, look_at_loop(place, name)?.1, &[]);
     let is_gone = |take: &Take| take.sound.is_empty();
-    if song
-        .all_layers()
-        .any(|layer| layer.take.as_ref().is_some_and(is_gone))
-    {
+    if song.takes().any(is_gone) {
         return Err("its recording is gone".into());
     }
     if let Some(sample) = song.samples.iter().find(|sample| sample.is_missing()) {

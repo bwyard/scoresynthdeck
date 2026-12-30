@@ -1,8 +1,8 @@
-//! Reads WAV files that somebody else made. Anything can be in them.
+//! Writes WAV files, and reads those that somebody else made. Anything can be in them.
 
 use deck_core::{MOST_FRAMES, Wave};
-use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
-use std::io::Cursor;
+use hound::{Sample, SampleFormat, WavReader, WavSpec, WavWriter};
+use std::io::{BufWriter, Cursor, Seek, Write};
 
 /// The most bytes a file can have: two channels of 32 bits, and room for pictures and words beside the sound.
 pub const MOST_BYTES: u64 = MOST_FRAMES as u64 * 8 + 16_000_000;
@@ -10,7 +10,14 @@ const RATES: std::ops::RangeInclusive<u32> = 4_000..=384_000;
 /// A sound that is quieter in the middle than this, next to its left side, would be lost when both become one.
 const LOST: f32 = 0.05;
 /// The largest number in a file with 24 bits.
-const LOUDEST: f32 = 8_388_607.0;
+pub(crate) const LOUDEST: f32 = 8_388_607.0;
+/// What the app writes itself.
+pub(crate) const WAV: WavSpec = WavSpec {
+    channels: 1,
+    sample_rate: 48_000,
+    bits_per_sample: 24,
+    sample_format: SampleFormat::Int,
+};
 
 fn in_minutes(seconds: f64) -> String {
     let seconds = seconds.round() as u64;
@@ -74,14 +81,12 @@ fn as_one(sound: Vec<f32>, channels: usize) -> Vec<f32> {
 }
 
 /// Sound that goes over the loudest there is, which numbers with a point can, comes back under it.
-fn within_bounds(mut sound: Vec<f32>) -> Vec<f32> {
+fn within_bounds(sound: Vec<f32>) -> Vec<f32> {
     let loudest = sound.iter().fold(0.0_f32, |top, x| top.max(x.abs()));
-    if loudest > 1.0 {
-        for x in &mut sound {
-            *x /= loudest;
-        }
+    if loudest <= 1.0 {
+        return sound;
     }
-    sound
+    sound.into_iter().map(|x| x / loudest).collect()
 }
 
 /// Why sound with so many hertz and channels can't be read, if it can't.
@@ -98,11 +103,11 @@ pub fn check((rate, channels): (u32, usize)) -> Result<(), String> {
 }
 
 /// Sound from any file as it is played here: for one ear, and never too loud.
-pub fn ready(mut sound: Vec<f32>, channels: usize, rate: u32) -> Result<Wave, String> {
-    for x in sound.iter_mut().filter(|x| !x.is_finite()) {
-        *x = 0.0;
-    }
-    let sound = within_bounds(as_one(sound, channels));
+pub fn ready(sound: Vec<f32>, channels: usize, rate: u32) -> Result<Wave, String> {
+    let numbers = sound
+        .into_iter()
+        .map(|x| if x.is_finite() { x } else { 0.0 });
+    let sound = within_bounds(as_one(numbers.collect(), channels));
     if sound.iter().all(|x| *x == 0.0) {
         return Err("there is no sound in it".into());
     }
@@ -124,24 +129,22 @@ pub fn read(file: &[u8]) -> Result<Wave, String> {
 
 /// A file with this sound in it, from -1 to 1.
 pub fn made(sound: &[f32], sample_rate: u32) -> Result<Vec<u8>, String> {
-    let spec = WavSpec {
-        channels: 1,
-        sample_rate,
-        bits_per_sample: 24,
-        sample_format: SampleFormat::Int,
-    };
+    let spec = WavSpec { sample_rate, ..WAV };
     let mut file = Cursor::new(Vec::new());
-    let write = |wav: &mut WavWriter<_>| {
-        let whole = |x: &f32| (x.clamp(-1.0, 1.0) * LOUDEST).round() as i32;
-        sound.iter().try_for_each(|x| wav.write_sample(whole(x)))
-    };
-    WavWriter::new(&mut file, spec)
-        .and_then(|mut wav| {
-            write(&mut wav)?;
-            wav.finalize()
-        })
-        .map_err(|error| error.to_string())?;
+    let whole = |x: &f32| (x.clamp(-1.0, 1.0) * LOUDEST).round() as i32;
+    write_wav(&mut file, spec, sound.iter().map(whole)).map_err(|error| error.to_string())?;
     Ok(file.into_inner())
+}
+
+/// Writes sound into a file, a piece at a time.
+pub(crate) fn write_wav<S: Sample>(
+    file: impl Write + Seek,
+    spec: WavSpec,
+    sound: impl IntoIterator<Item = S>,
+) -> hound::Result<()> {
+    let mut wav = WavWriter::new(BufWriter::new(file), spec)?;
+    sound.into_iter().try_for_each(|x| wav.write_sample(x))?;
+    wav.finalize()
 }
 
 #[cfg(test)]
