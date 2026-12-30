@@ -42,6 +42,13 @@ const beginWithKick = async () => {
   await app.pressOnScreen('Step 1 of pad 1');
   await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
 };
+/** A new song keeps the sounds and effects of the one before, so the effect is taken away by hand. */
+const beginWithoutEffect = async () => {
+  await app.press('New');
+  await expect.poll(() => app.text(STATUS)).toContain('A new song');
+  await change(0, { kind: 'ready', ready: null });
+  expect(await rigs()).toEqual([]);
+};
 const pause = (seconds: number) => new Promise((done) => setTimeout(done, 1000 * seconds));
 /** How loud it still is when the kick itself is over. */
 const leftOfPad = async () => {
@@ -126,8 +133,7 @@ describe('an effect made of boxes', () => {
 
   it('is there again when the song is opened, and sounds the same', async () => {
     const before = await rigs();
-    await app.press('New');
-    await expect.poll(async () => (await rigs()).length).toBe(0);
+    await beginWithoutEffect();
     await app.press('Songs');
     await app.pressOnScreen((await app.texts(SAVED))[0] ?? '');
     await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
@@ -139,8 +145,7 @@ describe('an effect made of boxes', () => {
   it('comes along with a loop into another song', async () => {
     const [before] = await rigs();
     const kept = await app.ask<KeptLoop>('keep_loop', { layer: null });
-    await app.press('New');
-    await expect.poll(async () => (await rigs()).length).toBe(0);
+    await beginWithoutEffect();
     await app.ask('put_loop', { name: kept.name });
     expect(await rigs()).toEqual([before]);
     const { name: other } = await saveSong(app);
