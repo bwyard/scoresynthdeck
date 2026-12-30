@@ -41,6 +41,25 @@ export const findSpot = (named: string, place: Place, right: number, down: numbe
   return spot ?? { problem: `"${named}" is behind something or outside the window` };
 };
 
+/** Asks the app behind the window for something, as the window does it itself. */
+export const askApp = (
+  done: (reply: { found: unknown } | { problem: string }) => void,
+  command: string,
+  details: Readonly<Record<string, unknown>>,
+) => {
+  const { __TAURI_INTERNALS__: app } = window as unknown as {
+    __TAURI_INTERNALS__: { invoke: (command: string, details: unknown) => Promise<unknown> };
+  };
+  app.invoke(command, details).then(
+    (found) => {
+      done({ found });
+    },
+    (error: unknown) => {
+      done({ problem: `${command}: ${String(error)}` });
+    },
+  );
+};
+
 /** Where the cap of a slider beside the screen is, when the slider is at `part` from 0 to 1. */
 export const findCap = (name: string, part: number): Spot => {
   const slider = [...document.querySelectorAll('input[type=range]')].find(
