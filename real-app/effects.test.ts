@@ -6,8 +6,9 @@ import type { Everything } from '../ui/src/types/Everything';
 import type { KeptLoop } from '../ui/src/types/KeptLoop';
 import type { RigChange } from '../ui/src/types/RigChange';
 import { type App, createApp } from './app';
-import { hear, hearNothing, SAVED, saveAgain, saveSong, STATUS, STEPS_ON } from './checks';
+import { hear, SAVED, saveAgain, saveSong, STATUS, STEPS_ON } from './checks';
 import { openSoundFile } from './sound-file';
+import { until } from './until';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -50,9 +51,19 @@ const beginWithoutEffect = async () => {
   expect(await rigs()).toEqual([]);
 };
 const pause = (seconds: number) => new Promise((done) => setTimeout(done, 1000 * seconds));
+/** Between two echoes it is quiet for a moment too, so this waits for a whole second without a sound. */
+const echoesAreOver = () =>
+  until(
+    async () => {
+      app.ear.forget();
+      await pause(1);
+      return app.ear.most() < SILENT;
+    },
+    () => `it still echoes, at ${String(app.ear.most())}`,
+  );
 /** How loud it still is when the kick itself is over. */
 const leftOfPad = async () => {
-  await hearNothing(app);
+  await echoesAreOver();
   await hear(app, () => app.press('Pad 1'));
   await pause(LATER[0]);
   app.ear.forget();
@@ -88,7 +99,7 @@ describe('an effect made of boxes', () => {
   it('is heard while somebody plays', async () => {
     expect(await leftOfPad()).toBeGreaterThan(AUDIBLE);
     await sendPadThrough(0);
-    expect(await leftOfPad()).toBeLessThan(0.001);
+    expect(await leftOfPad()).toBeLessThan(SILENT);
     await sendPadThrough(1);
   });
 
