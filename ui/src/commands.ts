@@ -1,4 +1,6 @@
-/** Everything a button or a computer key can do, with its name on the screen. */
+import type { Command } from './types/Command';
+
+/** Everything a button or a computer key can do, with its name on the screen. The deck has the list of all of them. */
 export const COMMANDS = {
   play: 'Play',
   record: 'Record',
@@ -26,8 +28,8 @@ export const COMMANDS = {
   nextPart: 'Next part',
   nextSong: 'Next song',
   panic: 'Panic',
-} as const;
+} as const satisfies Readonly<Record<Command, string>>;
 
-export type Command = keyof typeof COMMANDS;
+export type { Command };
 export const isCommand = (name: string): name is Command => Object.hasOwn(COMMANDS, name);
 export const ALL_COMMANDS: readonly Command[] = Object.keys(COMMANDS).filter(isCommand);
