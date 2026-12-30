@@ -8,6 +8,7 @@ const LONGEST = 20_000;
 type Move = Readonly<Record<string, unknown> & { type: string }>;
 type Reply = { value: unknown };
 type Spot = Readonly<{ x: number; y: number }>;
+export type Asked = Readonly<{ found: unknown } | { problem: string }>;
 
 const DOWN: Move = { type: 'pointerDown', button: 0 };
 const UP: Move = { type: 'pointerUp', button: 0 };
@@ -75,6 +76,18 @@ export const openBrowser = async (
         script: `return (${what.toString()})(...arguments)`,
         args: given,
       })) as Found,
+    /** The same for something that takes a while. It says when it is done, and what came of it or went wrong. */
+    ask: async <Given extends readonly unknown[]>(
+      what: (done: (reply: Asked) => void, ...given: Given) => void,
+      ...given: Given
+    ) => {
+      const reply = (await call('POST', `${session}/execute/async`, {
+        script: `const all = [...arguments]; const done = all.pop(); (${what.toString()})(done, ...all)`,
+        args: given,
+      })) as Asked;
+      if ('problem' in reply) throw new Error(reply.problem);
+      return reply.found;
+    },
     clickAt: (spot: Spot, hold: number) =>
       act('pointer', [moveTo(spot), DOWN, { type: 'pause', duration: hold }, UP]),
     holdAt: (spot: Spot) => act('pointer', [moveTo(spot), DOWN]),

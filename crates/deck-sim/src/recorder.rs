@@ -377,16 +377,16 @@ impl Recorder {
 
     /// The same with sounds from somewhere else, whose effects come along.
     pub fn with_parts_and_rigs(self, new: &[(u8, Part)], samples: &[Sample], rigs: &[Rig]) -> Self {
-        let mut song = Song::clone(&self.song);
-        let parts = new.iter().map(|(part, to)| {
-            let through = song.with_rig_of(rigs, to.strip.through);
+        let first = (Song::clone(&self.song), Vec::with_capacity(new.len()));
+        let (song, parts) = new.iter().fold(first, |(song, mut parts), (part, to)| {
+            let (song, through) = song.with_rig_of(rigs, to.strip.through);
             let strip = Strip {
                 through,
                 ..to.strip
             };
-            (*part, Part { strip, ..*to })
+            parts.push((*part, Part { strip, ..*to }));
+            (song, parts)
         });
-        let parts: Vec<_> = parts.collect();
         let before = Arc::clone(&self.song);
         let count = self.before.len();
         let has_changed = parts.iter().any(|(part, to)| {

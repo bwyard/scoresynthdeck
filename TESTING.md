@@ -122,6 +122,7 @@ screen. It listens to what is played:
 - whether what a hand plays while it is pulled into time is right on its steps in that file
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether a note that is changed follows the group of its layer and the volume
+- whether an effect made of boxes is heard after a pad and in the sound file, sounds as before when a box, a cable, a movement or the effect behind it is put in and taken out again, and comes back with its song and with a kept loop
 - whether echo and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { openBrowser } from './browser';
 import {
+  askApp,
   buttonsOnOthers,
   countNotes,
   findCap,
@@ -153,6 +154,11 @@ export const createApp = (options: Options) => {
         writeSync(line, Uint8Array.from(message)),
       /** Lets the window hang, and is over when it goes on. */
       hang: (milliseconds: number) => browser.run(beBusy, milliseconds),
+      /** For what no button does yet: sends it to the app from its window, and gives the answer. */
+      ask: async <Answer = unknown>(
+        command: string,
+        details: Readonly<Record<string, unknown>> = {},
+      ) => (await browser.ask(askApp, command, details)) as Answer,
       countNotes: () => browser.run(countNotes),
       letGo: browser.letGo,
       resize: browser.resize,
