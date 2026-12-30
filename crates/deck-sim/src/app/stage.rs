@@ -203,7 +203,9 @@ mod tests {
     use super::*;
     use crate::midi::Device;
     use deck_core::loudest;
-    use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
+    use deck_core::{
+        BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Sent, Song, When,
+    };
     use proptest::prelude::*;
     use serde_json::{Value, json};
     use std::path::Path;
@@ -532,6 +534,10 @@ mod tests {
             Change::Rig {
                 rig: 0,
                 how: RigChange::Remove { id: 0 },
+            },
+            Change::Effects {
+                what: Sent::Song,
+                how: RigChange::TakeOut { id: None },
             },
             Change::Pull { layer: 0, pull },
             Change::Note {

@@ -911,6 +911,17 @@ impl App {
         Ok(self.shown_song())
     }
 
+    /// The same, and tells the window when a sound is another one now, such as with an effect of its own.
+    pub fn edit_in(&self, change: Change, window: &impl Window) -> Result<ShownSong, String> {
+        let before = self.look(|recorder| *recorder.parts());
+        let song = self.edit(change)?;
+        let now = self.look(|recorder| *recorder.parts());
+        if now != before {
+            window.tell("parts", now);
+        }
+        Ok(song)
+    }
+
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
     pub fn hear(&self, how: NoteChange) {
         let heard = self.look(|recorder| {

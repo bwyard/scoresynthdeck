@@ -8,6 +8,9 @@ use crate::strip::Through;
 use score_cables::{Cable, Dial, End, Id, Module, Mover, Patch};
 use serde::{Deserialize, Serialize};
 
+/// A new echo in the row keeps time with the song. This is three quarters of a beat.
+const FIRST_BEATS: u8 = 3;
+
 /// Something to do with an effect of the song.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
@@ -213,6 +216,7 @@ impl Rig {
             ..self
         }
         .with_beats(id, None)
+        .in_time(id, Some(FIRST_BEATS))
     }
 
     fn without_unit(self, unit: Option<u8>) -> Self {
