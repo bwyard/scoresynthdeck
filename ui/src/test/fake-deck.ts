@@ -693,8 +693,8 @@ export const SAVED = 'song-1766000000';
 
 const JOBS: Midi['jobs'] = [
   { id: 'volume', name: 'Volume', isPress: false },
-  { id: 'fade', name: 'Fade', isPress: false },
-  { id: 'hold', name: 'Hold notes', isPress: true },
+  { id: 'fade', name: 'Crossfader', isPress: false },
+  { id: 'hold', name: 'Sustain', isPress: true },
   { id: 'play', name: 'Play', isPress: true },
 ];
 const isSameHandle = (a: Handle, b: Handle | null) =>

@@ -27,7 +27,7 @@ type Job = {
 };
 /** The sliders, which are the first three knobs on the page Groups. */
 export const MIX_DIALS: readonly Job[] = [
-  { dial: 'fade', name: 'Fade', ends: ['1', '2'] },
+  { dial: 'fade', name: 'Crossfader', ends: ['1', '2'] },
   { dial: 'one', name: 'Group 1', ends: ['Quiet', 'Loud'] },
   { dial: 'two', name: 'Group 2', ends: ['Quiet', 'Loud'] },
 ];

@@ -219,7 +219,7 @@ describe('songs for a show', () => {
 
   it('is pushed only while the button is held', async () => {
     await app.pressOnScreen('Settings');
-    await app.pressOnScreen('Speed by hand');
+    await app.pressOnScreen('Tempo by hand');
     await expectRoom(app);
     await app.holdOnScreen('Nudge faster', 0.5, 0.5);
     const pushed = () => app.texts('[aria-pressed=true]');

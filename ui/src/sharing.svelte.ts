@@ -23,9 +23,9 @@ const TEXTS: Readonly<Record<BeatState, (shared: SharedBeat) => string>> = {
   leads: ({ output }) => `Leads ${output ?? ''}`,
   noDevice: ({ output }) =>
     output === null ? 'Pick the device that follows' : `${output} is not plugged in`,
-  follows: ({ source, tempo }) => `Follows ${source ?? ''} at speed ${String(tempo ?? '')}`,
+  follows: ({ source, tempo }) => `Follows ${source ?? ''} at tempo ${String(tempo ?? '')}`,
   waits: () => 'Waiting for the clock of another device',
-  lost: () => 'The clock is lost. The song goes on at the same speed',
+  lost: () => 'The clock is lost. The song goes on at the same tempo',
 };
 
 /** The beat that the deck shares with other MIDI devices. The deck keeps the choice, and it is not in the song. */

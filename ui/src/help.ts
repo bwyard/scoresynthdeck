@@ -71,7 +71,7 @@ const TIPS: readonly Guide[] = [
     steps: [
       'Easier playing, in Settings, leaves out the notes that do not fit. Then you can press any key.',
       'Record a little at a time. Every recording is a layer of its own, and can be turned off and on.',
-      'A slower speed makes recording easier. The notes follow when you make the song faster again.',
+      'A slower tempo makes recording easier. The notes follow when you make the song faster again.',
       'Try things. A song you saved keeps every change by itself, and beginning another one never throws it away.',
     ],
   },
@@ -103,7 +103,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
-      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Hold notes and press Other way round.',
+      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Sustain and press Other way round.',
       'A key or pad with a job plays no sound any more. Remove gives it back.',
       'This computer or deck remembers it, also when you pull the device out. It is not in the song.',
     ],
@@ -124,10 +124,10 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Play in time with other devices',
     steps: [
       'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
-      'This deck leads: pick the device that follows. It gets the speed, also a tapped or pushed one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
+      'This deck leads: pick the device that follows. It gets the tempo, also a tapped or nudged one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
       'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
       'If you press Play yourself while the other device plays, the song begins at its next bar.',
-      'When the clock is lost, the song goes on at the same speed. After Stop it has its own speed again. The speed you saved never changes.',
+      'When the clock is lost, the song goes on at the same tempo. After Stop it has its own tempo again. The tempo you saved never changes.',
       'Off, and everybody keeps their own time. This computer or deck remembers what you picked. It is not in the song.',
     ],
   },
@@ -139,7 +139,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Stop playing live when it is over. Keep the changes saves them, and Back to the saved song leaves them out. When you close the app instead, the saved song stays, and what you changed is beside it in Songs.',
       'Press Lock, and nothing can be lost by accident: New song, opening a song, recording and throwing away do nothing, and the screen says why. Playing always works. Unlock asks once more, at another place.',
       'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
-      'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
+      'Panic ends every note, delay and held key at once, and the beat goes on. On a computer that is also the key F2.',
       'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
       'The lock stays on when the deck is switched off and on again. Playing live does not. The first page says in small words whether they are on.',
     ],
@@ -152,7 +152,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
       'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
       'Next song lets it begin at the next bar. Press it again and it does not come. Touch another song in the list, and that one is next.',
-      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own speed, swing and effects.',
+      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own tempo, swing and effects.',
       'Press End the show when it is over. All songs are as they were saved, and those that you changed can go beside them in Songs.',
       'A button of the deck or a pedal can do Next song too. You give it that in Buttons, or in MIDI knobs and pedals.',
     ],
@@ -160,9 +160,9 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play along with a record',
     steps: [
-      'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
-      'Nudge faster or Nudge slower, while you hold it, moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
-      'The push is never saved, and the tapped speed not while you play live. While this deck follows another device, that device says the speed and a push does nothing.',
+      'Press [Settings], then Tempo by hand. Press Tap tempo with the beat of the record, four times or more. More taps make it more exact.',
+      'Nudge faster or Nudge slower, while you hold it, moves the song a little until its beat falls on that of the record. Let go and the tempo goes back.',
+      'A nudge is never saved, and the tapped tempo not while you play live. While this deck follows another device, that device says the tempo and a nudge does nothing.',
       'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
     ],
   },
@@ -301,7 +301,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make everything louder or softer',
     steps: [
-      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
       'It belongs to this computer and not to the song. It stays where it is when you open another one.',
       'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
@@ -330,10 +330,10 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Add echo and reverb',
+    title: 'Add delay and reverb',
     steps: [
       'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
-      'Echo: the sound comes back a few times. Echo time says how soon, from 16th to Half, so it stays in time.',
+      'Delay: the sound comes back a few times. Delay time says how soon, from 16th to Half, so it stays in time.',
       'Reverb: it sounds like playing in a room. Room size goes from a small room to a hall.',
       'All the way to Off takes them away. Press [Effects] again to get the other sliders back.',
       'They are saved with the song, and are in the sound file too. The click gets none.',
@@ -343,8 +343,8 @@ export const GUIDES: readonly Guide[] = [
     title: 'Mix all the sounds',
     steps: [
       'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
-      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
-      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Delay or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, delay and reverb.',
       'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
       'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
       'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
@@ -418,7 +418,7 @@ export const GUIDES: readonly Guide[] = [
       'Press [Microphone]. You hear four clicks, and then it records.',
       'Sing, clap or hit something. It stops by itself after one round of the loop.',
       'It is now a layer on the screen. Press [Undo] if you want to try again.',
-      'Your voice follows the speed of the song. A faster song makes it higher.',
+      'Your voice follows the tempo of the song. A faster song makes it higher.',
     ],
   },
   {
@@ -476,7 +476,7 @@ export const GUIDES: readonly Guide[] = [
       'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
       'Every knob of a sound gets a layer of its own, such as Cutoff move. Turn it off or take it out under Layers. To change it, make it again with Slow move, or turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
-      'A filter changes most on a bright sound. Echo time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
+      'A filter changes most on a bright sound. Delay time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
     ],
   },
   {
@@ -493,11 +493,11 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press More on [Build], then Layers, and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
       'Open another song or begin a new one. Go to Kept loops again, pick the loop and press Put. It is one more layer of the open part, with its own sounds.',
-      'It follows the speed of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
+      'It follows the tempo of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
       'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
-      'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
+      'Delay and reverb belong to a song, so the loop gets those of the song it is in.',
       'You can change it there. The kept one and your other songs stay as they were.',
-      'Press Hear it to listen to a loop first. It plays by itself, at the speed of this song, until you press Hear it again.',
+      'Press Hear it to listen to a loop first. It plays by itself, at the tempo of this song, until you press Hear it again.',
       'Throw away takes a loop out of the list, after a question. Songs that have it keep it. A loop that can not be used says why.',
     ],
   },
@@ -507,7 +507,7 @@ export const GUIDES: readonly Guide[] = [
       'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
       'Press [Groups] on the screen. Pick a group for the pads, the piano, the theremin and every layer. You can do that while it plays.',
       'The sliders under the screen are for whole groups now. Group 1 and Group 2 make everything in that group louder or softer.',
-      'Fade goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
+      'Crossfader goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
       'Press Speakers to let a sound come from the left or the right.',
       'A new layer gets the group of what you play it with. All of it is saved with the song.',
       'Press [Main] to go back.',
@@ -534,7 +534,7 @@ export const GUIDES: readonly Guide[] = [
       'Fade out makes everything softer until it is silent. Give it to the last part to end the whole song that way.',
       'A part that plays more than once ends that way the last time only. An ending is never longer than its part.',
       'Press More, pick The change and press [Play] to hear it. With This part, the part goes round without its ending.',
-      'Echo and reverb die away by themselves, so they still sound in a silence.',
+      'Delay and reverb die away by themselves, so they still sound in a silence.',
     ],
   },
   {
@@ -549,9 +549,9 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Speed, loop and click',
+    title: 'Tempo, loop and click',
     steps: [
-      'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
+      'Move [Tempo] to make the song slower or faster. The number is how many beats fit in a minute.',
       '[Loop] is how long the open part is before it starts again, from 1 to 8 bars. A bar is 16 steps.',
       'You can change it while it plays. Notes after the end of a shorter loop are silent and not gone. [Undo] brings them back, and so does a longer loop.',
       '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
@@ -633,7 +633,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       '[Undo] takes back the last change to the song. Press it more often to go back further.',
       '[New] begins another song. The old one stays in Songs.',
-      'Undo does not change the speed back.',
+      'Undo does not change the tempo back.',
     ],
   },
   {
@@ -728,7 +728,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make it louder or softer',
     steps: [
-      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'It is not a part of the song, so it stays where it is when you open another one.',
       'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
       'Does the last knob do something else now? Press [Groups] on [Main] first.',
@@ -753,11 +753,11 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Add echo and reverb',
+    title: 'Add delay and reverb',
     steps: [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
-      'Echo time goes with the beat. Room size goes from a small room to a hall.',
-      'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+      'Delay time goes with the beat. Room size goes from a small room to a hall.',
+      'Turn Delay and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
     ],
   },
   {
@@ -833,7 +833,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then More and Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
       'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds. Hear it plays it first.',
-      'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
+      'It follows the tempo of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
     ],
   },
   {
@@ -851,7 +851,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'The pads and the beat begin in Group 1, and all the rest in Group 2.',
       'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
-      'The sliders [Fade], [Group 1] and [Group 2] work on every page. In the middle of Fade you hear both groups.',
+      'The sliders [Crossfader], [Group 1] and [Group 2] work on every page. In the middle of Crossfader you hear both groups.',
       'Speakers lets a sound come from the left or the right.',
     ],
   },

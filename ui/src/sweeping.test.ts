@@ -45,7 +45,7 @@ const openPage = async (song: Partial<Song> = {}, layer = 'Beat') => {
 describe('what a slow move is called and how it looks', () => {
   it.each([
     { sweep: FILTER, name: 'Cutoff move: Organ' },
-    { sweep: { ...FILTER, dial: { kind: 'effect', dial: 'echo' } }, name: 'Echo move: Organ' },
+    { sweep: { ...FILTER, dial: { kind: 'effect', dial: 'echo' } }, name: 'Delay move: Organ' },
     {
       sweep: { ...FILTER, dial: { kind: 'effect', dial: 'room' }, sound: null },
       name: 'Room size move',
@@ -248,13 +248,13 @@ describe('the page Slow move', () => {
     turn(2, -10);
     turn(3, -1);
     await waitFor(() => {
-      expect(texts()).toEqual(['Echo', '0', '50', '2 bars']);
+      expect(texts()).toEqual(['Delay', '0', '50', '2 bars']);
     });
     await user.click(button('Make it'));
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ dial: { kind: 'effect', dial: 'echo' }, from: 0, to: 0.5 }),
     );
-    expect(session.layering.row?.name).toBe('2 Echo move');
+    expect(session.layering.row?.name).toBe('2 Delay move');
   });
 
   it('has only the knobs of the whole song for a voice, which has no sound to change', async () => {
@@ -263,7 +263,7 @@ describe('the page Slow move', () => {
     const all = within(page)
       .getAllByRole('option')
       .map(({ textContent }) => textContent);
-    expect(all).toEqual(['Echo', 'Echo time', 'Reverb', 'Room size']);
+    expect(all).toEqual(['Delay', 'Delay time', 'Reverb', 'Room size']);
     expect(within(page).getByText(/for everything you hear\.$/)).toBeVisible();
   });
 

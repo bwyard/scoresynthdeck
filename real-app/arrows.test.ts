@@ -140,7 +140,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
   ['Settings', 'Playing live'],
   ['Settings', 'Songs for a show'],
-  ['Settings', 'Speed by hand'],
+  ['Settings', 'Tempo by hand'],
   ['Settings', 'Which sounds show'],
   ['Settings', 'Click notes'],
   ['Help'],

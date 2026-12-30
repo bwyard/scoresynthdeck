@@ -1,17 +1,17 @@
 # The mixer
 
 Every sound of a song beside the others: how loud it is, where it is from left to right, and how much of it goes to
-the echo and to the reverb. It is on **Main**, **Effects**, **Mixer**.
+the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
 
 ## What the player does
 
 **Every sound**
 1. The list has the piano keys, the 16 pads and every layer of the part that is open. A layer from the microphone is one of them
-2. The buttons above it say what all sliders show: **Volume**, **Place**, **Echo** or **Reverb**
-3. Touch a name to choose it. The four knobs turn that sound: its volume, place, echo and reverb
+2. The buttons above it say what all sliders show: **Volume**, **Place**, **Delay** or **Reverb**
+3. Touch a name to choose it. The four knobs turn that sound: its volume, place, delay and reverb
 4. **On** or **Off** beside it lets it be heard or not. **Solo** lets only this one be heard, beside what you play by
    hand. Solo is never saved and ends when you leave the page
-5. **Same in all parts** makes the same layer in every other part as this one: on or off, volume, place, echo and reverb. Left and
+5. **Same in all parts** makes the same layer in every other part as this one: on or off, volume, place, delay and reverb. Left and
    Right from **Groups** come along, and the group does not
 
 **Whole song**
@@ -33,23 +33,23 @@ sound with a Place is recorded where it was heard.
 ```text
 a note, a pad or a layer
   its sound, its filter and movement
-  volume, place, group and Fade
-  |-- how much goes to its echo, and to its reverb
+  volume, place, group and Crossfader
+  |-- how much goes to its delay, and to its reverb
   |
 all sounds together               the kick apart, while there is room made for it
-  echo and reverb of the whole song, for all of it, and the kick too
-  what the sounds sent to their own echo and reverb
+  delay and reverb of the whole song, for all of it, and the kick too
+  what the sounds sent to their own delay and reverb
   steps back when the kick is hit, all but the kick itself
   the click
   the volume of the deck
   the limiter
 ```
 
-- A sound's own echo and reverb come after its volume. So a sound that is turned down or off sends nothing, and what
+- A sound's own delay and reverb come after its volume. So a sound that is turned down or off sends nothing, and what
   already echoes rings out
-- The echo of a sound has the **Echo time** of the whole song, and its reverb has the same **Room size**. Every echo is
+- The delay of a sound has the **Delay time** of the whole song, and its reverb has the same **Room size**. Every repeat is
   half as loud as the one before
-- What a pad has goes on top of what its layer has. For echo and reverb, both can only add up to the end of
+- What a pad has goes on top of what its layer has. For delay and reverb, both can only add up to the end of
   a slider
 - With nothing turned, a song goes the way it always went, and is the same to the last bit
 - **A second pair of outputs**, such as headphones to listen to something before the others do, does not exist yet. It
@@ -60,7 +60,7 @@ all sounds together               the kick apart, while there is room made for i
 
 | What | From where |
 |---|---|
-| Echo, reverb | `score-effects`, the same ones as for the whole song, a second time |
+| Delay, reverb | `score-effects`, the same ones as for the whole song, a second time |
 | Limiter | Ours. It was there before, and uses `Past` of `score-effects` |
 | Make room for the kick | Ours. 4 thousandths of a second to step back, 30 to wait, and about 90 to return |
 
@@ -69,7 +69,7 @@ Bass, middle and treble, a compressor, a moving filter, a crusher and a tremolo 
 
 ## What is in a layer file
 
-**Songs** can make a sound file for each layer. In it are its volume, place, and its own echo and reverb.
+**Songs** can make a sound file for each layer. In it are its volume, place, and its own delay and reverb.
 **Make room for the kick** is left out, because it listens to everything at once and can not be taken apart. Without it and with nothing so loud that the limiter works, all files
 together are the song.
 
@@ -88,7 +88,7 @@ together are the song.
 ## What it can't do
 
 - The theremin has no line while it is played by hand. Once it is recorded, its layer has one
-- After the 32nd recording in the layers of one part, more of them get volume and place, and no echo or reverb of their own
+- After the 32nd recording in the layers of one part, more of them get volume and place, and no delay or reverb of their own
 - With pads on **Left** and keys on **Right** in **Groups**, and no Place turned, one recording has one side for both.
   Give one of them a Place, or record them one after the other
 - Place of a layer moves its notes from where they are. When they say it themselves, a note on the left is in the middle
@@ -102,7 +102,7 @@ As a share of one core, with 16 pads, four held keys and 8 layers at once (`carg
 | | On a PC | On a Pi 5, only a guess |
 |---|---|---|
 | All of it playing, with nothing in the mixer | 7.1% | 30 to 45% |
-| With place, echo and reverb for every sound | 7.8% | 32 to 48% |
+| With place, delay and reverb for every sound | 7.8% | 32 to 48% |
 | With room for the kick too | 7.9% | 32 to 48% |
 
 So the mixer itself takes less than one hundredth of a core on a PC. The guess for the Pi only says that one of its cores
@@ -115,7 +115,7 @@ is four to six times slower. Nobody has measured it.
 | An old song sounds different | Turned and turned back is the same to the last bit, and `known.rs` |
 | It clicks when a slider moves, when something begins or when a pad goes off | The steepest step of the sound, for each slider and switch: `mixer.rs` |
 | The sound thread asks for memory | `sound_thread.rs`, while everything is turned at random |
-| An echo is cut off with its note, or never ends | Tails, and silence after them |
+| A delay is cut off with its note, or never ends | Tails, and silence after them |
 | Too loud | Every slider at its end, any song: never above full |
 | Room for a kick that nobody hears | A kick that is off, at 0 or in a silent group moves nothing |
 | Layer files are not the song | The sum of all files next to the song |

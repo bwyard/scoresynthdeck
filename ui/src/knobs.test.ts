@@ -44,7 +44,7 @@ const PAGES: readonly Page[] = [
     page: 'effects',
     there: ['effects'],
     back: ['effects'],
-    names: ['Echo', 'Echo time', 'Reverb', 'Room size'],
+    names: ['Delay', 'Delay time', 'Reverb', 'Room size'],
     turns: [
       ['echo', -5, 0],
       ['echoTime', 5, 7 / 12 + 0.15],

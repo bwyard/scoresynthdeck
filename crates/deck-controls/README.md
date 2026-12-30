@@ -8,7 +8,7 @@ It has no screen, no MIDI port and no sound. Whoever uses it says what was touch
 
 Every action that has a name is in `src/action.rs`, and nowhere else. There are two kinds:
 
-- **Something that turns or is held**, such as Volume, Echo or Hold notes
+- **Something that turns or is held**, such as Volume, Delay or Sustain
 - **A command**, such as Play or Sounds. The window does it. The screen, the computer keys and the buttons of the deck use
   the same commands: the type `Command` in `ui/src/types` is made from this list, so a name that is missing in the
   window, or is there too much, is found by the type check. Notes, and what is changed in a song by hand, are no actions

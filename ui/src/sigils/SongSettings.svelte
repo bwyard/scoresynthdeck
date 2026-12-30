@@ -10,11 +10,11 @@
   const setTempo = (tempo: number) => tape.edit({ kind: 'tempo', tempo });
 </script>
 
-<div class="speed">
+<div class="tempo">
   <span>
-    Speed
+    Tempo
     <NumberBox
-      label="Speed"
+      label="Tempo"
       value={Math.round(tape.song.tempo)}
       least={TEMPO.least}
       most={TEMPO.most}
@@ -22,7 +22,7 @@
     />
   </span>
   <RangeBox
-    label="Speed"
+    label="Tempo"
     value={tape.song.tempo}
     least={TEMPO.least}
     most={TEMPO.most}
@@ -44,7 +44,7 @@
     gap: 0.6rem;
     font-size: 1rem;
   }
-  .speed > :global(input[type='range']) {
+  .tempo > :global(input[type='range']) {
     width: 110px;
   }
 </style>

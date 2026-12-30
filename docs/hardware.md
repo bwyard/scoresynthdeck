@@ -163,13 +163,13 @@ the battery will be less than without it.
 | Slider | What it does |
 |---|---|
 | Group 1, Group 2 | How loud all sounds in that group are |
-| Fade | From one group to the other |
+| Crossfader | From one group to the other |
 | Volume | How loud everything is that is heard. It is there instead of knob 5 |
 
-In the app they work on the drawn deck, and as knobs 1 to 3 on the page Groups. Fade is like the one between two
+In the app they work on the drawn deck, and as knobs 1 to 3 on the page Groups. Crossfader is like the one between two
 record players: in the middle both groups are at full, and at an end only one is left.
 
-**Volume** comes after the groups, the fade, the echo and the reverb, and before the limiter. So it is for all of it,
+**Volume** comes after the groups, the crossfader, the delay and the reverb, and before the limiter. So it is for all of it,
 the click too. At the top it changes nothing. On a computer it is above the pads.
 
 - **It belongs to the deck, not to the song.** A real slider stays where a hand put it. If a song could move the
@@ -186,7 +186,7 @@ Groups, Beat, Sounds and Build, and Main for a sound that needs only three knobs
 What belongs to a group also has a place: left, both or right. More speakers than two need more outputs than this
 sound card has.
 
-Group 1, Group 2 and Volume move 20 mm (Bourns PTA2043), and Fade moves 45 mm (PTA4543). So the pads have more room above them.
+Group 1, Group 2 and Volume move 20 mm (Bourns PTA2043), and Crossfader moves 45 mm (PTA4543). So the pads have more room above them.
 In the other two designs the three still move 30 mm.
 
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.

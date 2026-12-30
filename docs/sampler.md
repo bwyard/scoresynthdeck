@@ -164,7 +164,7 @@ Fades out while a sample plays, as they are for every other sound.
 
 ## Left room for
 
-- Loops that follow the speed without changing pitch: a part says how a sample is played, so this is one more way
+- Loops that follow the tempo without changing pitch: a part says how a sample is played, so this is one more way
 - SF2 and SFZ, and recorded instruments: a part names one sample now, and would name a list with keys for each
 - Grains, scratching: other ways to read the same sound
 - Recording the deck's own sound onto a pad: it ends in the same place as recording from the microphone

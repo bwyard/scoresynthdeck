@@ -19,7 +19,7 @@ const showFirst = async () => {
 /** The notes in the list, from the top. */
 const NOTES = '.device [aria-label="Steps"] button b';
 const BUTTONS = '.device button';
-/** At speed 100. */
+/** At tempo 100. */
 const BAR = 2.4;
 const STEP = BAR / 16;
 /** A new song has parts of two bars. */

@@ -988,7 +988,7 @@ export const createSession = (given: Deck, store: Store) => {
     stage,
     /** The songs of a show. */
     concert,
-    /** The speed, tapped or pushed. */
+    /** The tempo, tapped or pushed. */
     tapping,
     /** Own samples and drum kits. */
     sampling,
@@ -1098,7 +1098,7 @@ export const createSession = (given: Deck, store: Store) => {
     },
     toggleEffects: () => {
       turning = turning === 'effects' ? 'sound' : 'effects';
-      say(turning === 'effects' ? 'Echo and reverb for the whole song' : BEGIN);
+      say(turning === 'effects' ? 'Delay and reverb for the whole song' : BEGIN);
     },
     /** Whether a knob was turned since a ready-made sound was picked. */
     get isChanged() {

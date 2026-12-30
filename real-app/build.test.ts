@@ -25,7 +25,7 @@ afterAll(() => real.close(app));
 
 type SoundFile = ReturnType<typeof openSoundFile>;
 
-/** At speed 100. */
+/** At tempo 100. */
 const BAR = 2.4;
 /** Every part has four bars. */
 const PART = 4 * BAR;
@@ -249,12 +249,12 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('New');
     // New shows the whole song again when it is done, with the speed from before.
     await expect.poll(() => app.text(STATUS)).toContain('A new song');
-    await app.set('Speed', '120');
+    await app.set('Tempo', '120');
     await openBuild();
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await app.pressOnScreen('Kept loops');
-    await expect.poll(() => app.text('.device')).toContain('It was made at speed 100');
+    await expect.poll(() => app.text('.device')).toContain('It was made at tempo 100');
     // The song is still empty, so without the click all that is heard is the loop.
     await app.press('Click');
     await hearNothing(app);
@@ -304,7 +304,7 @@ describe('a whole song with only Build and what it opens', () => {
 
   it('swings: in the sound file a second step comes later, and Undo brings it back', async () => {
     await app.press('New');
-    await app.set('Speed', '100');
+    await app.set('Tempo', '100');
     await app.press('Pad 1');
     await app.pressOnScreen('Beat');
     await app.pressOnScreen('Show one sound');

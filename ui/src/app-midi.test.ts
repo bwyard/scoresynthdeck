@@ -59,7 +59,7 @@ describe('the knobs and pedals of a MIDI device', () => {
 
   it('can be a pedal that is wired the other way round, but a key can not', async () => {
     const { deck, user } = await openPage();
-    await user.click(button('Learn: Hold notes'));
+    await user.click(button('Learn: Sustain'));
     deck.touch(PEDAL);
     await user.click(button('Learn: Play'));
     deck.touch(KEY);

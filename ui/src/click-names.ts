@@ -5,7 +5,7 @@ import type { Side } from './session.svelte';
 import { PAGES } from './settings';
 import { WAYS } from './sharing.svelte';
 import { DIALS } from './strip';
-import { PUSHES } from './tapping.svelte';
+import { PUSHES, TAP } from './tapping.svelte';
 
 /**
  * Every name that click notes can have. They are all from us. Whatever is not in here may have been named by somebody,
@@ -38,7 +38,7 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   midi: 'MIDI knobs and pedals',
   live: 'Playing live',
   show: 'Songs for a show',
-  tapping: 'Speed by hand',
+  tapping: 'Tempo by hand',
   shows: 'Which sounds show',
   clicks: 'Click notes',
   files: 'Open a sample',
@@ -65,7 +65,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
-    'Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+    'Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
   ),
   steps: list(
     'Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
@@ -140,7 +140,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
       'Next song | Go on by itself | End the show | Keep the changed ones too | End it, all as saved | Go on with the show | Add songs | That is all | Earlier | Later | Take out | Start with this song',
     ),
   ],
-  tapping: [...OF_SETTINGS, ...list('Tap the speed'), ...namesOf(PUSHES)],
+  tapping: [...OF_SETTINGS, TAP, ...namesOf(PUSHES)],
   shows: OF_SETTINGS,
   clicks: [
     ...OF_SETTINGS,
@@ -178,13 +178,13 @@ export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, si
 
 /** What is around the screen, and what only a computer key or a MIDI device can do. */
 export const AROUND = list(
-  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
+  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Crossfader | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
 const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
-    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
   ),
 ];
 

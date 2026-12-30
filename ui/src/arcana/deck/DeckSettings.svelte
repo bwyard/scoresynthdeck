@@ -30,7 +30,7 @@
     live: stage.text || 'Save nothing, lock, and Panic',
     show: concert.text,
     shows: showing.text,
-    tapping: `Tap it or push it. It is ${String(Math.round(tape.song.tempo))}`,
+    tapping: `Tap it or nudge it. It is ${String(Math.round(tape.song.tempo))}`,
     clicks: clicks.isOn ? 'On' : 'Off',
   });
 </script>

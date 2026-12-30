@@ -60,7 +60,7 @@
       {:else}
         <p>
           All of them begin together and are equally long, so they fit in another music program.
-          They have the echo and the groups in them.
+          They have the delay and the groups in them.
         </p>
       {/if}
     </div>
