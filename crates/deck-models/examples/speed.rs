@@ -48,7 +48,7 @@ fn main() {
         };
         println!(
             "{:14} {:5.2} ms for one second{early}",
-            instrument.name,
+            instrument.sound.name,
             seconds * 1e3
         );
     }

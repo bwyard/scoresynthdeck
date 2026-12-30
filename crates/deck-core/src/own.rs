@@ -1,6 +1,5 @@
 //! Plays the synths of our own, from `deck-synths`.
 
-use crate::dials::{Dial, List, between, picks};
 use crate::family::{Ask, Engine};
 use crate::sounds::Sound;
 use crate::synth::BLOCK;
@@ -8,14 +7,7 @@ use deck_synths::{Kind, Note, Voice};
 use prime_osc::note_to_freq;
 
 const fn own(kind: Kind) -> Sound {
-    let sound = kind.sound();
-    Sound {
-        name: sound.name,
-        about: sound.about,
-        knobs: sound.knobs,
-        engine: Engine::Own(kind),
-        fades: false,
-    }
+    Sound::made(kind.sound(), Engine::Own(kind))
 }
 
 /// Brings all of them to the loudness of the others.
@@ -30,16 +22,6 @@ pub(crate) const BY_US: [Sound; 6] = [
     own(Kind::RoyalPoly),
     own(Kind::BeepBoxFm),
 ];
-
-pub(crate) fn dial(kind: Kind, knob: usize) -> Option<Dial> {
-    let dial = kind.sound().dials.get(knob)?;
-    let [low, high] = dial.ends;
-    Some(if dial.choices.is_empty() {
-        between(dial.name, low, high)
-    } else {
-        picks(dial.name, List::Words(dial.choices))
-    })
-}
 
 /// One voice, which can become every kind.
 #[derive(Debug)]

@@ -17,7 +17,7 @@ use ts_rs::TS;
 #[derive(Debug, Serialize, TS)]
 #[ts(export, rename = "Choice")]
 struct ShownChoice {
-    name: String,
+    name: &'static str,
     /// Where on the dial it begins, from 0 to 1.
     from: f32,
     /// What the third dial picks from while this is chosen.

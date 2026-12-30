@@ -87,7 +87,7 @@ fn a_moving_knob_does_not_click() {
 
 #[test]
 fn a_held_sound_slides_without_a_new_attack() {
-    let held = |kind: &Kind| kind.sound().touch == Touch::Held;
+    let held = |kind: &Kind| kind.touch() == Touch::Held;
     for kind in KINDS.into_iter().filter(held) {
         let voice = Voice::new(RATE).play(kind, note(220.0));
         let (before, voice) = go_on(voice, plain(kind), samples(1.0, RATE));

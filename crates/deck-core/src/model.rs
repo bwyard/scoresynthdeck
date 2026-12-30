@@ -1,11 +1,11 @@
 //! Plays the models of real instruments, from `deck-models`.
 
-use crate::dials::{Dial, between};
 use crate::family::{Ask, Engine, Tools};
 use crate::shape::{glide, left};
 use crate::sounds::Sound;
-use crate::synth::{BLOCK, KNOBS};
+use crate::synth::BLOCK;
 use deck_models::{INSTRUMENTS, Instrument, Note, Player};
+use deck_sounds::{Dial, KNOBS};
 use prime_osc::note_to_freq;
 use prime_signal::delay_read;
 
@@ -29,10 +29,10 @@ pub(crate) struct Model {
 const fn model(name: &'static str, instrument: &'static Instrument, level: f32) -> Sound {
     Sound {
         name,
-        about: instrument.about,
-        knobs: instrument.knobs,
-        engine: Engine::Model(Model { instrument, level }),
-        fades: instrument.fades,
+        ..Sound::made(
+            &instrument.sound,
+            Engine::Model(Model { instrument, level }),
+        )
     }
 }
 
@@ -83,18 +83,16 @@ pub(crate) const BY_MODELS: [Sound; 18] = {
 
 impl Model {
     pub fn dial(self, knob: usize) -> Option<Dial> {
-        let dial = self.instrument.dials.get(knob)?;
-        let [low, high] = dial.ends;
-        Some(between(dial.name, low, high))
+        self.instrument.sound.dials.get(knob).copied()
     }
 
     /// One whose last knob is free gets the one that fades it.
     fn is_faded_here(self) -> bool {
-        !self.instrument.fades && self.instrument.dials.len() < KNOBS
+        !self.instrument.sound.fades && self.instrument.sound.dials.len() < KNOBS
     }
 
     pub fn ring_seconds(self, sound: &Sound, knobs: [f32; KNOBS]) -> f32 {
-        if self.instrument.fades || self.is_faded_here() {
+        if self.instrument.sound.fades || self.is_faded_here() {
             sound.fade_seconds(knobs)
         } else {
             ENDS
@@ -217,10 +215,20 @@ mod tests {
     #[test]
     fn a_note_that_is_not_bent_is_the_model_sample_by_sample() {
         for instrument in &INSTRUMENTS {
-            let (mut body, mut plain) = (begun(instrument, instrument.knobs), [0.0; BLOCK * 100]);
-            begun(instrument, instrument.knobs).player.fill(&mut plain);
+            let (mut body, mut plain) = (
+                begun(instrument, instrument.sound.knobs),
+                [0.0; BLOCK * 100],
+            );
+            begun(instrument, instrument.sound.knobs)
+                .player
+                .fill(&mut plain);
             let read: Vec<f32> = (0..100).flat_map(|_| body.read(1.0)).collect();
-            assert_eq!(read[1..], plain[..plain.len() - 1], "{}", instrument.name);
+            assert_eq!(
+                read[1..],
+                plain[..plain.len() - 1],
+                "{}",
+                instrument.sound.name
+            );
         }
     }
 
@@ -247,7 +255,7 @@ mod tests {
     fn bending_never_asks_for_more_than_there_is_room_for() {
         let [sitar, ..] = &INSTRUMENTS;
         for times in [0.01, 0.5, 0.999, 1.001, 2.7, HIGHEST] {
-            let mut body = begun(sitar, sitar.knobs);
+            let mut body = begun(sitar, sitar.sound.knobs);
             for _ in 0..2_000 {
                 assert!(body.read(times).iter().all(|x| x.is_finite()));
                 assert!((1.0..2.0).contains(&body.behind), "{times}");

@@ -4,10 +4,11 @@
 //! Different here: the pea bounces only when it moves towards the wall, it stays inside whatever happens,
 //! it rolls slower, and the pitch is right in the middle of its trembling.
 
-use crate::hands::{Knobs, Note};
+use crate::hands::Note;
 use crate::line::Lines;
 use crate::parts::{between, by_ratio, follow, noise};
 use crate::voice::{Model, Stepped};
+use deck_sounds::Knobs;
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step, lfo_sine, osc_step};
 
 const BREATH: AdsrParams = AdsrParams {

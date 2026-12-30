@@ -1,7 +1,7 @@
-use crate::fm::STRETCH;
 use crate::shape::Shape;
 use crate::sounds::{SOUNDS, Sound, sound_at};
-use crate::synth::{KNOBS, Part};
+use crate::synth::Part;
+use deck_sounds::{KNOBS, middle_of};
 
 /// A sound that is ready to play: one of the synths, with its knobs and its shape set.
 #[derive(Clone, Copy, Debug)]
@@ -215,7 +215,7 @@ const CLOSE: f32 = 0.002;
 
 /// The middle of a place in a list, on its dial.
 const fn middle(at: u8, count: u8) -> f32 {
-    (at as f32 + 0.5) / (count as f32 * STRETCH)
+    middle_of(at as usize, count as usize)
 }
 
 /// One of the 32 sounds of an FM synth.

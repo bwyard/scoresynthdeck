@@ -4,11 +4,12 @@
 //! Different here: STK plucks with recordings of a real body. This has no recordings. A short click of noise
 //! plucks the strings, and they shake a body of five tones, which were chosen and not measured.
 
-use crate::hands::{Knobs, Note};
+use crate::hands::Note;
 use crate::line::Lines;
 use crate::parts::{OneZero, Ring, Turning, between, by_ratio, noise};
 use crate::string::{Loss, Tuning, Vibration};
 use crate::voice::{Model, Stepped};
+use deck_sounds::Knobs;
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step};
 use std::f32::consts::PI;
 

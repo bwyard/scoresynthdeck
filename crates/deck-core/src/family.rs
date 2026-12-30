@@ -3,7 +3,6 @@
 //! A new family is a file of its own with its body and its row for each sound, one more `Engine` with what the
 //! compiler then asks for in here, and its rows at the end of `SOUNDS`.
 
-use crate::dials::Dial;
 use crate::fm::Rings;
 use crate::model::{Model, ModelBody};
 use crate::own::{self, OwnBody};
@@ -12,7 +11,8 @@ use crate::sample::{Play, Sample};
 use crate::sampler::{self, SamplerBody};
 use crate::score::{Instruments, Played, Recipe, ScoreNote};
 use crate::sounds::Sound;
-use crate::synth::{BLOCK, KNOBS, Part};
+use crate::synth::{BLOCK, Part};
+use deck_sounds::{Dial, KNOBS};
 use deck_synths::Kind;
 
 /// What makes a sound, and what its first knobs do.
@@ -57,7 +57,7 @@ impl Engine {
             Self::Plaits(engine) => engine.dials.get(knob).copied(),
             Self::Score(recipe) => recipe.knobs.get(knob).map(|knob| knob.dial),
             Self::Sample => sampler::dial(knob),
-            Self::Own(kind) => own::dial(kind, knob),
+            Self::Own(kind) => kind.sound().dials.get(knob).copied(),
             Self::Model(model) => model.dial(knob),
         }
     }

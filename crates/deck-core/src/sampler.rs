@@ -1,13 +1,13 @@
 //! Plays samples at any pitch. A window looks at the sound around each moment, longer for higher keys, so that
 //! nothing that is too high to hear comes back as a false tone.
 
-use crate::dials::{Dial, between};
 use crate::family::{Ask, Engine, Tools};
 use crate::sample::{Cut, RETURN, Sample, WHOLE, Wave, range_of, sinc, window};
 use crate::score::fade_seconds;
 use crate::shape::{glide, left};
 use crate::sounds::Sound;
 use crate::synth::{BLOCK, Part};
+use deck_sounds::{Dial, between};
 use prime_interp::smoothstep;
 use std::sync::LazyLock;
 

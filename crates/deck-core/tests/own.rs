@@ -256,10 +256,10 @@ fn every_sound_of_beepbox_is_ready_made_once_under_its_own_name() {
         .map(|(_, preset)| {
             let place = names.iter().rposition(|name| name.from <= preset.knobs[0]);
             assert_eq!(preset.knobs[1..], [0.5; KNOBS - 1]);
-            (place.unwrap(), preset.name.to_owned())
+            (place.unwrap(), preset.name)
         })
         .collect();
     ready.sort_unstable();
-    let wanted = names.iter().map(|name| name.name.clone()).enumerate();
+    let wanted = names.iter().map(|name| name.name).enumerate();
     assert!(wanted.eq(ready), "{names:?}");
 }
