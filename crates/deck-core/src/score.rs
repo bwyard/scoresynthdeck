@@ -24,6 +24,8 @@ const FADES: (f32, f32) = (0.05, 4.0);
 const GONE: f32 = 1e-4;
 /// How often a vibrato goes up and down in a second, and the seconds until it is all there. A hand does about that.
 const VIBRATO: (f32, f32) = (5.5, 0.3);
+/// The key above which a filter goes up with the keys. Below it a bass sounds as its instrument has it.
+const FOLLOWS_FROM: f32 = 60.0;
 /// How far a wobble closes the filter, in octaves.
 const WOBBLE: f32 = 3.0;
 
@@ -46,6 +48,9 @@ pub(crate) enum Live {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Turns {
     Live(Live, f32, f32),
+    /// The filter, for an instrument where that stays in one place whatever the key is. Above [`FOLLOWS_FROM`] it goes up
+    /// with the key, or high notes would be over as soon as it has closed.
+    Following(f32, f32),
     /// A setting that counts from the next note on. It grows by equal shares, or in equal steps when it starts at 0.
     Setting(&'static str, f32, f32),
     /// One of a list, from the next note on.
@@ -172,7 +177,8 @@ impl Recipe {
     }
 
     /// What moves during a note, for a pitch that is so many notes away from its key.
-    fn live(&self, knobs: &[f32; KNOBS], notes: f32) -> Knobs {
+    fn live(&self, knobs: &[f32; KNOBS], note: u8, notes: f32) -> Knobs {
+        let above = (f32::from(note) + notes - FOLLOWS_FROM).max(0.0) / 12.0;
         let still = Knobs {
             pitch: notes,
             ..Knobs::default()
@@ -180,6 +186,9 @@ impl Recipe {
         self.turned(knobs)
             .fold(still, |live, (turns, value)| match turns {
                 Turns::Live(what, low, high) => moved(what, low + (high - low) * value, live),
+                Turns::Following(low, high) => {
+                    moved(Live::Filter, low + (high - low) * value + above, live)
+                }
                 _ => live,
             })
     }
@@ -352,7 +361,7 @@ impl ScoreNote {
             seed: played.seed,
         };
         let instrument = instruments.get(*sound, recipe.number(knobs));
-        let live = recipe.live(knobs, played.notes);
+        let live = recipe.live(knobs, played.note, played.notes);
         *self = Self {
             note: instrument.map(|one| LiveNote::start(one, key, live, sample_rate)),
             sound: Some(*sound),
@@ -369,7 +378,7 @@ impl ScoreNote {
             return out;
         };
         let hand = played.recipe.hand(&played.knobs);
-        let live = played.recipe.live(&played.knobs, played.notes);
+        let live = played.recipe.live(&played.knobs, played.note, played.notes);
         note.turn(self.moving.swayed(hand, live));
         let after = self.moving.next(hand, block_seconds);
         let begins = if hand.swell > 0.0 {

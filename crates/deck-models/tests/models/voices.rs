@@ -51,7 +51,11 @@ fn strings_and_saxophone_play_in_tune_with_every_knob() {
                 let knobs = match name {
                     // Two strings far apart have no single pitch, and a short note soon has none.
                     "Mandolin" => [knobs[0], 0.0, knobs[2], knobs[3].max(0.3)],
-                    "Sitar" => [knobs[0], knobs[1], knobs[2].max(0.3), 0.0],
+                    "Sitar" => {
+                        // The highest are over before they have slid into place, unless they are long.
+                        let shortest = if hz > 2_000.0 { 1.0 } else { 0.3 };
+                        [knobs[0], knobs[1], knobs[2].max(shortest), 0.0]
+                    }
                     _ => knobs,
                 };
                 let note = Note {
@@ -415,6 +419,50 @@ proptest! {
                 voice = next;
                 prop_assert!(sound.abs() < 1.0, "{}", sound);
             }
+        }
+    }
+}
+
+/// The lowest and highest C of a piano, unless it does not sound good there.
+#[test]
+fn a_key_sounds_as_itself_over_most_of_a_piano() {
+    for (name, lowest, highest) in [
+        ("Sitar", 32.7, 4_186.0),
+        ("Mandolin", 32.7, 4_186.0),
+        ("Blown bottle", 55.0, 4_186.0),
+        ("Saxophone", 32.7, 4_186.0),
+    ] {
+        let (low, high) = named(name).keys();
+        assert!(low <= lowest && high >= highest, "{name}: {low} {high}");
+    }
+}
+
+#[test]
+fn length_is_heard_on_the_highest_mandolin_notes() {
+    let mandolin = named("Mandolin");
+    let left = |length| {
+        let sound = held(&mandolin, note(4_186.0), [0.35, 0.3, 0.5, length], 0.2);
+        measure::loudness(&sound[7_200..])
+    };
+    let (short, long) = (left(0.0), left(1.0));
+    assert!(long > 10.0 * short && long > 0.002, "{short} {long}");
+}
+
+#[test]
+fn a_note_stays_around_its_middle() {
+    for instrument in INSTRUMENTS
+        .into_iter()
+        .filter(|instrument| instrument.sound.fades && instrument.in_tune)
+    {
+        for hz in keys(&instrument) {
+            let sound = &held(&instrument, note(hz), instrument.sound.knobs, 0.6)[9_600..];
+            let aside = sound.iter().sum::<f32>() / sound.len() as f32;
+            let loud = measure::loudness(sound);
+            assert!(
+                aside.abs() < 0.1 * loud,
+                "{} {hz} Hz: {aside} {loud}",
+                instrument.sound.name
+            );
         }
     }
 }

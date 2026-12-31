@@ -457,6 +457,33 @@ fn dials_do_what_their_words_say() {
 }
 
 /// How a sound begins, before its body is heard.
+/// All of them, so that a new one can't stop in the middle of the keys and play its last octave again.
+#[test]
+fn whatever_has_a_clear_note_still_has_the_right_one_on_high_keys() {
+    let mut bad = vec![];
+    let mut count = 0;
+    for (number, sound) in
+        sounds().filter(|(_, sound)| !NO_NOTE.contains(&sound.name) && !SHORT.contains(&sound.name))
+    {
+        let clear = |note: u8| {
+            let hz = 440.0 * ((f32::from(note) - 69.0) / 12.0).exp2();
+            repeats(&play(number, note, &[])[SECOND / 20..], hz)
+        };
+        if clear(60) < 0.9 {
+            continue;
+        }
+        count += 1;
+        for note in [84, 96] {
+            let clear = clear(note);
+            if clear < 0.8 {
+                bad.push(format!("{} {note} {clear:.2}", sound.name));
+            }
+        }
+    }
+    assert!(count > 50, "{count}");
+    assert!(bad.is_empty(), "{count} {bad:#?}");
+}
+
 fn first_brightness(sound: &[f32]) -> f32 {
     brightness(&sound[..SECOND / 200])
 }
@@ -825,6 +852,28 @@ fn the_highest_keys_are_about_as_loud_as_the_middle_ones() {
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn a_plucked_string_is_about_as_loud_on_high_keys_with_every_knob() {
+    let (number, _) = sounds()
+        .find(|(_, sound)| sound.name == "Plucked string")
+        .unwrap();
+    let places = [0.1, 0.5, 0.9];
+    let level = |note| {
+        let each = places
+            .iter()
+            .flat_map(|a| places.map(|b| [(0, *a), (1, b)]));
+        let sum: f32 = each
+            .map(|dials| loudness(&play(number, note, &dials)[..SECOND / 4]))
+            .sum();
+        sum / 9.0
+    };
+    let middle = level(60);
+    for note in [84, 90, 96, 102] {
+        let change = level(note) - middle;
+        assert!(change.abs() < 4.0, "{note}: {change:.1}");
+    }
 }
 
 /// Its tones are up to 24 times higher than the key, so on a high key they can be out of reach.
