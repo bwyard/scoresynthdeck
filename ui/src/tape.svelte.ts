@@ -377,9 +377,19 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     },
     save: async () => {
       const message = await deck.save().then(
-        (name) => `Saved in Music: ${name}.wav`,
+        () => 'Saved. It is in Songs',
+        (problem: unknown) => `Not saved: ${String(problem)}`,
+      );
+      await look();
+      say(message);
+    },
+    exportSound: async () => {
+      say('Making the sound file');
+      const message = await deck.exportSound().then(
+        (name) => `Exported to Music: ${name}.wav`,
         (problem: unknown) => `No sound file: ${String(problem)}`,
       );
+      await look();
       say(message);
     },
     look,

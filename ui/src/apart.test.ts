@@ -1,16 +1,16 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { savedText } from './apart.svelte';
+import { exportedText } from './apart.svelte';
 import { button, status } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { LayerApart } from './types/LayerApart';
-import type { SavedApart } from './types/SavedApart';
+import type { ExportedApart } from './types/ExportedApart';
 
 const openApart = async () => {
   const opened = await openKnobs(true);
   opened.deck.addLayer();
   await opened.user.click(button('Songs'));
-  await opened.user.click(button('Save its layers apart'));
+  await opened.user.click(button('Export its layers apart'));
   return opened;
 };
 /** Files that are only ready when the test says so. */
@@ -32,9 +32,9 @@ const later = <Value>() => {
 };
 
 it('says what was made, and what is not in it', () => {
-  const saved = { folder: 'song-1 layers', files: 1, leftOut: [] };
-  expect(savedText(saved)).toBe('1 file in Music, Synth Deck, in the folder song-1 layers.');
-  expect(savedText({ ...saved, files: 3, leftOut: ['2 Voice, Organ', 'Beat'] })).toBe(
+  const exported = { folder: 'song-1 layers', files: 1, leftOut: [] };
+  expect(exportedText(exported)).toBe('1 file in Music, Synth Deck, in the folder song-1 layers.');
+  expect(exportedText({ ...exported, files: 3, leftOut: ['2 Voice, Organ', 'Beat'] })).toBe(
     '3 files in Music, Synth Deck, in the folder song-1 layers. Not heard, so left out: 2 Voice, Organ; Beat.',
   );
 });
@@ -54,21 +54,21 @@ describe('the page Layers apart', () => {
 
   it('says which file it makes, and what is ready', async () => {
     const { deck, user } = await openApart();
-    const files = later<SavedApart>();
-    deck.saveApart.mockReturnValueOnce(files.promise);
+    const files = later<ExportedApart>();
+    deck.exportApart.mockReturnValueOnce(files.promise);
     await user.click(await screen.findByRole('button', { name: 'Make 2 files' }));
     deck.tell('apart', [2, 2]);
     expect(await screen.findByText('Making file 2 of 2')).toBeVisible();
     files.resolve({ folder: 'song-1 layers', files: 2, leftOut: ['3 Voice'] });
     expect(await screen.findByText(/left out: 3 Voice/)).toBeVisible();
     expect(status()).toHaveTextContent('2 files ready');
-    expect(deck.saveApart).toHaveBeenCalledExactlyOnceWith(true);
+    expect(deck.exportApart).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('can be stopped, and says so when it did not work', async () => {
     const { deck, user } = await openApart();
-    const files = later<SavedApart>();
-    deck.saveApart.mockReturnValueOnce(files.promise);
+    const files = later<ExportedApart>();
+    deck.exportApart.mockReturnValueOnce(files.promise);
     await user.click(await screen.findByRole('button', { name: 'Make 2 files' }));
     await user.click(button('Stop'));
     expect(deck.stopApart).toHaveBeenCalledOnce();
@@ -89,12 +89,12 @@ describe('the page Layers apart', () => {
     await user.click(button('Build'));
     await user.click(button('Copy'));
     await user.click(button('Songs'));
-    await user.click(button('Save its layers apart'));
+    await user.click(button('Export its layers apart'));
     expect(button('Whole song')).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('New part'));
     expect(deck.layersApart).toHaveBeenLastCalledWith(false);
     await user.click(await screen.findByRole('button', { name: 'Make 2 files' }));
-    expect(deck.saveApart).toHaveBeenLastCalledWith(false);
+    expect(deck.exportApart).toHaveBeenLastCalledWith(false);
   });
 
   it('shows the newest answer, also when an older one comes later', async () => {

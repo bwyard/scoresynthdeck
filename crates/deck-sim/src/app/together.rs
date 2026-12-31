@@ -261,7 +261,7 @@ fn the_files_of_the_layers_are_together_the_whole_song_with_its_sample() {
     let (folder, app) = made(App::quiet());
     let song = song_of(&app);
     let apart = app
-        .save_apart_in(folder.path(), true, &Nobody)
+        .export_apart_in(folder.path(), true, &Nobody)
         .and_then(|apart| serde_json::to_value(apart).map_err(|error| error.to_string()))
         .unwrap();
     assert_eq!(apart["files"], 4);

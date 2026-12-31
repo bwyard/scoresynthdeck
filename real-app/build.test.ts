@@ -8,7 +8,7 @@ import {
   hearNothing,
   PLACES,
   SAVED,
-  saveSong,
+  exportSong,
   showSound,
   STATUS,
   STEPS_ON,
@@ -134,7 +134,7 @@ describe('a whole song with only Build and what it opens', () => {
   });
 
   it('becomes a sound file in which all of that is heard', async () => {
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(file.seconds).toBeGreaterThan(3 * PART);
     // The first layer goes round every bar, and is not in the last part.
     expect(barsWith(file, 60)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
@@ -143,7 +143,7 @@ describe('a whole song with only Build and what it opens', () => {
 
   it('becomes a sound file for every layer, all equally long', async () => {
     await app.pressOnScreen('Songs');
-    await app.pressOnScreen('Save its layers apart');
+    await app.pressOnScreen('Export its layers apart');
     await expect.poll(() => app.texts(FILES)).toHaveLength(3);
     await app.pressOnScreen('Make 3 files');
     await expect.poll(() => app.text('.device'), { timeout: 30_000 }).toContain('in the folder');
@@ -173,7 +173,7 @@ describe('a whole song with only Build and what it opens', () => {
     await changeSong(app, { kind: 'arrange', how: { kind: 'asElsewhere' } });
     await app.pressOnScreen('Chorus, place 2');
     await expect.poll(async () => (await app.texts(PLACES))[2]).not.toContain('only here');
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(barsWith(file, 60)).toEqual(Array.from({ length: 12 }, (_, bar) => bar));
   });
 
@@ -191,7 +191,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.set('Ending', 'Fade out 4 bars');
     await app.pressOnScreen('Chorus, only here, place 3');
     await app.set('Ending', 'Rise 2 bars');
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(barsWith(file, 60).slice(0, 4)).toEqual([0, 1, 2, 4]);
     // An echo or the end of a note would be louder than this.
     expect(file.most(PART - BAR + 0.1, PART - 0.1)).toBeLessThan(0.001);
@@ -229,7 +229,7 @@ describe('a whole song with only Build and what it opens', () => {
     await expect
       .poll(() => app.texts(ROWS))
       .toContainEqual(expect.stringContaining('last bar only'));
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(barsWith(file, 60)).toEqual([0, 1, 2, 7]);
     await app.press('Undo');
     await app.press('Undo');
@@ -262,7 +262,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('Click');
     await app.pressOnScreen(await app.text(PUT));
     await expect.poll(() => app.text(STATUS)).toContain('Undo takes it out');
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     // A new song after an opened one has two bars again, whatever that one had. That is four times two bars of two
     // seconds, and the loop has one bar.
     expect(file.seconds).toBeGreaterThanOrEqual(16);
@@ -296,7 +296,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Throw away');
     await app.pressOnScreen('Yes, throw away');
     await expect.poll(kept).toHaveLength(0);
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(file.most(0, 2)).toBeGreaterThan(0.02);
   });
 
@@ -309,10 +309,10 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Step 4');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
     // A step takes 0.15 seconds, so the fourth one begins at 0.45. The screen may still name the
-    // file from before, so it is saved until the new one is there.
+    // file from before, so it is exported until the new one is there.
     const begins = async (at: number) => {
       const isThere = async () => {
-        const { file } = await saveSong(app);
+        const { file } = await exportSong(app);
         return file.most(0, at - 0.005) < 0.001 && file.most(at, at + 0.04) > 0.02;
       };
       await expect.poll(isThere, { timeout: 15_000, interval: 300 }).toBe(true);
@@ -353,7 +353,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
     await expect.poll(() => app.texts(ROWS)).toContainEqual(expect.stringContaining('4 bars'));
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     const bars = [0, 1, 2, 3].map((bar) => file.most(bar * BAR, (bar + 1) * BAR));
     expect(bars).toEqual(bars.toSorted((a, b) => a - b));
     expect(bars[3]).toBeGreaterThan(2 * (bars[0] ?? 1));
@@ -406,7 +406,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('1, 2.4 seconds');
     await app.pressOnScreen('Close');
     await expect.poll(() => app.text('.device')).toContain('Length 1 bar');
-    const { name } = await saveSong(app);
+    const { name } = await exportSong(app);
     const sound = readFileSync(join(app.songs, `${name}.wav`));
 
     await app.press('New');
@@ -423,7 +423,7 @@ describe('a whole song with only Build and what it opens', () => {
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
     await app.press('Stop');
-    const again = await saveSong(app);
+    const again = await exportSong(app);
     expect(readFileSync(join(app.songs, `${again.name}.wav`)).equals(sound)).toBe(true);
   });
 

@@ -43,26 +43,26 @@ export const waitForRecording = async (app: App, words: string) => {
   }
 };
 
-/** Saves the song, and opens the sound file that is made. */
-export const saveSong = async (app: App) => {
+/** Exports the song, and opens the sound file that is made. */
+export const exportSong = async (app: App) => {
   const find = async () => /(song-\d+)\.wav$/.exec(await app.text(STATUS))?.[1];
-  await app.press('Save');
+  await app.press('Export');
   await until(
     async () => (await find()) !== undefined,
-    () => 'the song is not saved',
+    () => 'the song is not exported',
   );
   const name = (await find()) ?? '';
   return { name, file: openSoundFile(join(app.songs, `${name}.wav`)) };
 };
 
-/** The same for a song that was saved before. It keeps its name, so only its file tells when it is done. */
-export const saveAgain = async (app: App, name: string) => {
+/** The same for a song that was exported before. It keeps its name, so only its file tells when it is done. */
+export const exportAgain = async (app: App, name: string) => {
   const path = join(app.songs, `${name}.wav`);
   const before = statSync(path).mtimeMs;
-  await app.press('Save');
+  await app.press('Export');
   await until(
     () => statSync(path).mtimeMs > before,
-    () => 'the song is not saved again',
+    () => 'the song is not exported again',
   );
   return openSoundFile(path);
 };
@@ -410,7 +410,7 @@ const lookBehindButtons = async (app: App) => {
   await app.pressOnScreen('All parts');
   await app.pressOnScreen('Take out');
   await app.pressOnScreen('Songs');
-  const inApart = await lookBehind('Save its layers apart', async () =>
+  const inApart = await lookBehind('Export its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
   await app.pressOnScreen('Main');
@@ -461,7 +461,7 @@ export const expectRoom = async (app: App) => {
 };
 /** The bytes of the sound file of the song that is open. */
 export const soundOf = async (app: App) => {
-  const { name } = await saveSong(app);
+  const { name } = await exportSong(app);
   return readFileSync(join(app.songs, `${name}.wav`));
 };
 /** The window only knows of it after a change that it makes itself. */

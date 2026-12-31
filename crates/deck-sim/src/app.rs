@@ -7,7 +7,7 @@ mod show;
 mod speed;
 mod stage;
 
-use crate::apart::{self, SavedApart};
+use crate::apart::{self, ExportedApart};
 use crate::audio::{self, Begin, Watch, Wires};
 use crate::beat::{Beat, cables};
 use crate::gear::{self, Chosen, Gear, Kind};
@@ -196,6 +196,8 @@ pub struct App {
     problem: Arc<Mutex<Option<String>>>,
     /// `IDLE`, or whether the files of the layers are being made.
     apart: Arc<AtomicU8>,
+    /// Held while the sound file of the song is made, because two at once would write the same file.
+    exporting: Arc<Mutex<()>>,
     /// The sound came back by itself, and the window does not know yet.
     is_back: Arc<AtomicBool>,
     /// Looks after the speaker, and after what should play on it.
@@ -249,6 +251,7 @@ impl App {
             speaker: Arc::default(),
             problem: Arc::default(),
             apart: Arc::default(),
+            exporting: Arc::default(),
             is_back: Arc::default(),
             nurse: Arc::default(),
             trouble: Arc::new(Mutex::new(trouble)),
@@ -767,26 +770,33 @@ impl App {
             .ok_or_else(|| "there is nothing in the song yet".into())
     }
 
-    /// The song whose layers are saved apart: all of it, or only the part that is open.
+    pub fn export_in(&self, folder: &Path) -> Result<String, String> {
+        let _alone = locked(&self.exporting);
+        let (name, song) = self.save_in(folder)?;
+        deck_files::save_sound(folder, &name, song).map_err(|error| error.to_string())?;
+        Ok(name)
+    }
+
+    /// The song whose layers are exported apart: all of it, or only the part that is open.
     pub fn song_apart(&self, whole: bool) -> Song {
         let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if whole { song } else { song.only_open() }
     }
 
     /// Saves the song, and then a sound file for each of its layers.
-    pub fn save_apart_in(
+    pub fn export_apart_in(
         &self,
         folder: &Path,
         whole: bool,
         window: &impl Window,
-    ) -> Result<SavedApart, String> {
+    ) -> Result<ExportedApart, String> {
         self.check_not_live()?;
         if !self.go_apart(IDLE, MAKING) {
             return Err("the last ones are not ready yet".into());
         }
         let song = self.song_apart(whole);
         let saved = self.save_in(folder).and_then(|(name, _)| {
-            apart::save(folder, &name, &song, |at, of| {
+            apart::export(folder, &name, &song, |at, of| {
                 window.tell("apart", (at, of));
                 self.apart.load(Ordering::Relaxed) == MAKING
             })
@@ -1317,6 +1327,7 @@ impl App {
             nurse: Arc::default(),
             trouble: Arc::default(),
             apart: Arc::default(),
+            exporting: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
         }
@@ -1378,6 +1389,7 @@ impl App {
             trouble,
             told_trouble,
             apart: _,
+            exporting,
             folder: _,
         } = self;
         let _all = (
@@ -1393,6 +1405,7 @@ impl App {
                 locked(pushed),
                 locked(knobs_for),
                 locked(settings),
+                locked(exporting),
             ),
         );
         beat.while_locked(then)
@@ -1451,6 +1464,8 @@ pub(crate) mod tests {
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::path::PathBuf;
+    use std::sync::Barrier;
+    use std::thread;
     use std::time::Instant;
     use std::time::UNIX_EPOCH;
 
@@ -1509,29 +1524,29 @@ pub(crate) mod tests {
             note: Some(33),
         };
         assert!(
-            app.save_apart_in(place.path(), true, &Notebook::default())
+            app.export_apart_in(place.path(), true, &Notebook::default())
                 .is_err()
         );
         app.edit(step).unwrap();
         let ask = |then| Impatient(app.clone(), place.path().to_owned(), then);
         let again = ask(|app, place| {
-            let other = app.save_apart_in(place, true, &Notebook::default());
+            let other = app.export_apart_in(place, true, &Notebook::default());
             assert_eq!(other.unwrap_err(), "the last ones are not ready yet");
         });
-        assert!(app.save_apart_in(place.path(), true, &again).is_ok());
+        assert!(app.export_apart_in(place.path(), true, &again).is_ok());
         let stopped = ask(|app, place| {
             app.stop_apart();
             // Also when it is asked for again right away.
             assert!(
-                app.save_apart_in(place, true, &Notebook::default())
+                app.export_apart_in(place, true, &Notebook::default())
                     .is_err()
             );
         });
-        assert!(app.save_apart_in(place.path(), true, &stopped).is_err());
+        assert!(app.export_apart_in(place.path(), true, &stopped).is_err());
         // To stop what is over does nothing to the next one.
         app.stop_apart();
         let window = Notebook::default();
-        assert!(app.save_apart_in(place.path(), false, &window).is_ok());
+        assert!(app.export_apart_in(place.path(), false, &window).is_ok());
         assert_eq!(*locked(&window.0), [("apart".to_owned(), json!([1, 1]))]);
     }
 
@@ -1689,6 +1704,29 @@ pub(crate) mod tests {
         assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 8);
         assert_eq!(later.save_in(place.path()).unwrap().0, name);
         assert_eq!(deck_files::names(place.path(), Saved::Song), [name]);
+    }
+
+    #[test]
+    fn exports_at_the_same_moment_all_end_in_a_whole_sound_file() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        with_beat(&app);
+        let name = app.export_in(place.path()).unwrap();
+        let file = place.path().join(format!("{name}.wav"));
+        let whole = std::fs::read(&file).unwrap();
+        for _ in 0..10 {
+            let start = Barrier::new(4);
+            let export = || {
+                start.wait();
+                app.export_in(place.path())
+            };
+            let made: Vec<_> = thread::scope(|scope| {
+                let all: Vec<_> = (0..4).map(|_| scope.spawn(export)).collect();
+                all.into_iter().map(|one| one.join().unwrap()).collect()
+            });
+            assert!(made.iter().all(|one| *one == Ok(name.clone())), "{made:?}");
+            assert!(std::fs::read(&file).unwrap() == whole);
+        }
     }
 
     #[test]

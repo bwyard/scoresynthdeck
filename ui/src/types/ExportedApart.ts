@@ -3,7 +3,7 @@
 /**
  * What was made.
  */
-export type SavedApart = { 
+export type ExportedApart = { 
 /**
  * The name of their folder.
  */

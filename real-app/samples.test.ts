@@ -150,7 +150,7 @@ describe('a sample', () => {
     await app.press('Note 60');
     await app.pressOnScreen('Add C4');
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     const openSong = async () => {
       await app.press('New');
       await app.press('Songs');
