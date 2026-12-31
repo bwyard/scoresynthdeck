@@ -18,7 +18,7 @@ pub(super) const STILL: i64 = 48;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Held {
     pub(super) note: Note,
-    /// Where it will be written, when it is pulled into time.
+    /// Where it will be written, when it is quantized.
     pub(super) pulled: Option<i64>,
     /// Whether an equal note on the same step takes it in.
     pub(super) is_once: bool,

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
 import {
+  changeSong,
   hear,
   hearNothing,
   PLACES,
@@ -106,16 +107,18 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('Main');
     await record(67);
     await openBuild();
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('Play it again later');
-    await app.pressOnScreen('Close');
+    await changeSong(app, { kind: 'arrange', how: { kind: 'again', section: 1 } });
+    await app.pressOnScreen('Chorus, place 2');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(3);
   });
 
   it('has a layer that is silent in the last place only', async () => {
     await app.pressOnScreen('Chorus, place 3');
+    await changeSong(app, { kind: 'arrange', how: { kind: 'here', place: 2 } });
+    await app.pressOnScreen('Chorus, place 2');
+    await expect.poll(async () => (await app.texts(PLACES))[2]).toContain('3 Chorus, only here');
+    await app.pressOnScreen('Chorus, only here, place 3');
     await app.pressOnScreen('More');
-    await app.pressOnScreen('Only here');
     await expect.poll(() => app.text('.device')).toContain('Heard in place 3 and nowhere else');
     await app.pressOnScreen('Layers');
     const isOn = (await app.texts(ROWS)).find((text) => text.startsWith('1 '));
@@ -165,9 +168,9 @@ describe('a whole song with only Build and what it opens', () => {
     await expect.poll(() => app.texts(PLACES)).toHaveLength(3);
     expect((await app.texts(PLACES))[2]).toContain('3 Chorus, only here');
     await app.pressOnScreen('Chorus, only here, place 3');
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('As elsewhere again');
-    await app.pressOnScreen('Close');
+    await expect.poll(() => app.text('.device')).toContain('Part Chorus, only here');
+    await changeSong(app, { kind: 'arrange', how: { kind: 'asElsewhere' } });
+    await app.pressOnScreen('Chorus, place 2');
     await expect.poll(async () => (await app.texts(PLACES))[2]).not.toContain('only here');
     const { file } = await saveSong(app);
     expect(barsWith(file, 60)).toEqual(Array.from({ length: 12 }, (_, bar) => bar));
@@ -200,19 +203,13 @@ describe('a whole song with only Build and what it opens', () => {
   });
 
   it('plays the end of a part and the begin of the next one round and round', async () => {
-    await openBuild();
-    await app.pressOnScreen('Verse, place 1');
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('The change');
-    await hear(app, () => app.press('Play'));
-    const isAt = async (part: string) =>
-      (await app.text('.screen')).split(' ').filter(Boolean).join(' ').includes(`${part} Bar`);
-    await app.pressOnScreen('Main');
-    await expect.poll(() => isAt('Chorus'), { timeout: 15_000 }).toBe(true);
-    await expect.poll(() => isAt('Verse'), { timeout: 15_000 }).toBe(true);
-    await app.press('Stop');
-    await openBuild();
-    await app.pressOnScreen('This part');
+    const isBegin = () => app.ear.notes(57, 71).includes(67);
+    await hear(app, () => app.ask('run_around', { place: 0 }));
+    await expect.poll(isBegin, { timeout: 15_000 }).toBe(true);
+    await expect.poll(isBegin, { timeout: 15_000 }).toBe(false);
+    await expect.poll(isBegin, { timeout: 15_000 }).toBe(true);
+    await app.ask('stop');
+    await hearNothing(app);
   });
 
   it('has a fill in the last bar of a part, and a beat that makes room for it', async () => {
@@ -348,10 +345,13 @@ describe('a whole song with only Build and what it opens', () => {
     await app.pressOnScreen('More');
     await app.pressOnScreen('More often');
     await app.pressOnScreen('Layers');
-    await app.pressOnScreen('Slow move');
-    await app.setOnScreen('What moves', 'Cutoff');
-    await expect.poll(() => app.text('.device')).toContain('goes from 20 to 100 in 4 bars');
-    await app.pressOnScreen('Make it');
+    await expect.poll(() => app.texts(ROWS)).toContainEqual(expect.stringContaining('Beat'));
+    const dial = { kind: 'shape', dial: 'cutoff' } as const;
+    await changeSong(app, { kind: 'sweep', layer: null, dial, from: 0.2, to: 1, bars: 4 });
+    await openBuild();
+    await app.pressOnScreen('New part, place 1');
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Layers');
     await expect.poll(() => app.texts(ROWS)).toContainEqual(expect.stringContaining('4 bars'));
     const { file } = await saveSong(app);
     const bars = [0, 1, 2, 3].map((bar) => file.most(bar * BAR, (bar + 1) * BAR));

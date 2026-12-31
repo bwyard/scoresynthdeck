@@ -1,6 +1,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
+import type { Change } from '../ui/src/types/Change';
+import type { Song } from '../ui/src/types/Song';
 import type { App } from './app';
 import { openSoundFile } from './sound-file';
 import { until } from './until';
@@ -305,7 +307,7 @@ const lookInBeat = async (app: App) => {
   };
   const withAll = hasAll ? await lookAtAll() : [];
   await app.pressOnScreen('More');
-  await shows('Other sounds');
+  await shows('A step is');
   await twice('Shorter steps');
   const inMore = await mistakesOn('Beat, More');
   await app.pressOnScreen('Close');
@@ -332,13 +334,6 @@ const lookBehindButtons = async (app: App) => {
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
-  const inMix = await lookBehind('Groups', async () =>
-    (await app.text('.device .knobs')).startsWith('Crossfader'),
-  );
-  const inSpeakers = await lookBehind('Speakers', async () =>
-    (await app.text('.device')).includes('Where it comes from'),
-  );
-  await app.pressOnScreen('Main');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
@@ -381,7 +376,7 @@ const lookBehindButtons = async (app: App) => {
   const inShown = await lookBehind('What to show', async () => (await app.texts(LIST)).length > 0);
   await app.pressOnScreen('Close');
   const inNotesMore = await lookBehind('More', async () =>
-    (await app.text('.device')).includes('Keys write'),
+    (await app.text('.device')).includes('Pick lines'),
   );
   const inNewLayer = await lookBehind('New layer', async () =>
     (await app.text('.device')).includes('then press Add'),
@@ -394,32 +389,11 @@ const lookBehindButtons = async (app: App) => {
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
-  const inSlowMove = await lookBehind('Slow move', async () =>
-    (await app.text('.device .knobs')).includes('What moves'),
-  );
-  // The layer that was chosen last can be a voice, which has no filter.
-  const hasMove = async () => /(Cutoff|Delay) move/.test(await app.text('.device'));
-  const inMoved = await lookBehind('Make it', hasMove);
-  // The deck itself has no Undo in its window.
-  await app.pressOnScreen('Take this layer out');
-  await until(
-    async () => !(await hasMove()),
-    () => 'the slow move is not taken out',
-  );
   const inLoops = await lookBehind('Kept loops', async () =>
     (await app.text('.device')).includes('Nothing is kept yet'),
   );
   await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
-  await app.pressOnScreen('More');
-  const inOnlyHere = await lookBehind('Play it again later', async () =>
-    (await app.text('.device')).includes('Only here'),
-  );
-  const inHere = await lookBehind('Only here', async () =>
-    (await app.text('.device')).includes('and nowhere else'),
-  );
-  await app.pressOnScreen('Close');
-  await app.pressOnScreen('Take out');
   await app.pressOnScreen('Take out');
   await app.pressOnScreen('Songs');
   const inApart = await lookBehind('Save its layers apart', async () =>
@@ -430,8 +404,6 @@ const lookBehindButtons = async (app: App) => {
     ...inFind,
     ...inShape,
     ...inMove,
-    ...inMix,
-    ...inSpeakers,
     ...inTheremin,
     ...inDraw,
     ...inEasier,
@@ -452,11 +424,7 @@ const lookBehindButtons = async (app: App) => {
     ...inNewLayer,
     ...inMore,
     ...inLayers,
-    ...inSlowMove,
-    ...inMoved,
     ...inLoops,
-    ...inOnlyHere,
-    ...inHere,
     ...inApart,
   ];
 };
@@ -481,6 +449,8 @@ export const soundOf = async (app: App) => {
   const { name } = await saveSong(app);
   return readFileSync(join(app.songs, `${name}.wav`));
 };
+/** The window only knows of it after a change that it makes itself. */
+export const changeSong = (app: App, change: Change) => app.ask<Song>('edit', { change });
 export const openNotes = async (app: App) => {
   await app.pressOnScreen('Main');
   await app.pressOnScreen('Build');

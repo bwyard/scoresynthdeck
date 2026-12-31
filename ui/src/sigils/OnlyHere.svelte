@@ -8,23 +8,29 @@
   const { session }: Props = $props();
   const { arranging, tape } = $derived(session);
   const isHere = $derived(arranging.isOnlyHere);
+  const canChoose = $derived(session.shows('Only here'));
+  const text = $derived.by(() => {
+    const where = aboutWhere(tape.song, arranging.at);
+    if (!canChoose) return isHere ? `${where}. To change the others, touch one of them` : where;
+    return isHere || arranging.canDiffer
+      ? where
+      : 'All other places are different already, so this one stays the usual one';
+  });
 </script>
 
 <div role="group" aria-label="What a change is for">
   <span>A change is</span>
-  <Button isOn={!isHere} aria-pressed={!isHere} onclick={arranging.everywhere}>Everywhere</Button>
-  <Button
-    isOn={isHere}
-    aria-pressed={isHere}
-    disabled={!isHere && !arranging.canDiffer}
-    onclick={arranging.onlyHere}>Only here</Button
-  >
-  <p>
-    {isHere || arranging.canDiffer
-      ? aboutWhere(tape.song, arranging.at)
-      : 'All other places are different already, so this one stays the usual one'}
-  </p>
-  {#if isHere}<Button onclick={arranging.asElsewhere}>As elsewhere again</Button>{/if}
+  {#if canChoose}
+    <Button isOn={!isHere} aria-pressed={!isHere} onclick={arranging.everywhere}>Everywhere</Button>
+    <Button
+      isOn={isHere}
+      aria-pressed={isHere}
+      disabled={!isHere && !arranging.canDiffer}
+      onclick={arranging.onlyHere}>Only here</Button
+    >
+  {/if}
+  <p>{text}</p>
+  {#if canChoose && isHere}<Button onclick={arranging.asElsewhere}>As elsewhere again</Button>{/if}
 </div>
 
 <style>

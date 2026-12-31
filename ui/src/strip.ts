@@ -3,6 +3,7 @@ import type { Layer } from './types/Layer';
 import type { Mixer } from './types/Mixer';
 import type { MixerDial } from './types/MixerDial';
 import type { Part } from './types/Part';
+import type { Speakers } from './types/Speakers';
 import type { Strip } from './types/Strip';
 import type { StripDial } from './types/StripDial';
 
@@ -41,6 +42,19 @@ export const WHOLE: readonly Named<MixerDial>[] = [
   { dial: 'room', name: 'Room', ends: ['A little', 'A lot'] },
 ];
 
+const HEARD_FROM: Readonly<Record<Speakers, number>> = { left: 0, both: MIDDLE, right: 1 };
+/** At exactly 0.5 the engine follows the side of the group. */
+const OWN_MIDDLE = 0.501;
+const isMiddle = (place: number) =>
+  Math.abs(place - MIDDLE) <= OWN_MIDDLE - MIDDLE + Number.EPSILON;
+
+export const heardAt = (place: number, speakers: Speakers) => {
+  if (place === MIDDLE) return HEARD_FROM[speakers];
+  return isMiddle(place) ? MIDDLE : place;
+};
+export const placeFor = (heard: number, speakers: Speakers) =>
+  heard === MIDDLE && speakers !== 'both' ? OWN_MIDDLE : heard;
+
 /** Where a slider is, in words. */
 export const textOf = ({ sides }: Named<unknown>, value: number) => {
   if (!sides) return String(Math.round(value * PERCENT));
@@ -56,6 +70,11 @@ export const turnedTo = ({ sides }: Named<unknown>, value: number, by: number) =
   const isNear = Math.abs(next - MIDDLE) < Math.abs(by) / 2;
   return sides && (isPast || isNear) ? MIDDLE : inRange(next);
 };
+
+/** Half a step of the mouse wheel, which would go over the middle. */
+const NEAR = 0.015;
+export const putAt = ({ sides }: Named<unknown>, value: number) =>
+  sides && Math.abs(value - MIDDLE) <= NEAR ? MIDDLE : value;
 
 /** One line of the mixer: the piano keys, a pad, or a layer of the open part. */
 export type Which =

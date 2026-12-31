@@ -2,13 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
 import { EMPTY } from './song';
-import { button, inMore } from './test/app';
+import type { Unclear } from './off-screen';
+import { ALL_ON_SCREEN, button, inMore } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 
-const openLayers = async () => {
-  const opened = await openKnobs(true);
+const openLayers = async (hidden?: readonly Unclear[]) => {
+  const opened = await openKnobs(true, {}, hidden);
   opened.deck.addLayer();
   opened.deck.addLayer();
   await opened.user.click(button('Build'));
@@ -280,7 +281,7 @@ describe('the page Layers', () => {
   });
 
   it('says it is for all parts only when there are more', async () => {
-    const { deck, user, pick } = await openLayers();
+    const { deck, user, pick } = await openLayers(ALL_ON_SCREEN);
     expect(screen.queryByRole('button', { name: 'As loud in all parts' })).toBeNull();
     await user.click(button('All parts'));
     await user.click(button('Copy'));

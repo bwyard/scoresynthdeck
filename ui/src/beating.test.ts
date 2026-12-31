@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button } from './test/app';
+import { ALL_ON_SCREEN, button } from './test/app';
 import { openKnobs } from './test/open-knobs';
 
 const LENGTH = { name: 'How long a step is' };
@@ -9,7 +9,7 @@ const steps = () =>
     .getAllByRole('button', { name: /^Step \d+/ })
     .map((one) => one.getAttribute('aria-label')?.replace('Step ', ''));
 const openBeat = async (isDevice = true) => {
-  const opened = await openKnobs(isDevice);
+  const opened = await openKnobs(isDevice, {}, ALL_ON_SCREEN);
   await opened.user.click(button('Beat'));
   if (isDevice) {
     await opened.user.click(button('More'));

@@ -41,7 +41,7 @@ describe('the arrows and OK', () => {
     expect(['Shape', 'Effects', 'Theremin', 'Microphone']).toContain(rest[1]);
     expect(rest[2]).toBe(rest[1]);
     const back = await walk('▲ ▲ ▲');
-    expect(['Layers', 'Groups']).toContain(back[0]);
+    expect(back[0]).toBe('Layers');
     expect(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']).toContain(back[2]);
     expect(back[1]).toMatch(/(Previous|Next) sound/);
   });
@@ -98,17 +98,15 @@ describe('the arrows and OK', () => {
     await walk('▼ ▼');
     await app.press('Pad 1');
     expect(await app.framed()).toBe('Layers');
-    expect(await walk('▶')).toEqual(['Groups']);
     await app.press('OK');
-    expect(await app.framed()).toBe('Main');
-    expect(await walk('▼')).toEqual(['Speakers']);
+    await expect.poll(() => app.framed()).toBe('Build');
+    expect((await walk('▼'))[0]).toMatch(/^(Kept loops|Notes|All parts)$/);
     await app.pressOnScreen('Main');
   });
 });
 
 const PAGES: readonly (readonly string[])[] = [
   [],
-  ['Groups'],
   ['Effects', 'Mixer'],
   ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
@@ -124,9 +122,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Build', COPY],
   ['Build', 'More'],
   ['Build', 'More', 'Layers'],
-  ['Build', 'More', 'Layers', 'Pull into time'],
-  ['Build', 'More', 'Layers', 'Slow move'],
-  ['Build', 'More', 'Layers', 'Slow move'],
+  ['Build', 'More', 'Layers', 'Quantize'],
   ['Build', 'Notes'],
   ['Build', 'Notes', 'More'],
   ['Build', 'Notes', 'What to show'],

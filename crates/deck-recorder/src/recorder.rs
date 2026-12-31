@@ -35,7 +35,7 @@ pub struct Recorder {
     clip: Arc<Clip>,
     /// The samples it needs, for a song that does not have them.
     clip_samples: Vec<Sample>,
-    /// How notes are pulled into time while they are recorded. It is no part of the song either.
+    /// How notes are quantized while they are recorded. It is no part of the song either.
     pull: Option<Pull>,
     /// What was written just now, at a moment that the song still comes to.
     ahead: Vec<Ahead>,
@@ -155,7 +155,7 @@ impl Recorder {
         Arc::new(song.followed_from(&self.song))
     }
 
-    /// From now on every note that a hand plays into a recording is pulled into time like this, or none is.
+    /// From now on every note that a hand plays into a recording is quantized like this, or none is.
     pub fn pulling(self, pull: Option<Pull>) -> Self {
         Self { pull, ..self }
     }

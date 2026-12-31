@@ -33,6 +33,7 @@ import {
 } from './listing';
 import { layerName } from './layers';
 import { inRange, noteName } from './notes';
+import type { Shows } from './off-screen';
 import { partName } from './parts';
 import { createPicking } from './picking.svelte';
 import { roundOf, stepInRound, TICKS_IN_BAR } from './song';
@@ -54,6 +55,7 @@ type Around = {
   readonly hear: (how: NoteChange) => void;
   /** The place in the order of the song that somebody works at. */
   readonly place: () => number;
+  readonly shows: Shows;
   readonly say: (message: string) => void;
 };
 
@@ -68,7 +70,7 @@ type Panel = 'note' | 'extra' | 'more' | 'lines';
 
 /** The list of steps: which layer it shows, where somebody is in it, and every change of a note. */
 export const createListing = (around: Around) => {
-  const { tape, selected, parts, name, noteFor, hear, say } = around;
+  const { tape, selected, parts, name, noteFor, hear, shows, say } = around;
   let open = $state<Exclude<Panel, 'lines'>>('note');
   /** How finely the layers are shown, and the beats. */
   const grids = $state({ layer: FIRST_GRID, beat: FIRST_GRID });
@@ -188,7 +190,7 @@ export const createListing = (around: Around) => {
     inTurn,
   };
   const writing = createWriting(cursor);
-  const picking = createPicking(cursor);
+  const picking = createPicking(cursor, shows('Fill with'));
   const hearing = createHearing(cursor, around.place);
   const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
 
@@ -341,6 +343,7 @@ export const createListing = (around: Around) => {
     ),
   );
 
+  const hasGoOn = shows('Go on by');
   const panel = $derived<Panel>(picking.isOpen ? 'lines' : open);
   const turnNote = (knob: number, next: (played: Listed, what: Turned) => number | undefined) => {
     const what = TURNS[knob - FIRST_TURN];
@@ -367,13 +370,13 @@ export const createListing = (around: Around) => {
       },
     },
     more: {
-      dials: () => [writing.slider(GO_ON_KNOB), gridSlider],
+      dials: () => [...(hasGoOn ? [writing.slider(GO_ON_KNOB)] : []), gridSlider],
       turnBy: (knob, clicks) => {
-        if (knob === GO_ON_KNOB) writing.goOnFurther(clicks);
+        if (hasGoOn && knob === GO_ON_KNOB) writing.goOnFurther(clicks);
         if (knob === GRID_KNOB) setGrid(grid + clicks);
       },
       turnTo: (knob, value) => {
-        if (knob === GO_ON_KNOB)
+        if (hasGoOn && knob === GO_ON_KNOB)
           writing.goOnBy(chosenAt(writing.slider(GO_ON_KNOB).choices, value));
         if (knob === GRID_KNOB) setGrid(chosenAt(gridSlider.choices, value));
       },
@@ -510,7 +513,7 @@ export const createListing = (around: Around) => {
     /** Which step a note goes to that is between two, when it is put right on one. */
     get rightStep() {
       const { played } = row;
-      return played?.late && played.at !== undefined
+      return shows('Put on step') && played?.late && played.at !== undefined
         ? (straight(played.at, bars, ticks) / ticks) % inBar
         : undefined;
     },

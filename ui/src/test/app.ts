@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import App from '../App.svelte';
 import type { Store } from '../buttons.svelte';
+import type { Unclear } from '../off-screen';
 import { createSession } from '../session.svelte';
 import type { Everything } from '../types/Everything';
 import { createFakeDeck } from './fake-deck';
@@ -17,15 +18,21 @@ export const createStore = (kept: Readonly<Record<string, string>> = {}): Store 
   };
 };
 
-export const open = async (start: Partial<Everything> = {}, store = createStore()) => {
+export const ALL_ON_SCREEN: readonly Unclear[] = [];
+
+export const open = async (
+  start: Partial<Everything> = {},
+  store = createStore(),
+  hidden?: readonly Unclear[],
+) => {
   const deck = createFakeDeck(start);
-  render(App, { session: createSession(deck, store) });
+  render(App, { session: createSession(deck, store, hidden) });
   await screen.findByRole('button', { name: /^(Step 1|Beat)$/ });
   return { deck, user: userEvent.setup() };
 };
 /** The window as somebody sees it who opens it for the first time: with the deck itself. */
-export const openDrawn = (start: Partial<Everything> = {}) =>
-  open(start, createStore({ page: 'deck' }));
+export const openDrawn = (start: Partial<Everything> = {}, hidden?: readonly Unclear[]) =>
+  open(start, createStore({ page: 'deck' }), hidden);
 /** The screen has some of the same names as the buttons beside it. Those beside it go first. */
 export const button = (name: string | RegExp) => {
   const all = screen.getAllByRole('button', { name });

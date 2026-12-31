@@ -2,14 +2,15 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import type { Arrow } from './steer';
-import { inMore } from './test/app';
+import type { Unclear } from './off-screen';
+import { ALL_ON_SCREEN, inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 import { TUNE, VOICE, line, pickShown, shownNow } from './test/steps';
 
-const openSteps = async (layers: Layer[] = [TUNE]) => {
-  const all = await openKnobs(true);
+const openSteps = async (layers: Layer[] = [TUNE], hidden?: readonly Unclear[]) => {
+  const all = await openKnobs(true, {}, hidden);
   all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
@@ -277,7 +278,7 @@ describe('the list of steps', () => {
   });
 
   it('puts a late note right on its step', async () => {
-    const { deck, user } = await openSteps();
+    const { deck, user } = await openSteps([TUNE], ALL_ON_SCREEN);
     expect(screen.queryByRole('button', { name: /^Put on step/ })).toBeNull();
     await user.click(line(/step 3, E4/));
     await user.click(line('Put on step 3'));
@@ -299,7 +300,7 @@ describe('the list of steps', () => {
       part: 0,
       chance: 100,
     };
-    const { user } = await openSteps([{ ...TUNE, notes: [early] }]);
+    const { user } = await openSteps([{ ...TUNE, notes: [early] }], ALL_ON_SCREEN);
     await user.click(line(/^Bar 2, step 16, C4/));
     await user.click(line('Put on step 1'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, C4, loudness 80, length 1');

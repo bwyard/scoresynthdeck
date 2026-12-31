@@ -79,8 +79,8 @@ export const FURTHER = [
   { page: 'Slow move', way: ['Build', 'More', 'Layers', 'Slow move'], there: 'What moves' },
   { page: 'Kept loops', way: ['Build', 'More', 'Layers', 'Kept loops'], there: 'Kept loop' },
   {
-    page: 'Pull into time',
-    way: ['Build', 'More', 'Layers', 'Pull into time', 'Next layer'],
+    page: 'Quantize',
+    way: ['Build', 'More', 'Layers', 'Quantize', 'Next layer'],
     label: 'To the nearest',
   },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
@@ -99,13 +99,26 @@ export const FURTHER = [
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
 
+const OFF: readonly string[] = ['Groups', 'Speakers of the groups', 'Slow move'];
+export const NOW = FURTHER.filter(({ page }) => !OFF.includes(page));
+const MORE = [
+  AFTER_FIRST,
+  'Mixer',
+  'Mixer of the whole song',
+  'More of Beat',
+  'More of Build',
+  'More of Notes',
+  'Picked lines',
+  'Layers',
+];
+export const WITH_MORE = FURTHER.filter(({ page }) => [...OFF, ...MORE].includes(page));
+
 /** Something is recorded by now. For the page that needs it, that was the first recording, just now. */
 export const recordFor = async (page: string, deck: FakeDeck, session: Session) => {
   const { tape, looping, commands } = session;
   if (page !== AFTER_FIRST) {
     deck.addLayer();
-    // Only a layer with a note in it can be pulled.
-    if (page === 'Pull into time') {
+    if (page === 'Quantize') {
       const how = { kind: 'add', layer: 0, at: 230, length: 100, part: PIANO, note: 60 } as const;
       deck.tell('song', await deck.edit({ kind: 'note', how }));
     }

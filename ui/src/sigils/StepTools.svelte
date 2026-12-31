@@ -9,6 +9,8 @@
   const { session }: Props = $props();
   const { listing, tape } = $derived(session);
   const { writing, picking, hearing } = $derived(listing);
+  const hasKeysWrite = $derived(session.shows('Keys write'));
+  const hasGoOn = $derived(session.shows('Go on by'));
   const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
@@ -23,18 +25,24 @@
   {/if}
   {#if listing.row.played}<Button onclick={listing.showExtras}>Extras</Button>{/if}
 </MoreRow>
-<MoreRow name="Keys">
-  <Button isOn={writing.isOn} aria-pressed={writing.isOn} onclick={writing.toggle}
-    >Keys write</Button
-  >
-  <Turner
-    name="Go on by"
-    text={String(writing.by)}
-    less="Go on by less"
-    more="Go on by more"
-    onturn={writing.goOnFurther}
-  />
-</MoreRow>
+{#if hasKeysWrite || hasGoOn}
+  <MoreRow name="Keys">
+    {#if hasKeysWrite}
+      <Button isOn={writing.isOn} aria-pressed={writing.isOn} onclick={writing.toggle}
+        >Keys write</Button
+      >
+    {/if}
+    {#if hasGoOn}
+      <Turner
+        name="Go on by"
+        text={String(writing.by)}
+        less="Go on by less"
+        more="Go on by more"
+        onturn={writing.goOnFurther}
+      />
+    {/if}
+  </MoreRow>
+{/if}
 <MoreRow name="A step is">
   <Turner
     name=""

@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { DIALS, isPartOff, NO_MIXER, textOf, turnedTo, WHOLE } from './strip';
+import { DIALS, isPartOff, NO_MIXER, putAt, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
 import { onScreen } from './test/app';
+import type { Change } from './types/Change';
 
 const PLACE = DIALS[1];
 const ECHO = DIALS[2];
@@ -106,26 +107,73 @@ describe('every sound', () => {
   });
 });
 
-describe('the place of a pad', () => {
-  const output = (speakers: 'left' | 'both') =>
-    ({ kind: 'output', source: { kind: 'beat' }, output: { group: 'one', speakers } }) as const;
+describe('the place of a sound', () => {
+  type Source = Extract<Change, { kind: 'output' }>['source'];
+  const output = (speakers: 'left' | 'both', source: Source = { kind: 'beat' }) =>
+    ({ kind: 'output', source, output: { group: 'one', speakers } }) as const;
+  const says = (name: string, text: string) =>
+    waitFor(() => {
+      expect(line(name).getByRole('slider')).toHaveAttribute('aria-valuetext', text);
+    });
 
-  it('is the one of Groups while its slider is in the middle, and the page says so', async () => {
+  it('is the side of all pads until it has one of its own, and its slider is there', async () => {
     const { session, user } = await openMixer();
     await user.click(press('Place'));
-    expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
     await session.tape.edit(output('left'));
-    await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Groups');
-    });
+    await says(KICK, 'Left 100');
+    expect(line(KICK).getByRole('slider')).toHaveValue('0');
+    expect(session.dials[1]?.text).toBe('Middle');
+    session.mixer.choose({ kind: 'part', part: 1 });
+    expect(session.dials[1]?.text).toBe('Left 100');
     expect(line(LAYER).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
-    await slide(KICK, 100);
+  });
+
+  it('can be the middle while all pads are on one side, and is turned from where it is heard', async () => {
+    const { deck, session, user, turn } = await openMixer();
+    await user.click(press('Place'));
+    await session.tape.edit(output('left'));
+    await says(KICK, 'Left 100');
+    await slide(KICK, 50);
+    await says(KICK, 'Middle');
+    const sent = deck.play.mock.lastCall?.[0];
+    expect(sent).toMatchObject({ kind: 'strip', part: 1, dial: 'place' });
+    // At exactly 0.5 the engine follows the side of the group.
+    expect(sent).not.toHaveProperty('value', 0.5);
+    turn(1, 1);
     await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Right 100');
+      expect(session.dials[1]?.text).toMatch(/^Right [0-9]+$/);
     });
-    await session.tape.edit(output('both'));
+    turn(1, -1);
+    await says(KICK, 'Middle');
+    turn(1, -1);
     await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+      expect(session.dials[1]?.text).toMatch(/^Left [0-9]+$/);
+    });
+  });
+
+  it('does not step over the middle when the drawn knob is put there', async () => {
+    const { session, user } = await openMixer();
+    await user.click(press('Place'));
+    await user.click(press(KICK));
+    session.turnTo(1, 0.48);
+    await says(KICK, 'Left 4');
+    session.turnTo(1, 0.51);
+    await says(KICK, 'Middle');
+  });
+
+  it('is the side a layer was recorded on, and the middle when it is put there', async () => {
+    const { deck, session, user } = await openMixer();
+    await user.click(press('Place'));
+    await session.tape.edit(output('left', { kind: 'layer', layer: 0 }));
+    await says(LAYER, 'Left 100');
+    expect(line(LAYER).getByRole('slider')).toHaveValue('0');
+    await slide(LAYER, 50);
+    await says(LAYER, 'Middle');
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'strip',
+      layer: 0,
+      dial: 'place',
+      value: 0.5,
     });
   });
 });
@@ -236,6 +284,18 @@ describe('where a slider is', () => {
     expect(turnedTo(PLACE, 0.5, 0.03)).toBeCloseTo(0.53);
     expect(turnedTo(PLACE, 0.99, 0.03)).toBe(1);
     expect(turnedTo(ECHO, 0.49, 0.03)).toBeCloseTo(0.52);
+  });
+
+  it('goes into the middle with a mouse wheel too, from anywhere, and out of it again', () => {
+    if (!PLACE || !ECHO) throw new Error('No sliders');
+    const place = PLACE;
+    const wheel = 0.03;
+    [0, 0.01, 0.02].forEach((start) => {
+      const way = Array.from({ length: 33 }, (_, step) => putAt(place, start + step * wheel));
+      expect(way.filter((value) => value === 0.5).length).toBeGreaterThan(0);
+    });
+    expect(putAt(place, 0.5 + wheel)).toBeCloseTo(0.53);
+    expect(putAt(ECHO, 0.51)).toBe(0.51);
   });
 
   it('knows every pad that is off', () => {

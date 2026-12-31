@@ -7,7 +7,7 @@ import { nameOf } from './help';
 import { NO_MIX } from './mixing';
 import { drawnFor, placer, scaleFor } from './placing';
 import { EMPTY } from './song';
-import { button, createStore, open, openDrawn, status } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, open, openDrawn, status } from './test/app';
 
 const slider = (name: string) => screen.getByRole('slider', { name });
 const slide = (name: string, value: number) =>
@@ -105,7 +105,7 @@ describe('the sliders', () => {
   });
 
   it('go along when the screen or a MIDI device moves them', async () => {
-    const { deck, user } = await openDrawn();
+    const { deck, user } = await openDrawn({}, ALL_ON_SCREEN);
     deck.tell('volume', 0.4);
     await waitFor(() => {
       expect(slider('Volume')).toHaveValue('40');
