@@ -81,7 +81,26 @@ const chosen = () =>
 const news = () => onScreen().getByRole('status');
 const row = (name: string) => screen.getByRole('group', { name });
 
+const PIANO_STEPS = KICK_STEPS.map((row, part) =>
+  part === 0 ? row.map((_, at) => (at === 4 ? 60 : null)) : row,
+);
+
 describe('the way to the beat grid', () => {
+  it('leads back to the chosen layer, also when the piano is in the beat', async () => {
+    const { deck, touch } = await openGrid({ steps: PIANO_STEPS });
+    await touch('Organ');
+    await touch('More');
+    await touch('Notes');
+    await touch('◀ Beat grid');
+    expect(chosen()).toBe('Organ');
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, 0);
+    await touch('Another sound, Organ');
+    await pickRain(touch);
+    await touch('Beat grid');
+    expect(chosen()).toBe('1 Rain');
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, 0);
+  });
+
   it('is a button for the chosen part on Build, and back', async () => {
     const { user, touch } = await openGrid();
     await touch('◀ All parts');
