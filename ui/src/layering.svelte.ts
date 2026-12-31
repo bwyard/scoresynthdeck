@@ -12,7 +12,7 @@ import type { Song } from './types/Song';
 import type { When } from './types/When';
 
 /** The beat, or a layer by its number in the list. */
-type Row = {
+export type Row = {
   readonly layer: number | null;
   readonly name: string;
   readonly muted: boolean;
@@ -36,7 +36,7 @@ type Row = {
 const AS_MADE = 1;
 const LOUDEST = 2;
 const LAYER_KNOB = 0;
-const VOLUME_KNOB = 1;
+export const LOUD_KNOB = 1;
 const LENGTH_KNOB = 2;
 const HEARD_KNOB = 3;
 const OFF = 'Off';
@@ -105,10 +105,10 @@ export const volumeAfter = (volume: number, by: number) => {
   return isPast ? AS_MADE : inRange(next, 0, LOUDEST);
 };
 
-const loudnessSlider = ({ volume }: Row): Slider => ({
+export const loudnessSlider = ({ volume }: Row): Slider => ({
   ...sliderOf(
     { name: 'How loud', ends: ['Quiet', 'Loud'], choices: [] },
-    VOLUME_KNOB,
+    LOUD_KNOB,
     volume / LOUDEST,
   ),
   text: volumeText(volume),
@@ -116,7 +116,7 @@ const loudnessSlider = ({ volume }: Row): Slider => ({
 });
 
 type Around = {
-  readonly tape: Pick<Tape, 'song' | 'edit' | 'recording' | 'listening'>;
+  readonly tape: Pick<Tape, 'song' | 'edit' | 'recording' | 'listening' | 'isBusy'>;
   readonly say: (message: string) => void;
 };
 
@@ -166,11 +166,6 @@ export const createLayering = ({ tape, say }: Around) => {
       if (layer === null || value === bars) return undefined;
       return { kind: 'round', layer, bars: value === most ? null : value };
     });
-  const isBusy = () => {
-    const isIt = tape.recording || tape.listening;
-    if (isIt) say('Finish the recording first');
-    return isIt;
-  };
   const loop = $derived.by((): Loop | undefined => {
     const layer = row?.layer ?? null;
     const own = layer === null ? undefined : tape.song.layers[layer];
@@ -183,12 +178,12 @@ export const createLayering = ({ tape, say }: Around) => {
       most,
       layers: [{ ...own, bars: null }],
       change: (bars) => ({ kind: 'round', layer, bars: bars === most ? null : bars }),
-      isBusy,
+      isBusy: tape.isBusy,
     };
   });
   const canSplit = $derived(row?.splits === true && !tape.recording && !tape.listening);
   const longer = (next: (bars: number) => number) => {
-    if (canBeShorter && !isBusy()) void setBars(next);
+    if (canBeShorter && !tape.isBusy()) void setBars(next);
   };
 
   const dials = $derived.by((): readonly Slider[] => {
@@ -251,7 +246,7 @@ export const createLayering = ({ tape, say }: Around) => {
       if (isDone) say(`${name} is as loud in all parts`);
     },
     remove: () => {
-      if (isBusy()) return undefined;
+      if (tape.isBusy()) return undefined;
       return change(({ layer }): Change | undefined => {
         if (layer === null) return undefined;
         say('Taken out. Undo brings it back');
@@ -275,7 +270,7 @@ export const createLayering = ({ tape, say }: Around) => {
     },
     turnBy: (knob: number, clicks: number) => {
       if (knob === LAYER_KNOB) choose(at + clicks);
-      if (knob === VOLUME_KNOB)
+      if (knob === LOUD_KNOB)
         void setVolume((volume) => volumeAfter(volume, clicks * TURN * LOUDEST));
       if (knob === LENGTH_KNOB) longer((bars) => bars + clicks);
       if (knob === HEARD_KNOB) void setHeard((choice) => choice + clicks);
@@ -285,7 +280,7 @@ export const createLayering = ({ tape, say }: Around) => {
       if (!slider) return;
       const choice = chosenAt(slider.choices, value);
       if (knob === LAYER_KNOB) choose(choice);
-      if (knob === VOLUME_KNOB)
+      if (knob === LOUD_KNOB)
         void setVolume((volume) => volumeAfter(volume, value * LOUDEST - volume));
       if (knob === LENGTH_KNOB) longer(() => choice + 1);
       if (knob === HEARD_KNOB) void setHeard(() => choice);

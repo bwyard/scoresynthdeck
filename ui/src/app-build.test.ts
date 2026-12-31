@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { Unclear } from './off-screen';
-import { ALL_ON_SCREEN, button, createStore, open, inMore } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, open, inMore, openSteps } from './test/app';
 
 const places = () =>
   screen
@@ -196,7 +196,7 @@ describe('the parts of a song', () => {
     const { deck, user } = await withTwoParts();
     await user.click(button('Whole song'));
     await user.click(button(/^Play/));
-    await user.click(button('Beat'));
+    await openSteps(user);
     const now = () => document.querySelectorAll('.now').length;
     deck.tell('place', 1);
     deck.tell('step', 0);

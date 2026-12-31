@@ -3,6 +3,7 @@
   import { newsText } from '../news';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
+  import BackToGrid from './BackToGrid.svelte';
   import LoopButton from './LoopButton.svelte';
 
   type Props = {
@@ -22,6 +23,7 @@
 </script>
 
 <header role="group" aria-label="Where you are">
+  <BackToGrid {session} />
   <LoopButton looping={session.looping} />
   {@render children()}
   <div>

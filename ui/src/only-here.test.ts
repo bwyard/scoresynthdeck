@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutWhere, whereText } from './arranging';
 import { EMPTY } from './song';
-import { ALL_ON_SCREEN, button, createStore, open, inMore } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, open, inMore, openSteps } from './test/app';
 import type { Song } from './types/Song';
 
 /** A part in the order, and the parts that others follow. */
@@ -102,7 +102,7 @@ describe('a change for only one place', () => {
     const says = (text: string) => screen.queryAllByText(text).length;
     await user.click(button('Main'));
     expect(says('New part, only here')).toBeGreaterThan(0);
-    await user.click(button('Beat'));
+    await openSteps(user);
     expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Show one sound'));
     expect(says('New part, only here')).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe('a change for only one place', () => {
     expect(says('New part, only here')).toBeGreaterThan(0);
     await inMore(user, 'All parts');
     await inMore(user, 'Everywhere');
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 2'));
     expect(says('New part, everywhere')).toBeGreaterThan(0);
   });

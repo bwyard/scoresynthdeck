@@ -9,6 +9,7 @@
   import { colourOf, partName, PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
   import { isTune } from '../../song';
+  import BackToGrid from '../../sigils/BackToGrid.svelte';
   import StepLength from '../../sigils/StepLength.svelte';
   import StepPages from '../../sigils/StepPages.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -64,6 +65,7 @@
       path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
       {next}
     >
+      {#snippet before()}<BackToGrid {session} />{/snippet}
       <StepPages {beating} />
       <StepLength {beating} />
     </Where>

@@ -7,20 +7,22 @@
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
+    /** For a page about one thing, which has its name as a title. */
+    isLarge?: boolean;
     /** Something to press at the begin of the line. */
     before?: Snippet;
     /** Something to press at the end of the line. */
     children?: Snippet;
   };
   /** Where somebody is and how they got there. News takes the place of what comes next, but a trouble never does. */
-  const { news, path, next = '', before, children }: Props = $props();
+  const { news, path, next = '', isLarge = false, before, children }: Props = $props();
   const BETWEEN = ' › ';
   const old = untrack(() => news.said);
 </script>
 
 <header role="group" aria-label="Where you are">
   {@render before?.()}
-  <div class={{ above: children }}>
+  <div class={{ above: children, large: isLarge }}>
     <h2>
       {#each path.filter(Boolean) as step, at (at)}
         {#if at > 0}<i>{BETWEEN}</i>{/if}<span>{step}</span>
@@ -68,6 +70,9 @@
     font-size: 1rem;
     line-height: 1.25;
     text-overflow: ellipsis;
+  }
+  .large h2 {
+    font-size: 1.4rem;
   }
   span,
   i {

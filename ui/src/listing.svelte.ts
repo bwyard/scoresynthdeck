@@ -59,7 +59,6 @@ type Around = {
   readonly say: (message: string) => void;
 };
 
-const RECORDS = 'Finish the recording first';
 const WRITES = 'What you play is written down';
 const LINE_KNOB = 0;
 const FIRST_TURN = 1;
@@ -142,10 +141,6 @@ export const createListing = (around: Around) => {
   };
 
   const isRecording = () => tape.recording || tape.listening;
-  const isBusy = () => {
-    if (isRecording()) say(RECORDS);
-    return isRecording();
-  };
   /** One after the other, so that quick turns all count and a note is never added twice. */
   const inTurn = createTurns();
   /** Where the note of a line went. */
@@ -162,7 +157,7 @@ export const createListing = (around: Around) => {
       const from = whereNow(before);
       const mine = rows[rowAt(rows, from)];
       if (closed || !mine || !isSameShown(of, shown)) return undefined;
-      return isBusy() ? undefined : act(mine, from);
+      return tape.isBusy() ? undefined : act(mine, from);
     });
   };
   const cursor: Cursor = {
@@ -186,7 +181,7 @@ export const createListing = (around: Around) => {
     ticks: () => ticks,
     count: () => lastStepOf(rows) + 1,
     adding: () => ({ part: adding, note: noteFor(adding) }),
-    isBusy,
+    isBusy: tape.isBusy,
     inTurn,
   };
   const writing = createWriting(cursor);
@@ -234,7 +229,7 @@ export const createListing = (around: Around) => {
     if (open === 'extra') open = 'note';
   };
   const newLayer = async () => {
-    if (isBusy()) return;
+    if (tape.isBusy()) return;
     closeExtras();
     await tape.edit({ kind: 'newLayer' });
     wanted = { kind: 'layer', layer: tape.song.layers.findIndex(isWaiting) };

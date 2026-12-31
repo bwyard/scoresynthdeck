@@ -13,12 +13,13 @@
   const { session }: Props = $props();
 
   const isFinding = $derived(session.browsing.open === FIND);
-  const { mine, returning } = $derived(session);
-  const hint = $derived(
-    returning.name === undefined
+  const { grid, mine, returning } = $derived(session);
+  const hint = $derived.by(() => {
+    if (grid.isAdding) return 'Touch a sound or hit a pad. Then press Add this sound';
+    return returning.name === undefined
       ? 'Touch a sound to hear it'
-      : 'You hear it now. It stays when you leave this page',
-  );
+      : 'You hear it now. It stays when you leave this page';
+  });
   /** Whether somebody pressed the button to come back, so that the arrows go on in the groups. */
   let isBack = $state(false);
 </script>
@@ -29,6 +30,9 @@
     path={isFinding ? findPath(session) : soundPath(session)}
     next={mine.naming ? NAME_IT : hint}
   >
+    {#if grid.isAdding && !mine.naming}
+      <Button size="tight" onclick={grid.add}>Add this sound</Button>
+    {/if}
     {#if returning.name !== undefined && !mine.naming}
       <Button size="tight" onclick={returning.goBack}>Back to {returning.name}</Button>
     {/if}

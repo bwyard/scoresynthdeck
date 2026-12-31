@@ -13,7 +13,8 @@ import { PUSHES, TAP } from './tapping.svelte';
  */
 export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   pads: 'Main',
-  beat: 'Beat',
+  beat: 'Steps of one sound',
+  grid: 'Beat grid',
   steps: 'Notes',
   layers: 'Layers',
   sweep: 'Slow move',
@@ -57,7 +58,7 @@ const STEP_LENGTHS = [...namesOf(LENGTHS), TRIPLET];
 const LICENCE_ORDERS = list('By name | By licence');
 const A_NAME = list('Back | Take this name');
 
-export const TABS = list('Main | Beat | Sounds | Songs | Build | Settings | Help');
+export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings | Help');
 
 /** What is on every page of the screen. */
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
@@ -65,13 +66,16 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
-    'Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+    '◀ Beat grid | Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+  ),
+  grid: list(
+    '◀ All parts | Sound before | Sound after | Another sound | Play | Stop | Bar … | Bars before | More bars | More | Swing | Steps of this sound | Notes | Slow move | Close | Add',
   ),
   steps: list(
-    'Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+    '◀ Beat grid | Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
-    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Quantize | Split by sound | Slow move | Shorter | Longer | Take this layer out',
+    '◀ Beat grid | Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Quantize | Split by sound | Slow move | Shorter | Longer | Take this layer out',
   ),
   sweep: list(
     'All layers | What moves | From: less | From: more | To: less | To: more | Over: less | Over: more | Make it',
@@ -85,13 +89,13 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   sounds: [
     ...A_NAME,
     ...list(
-      'Favorite | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
+      'Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
     ),
   ],
   songs: list('New song | Save this song | Save its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
-    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | Own name | Take this name | Back | No name | Intro | Verse | Chorus | Bridge | Solo | Break | End | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Notes',
+    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | Own name | Take this name | Back | No name | Intro | Verse | Chorus | Bridge | Solo | Break | End | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Beat grid',
   ),
   settings: namesOf(PAGES),
   help: [],
@@ -184,7 +188,7 @@ const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
-    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Songs | Beat grid | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
   ),
 ];
 
@@ -223,6 +227,7 @@ const LISTS = [
   'Places',
   'Songs of the show',
   'Sounds',
+  'Sounds in this part',
   'The show',
   'The sound and its layers',
   'What to show',

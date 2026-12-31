@@ -1,5 +1,7 @@
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const OCTAVE = NAMES.length;
+/** Where the piano begins. */
+export const MIDDLE_C = 60;
 /** A small MIDI keyboard gets from one to the other with its octave buttons. */
 const LOWEST = { least: 0, most: 96 } as const;
 /** How many keys the piano on the screen has: two octaves, and the C above them. */

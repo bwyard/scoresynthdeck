@@ -114,7 +114,7 @@ export const showing = (beat: readonly Beaten[], grid: Grid) => {
   if (missed === 0) return undefined;
   const all = ALL_GRIDS.find((one) => isOn(beat, one));
   const count = missed === 1 ? '1 note' : `${String(missed)} notes`;
-  return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Build'}`;
+  return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Layers'}`;
 };
 
 /** Whether this step plays now. */
