@@ -16,7 +16,7 @@
     list?.querySelector<HTMLElement>('[data-chosen]')?.focus();
   };
   const pressLine = async () => {
-    // With lines picked, OK is for going on, and never takes one of them away.
+    // With lines picked, OK goes on and never takes one away.
     if (!isLines) await listing.toggle();
     await goToLine();
   };
@@ -66,7 +66,7 @@
 
 <style>
   .list {
-    /* Not in rem: on the deck the browser of Linux does not make those larger with the rest. */
+    /* Not in rem: on the deck Linux does not enlarge those with the rest. */
     --places: 2.9em 1.6em 3em 2.2em 2.6em minmax(0, 1fr);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);

@@ -73,7 +73,6 @@
     border-radius: 4px;
     font-size: 0.7rem;
   }
-  /* A mouse needs less room than a finger, and the screen makes every button larger. */
   section button[type] {
     min-height: 27px;
   }

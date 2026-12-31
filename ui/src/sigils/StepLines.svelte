@@ -14,7 +14,6 @@
   const canFill = $derived(session.shows('Fill with'));
 </script>
 
-<!-- What can be done with all lines that are picked. -->
 <ButtonRow>
   <Button onclick={listing.copy}>Copy</Button>
   <Button onclick={listing.cut}>Cut</Button>

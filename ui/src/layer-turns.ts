@@ -1,7 +1,7 @@
 import { createTurns } from './turns';
 import type { Song } from './types/Song';
 
-/** Does changes of a layer one after the other. With a layer less, or in another part, its number can be another one. */
+/** With a layer less, or in another part, its number is of another one. */
 export const createLayerTurns = (song: () => Pick<Song, 'open' | 'layers'>) => {
   const inTurn = createTurns();
   const whileThere = <Result>(act: () => Result | Promise<Result>) => {

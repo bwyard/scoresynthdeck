@@ -17,7 +17,7 @@ const A_NAME = list('Back | Take this name');
 
 export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings | Help');
 
-// A name that somebody typed must never be written down, so only these are, and else the list it is in.
+// What somebody typed must never be written down, so only these are.
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
     'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
@@ -156,7 +156,7 @@ export const OUR_LISTS = [
   'Versions',
   'Which sounds show',
 ];
-/** What is in these would say what somebody typed or played. */
+/** What is in these says what somebody played or typed. */
 export const PLAYED = {
   screen: [
     ['Letters', /^$/],
@@ -167,7 +167,7 @@ export const PLAYED = {
     ['Piano keys', /^(Note|Key) \d/],
   ],
 } as const;
-// Only the name of such a list is from us. What is in it may be typed.
+// Only the name of such a list is ours. What is in it may be typed.
 export const LISTS = [
   'All kept loops',
   'All layers',

@@ -3,7 +3,6 @@ import type { Side } from './sides';
 
 export type Shown = {
   readonly name: string;
-  /** The closest one first. */
   readonly around: readonly string[];
   readonly isOnScreen: boolean;
   readonly isTurned: boolean;

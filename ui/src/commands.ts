@@ -1,6 +1,5 @@
 import type { Command } from './types/Command';
 
-/** Everything a button or a computer key can do, with its name on the screen. The deck has the list of all of them. */
 export const COMMANDS = {
   play: 'Play',
   record: 'Record',

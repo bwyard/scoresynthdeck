@@ -13,12 +13,10 @@
 
   type Props = {
     session: Session;
-    /** How wide and how high it is drawn, before it is made larger. */
     width: number;
     height: number;
     beat?: Page;
     knobCount?: number;
-    /** How many places are free before the first of them. */
     knobsFrom?: number;
   };
   const {

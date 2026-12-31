@@ -6,33 +6,24 @@ import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
 import type { When } from './types/When';
 
-/** The beat, or a layer by its number in the list. */
 export type LayerRow = {
   readonly layer: number | null;
   readonly name: string;
   readonly muted: boolean;
   readonly volume: number;
-  /** After how many bars it begins again, and whether that is with its part. The beat has one bar. */
   readonly bars: number;
   readonly isWhole: boolean;
-  /** How long it can be. A slow move can be longer than its part. */
   readonly most: number;
-  /** Whether it turns a knob, and has nothing that is loud or soft. */
   readonly isMove: boolean;
-  /** In which bars it is heard while it is on. */
   readonly when: When;
-  /** Whether it is so only here. */
   readonly different: boolean;
-  /** Whether it has more than one sound that can get a layer of its own. */
   readonly splits: boolean;
 };
 
-/** As loud as it was made. It is the middle of the slider, so that it can be louder too. */
 const AS_MADE = 1;
 export const LOUDEST = 2;
 export const LOUD_KNOB = 1;
 const OFF = 'Off';
-/** What it says beside the name, and what the knob calls it. */
 const HEARD: Readonly<Record<When, { readonly name: string; readonly about: string }>> = {
   always: { name: 'On', about: '' },
   lastBar: { name: 'Last bar only', about: 'last bar only' },
@@ -82,7 +73,6 @@ const roundText = ({ isMove, isWhole, bars, when }: LayerRow) => {
   return isWhole || when === 'lastBar' ? '' : `every ${bars === 1 ? 'bar' : barsText(bars)}`;
 };
 
-/** What is special about it, for beside its name. */
 export const aboutRow = (row: LayerRow) =>
   [roundText(row), HEARD[row.when].about, row.different ? 'different here' : '']
     .filter(Boolean)
