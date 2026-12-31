@@ -210,9 +210,9 @@ impl Layer {
             .fold(self, |layer, (from, to)| layer.without(&(from..=to)))
     }
 
-    /// Changes its notes. When none is left, it keeps the sound that they had.
+    /// Changes its notes. When none is left, it keeps the sound that they had, or the first of more.
     pub(crate) fn with_notes(&mut self, change: impl FnOnce(&mut Vec<Note>)) {
-        let sound = self.voice().copied();
+        let sound = self.voices().next().copied();
         change(&mut self.notes);
         self.sound = sound.filter(|_| self.is_silent());
     }
@@ -223,6 +223,11 @@ impl Layer {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.is_silent() && self.sweep.is_none()
+    }
+
+    /// Whether it waits for a first note with the sound that the piano has then.
+    pub fn waits_for_piano(&self) -> bool {
+        self.is_empty() && self.sound.is_none()
     }
 
     /// Whether nothing of it is heard by itself. A move is not.
@@ -728,7 +733,7 @@ impl Song {
 
     /// With a layer for the first notes of this sound. One for the piano is only added when none waits yet.
     fn with_new_layer(mut self, sound: Option<Part>) -> Self {
-        let waits = |it: &Layer| !it.muted && it.is_empty() && it.sound.is_none();
+        let waits = |it: &Layer| !it.muted && it.waits_for_piano();
         if sound.is_some() || !self.layers.iter().any(waits) {
             self.layers.push(Layer {
                 output: self.mix.keys,

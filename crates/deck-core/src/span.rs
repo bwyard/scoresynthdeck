@@ -247,7 +247,10 @@ impl Song {
                 part,
                 note,
             } => {
-                let voice = self.parts.get(usize::from(part)).copied();
+                let voice = match span.track {
+                    Track::Layer { layer } => self.voice_for(layer, part),
+                    Track::Beat { .. } => self.parts.get(usize::from(part)).copied(),
+                };
                 let Some(voice) = voice.filter(|_| note < NOTES && every >= CLOSEST) else {
                     return self;
                 };
