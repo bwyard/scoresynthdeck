@@ -136,3 +136,6 @@ pub(super) fn keep_sound<S>(
         }
     });
 }
+
+#[cfg(test)]
+mod tests;

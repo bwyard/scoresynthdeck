@@ -1,7 +1,8 @@
 //! Hold to repeat from a MIDI pad to the recording, the window and the saved song.
 
-use super::faults::{Plugs, RATE, USUAL, told};
+use super::faults::told;
 use super::news::Window;
+use super::pretend::speaker::{Plugs, RATE, USUAL};
 use super::{App, locked};
 use crate::midi::Device;
 use deck_core::{BEAT, Change, Event, Grid, NoteLength, Order, SOUNDS, STEP, Shape};

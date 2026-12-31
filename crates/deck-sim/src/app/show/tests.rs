@@ -2,7 +2,8 @@
 
 use super::next_song::LAST;
 use super::*;
-use crate::app::faults::{Plugs, RATE, USUAL, told};
+use crate::app::faults::told;
+use crate::app::pretend::speaker::{Plugs, RATE, USUAL};
 use crate::app::stage::LOCKED;
 use deck_core::{BAR, Change, Event, KEYS, Layer, Note, Part, SAMPLE, STEP, Sample, Take, Wave};
 use deck_files::Saved;

@@ -1,3 +1,5 @@
+pub mod speaker;
+
 use super::news::Window;
 use super::{App, locked};
 use crate::audio::{self, Moment, Wires};

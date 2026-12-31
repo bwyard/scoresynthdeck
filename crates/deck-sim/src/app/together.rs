@@ -2,8 +2,9 @@
 //! our own, loops of different length, a fill, an ending and a swing.
 
 use super::App;
-use super::faults::{Plugs, RATE, USUAL, told};
+use super::faults::told;
 use super::news::Window;
+use super::pretend::speaker::{Plugs, RATE, USUAL};
 use crate::loops;
 use deck_core::{
     Arrange, BAR, BEAT, Change, Ending, EndingKind, Extra, KEYS, Layer, Note, Order, Output, Part,

@@ -1,8 +1,8 @@
 //! How long the loop is, from a MIDI pad or the window to the ear.
 
 use super::App;
-use super::faults::{Plugs, RATE, USUAL};
 use super::news::Window;
+use super::pretend::speaker::{Plugs, RATE, USUAL};
 use super::rolls::{notes, wait};
 use super::stage::LOCKED;
 use crate::midi::Device;

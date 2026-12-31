@@ -1,5 +1,5 @@
 use super::App;
-use super::faults::{Plugs, RATE, USUAL};
+use super::pretend::speaker::{Plugs, RATE, USUAL};
 use super::rolls::{notes, wait};
 use crate::midi::Device;
 use deck_core::{Change, Grid, HowFar, Order, Pull, STEP};

@@ -193,7 +193,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::faults::{Plugs, RATE, USUAL, told};
+    use super::super::faults::told;
+    use super::super::pretend::speaker::{Plugs, RATE, USUAL};
     use super::*;
     use crate::midi::Device;
     use deck_core::loudest;
