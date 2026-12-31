@@ -1,54 +1,11 @@
 import { COMMANDS } from './commands';
 import { LENGTHS, TRIPLET } from './lengths';
 import { RECORDED } from './pulling.svelte';
-import type { Side } from './session.svelte';
 import { PAGES } from './settings';
 import { WAYS } from './sharing.svelte';
+import type { Side } from './sides';
 import { DIALS } from './strip';
 import { PUSHES, TAP } from './tapping.svelte';
-
-/**
- * Every name that click notes can have. They are all from us. Whatever is not in here may have been named by somebody,
- * so it is never written down, only which list it is in.
- */
-export const PAGE_NAMES: Readonly<Record<Side, string>> = {
-  pads: 'Main',
-  beat: 'Steps of this sound',
-  grid: 'Beat grid',
-  steps: 'Notes',
-  layers: 'Layers',
-  sweep: 'Slow move',
-  loops: 'Kept loops',
-  pull: 'Quantize',
-  sounds: 'Sounds',
-  songs: 'Songs',
-  apart: 'Layers apart',
-  build: 'Build',
-  settings: 'Settings',
-  help: 'Help',
-  theremin: 'Theremin',
-  easy: 'Easier playing',
-  groups: 'Groups',
-  mixer: 'Mixer',
-  gear: 'Speaker and microphone',
-  looks: 'Screen and colours',
-  pad: 'Pads',
-  buttons: 'Buttons',
-  news: "What's new",
-  licences: 'Licences',
-  midi: 'MIDI knobs and pedals',
-  live: 'Playing live',
-  show: 'Songs for a show',
-  tapping: 'Tempo by hand',
-  shows: 'Which sounds show',
-  clicks: 'Click notes',
-  files: 'Open a sample',
-  record: 'Record a sample',
-  sample: 'Change a sample',
-  stops: 'Pads it stops',
-  kits: 'Drum kits',
-  chop: 'Cut up',
-};
 
 const list = (names: string) => names.split(' | ');
 const OF_SETTINGS = list('All settings | Next');
@@ -60,7 +17,7 @@ const A_NAME = list('Back | Take this name');
 
 export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings | Help');
 
-/** What is on every page of the screen. */
+// A name that somebody typed must never be written down, so only these are, and else the list it is in.
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
     'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
@@ -180,7 +137,6 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
 
 export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, side);
 
-/** What is around the screen, and what only a computer key or a MIDI device can do. */
 export const AROUND = list(
   'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Crossfader | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
@@ -192,7 +148,6 @@ const ELSEWHERE = [
   ),
 ];
 
-/** Lists in which every name is from us. */
 const OUR_LISTS = [
   'Help',
   'Groups of sounds',
@@ -212,7 +167,7 @@ const PLAYED = {
     ['Piano keys', /^(Note|Key) \d/],
   ],
 } as const;
-/** Every other list with something to press in it. Its name is from us, and what is in it may not be. */
+// Only the name of such a list is from us. What is in it may be typed.
 const LISTS = [
   'All kept loops',
   'All layers',
@@ -235,12 +190,10 @@ const LISTS = [
 ];
 
 export type Shown = {
-  /** Its name, as somebody hears or reads it. */
   readonly name: string;
-  /** What the parts around it are called, from the closest one on. */
+  /** The closest one first. */
   readonly around: readonly string[];
   readonly isOnScreen: boolean;
-  /** Something to turn or slide. */
   readonly isTurned: boolean;
 };
 
@@ -249,7 +202,6 @@ const isIn = (names: readonly string[], name: string) =>
   names.includes(name)
     ? name
     : names.find((it) => it.endsWith(MORE) && name.startsWith(it.slice(0, -MORE.length)));
-/** `Previous sound, Organ` is the button for the sound before. */
 const begins = (name: string) => [name, ...[', ', ': '].map((sign) => name.split(sign)[0] ?? '')];
 const known = (names: readonly string[], name: string) =>
   begins(name)
@@ -263,14 +215,12 @@ const onScreen = (side: Side, { name, around }: Shown) => {
 };
 const aroundScreen = ({ name, isTurned }: Shown) =>
   known([...AROUND, ...ELSEWHERE], name) ?? (isTurned ? 'Knobs' : undefined);
-/** Which key, letter or step it was is left out. */
 const played = ({ name, around, isOnScreen }: Shown) =>
   PLAYED[isOnScreen ? 'screen' : 'around'].find(
     ([list, looks]) => around.includes(list) || looks.test(name),
   )?.[0];
 
 export const UNKNOWN = 'Something else';
-/** What to call this in the notes. A name that is not surely from us becomes the list that it is in. */
 export const nameFor = (side: Side, shown: Shown) => {
   const name = played(shown) ?? (shown.isOnScreen ? onScreen(side, shown) : aroundScreen(shown));
   if (name !== undefined) return name;

@@ -1,4 +1,4 @@
-import type { Side } from './session.svelte';
+import type { Side } from './sides';
 import { savedAt } from './song';
 import type { Cut } from './types/Cut';
 import type { Part } from './types/Part';

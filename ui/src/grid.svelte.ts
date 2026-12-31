@@ -11,7 +11,7 @@ import type { Shown } from './listing';
 import type { Listing } from './listing.svelte';
 import { PIANO } from './parts';
 import { SAMPLE_PAGES } from './samples';
-import type { Side } from './session.svelte';
+import type { Side } from './sides';
 import type { Tape } from './tape.svelte';
 import type { DeckEvent } from './types/DeckEvent';
 import type { Part } from './types/Part';

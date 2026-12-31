@@ -1,7 +1,8 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { isCommand } from './commands';
-import { createSession, type Side } from './session.svelte';
+import { createSession } from './session.svelte';
+import type { Side } from './sides';
 import { button, createStore, open, status } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 

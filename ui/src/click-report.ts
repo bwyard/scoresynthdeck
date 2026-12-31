@@ -1,4 +1,5 @@
-import { AROUND, CONTROLS, isSide, PAGE_NAMES, TABS } from './click-names';
+import { AROUND, CONTROLS, isSide, TABS } from './click-names';
+import { PAGE_NAMES } from './sides';
 import type { ClickNote } from './types/ClickNote';
 
 /** Undo so soon after a press says that the press was a mistake. In milliseconds. */

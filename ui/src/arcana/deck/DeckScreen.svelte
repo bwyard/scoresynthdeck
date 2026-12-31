@@ -1,6 +1,7 @@
 <script lang="ts">
   import { KNOBS, PICTURE_BOX } from '../../device/measurements';
-  import type { Session, Side } from '../../session.svelte';
+  import type { Session } from '../../session.svelte';
+  import type { Side } from '../../sides';
   import BeatMore from '../../sigils/BeatMore.svelte';
   import BuildMore from '../../sigils/BuildMore.svelte';
   import ClickSettings from '../../sigils/ClickSettings.svelte';

@@ -69,6 +69,7 @@ import { createReturning } from './returning.svelte';
 import { createTalking } from './talking.svelte';
 import { createRuler } from './ruler.svelte';
 import { createShowing } from './showing.svelte';
+import type { Side } from './sides';
 import { TEMPO } from './song';
 import { type News, newsText, type Said } from './news';
 import { createTrying } from './trying.svelte';
@@ -100,44 +101,6 @@ const PAD_NOTES = { least: 21, most: 108 } as const;
 
 const FASTER = 5;
 
-/** What is on the screen now. `pads` is where it begins. */
-export type Side =
-  | 'pads'
-  | 'beat'
-  | 'grid'
-  | 'steps'
-  | 'layers'
-  | 'sweep'
-  | 'loops'
-  | 'pull'
-  | 'sounds'
-  | 'songs'
-  | 'apart'
-  | 'build'
-  | 'settings'
-  | 'help'
-  | 'theremin'
-  | 'easy'
-  | 'groups'
-  | 'mixer'
-  | 'gear'
-  | 'looks'
-  | 'pad'
-  | 'buttons'
-  | 'news'
-  | 'licences'
-  | 'midi'
-  | 'live'
-  | 'show'
-  | 'tapping'
-  | 'shows'
-  | 'clicks'
-  | 'files'
-  | 'record'
-  | 'sample'
-  | 'stops'
-  | 'kits'
-  | 'chop';
 /** What the first four knobs change on the main page. */
 export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */

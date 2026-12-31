@@ -1,8 +1,8 @@
-import { nameFor, PAGE_NAMES } from './click-names';
+import { nameFor } from './click-names';
 import { type Command, COMMANDS } from './commands';
 import type { Deck } from './deck';
 import { actionOf } from './keyboard';
-import type { Side } from './session.svelte';
+import { PAGE_NAMES, type Side } from './sides';
 import type { Arrow } from './steer';
 import type { ClickBy } from './types/ClickBy';
 import type { ClickFile } from './types/ClickFile';

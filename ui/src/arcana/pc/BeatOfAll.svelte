@@ -1,6 +1,5 @@
 <script lang="ts">
   import { partText } from '../../arranging';
-  import { PAGE_NAMES } from '../../click-names';
   import { COMMANDS } from '../../commands';
   import { beatOf, isStepNow, notesIn, stepText } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
@@ -9,6 +8,7 @@
   import { noteName } from '../../notes';
   import { colourOf, partName, PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
+  import { PAGE_NAMES } from '../../sides';
   import { isTune } from '../../song';
   import BackToGrid from '../../sigils/BackToGrid.svelte';
   import StepLength from '../../sigils/StepLength.svelte';
