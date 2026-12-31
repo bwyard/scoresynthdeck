@@ -1,14 +1,13 @@
 //! Plays the effects of a song that are made of boxes.
 
 use crate::effects::toward;
-use crate::mix::{Frame, Route, SILENCE};
-use crate::rig::{KICK, OWN, RIGS, Rig, part_number};
+use crate::mix::{Frame, SILENCE};
+use crate::rig::{KICK, OWN, Rig, part_number};
 use crate::row::{Row, follow};
 use crate::song::Song;
-use crate::strip::Through;
 use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
-use deck_song::PARTS;
+use deck_song::{PARTS, RIGS, Route, Through};
 use score_cables::{Chain, Clock, End, Held, Hit, Host, Now, Patch, Shelf, Stock, TICK, plus};
 
 /// How long the effect for the whole song takes to come and to go, and the way from one effect on into another.

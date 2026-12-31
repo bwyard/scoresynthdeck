@@ -1,16 +1,14 @@
 //! The parts of a song, such as its verse and its chorus, and the order they are played in. On the
 //! screen they are called parts. In the code a `Part` is already what a pad plays.
 
-use crate::ending::{Closing, Ending};
 use crate::extra::{self, Moment, Special, extra_of};
 use crate::hits::{Hit, are_sound};
-use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::song::{Due, Layer, Note, Song};
 use crate::span::Track;
 use crate::synth::BLOCK;
 use deck_song::{
-    BAR, BEAT, CutOff, Line, MAX_BARS, NOTES, PARTS, Point, STEP, STEPS, SectionName, Take, When,
-    Window,
+    BAR, BEAT, Closing, CutOff, Ending, Level, Line, MAX_BARS, NOTES, Output, PARTS, Point, Route,
+    STEP, STEPS, SectionName, Take, When, Window, is_as_made, is_first, is_volume,
 };
 use serde::{Deserialize, Serialize};
 

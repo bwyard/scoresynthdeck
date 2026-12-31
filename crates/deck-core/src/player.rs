@@ -1,8 +1,7 @@
 use crate::deck::{Heard, finish};
-use crate::effects::{Effects, SILENT};
-use crate::ending::{Closing, Door, EndingKind, Riser};
-use crate::mix::{Frame, Gain, GroupGains, Route, add, middle};
-use crate::mixer::has;
+use crate::effects::SILENT;
+use crate::ending::{Door, Riser};
+use crate::mix::{Frame, Gain, GroupGains, add, middle};
 use crate::movement::Clock;
 use crate::pull::Ahead;
 use crate::racks::Rigged;
@@ -14,7 +13,7 @@ use crate::sweep::{Grabs, Sounding, SweepDial, Turning};
 use crate::synth::{BLOCK, Event, Part, Press, Synth};
 use crate::table::{Asked, Lanes, Table};
 use crate::theremin::Theremin;
-use deck_song::{BAR, BEAT, PARTS, STEP, Swing};
+use deck_song::{BAR, BEAT, Closing, Effects, EndingKind, PARTS, Route, STEP, Swing};
 use std::sync::Arc;
 
 const LONGEST_TAIL_SECONDS: usize = 8;
@@ -797,9 +796,9 @@ impl Player {
         }
         let section = self.spot.and_then(|spot| self.song.place(spot.place));
         let section = section.map_or(own.0, |place| place.section);
-        let off = self.song.mixer.off;
+        let mixer = self.song.mixer;
         let due = round.due(tick - began, self.song.mix.beat);
-        for due in due.filter(|due| due.layer.is_some() || !has(off, due.part)) {
+        for due in due.filter(|due| due.layer.is_some() || !mixer.is_off(due.part)) {
             let was_played = |ahead: &Ahead| {
                 (ahead.part, ahead.note, ahead.at) == (due.part, due.note, tick - self.origin)
             };

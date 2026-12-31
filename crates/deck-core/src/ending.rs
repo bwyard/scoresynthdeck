@@ -1,14 +1,11 @@
-//! How a place in the order of a song ends, just before the next one begins.
+//! What is heard when a place in the order of a song ends.
 
-use crate::mix::is_first;
 use crate::shape::glide;
 use crate::song::Song;
 use crate::synth::BLOCK;
-use deck_song::BEAT;
-use serde::{Deserialize, Serialize};
+use deck_song::{Closing, Ending, EndingKind, is_first};
 use std::f32::consts::PI;
 
-const MOST_BEATS: u8 = 64;
 /// How long it takes to go silent, and to come back when that is changed. A jump would click.
 const CLOSE_SECONDS: f32 = 0.005;
 /// How fast the noise is, from its beginning to its end, in hertz.
@@ -18,68 +15,6 @@ const LOUDEST: f32 = 0.35;
 /// How much of the noise around its pitch is left in it.
 const WIDTH: f32 = 0.6;
 const SILENT: f32 = 1e-5;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub enum EndingKind {
-    /// Nothing is heard, and what comes next begins by itself.
-    Silence,
-    /// Noise that gets higher and louder.
-    Rise,
-    /// Everything gets softer, until it is silent.
-    Fade,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-pub struct Ending {
-    pub kind: EndingKind,
-    /// How long before the end it begins. It never takes longer than its place.
-    pub beats: u8,
-}
-
-/// Where an ending is: 0 when it begins, and 1 when it is over.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Closing {
-    pub kind: EndingKind,
-    pub passed: f32,
-}
-
-impl Ending {
-    pub(crate) fn kept(self) -> Self {
-        Self {
-            beats: self.beats.clamp(1, MOST_BEATS),
-            ..self
-        }
-    }
-
-    pub(crate) fn is_sound(self) -> bool {
-        (1..=MOST_BEATS).contains(&self.beats)
-    }
-
-    /// Where it is at this moment of a place that is so long, in ticks.
-    pub(crate) fn at(self, tick: f64, span: i64) -> Option<Closing> {
-        let length = (i64::from(self.beats) * BEAT).min(span).max(1);
-        let passed = (tick - (span - length) as f64) / length as f64;
-        // A part that was made shorter goes on until its bar is over.
-        (passed >= 0.0).then_some(Closing {
-            kind: self.kind,
-            passed: passed.min(1.0) as f32,
-        })
-    }
-}
-
-impl Closing {
-    /// How loud everything is.
-    fn openness(self) -> f32 {
-        match self.kind {
-            EndingKind::Silence => 0.0,
-            EndingKind::Rise => 1.0,
-            EndingKind::Fade => (1.0 - self.passed) * (1.0 - self.passed),
-        }
-    }
-}
 
 /// How far the song is open: at 1 it is as loud as ever, and at 0 it is silent.
 #[derive(Clone, Copy, Debug)]
@@ -205,25 +140,12 @@ impl Song {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_song::BAR;
+    use deck_song::BEAT;
 
     const RATE: u32 = 48_000;
 
     fn ending(kind: EndingKind, beats: u8) -> Ending {
         Ending { kind, beats }
-    }
-
-    #[test]
-    fn an_ending_is_only_at_the_end_and_never_longer_than_its_place() {
-        let bar = ending(EndingKind::Fade, 4);
-        let at = |tick: i64, span| bar.at(tick as f64, span).map(|it| it.passed);
-        assert_eq!(at(0, 2 * BAR), None);
-        assert_eq!(at(BAR - 1, 2 * BAR), None);
-        assert_eq!(at(BAR, 2 * BAR), Some(0.0));
-        assert_eq!(at(BAR + BAR / 2, 2 * BAR), Some(0.5));
-        assert_eq!(at(2 * BAR, 2 * BAR), Some(1.0));
-        assert_eq!(at(2 * BAR + 1, 2 * BAR), Some(1.0));
-        assert_eq!(at(0, BEAT), Some(0.0));
     }
 
     #[test]

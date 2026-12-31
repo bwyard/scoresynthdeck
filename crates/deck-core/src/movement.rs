@@ -2,12 +2,12 @@
 
 use crate::sounds::Sound;
 use crate::synth::Part;
+use deck_song::{Movement, SPEEDS};
 use deck_sounds::KNOBS;
 use prime_interp::smoothstep;
 use prime_osc::{lfo_sine, lfo_square, lfo_triangle};
 use prime_random::prng_next;
 use prime_signal::low_pass;
-use serde::{Deserialize, Serialize};
 
 /// What can be moved: these three, and after them the knobs of the sound that are not a list.
 const PITCH: usize = 0;
@@ -38,7 +38,7 @@ enum Speed {
     Beats(f64),
 }
 
-const SPEEDS: [Speed; 11] = [
+const EACH_SPEED: [Speed; SPEEDS] = [
     Speed::Free(0.1),
     Speed::Free(0.4),
     Speed::Free(1.5),
@@ -52,100 +52,39 @@ const SPEEDS: [Speed; 11] = [
     Speed::Beats(0.25),
 ];
 
-/// How a part moves by itself. Every value goes from 0 to 1.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-#[serde(default)]
-pub struct Movement {
-    /// Goes through the pitch, the filter, the loudness and the knobs of the sound that are not a list.
-    pub what: f32,
-    /// At 0 nothing moves.
-    pub amount: f32,
-    /// Goes through five free speeds, and then six that keep time with the song.
-    pub speed: f32,
-    /// Goes through smooth, zigzag, jump and drift.
-    pub kind: f32,
+/// Whether it is the pitch that moves, or would.
+pub(crate) fn is_of_pitch(movement: Movement, sound: &Sound) -> bool {
+    target(movement, sound) == PITCH
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub enum MovementDial {
-    What,
-    Amount,
-    Speed,
-    Kind,
+fn target(movement: Movement, sound: &Sound) -> usize {
+    let knobs = sound.moving_knobs();
+    let at = chosen(movement.what, FIRST_KNOB + knobs.clone().count());
+    at.checked_sub(FIRST_KNOB)
+        .and_then(|at| knobs.clone().nth(at))
+        .map_or(at, |knob| FIRST_KNOB + knob)
 }
 
-impl Default for Movement {
-    /// Moves nothing. The rest is a wobble of the pitch, for when the amount is turned up.
-    fn default() -> Self {
-        Self {
-            what: 0.1,
-            amount: 0.0,
-            speed: 3.5 / SPEEDS.len() as f32,
-            kind: 0.125,
+/// How many rounds it has gone, `blocks` after its note began.
+fn rounds(movement: Movement, blocks: u32, clock: Clock, block_seconds: f32) -> f64 {
+    let speed = EACH_SPEED.get(chosen(movement.speed, SPEEDS));
+    match speed.copied().unwrap_or(Speed::Free(1.0)) {
+        Speed::Free(rounds) => f64::from(blocks) * f64::from(block_seconds) * rounds,
+        Speed::Beats(beats) => {
+            let now = clock.beat;
+            now.unwrap_or_else(|| f64::from(blocks) * clock.beats_per_block) / beats
         }
     }
 }
 
-impl Movement {
-    #[must_use]
-    pub(crate) fn with(mut self, dial: MovementDial, value: f32) -> Self {
-        if value.is_finite() {
-            let place = match dial {
-                MovementDial::What => &mut self.what,
-                MovementDial::Amount => &mut self.amount,
-                MovementDial::Speed => &mut self.speed,
-                MovementDial::Kind => &mut self.kind,
-            };
-            *place = value.clamp(0.0, 1.0);
-        }
-        self
-    }
-
-    pub(crate) fn values(&self) -> [f32; 4] {
-        [self.what, self.amount, self.speed, self.kind]
-    }
-
-    fn is_on(self) -> bool {
-        self.amount > 0.0
-    }
-
-    /// Whether it is the pitch that moves, or would.
-    pub(crate) fn is_of_pitch(self, sound: &Sound) -> bool {
-        self.target(sound) == PITCH
-    }
-
-    fn target(self, sound: &Sound) -> usize {
-        let knobs = sound.moving_knobs();
-        let at = chosen(self.what, FIRST_KNOB + knobs.clone().count());
-        at.checked_sub(FIRST_KNOB)
-            .and_then(|at| knobs.clone().nth(at))
-            .map_or(at, |knob| FIRST_KNOB + knob)
-    }
-
-    /// How many rounds it has gone, `blocks` after its note began.
-    fn rounds(self, blocks: u32, clock: Clock, block_seconds: f32) -> f64 {
-        let speed = SPEEDS.get(chosen(self.speed, SPEEDS.len()));
-        match speed.copied().unwrap_or(Speed::Free(1.0)) {
-            Speed::Free(rounds) => f64::from(blocks) * f64::from(block_seconds) * rounds,
-            Speed::Beats(beats) => {
-                let now = clock.beat;
-                now.unwrap_or_else(|| f64::from(blocks) * clock.beats_per_block) / beats
-            }
-        }
-    }
-
-    /// Where it is in its round, from -1 to 1.
-    fn place(self, rounds: f64, seed: u32) -> f32 {
-        let phase = rounds.rem_euclid(1.0) as f32;
-        match chosen(self.kind, 4) {
-            0 => lfo_sine(phase),
-            1 => lfo_triangle(phase),
-            2 => lfo_square(phase, 0.5),
-            _ => drift(seed, rounds.floor() as i64 as u32, phase),
-        }
+/// Where it is in its round, from -1 to 1.
+fn place_of(movement: Movement, rounds: f64, seed: u32) -> f32 {
+    let phase = rounds.rem_euclid(1.0) as f32;
+    match chosen(movement.kind, 4) {
+        0 => lfo_sine(phase),
+        1 => lfo_triangle(phase),
+        2 => lfo_square(phase, 0.5),
+        _ => drift(seed, rounds.floor() as i64 as u32, phase),
     }
 }
 
@@ -195,7 +134,7 @@ pub(crate) struct Moved([f32; TARGETS]);
 impl Moved {
     fn wanted(part: &Part, sound: &Sound, place: f32) -> Self {
         let Movement { amount, .. } = part.movement;
-        let target = part.movement.target(sound);
+        let target = target(part.movement, sound);
         let by = match target {
             PITCH => MOST_NOTES * amount * amount * place,
             FILTER => around(
@@ -278,8 +217,8 @@ impl Mover {
             return self.now;
         }
         let wanted = if movement.is_on() {
-            let rounds = movement.rounds(blocks, clock, block_seconds);
-            Moved::wanted(part, sound, movement.place(rounds, self.seed))
+            let rounds = rounds(movement, blocks, clock, block_seconds);
+            Moved::wanted(part, sound, place_of(movement, rounds, self.seed))
         } else {
             Moved::default()
         };
@@ -381,7 +320,7 @@ mod tests {
     fn every_kind_has_its_own_way_through_a_round() {
         let way = |kind: f32| {
             [0.0, 0.125, 0.25, 0.375, 0.5, 0.75, 0.875, 1.125]
-                .map(|rounds| moving(0.0, kind).place(rounds, 1))
+                .map(|rounds| place_of(moving(0.0, kind), rounds, 1))
         };
         let half = 0.5_f32.sqrt();
         let ways = [
@@ -398,9 +337,9 @@ mod tests {
         }
         for kind in [0.75, 1.0] {
             let drifting = moving(0.0, kind);
-            assert_eq!(drifting.place(2.25, 7), drift(7, 2, 0.25));
+            assert_eq!(place_of(drifting, 2.25, 7), drift(7, 2, 0.25));
             // The count-in is before the first beat.
-            assert_eq!(drifting.place(-0.75, 7), drift(7, u32::MAX, 0.25));
+            assert_eq!(place_of(drifting, -0.75, 7), drift(7, u32::MAX, 0.25));
         }
     }
 
@@ -417,7 +356,7 @@ mod tests {
                 speed: (at as f32 + 0.5) / 11.0,
                 ..Movement::default()
             };
-            let rounds = |clock| movement.rounds(second, clock, BLOCK_SECONDS);
+            let rounds = |clock| rounds(movement, second, clock, BLOCK_SECONDS);
             assert!((rounds(STILL) - expected).abs() < 1e-3, "{at}");
             // The song has gone on for 3 beats, and the note for 2.
             let with_song = if at < 5 { expected } else { expected * 1.5 };
@@ -430,11 +369,11 @@ mod tests {
         for sound in &SOUNDS {
             let knobs: Vec<_> = sound.moving_knobs().map(|knob| FIRST_KNOB + knob).collect();
             let all = [vec![PITCH, FILTER, LOUDNESS], knobs].concat();
-            for (at, target) in all.iter().enumerate() {
+            for (at, wanted) in all.iter().enumerate() {
                 let what = (at as f32 + 0.5) / all.len() as f32;
-                assert_eq!(moving(what, 0.0).target(sound), *target, "{}", sound.name);
+                assert_eq!(target(moving(what, 0.0), sound), *wanted, "{}", sound.name);
             }
-            assert_eq!(moving(1.0, 0.0).target(sound), all[all.len() - 1]);
+            assert_eq!(target(moving(1.0, 0.0), sound), all[all.len() - 1]);
         }
     }
 

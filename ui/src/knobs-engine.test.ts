@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import easy from '../../crates/deck-song/src/easy.rs?raw';
 import effects from '../../crates/deck-core/src/effects.rs?raw';
 import movement from '../../crates/deck-core/src/movement.rs?raw';
-import shape from '../../crates/deck-core/src/shape.rs?raw';
 import song from '../../crates/deck-core/src/song.rs?raw';
 import sounds from '../../crates/deck-core/src/sounds.rs?raw';
+import easy from '../../crates/deck-song/src/easy.rs?raw';
+import effectSettings from '../../crates/deck-song/src/effects.rs?raw';
+import movementSettings from '../../crates/deck-song/src/movement.rs?raw';
+import shape from '../../crates/deck-song/src/shape.rs?raw';
 import time from '../../crates/deck-song/src/time.rs?raw';
 import { NO_HELP, SETTINGS } from './easy';
 import { ECHO_TIMES, NO_EFFECTS } from './effects';
@@ -55,7 +57,7 @@ describe('the window names what the engine does', () => {
   });
 
   it('for every speed: first the free ones, from slow to fast, then those in time', () => {
-    const list = found(movement, /const SPEEDS: \[Speed; \d+\] = \[([^\]]+)\]/);
+    const list = found(movement, /const EACH_SPEED: \[Speed; SPEEDS\] = \[([^\]]+)\]/);
     const bar = found(movement, /const BEATS_IN_A_BAR: f64 = ([\d.]+);/);
     const beats = [...list.matchAll(/Beats\((.+)\)/g)].map(([, count = '']) =>
       count
@@ -87,7 +89,7 @@ describe('the window names what the engine does', () => {
   });
 
   it('for every way to move', () => {
-    const ways = found(movement, /match chosen\(self\.kind, \d+\) \{([^}]+)\}/);
+    const ways = found(movement, /match chosen\(movement\.kind, \d+\) \{([^}]+)\}/);
     const calls = [...ways.matchAll(/=> (\w+)\(/g)].map(([, call]) => call);
     const names = {
       lfo_sine: 'Smooth',
@@ -97,7 +99,7 @@ describe('the window names what the engine does', () => {
     };
     expect(calls).toEqual(Object.keys(names));
     expect(KINDS).toEqual(Object.values(names));
-    expect(Number(found(movement, /chosen\(self\.kind, (\d+)\)/))).toBe(KINDS.length);
+    expect(Number(found(movement, /chosen\(movement\.kind, (\d+)\)/))).toBe(KINDS.length);
   });
 
   it('for everything that can move', () => {
@@ -123,7 +125,7 @@ describe('the window names what the engine does', () => {
 describe('the window begins as the engine does', () => {
   it('with the effects', () => {
     const { echo, echoTime, reverb, room } = NO_EFFECTS;
-    const start = startOf(effects, 'fn default\\(\\) -> Self \\{\\s*Self', [
+    const start = startOf(effectSettings, 'fn default\\(\\) -> Self \\{\\s*Self', [
       'echo',
       'echo_time',
       'reverb',
@@ -134,14 +136,14 @@ describe('the window begins as the engine does', () => {
 
   it('with the movement', () => {
     const { what, amount, speed, kind } = STILL;
-    const start = startOf(movement, 'fn default\\(\\) -> Self \\{\\s*Self', [
+    const start = startOf(movementSettings, 'fn default\\(\\) -> Self \\{\\s*Self', [
       'what',
       'amount',
       'speed',
       'kind',
     ]);
-    const count = found(movement, /const SPEEDS: \[Speed; (\d+)\]/);
-    expect(start.map((text) => numberOf(text.replace('SPEEDS.len() as f32', count)))).toEqual([
+    const count = found(movementSettings, /const SPEEDS: usize = (\d+);/);
+    expect(start.map((text) => numberOf(text.replace('SPEEDS as f32', count)))).toEqual([
       what,
       amount,
       speed,

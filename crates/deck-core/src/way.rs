@@ -1,9 +1,9 @@
 //! The way of one sound to the table: straight there, or through an effect of the song.
 
 use crate::mix::{Frame, SILENCE};
-use crate::strip::Through;
 use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
+use deck_song::Through;
 use prime_signal::low_pass;
 
 /// How long a sound takes to come in on another way.

@@ -1,7 +1,7 @@
 //! What still sounds of the song before, while the next one plays. It has its own voices, levels and effects, so
 //! nothing of the new song changes how it rings out.
 
-use crate::mix::{Frame, Gain, Mix, SILENCE};
+use crate::mix::{Frame, Gain, SILENCE};
 use crate::player::Player;
 use crate::racks::Rigged;
 use crate::song::Song;
@@ -9,6 +9,7 @@ use crate::synth::{BLOCK, Event, Synth};
 use crate::table::{Carried, Lane, Lanes, Table};
 use crate::theremin::Theremin;
 use crate::way::Way;
+use deck_song::Mix;
 use std::sync::Arc;
 
 /// Echoes longer than this are faded out, so that the memory of the old song is free again.

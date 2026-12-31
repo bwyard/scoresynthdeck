@@ -1,9 +1,10 @@
 //! What the mixer does to one sound: where it is, and how much of it goes to echo and reverb.
 
 use crate::mix::{Speakers, is_first};
-use crate::rig::RIGS;
 use serde::{Deserialize, Serialize};
 
+/// Effects in a song.
+pub const RIGS: usize = 8;
 /// Where a slider begins that goes to both sides.
 const MIDDLE: f32 = 0.5;
 
@@ -26,13 +27,13 @@ impl Default for Through {
 }
 
 impl Through {
-    pub(crate) fn is_sound(self) -> bool {
+    pub fn is_sound(self) -> bool {
         usize::from(self.rig) <= RIGS && (0.0..=1.0).contains(&self.share)
     }
 
     /// This one, or the other if it is none.
     #[must_use]
-    pub(crate) fn or(self, other: Self) -> Self {
+    pub fn or(self, other: Self) -> Self {
         if self.rig == 0 { other } else { self }
     }
 }
@@ -74,7 +75,7 @@ impl Default for Strip {
 
 impl Strip {
     #[must_use]
-    pub(crate) fn with(mut self, dial: StripDial, value: f32) -> Self {
+    pub fn with(mut self, dial: StripDial, value: f32) -> Self {
         if value.is_finite() {
             let place = match dial {
                 StripDial::Place => &mut self.place,
@@ -86,7 +87,7 @@ impl Strip {
         self
     }
 
-    pub(crate) fn is_sound(&self) -> bool {
+    pub fn is_sound(&self) -> bool {
         [self.place, self.echo, self.reverb]
             .iter()
             .all(|x| (0.0..=1.0).contains(x))
@@ -95,7 +96,7 @@ impl Strip {
 
     /// What a sound gets that has a strip of its own and is in a layer that has one too.
     #[must_use]
-    pub(crate) fn and(self, other: Self) -> Self {
+    pub fn and(self, other: Self) -> Self {
         Self {
             place: self.place + other.place - MIDDLE,
             echo: (self.echo + other.echo).min(1.0),
@@ -105,22 +106,22 @@ impl Strip {
     }
 
     /// From -1 for left to 1 for right.
-    pub(crate) fn side(self) -> f32 {
+    pub fn side(self) -> f32 {
         (self.place - MIDDLE) * 2.0
     }
 
     /// Whether somebody put it anywhere but in the middle.
-    pub(crate) fn is_placed(self) -> bool {
+    pub fn is_placed(self) -> bool {
         self.side().abs() > 0.0
     }
 
     /// As it is heard from these speakers, but without them.
     #[must_use]
-    pub(crate) fn heard_from(self, speakers: Speakers) -> Self {
+    pub fn heard_from(self, speakers: Speakers) -> Self {
         self.with(StripDial::Place, self.place + speakers.side() / 2.0)
     }
 
-    pub(crate) fn sends(self) -> [f32; 2] {
+    pub fn sends(self) -> [f32; 2] {
         [self.echo, self.reverb]
     }
 }

@@ -4,7 +4,7 @@ use super::boxes::{BoxKind, chosen, dial};
 use super::moves::{RigCause, RigTarget};
 use super::{Rig, end, start};
 use crate::ready::{BEATS, READY};
-use crate::strip::Through;
+use deck_song::Through;
 use score_cables::{Cable, Dial, End, Id, Module, Mover, Patch};
 use serde::{Deserialize, Serialize};
 

@@ -1,13 +1,11 @@
 //! A slow move: a knob that somebody turned while recording, or from here to there over some bars. The song turns
 //! it by itself from then on.
 
-use crate::effects::EffectDial;
 use crate::sample::Sample;
-use crate::shape::ShapeDial;
 use crate::song::{Layer, Song};
 use crate::sounds::sound_at;
 use crate::synth::Part;
-use deck_song::{BAR, BEAT, PARTS, When};
+use deck_song::{BAR, BEAT, EffectDial, PARTS, ShapeDial, When};
 use deck_sounds::KNOBS;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;

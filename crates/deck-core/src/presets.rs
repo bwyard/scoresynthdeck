@@ -1,6 +1,6 @@
-use crate::shape::Shape;
 use crate::sounds::{SOUNDS, Sound, sound_at};
 use crate::synth::Part;
+use deck_song::Shape;
 use deck_sounds::{KNOBS, middle_of};
 
 /// A sound that is ready to play: one of the synths, with its knobs and its shape set.

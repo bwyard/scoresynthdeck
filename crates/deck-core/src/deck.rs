@@ -1,6 +1,6 @@
 use crate::hands::{Hands, Moment};
 use crate::leaving::Leaving;
-use crate::mix::{Frame, Gain, Mix, Route, SILENCE, middle};
+use crate::mix::{Frame, Gain, SILENCE, middle};
 use crate::movement::Clock;
 use crate::player::{Beat, Led, Player};
 use crate::pull::Ahead;
@@ -16,7 +16,7 @@ use crate::toggle::Toggled;
 use crate::way::Way;
 use crate::wheels::Hand;
 use crate::words::{Turn, Words};
-use deck_song::{Grid, KEYS, NOTES, Notes, PARTS, Swing};
+use deck_song::{Grid, KEYS, Mix, NOTES, Notes, PARTS, Route, Swing};
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 

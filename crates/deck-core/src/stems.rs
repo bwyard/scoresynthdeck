@@ -2,12 +2,10 @@
 //! long, and together they have every note of the whole one.
 
 use crate::alike::{Kind, kinds};
-use crate::mix::Level;
-use crate::mixer::Mixer;
 use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Layer, Song};
-use crate::strip::Strip;
+use deck_song::{Level, Mixer, Strip};
 use std::collections::BTreeSet;
 
 const BEAT: &str = "Beat";

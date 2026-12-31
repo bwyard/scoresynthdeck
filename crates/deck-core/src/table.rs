@@ -1,14 +1,12 @@
 //! The last part of the way of every sound: all that sounds comes together here, and goes to the speakers.
 
-use crate::effects::{Effects, Own, Rack, Wanted};
+use crate::effects::{Own, Rack, Wanted};
 use crate::mix::{Frame, SILENCE, add};
-use crate::mixer::Mixer;
 use crate::racks::{Racks, Rigged};
-use crate::rig::RIGS;
 use crate::ringing::fading;
 use crate::shape::glide;
 use crate::synth::BLOCK;
-use deck_song::PARTS;
+use deck_song::{Effects, Mixer, PARTS, RIGS};
 use prime_signal::low_pass;
 use score_cables::{Held, plus};
 

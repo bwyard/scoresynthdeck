@@ -1,23 +1,19 @@
-use crate::effects::{EffectDial, Effects};
 use crate::extra::{Extra, Special};
 use crate::hits::Hit;
-use crate::mix::{
-    LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
-};
-use crate::mixer::{Mixer, MixerDial};
 use crate::notes::NoteChange;
 use crate::pull::Pull;
-use crate::rig::{RIGS, Rig, RigChange, Sent};
+use crate::rig::{Rig, RigChange, Sent};
 use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section};
 use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
 use crate::split::Together;
-use crate::strip::{Strip, StripDial, Through};
 use crate::sweep::{Sweep, SweepDial};
 use crate::synth::{Part, first_parts};
 use deck_song::{
-    BAR, Easy, Line, MAX_BARS, NOTES, PARTS, Point, STEP, STEPS, SectionName, Swing, Take, When,
+    BAR, Easy, EffectDial, Effects, Level, Line, MAX_BARS, MOST_VOLUME, Mix, MixDial, Mixer,
+    MixerDial, NOTES, Output, PARTS, Point, RIGS, Route, STEP, STEPS, SectionName, Source,
+    Speakers, Strip, StripDial, Swing, Take, Through, When, as_made, is_as_made, is_first,
 };
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
@@ -724,7 +720,7 @@ impl Song {
                 });
             }
             Change::Loudness { layer, volume } if volume.is_finite() => {
-                let volume = volume.clamp(0.0, LOUDEST);
+                let volume = volume.clamp(0.0, MOST_VOLUME);
                 self.with_level(layer, |level| Level { volume, ..level });
             }
             Change::Round { layer, bars } => return self.with_round(layer, bars),

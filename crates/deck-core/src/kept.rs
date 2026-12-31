@@ -1,10 +1,8 @@
 //! A loop that is kept apart from its song, to go on with it in another one.
 
-use crate::mixer::has;
 use crate::rig::taken;
 use crate::song::{Layer, Song};
-use crate::strip::{Strip, Through};
-use deck_song::{BAR, PARTS, When};
+use deck_song::{BAR, PARTS, Strip, Through, When};
 use std::mem::take;
 
 const BEAT: &str = "Beat";
@@ -78,7 +76,7 @@ impl Song {
     fn beat_as_layer(&self) -> Layer {
         Layer {
             notes: (0..PARTS as u8)
-                .filter(|part| !has(self.mixer.off, *part))
+                .filter(|part| !self.mixer.is_off(*part))
                 .flat_map(|part| self.beat_of(part))
                 .collect(),
             volume: self.beat.volume,

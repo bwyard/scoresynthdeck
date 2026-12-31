@@ -8,9 +8,9 @@ mod saved;
 mod units;
 
 use crate::ready::{BEATS, READY, Slider};
-use crate::strip::Through;
 pub use boxes::{BoxDial, BoxKind, BoxSpec, box_specs};
 pub use change::RigChange;
+use deck_song::{RIGS, Through};
 pub(crate) use in_song::taken;
 pub use in_song::{MOST_POINTS, Sent, points};
 pub(crate) use moves::{KICK, OWN, part_number};
@@ -22,8 +22,6 @@ use serde::{Deserialize, Serialize};
 pub use units::RigUnit;
 use units::Units;
 
-/// Effects in a song.
-pub const RIGS: usize = 8;
 const BOXES: usize = 12;
 
 /// An effect of a song.

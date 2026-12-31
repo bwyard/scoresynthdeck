@@ -1,9 +1,8 @@
 //! Effects in a row: where the sound of each one goes on.
 
 use crate::effects::toward;
-use crate::rig::RIGS;
 use crate::shape::glide;
-use crate::strip::Through;
+use deck_song::{RIGS, Through};
 use std::cmp::Reverse;
 
 const IN_ORDER: [u8; RIGS] = [0, 1, 2, 3, 4, 5, 6, 7];

@@ -1,25 +1,25 @@
 use crate::alone::{Under, Waiting};
-use crate::effects::EffectDial;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
 use crate::loudest::loudest;
-use crate::mix::{Frame, Gain, Levels, Mix, Route, SILENCE, is_first};
-use crate::mixer::{Mixer, has};
-use crate::movement::{Clock, KNOB_SECONDS, Movement, MovementDial, Mover};
+use crate::mix::{Frame, Gain, SILENCE};
+use crate::movement::{Clock, KNOB_SECONDS, Mover};
 use crate::presets::name_of;
 use crate::sample::{Cut, Play, SAMPLE, Sample};
 use crate::sampler;
 use crate::score::Instruments;
 use crate::sections::STEP_VELOCITY;
-use crate::shape::{Shape, ShapeDial, Shaper, glide, left, soften};
+use crate::shape::{Shaper, glide, left, soften};
 use crate::song::{Note, Song};
 use crate::sounds::{SOUNDS, Sound, is_of_the_second_lot, sound_at};
-use crate::strip::{Strip, StripDial, Through};
 use crate::sweep::Swept;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
 use crate::wheels::Wheels;
-use deck_song::{KEYS, NOTES, PARTS};
+use deck_song::{
+    EffectDial, KEYS, Levels, Mix, Mixer, Movement, MovementDial, NOTES, PARTS, Route, Shape,
+    ShapeDial, Strip, StripDial, Through, is_first,
+};
 use deck_sounds::KNOBS;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
@@ -381,8 +381,7 @@ impl Press {
     fn is_quiet(&self, mixer: Mixer) -> bool {
         let is_step = matches!(self.from, Some((_, None)));
         let is_played = self.from.is_none() && self.own.is_none();
-        (is_step || is_played) && has(mixer.off, self.part)
-            || is_step && has(mixer.quiet, self.part)
+        (is_step || is_played) && mixer.is_off(self.part) || is_step && mixer.is_quiet(self.part)
     }
 }
 
@@ -982,7 +981,7 @@ impl Synth {
                 velocity,
             } if usize::from(part) < PARTS && velocity > 0.0 => {
                 self.let_go(part, note);
-                if has(self.mixer.off, part) {
+                if self.mixer.is_off(part) {
                     return;
                 }
                 self.start(Press {

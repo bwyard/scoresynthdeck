@@ -3,11 +3,9 @@
 use super::boxes::BoxKind;
 use super::change::RigChange;
 use super::{RIGS, Rig};
-use crate::mix::SoundGroup;
-use crate::mixer::Mixer;
 use crate::row::follow;
 use crate::song::{Change, Layer, Song};
-use crate::strip::{Strip, Through};
+use deck_song::{Mixer, SoundGroup, Strip, Through};
 use serde::{Deserialize, Serialize};
 
 /// What all of them together may take. One is a thousandth of a core of a PC, as it was measured.

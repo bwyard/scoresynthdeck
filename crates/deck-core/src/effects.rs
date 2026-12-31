@@ -2,8 +2,8 @@
 
 use crate::limiter::Limiter;
 use crate::mix::{Frame, SILENCE, middle};
+use deck_song::Effects;
 use score_effects::{Echo, EchoSettings, Reverb, ReverbSettings, beats};
-use serde::{Deserialize, Serialize};
 
 /// How far apart the echoes are, in beats. The screen has a name for each of them.
 const ECHO_BEATS: [f32; 6] = [0.25, 1.0 / 3.0, 0.5, 0.75, 1.0, 2.0];
@@ -26,81 +26,11 @@ const REVERB_GAP: f32 = 0.3;
 /// Where the echo of a single sound has its dial, which says how often it repeats.
 const OWN_ECHO: f32 = 0.5;
 
-/// What is done to the whole song. Every value goes from 0 to 1.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-#[serde(default, rename_all = "camelCase")]
-pub struct Effects {
-    pub echo: f32,
-    /// Goes through six parts of a beat, so that the echoes stay in time with the song.
-    pub echo_time: f32,
-    pub reverb: f32,
-    /// From a small room to a hall.
-    pub room: f32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub enum EffectDial {
-    Echo,
-    EchoTime,
-    Reverb,
-    Room,
-}
-
-impl Default for Effects {
-    /// Changes nothing.
-    fn default() -> Self {
-        Self {
-            echo: 0.0,
-            echo_time: 7.0 / 12.0,
-            reverb: 0.0,
-            room: 0.5,
-        }
-    }
-}
-
-impl Effects {
-    pub fn of(self, dial: EffectDial) -> f32 {
-        match dial {
-            EffectDial::Echo => self.echo,
-            EffectDial::EchoTime => self.echo_time,
-            EffectDial::Reverb => self.reverb,
-            EffectDial::Room => self.room,
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn with(mut self, dial: EffectDial, value: f32) -> Self {
-        if value.is_finite() {
-            let place = match dial {
-                EffectDial::Echo => &mut self.echo,
-                EffectDial::EchoTime => &mut self.echo_time,
-                EffectDial::Reverb => &mut self.reverb,
-                EffectDial::Room => &mut self.room,
-            };
-            *place = value.clamp(0.0, 1.0);
-        }
-        self
-    }
-
-    pub(crate) fn is_sound(&self) -> bool {
-        [self.echo, self.echo_time, self.reverb, self.room]
-            .iter()
-            .all(|x| (0.0..=1.0).contains(x))
-    }
-
-    pub(crate) fn is_on(self) -> bool {
-        self.echo > 0.0 || self.reverb > 0.0
-    }
-
-    fn echo_seconds(self, tempo: f32) -> f32 {
-        let last = ECHO_BEATS.len() - 1;
-        let at = (self.echo_time * ECHO_BEATS.len() as f32) as usize;
-        let count = ECHO_BEATS.get(at.min(last)).copied().unwrap_or(1.0);
-        beats(count, tempo).min(LONGEST_ECHO)
-    }
+fn echo_seconds(effects: Effects, tempo: f32) -> f32 {
+    let last = ECHO_BEATS.len() - 1;
+    let at = (effects.echo_time * ECHO_BEATS.len() as f32) as usize;
+    let count = ECHO_BEATS.get(at.min(last)).copied().unwrap_or(1.0);
+    beats(count, tempo).min(LONGEST_ECHO)
 }
 
 /// What the effects of a song come down to at its tempo.
@@ -142,7 +72,7 @@ impl Wanted {
             reverb: effects.reverb * REVERB_LEVEL,
             echoes: EchoSettings {
                 amount: 1.0,
-                time: effects.echo_seconds(tempo),
+                time: echo_seconds(effects, tempo),
                 repeats: if is_on {
                     few + more * effects.echo
                 } else {
@@ -392,9 +322,9 @@ mod tests {
                 echo_time,
                 ..Effects::default()
             };
-            let seconds = effects.echo_seconds(TEMPO);
+            let seconds = echo_seconds(effects, TEMPO);
             assert!(near(seconds, wanted), "{echo_time} gives {seconds}");
-            assert!(near(effects.echo_seconds(TEMPO / 2.0), wanted * 2.0));
+            assert!(near(echo_seconds(effects, TEMPO / 2.0), wanted * 2.0));
         }
     }
 

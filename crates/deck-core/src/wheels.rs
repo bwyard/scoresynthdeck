@@ -1,6 +1,7 @@
 //! The two things for the left hand on a keyboard: the pitch, which springs back, and Mod. They change what is
 //! played by hand on the keys, while it sounds. The notes of the song stay as they are.
 
+use crate::movement::is_of_pitch;
 use crate::sounds::Sound;
 use crate::synth::Part;
 use prime_signal::low_pass;
@@ -59,7 +60,7 @@ impl Wheels {
             .brightness()
             .filter(|knob| part.knobs.get(*knob).is_some_and(|now| *now < BRIGHT));
         if has_movement {
-            let most = if part.movement.is_of_pitch(sound) {
+            let most = if is_of_pitch(part.movement, sound) {
                 (part.movement.amount + MORE_WOBBLE).min(1.0)
             } else {
                 1.0
@@ -70,7 +71,7 @@ impl Wheels {
         } else if let Some(knob) = bright.and_then(|knob| part.knobs.get_mut(knob)) {
             up(knob, 1.0);
         } else {
-            let most = if part.movement.is_of_pitch(sound) {
+            let most = if is_of_pitch(part.movement, sound) {
                 WOBBLE
             } else {
                 1.0
@@ -126,10 +127,9 @@ impl Hand {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::movement::Movement;
-    use crate::shape::Shape;
     use crate::sounds::SOUNDS;
     use crate::synth::first_parts;
+    use deck_song::{Movement, Shape};
 
     const BLOCK_SECONDS: f32 = 0.000_25;
 

@@ -1,11 +1,10 @@
 //! What the mixer does to a recording, or to a line of the theremin, from one block to the next.
 
 use crate::mix::{Frame, Gain, SILENCE};
-use crate::rig::RIGS;
-use crate::strip::{Strip, Through};
 use crate::synth::BLOCK;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
+use deck_song::{RIGS, Strip, Through};
 
 /// Recordings after these, in the layers of one part, are heard without echo and reverb of their own.
 pub(crate) const MOST_RECORDINGS: usize = 32;
