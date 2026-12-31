@@ -54,7 +54,7 @@ describe('the deck itself', () => {
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     expect(await app.buttonsOnOthers()).toEqual([]);
     expect(await app.textThatDoesNotFit()).toEqual([]);
     await app.pressOnScreen('New song');
@@ -97,7 +97,7 @@ describe('the deck itself', () => {
     app.touch(...PLAY);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.pressOnScreen('New song');
     await showsEmptyBeat(app);
     await app.pressOnScreen('Songs');

@@ -88,7 +88,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
       'Favorite | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
     ),
   ],
-  songs: list('New song | Save this song | Save its layers apart'),
+  songs: list('New song | Save this song | Export a sound file | Export its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
     'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | Own name | Take this name | Back | No name | Intro | Verse | Chorus | Bridge | Solo | Break | End | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Notes',
@@ -184,7 +184,7 @@ const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
-    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Export | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
   ),
 ];
 

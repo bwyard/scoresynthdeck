@@ -33,11 +33,11 @@ describe('the parts of a song', () => {
     const { user } = await openBuild();
     const said = () => screen.getAllByRole('status')[0];
     await user.click(button(/^Save/));
-    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+    await expect.poll(() => said()?.textContent).toBe('Saved. It is in Songs');
     await inMore(user, 'Layers');
     expect(said()).toHaveTextContent('100 is as loud as it was made');
     await user.click(button(/^Save/));
-    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+    await expect.poll(() => said()?.textContent).toBe('Saved. It is in Songs');
   });
 
   it('names, repeats, moves and takes out the chosen part', async () => {
