@@ -1262,7 +1262,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
         $effect(mixer.tell);
         $effect(grid.follow);
         $effect(() => {
-          if (side === 'grid') deck.knobsTurn(grid.part, grid.turnedLayer ?? null);
+          if (side === 'grid') deck.knobsTurn(grid.part, grid.layer ?? null);
           else deck.knobsTurn(selected, null);
         });
         $effect(() => {

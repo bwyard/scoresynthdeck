@@ -188,9 +188,8 @@ export const createGrid = (around: Around) => {
     get part() {
       return rows.part;
     },
-    /** The layer that the knobs turn. One that has no sound yet has the piano's. */
-    get turnedLayer() {
-      return sound.turnedLayer;
+    get layer() {
+      return rows.layer;
     },
     get dials() {
       return sound.dials;
