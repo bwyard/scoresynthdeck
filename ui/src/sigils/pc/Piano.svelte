@@ -9,6 +9,7 @@
   const { session }: Props = $props();
 
   const keys = $derived(pianoKeys(session.lowest, KEY_COUNT));
+  const isForRow = $derived(session.side === 'beat' || session.side === 'grid');
   const whites = $derived(keys.filter((key) => !key.isBlack).length);
 </script>
 
@@ -16,11 +17,11 @@
   <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
     >−<small>Lower</small><kbd>Z</kbd></button
   >
-  <!-- In the beat the keys play the chosen row, and light up in its colour. -->
+  <!-- On these pages the keys play the chosen row, and light up in its colour. -->
   <div
     class="piano"
     style:--whites={whites}
-    style:--lit={session.side === 'beat' ? colourOf(session.keysPart) : undefined}
+    style:--lit={isForRow ? colourOf(session.keysPart) : undefined}
   >
     {#each keys as { note, isBlack, whitesBefore } (note)}
       <button

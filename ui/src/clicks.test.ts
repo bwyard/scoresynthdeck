@@ -4,7 +4,7 @@ import App from './App.svelte';
 import { SETTLE, withNote, WRITE_EVERY } from './clicks.svelte';
 import { HOLD_MS } from './holding';
 import { createSession } from './session.svelte';
-import { createStore, onScreen } from './test/app';
+import { createStore, KICK, onScreen } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 import type { ClickNote } from './types/ClickNote';
 
@@ -71,19 +71,20 @@ describe('click notes', () => {
   });
 
   it('say what a finger pressed, on which page, and when', async () => {
-    const { written, begin } = await open();
+    const { deck, written, begin } = await open();
+    deck.tell('song', await deck.edit(KICK));
     await begin();
     const from = Date.now();
     await touch(button('Shape'));
-    await touch(button('Beat'));
+    await touch(button('Beat grid'));
     await touch(button(/^Step 3/));
     await touch(screen.getByRole('button', { name: /^Undo/ }));
     const notes = await written();
     expect(notes.map(short)).toEqual([
       'Main / Shape / touch / did / 1',
-      'Main / Beat / touch / did / 1',
-      'Beat / Steps / touch / did / 1',
-      'Beat / Undo / touch / did / 1',
+      'Main / Beat grid / touch / did / 1',
+      'Beat grid / Steps / touch / did / 1',
+      'Beat grid / Undo / touch / did / 1',
     ]);
     expect(notes.every(({ at }) => at >= from && at <= Date.now())).toBe(true);
   });

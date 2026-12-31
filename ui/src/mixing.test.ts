@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { createMixing, NO_MIX } from './mixing';
 import { EMPTY } from './song';
-import { ALL_ON_SCREEN, button, inMore, openDrawn } from './test/app';
+import { ALL_ON_SCREEN, button, inMore, openDrawn, openNotes } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Change } from './types/Change';
 
@@ -81,7 +81,7 @@ describe('the page Groups', () => {
     const { user, deck } = await openGroups();
     await user.click(choice('Piano keys', 'Group 1'));
     await user.click(button('Build'));
-    await user.click(button('Notes'));
+    await openNotes(user);
     await inMore(user, 'New layer');
     await user.click(button('Main'));
     await user.click(button('Groups'));

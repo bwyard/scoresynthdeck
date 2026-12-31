@@ -47,6 +47,7 @@
 <div class="page">
   <TopLine {session} {hint} about={listing.news} where={partText(tape.song)}>
     <Namer
+      isTight={session.grid.isFrom}
       name={names[shown] ?? ''}
       before={{
         name: 'Layer before',

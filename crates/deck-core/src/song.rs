@@ -87,6 +87,9 @@ pub struct Layer {
     #[serde(default = "as_made", skip_serializing_if = "is_as_made")]
     pub volume: f32,
     pub notes: Vec<Note>,
+    /// What its first note plays, while it has none. Without this that is the sound of the piano.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<Part>,
     /// What the microphone heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub take: Option<Take>,
@@ -121,6 +124,7 @@ impl Default for Layer {
             muted: false,
             volume: as_made(),
             notes: Vec::new(),
+            sound: None,
             take: None,
             lines: Vec::new(),
             output: Output::default(),
@@ -204,6 +208,17 @@ impl Layer {
             .map(|begin| ((from - begin).max(0), (to - begin).min(round)))
             .filter(|(from, to)| from < to)
             .fold(self, |layer, (from, to)| layer.without(&(from..=to)))
+    }
+
+    /// Changes its notes. When none is left, it keeps the sound that they had.
+    pub(crate) fn with_notes(&mut self, change: impl FnOnce(&mut Vec<Note>)) {
+        let sound = self.voice().copied();
+        change(&mut self.notes);
+        self.sound = sound.filter(|_| self.is_silent());
+    }
+
+    pub(crate) fn voices(&self) -> impl Iterator<Item = &Part> {
+        self.notes.iter().map(|note| &note.voice).chain(&self.sound)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -342,6 +357,11 @@ pub enum Change {
         layer: Option<usize>,
         volume: f32,
     },
+    Voice {
+        layer: usize,
+        voice: Part,
+        knob: Option<u8>,
+    },
     /// Lets a layer of the open part go round after this many bars, or with its part.
     Round {
         layer: usize,
@@ -429,6 +449,10 @@ pub enum Change {
     /// Adds a layer without anything in it, unless there is one already that can be heard. It goes where
     /// the piano keys go, because its notes are written with them.
     NewLayer,
+    /// Puts a layer in the open part that waits for notes with this sound.
+    NewSound {
+        voice: Part,
+    },
     /// Takes a layer of the open part away, with everything in it.
     RemoveLayer {
         layer: usize,
@@ -469,6 +493,7 @@ impl Change {
             | Self::Strip { .. }
             | Self::When { .. }
             | Self::Round { .. }
+            | Self::Voice { .. }
             | Self::Arrange {
                 how: Arrange::Ending { .. },
             }
@@ -489,6 +514,14 @@ impl Change {
             (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. })
             | (Self::When { layer, .. }, Self::When { layer: before, .. }) => layer == before,
             (Self::Round { layer, .. }, Self::Round { layer: before, .. }) => layer == before,
+            (
+                Self::Voice { layer, knob, .. },
+                Self::Voice {
+                    layer: other,
+                    knob: before,
+                    ..
+                },
+            ) => (layer, knob) == (other, before),
             (
                 Self::Arrange {
                     how: Arrange::Ending { place, .. },
@@ -575,9 +608,8 @@ impl Song {
     }
 
     fn sounds(&self) -> impl Iterator<Item = u8> {
-        let notes = self.all_layers().flat_map(|layer| &layer.notes);
-        let parts = self.parts.iter().chain(notes.map(|note| &note.voice));
-        parts.map(|part| part.sound)
+        let voices = self.all_layers().flat_map(Layer::voices);
+        self.parts.iter().chain(voices).map(|part| part.sound)
     }
 
     /// Whether any layer goes round by itself.
@@ -697,19 +729,7 @@ impl Song {
             }
             Change::Swing { amount } => self.swing = Swing::new(amount).unwrap_or(self.swing),
             Change::Bars { bars } => self.bars = bars.clamp(1, MAX_BARS),
-            Change::Step { part, step, note } => {
-                if let Some(place) = self
-                    .steps
-                    .get_mut(usize::from(part))
-                    .and_then(|steps| steps.get_mut(usize::from(step)))
-                {
-                    *place = note.filter(|note| *note < NOTES);
-                    if place.is_none() {
-                        let at = i64::from(step) * STEP;
-                        self.special.retain(|it| (it.part, it.at) != (part, at));
-                    }
-                }
-            }
+            Change::Step { part, step, note } => return self.with_step(part, step, note),
             Change::Hit { part, at, note } => return self.with_hit(part, at, note),
             Change::Mute { layer, muted } => {
                 self.with_level(layer, |level| Level { muted, ..level });
@@ -724,6 +744,11 @@ impl Song {
             Change::Loudness { layer, volume } if volume.is_finite() => {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
+            }
+            Change::Voice { layer, voice, knob } if voice.is_sound() => {
+                if let Some(layer) = self.layers.get_mut(layer) {
+                    layer.give(&voice, knob);
+                }
             }
             Change::Round { layer, bars } => return self.with_round(layer, bars),
             Change::Sweep {
@@ -757,17 +782,29 @@ impl Song {
             }
             Change::Easy { easy } => self.easy = easy.kept(),
             Change::NewLayer => {
-                if !self.layers.iter().any(|it| !it.muted && it.is_empty()) {
+                let waits = |it: &Layer| !it.muted && it.is_empty() && it.sound.is_none();
+                if !self.layers.iter().any(waits) {
                     self.layers.push(Layer {
                         output: self.mix.keys,
                         ..Layer::default()
                     });
                 }
             }
+            Change::NewSound { voice } if voice.is_sound() => {
+                self.layers.push(Layer {
+                    output: self.mix.keys,
+                    sound: Some(voice),
+                    ..Layer::default()
+                });
+            }
             Change::RemoveLayer { layer } if layer < self.layers.len() => {
                 self.layers.remove(layer);
             }
-            Change::Tempo { .. } | Change::Loudness { .. } | Change::RemoveLayer { .. } => {}
+            Change::Tempo { .. }
+            | Change::Loudness { .. }
+            | Change::Voice { .. }
+            | Change::NewSound { .. }
+            | Change::RemoveLayer { .. } => {}
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Pull { layer, pull } => return self.pulled(layer, pull),
@@ -786,6 +823,18 @@ impl Song {
                     samples: self.samples,
                     ..Self::default()
                 };
+            }
+        }
+        self
+    }
+
+    fn with_step(mut self, part: u8, step: u8, note: Option<u8>) -> Self {
+        let steps = self.steps.get_mut(usize::from(part));
+        if let Some(place) = steps.and_then(|steps| steps.get_mut(usize::from(step))) {
+            *place = note.filter(|note| *note < NOTES);
+            if place.is_none() {
+                let at = i64::from(step) * STEP;
+                self.special.retain(|it| (it.part, it.at) != (part, at));
             }
         }
         self

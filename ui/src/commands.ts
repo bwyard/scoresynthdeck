@@ -9,7 +9,7 @@ export const COMMANDS = {
   click: 'Click',
   undo: 'Undo',
   sounds: 'Sounds',
-  beat: 'Beat',
+  beat: 'Beat grid',
   songs: 'Songs',
   build: 'Build',
   settings: 'Settings',

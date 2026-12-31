@@ -3,7 +3,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Arrow } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
-import { ALL_ON_SCREEN, inMore } from './test/app';
+import { ALL_ON_SCREEN, inMore, openNotes } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import { TUNE, VOICE, line, pickShown, shownNow } from './test/steps';
@@ -22,7 +22,7 @@ const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
   await all.user.click(line('Build'));
-  await all.user.click(line('Notes'));
+  await openNotes(all.user);
   await all.user.click(line('More'));
   let now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -402,7 +402,7 @@ describe('picking lines', () => {
     expect(status()).toHaveTextContent('Cut 2 notes');
     await inMore(user, 'All parts');
     await user.click(line('Copy'));
-    await user.click(line('Notes'));
+    await openNotes(user);
     await user.click(line('More'));
     await user.click(line('Paste'));
     expect(session.tape.song.open).toBe(1);

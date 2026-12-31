@@ -35,6 +35,7 @@ impl Recorder {
             change,
             Change::Arrange { .. }
                 | Change::NewLayer
+                | Change::NewSound { .. }
                 | Change::RemoveLayer { .. }
                 | Change::Round { .. }
                 | Change::Sweep { .. }

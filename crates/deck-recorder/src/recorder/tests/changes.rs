@@ -283,6 +283,25 @@ fn all_of_one_turn_of_a_volume_is_one_change() {
 }
 
 #[test]
+fn all_of_one_turn_of_a_knob_of_a_layer_is_one_change() {
+    let old = two_notes().song().layers[0].notes[0].voice;
+    let turn = |knob: u8, value: f32| {
+        let mut voice = old;
+        voice.knobs[usize::from(knob)] = value;
+        let (layer, knob) = (0, Some(knob));
+        Change::Voice { layer, voice, knob }
+    };
+    let turned = two_notes()
+        .edited(turn(0, 0.8))
+        .edited(turn(0, 0.9))
+        .edited(turn(1, 0.1));
+    let first = |recorder: &Recorder| recorder.song().layers[0].notes[0].voice.knobs;
+    let once = turned.undone();
+    assert_eq!(first(&once)[..2], [0.9, old.knobs[1]]);
+    assert_eq!(first(&once.undone()), old.knobs);
+}
+
+#[test]
 fn a_volume_can_change_while_it_records() {
     let before = two_notes().started();
     let turned = before.edited(Change::Loudness {

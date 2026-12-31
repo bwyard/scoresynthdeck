@@ -100,7 +100,7 @@ const missingOn = async (user: User, way: readonly string[]) => {
   return touchable(last) !== undefined || isSaid(last) ? undefined : last;
 };
 
-describe('nothing is gone from Build, Beat and Notes', () => {
+describe('nothing is gone from Build, Beat grid and Notes', () => {
   it('has a list with a way to everything', () => {
     expect(ROWS.length).toBeGreaterThan(115);
     expect([...ROWS, ...OFF_ROWS].filter(({ way }) => way.length < 2)).toEqual([]);

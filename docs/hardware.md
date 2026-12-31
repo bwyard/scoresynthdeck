@@ -181,7 +181,7 @@ the click too. At the top it changes nothing. On a computer it is above the pads
 
 **This sound** is how loud the chosen pad or the piano is, next to the others. That is saved with the song. It is on
 knob 5. A deck with sliders has no knob 5, so there it is on knob 4, on every page where that does nothing else:
-Beat, Sounds and Build, and Main for a sound that needs only three knobs.
+the steps of one sound, Sounds and Build, and Main for a sound that needs only three knobs.
 
 What belongs to a group also has a place: left, both or right. No page chooses the group or that place for now. More speakers than two need more outputs than this
 sound card has.

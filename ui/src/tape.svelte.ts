@@ -176,6 +176,11 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     open: stopListening,
   };
   const isListening = () => microphone === 'opening' || microphone === 'open';
+  const isBusy = () => {
+    const isIt = isRecording() || isListening();
+    if (isIt) say('Finish the recording first');
+    return isIt;
+  };
 
   const toggleRecord = () => {
     if (layersBefore !== null) return finishRecording(layersBefore);
@@ -285,14 +290,12 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     wait: (to: number | null) => {
       waiting = playing ? to : null;
     },
+    isBusy,
     edit,
     tryEdit,
     /** Changes the parts or their order, and says whether it could. */
     arrange: async (how: Arrange) => {
-      if (layersBefore !== null || isListening()) {
-        say('Finish the recording first');
-        return false;
-      }
+      if (isBusy()) return false;
       if (!(await edit({ kind: 'arrange', how }))) return false;
       // One loop that is left has no change to hear.
       if (running === 'change' && plays === 'part') await start();
@@ -300,10 +303,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     },
     /** Chooses what Play is for. When it plays already, it begins again with that. */
     play: async (what: Playing) => {
-      if (layersBefore !== null || isListening()) {
-        say('Finish the recording first');
-        return;
-      }
+      if (isBusy()) return;
       wanted = what;
       if (playing && running !== what) await start();
     },

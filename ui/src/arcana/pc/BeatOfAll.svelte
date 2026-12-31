@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../../arranging';
+  import { PAGE_NAMES } from '../../click-names';
   import { COMMANDS } from '../../commands';
   import { beatOf, isStepNow, notesIn, stepText } from '../../hits';
   import DeckBeat from '../deck/DeckBeat.svelte';
@@ -9,6 +10,7 @@
   import { colourOf, partName, PIANO } from '../../parts';
   import type { Session } from '../../session.svelte';
   import { isTune } from '../../song';
+  import BackToGrid from '../../sigils/BackToGrid.svelte';
   import StepLength from '../../sigils/StepLength.svelte';
   import StepPages from '../../sigils/StepPages.svelte';
   import Button from '../../sparks/Button.svelte';
@@ -61,9 +63,10 @@
   <div style:--steps={numbers.length}>
     <Where
       news={session.news}
-      path={['Beat', session.padName(session.selected), partText(session.tape.song)]}
+      path={[PAGE_NAMES.beat, session.padName(session.selected), partText(session.tape.song)]}
       {next}
     >
+      {#snippet before()}<BackToGrid {session} />{/snippet}
       <StepPages {beating} />
       <StepLength {beating} />
     </Where>

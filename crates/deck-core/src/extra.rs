@@ -219,6 +219,13 @@ impl Song {
                 },
             ),
             NoteChange::Sound { layer, index, part } => self.with_sound(layer, index, part),
+            NoteChange::Like {
+                layer,
+                index,
+                at,
+                length,
+                note,
+            } => self.with_like((layer, index), (at, length), note),
             _ => self,
         }
     }

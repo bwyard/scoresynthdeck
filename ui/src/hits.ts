@@ -108,13 +108,20 @@ export const pagesOf = (grid: Grid): readonly BeatPage[] => {
 const isOn = (beat: readonly Beaten[], grid: Grid) =>
   beat.every(({ at }) => at % ticksIn(grid) === 0);
 
-/** Says how many notes are on none of the steps that are shown, and which steps have all. */
 export const showing = (beat: readonly Beaten[], grid: Grid) => {
   const missed = beat.filter(({ at }) => at % ticksIn(grid) !== 0).length;
   if (missed === 0) return undefined;
   const all = ALL_GRIDS.find((one) => isOn(beat, one));
   const count = missed === 1 ? '1 note' : `${String(missed)} notes`;
-  return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Build'}`;
+  return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Layers'}`;
+};
+
+export const elsewhere = (beat: readonly Beaten[], grid: Grid, page: BeatPage) => {
+  const isIn = ({ from, to }: BeatPage, { at }: Beaten) => at >= from && at < to;
+  const others = beat.filter((one) => one.at % ticksIn(grid) === 0 && !isIn(page, one));
+  if (others.length === 0) return undefined;
+  const pages = pagesOf(grid).filter((one) => others.some((other) => isIn(one, other)));
+  return `${String(others.length)} more in ${pages.map(({ name }) => name).join(', ')}`;
 };
 
 /** Whether this step plays now. */

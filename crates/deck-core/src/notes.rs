@@ -5,7 +5,7 @@ use crate::extra::Extra;
 use crate::mix::Route;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Change, Layer, Note, STEP, Song};
-use crate::synth::Event;
+use crate::synth::{Event, KEYS};
 use serde::{Deserialize, Serialize};
 
 /// Changes one note of the open part. A note of a layer is counted from the first one in it.
@@ -34,6 +34,15 @@ pub enum NoteChange {
         part: u8,
         note: u8,
         loudness: f32,
+    },
+    Like {
+        layer: usize,
+        index: usize,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        at: i64,
+        #[cfg_attr(feature = "types", ts(type = "number"))]
+        length: i64,
+        note: u8,
     },
     Remove {
         layer: usize,
@@ -121,6 +130,7 @@ impl NoteChange {
         match self {
             Self::Add { .. }
             | Self::Write { .. }
+            | Self::Like { .. }
             | Self::Remove { .. }
             | Self::Move { .. }
             | Self::MoveStep { .. }
@@ -215,8 +225,23 @@ impl Song {
         self.layers.get_mut(layer)?.notes.get_mut(index)
     }
 
-    /// With a note more in a layer, that has the sound of its part and stays in the loop.
-    fn with_new(mut self, layer: usize, (at, length): (i64, i64), played: Event) -> Self {
+    fn with_added(mut self, layer: usize, note: Note) -> Self {
+        let loop_length = self.round_of(layer);
+        let can_be =
+            note.note < NOTES && (0..loop_length).contains(&note.at) && note.velocity.is_finite();
+        if let Some(layer) = self.layers.get_mut(layer).filter(|_| can_be) {
+            layer.with_notes(|notes| {
+                notes.push(Note {
+                    length: note.length.clamp(1, loop_length),
+                    velocity: note.velocity.clamp(0.0, 1.0),
+                    ..note
+                });
+            });
+        }
+        self
+    }
+
+    fn with_new(self, layer: usize, (at, length): (i64, i64), played: Event) -> Self {
         let Event::NoteOn {
             part,
             note,
@@ -225,21 +250,41 @@ impl Song {
         else {
             return self;
         };
-        let loop_length = self.round_of(layer);
-        let can_be = note < NOTES && (0..loop_length).contains(&at) && velocity.is_finite();
-        let voice = self.parts.get(usize::from(part)).copied();
-        if let (Some(voice), Some(layer)) = (voice.filter(|_| can_be), self.layers.get_mut(layer)) {
-            layer.notes.push(Note {
-                at,
-                length: length.clamp(1, loop_length),
-                part,
-                note,
-                velocity: velocity.clamp(0.0, 1.0),
-                voice,
-                extra: Extra::default(),
-            });
-        }
-        self
+        let waiting = self.layers.get(layer).and_then(|layer| layer.sound);
+        let own = waiting.filter(|_| part == KEYS);
+        let Some(voice) = own.or_else(|| self.parts.get(usize::from(part)).copied()) else {
+            return self;
+        };
+        let added = Note {
+            at,
+            length,
+            part,
+            note,
+            velocity,
+            voice,
+            extra: Extra::default(),
+        };
+        self.with_added(layer, added)
+    }
+
+    pub(crate) fn with_like(
+        self,
+        (layer, index): (usize, usize),
+        (at, length): (i64, i64),
+        note: u8,
+    ) -> Self {
+        let other = self.layers.get(layer).and_then(|it| it.notes.get(index));
+        let Some(other) = other.copied() else {
+            return self;
+        };
+        let added = Note {
+            at,
+            length,
+            note,
+            extra: Extra::default(),
+            ..other
+        };
+        self.with_added(layer, added)
     }
 
     /// The song after one note was changed. What can't be done changes nothing.
@@ -280,7 +325,9 @@ impl Song {
                 if let Some(layer) = self.layers.get_mut(layer)
                     && index < layer.notes.len()
                 {
-                    layer.notes.remove(index);
+                    layer.with_notes(|notes| {
+                        notes.remove(index);
+                    });
                 }
             }
             NoteChange::Pitch { layer, index, note } if note < NOTES => {
@@ -343,7 +390,9 @@ impl Song {
             | NoteChange::Write { .. }
             | NoteChange::Chance { .. }
             | NoteChange::HitChance { .. } => None,
-            NoteChange::Add { layer, .. } => self.layers.get(layer)?.notes.last().copied(),
+            NoteChange::Add { layer, .. } | NoteChange::Like { layer, .. } => {
+                self.layers.get(layer)?.notes.last().copied()
+            }
             NoteChange::Pitch { layer, index, .. }
             | NoteChange::Loudness { layer, index, .. }
             | NoteChange::Length { layer, index, .. }
@@ -370,6 +419,7 @@ impl Song {
             | NoteChange::MoveHit { .. } => self.open_round().beat_route(self.mix.beat),
             NoteChange::Add { layer, .. }
             | NoteChange::Write { layer, .. }
+            | NoteChange::Like { layer, .. }
             | NoteChange::Remove { layer, .. }
             | NoteChange::Pitch { layer, .. }
             | NoteChange::Loudness { layer, .. }

@@ -4,7 +4,16 @@ import { outsideText } from './length';
 import { EMPTY, TICKS_IN_BAR } from './song';
 import { steer } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
-import { button, openDrawn, status, onScreen } from './test/app';
+import {
+  button,
+  KICK_STEPS,
+  openDrawn,
+  status,
+  onScreen,
+  openSteps,
+  TO_STEPS,
+  TO_NOTES,
+} from './test/app';
 import type { Song } from './types/Song';
 
 const note = (bar: number) => ({
@@ -17,7 +26,7 @@ const note = (bar: number) => ({
   chance: 100,
 });
 const layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [note(1), note(3), note(4)] };
-const LOOP: Song = { ...EMPTY, bars: 4, layers: [layer], canUndo: true };
+const LOOP: Song = { ...EMPTY, bars: 4, steps: KICK_STEPS, layers: [layer], canUndo: true };
 const sheet = () => within(onScreen().getByRole('region', { name: 'Loop' }));
 const loopButton = (length: string) => onScreen().getByRole('button', { name: `Loop ${length}` });
 
@@ -28,7 +37,7 @@ const openLoop = async () => {
 };
 
 describe('the button for how long the loop is', () => {
-  it.each([[['Beat']], [['Build']], [['Build', 'Notes']]])('is on %s', async (way) => {
+  it.each([[[...TO_STEPS]], [['Build']], [['Build', ...TO_NOTES]]])('is on %s', async (way) => {
     const { user } = await openLoop();
     await way.reduce(async (before, name) => {
       await before;
@@ -44,7 +53,7 @@ describe('the button for how long the loop is', () => {
 
   it('says how many notes are outside, and Undo brings them back', async () => {
     const { user } = await openLoop();
-    await user.click(onScreen().getByRole('button', { name: 'Beat' }));
+    await openSteps(user);
     await user.click(loopButton('4 bars'));
     await user.click(sheet().getByRole('button', { name: '2, 4.8 seconds' }));
     expect(sheet().getByText('2 notes are outside now. Undo brings them back.')).toBeVisible();
@@ -59,7 +68,7 @@ describe('the button for how long the loop is', () => {
     await user.click(onScreen().getByRole('button', { name: /^Playing live/ }));
     await user.click(onScreen().getByRole('button', { name: 'Lock' }));
     expect(deck.lock).toHaveBeenCalledWith(true);
-    await user.click(onScreen().getByRole('button', { name: 'Beat' }));
+    await openSteps(user);
     await user.click(loopButton('4 bars'));
     await user.click(sheet().getByRole('button', { name: '2, 4.8 seconds' }));
     expect(sheet().getByText('Locked. Only longer works.')).toBeVisible();
@@ -71,7 +80,7 @@ describe('the button for how long the loop is', () => {
 
   it('leaves the arrows in the box until it is closed, and with the page it closes too', async () => {
     const { user } = await openLoop();
-    await user.click(onScreen().getByRole('button', { name: 'Beat' }));
+    await openSteps(user);
     await user.click(loopButton('4 bars'));
     expect(sheet().getByRole('button', { name: '4, 9.6 seconds' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Next sound' }).closest('[inert]')).not.toBeNull();
