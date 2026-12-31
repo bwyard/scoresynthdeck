@@ -41,6 +41,17 @@ export const findSpot = (named: string, place: Place, right: number, down: numbe
   return spot ?? { problem: `"${named}" is behind something or outside the window` };
 };
 
+export const countPictures = (done: (reply: { found: number }) => void, milliseconds: number) => {
+  const end = performance.now() + milliseconds;
+  const draw = (pictures: number) => {
+    requestAnimationFrame(() => {
+      if (performance.now() < end) draw(pictures + 1);
+      else done({ found: pictures });
+    });
+  };
+  draw(0);
+};
+
 /** Asks the app behind the window for something, as the window does it itself. */
 export const askApp = (
   done: (reply: { found: unknown } | { problem: string }) => void,
@@ -62,12 +73,13 @@ export const askApp = (
 
 /** Where the cap of a slider beside the screen is, when the slider is at `part` from 0 to 1. */
 export const findCap = (name: string, part: number): Spot => {
-  const slider = [...document.querySelectorAll('input[type=range]')].find(
+  const slider = [...document.querySelectorAll<HTMLElement>('input[type=range]')].find(
     (it) => it.getAttribute('aria-label') === name && !it.closest('.device'),
   );
   if (!slider) return { problem: `no slider is called "${name}"` };
   const { x, y, width, height } = slider.getBoundingClientRect();
-  const cap = parseFloat(getComputedStyle(slider).getPropertyValue('--long'));
+  const shrunk = Math.max(width, height) / slider.offsetWidth;
+  const cap = parseFloat(getComputedStyle(slider).getPropertyValue('--long')) * shrunk;
   const along = (length: number, at: number) => cap / 2 + (length - cap) * at;
   return height > width
     ? { x: x + width / 2, y: y + along(height, 1 - part) }

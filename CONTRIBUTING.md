@@ -9,7 +9,7 @@
 
 ## Before a merge
 - The checks on GitHub are green. `dev` and `main` ask for them: [protection](.github/protection/branches.json)
-- Somebody has reviewed it, and what was found is repaired
+- Somebody has reviewed it against the [code standards](docs/standards.md), and T0 to T2 are repaired
 - A page that looks different has pictures from before and after
 
 ## Commits

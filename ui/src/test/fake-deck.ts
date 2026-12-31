@@ -472,15 +472,18 @@ const isLayerChange = (change: Change): change is LayerChange =>
 /** Here two notes with the same name have the same sound. */
 const withSplits = (layer: Layer): Layer => ({
   ...layer,
-  splits: new Set(layer.notes.map(({ sound }) => sound)).size > 1,
+  splits: new Set(layer.notes.map(({ sound }) => sound)).size + Number(layer.lines.length > 0) > 1,
 });
 const splitUp = (layer: Layer): readonly Layer[] => {
   const heard = layer.notes.toSorted((a, b) => a.at - b.at).map(({ sound }) => sound);
-  return [...new Set(heard)].map((sound) => ({
+  const played = [...new Set(heard)].map((sound) => ({
     ...layer,
     sounds: [sound],
     notes: layer.notes.filter((note) => note.sound === sound),
+    lines: [],
   }));
+  const theremin = { ...layer, sounds: ['Theremin'], notes: [] };
+  return layer.lines.length > 0 ? [...played, theremin] : played;
 };
 const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   switch (change.kind) {
