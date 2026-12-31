@@ -1,7 +1,8 @@
 import type { Slider } from './dials';
 import type { GridRows } from './grid-rows.svelte';
 import type { LayerTurns } from './layer-turns';
-import { type Layering, LOUD_KNOB, loudnessSlider } from './layering.svelte';
+import type { Layering } from './layering.svelte';
+import { LOUD_KNOB, loudnessSlider } from './layering';
 import { layerName } from './layers';
 import { isSameVoice } from './mine';
 import { inRange } from './notes';

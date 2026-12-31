@@ -1,7 +1,7 @@
 import type { Deck } from './deck';
 import { type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
-import { volumeAfter } from './layering.svelte';
+import { volumeAfter } from './layering';
 import { inRange } from './notes';
 import { PIANO, TURN } from './parts';
 import {

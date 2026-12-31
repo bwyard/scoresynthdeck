@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
+import { aboutRow, rowsOf, volumeAfter } from './layering';
 import { EMPTY } from './song';
 import type { Unclear } from './off-screen';
 import { ALL_ON_SCREEN, button, inMore } from './test/app';

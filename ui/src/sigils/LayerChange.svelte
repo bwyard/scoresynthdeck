@@ -2,7 +2,7 @@
   import { isArranged } from '../arranging';
   import Slope from '../glyphs/Slope.svelte';
   import Turner from '../glyphs/Turner.svelte';
-  import { volumeText } from '../layering.svelte';
+  import { volumeText } from '../layering';
   import type { Session } from '../session.svelte';
   import { barsText } from '../song';
   import Button from '../sparks/Button.svelte';

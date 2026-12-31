@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { linesIn } from './drawing';
-import { aboutRow, rowsOf } from './layering.svelte';
+import { aboutRow, rowsOf } from './layering';
 import { EMPTY, roundOf, stepInRound, TICKS_IN_BAR } from './song';
 import { button } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
