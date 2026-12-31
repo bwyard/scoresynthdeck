@@ -36,7 +36,10 @@ const drawnButton = (name: string | RegExp) => {
 };
 const leftOf = (element: Element | undefined | null) =>
   parseFloat(element instanceof HTMLElement ? element.style.left : '');
-const caseWidth = () => parseFloat(document.querySelector<HTMLElement>('.case')?.style.width ?? '');
+const caseWidth = () => {
+  const { width = '', transform = '' } = document.querySelector<HTMLElement>('.case')?.style ?? {};
+  return parseFloat(width) * Number(/[0-9.]+/.exec(transform)?.[0] ?? 1);
+};
 const isOn = (name: string) => button(name).getAttribute('aria-pressed') === 'true';
 
 describe('trying layouts and sizes', () => {
@@ -123,6 +126,28 @@ describe('trying layouts and sizes', () => {
     await user.click(button(TRY));
     await user.click(button('Measure again'));
     expect(screen.getByRole('slider', { name: 'Width of the card' })).toHaveValue('428');
+  });
+});
+
+it('is drawn as small as it is on a very large monitor, also the next time', async () => {
+  const { user, unmount, store } = await openTrying();
+  await user.click(button('True size'));
+  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Width of the card' });
+  const width = 100;
+  expect(Number(slider.min)).toBeLessThan(width);
+  await fireEvent.input(slider, { target: { value: String(width) } });
+  expect(screen.getByText('Bank card').style.width).toBe('100px');
+  await user.click(button('It fits'));
+  const real = (CHOSEN_DECK.width * width) / CARD.width;
+  expect(caseWidth()).toBeCloseTo(real, 1);
+  // The words of the screen would not fit on fewer pixels.
+  const picture = document.querySelector<HTMLElement>('.picture')?.style.width ?? '';
+  expect(parseFloat(picture)).toBeGreaterThan(300);
+  unmount();
+
+  render(App, { session: createSession(createFakeDeck(), store) });
+  await waitFor(() => {
+    expect(caseWidth()).toBeCloseTo(real, 1);
   });
 });
 

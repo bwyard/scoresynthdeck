@@ -2,8 +2,8 @@ import type { Store } from './buttons.svelte';
 
 /** Every bank card in the world has this size, in millimetres. */
 export const CARD = { width: 85.6, height: 53.98 } as const;
-/** Pixels per millimetre. */
-export const SCALES = { least: 2, most: 14, usual: 96 / 25.4 } as const;
+/** Pixels per millimetre. The least is for a very large screen, such as a television. */
+export const SCALES = { least: 0.5, most: 14, usual: 96 / 25.4 } as const;
 
 const nameOf = ({ width, height }: Pick<Screen, 'width' | 'height'>) =>
   `true size ${String(width)} x ${String(height)}`;

@@ -22,8 +22,11 @@
 
   /** How high the words on the case are, in millimetres. */
   const WORDS = 2.3;
-  const place = $derived(placer(scale));
-  const drawn = $derived(drawnFor(deck.drawn, deck.picture.width * scale));
+  /** WebKit makes no letters smaller than about 9 pixels. A smaller case is drawn at this scale, and then shrunk. */
+  const SMALLEST = 2;
+  const drawnAt = $derived(Math.max(scale, SMALLEST));
+  const place = $derived(placer(drawnAt));
+  const drawn = $derived(drawnFor(deck.drawn, deck.picture.width * drawnAt));
   /** Some layouts have a few buttons beside the sliders and the piano. */
   const underPads = $derived(Math.max(...deck.pads.map(({ y, height }) => y + height)));
   const upper = $derived(deck.buttons.filter(({ y }) => y < underPads));
@@ -38,14 +41,14 @@
     lower: lowerButtons,
     keys,
   };
-  const pixels = (millimetres: number) => `${String(millimetres * scale)}px`;
+  const pixels = (millimetres: number) => `${String(millimetres * drawnAt)}px`;
 </script>
 
 {#snippet screen()}
   <div class="glass" style={place(deck.glass)}></div>
   <div
     class="picture"
-    style="{place(deck.picture)}; --zoom: {(deck.picture.width * scale) / drawn.width}"
+    style="{place(deck.picture)}; --zoom: {(deck.picture.width * drawnAt) / drawn.width}"
   >
     <DeckScreen {session} {...drawn} knobCount={deck.knobs.length} knobsFrom={deck.knobsFrom} />
   </div>
@@ -57,7 +60,12 @@
 {/snippet}
 {#snippet pads()}<DeckPads {session} pads={deck.pads} {place} />{/snippet}
 {#snippet knobs()}<DeckKnobs {session} knobs={deck.knobs} {place} />{/snippet}
-{#snippet sliders()}<DeckFaders {session} sliders={deck.sliders} {place} {scale} />{/snippet}
+{#snippet sliders()}<DeckFaders
+    {session}
+    sliders={deck.sliders}
+    {place}
+    scale={drawnAt}
+  />{/snippet}
 {#snippet lowerButtons()}<DeckButtons {session} buttons={lower} {place} />{/snippet}
 {#snippet keys()}<DeckKeys {session} keys={deck.keys} {place} />{/snippet}
 
@@ -66,6 +74,7 @@
   style="{PAINTED}; width: {pixels(deck.width)}; height: {pixels(deck.height)}; --corner: {pixels(
     deck.corner,
   )}; --words: {pixels(WORDS)}"
+  style:transform={scale < drawnAt ? `scale(${String(scale / drawnAt)})` : undefined}
 >
   <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
     {#each deck.soundHoles as { x, y, across }, at (at)}

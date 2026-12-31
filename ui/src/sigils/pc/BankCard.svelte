@@ -6,6 +6,9 @@
   type Props = { ruler: Ruler; ondone: () => void };
   const { ruler, ondone }: Props = $props();
 
+  /** How many letters would fit side by side, so that the words never make a small card larger. */
+  const LETTERS = 6;
+
   // Only what it begins with. After that the slider says how wide it is.
   // svelte-ignore state_referenced_locally
   let width = $state(Math.round((ruler.scale ?? SCALES.usual) * CARD.width));
@@ -13,7 +16,12 @@
 
 <section>
   <p>Hold a bank card to your screen. Drag the slider until this card is just as large.</p>
-  <div class="card" style:width="{width}px" style:aspect-ratio={CARD.width / CARD.height}>
+  <div
+    class="card"
+    style:width="{width}px"
+    style:aspect-ratio={CARD.width / CARD.height}
+    style:font-size="min(1em, {width / LETTERS}px)"
+  >
     Bank card
   </div>
   <div class="slider">
