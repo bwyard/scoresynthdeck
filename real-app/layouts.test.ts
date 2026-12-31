@@ -77,6 +77,20 @@ describe('trying other layouts and sizes', () => {
     await hearNothing(app);
   });
 
+  it.each([
+    { scale: 1.2, step: '350', opens: 'True size' },
+    { scale: 0.5, step: '0', opens: 'Measure again' },
+  ])('moves a slider down and up at $scale pixels per millimeter', async ({ step, opens }) => {
+    await app.press(opens);
+    await app.set('Width of the card', step);
+    await app.press('It fits');
+    await app.drag('Volume', 1, 0.5);
+    await expect.poll(() => app.text(STATUS)).toMatch(/Volume: (4|5)[0-9]$/);
+    const half = Number(/[0-9]+$/.exec(await app.text(STATUS))?.[0]);
+    await app.drag('Volume', half / 100, 1);
+    await expect.poll(() => app.text(STATUS)).toBe('Volume: 100');
+  });
+
   it('goes back to the start, and to the deck', async () => {
     await app.press('Back to the start');
     await expect.poll(() => app.text('.words')).toContain('As it is planned today.');
