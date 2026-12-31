@@ -18,7 +18,9 @@ the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
 
 Volume, and Off of a layer, are the same ones as in **Layers**. A song can also have one side for all pads and one for
 the keys, left or right. A pad or the keys are on that side until they get a Place of their own, and a layer keeps the
-side it was recorded on. The slider of Place is always where the sound is heard. Put in the middle, it is in the middle.
+side it was recorded on. The slider of Place shows
+that side. Put in the middle, it is in the middle. When the notes of a layer have a place of their own, the layer says
+Middle, see below.
 
 Two things are off the screen for now, until they have better words. The deck can do both, and songs keep them: to give
 all pads or the keys a side (**Groups**), and to make a layer the same in every other part: on or off, volume, place,
