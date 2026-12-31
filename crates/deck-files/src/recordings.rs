@@ -79,9 +79,15 @@ pub(crate) fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>
     takes.map(|(id, take)| (id, read(take))).collect()
 }
 
-/// Each once, also when it is in more than one part.
+/// Each once, also when it is in more than one part. One with its sound goes before one that is silent.
 pub(crate) fn by_number<'a>(takes: impl Iterator<Item = &'a Take>) -> BTreeMap<u64, &'a Take> {
-    takes.map(|take| (take.id, take)).collect()
+    takes.fold(BTreeMap::new(), |mut known, take| {
+        let one = known.entry(take.id).or_insert(take);
+        if one.sound.is_empty() {
+            *one = take;
+        }
+        known
+    })
 }
 
 /// How many recordings of an open song are silent, and why.

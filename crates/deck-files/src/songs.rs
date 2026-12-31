@@ -46,9 +46,9 @@ const FIRST_MIX: u32 = 2;
 const ONE_LOOP: u32 = 1;
 
 #[derive(Serialize)]
-struct Page<'a> {
+struct Page<'a, H> {
     #[serde(flatten)]
-    head: Head,
+    head: H,
     #[serde(flatten)]
     song: &'a Song,
 }
@@ -88,7 +88,7 @@ pub(crate) fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> 
     write_text(place, name, &text_of(head, song)?)
 }
 
-pub(crate) fn text_of(head: Head, song: &Song) -> Result<String> {
+pub(crate) fn text_of(head: impl Serialize, song: &Song) -> Result<String> {
     let text = serde_json::to_string(&Page { head, song })?;
     if text.len() as u64 > MOST_NOTES {
         return Err(format!("the song is larger than {} MB", MOST_NOTES >> 20).into());
@@ -98,10 +98,7 @@ pub(crate) fn text_of(head: Head, song: &Song) -> Result<String> {
 
 /// A song without what the microphone heard and without its samples, which are in other files.
 fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
-    playable(read_with_head(place, name, FORMAT)?)
-}
-
-pub(crate) fn playable((head, song): (Head, Song)) -> Result<(Head, Song)> {
+    let (head, song): (Head, Song) = read_with_head(place, name, FORMAT)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }

@@ -1,5 +1,5 @@
-use super::reading::check_size;
-use super::writing::{check, pack};
+use super::notes::MOST_LAYERS;
+use super::writing::{check, pack, save as save_within};
 use super::*;
 use crate::disk::Place;
 use crate::pretend::{Goes, Pretend, tone};
@@ -111,8 +111,15 @@ fn on(disk: &Pretend) -> Place<'_> {
     Place::on(disk, Path::new("songs"))
 }
 
+fn from(files: &Files) -> impl FnMut(Sound) -> Option<Vec<u8>> {
+    |sound| match sound {
+        Sound::Recording(_) => None,
+        Sound::Sample(id) => files.get(&id).cloned(),
+    }
+}
+
 fn save(disk: &Pretend, name: &str, (song, files): &(Song, Files)) -> Result<FrontPage> {
-    write(on(disk), FILE, name, song, |id| files.get(&id).cloned())
+    write_over(on(disk), FILE, name, song, from(files))
 }
 
 fn bytes_with(name: &str, song: &(Song, Files)) -> Vec<u8> {
@@ -196,9 +203,7 @@ fn the_file_alone_in_an_empty_folder_has_every_sound_and_sounds_the_same() {
     let new = tempfile::tempdir().unwrap();
     {
         let old = tempfile::tempdir().unwrap();
-        let page = write(old.path(), FILE, "Mine", &song, |id| {
-            files.get(&id).cloned()
-        });
+        let page = write_new(old.path(), FILE, "Mine", &song, from(&files));
         assert_eq!(page.unwrap().missing, []);
         std::fs::copy(old.path().join(FILE), new.path().join(FILE)).unwrap();
         assert_eq!(std::fs::read_dir(old.path()).unwrap().count(), 1);
@@ -303,7 +308,7 @@ fn a_sound_that_nobody_has_is_named_and_the_song_is_still_saved() {
 #[test]
 fn another_file_than_the_song_wants_does_not_go_in_under_its_number() {
     let (song, _) = small();
-    let page = write(on(&Pretend::empty()), FILE, "Mine", &song, |_| {
+    let page = write_new(on(&Pretend::empty()), FILE, "Mine", &song, |_| {
         Some(tone(70, 0.09))
     });
     assert_eq!(page.unwrap().missing.len(), 3);
@@ -313,7 +318,7 @@ fn another_file_than_the_song_wants_does_not_go_in_under_its_number() {
 fn a_sound_that_was_cut_out_is_said_and_the_rest_plays() {
     let (song, files) = full();
     let bytes = bytes_with("Mine", &(song.clone(), files));
-    let sounds: Vec<_> = needed(&song).into_iter().collect();
+    let sounds: Vec<_> = needed(&song).unwrap().into_iter().collect();
     assert_eq!(sounds.len(), 5);
     for sound in sounds {
         let paths = sound.paths();
@@ -326,7 +331,13 @@ fn a_sound_that_was_cut_out_is_said_and_the_rest_plays() {
             let opened = try_open(&with_piece(&bytes, path, inside)).unwrap();
             let silent = Silent {
                 sound,
-                name: sound.name_in(&song),
+                name: match sound {
+                    Sound::Recording(_) => None,
+                    Sound::Sample(id) => {
+                        let mut samples = song.samples.iter();
+                        samples.find(|it| it.id == id).map(|it| it.name.clone())
+                    }
+                },
                 why: why.into(),
             };
             assert_eq!(opened.silent, [silent]);
@@ -415,7 +426,7 @@ fn a_new_file_with_a_sound_gone_or_changed_does_not_pass() {
     let written = place.write_checked(
         FILE,
         "new",
-        |file| pack(file, "Mine", &song, &mut |id| files.get(&id).cloned()),
+        |file| pack(file, ("Mine", &song), None, &mut from(&files), USUAL),
         |(page, pieces)| {
             let passes = |bytes: &[u8]| {
                 let disk = disk_with(bytes);
@@ -441,7 +452,7 @@ fn a_file_from_a_newer_app_is_refused_and_still_says_what_it_is() {
     let bytes = bytes_with("Mine", &small());
     let summary = page_of(&bytes).unwrap().summary;
     let about = serde_json::json!({
-        "format": 2, "kind": "song", "name": "Mine", "tempo": summary.tempo,
+        "fileFormat": 2, "kind": "song", "name": "Mine", "tempo": summary.tempo,
         "bars": summary.bars, "seconds": summary.seconds, "sounds": "in another way",
     });
     let newer = with_piece(&bytes, ABOUT, Some(about.to_string().as_bytes()));
@@ -461,7 +472,7 @@ fn a_file_from_a_newer_app_is_refused_and_still_says_what_it_is() {
     );
 
     let notes = unpacked(&bytes).into_iter().find(|(path, _)| path == NOTES);
-    let notes = replaced(&notes.unwrap().1, b"\"format\":1", b"\"format\":2");
+    let notes = replaced(&notes.unwrap().1, b"\"fileFormat\":1", b"\"fileFormat\":2");
     let notes = with_piece(&bytes, NOTES, Some(&notes));
     let without = with_piece(&notes, ABOUT, None);
     assert_eq!(try_open(&without).unwrap_err(), TOO_NEW);
@@ -492,8 +503,6 @@ fn nothing_inside_knows_the_name_of_the_app_and_the_ending_does_not_matter() {
     let disk = disk_with(&bytes);
     on(&disk).rename(FILE, "a.other").unwrap();
     assert!(SongFile::open(on(&disk), "a.other").unwrap().song().is_ok());
-    assert_eq!(file_name("../My song?"), format!("My song.{ENDING}"));
-    assert_eq!(file_name("..."), format!("Song.{ENDING}"));
 }
 
 #[test]
@@ -544,6 +553,10 @@ fn a_path_out_of_the_folder_goes_nowhere() {
     let mut file = SongFile::open(folder.as_path(), FILE).unwrap();
     assert_eq!(file.song().unwrap().song, small().0);
     assert!(file.front_page().is_ok());
+    let _ = write_over(folder.as_path(), FILE, "Mine", &small().0, from(&small().1)).unwrap();
+    let again = std::fs::read(folder.join(FILE)).unwrap();
+    let paths: Vec<_> = unpacked(&again).into_iter().map(|(path, _)| path).collect();
+    assert!(!paths.iter().any(|path| path.contains("evil")));
     let names = |folder: &Path| std::fs::read_dir(folder).unwrap().count();
     assert_eq!((names(&folder), names(outside.path())), (1, 1));
 }
@@ -590,9 +603,8 @@ fn a_piece_that_lies_about_its_size_is_refused() {
 
 #[test]
 fn a_file_that_is_too_large_or_has_too_many_pieces_is_refused() {
-    assert!(check_size(2 << 30, 2_000).is_ok());
-    assert!(check_size((2 << 30) + 1, 0).is_err());
-    assert!(check_size(0, 2_001).is_err());
+    assert!(USUAL.check(2 << 30, 2_000).is_ok());
+    assert!(USUAL.check((2 << 30) + 1, 0).is_err());
     let with_more = |count: usize| {
         let mut pieces = unpacked(&bytes_with("Mine", &small()));
         let more = count - pieces.len();
@@ -700,4 +712,488 @@ proptest! {
         prop_assert_eq!(heard(&opened.song), heard(&song.0));
         prop_assert!(waves(&opened.song) == waves(&song.0));
     }
+}
+
+fn opened(disk: &Pretend) -> Opened {
+    SongFile::open(on(disk), FILE).unwrap().song().unwrap()
+}
+
+/// The song is saved after one step of reading it went wrong, so that a sound may be silent in the memory.
+#[test]
+fn saving_never_loses_a_sound_that_could_not_be_read() {
+    let song = small();
+    let start = disk_with(&bytes_with("Mine", &song));
+    let counted = start.copy();
+    counted.goes(Goes::Well);
+    let _ = opened(&counted);
+    let mut silent = 0;
+    for step in 0..counted.steps() {
+        let disk = start.copy();
+        disk.goes(Goes::WrongAt(step, ErrorKind::Other));
+        let read = SongFile::open(on(&disk), FILE).and_then(|mut file| file.song());
+        disk.goes(Goes::Well);
+        let Ok(now) = read else {
+            continue;
+        };
+        silent += now.silent.len();
+        let page = write_over(on(&disk), FILE, "Mine", &now.song, |_| None).unwrap();
+        assert_eq!(page.missing, [], "{step}");
+        let after = opened(&disk);
+        assert_eq!((after.silent, heard(&after.song)), (vec![], heard(&song.0)));
+    }
+    assert!(silent > 0);
+}
+
+#[test]
+fn a_damaged_sound_is_kept_as_it_is_and_still_said_to_be_damaged() {
+    let song = small();
+    let bytes = bytes_with("Mine", &song);
+    let one = file_of(&take(5, &[0.25, -0.5, 1.5])).unwrap();
+    let sample = &tone(90, 0.03);
+    for (sound, file) in [
+        (Sound::Recording(5), &one),
+        (Sound::Sample(number(sample)), sample),
+    ] {
+        let at = bytes.windows(file.len()).position(|it| it == file).unwrap();
+        let mut bad = bytes.clone();
+        bad[at + file.len() - 1] ^= 1;
+        let disk = disk_with(&bad);
+        for _ in 0..2 {
+            let before = opened(&disk);
+            let silent: Vec<_> = before
+                .silent
+                .iter()
+                .map(|it| (it.sound, it.why.as_str()))
+                .collect();
+            assert_eq!(silent, [(sound, DAMAGED)]);
+            let page = write_over(on(&disk), FILE, "Mine", &before.song, |_| None).unwrap();
+            let damaged: Vec<_> = page.sounds.iter().filter(|it| it.is_damaged).collect();
+            assert_eq!((damaged.len(), damaged[0].sound), (1, sound));
+            let now = on(&disk).read(FILE).unwrap();
+            assert!(
+                now.windows(file.len())
+                    .any(|it| *it == bad[at..at + file.len()])
+            );
+        }
+        let page = write_over(on(&disk), FILE, "Mine", &song.0, |it| {
+            (it == sound).then(|| file.clone())
+        });
+        assert!(page.unwrap().sounds.iter().all(|it| !it.is_damaged));
+        assert_eq!(opened(&disk).silent, []);
+    }
+}
+
+#[test]
+fn a_recording_without_its_sound_comes_from_whoever_has_it() {
+    let silent = Song {
+        layers: vec![Layer {
+            take: Some(take(5, &[])),
+            ..Layer::default()
+        }],
+        ..Song::default()
+    };
+    let file = file_of(&take(5, &[0.5, 0.25])).unwrap();
+    let disk = Pretend::empty();
+    let page = write_new(on(&disk), FILE, "Mine", &silent, |it| {
+        (it == Sound::Recording(5)).then(|| file.clone())
+    });
+    assert_eq!(page.unwrap().missing, []);
+    assert_eq!(heard(&opened(&disk).song), [[0.5, 0.25]]);
+}
+
+#[test]
+fn of_two_takes_with_one_number_the_one_with_sound_counts() {
+    let layers = [vec![0.5, 0.25], vec![]].map(|sound| Layer {
+        take: Some(take(5, &sound)),
+        ..Layer::default()
+    });
+    let song = Song {
+        layers: layers.to_vec(),
+        ..Song::default()
+    };
+    for layers in [
+        song.layers.clone(),
+        song.layers.iter().rev().cloned().collect(),
+    ] {
+        let song = Song {
+            layers,
+            ..song.clone()
+        };
+        let disk = disk_with(&bytes_with("Mine", &(song, Files::new())));
+        assert_eq!(heard(&opened(&disk).song), [[0.5, 0.25]; 2]);
+    }
+}
+
+#[test]
+fn the_file_that_is_there_stays_when_it_is_no_song_of_this_app() {
+    let good = bytes_with("Mine", &small());
+    let page = String::from_utf8(serde_json::to_vec(&page_of(&good).unwrap()).unwrap()).unwrap();
+    let with_page = |from: &str, to: &str| {
+        assert!(page.contains(from));
+        with_piece(&good, ABOUT, Some(page.replace(from, to).as_bytes()))
+    };
+    let notes = unpacked(&good)
+        .into_iter()
+        .find(|(path, _)| path == NOTES)
+        .unwrap()
+        .1;
+    let newer = replaced(&notes, b"\"fileFormat\":1", b"\"fileFormat\":2");
+    for bad in [
+        b"no song at all".to_vec(),
+        good[..good.len() - 30].to_vec(),
+        with_page("\"fileFormat\":1", "\"fileFormat\":2"),
+        with_page("\"kind\":\"song\"", "\"kind\":\"kit\""),
+        with_piece(&with_piece(&good, ABOUT, None), NOTES, Some(&newer)),
+    ] {
+        let disk = disk_with(&bad);
+        assert!(save(&disk, "Mine", &small()).is_err());
+        assert!(on(&disk).read(FILE).unwrap() == bad);
+        assert_eq!(on(&disk).names(), [FILE]);
+    }
+}
+
+#[test]
+fn a_new_song_never_takes_the_place_of_another() {
+    let disk = Pretend::empty();
+    let place = on(&disk);
+    let (song, files) = small();
+    let mut used = Vec::new();
+    for name in ["Mine", "Mine?", "mine", "../Mine", "..."] {
+        let file = free_name(place, name).unwrap();
+        let _ = write_new(place, &file, name, &song, from(&files)).unwrap();
+        assert!(write_new(place, &file, "Other", &song, from(&files)).is_err());
+        let there = SongFile::open(place, &file).unwrap().song().unwrap();
+        assert_eq!(there.name, name);
+        used.push(file);
+    }
+    let wanted = ["Mine", "Mine 2", "mine 3", "Mine 4", "Song"];
+    assert_eq!(used, wanted.map(|name| format!("{name}.{ENDING}")));
+}
+
+#[test]
+fn what_this_app_does_not_know_is_said_and_files_come_along() {
+    let song = small();
+    let good = bytes_with("Mine", &song);
+    assert!(!try_open(&good).unwrap().has_unknown);
+    let more = with_piece(&good, "played.json", Some(b"what the hands did"));
+    let more = with_piece(&more, "notes/ideas.txt", Some(&[b'a'; 5_000]));
+    let more = with_piece(&more, "../evil", Some(b"evil"));
+    let disk = disk_with(&more);
+    assert!(opened(&disk).has_unknown);
+    let _ = save(&disk, "Mine", &song).unwrap();
+    let now = unpacked(&on(&disk).read(FILE).unwrap());
+    let inside = |path: &str| {
+        now.iter()
+            .find(|(it, _)| it == path)
+            .map(|(_, inside)| inside.clone())
+    };
+    assert_eq!(inside("played.json").unwrap(), b"what the hands did");
+    assert_eq!(inside("notes/ideas.txt").unwrap(), [b'a'; 5_000]);
+    assert_eq!(inside("../evil"), None);
+
+    let notes = unpacked(&good)
+        .into_iter()
+        .find(|(path, _)| path == NOTES)
+        .unwrap()
+        .1;
+    let later = String::from_utf8(notes)
+        .unwrap()
+        .replacen('{', "{\"later\":1,", 1);
+    let opened = try_open(&with_piece(&good, NOTES, Some(later.as_bytes()))).unwrap();
+    assert!(opened.has_unknown && opened.song == song.0);
+}
+
+#[test]
+fn a_song_that_needs_too_many_sounds_or_layers_is_refused_at_once() {
+    let good = bytes_with("Mine", &small());
+    let with_song = |song: &Song| {
+        let text = notes::write("Mine".into(), song).unwrap();
+        with_piece(
+            &with_piece(&good, ABOUT, None),
+            NOTES,
+            Some(text.as_bytes()),
+        )
+    };
+    let mut many = layer(1, None, false);
+    many.notes = (0..20_000)
+        .map(|id| layer(id, None, false).notes[0])
+        .collect();
+    let song = |layers: Vec<Layer>| Song {
+        layers,
+        samples: (0..100_000)
+            .map(|id| Sample {
+                id,
+                ..Sample::default()
+            })
+            .collect(),
+        ..Song::default()
+    };
+    let bytes = with_song(&song(vec![many]));
+    assert_eq!(
+        try_open(&bytes).unwrap_err(),
+        "it has more than 2000 sounds"
+    );
+    assert_eq!(
+        page_of(&bytes).unwrap_err().to_string(),
+        "it has more than 2000 sounds"
+    );
+
+    let layers = |count| song(vec![Layer::default(); count]);
+    assert!(try_open(&with_song(&layers(MOST_LAYERS))).is_ok());
+    let problem = try_open(&with_song(&layers(MOST_LAYERS + 1))).unwrap_err();
+    assert!(problem.starts_with("it has too many layers"), "{problem}");
+}
+
+#[test]
+fn a_page_with_something_impossible_is_none_and_names_can_be_read() {
+    let good = bytes_with("Mine", &small());
+    let page = serde_json::to_value(page_of(&good).unwrap()).unwrap();
+    let with = |key: &str, value: serde_json::Value| {
+        let mut page = page.clone();
+        page[key] = value;
+        page_of(&with_piece(&good, ABOUT, Some(page.to_string().as_bytes()))).unwrap()
+    };
+    for (key, value) in [
+        ("tempo", 1e300.into()),
+        ("tempo", 0.into()),
+        ("seconds", (-5).into()),
+        ("bars", u32::MAX.into()),
+        ("order", serde_json::json!([{"part": 9, "times": 1}])),
+    ] {
+        assert_eq!(
+            with(key, value).summary,
+            page_of(&good).unwrap().summary,
+            "{key}"
+        );
+    }
+    let bad = "\u{1b}[2J\u{202e}Kick\n";
+    assert_eq!(with("name", bad.into()).summary.name, "[2JKick");
+    assert_eq!(
+        with("name", "é".repeat(5_000).into())
+            .summary
+            .name
+            .chars()
+            .count(),
+        100
+    );
+    let (mut song, files) = small();
+    song.samples[0].name = bad.into();
+    let bytes = bytes_with(bad, &(song, files));
+    assert_eq!(try_open(&bytes).unwrap().name, "[2JKick");
+    let page = page_of(&bytes).unwrap();
+    assert!(
+        page.sounds
+            .iter()
+            .any(|it| it.name.as_deref() == Some("[2JKick"))
+    );
+}
+
+fn open_with(bytes: &[u8], limits: Limits) -> std::result::Result<Vec<Silent>, String> {
+    let disk = disk_with(bytes);
+    let opened = SongFile::open_within(on(&disk), FILE, limits).and_then(|mut it| it.song());
+    opened
+        .map(|it| it.silent)
+        .map_err(|error| error.to_string())
+}
+
+#[test]
+fn all_sounds_of_a_song_share_one_limit_of_the_memory() {
+    let song = small();
+    let bytes = bytes_with("Mine", &song);
+    let recordings: usize = song.0.takes().map(|it| file_of(it).unwrap().len()).sum();
+    let samples: usize = song.1.values().map(Vec::len).sum();
+    let frames: usize = song.0.samples.iter().map(|it| it.wave.frames()).sum();
+    let enough = (recordings + samples + 8 * frames) as u64;
+    let within = |memory| open_with(&bytes, Limits { memory, ..USUAL }).unwrap();
+    assert_eq!(within(enough), []);
+    let without = |memory| {
+        within(memory)
+            .iter()
+            .filter(|it| it.why.contains("no room"))
+            .count()
+    };
+    assert_eq!(without(enough - 1), 1);
+    assert_eq!(without(recordings as u64), 3);
+    assert_eq!(without(recordings as u64 - 1), 4);
+    // The first does not fit, and the smaller ones after it are not tried any more.
+    let first = file_of(song.0.takes().find(|it| it.id == 5).unwrap()).unwrap();
+    assert_eq!(without(first.len() as u64 - 1), 5);
+}
+
+/// A sample that has no sound in it was unpacked all the same.
+#[test]
+fn a_sample_that_gives_nothing_takes_its_part_of_the_memory() {
+    let silence = |frames: u16| tone(frames, 0.0);
+    let files = [silence(50), silence(51), silence(52)];
+    let song = Song {
+        layers: files
+            .iter()
+            .map(|file| layer(number(file), None, false))
+            .collect(),
+        ..Song::default()
+    };
+    let files = files
+        .iter()
+        .map(|file| (number(file), file.clone()))
+        .collect();
+    let bytes = bytes_with("Mine", &(song, files));
+    let one = 8 * deck_core::MOST_FRAMES as u64 + 1_000;
+    let silent = open_with(
+        &bytes,
+        Limits {
+            memory: one,
+            ..USUAL
+        },
+    )
+    .unwrap();
+    let why: Vec<_> = silent.iter().map(|it| it.why.contains("no room")).collect();
+    assert_eq!(why, [false, true, true]);
+}
+
+#[test]
+fn a_file_over_the_limit_is_not_opened_and_not_written() {
+    let song = small();
+    let bytes = bytes_with("Mine", &song);
+    let within = |file| Limits { file, ..USUAL };
+    let size = bytes.len() as u64;
+    assert_eq!(open_with(&bytes, within(size)).unwrap(), []);
+    assert!(
+        open_with(&bytes, within(size - 1))
+            .unwrap_err()
+            .contains("larger")
+    );
+
+    let disk = disk_with(&bytes);
+    let write = |limits| {
+        disk.goes(Goes::Well);
+        let song = ("New", &song.0);
+        save_within(on(&disk), FILE, song, None, &mut from(&small().1), limits)
+    };
+    assert!(
+        write(within(3_000))
+            .unwrap_err()
+            .to_string()
+            .contains("larger")
+    );
+    let steps = disk.steps();
+    assert!(on(&disk).read(FILE).unwrap() == bytes);
+    assert!(write(USUAL).is_ok() && steps < disk.steps());
+}
+
+#[test]
+fn a_sample_that_no_app_would_read_does_not_go_in() {
+    let huge = vec![0; crate::wav::MOST_BYTES as usize + 1];
+    let id = number(&huge);
+    let song = Song {
+        layers: vec![layer(id, None, false)],
+        ..Song::default()
+    };
+    let page = write_new(on(&Pretend::empty()), FILE, "Mine", &song, |_| {
+        Some(huge.clone())
+    });
+    assert_eq!(page.unwrap().missing[0].sound, Sound::Sample(id));
+}
+
+#[test]
+fn a_song_is_written_by_one_at_a_time() {
+    let disk = Pretend::empty();
+    let (song, files) = small();
+    let (begun, has_begun) = std::sync::mpsc::channel();
+    std::thread::scope(|threads| {
+        let mut second = None;
+        let page = write_over(on(&disk), FILE, "First", &song, |it| {
+            second.get_or_insert_with(|| {
+                let (begun, disk, song, files) = (begun.clone(), &disk, &song, &files);
+                threads.spawn(move || {
+                    let page = write_over(on(disk), FILE, "Second", song, |it| {
+                        let _ = begun.send(());
+                        from(files)(it)
+                    });
+                    assert_eq!(page.unwrap().missing, []);
+                })
+            });
+            let wait = std::time::Duration::from_millis(100);
+            assert!(has_begun.recv_timeout(wait).is_err());
+            from(&files)(it)
+        });
+        assert_eq!(page.unwrap().missing, []);
+    });
+    assert_eq!(opened(&disk).name, "Second");
+}
+
+#[test]
+fn a_copy_with_its_folders_turned_around_has_its_sounds() {
+    let song = small();
+    let mut pieces = unpacked(&bytes_with("Mine", &song));
+    for (path, _) in &mut pieces {
+        *path = path.replace('/', "\\");
+    }
+    let disk = disk_with(&packed(&pieces));
+    let before = opened(&disk);
+    assert_eq!((before.silent, before.has_unknown), (vec![], false));
+    let _ = write_over(on(&disk), FILE, "Mine", &song.0, |_| None).unwrap();
+    assert!(
+        unpacked(&on(&disk).read(FILE).unwrap())
+            .iter()
+            .all(|(path, _)| !path.contains('\\'))
+    );
+    assert_eq!(opened(&disk).silent, []);
+}
+
+#[test]
+fn a_song_file_can_go_to_another_thread() {
+    let (disk, song) = (Pretend::empty(), small());
+    let _ = save(&disk, "Mine", &song).unwrap();
+    let mut file = SongFile::open(on(&disk), FILE).unwrap();
+    let opened = std::thread::scope(|threads| {
+        threads
+            .spawn(|| file.song().unwrap().silent)
+            .join()
+            .unwrap()
+    });
+    assert_eq!(opened, []);
+}
+
+/// A real file of each format. They are never made again, so that every later version has to open them.
+const FORMAT_1: &[u8] = include_bytes!("format-1.zip");
+
+/// When this is not right any more, a song has other lines than before. Then `FORMAT` goes up, and the new format gets a
+/// file of its own beside `FORMAT_1`.
+const LINES: &str = include_str!("format-1.txt");
+
+/// The names of all lines in a song, also of those that are left out of the file when they are as usual.
+fn lines_of(song: &Song) -> String {
+    let text = format!("{song:?}");
+    let words = text.split(|letter: char| !(letter.is_alphanumeric() || "_:".contains(letter)));
+    let lines: BTreeSet<_> = words.filter_map(|word| word.strip_suffix(':')).collect();
+    lines.into_iter().collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+#[ignore = "makes the file of a new format, once"]
+fn make_the_file_of_this_format() {
+    let file = std::env::var("NEW_SONG_FILE").unwrap();
+    std::fs::write(file, bytes_with("First", &small())).unwrap();
+}
+
+#[test]
+fn the_first_format_still_opens() {
+    let opened = try_open(FORMAT_1).unwrap();
+    let (song, _) = small();
+    assert_eq!((opened.name.as_str(), &opened.silent), ("First", &vec![]));
+    assert_eq!(opened.song, song);
+    assert_eq!(heard(&opened.song), heard(&song));
+    assert!(!opened.has_unknown);
+}
+
+#[test]
+fn a_song_with_other_lines_or_another_old_format_has_a_new_number() {
+    assert_eq!((FORMAT, crate::songs::FORMAT), (1, 8));
+    let point = |at| deck_core::Point {
+        at,
+        pitch: 60.0,
+        volume: 0.5,
+    };
+    let song = small().0.drawn(&[point(0), point(960)]).unwrap();
+    assert_eq!(lines_of(&song), LINES.trim());
 }

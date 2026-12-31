@@ -40,14 +40,21 @@ A zip with fixed names inside. Its ending is only for people: a file is known by
 
 | Name in the file | What | When it is gone |
 |---|---|---|
-| `mimetype` | one line that says what this is, always first | the file is refused |
+| `mimetype` | one line that says what this is. It is written first, and read wherever it is | the file is refused |
 | `song.json` | the notes and settings, packed | the song is lost |
 | `recordings/<number>.wav` | what the microphone heard | that layer is silent, and it says so |
 | `samples/<number>.<ending>` | each sample, byte for byte as it came in | its notes are silent, and it says so |
-| `about.json` | the front page for lists: name, tempo, length, parts, synths, sounds and what is missing | it is made again |
+| `about.json` | the front page for lists: name, tempo, length, parts, synths, sounds, and which of them are missing or damaged | it is made again |
 | `read me.txt` | the same in plain words, for whoever opens the zip | nothing |
 
 - The front page is written after the sounds, because only then it is known what is missing. It is read alone all the same
+- `write_new` never takes the place of another song. `write_over` does, and what only the old file has comes along: sounds
+  that nobody else has, also damaged ones, and files that this app does not know. A file that can't be read, or is from a
+  newer app, stays
+- `Opened::has_unknown` says that something in the file is not known here. Such a song is better saved as a new one
+- A power cut can leave a file that ends in `.new`. It is never opened, and never deleted by itself, because it may be all
+  there is of a new song. The next save under that name writes over it
+- All sounds of a song share one limit of the memory. What does not fit is silent and says so, and stays in the file
 - `FORMAT` goes up with every change to what is in a file. A newer file is refused, and still says its name, tempo and length
 - A new file is written beside the old one, opened again and compared. Only then it takes the place of the old one
 - Nothing in a file is ever written to the disk under a name that the file gives

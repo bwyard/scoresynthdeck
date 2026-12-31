@@ -1,11 +1,12 @@
+use super::front_page::Inside;
 use super::{
-    ABOUT, FORMAT, FrontPage, MIMETYPE, NOTES, README, README_TEXT, SongFile, Sound, TYPE, needed,
+    ABOUT, FrontPage, Limits, MIMETYPE, NOTES, README, README_TEXT, SongFile, Sound, TYPE, USUAL,
+    needed, notes,
 };
 use crate::disk::{NewFile, Place};
 use crate::recordings::{by_number, file_of};
 use crate::samples::number;
-use crate::saved::{Head, Result, alone};
-use crate::songs::text_of;
+use crate::saved::{Result, alone};
 use crate::sound_file::ending;
 use deck_core::Song;
 use std::collections::BTreeMap;
@@ -15,6 +16,8 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 const NOT_RIGHT: &str = "the new file is not right, so the old one stays";
+/// For everything together that this app does not know.
+const MOST_UNKNOWN: u64 = 64 << 20;
 
 /// A song is saved by hand and by itself, maybe at the same moment.
 static WRITING: Mutex<()> = Mutex::new(());
@@ -23,45 +26,109 @@ pub(super) struct Piece {
     path: String,
     bytes: u64,
     number: u64,
+    /// It came from the old file without being unpacked, and is compared in the same way.
+    is_raw: bool,
 }
 
 struct Packer<'a> {
     zip: ZipWriter<BufWriter<&'a mut dyn NewFile>>,
     pieces: Vec<Piece>,
+    limits: Limits,
 }
 
 impl Packer<'_> {
-    fn add(&mut self, path: String, how: CompressionMethod, file: &[u8]) -> Result<()> {
-        let options = SimpleFileOptions::default().compression_method(how);
-        self.zip.start_file(&path, options)?;
-        self.zip.write_all(file)?;
+    fn note(&mut self, path: String, (bytes, number): (u64, u64), is_raw: bool) -> Result<()> {
         self.pieces.push(Piece {
             path,
-            bytes: file.len() as u64,
-            number: number(file),
+            bytes,
+            number,
+            is_raw,
         });
-        Ok(())
+        let all = self.pieces.iter().map(|piece| piece.bytes).sum();
+        self.limits.check(all, self.pieces.len())
+    }
+
+    fn last_bytes(&self) -> u64 {
+        self.pieces.last().map_or(0, |piece| piece.bytes)
+    }
+
+    fn add(&mut self, path: String, how: CompressionMethod, file: &[u8]) -> Result<()> {
+        self.note(path.clone(), (file.len() as u64, number(file)), false)?;
+        let options = SimpleFileOptions::default().compression_method(how);
+        self.zip.start_file(path, options)?;
+        Ok(self.zip.write_all(file)?)
+    }
+
+    fn copy(&mut self, old: &mut SongFile, from: &str, to: String, most: u64) -> Result<()> {
+        self.note(to.clone(), old.raw_number(from, most)?, true)?;
+        Ok(self.zip.raw_copy_file_rename(old.raw(from)?, to)?)
     }
 }
 
-/// Writes a song with all its sounds into one file. `sample` gives the file of a sample as it came in, by its number.
-/// A sound that nobody has does not stop it: the front page names what is missing.
-pub fn write<'a>(
+/// Writes a new song with all its sounds into one file, and never over another one. `sound` gives the file of a
+/// sample as it came in, and that of a recording when the song has it without its sound. A sound that nobody has does not
+/// stop it: the front page names what is missing.
+pub fn write_new<'a>(
     place: impl Into<Place<'a>>,
     file: &str,
     name: &str,
     song: &Song,
-    mut sample: impl FnMut(u64) -> Option<Vec<u8>>,
+    mut sound: impl FnMut(Sound) -> Option<Vec<u8>>,
 ) -> Result<FrontPage> {
     let _alone = alone(&WRITING);
     let place = place.into();
+    if place.has(file)? {
+        return Err("there is a song with that name already".into());
+    }
+    save(place, file, (name, song), None, &mut sound, USUAL)
+}
+
+/// The same for a song that has a file already, which the new one takes the place of. What only the old one has comes
+/// along: sounds that nobody else has, also damaged ones, and what this app does not know.
+pub fn write_over<'a>(
+    place: impl Into<Place<'a>>,
+    file: &str,
+    name: &str,
+    song: &Song,
+    mut sound: impl FnMut(Sound) -> Option<Vec<u8>>,
+) -> Result<FrontPage> {
+    let _alone = alone(&WRITING);
+    let place = place.into();
+    let old = place
+        .has(file)?
+        .then(|| old_file(place, file))
+        .transpose()?;
+    save(place, file, (name, song), old, &mut sound, USUAL)
+}
+
+fn old_file<'a>(place: Place<'a>, file: &str) -> Result<SongFile<'a>> {
+    let old = SongFile::open(place, file).and_then(|mut old| {
+        old.check_replaceable()?;
+        Ok(old)
+    });
+    old.map_err(|why| format!("the file that is there stays: {why}").into())
+}
+
+/// A name that leads nowhere else when another program unpacks the file.
+fn is_safe(name: &str) -> bool {
+    !name.contains(['\\', ':']) && name.split('/').all(|step| !["", ".", ".."].contains(&step))
+}
+
+pub(super) fn save(
+    place: Place,
+    file: &str,
+    (name, song): (&str, &Song),
+    old: Option<SongFile>,
+    sound: &mut dyn FnMut(Sound) -> Option<Vec<u8>>,
+    limits: Limits,
+) -> Result<FrontPage> {
     let song = song.clone().with_needed_samples();
     let new = format!("{file}.new");
     place.make()?;
     let written = place.write_checked(
         file,
         &new,
-        |file| pack(file, name, &song, &mut sample),
+        |file| pack(file, (name, &song), old, sound, limits),
         |(page, pieces)| check(SongFile::open(place, &new)?, page, pieces),
     );
     if written.is_err() {
@@ -73,36 +140,51 @@ pub fn write<'a>(
 
 pub(super) fn pack(
     file: &mut dyn NewFile,
-    name: &str,
-    song: &Song,
-    sample: &mut dyn FnMut(u64) -> Option<Vec<u8>>,
+    (name, song): (&str, &Song),
+    mut old: Option<SongFile>,
+    sound: &mut dyn FnMut(Sound) -> Option<Vec<u8>>,
+    limits: Limits,
 ) -> Result<(FrontPage, Vec<Piece>)> {
     use CompressionMethod::{Deflated, Stored};
     let mut packer = Packer {
         zip: ZipWriter::new(BufWriter::new(file)),
         pieces: Vec::new(),
+        limits,
     };
-    let head = Head {
-        format: FORMAT,
-        title: Some(name.to_owned()),
-        ..Head::default()
-    };
+    let needed = needed(song)?;
     packer.add(TYPE.into(), Stored, MIMETYPE.as_bytes())?;
-    packer.add(NOTES.into(), Deflated, text_of(head, song)?.as_bytes())?;
+    let text = notes::write(name.to_owned(), song)?;
+    packer.add(NOTES.into(), Deflated, text.as_bytes())?;
     let takes = by_number(song.takes());
+    let heard = |it: Sound| match it {
+        Sound::Recording(id) => takes.get(&id).filter(|take| !take.sound.is_empty()),
+        Sound::Sample(_) => None,
+    };
     let mut inside = BTreeMap::new();
-    for sound in needed(song) {
-        let file = match sound {
-            Sound::Recording(id) => takes
-                .get(&id)
-                .filter(|take| !take.sound.is_empty())
-                .map(|take| file_of(take))
-                .transpose()?,
-            Sound::Sample(id) => sample(id).filter(|file| number(file) == id),
-        };
-        if let Some(file) = file.filter(|file| file.len() as u64 <= sound.most()) {
-            packer.add(sound.path(ending(&file)), Stored, &file)?;
-            inside.insert(sound, file.len() as u64);
+    for it in needed {
+        let is_whole = |file: &Vec<u8>| it.is_whole(file);
+        let whole = (heard(it).map(|take| file_of(take)).transpose()?)
+            .filter(is_whole)
+            .or_else(|| sound(it).filter(is_whole))
+            .or_else(|| old.as_mut()?.sound(it).ok().filter(is_whole));
+        let damaged = old.as_mut().and_then(|old| Some((old.path_of(it)?, old)));
+        let is_damaged = whole.is_none() && damaged.is_some();
+        if let Some(file) = whole {
+            packer.add(it.path(ending(&file)), Stored, &file)?;
+        } else if let Some((path, old)) = damaged {
+            packer.copy(old, &path, path.replace('\\', "/"), it.most())?;
+        } else {
+            inside.insert(it, None);
+            continue;
+        }
+        let bytes = packer.last_bytes();
+        inside.insert(it, Some(Inside { bytes, is_damaged }));
+    }
+    if let Some(old) = &mut old {
+        let mut room = MOST_UNKNOWN;
+        for path in old.unknown().into_iter().filter(|path| is_safe(path)) {
+            packer.copy(old, &path, path.clone(), room)?;
+            room -= packer.last_bytes();
         }
     }
     // Only now it is known what is missing.
@@ -116,13 +198,18 @@ pub(super) fn pack(
 /// The song in the file says itself what it needs, so a sound that got lost on the way in is found too.
 pub(super) fn check(mut file: SongFile, page: &FrontPage, pieces: &[Piece]) -> Result<()> {
     for piece in pieces {
-        let read = file.piece(&piece.path, piece.bytes)?.ok_or(NOT_RIGHT)?;
-        if (read.len() as u64, number(&read)) != (piece.bytes, piece.number) {
+        let read = if piece.is_raw {
+            file.raw_number(&piece.path, piece.bytes)?
+        } else {
+            let read = file.piece(&piece.path, piece.bytes)?.ok_or(NOT_RIGHT)?;
+            (read.len() as u64, number(&read))
+        };
+        if read != (piece.bytes, piece.number) {
             return Err(NOT_RIGHT.into());
         }
     }
-    let (_, song) = file.notes()?;
-    let missing = needed(&song).into_iter().filter(|sound| !file.has(*sound));
+    let song = file.notes()?.song;
+    let missing = needed(&song)?.into_iter().filter(|sound| !file.has(*sound));
     if !missing.eq(page.missing.iter().map(|it| it.sound)) {
         return Err(NOT_RIGHT.into());
     }

@@ -15,9 +15,9 @@ pub trait NewFile: Write + Seek {
 }
 
 /// A file that is read a piece at a time.
-pub trait OldFile: Read + Seek {}
+pub trait OldFile: Read + Seek + Send {}
 
-impl<T: Read + Seek> OldFile for T {}
+impl<T: Read + Seek + Send> OldFile for T {}
 
 pub trait Disk: Debug + Send + Sync {
     fn make_folder(&self, folder: &Path) -> Result<()>;

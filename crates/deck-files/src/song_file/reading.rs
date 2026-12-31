@@ -1,46 +1,48 @@
-use super::{ABOUT, FORMAT, FrontPage, Kind, MIMETYPE, NOTES, Sound, TYPE, needed};
+use super::front_page::{Inside, readable, sample_names};
+use super::notes::{self, Notes, head_of};
+use super::{
+    ABOUT, FORMAT, FrontPage, Kind, Limits, MIMETYPE, NOTES, README, Sound, TYPE, USUAL, needed,
+};
 use crate::disk::{OldFile, Place};
 use crate::recordings::sound_in;
 use crate::samples::number;
-use crate::saved::{MOST_NOTES, Result, TOO_NEW, parts_of};
-use crate::songs::{playable, with_takes};
+use crate::saved::{MOST_NOTES, Result, TOO_NEW};
+use crate::songs::with_takes;
 use crate::sound_file;
-use deck_core::{MOST_FRAMES_IN_A_SONG, Sample, Song, Wave};
-use std::cell::Cell;
+use deck_core::{MOST_FRAMES, Sample, Song, Wave};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufReader, Error, Read, Seek, SeekFrom};
-use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use zip::ZipArchive;
+use zip::read::{ZipFile, ZipFileEntry};
 use zip::result::ZipError;
 
-/// More needs another kind of zip, and does not fit on every card.
-const MOST_BYTES: u64 = 2 << 30;
-const MOST_PIECES: usize = 2_000;
 /// The list at the end of the file, for many more pieces than that.
 const MOST_LIST: u64 = 4 << 20;
 const MOST_ABOUT: u64 = 1 << 20;
 
 const DAMAGED: &str = "it is damaged";
+const TOO_LARGE: &str = "it is too large";
 const GONE: &str = "it is not in the file";
 const NO_ROOM: &str = "there is no room for it in the memory";
 
 /// The zip crate reads the whole list before anybody can ask how long it is.
 struct Measured<'a> {
     file: BufReader<Box<dyn OldFile + 'a>>,
-    left: Rc<Cell<u64>>,
+    left: Arc<AtomicU64>,
 }
 
 impl Read for Measured<'_> {
     fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
-        let most = usize::try_from(self.left.get()).unwrap_or(usize::MAX);
+        let most = usize::try_from(self.left.load(Relaxed)).unwrap_or(usize::MAX);
         if most == 0 && !into.is_empty() {
             return Err(Error::other(DAMAGED));
         }
         let most = most.min(into.len());
         let read = self.file.read(into.get_mut(..most).unwrap_or_default())?;
-        self.left.set(self.left.get() - read as u64);
+        self.left.fetch_sub(read as u64, Relaxed);
         Ok(read)
     }
 }
@@ -64,15 +66,31 @@ pub struct Opened {
     pub name: String,
     pub song: Song,
     pub silent: Vec<Silent>,
+    /// There is something in the file that this app does not know. Written again, a line of the notes would be lost.
+    pub has_unknown: bool,
+}
+
+/// What is left of the memory for the sounds of a song. As soon as one does not fit, there is none for the others.
+struct Room(u64);
+
+impl Room {
+    fn take(&mut self, bytes: u64) -> Result<()> {
+        let left = self.0.checked_sub(bytes);
+        self.0 = left.unwrap_or(0);
+        left.map(|_| ()).ok_or_else(|| NO_ROOM.into())
+    }
 }
 
 /// A song file from anybody. Nothing in it is ever written to the disk under a name that it gives.
-pub struct SongFile<'a>(ZipArchive<Measured<'a>>);
+pub struct SongFile<'a> {
+    zip: ZipArchive<Measured<'a>>,
+    limits: Limits,
+}
 
 impl fmt::Debug for SongFile<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SongFile")
-            .field("pieces", &self.0.len())
+            .field("pieces", &self.zip.len())
             .finish_non_exhaustive()
     }
 }
@@ -84,32 +102,24 @@ fn why(error: ZipError) -> Box<dyn std::error::Error> {
     }
 }
 
-pub(super) fn check_size(bytes: u64, pieces: usize) -> Result<()> {
-    if bytes > MOST_BYTES {
-        return Err(format!("it is larger than {} GB", MOST_BYTES >> 30).into());
-    }
-    if pieces > MOST_PIECES {
-        return Err(format!("it has more than {MOST_PIECES} files in it").into());
-    }
-    Ok(())
-}
-
 impl<'a> SongFile<'a> {
     pub fn open(place: impl Into<Place<'a>>, file: &str) -> Result<Self> {
-        let place = place.into();
+        Self::open_within(place.into(), file, USUAL)
+    }
+
+    pub(super) fn open_within(place: Place<'a>, file: &str, limits: Limits) -> Result<Self> {
         let bytes = place.bytes(file)?;
-        check_size(bytes, 0)?;
-        let left = Rc::new(Cell::new(MOST_LIST));
+        let left = Arc::new(AtomicU64::new(MOST_LIST));
         let mut zip = ZipArchive::new(Measured {
             file: BufReader::new(place.open(file)?),
-            left: Rc::clone(&left),
+            left: Arc::clone(&left),
         })
         .map_err(why)?;
-        check_size(bytes, zip.len())?;
-        left.set(u64::MAX);
+        limits.check(bytes, zip.len())?;
+        left.store(u64::MAX, Relaxed);
         // Also finds two pieces with one name and pieces that lie on each other.
         zip.validate_header_consistency().map_err(why)?;
-        let mut file = Self(zip);
+        let mut file = Self { zip, limits };
         let kind = file.piece(TYPE, MIMETYPE.len() as u64).ok().flatten();
         if kind.as_deref() != Some(MIMETYPE.as_bytes()) {
             return Err("it is not a song file".into());
@@ -119,7 +129,7 @@ impl<'a> SongFile<'a> {
 
     /// One of the files inside, if it is there, but not one that is larger than this.
     pub(super) fn piece(&mut self, path: &str, most: u64) -> Result<Option<Vec<u8>>> {
-        let piece = match self.0.by_name(path) {
+        let piece = match self.zip.by_name(path) {
             Err(ZipError::FileNotFound) => return Ok(None),
             piece => piece.map_err(why)?,
         };
@@ -129,13 +139,40 @@ impl<'a> SongFile<'a> {
             .read_to_end(&mut bytes)
             .map_err(|error| why(error.into()))?;
         if bytes.len() as u64 > most {
-            return Err("it is too large".into());
+            return Err(TOO_LARGE.into());
         }
         Ok(Some(bytes))
     }
 
-    fn path_of(&self, sound: Sound) -> Option<String> {
-        let is_there = |path: &String| self.0.index_for_name(path).is_some();
+    /// One of the files inside as it is in the zip, which may be damaged.
+    pub(super) fn raw(&mut self, path: &str) -> Result<ZipFile<'_, impl Read>> {
+        let at = self.zip.index_for_name(path).ok_or(GONE)?;
+        self.zip.by_index_raw(at).map_err(why)
+    }
+
+    /// How large that is, and a number worked out from it.
+    pub(super) fn raw_number(&mut self, path: &str, most: u64) -> Result<(u64, u64)> {
+        let mut bytes = Vec::new();
+        self.raw(path)?.take(most + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > most {
+            return Err(TOO_LARGE.into());
+        }
+        Ok((bytes.len() as u64, number(&bytes)))
+    }
+
+    /// Files inside that no song of this app has.
+    pub(super) fn unknown(&self) -> Vec<String> {
+        let ours = [TYPE, ABOUT, NOTES, README];
+        let pieces = (0..self.zip.len()).filter_map(|at| self.zip.by_index_data(at).ok());
+        let files = pieces.filter(ZipFileEntry::is_file);
+        let names = files.filter_map(|piece| Some(piece.name().ok()?.into_owned()));
+        names
+            .filter(|name| !ours.contains(&name.as_str()) && Sound::at(name).is_none())
+            .collect()
+    }
+
+    pub(super) fn path_of(&self, sound: Sound) -> Option<String> {
+        let is_there = |path: &String| self.zip.index_for_name(path).is_some();
         sound.paths().into_iter().find(is_there)
     }
 
@@ -143,9 +180,10 @@ impl<'a> SongFile<'a> {
         self.path_of(sound).is_some()
     }
 
+    /// What the zip says, which can be more than there is.
     fn bytes_of(&self, sound: Sound) -> Option<u64> {
-        let at = self.0.index_for_name(&self.path_of(sound)?)?;
-        Some(self.0.by_index_data(at).ok()?.size())
+        let at = self.zip.index_for_name(&self.path_of(sound)?)?;
+        Some(self.zip.by_index_data(at).ok()?.size())
     }
 
     /// The file of one sound, byte for byte as it was put in.
@@ -169,55 +207,87 @@ impl<'a> SongFile<'a> {
         if let Some(page) = self.written_page() {
             return Ok(page);
         }
-        let (name, song) = self.notes()?;
-        let sounds = needed(&song).into_iter();
-        let inside = sounds.filter_map(|sound| Some((sound, self.bytes_of(sound)?)));
-        Ok(FrontPage::of(&name, &song, &inside.collect()))
+        let Notes { title, song, .. } = self.notes()?;
+        let inside = needed(&song)?.into_iter().map(|sound| {
+            let is_damaged = false;
+            let inside = self.bytes_of(sound);
+            (sound, inside.map(|bytes| Inside { bytes, is_damaged }))
+        });
+        Ok(FrontPage::of(&title, &song, &inside.collect()))
+    }
+
+    fn text_of_notes(&mut self) -> Result<Vec<u8>> {
+        Ok(self.piece(NOTES, MOST_NOTES)?.ok_or("it has no notes")?)
+    }
+
+    fn check_page(&mut self) -> Result<()> {
+        match self.written_page() {
+            Some(page) if page.is_too_new() => Err(TOO_NEW.into()),
+            Some(page) if page.summary.kind != Kind::Song => Err("it is not a song".into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether this app may write another file in its place. Damaged notes are no reason against it.
+    pub(super) fn check_replaceable(&mut self) -> Result<()> {
+        self.check_page()?;
+        let head = self.text_of_notes().and_then(|text| head_of(&text));
+        if head.is_ok_and(|head| head.format > FORMAT) {
+            return Err(TOO_NEW.into());
+        }
+        Ok(())
     }
 
     /// The name and the song, without any sound.
-    pub(super) fn notes(&mut self) -> Result<(String, Song)> {
-        if let Some(page) = self.written_page() {
-            if page.is_too_new() {
-                return Err(TOO_NEW.into());
-            }
-            if page.summary.kind != Kind::Song {
-                return Err("it is not a song".into());
-            }
-        }
-        let text = self.piece(NOTES, MOST_NOTES)?.ok_or("it has no notes")?;
-        let (head, song) = playable(parts_of(&text, FORMAT)?)?;
-        Ok((head.title.unwrap_or_default(), song))
+    pub(super) fn notes(&mut self) -> Result<Notes> {
+        self.check_page()?;
+        notes::read(&self.text_of_notes()?)
     }
 
-    fn recording(&mut self, id: u64) -> Result<Arc<[f32]>> {
-        let file = self.sound(Sound::Recording(id))?;
+    /// Unpacking takes memory too, also when nothing good comes out.
+    fn unpacked(&mut self, sound: Sound, room: &mut Room) -> Result<Vec<u8>> {
+        room.take(self.bytes_of(sound).unwrap_or(0).min(sound.most()))?;
+        self.sound(sound)
+    }
+
+    fn recording(&mut self, id: u64, room: &mut Room) -> Result<Arc<[f32]>> {
+        let file = self.unpacked(Sound::Recording(id), room)?;
         Ok(sound_in(&file).ok_or(DAMAGED)?.into())
     }
 
-    fn sample(&mut self, id: u64, room: usize) -> Result<Arc<Wave>> {
-        let wave = sound_file::read(&self.sound(Sound::Sample(id))?)?;
-        if wave.frames() > room {
-            return Err(NO_ROOM.into());
-        }
-        Ok(Arc::new(wave))
+    fn sample(&mut self, id: u64, room: &mut Room) -> Result<Arc<Wave>> {
+        /// A wave has the sound at half its rate too, and at a quarter and so on.
+        const BYTES_OF_A_FRAME: usize = 2 * size_of::<f32>();
+        let file = self.unpacked(Sound::Sample(id), room)?;
+        let wave = sound_file::read(&file);
+        // Nobody says how much was unpacked before it went wrong.
+        let frames = wave.as_ref().map_or(MOST_FRAMES, Wave::frames);
+        room.take((frames * BYTES_OF_A_FRAME) as u64)?;
+        Ok(Arc::new(wave?))
     }
 
     /// The song with its sounds. It also opens when some of them are missing or damaged, and names those.
     pub fn song(&mut self) -> Result<Opened> {
-        let (name, song) = self.notes()?;
+        let Notes {
+            title,
+            song,
+            has_unknown,
+        } = self.notes()?;
         let mut recordings = BTreeMap::new();
         let mut samples: Vec<Sample> = Vec::new();
         let mut silent = Vec::new();
-        let mut room = MOST_FRAMES_IN_A_SONG;
-        for sound in needed(&song) {
-            let name = sound.name_in(&song);
+        let mut room = Room(self.limits.memory);
+        let names = sample_names(&song);
+        for sound in needed(&song)? {
+            let name = match sound {
+                Sound::Recording(_) => None,
+                Sound::Sample(id) => names.get(&id).cloned(),
+            };
             let read = match sound {
-                Sound::Recording(id) => self.recording(id).map(|heard| {
+                Sound::Recording(id) => self.recording(id, &mut room).map(|heard| {
                     recordings.insert(id, heard);
                 }),
-                Sound::Sample(id) => self.sample(id, room).map(|wave| {
-                    room -= wave.frames();
+                Sound::Sample(id) => self.sample(id, &mut room).map(|wave| {
                     samples.push(Sample {
                         id,
                         name: name.clone().unwrap_or_default(),
@@ -232,9 +302,10 @@ impl<'a> SongFile<'a> {
             }
         }
         Ok(Opened {
-            name,
+            name: readable(&title),
             song: with_takes(song, &recordings).with_samples(&samples),
             silent,
+            has_unknown: has_unknown || !self.unknown().is_empty(),
         })
     }
 }
