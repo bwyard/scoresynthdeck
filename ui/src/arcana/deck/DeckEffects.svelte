@@ -1,8 +1,8 @@
 <script lang="ts">
+  import KnobCard from '../../glyphs/KnobCard.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
-  import Knob from '../../sparks/Knob.svelte';
   import { comeIntoView } from '../../steer';
 
   type Props = { session: Session };
@@ -55,24 +55,15 @@
     <Button onclick={openMore}>+ Add effect</Button>
   </div>
   {#if chosen}
-    <section aria-label={chosen.name}>
-      <div class="knobs" role="group" aria-label="Knobs of this effect">
-        {#each chosen.knobs as { slider, step }, at (at)}
-          <div class={['knob', { held: chaining.isInHand(at) }]}>
-            <div>
-              <Knob
-                label={slider.name}
-                value={slider.value}
-                text={slider.text}
-                places={slider.choices.length > 0 ? 1 / step : undefined}
-                onchange={(value) => chaining.slide(at, value)}
-              />
-            </div>
-            <span>{slider.name}</span>
-            <b>{slider.text}</b>
-          </div>
-        {/each}
-      </div>
+    <KnobCard
+      name={chosen.name}
+      knobsName="Knobs of this effect"
+      sliders={chosen.knobs.map(({ slider }) => slider)}
+      isChosen
+      hasTexts
+      isInHand={chaining.isInHand}
+      onturn={chaining.slide}
+    >
       {#if chosen.choices.length > 0 || chosen.isInTime !== undefined}
         <div class="choices" role="group" aria-label="Kind">
           {#each chosen.choices as name, at (name)}
@@ -93,7 +84,7 @@
           {/if}
         </div>
       {/if}
-    </section>
+    </KnobCard>
   {:else}
     <p>No effect yet. Add one, or pick a ready-made one.</p>
   {/if}
@@ -155,41 +146,6 @@
   }
   small {
     font-size: 0.8rem;
-  }
-  section {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 0.4em;
-    min-height: 0;
-    padding: 0.4em 0.6em;
-    overflow-y: auto;
-    border: 2px solid var(--accent);
-    border-radius: 12px;
-    background: #2b2833;
-  }
-  .knobs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(4.6em, 1fr));
-    align-content: center;
-    gap: 0.3em;
-  }
-  .knob {
-    display: grid;
-    justify-items: center;
-    padding: 0.2em 0;
-    border-radius: 8px;
-    white-space: nowrap;
-  }
-  .knob > div {
-    width: 48px;
-    height: 48px;
-  }
-  /* The ones that the knobs under the screen turn. */
-  .held {
-    background: #3a3544;
-  }
-  .knob b {
-    color: var(--accent);
   }
   .choices,
   footer {
