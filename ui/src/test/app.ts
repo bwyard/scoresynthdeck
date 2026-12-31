@@ -18,7 +18,6 @@ export const createStore = (kept: Readonly<Record<string, string>> = {}): Store 
   };
 };
 
-/** For a test of what is off the screen for now. */
 export const ALL_ON_SCREEN: readonly Unclear[] = [];
 
 export const open = async (

@@ -137,7 +137,7 @@ describe('the place of a sound', () => {
     await says(KICK, 'Middle');
     const sent = deck.play.mock.lastCall?.[0];
     expect(sent).toMatchObject({ kind: 'strip', part: 1, dial: 'place' });
-    // The middle itself is where the engine sends it to the side of all pads.
+    // At exactly 0.5 the engine follows the side of the group.
     expect(sent).not.toHaveProperty('value', 0.5);
     turn(1, 1);
     await waitFor(() => {

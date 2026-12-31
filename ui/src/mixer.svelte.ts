@@ -66,7 +66,6 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
   const solo = $derived(
     alone && (alone.solo.kind === 'part' || alone.at === here) ? alone.solo : null,
   );
-  /** The side that all pads have, or the keys. One with a place of its own is not there. */
   const sideOf = (part: number) => (part === PIANO ? song.mix.keys : song.mix.beat).speakers;
   const heard = (of: Part | Layer, speakers: Speakers) => {
     const strip = stripOf(of);

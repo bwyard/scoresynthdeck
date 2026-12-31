@@ -1,4 +1,3 @@
-//! Quantize: a note that was played a little early or late goes to the nearest step.
 //!
 //! Only the start of a note moves. How long it lasts belongs to how it was played, so that stays. The steps are the
 //! straight ones, and with swing they are heard as late as everything else on them.

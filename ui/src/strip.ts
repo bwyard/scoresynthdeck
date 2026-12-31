@@ -42,22 +42,16 @@ export const WHOLE: readonly Named<MixerDial>[] = [
   { dial: 'room', name: 'Room', ends: ['A little', 'A lot'] },
 ];
 
-/** Where a sound is heard that has no place of its own. */
 const HEARD_FROM: Readonly<Record<Speakers, number>> = { left: 0, both: MIDDLE, right: 1 };
-/**
- * The middle for a pad or the keys when all of them have a side. The middle itself would send them to that side, so
- * this is just beside it, too near to hear.
- */
+/** At exactly 0.5 the engine follows the side of the group. */
 const OWN_MIDDLE = 0.501;
 const isMiddle = (place: number) =>
   Math.abs(place - MIDDLE) <= OWN_MIDDLE - MIDDLE + Number.EPSILON;
 
-/** Where a sound is heard: at its own place, or else at the side it was given. */
 export const heardAt = (place: number, speakers: Speakers) => {
   if (place === MIDDLE) return HEARD_FROM[speakers];
   return isMiddle(place) ? MIDDLE : place;
 };
-/** The place a pad or the keys need to be heard there. */
 export const placeFor = (heard: number, speakers: Speakers) =>
   heard === MIDDLE && speakers !== 'both' ? OWN_MIDDLE : heard;
 
@@ -77,9 +71,8 @@ export const turnedTo = ({ sides }: Named<unknown>, value: number, by: number) =
   return sides && (isPast || isNear) ? MIDDLE : inRange(next);
 };
 
-/** Half a step of the mouse wheel. */
+/** Half a step of the mouse wheel, which would go over the middle. */
 const NEAR = 0.015;
-/** A knob that is put near the middle goes into it. Steps of a mouse wheel would go over it. */
 export const putAt = ({ sides }: Named<unknown>, value: number) =>
   sides && Math.abs(value - MIDDLE) <= NEAR ? MIDDLE : value;
 

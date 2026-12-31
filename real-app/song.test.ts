@@ -35,7 +35,6 @@ const pressTimes = async (name: string, times: number): Promise<void> => {
   await app.pressOnScreen(name);
   await pressTimes(name, times - 1);
 };
-/** Goes to each step and adds the note of the key there. Without a key it is the last one that was heard. */
 const addAt = (all: readonly { readonly step: number; readonly key?: number }[]) =>
   all.reduce(async (before, { step, key }) => {
     await before;

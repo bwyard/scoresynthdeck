@@ -54,7 +54,6 @@ const pulledText = ({ grid, howFar }: Pull) => {
   return `Quantized ${way}to the nearest ${gridText(grid)}. Undo brings it back`;
 };
 
-/** The page Quantize. It is for playing, so no song has it, and it is off when the app begins. */
 export const createPulling = ({ deck, tape, layering, say }: Around) => {
   let grid = $state.raw(FIRST_GRID);
   let recorded = $state<Recorded>('off');
