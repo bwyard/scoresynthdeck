@@ -1,8 +1,6 @@
 //! What the window can ask for about samples, drum kits and kept sounds.
 
-// Tauri hands the app to every command by value.
-#![allow(clippy::needless_pass_by_value)]
-
+use super::{Answer, in_words};
 use crate::app::App;
 use crate::app::sampler::own_samples;
 use crate::browse::{self, Begin, Folder};
@@ -13,12 +11,6 @@ use deck_files::kits;
 use deck_files::samples;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
-
-type Answer<T> = Result<T, String>;
-
-fn in_words(problem: impl ToString) -> String {
-    problem.to_string()
-}
 
 /// Where somebody can begin to look for a file.
 #[tauri::command]

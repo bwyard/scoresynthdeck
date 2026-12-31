@@ -25,7 +25,6 @@ mod pen;
 mod pulse;
 #[cfg(test)]
 mod rubbish;
-mod sampler_commands;
 mod second_core;
 mod shown;
 #[cfg(test)]
