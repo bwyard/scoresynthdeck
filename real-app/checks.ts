@@ -9,7 +9,7 @@ import { until } from './until';
 
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
-const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
+const PAGES = ['Main', 'Beat grid', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
@@ -122,10 +122,7 @@ export const writesNotes = async (app: App) => {
     await act();
     await app.pressOnScreen('Close');
   };
-  // Pressed on its own page, Build goes back to Main.
-  await app.pressOnScreen('Main');
-  await app.pressOnScreen('Build');
-  await app.pressOnScreen('Notes');
+  await openNotes(app);
   await app.press('Note 60');
   await shows([]);
   await hearNote('Add C4', 60);
@@ -174,10 +171,10 @@ export const writesNotes = async (app: App) => {
 
 /** The steps can only be counted on the page that shows them. */
 export const showsEmptyBeat = async (app: App) => {
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await until(
     async () => (await app.texts(STEPS)).length > 0,
-    () => 'the page Beat shows no steps',
+    () => 'the steps of one sound are not there',
   );
   await until(
     async () => (await app.texts(STEPS_ON)).length === 0,
@@ -277,7 +274,24 @@ const lookAtFamilies = async (app: App) => {
 const ALL_SOUNDS = 'Show all sounds';
 const ONE_SOUND = 'Show one sound';
 
-/** Beat with short steps, which take the most room, and its box More. It ends on Main. */
+/** The grid with one row, and its box More. It ends on Main, with nothing in the song. */
+const lookInGrid = async (app: App) => {
+  const { mistakesOn } = createLook(app);
+  await goBy(app, ['Main', 'Beat grid', 'Add', 'Add this sound']);
+  await until(
+    async () => (await app.texts(STEPS)).length > 0,
+    () => 'the new row does not come',
+  );
+  const inRows = await mistakesOn('Beat grid');
+  await app.pressOnScreen('More');
+  const inMore = await mistakesOn('Beat grid, More');
+  await app.pressOnScreen('Close');
+  await app.press('Undo');
+  await app.pressOnScreen('Main');
+  return [...inRows, ...inMore];
+};
+
+/** The steps of one sound with short steps, which take the most room, and its box More. It ends on Main. */
 const lookInBeat = async (app: App) => {
   const { mistakesOn } = createLook(app);
   const shows = (words: string) =>
@@ -289,10 +303,10 @@ const lookInBeat = async (app: App) => {
     await app.pressOnScreen(button);
     await app.pressOnScreen(button);
   };
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await until(
     async () => (await app.texts(STEPS)).length > 0,
-    () => 'the page Beat shows no steps',
+    () => 'the steps of one sound are not there',
   );
   // Only "More controls" has room for all sounds at once. There the length of a step has its own buttons.
   const hasAll = (await app.text('.device')).includes(ONE_SOUND);
@@ -372,6 +386,8 @@ const lookBehindButtons = async (app: App) => {
     () => 'Take out does not take the empty part away',
   );
   // It opens the first layer, or the beat when there is none.
+  await app.pressOnScreen('More');
+  await app.pressOnScreen('Layers');
   const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
   const inShown = await lookBehind('What to show', async () => (await app.texts(LIST)).length > 0);
   await app.pressOnScreen('Close');
@@ -437,7 +453,8 @@ export const TEXTS = [
   { where: 'every page and every group of sounds', look: lookAtPages },
   { where: 'every family of sounds', look: lookAtFamilies },
   { where: 'every page behind another one', look: lookBehindButtons },
-  { where: 'Beat with short steps', look: lookInBeat },
+  { where: 'the beat grid with a row', look: lookInGrid },
+  { where: 'a beat with short steps', look: lookInBeat },
 ] as const;
 
 export const expectRoom = async (app: App) => {
@@ -454,8 +471,13 @@ export const soundOf = async (app: App) => {
  * does itself, such as opening a part.
  */
 export const changeSong = (app: App, change: Change) => app.ask<Song>('edit', { change });
-export const openNotes = async (app: App) => {
-  await app.pressOnScreen('Main');
-  await app.pressOnScreen('Build');
-  await app.pressOnScreen('Notes');
-};
+/** One button after the other. It begins on Main, because a page goes back there when its button is pressed again. */
+const goBy = (app: App, names: readonly string[]) =>
+  names.reduce(async (before, name) => {
+    await before;
+    await app.pressOnScreen(name);
+  }, Promise.resolve());
+export const openNotes = (app: App) => goBy(app, ['Main', 'Build', 'More', 'Layers', 'Notes']);
+/** The steps of the row that is chosen on the grid, or of the pad that was hit when nothing has a row. */
+export const openSteps = (app: App) =>
+  goBy(app, ['Main', 'Beat grid', 'More', 'Steps of this sound']);

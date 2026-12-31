@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, saveSong, STATUS, expectRoom } from './checks';
+import { hear, hearNothing, saveSong, STATUS, expectRoom, openSteps } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -45,7 +45,7 @@ describe('the mixer', () => {
 
   it('lets one pad alone be heard in the beat, until the page is left', async () => {
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Mixer');

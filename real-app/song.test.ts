@@ -120,6 +120,8 @@ describe('a whole song with only the page Notes', () => {
     await app.pressOnScreen('All parts');
     await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Layers');
     await app.pressOnScreen('Notes');
     await showFirst();
     await app.pressOnScreen('More');

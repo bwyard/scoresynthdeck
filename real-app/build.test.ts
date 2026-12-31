@@ -14,6 +14,7 @@ import {
   STEPS_ON,
   waitForRecording,
   soundOf,
+  openSteps,
 } from './checks';
 import { openSoundFile } from './sound-file';
 
@@ -69,7 +70,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('New');
     await app.set('Loop', '4 bars');
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
@@ -304,7 +305,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('New');
     await app.set('Tempo', '100');
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Show one sound');
     await app.pressOnScreen('Step 4');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
@@ -327,7 +328,7 @@ describe('a whole song with only Build and what it opens', () => {
     await begins(0.45);
     await app.pressOnScreen('Close');
     await app.pressOnScreen('Show all sounds');
-    // On Beat the keys go on with the pad.
+    // On the steps of one sound the keys go on with the pad.
     await app.pressOnScreen('Main');
   });
 
@@ -335,7 +336,7 @@ describe('a whole song with only Build and what it opens', () => {
     await app.press('New');
     await app.set('Loop', '2 bars');
     await app.press('Pad 5');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Show one sound');
     for (const step of [1, 5, 9, 13]) await app.pressOnScreen(`Step ${String(step)}`);
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(4);

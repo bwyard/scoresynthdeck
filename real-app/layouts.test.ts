@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, STATUS, STEPS_ON } from './checks';
+import { hear, hearNothing, STATUS, STEPS_ON, openSteps } from './checks';
 
 const real = createApp({ width: 1280, height: 900, isDrawn: true });
 let app: App;
@@ -17,7 +17,7 @@ const SPARE = 0.1;
 describe('trying other layouts and sizes', () => {
   it('plays a beat that is never quiet for long', async () => {
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await Array.from({ length: STEPS }, (_, at) => `Step ${String(at + 1)}`).reduce(
       async (before, step) => {
         await before;

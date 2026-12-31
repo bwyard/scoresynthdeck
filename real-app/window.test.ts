@@ -14,6 +14,7 @@ import {
   STEPS_ON,
   TEXTS,
   waitForRecording,
+  openSteps,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -70,7 +71,7 @@ describe('the window on a computer', () => {
   it('plays a beat round and round, until it is stopped', async () => {
     await app.press('Pad 1');
     await hearNothing(app);
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
@@ -148,7 +149,7 @@ describe('the window on a computer', () => {
     await app.pressOnScreen(await app.text(SAVED));
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(1);
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     await app.pressOnScreen('Main');
   });

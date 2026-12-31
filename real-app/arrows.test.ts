@@ -42,7 +42,9 @@ describe('the arrows and OK', () => {
     expect(rest[2]).toBe(rest[1]);
     const back = await walk('▲ ▲ ▲');
     expect(back[0]).toBe('Layers');
-    expect(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']).toContain(back[2]);
+    expect(['Main', 'Beat grid', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']).toContain(
+      back[2],
+    );
     expect(back[1]).toMatch(/(Previous|Next) sound/);
   });
 
@@ -105,14 +107,18 @@ describe('the arrows and OK', () => {
   });
 });
 
+const TO_STEPS = ['Beat grid', 'More', 'Steps of this sound'];
+const TO_NOTES = ['Build', 'More', 'Layers', 'Notes'];
 const PAGES: readonly (readonly string[])[] = [
   [],
   ['Effects', 'Mixer'],
   ['Effects', 'Mixer', 'Whole song'],
   ['Theremin'],
-  ['Beat'],
-  ['Beat', 'Loop 2 bars'],
-  ['Beat', 'More'],
+  ['Beat grid'],
+  ['Beat grid', 'More'],
+  [...TO_STEPS],
+  [...TO_STEPS, 'Loop 2 bars'],
+  [...TO_STEPS, 'More'],
   ['Sounds', 'Keys'],
   ['Sounds', 'Keys', 'Organs'],
   ['Sounds', 'Make your own'],
@@ -123,9 +129,9 @@ const PAGES: readonly (readonly string[])[] = [
   ['Build', 'More'],
   ['Build', 'More', 'Layers'],
   ['Build', 'More', 'Layers', 'Quantize'],
-  ['Build', 'Notes'],
-  ['Build', 'Notes', 'More'],
-  ['Build', 'Notes', 'What to show'],
+  [...TO_NOTES],
+  [...TO_NOTES, 'More'],
+  [...TO_NOTES, 'What to show'],
   ['Settings'],
   ['Settings', 'Easier playing'],
   ['Settings', 'Speaker and microphone'],
@@ -156,7 +162,7 @@ describe('everything on the screen can be reached with the arrows', () => {
   it.each(['Buttons B', 'Buttons C', '5 inch', '7 inch'])('with %s', async (tried) => {
     await app.press('Try layouts and sizes');
     await app.press(tried);
-    await ['Main', 'Beat', 'Build'].reduce(async (before, page) => {
+    await ['Main', 'Beat grid', 'Build'].reduce(async (before, page) => {
       await before;
       await app.pressOnScreen(page);
       expect((await app.walkWithArrows()).missed).toEqual([]);

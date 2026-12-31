@@ -418,9 +418,7 @@ describe('the list of steps', () => {
     await app.set('Tempo', '100');
     await app.set('Loop', '2 bars');
     await app.press('Note 60');
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('Add C4');
@@ -448,9 +446,7 @@ describe('the list of steps', () => {
     const again = await saveAgain(app, name);
     expect(roundsIn(again)).toEqual(rounds);
 
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('Extras');
     const [first = 0] = rounds;

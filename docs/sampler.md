@@ -142,7 +142,7 @@ whoever sent it keeps it until the sound thread has let go.
 ## The screen
 
 Nothing beside the screen moves or changes. **My samples** is one more group in **Sounds**, and what it opens are inner
-pages, as **Layers** and **Notes** are for **Build**. The knobs under the screen are Start, End, Comes back to and
+pages, as **Layers** is for **Build**. The knobs under the screen are Start, End, Comes back to and
 Fades out while a sample plays, as they are for every other sound.
 
 ## What can go wrong, and its test
