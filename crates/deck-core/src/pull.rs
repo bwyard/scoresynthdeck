@@ -3,8 +3,8 @@
 //! Only the start of a note moves. How long it lasts belongs to how it was played, so that stays. The steps are the
 //! straight ones, and with swing they are heard as late as everything else on them.
 
-use crate::grid::Grid;
 use crate::song::{Layer, Note, Song};
+use deck_song::Grid;
 use serde::{Deserialize, Serialize};
 
 /// How much of the way to the step a note goes, in percent. More than all of it is all of it.

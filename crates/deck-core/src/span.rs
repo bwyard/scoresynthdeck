@@ -1,9 +1,9 @@
 //! Changing all notes between two moments at once: copy, take away, higher, louder and fill.
 
-use crate::easy::NOTES;
 use crate::extra::Extra;
 use crate::sections::STEP_VELOCITY;
-use crate::song::{Note, STEP, Song};
+use crate::song::{Note, Song};
+use deck_song::{NOTES, STEP};
 use serde::{Deserialize, Serialize};
 
 /// The shortest time between two notes of a fill, which is a quarter of a step.

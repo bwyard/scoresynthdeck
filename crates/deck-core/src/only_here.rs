@@ -4,9 +4,9 @@
 use crate::extra::{Special, in_order};
 use crate::hits::{Hit, in_time};
 use crate::mix::Level;
-use crate::section_name::SectionName;
 use crate::sections::{Place, Section};
-use crate::song::{Layer, STEPS, Song};
+use crate::song::{Layer, Song};
+use deck_song::{STEPS, SectionName};
 
 /// What it is after a change of the usual one, unless it was changed here before.
 fn followed<T: PartialEq>(before: &T, now: T, here: T) -> T {

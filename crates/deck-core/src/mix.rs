@@ -2,8 +2,8 @@
 
 use crate::shape::glide;
 use crate::strip::Strip;
-use crate::synth::{BLOCK, KEYS};
-use crate::when::When;
+use crate::synth::BLOCK;
+use deck_song::{KEYS, When};
 use prime_signal::low_pass;
 use serde::{Deserialize, Serialize};
 

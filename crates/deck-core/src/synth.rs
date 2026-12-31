@@ -1,5 +1,4 @@
 use crate::alone::{Under, Waiting};
-use crate::easy::NOTES;
 use crate::effects::EffectDial;
 use crate::family::{Ask, Bodies, Engine, Tools};
 use crate::fm::Rings;
@@ -20,6 +19,7 @@ use crate::sweep::Swept;
 use crate::table::{Lane, Lanes};
 use crate::way::Way;
 use crate::wheels::Wheels;
+use deck_song::{KEYS, NOTES, PARTS};
 use deck_sounds::KNOBS;
 use prime_signal::{high_pass, low_pass};
 use serde::{Deserialize, Serialize};
@@ -28,10 +28,6 @@ use std::sync::Arc;
 
 /// Frames worked out at a time. A note can start at any block, so this is also how exact its timing is.
 pub const BLOCK: usize = 12;
-pub const PADS: usize = 16;
-/// The part the piano keys play. Pad `n`, from 0, is part `n + 1`.
-pub const KEYS: u8 = 0;
-pub const PARTS: usize = PADS + 1;
 
 /// Halfway leaves room to make a part louder than the rest.
 const FIRST_VOLUME: f32 = 0.5;

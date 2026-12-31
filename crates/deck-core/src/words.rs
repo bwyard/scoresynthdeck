@@ -4,7 +4,8 @@
 //! note, and the screen shows it.
 
 use crate::sounds::sound_at;
-use crate::synth::{Event, PARTS, Part};
+use crate::synth::{Event, Part};
+use deck_song::PARTS;
 
 const LIST_KNOB: u8 = 0;
 const WORD_KNOB: u8 = 2;

@@ -4,10 +4,10 @@
 use crate::effects::EffectDial;
 use crate::sample::Sample;
 use crate::shape::ShapeDial;
-use crate::song::{BAR, BEAT, Layer, Song};
+use crate::song::{Layer, Song};
 use crate::sounds::sound_at;
-use crate::synth::{PARTS, Part};
-use crate::when::When;
+use crate::synth::Part;
+use deck_song::{BAR, BEAT, PARTS, When};
 use deck_sounds::KNOBS;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;

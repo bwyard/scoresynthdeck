@@ -4,9 +4,9 @@
 //! is stopped, on a beat that begins with the first press. One that would come right after the hit before it is
 //! left out.
 
-use crate::grid::Grid;
 use crate::hands::Moment;
 use crate::synth::Event;
+use deck_song::Grid;
 
 /// More than ten fingers with a chord each, and all pads. What does not fit plays only once.
 const MOST: usize = 64;

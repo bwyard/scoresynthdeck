@@ -4,8 +4,9 @@
 use crate::only_here::{newest_number, with_numbers};
 use crate::presets::ready_made;
 use crate::sections::Section;
-use crate::song::{BAR, Layer, Note, Song};
+use crate::song::{Layer, Note, Song};
 use crate::sounds::sound_at;
+use deck_song::BAR;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 

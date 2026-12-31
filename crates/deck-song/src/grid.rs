@@ -1,6 +1,6 @@
 //! How long the steps are that something falls on.
 
-use crate::song::BEAT;
+use crate::time::BEAT;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,7 +7,7 @@
 //! What is between the steps moves along: finer steps stay in the middle of theirs, and nothing ever changes
 //! places. Triplets move too. Every two steps both clocks are the same again, and so they are on every beat.
 
-use crate::song::STEP;
+use crate::time::STEP;
 use serde::{Deserialize, Serialize};
 
 const TWO: f64 = (2 * STEP) as f64;
@@ -41,7 +41,7 @@ impl Swing {
         self.0
     }
 
-    pub(crate) fn is_sound(self) -> bool {
+    pub fn is_sound(self) -> bool {
         (0.0..=1.0).contains(&self.0)
     }
 
@@ -76,12 +76,12 @@ impl Swing {
     }
 
     /// How long a note is heard. It ends where something would begin that is written at its end.
-    pub(crate) fn heard_length(self, at: i64, length: i64) -> f64 {
+    pub fn heard_length(self, at: i64, length: i64) -> f64 {
         self.heard((at + length) as f64) - self.heard(at as f64)
     }
 
     /// Where the straight clock is now, and how much of it goes by in these ticks.
-    pub(crate) fn passing(self, now: Option<f64>, ticks: f64) -> (Option<f64>, f64) {
+    pub fn passing(self, now: Option<f64>, ticks: f64) -> (Option<f64>, f64) {
         let Some(at) = now.filter(|_| !self.is_straight()) else {
             return (now, ticks);
         };
@@ -93,7 +93,7 @@ impl Swing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::song::{BAR, BEAT};
+    use crate::time::{BAR, BEAT};
     use proptest::prelude::*;
 
     fn swing(amount: f32) -> Swing {

@@ -675,6 +675,7 @@ name = "deck-core"
 version = "0.1.0"
 dependencies = [
  "deck-models",
+ "deck-song",
  "deck-sounds",
  "deck-synths",
  "hound",
@@ -752,6 +753,16 @@ dependencies = [
  "tauri-build",
  "tempfile",
  "thread-priority",
+ "ts-rs",
+]
+
+[[package]]
+name = "deck-song"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
  "ts-rs",
 ]
 

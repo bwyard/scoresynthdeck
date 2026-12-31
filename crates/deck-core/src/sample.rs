@@ -65,7 +65,7 @@ pub struct Cut {
 
 impl Cut {
     pub(crate) fn is_sound(&self) -> bool {
-        self.root < crate::easy::NOTES && (-1.0..=1.0).contains(&self.fine)
+        self.root < deck_song::NOTES && (-1.0..=1.0).contains(&self.fine)
     }
 }
 

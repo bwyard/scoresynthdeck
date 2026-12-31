@@ -2,10 +2,9 @@
 
 use crate::mixer::has;
 use crate::rig::taken;
-use crate::song::{BAR, Layer, Song};
+use crate::song::{Layer, Song};
 use crate::strip::{Strip, Through};
-use crate::synth::PARTS;
-use crate::when::When;
+use deck_song::{BAR, PARTS, When};
 use std::mem::take;
 
 const BEAT: &str = "Beat";

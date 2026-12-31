@@ -7,14 +7,14 @@ use crate::movement::Clock;
 use crate::pull::Ahead;
 use crate::racks::Rigged;
 use crate::sections::Round;
-use crate::song::{BAR, BEAT, Layer, Note, STEP, Song};
+use crate::song::{Layer, Note, Song};
 use crate::span::Track;
 use crate::strand::{Seams, Strand, Strands};
 use crate::sweep::{Grabs, Sounding, SweepDial, Turning};
-use crate::swing::Swing;
-use crate::synth::{BLOCK, Event, PARTS, Part, Press, Synth};
+use crate::synth::{BLOCK, Event, Part, Press, Synth};
 use crate::table::{Asked, Lanes, Table};
 use crate::theremin::Theremin;
+use deck_song::{BAR, BEAT, PARTS, STEP, Swing};
 use std::sync::Arc;
 
 const LONGEST_TAIL_SECONDS: usize = 8;

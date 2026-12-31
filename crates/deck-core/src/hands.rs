@@ -1,8 +1,8 @@
 //! The hands on the piano keys: turns what they press into the notes that sound, now and later.
 //! Every note that begins also ends, whatever is changed in between.
 
-use crate::easy::{Arpeggio, Easy, NOTES, Notes};
-use crate::synth::{Event, KEYS};
+use crate::synth::Event;
+use deck_song::{Arpeggio, Easy, KEYS, NOTES, Notes};
 
 /// Enough for ten fingers with a chord each.
 const WAITING: usize = 40;
@@ -349,7 +349,7 @@ impl Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::easy::{Chord, Pace, Scale, Strum};
+    use deck_song::{Chord, Pace, Scale, Strum};
     use proptest::prelude::*;
 
     const BLOCK_SECONDS: f32 = 0.00025;

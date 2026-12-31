@@ -3,12 +3,12 @@
 //! Nothing here is really random. The same place of the same song always gives the same answer, so a song sounds
 //! the same every time it begins, and in its sound file too.
 
-use crate::easy::NOTES;
 use crate::hits::is_in_beat;
 use crate::notes::NoteChange;
 use crate::sections::Round;
 use crate::song::{Note, Song};
-use crate::synth::{KEYS, PARTS, Part};
+use crate::synth::Part;
+use deck_song::{KEYS, NOTES, PARTS};
 use prime_random::prng_bool;
 use serde::{Deserialize, Serialize};
 

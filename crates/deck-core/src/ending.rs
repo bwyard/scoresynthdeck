@@ -2,8 +2,9 @@
 
 use crate::mix::is_first;
 use crate::shape::glide;
-use crate::song::{BEAT, Song};
+use crate::song::Song;
 use crate::synth::BLOCK;
+use deck_song::BEAT;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
 
@@ -204,7 +205,7 @@ impl Song {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::song::BAR;
+    use deck_song::BAR;
 
     const RATE: u32 = 48_000;
 

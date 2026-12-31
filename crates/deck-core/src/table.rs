@@ -7,7 +7,8 @@ use crate::racks::{Racks, Rigged};
 use crate::rig::RIGS;
 use crate::ringing::fading;
 use crate::shape::glide;
-use crate::synth::{BLOCK, PARTS};
+use crate::synth::BLOCK;
+use deck_song::PARTS;
 use prime_signal::low_pass;
 use score_cables::{Held, plus};
 

@@ -1,5 +1,3 @@
-use crate::easy::{NOTES, Notes};
-use crate::grid::Grid;
 use crate::hands::{Hands, Moment};
 use crate::leaving::Leaving;
 use crate::mix::{Frame, Gain, Mix, Route, SILENCE, middle};
@@ -10,8 +8,7 @@ use crate::repeats::Repeats;
 use crate::ringing::{Ringing, Voices};
 use crate::song::{Note, Song};
 use crate::span::Track;
-use crate::swing::Swing;
-use crate::synth::{BLOCK, Event, KEYS, PARTS, Synth};
+use crate::synth::{BLOCK, Event, Synth};
 use crate::table::{Asked, Lane, Lanes, Table};
 use crate::tapping::pushed;
 use crate::theremin::Theremin;
@@ -19,6 +16,7 @@ use crate::toggle::Toggled;
 use crate::way::Way;
 use crate::wheels::Hand;
 use crate::words::{Turn, Words};
+use deck_song::{Grid, KEYS, NOTES, Notes, PARTS, Swing};
 use prime_osc::{lfo_sine, osc_step};
 use std::sync::Arc;
 

@@ -1,16 +1,16 @@
 //! What makes the piano keys easier to play: only notes that fit, chords, strumming and arpeggios.
 //! Which keys give which notes. When they sound is up to the hands.
 
-use crate::song::BEAT;
+use crate::time::BEAT;
 use serde::{Deserialize, Serialize};
 
 /// MIDI has this many notes.
-pub(crate) const NOTES: u8 = 128;
+pub const NOTES: u8 = 128;
 const OCTAVE: u8 = 12;
 
 /// A set of notes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Notes(u128);
+pub struct Notes(u128);
 
 impl Notes {
     pub const NONE: Self = Self(0);
@@ -19,14 +19,17 @@ impl Notes {
         Self(1_u128.checked_shl(u32::from(note)).unwrap_or(0))
     }
 
+    #[must_use]
     pub fn with(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 
+    #[must_use]
     pub fn without(self, other: Self) -> Self {
         Self(self.0 & !other.0)
     }
 
+    #[must_use]
     pub fn shared(self, other: Self) -> Self {
         Self(self.0 & other.0)
     }
@@ -161,7 +164,7 @@ pub enum Strum {
 
 impl Strum {
     /// Between two notes.
-    pub(crate) fn seconds(self) -> f32 {
+    pub fn seconds(self) -> f32 {
         match self {
             Self::Off => 0.0,
             Self::Quick => 0.025,
@@ -197,7 +200,7 @@ pub enum Pace {
 }
 
 impl Pace {
-    pub(crate) fn ticks(self) -> i64 {
+    pub fn ticks(self) -> i64 {
         match self {
             Self::One => BEAT,
             Self::Two => BEAT / 2,
@@ -222,12 +225,12 @@ pub struct Easy {
 }
 
 impl Easy {
-    pub(crate) fn is_sound(self) -> bool {
+    pub fn is_sound(self) -> bool {
         self.home < OCTAVE
     }
 
     #[must_use]
-    pub(crate) fn kept(self) -> Self {
+    pub fn kept(self) -> Self {
         Self {
             home: self.home % OCTAVE,
             ..self
@@ -252,7 +255,7 @@ impl Easy {
     }
 
     /// What a key plays, all of it from the scale.
-    pub(crate) fn notes(self, key: u8) -> Notes {
+    pub fn notes(self, key: u8) -> Notes {
         let lowest = self.nearest(key);
         let tone = |ways: &Tone| {
             ways.iter()

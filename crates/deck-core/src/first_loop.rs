@@ -1,8 +1,9 @@
 //! The first recording of a song says how long the loop is. What is outside of a loop that is made shorter stays
 //! in the song, but nobody hears it.
 
-use crate::song::{BAR, Layer, MAX_BARS, Note, STEP, Song};
+use crate::song::{Layer, Note, Song};
 use crate::sweep::Sweep;
+use deck_song::{BAR, MAX_BARS, STEP};
 
 /// The longest that a loop can be. A first recording goes on for so long at most.
 pub const LONGEST: u8 = MAX_BARS;
@@ -96,9 +97,8 @@ impl Song {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::line::{Line, Point};
     use crate::synth::first_parts;
-    use crate::take::Take;
+    use deck_song::{Line, Point, Take};
 
     fn note(at: i64, length: i64, note: u8) -> Note {
         Note {
@@ -133,7 +133,7 @@ mod tests {
             pitch: 60.0,
             volume: 0.5,
         };
-        Line::unchecked([from, to].map(point).into_iter())
+        Line::drawn(&[from, to].map(point), to).unwrap()
     }
 
     fn times(song: &Song) -> Vec<(i64, i64)> {

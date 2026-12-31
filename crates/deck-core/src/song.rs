@@ -1,8 +1,6 @@
-use crate::easy::{Easy, NOTES};
 use crate::effects::{EffectDial, Effects};
 use crate::extra::{Extra, Special};
 use crate::hits::Hit;
-use crate::line::{Line, Point};
 use crate::mix::{
     LOUDEST, Level, Mix, MixDial, Output, Route, Source, Speakers, as_made, is_as_made, is_first,
 };
@@ -11,27 +9,19 @@ use crate::notes::NoteChange;
 use crate::pull::Pull;
 use crate::rig::{RIGS, Rig, RigChange, Sent};
 use crate::sample::Sample;
-use crate::section_name::SectionName;
 use crate::sections::{Arrange, Place, Round, Section};
 use crate::sounds::{is_from_before, is_of_the_second_lot};
 use crate::span::SpanChange;
 use crate::split::Together;
 use crate::strip::{Strip, StripDial, Through};
 use crate::sweep::{Sweep, SweepDial};
-use crate::swing::Swing;
-use crate::synth::{PARTS, Part, first_parts};
-use crate::take::Take;
-use crate::when::When;
+use crate::synth::{Part, first_parts};
+use deck_song::{
+    BAR, Easy, Line, MAX_BARS, NOTES, PARTS, Point, STEP, STEPS, SectionName, Swing, Take, When,
+};
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 
-/// Time in a song is counted in ticks, so that it follows the tempo.
-pub const STEP: i64 = 240;
-pub const STEPS: usize = 16;
-pub const BEAT: i64 = STEP * 4;
-pub const BAR: i64 = BEAT * 4;
-
-pub(crate) const MAX_BARS: u8 = 8;
 const TEMPOS: (f32, f32) = (40.0, 240.0);
 
 /// A note that was played into a layer. It keeps its sound, so later layers can use another one.
@@ -857,6 +847,7 @@ impl Song {
 mod tests {
     use super::*;
     use crate::sections::STEP_LENGTH;
+    use deck_song::BEAT;
 
     fn note(at: i64, note: u8) -> Note {
         Note {
@@ -964,7 +955,9 @@ mod tests {
         let first = Song::default;
         let good = note(0, 60);
         assert!(first().is_sound() && noted(good).is_sound());
-        let broken_line = Line::unchecked(line(0, BEAT, 60.0).points().iter().rev().copied());
+        let backwards: Vec<_> = line(0, BEAT, 60.0).points().iter().rev().copied().collect();
+        let written = serde_json::to_string(&backwards).unwrap();
+        let broken_line: Line = serde_json::from_str(&written).unwrap();
         let mut steps = first().steps;
         steps[2][3] = Some(NOTES);
         let broken = [

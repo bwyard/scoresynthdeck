@@ -8,7 +8,8 @@ use crate::sample::Sample;
 use crate::sections::Section;
 use crate::song::{Change, Layer, Song};
 use crate::strip::{Strip, StripDial, Through};
-use crate::synth::{Event, KEYS, PARTS, Part};
+use crate::synth::{Event, Part};
+use deck_song::{KEYS, PARTS};
 use serde::{Deserialize, Serialize};
 
 /// How far everything steps back when nobody turned that yet.

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import easy from '../../crates/deck-core/src/easy.rs?raw';
+import easy from '../../crates/deck-song/src/easy.rs?raw';
 import effects from '../../crates/deck-core/src/effects.rs?raw';
 import movement from '../../crates/deck-core/src/movement.rs?raw';
 import shape from '../../crates/deck-core/src/shape.rs?raw';
 import song from '../../crates/deck-core/src/song.rs?raw';
 import sounds from '../../crates/deck-core/src/sounds.rs?raw';
+import time from '../../crates/deck-song/src/time.rs?raw';
 import { NO_HELP, SETTINGS } from './easy';
 import { ECHO_TIMES, NO_EFFECTS } from './effects';
 import { KINDS, SPEEDS, STILL, targetsOf } from './movement';
@@ -181,8 +182,8 @@ describe('the window begins as the engine does', () => {
     const { tempo, bars } = EMPTY;
     const start = [/\btempo: (\d[\d.]*),/, /\bbars: (\d+),/].map((place) => found(song, place));
     expect(start.map(Number)).toEqual([tempo, bars]);
-    expect(Number(found(song, /const STEPS: usize = (\d+);/))).toBe(STEPS);
-    expect(LOOPS.at(-1)).toBe(Number(found(song, /const MAX_BARS: u8 = (\d+);/)));
+    expect(Number(found(time, /const STEPS: usize = (\d+);/))).toBe(STEPS);
+    expect(LOOPS.at(-1)).toBe(Number(found(time, /const MAX_BARS: u8 = (\d+);/)));
     const [least = NaN, most = NaN] = found(song, /const TEMPOS: \(f32, f32\) = \(([^)]+)\)/)
       .split(',')
       .map(Number);

@@ -2,11 +2,10 @@
 //!
 //! The 16 steps stay as they always were, so an old beat is still written in the same way.
 
-use crate::easy::NOTES;
 use crate::extra::extra_of;
 use crate::sections::{Round, STEP_LENGTH, STEP_VELOCITY};
-use crate::song::{BAR, Change, Note, STEP, Song};
-use crate::synth::PARTS;
+use crate::song::{Change, Note, Song};
+use deck_song::{BAR, NOTES, PARTS, STEP};
 use serde::{Deserialize, Serialize};
 
 /// A 64th, and the triplet of a 32nd. Every longer step ends on one of them too.

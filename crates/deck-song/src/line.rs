@@ -88,23 +88,18 @@ impl Line {
             .collect()
     }
 
-    #[cfg(test)]
-    pub(crate) fn unchecked(points: impl Iterator<Item = Point>) -> Self {
-        Self(points.collect())
-    }
-
     pub fn points(&self) -> &[Point] {
         &self.0
     }
 
-    pub(crate) fn is_sound(&self) -> bool {
+    pub fn is_sound(&self) -> bool {
         self.0.len() > 1
             && self.0.iter().all(Point::is_sound)
             && self.0.is_sorted_by(|one, next| one.at < next.at)
     }
 
     /// From its first moment to its last.
-    pub(crate) fn span(&self) -> RangeInclusive<i64> {
+    pub fn span(&self) -> RangeInclusive<i64> {
         let at = |point: Option<&Point>| point.map_or(0, |point| point.at);
         at(self.0.first())..=at(self.0.last())
     }
@@ -120,7 +115,7 @@ impl Line {
     }
 
     /// What is left of it without this part of the loop.
-    pub(crate) fn without(&self, part: &RangeInclusive<i64>) -> impl Iterator<Item = Self> {
+    pub fn without(&self, part: &RangeInclusive<i64>) -> impl Iterator<Item = Self> {
         let whole = self.span();
         [(*whole.start(), *part.start()), (*part.end(), *whole.end())]
             .map(|(from, to)| self.between(from, to))

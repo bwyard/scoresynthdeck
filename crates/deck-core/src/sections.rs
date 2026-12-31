@@ -1,18 +1,17 @@
 //! The parts of a song, such as its verse and its chorus, and the order they are played in. On the
 //! screen they are called parts. In the code a `Part` is already what a pad plays.
 
-use crate::easy::NOTES;
 use crate::ending::{Closing, Ending};
 use crate::extra::{self, Moment, Special, extra_of};
 use crate::hits::{Hit, are_sound};
-use crate::line::{Line, Point};
 use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
-use crate::section_name::SectionName;
-use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
+use crate::song::{Due, Layer, Note, Song};
 use crate::span::Track;
-use crate::synth::{BLOCK, PARTS};
-use crate::take::{Cut, Take, Window};
-use crate::when::When;
+use crate::synth::BLOCK;
+use deck_song::{
+    BAR, BEAT, CutOff, Line, MAX_BARS, NOTES, PARTS, Point, STEP, STEPS, SectionName, Take, When,
+    Window,
+};
 use serde::{Deserialize, Serialize};
 
 /// Not counted are those that are only different in one place.
@@ -388,7 +387,7 @@ impl<'a> Round<'a> {
             };
             let round = layer.round(self.length()) as f64;
             let is_cut = layer.bars.is_some() || take.ticks as f64 > length;
-            let cut = is_cut.then_some(Cut {
+            let cut = is_cut.then_some(CutOff {
                 round,
                 part: length,
                 ticks_per_frame,

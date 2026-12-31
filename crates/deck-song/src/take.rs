@@ -1,4 +1,4 @@
-use crate::song::{BAR, MAX_BARS};
+use crate::time::{BAR, MAX_BARS};
 use crate::when::When;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -34,12 +34,12 @@ impl fmt::Debug for Take {
 }
 
 impl Take {
-    pub(crate) fn is_sound(&self) -> bool {
+    pub fn is_sound(&self) -> bool {
         (1..=i64::from(MAX_BARS) * BAR).contains(&self.ticks) && self.sample_rate > 0
     }
 
     /// The sound this many ticks after the loop began. Silent after its end.
-    pub(crate) fn at(&self, tick: f64) -> f32 {
+    pub fn at(&self, tick: f64) -> f32 {
         let place = tick / self.ticks as f64 * self.sound.len() as f64;
         let before = place as usize;
         let sample = |at: usize| self.sound.get(at).copied().unwrap_or_default();
@@ -53,16 +53,16 @@ const CUT_FRAMES: f64 = 240.0;
 
 /// Where a recording is cut off because its layer or its part begins again before it is over.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Cut {
+pub struct CutOff {
     /// Ticks, like the part that it is in.
     pub round: f64,
     pub part: f64,
     pub ticks_per_frame: f64,
 }
 
-impl Cut {
+impl CutOff {
     /// How much of it is heard at this moment of the part, so that there is no click where it is cut.
-    pub(crate) fn level(self, tick: f64) -> f32 {
+    pub fn level(self, tick: f64) -> f32 {
         let since = tick % self.round;
         let left = (self.round - since).min(self.part - tick);
         openness(since.min(left) / self.ticks_per_frame)
@@ -76,7 +76,7 @@ fn openness(frames: f64) -> f32 {
 
 /// The bars of a place in which a recording is heard.
 #[derive(Clone, Debug)]
-pub(crate) struct Window {
+pub struct Window {
     /// Nothing when that is always.
     bars: Option<Range<f64>>,
     whole: f64,

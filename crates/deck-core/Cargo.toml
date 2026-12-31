@@ -9,9 +9,10 @@ publish.workspace = true
 
 [features]
 # Writes the types the window uses.
-types = ["dep:ts-rs"]
+types = ["dep:ts-rs", "deck-song/types"]
 
 [dependencies]
+deck-song.workspace = true
 deck-sounds.workspace = true
 deck-models.workspace = true
 deck-synths.workspace = true

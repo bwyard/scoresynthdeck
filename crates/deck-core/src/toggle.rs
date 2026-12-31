@@ -2,8 +2,8 @@
 //! down until then, so a recording and the lights are right by themselves.
 
 use crate::deck::Order;
-use crate::easy::Notes;
-use crate::synth::{Event, KEYS, PARTS};
+use crate::synth::Event;
+use deck_song::{KEYS, Notes, PARTS};
 
 #[derive(Debug)]
 pub(crate) struct Toggled {

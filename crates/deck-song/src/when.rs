@@ -1,7 +1,7 @@
 //! In which bars of its place a layer or the beat is heard. That makes a fill: another beat in the last bar,
 //! and the usual one in all others.
 
-use crate::song::BAR;
+use crate::time::BAR;
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
 
@@ -18,7 +18,7 @@ pub enum When {
 
 impl When {
     /// From where to where it is heard, in a place that is so long. In ticks.
-    pub(crate) fn window(self, whole: i64) -> Range<i64> {
+    pub fn window(self, whole: i64) -> Range<i64> {
         let last = whole - BAR;
         match self {
             Self::Always => 0..whole,
@@ -28,7 +28,7 @@ impl When {
     }
 
     /// How long a note is that begins now. It does not sound on into a bar where its layer is silent.
-    pub(crate) fn heard_length(self, length: i64, now: i64, whole: i64) -> i64 {
+    pub fn heard_length(self, length: i64, now: i64, whole: i64) -> i64 {
         match self {
             Self::NotLastBar => length.min(self.window(whole).end - now),
             Self::Always | Self::LastBar => length,
