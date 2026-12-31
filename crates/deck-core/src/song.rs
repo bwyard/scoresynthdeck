@@ -601,6 +601,11 @@ impl Song {
         self.sounds().any(is_of_the_second_lot)
     }
 
+    /// Whether a layer keeps a sound for its first note.
+    pub fn has_waiting_sounds(&self) -> bool {
+        self.all_layers().any(|layer| layer.sound.is_some())
+    }
+
     /// Whether somebody typed the name of a part.
     pub fn has_own_names(&self) -> bool {
         self.sections()
@@ -721,6 +726,19 @@ impl Song {
         self
     }
 
+    /// With a layer for the first notes of this sound. One for the piano is only added when none waits yet.
+    fn with_new_layer(mut self, sound: Option<Part>) -> Self {
+        let waits = |it: &Layer| !it.muted && it.is_empty() && it.sound.is_none();
+        if sound.is_some() || !self.layers.iter().any(waits) {
+            self.layers.push(Layer {
+                output: self.mix.keys,
+                sound,
+                ..Layer::default()
+            });
+        }
+        self
+    }
+
     #[must_use]
     pub fn changed(mut self, change: Change) -> Self {
         match change {
@@ -781,21 +799,9 @@ impl Song {
                 });
             }
             Change::Easy { easy } => self.easy = easy.kept(),
-            Change::NewLayer => {
-                let waits = |it: &Layer| !it.muted && it.is_empty() && it.sound.is_none();
-                if !self.layers.iter().any(waits) {
-                    self.layers.push(Layer {
-                        output: self.mix.keys,
-                        ..Layer::default()
-                    });
-                }
-            }
+            Change::NewLayer => return self.with_new_layer(None),
             Change::NewSound { voice } if voice.is_sound() => {
-                self.layers.push(Layer {
-                    output: self.mix.keys,
-                    sound: Some(voice),
-                    ..Layer::default()
-                });
+                return self.with_new_layer(Some(voice));
             }
             Change::RemoveLayer { layer } if layer < self.layers.len() => {
                 self.layers.remove(layer);

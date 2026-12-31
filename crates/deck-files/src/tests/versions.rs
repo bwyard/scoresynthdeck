@@ -28,6 +28,9 @@ fn a_layer_that_waits_with_a_sound_is_saved_with_it() -> Result<()> {
     save(place.path(), "song-1", &song)?;
     assert_eq!(open(place.path(), "song-1")?, song);
     assert_eq!(song.layers[0].voice(), Some(&voice));
+    let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+    let saved: serde_json::Value = serde_json::from_str(&text)?;
+    assert_eq!(saved["format"], 9);
     Ok(())
 }
 

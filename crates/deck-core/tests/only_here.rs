@@ -628,3 +628,29 @@ fn a_voice_and_the_level_of_the_beat_can_be_different_here_too() {
         .to_vec();
     assert_eq!(voices, [(false, true), (true, true), (false, true)]);
 }
+
+#[test]
+fn a_sound_changed_in_one_place_and_a_note_added_everywhere_still_make_a_song() {
+    let [first, other] = [first_parts()[4], first_parts()[5]];
+    let waits = Song::default().changed(Change::NewSound { voice: first });
+    let twice = arrange(&waits, Arrange::Again { section: 0 });
+    let here = arrange(&twice, Arrange::Here { place: 1 });
+    let turned = edit(
+        &here,
+        Change::Voice {
+            layer: 0,
+            voice: other,
+            knob: None,
+        },
+    );
+    let usual = arrange(&turned, Arrange::Open { section: 0 });
+    let how = NoteChange::Add {
+        layer: 0,
+        at: 0,
+        length: STEP,
+        part: 0,
+        note: 60,
+    };
+    let added = edit(&usual, Change::Note { how });
+    assert!(added.is_sound());
+}
