@@ -101,10 +101,11 @@ impl Layer {
         next.map(|(_, note)| note)
     }
 
-    /// Whether it has notes of more than one sound, so that each can have a layer of its own.
+    /// Whether more than one sound is in it, so that each can have a layer of its own.
     pub fn can_split(&self) -> bool {
         let sounds: BTreeSet<_> = sounds_of(&self.notes).into_iter().collect();
-        sounds.len() > 1
+        let has_more = self.take.is_some() || !self.lines.is_empty();
+        sounds.len() + usize::from(has_more) > 1
     }
 }
 

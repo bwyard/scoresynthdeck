@@ -304,19 +304,18 @@ fn take() -> Take {
 }
 
 #[test]
-fn what_the_microphone_and_the_theremin_have_can_not_be_split_and_is_not_lost() {
+fn what_the_microphone_and_the_theremin_have_stays_together_and_is_not_lost() {
     let sung = Layer {
         take: Some(take()),
         ..Layer::default()
     };
-    let one = keys(&[voice("Kick")]).layers[0].clone();
     for layer in [
         Layer::default(),
         sung.clone(),
         Layer::default().with_line(line()),
         Layer {
             take: Some(take()),
-            ..one
+            ..Layer::default().with_line(line())
         },
     ] {
         let before = Song {
@@ -696,6 +695,35 @@ fn a_layer_that_is_split_only_here_stays_whole_everywhere_else() {
     assert_eq!(names(&after), ["Marimba", "Kick", "Grand piano", "Laser"]);
     assert_eq!(ids(&after, 0), ids(&here, 0));
     assert_eq!(differ(&bits(&here, 1), &bits(&after, 1)), None);
+}
+
+#[test]
+fn one_sound_that_was_played_with_the_theremin_or_the_microphone_gets_a_layer_of_its_own() {
+    let chord = keys(&[voice("Dreamy chord")]).layers[0].clone();
+    let sung = Layer {
+        take: Some(take()),
+        ..chord.clone()
+    };
+    for layer in [
+        chord.clone().with_line(line()),
+        sung.clone(),
+        sung.with_line(line()),
+    ] {
+        let before = Song {
+            layers: vec![layer.clone()],
+            ..song(Vec::new())
+        };
+        assert!(layer.can_split());
+        let after = split(&before, 0);
+        assert_eq!(after.layers.len(), 2);
+        assert_eq!(after.layers[0].notes, chord.notes);
+        assert!(after.layers[0].lines.is_empty() && after.layers[0].take.is_none());
+        assert!(after.layers[1].notes.is_empty());
+        assert_eq!(after.layers[1].lines, layer.lines);
+        assert_eq!(after.layers[1].take, layer.take);
+        assert!(after.layers.iter().all(|it| !it.can_split()));
+        assert_eq!(differ(&bits(&before, 1), &bits(&after, 1)), None);
+    }
 }
 
 /// Pads that end each other, synths with one voice, sounds of one synth, and a knob that was turned.
