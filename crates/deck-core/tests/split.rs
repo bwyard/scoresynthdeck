@@ -540,12 +540,13 @@ fn edit(song: &Song, change: Change) -> Song {
 }
 
 /// A part that is played three times, and the last time only here.
-fn in_two_places(layer: Vec<Note>, here: Change) -> Song {
+fn in_two_places(notes: Vec<Note>, here: Change) -> Song {
+    layer_in_two_places(song(notes).layers[0].clone(), here)
+}
+
+fn layer_in_two_places(layer: Layer, here: Change) -> Song {
     let song = Song {
-        layers: vec![
-            keys(&[voice("Marimba")]).layers[0].clone(),
-            song(layer).layers[0].clone(),
-        ],
+        layers: vec![keys(&[voice("Marimba")]).layers[0].clone(), layer],
         ..song(Vec::new())
     };
     let arrange = |how| Change::Arrange { how };
@@ -651,6 +652,18 @@ fn a_change_somewhere_else_does_not_take_the_order_from_a_place_that_is_differen
 }
 
 #[test]
+fn a_theremin_that_was_cleared_in_one_place_does_not_come_back_there() {
+    let chord = keys(&[voice("Dreamy chord")]).layers[0].clone();
+    let before = layer_in_two_places(chord.with_line(line()), Change::ClearLines);
+    let after = split(&before, 1);
+    let usual = ids(&after, 0);
+    let named: Vec<_> = usual.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(named, ["Marimba", "Dreamy chord", "Theremin"]);
+    assert_eq!(ids(&after, 1), usual[..2]);
+    assert_eq!(differ(&bits(&before, 1), &bits(&after, 1)), None);
+}
+
+#[test]
 fn where_the_part_is_different_in_many_places_each_of_them_is_split_once() {
     let quiet = |volume| Change::Loudness {
         layer: Some(1),
@@ -718,7 +731,7 @@ fn one_sound_that_was_played_with_the_theremin_or_the_microphone_gets_a_layer_of
         assert_eq!(after.layers.len(), 2);
         assert_eq!(after.layers[0].notes, chord.notes);
         assert!(after.layers[0].lines.is_empty() && after.layers[0].take.is_none());
-        assert!(after.layers[1].notes.is_empty());
+        assert_eq!(after.layers[1].notes, []);
         assert_eq!(after.layers[1].lines, layer.lines);
         assert_eq!(after.layers[1].take, layer.take);
         assert!(after.layers.iter().all(|it| !it.can_split()));

@@ -439,7 +439,7 @@ export const GUIDES: readonly Guide[] = [
       'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
       'Now turn one off, make it softer or louder, give it another length, or take it out.',
       'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
-      'The theremin gets a layer of its own too, and so does what the microphone recorded. If both are in it, they stay together.',
+      'The theremin gets a layer of its own too. What the microphone recorded always has one already.',
     ],
   },
   {
