@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { STILL } from './movement';
-import { colourOf, TURN } from './parts';
+import { colourOf, TURN, VOLUME_KNOB } from './parts';
 import { SAMPLE } from './samples';
 import { PLAIN } from './shape';
 import { EMPTY, STEP_TICKS, TICKS_IN_BAR } from './song';
@@ -81,7 +81,26 @@ const chosen = () =>
 const news = () => onScreen().getByRole('status');
 const row = (name: string) => screen.getByRole('group', { name });
 
+const PIANO_STEPS = KICK_STEPS.map((row, part) =>
+  part === 0 ? row.map((_, at) => (at === 4 ? 60 : null)) : row,
+);
+
 describe('the way to the beat grid', () => {
+  it('leads back to the chosen layer, also when the piano is in the beat', async () => {
+    const { deck, touch } = await openGrid({ steps: PIANO_STEPS });
+    await touch('Organ');
+    await touch('More');
+    await touch('Notes');
+    await touch('◀ Beat grid');
+    expect(chosen()).toBe('Organ');
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, 0);
+    await touch('Another sound, Organ');
+    await pickRain(touch);
+    await touch('Beat grid');
+    expect(chosen()).toBe('1 Rain');
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, 0);
+  });
+
   it('is a button for the chosen part on Build, and back', async () => {
     const { user, touch } = await openGrid();
     await touch('◀ All parts');
@@ -239,6 +258,13 @@ describe('a layer without its last note', () => {
     expect(rows()).toEqual(['Kick A1', 'Door']);
     expect(session.tape.song.layers[0]?.voice).toEqual(SAMPLED);
   });
+});
+
+it('gives a sound of a pad its own pitch, also in a song that was just opened', async () => {
+  const kick = { ...soundOf(ORGAN), note: 36 };
+  const { notes, touch } = await openGrid({ layers: [{ ...organ(), voice: kick }] });
+  await touch('Step 1 of Organ');
+  expect(notes()).toEqual([[0, 36]]);
 });
 
 describe('a step with more than one note', () => {
@@ -650,6 +676,18 @@ describe('the name, the knobs and More', () => {
     await touch('Main');
     expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, null);
   });
+
+  it('turn how loud a new layer is, on the page and with MIDI', async () => {
+    const { deck, names, touch, turn } = await openGrid({ layers: [NEW_LAYER] });
+    await touch('Classic synth');
+    expect(names().at(-1)).toBe('How loud');
+    turn(VOLUME_KNOB, 2);
+    const isLoudness = { kind: 'loudness', layer: 0 };
+    await waitFor(() => {
+      expect(deck.edit).toHaveBeenLastCalledWith(expect.objectContaining(isLoudness));
+    });
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, 0);
+  });
 });
 
 describe('a sound that is picked for a row', () => {
@@ -725,6 +763,15 @@ describe('Notes on the page Layers', () => {
   it('opens the beat of a sound that has one', async () => {
     const { notesOf } = await openLayers();
     const { names, at } = await notesOf('Beat');
+    expect(names[at]).toBe('Beat of pad 1, Kick A1');
+  });
+
+  it('opens the beat that was just turned off', async () => {
+    const { session, touch } = await openLayers();
+    await session.show('layers');
+    await session.layering.toggle(0);
+    await touch('Notes');
+    const { names, at } = session.listing.list;
     expect(names[at]).toBe('Beat of pad 1, Kick A1');
   });
 });

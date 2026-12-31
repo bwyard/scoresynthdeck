@@ -153,16 +153,17 @@ export const createGrid = (around: Around) => {
       }
       await tape.togglePlay();
     },
-    went: (next: Side) => {
+    went: (to: Side) => {
       isFrom = false;
-      if (!PICKING.includes(next)) {
+      if (!PICKING.includes(to)) {
         isAdding = false;
         sound.pickFor(undefined);
       }
-      if (next !== 'grid') return;
+      if (to !== 'grid') return;
       const isIts = ({ of }: Line) => of.kind === 'beat' && of.part === selected();
-      const first = rows.lines.find(isIts) ?? rows.line;
-      if (first) rows.choose(first.of);
+      const isLayer = rows.layer !== undefined && selected() === PIANO;
+      const next = isLayer ? rows.line : (rows.lines.find(isIts) ?? rows.line);
+      if (next) rows.choose(next.of);
     },
     forget: () => {
       rows.forget();
@@ -187,9 +188,8 @@ export const createGrid = (around: Around) => {
     get part() {
       return rows.part;
     },
-    /** The layer that the knobs turn. One that has no sound yet has the piano's. */
-    get turnedLayer() {
-      return sound.turnedLayer;
+    get layer() {
+      return rows.layer;
     },
     get dials() {
       return sound.dials;

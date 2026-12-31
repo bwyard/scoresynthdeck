@@ -311,7 +311,7 @@ pub fn own_samples(place: Place) -> Vec<OwnSample> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{Change, Heard};
+    use deck_core::{Change, Heard, NoteChange};
     use deck_files::pretend::tone;
     use serde::Serialize;
 
@@ -460,6 +460,36 @@ mod tests {
         let named = app.name_sample(folder.path().into(), id, "Boom").unwrap();
         assert!(serde_json::to_string(&named.song).unwrap().contains("Boom"));
         assert_eq!(own_samples(folder.path().into())[0].name, "Boom");
+    }
+
+    #[test]
+    fn a_layer_without_its_last_note_keeps_its_sample_in_the_song() {
+        let (folder, file, app) = start();
+        let first = app.look(|recorder| recorder.parts()[0]);
+        use_file(&app, folder.path(), &file, KEYS);
+        app.edit(Change::NewLayer).unwrap();
+        let layer = 0;
+        let add = NoteChange::Add {
+            layer,
+            at: 0,
+            length: 240,
+            part: KEYS,
+            note: 60,
+        };
+        let take_out = NoteChange::Remove { layer, index: 0 };
+        for how in [add, take_out] {
+            app.edit(Change::Note { how }).unwrap();
+        }
+        app.dress(&[(KEYS, first)], &Nobody).unwrap();
+        app.keep_in(folder.path());
+        let opened = App::quiet();
+        opened.bring_back(folder.path());
+        assert_eq!(opened.trouble(), None);
+        let song = opened.look(Recorder::to_save);
+        let voice = song.layers[0].voice().unwrap();
+        assert_eq!(deck_core::sample_of(voice), Some(song.samples[0].id));
+        assert_eq!(song.samples[0].wave.frames(), 4_000);
+        assert!(song.parts[0].sample.is_none());
     }
 
     #[test]

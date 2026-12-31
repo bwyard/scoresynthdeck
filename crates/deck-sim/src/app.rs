@@ -442,7 +442,8 @@ impl App {
         self.look(|recorder| {
             let song = recorder.song();
             let layer = layer.and_then(|at| song.layers.get(at));
-            let part = layer.map_or_else(|| recorder.parts().get(usize::from(part)), Layer::voice);
+            let own = layer.filter(|layer| !layer.waits_for_piano());
+            let part = own.map_or_else(|| recorder.parts().get(usize::from(part)), Layer::voice);
             let levels = song.mix.levels;
             match does {
                 Does::Volume => Some(self.volume()),
@@ -463,6 +464,13 @@ impl App {
         .clamp(0.0, 1.0)
     }
 
+    fn waits_for_piano(&self, layer: usize) -> bool {
+        self.look(|recorder| {
+            let layer = recorder.song().layers.get(layer);
+            layer.is_some_and(Layer::waits_for_piano)
+        })
+    }
+
     fn voice_with(&self, layer: usize, knob: u8, value: f32) -> Option<Change> {
         let voice = |recorder: &Recorder| recorder.song().layers.get(layer)?.voice().copied();
         let mut voice = self.look(voice)?;
@@ -474,6 +482,7 @@ impl App {
     /// Turns the thing that a knob has as its job.
     fn turn_to(&self, does: Does, value: f32, window: &impl Window) {
         let (part, layer) = *locked(&self.knobs_for);
+        let with_sound = layer.filter(|at| !self.waits_for_piano(*at));
         let edit = |change| {
             if self.change(Order::Song, |recorder| recorder.edited(change)) {
                 window.tell("song", self.shown_song());
@@ -485,7 +494,7 @@ impl App {
                 window.tell("volume", self.volume());
             }
             Does::Level(dial) => edit(Change::Mix { dial, value }),
-            Does::Shape(_) if layer.is_some() => {}
+            Does::Shape(_) if with_sound.is_some() => {}
             Does::ThisSound if layer.is_some() => edit(Change::Loudness {
                 layer,
                 volume: value * LOUDEST,
@@ -493,7 +502,7 @@ impl App {
             Does::ThisSound => self.wires.order(Order::Play(Event::Volume { part, value })),
             Does::Knob(knob) => {
                 let knob = knob as u8;
-                if let Some(layer) = layer {
+                if let Some(layer) = with_sound {
                     self.voice_with(layer, knob, value)
                         .into_iter()
                         .for_each(edit);
@@ -2364,6 +2373,22 @@ pub(crate) mod tests {
         app.knobs_turn(0, Some(9));
         turned(&app, "knob2", &[127, 32]);
         assert_eq!(app.look(|recorder| recorder.song().layers.len()), 1);
+    }
+
+    #[test]
+    fn a_knob_turns_how_loud_a_new_layer_is_and_the_sound_of_the_piano_in_it() {
+        let app = quiet();
+        app.edit(Change::NewLayer).unwrap();
+        app.knobs_turn(0, Some(0));
+        turned(&app, "thisSound", &[127, 32]);
+        turned(&app, "knob2", &[127, 32]);
+        assert_eq!(app.look(|recorder| recorder.song().layers[0].volume), 0.5);
+        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let is_volume = |order: &Order| matches!(order, Order::Play(Event::Volume { .. }));
+        assert!(!orders.iter().any(is_volume));
+        let (part, knob, value) = (0, 1, 0.25);
+        let is_turned = |order: &Order| matches!(order, Order::Play(it) if *it == Event::Knob { part, knob, value });
+        assert!(orders.iter().any(is_turned));
     }
 
     #[test]

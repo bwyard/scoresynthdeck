@@ -233,7 +233,7 @@ export const createLayering = ({ tape, say }: Around) => {
       return isPicked;
     },
     toggle: (which: number) => {
-      choose(which);
+      pick(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
     },
     /** The chosen layer as something with a length of its own, if it can have one. */
