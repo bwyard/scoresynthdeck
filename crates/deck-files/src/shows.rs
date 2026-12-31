@@ -1,10 +1,9 @@
 //! The songs of a show and their order, in one small file beside the songs.
 
 use crate::disk::Place;
-use crate::recordings::has_recordings;
 use crate::samples::{self, Search};
 use crate::saved::{Result, Saved, free_file, is_name, read_page, write_text};
-use crate::songs::look_at_song;
+use crate::saved_songs::first_missing;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
@@ -98,23 +97,19 @@ pub fn wrong_in(place: Place, songs: &[String]) -> BTreeMap<String, Wrong> {
 /// Looks at a song before the show. It reads its notes, and only whether the files of its recordings and samples are
 /// there.
 fn wrong_with(place: Place, search: &Search, name: &str) -> Option<Wrong> {
-    let missing = match look_at_song(place, name) {
-        Ok(song) if !has_recordings(place, &song) => Some("a recording in it is gone".to_owned()),
-        Ok(song) => samples::first_missing(search, &song),
-        Err(problem) => {
-            let why = problem.to_string();
-            return Some(Wrong { is_out: true, why });
-        }
+    let (is_out, why) = match first_missing(place, search, name) {
+        Ok(missing) => (false, missing?),
+        Err(problem) => (true, problem.to_string()),
     };
-    missing.map(|why| Wrong { is_out: false, why })
+    Some(Wrong { is_out, why })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::pretend::{Goes, Pretend, steps_for_five_more, with_a_missing_sample};
+    use crate::save_as_before as save;
     use crate::saved::names;
-    use crate::songs::save;
     use deck_core::{Layer, Song, Take};
     use std::path::Path;
 

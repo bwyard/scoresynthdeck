@@ -222,7 +222,7 @@ fn put(disk: &Pretend, name: &str, bytes: &[u8]) {
 /// The files of the full song.
 fn disk() -> Pretend {
     let disk = Pretend::empty();
-    deck_files::save(songs(&disk), "song-1", &full()).unwrap();
+    deck_files::save_as_before(songs(&disk), "song-1", &full()).unwrap();
     disk
 }
 

@@ -24,8 +24,10 @@ assert_eq!(look_at_song(place.into(), &name)?, Song::default());
 |---|---|
 | `disk.rs` | a folder on a disk, and how a file is written without losing the old one |
 | `saved.rs` | the small files in the folder: their names, their kinds and the head of each |
-| `songs.rs` | songs and kept loops |
-| `song_file.rs`, `song_file/` | a song with all its sounds in one file. The app does not use it yet |
+| `songs.rs` | the song that is being made, and kept loops |
+| `saved_songs.rs` | the songs in the list: opening and saving them |
+| `older.rs` | songs of older versions, and how each becomes one file |
+| `song_file.rs`, `song_file/` | a song with all its sounds in one file |
 | `recordings.rs` | what the microphone heard |
 | `export.rs` | a song as a sound file |
 | `kits.rs` | drum kits |
@@ -51,13 +53,32 @@ A zip with fixed names inside. Its ending is only for people: a file is known by
 - `write_new` never takes the place of another song. `write_over` does, and what only the old file has comes along: sounds
   that nobody else has, also damaged ones, and files that this app does not know. A file that can't be read, or is from a
   newer app, stays
-- `Opened::has_unknown` says that something in the file is not known here. Such a song is better saved as a new one
+- `Opened::has_unknown` says that something in the file is not known here. Such a song is saved as a new one beside it
 - A power cut can leave a file that ends in `.new`. It is never opened, and never deleted by itself, because it may be all
   there is of a new song. The next save under that name writes over it
 - All sounds of a song share one limit of the memory. What does not fit is silent and says so, and stays in the file
 - `FORMAT` goes up with every change to what is in a file. A newer file is refused, and still says its name, tempo and length
 - A new file is written beside the old one, opened again and compared. Only then it takes the place of the old one
 - Nothing in a file is ever written to the disk under a name that the file gives
+
+## In the folder
+
+| File | What |
+|---|---|
+| `song-<number>.synthdeck` | a saved song. It is written by saving, exporting, going to another song and closing, and only when something changed |
+| `working.json` | the song that is being made, every two seconds, without its sounds. At the next start it is there again, and a saved song gets what its file did not have yet |
+| `microphone-<number>.wav` | what the microphone heard, written once and right away |
+| `samples` | every sample that was used, for all songs. Those of a song from somebody else are copied there, and are not in the list |
+| `Older songs` | the notes of songs from older versions, after they became one file. Nothing in it is used |
+
+- A sound comes from the song's own file first, then from the folder. A sample that another program changed gets a new
+  number and goes into the file as it is now
+- A song of an older version (`song-<number>.json`) gets its new file under another name. That is opened again and
+  compared, notes and every byte of the sounds. Then it gets its name, and only then the old file moves. After a stop in
+  between it goes on at the next start. What can't be read stays where it is, and a message names it
+- An older version that is started later sees no songs, and begins with an empty one. It writes `current.json` and
+  `song-<number>.json`, never `working.json` or a file of this version. What it saved comes over at the next start. When
+  its song has the name of another one, it gets the next free number, and both are in the list
 
 It knows no window and no sound thread. Which kept loops and sounds are shown, and what is wrong with them, is up to the
 app.

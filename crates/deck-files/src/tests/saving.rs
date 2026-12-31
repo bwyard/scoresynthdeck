@@ -16,11 +16,11 @@ fn the_song_being_made_is_kept_apart_from_the_saved_ones() -> Result<()> {
     let place = tempfile::tempdir()?;
     let folder = place.path().join("not made yet");
     assert!(kept(&folder).is_err());
-    keep(&folder, &Song::default(), None)?;
-    keep(&folder, &beat(), None)?;
-    assert_eq!(kept(&folder)?.0, beat());
+    keep(&folder, &Song::default(), None, false)?;
+    keep(&folder, &beat(), None, false)?;
+    assert_eq!(last(&folder)?.0, beat());
     assert_eq!(names(&folder, Saved::Song), Vec::<String>::new());
-    assert!(!folder.join("current.new").exists());
+    assert!(!folder.join("working.new").exists());
     Ok(())
 }
 
@@ -155,14 +155,14 @@ fn a_song_that_is_too_large_is_not_opened_and_not_written_and_says_why() -> Resu
 fn a_song_that_can_not_be_written_leaves_the_old_one_whole() -> Result<()> {
     let place = tempfile::tempdir()?;
     let folder = place.path();
-    keep(folder, &beat(), None)?;
+    keep(folder, &beat(), None, false)?;
     save(folder, "song-1", &beat())?;
-    for name in ["current.new", "song-1.new"] {
+    for name in ["working.new", "song-1.new"] {
         std::fs::create_dir(folder.join(name))?;
     }
-    assert!(keep(folder, &sung(), None).is_err());
+    assert!(keep(folder, &sung(), None, false).is_err());
     assert!(save(folder, "song-1", &sung()).is_err());
-    assert_eq!(kept(folder)?.0, beat());
+    assert_eq!(last(folder)?.0, beat());
     assert_eq!(open(folder, "song-1")?, beat());
     Ok(())
 }
@@ -172,7 +172,7 @@ fn a_folder_that_can_not_be_made_is_reported() -> Result<()> {
     let place = tempfile::tempdir()?;
     let folder = place.path().join("a file");
     std::fs::write(&folder, "")?;
-    assert!(keep(&folder, &beat(), None).is_err());
+    assert!(keep(&folder, &beat(), None, false).is_err());
     assert!(save(&folder, "song-1", &beat()).is_err());
     Ok(())
 }
@@ -267,25 +267,11 @@ fn new_synths_in_loops_of_different_lengths_sound_the_same_when_opened_again() -
 }
 
 #[test]
-fn a_saved_song_that_is_being_made_keeps_its_changes_in_both_places() -> Result<()> {
-    let place = tempfile::tempdir()?;
-    keep(place.path(), &beat(), Some("song-1"))?;
-    assert_eq!(kept(place.path())?, (beat(), Some("song-1".into())));
-    assert_eq!(open(place.path(), "song-1")?, beat());
-    Ok(())
-}
-
-#[test]
 fn a_song_only_ever_saves_itself_as_a_song_in_the_folder() -> Result<()> {
     let place = tempfile::tempdir()?;
     for name in ["../song-1", "song-/../../x", "settings"] {
-        write_notes(
-            place.path().into(),
-            CURRENT,
-            &beat(),
-            belonging_to(Some(name)),
-        )?;
-        assert_eq!(kept(place.path())?.1, None, "{name}");
+        keep(place.path(), &beat(), Some(name), true)?;
+        assert_eq!(last(place.path())?.1, None, "{name}");
     }
     Ok(())
 }

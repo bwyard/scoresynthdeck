@@ -6,6 +6,7 @@ mod tests;
 mod writing;
 
 pub use front_page::{FrontPage, Kind, Listed, PartName, Summary, Turn};
+pub(crate) use reading::NO_ROOM;
 pub use reading::{Opened, Silent, SongFile};
 pub use writing::{write_new, write_over};
 
@@ -112,7 +113,7 @@ impl Sound {
         }
     }
 
-    fn is_whole(self, file: &[u8]) -> bool {
+    pub(crate) fn is_whole(self, file: &[u8]) -> bool {
         file.len() as u64 <= self.most()
             && match self {
                 Self::Recording(_) => sound_in(file).is_some(),
@@ -122,7 +123,7 @@ impl Sound {
 }
 
 /// Every sound that has to be in the file of this song.
-fn needed(song: &Song) -> Result<BTreeSet<Sound>> {
+pub(crate) fn needed(song: &Song) -> Result<BTreeSet<Sound>> {
     let recordings = song.takes().map(|take| Sound::Recording(take.id));
     let samples = song.sample_ids().into_iter().map(Sound::Sample);
     let needed: BTreeSet<_> = recordings.chain(samples).collect();

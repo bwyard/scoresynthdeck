@@ -206,7 +206,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
       'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
       'Pitch makes a pad higher or lower, and Fine does it a little. For the piano, Its key says which key plays it as it was recorded.',
       'More has its name, and Always begin like this, for the next time you pick it.',
-      'The deck keeps a copy, so the first file may move or go. A song says so when it misses a sample. Open the same file again, and it is back.',
+      'The deck keeps a copy, so the first file may move or go. A saved song has its sounds in its own file. A song says so when it misses a sample. Open the same file again, and it is back.',
     ],
   },
   {
@@ -633,6 +633,7 @@ export const GUIDES: readonly Guide[] = [
       'If you close the app without saving, the song is still there next time.',
       '[Export] saves the song too, and makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
       'You find the sound file in the folder Music, Synth Deck. It does not get later changes, so press Export again for a new one.',
+      'Your songs are in that folder too. Each is one file with all its sounds, so a copy of that file is a copy of the whole song.',
     ],
   },
   {

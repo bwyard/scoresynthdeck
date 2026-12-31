@@ -173,6 +173,15 @@ pub struct ShowSong {
     pub is_out: bool,
 }
 
+/// Where Save put the song, and what its file still lacks, in words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedNow {
+    pub name: String,
+    pub missing: Option<String>,
+}
+
 /// The songs of a show, and how far it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]

@@ -168,7 +168,7 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::app::sampler::own_samples;
     use crate::mic::Ear;
@@ -201,7 +201,7 @@ mod tests {
     }
 
     /// A quarter of a second of silence, a hit, and silence until a second is over.
-    fn hit(pitch: f32) -> Vec<f32> {
+    pub fn hit(pitch: f32) -> Vec<f32> {
         (0..RATE)
             .map(|at| {
                 let since = at.saturating_sub(RATE / 4) as f32 / RATE as f32;
@@ -210,13 +210,13 @@ mod tests {
             .collect()
     }
 
-    fn open(app: &App, part: u8) -> Arc<Ear> {
+    pub fn open(app: &App, part: u8) -> Arc<Ear> {
         let ear = Arc::new(Ear::new(RATE));
         app.sample_with(Microphone::pretend(Arc::clone(&ear)), part);
         ear
     }
 
-    fn hears(ear: &Ear, sound: &[f32]) {
+    pub fn hears(ear: &Ear, sound: &[f32]) {
         for x in sound {
             ear.sound.push(*x).unwrap();
         }
@@ -226,7 +226,7 @@ mod tests {
         std::iter::from_fn(|| app.wires.orders.pop()).collect()
     }
 
-    fn finish(app: &App, folder: &Path) -> Option<Recorded> {
+    pub fn finish(app: &App, folder: &Path) -> Option<Recorded> {
         app.finish_sample(folder.into(), &Notebook::default())
             .unwrap()
     }

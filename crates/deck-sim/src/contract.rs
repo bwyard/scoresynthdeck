@@ -118,7 +118,7 @@ impl Window for Notebook {
     }
 }
 
-fn ask(
+pub fn ask(
     window: &WebviewWindow<MockRuntime>,
     command: &str,
     details: &Value,
@@ -141,7 +141,7 @@ fn ask(
 }
 
 /// The window of an app with an empty folder.
-fn window(app: &App) -> (tauri::App<MockRuntime>, WebviewWindow<MockRuntime>) {
+pub fn window(app: &App) -> (tauri::App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let built = commands::given_to(mock_builder(), app.clone());
     let built = built.build(mock_context(noop_assets())).unwrap();
     let window = WebviewWindowBuilder::new(&built, "main", tauri::WebviewUrl::default());
@@ -268,6 +268,8 @@ fn saving_keeps_the_song_and_only_exporting_makes_a_sound_file() {
 
     ask("edit", step.clone());
     let saved = ask("save", json!({}));
+    assert_eq!(saved["missing"], Value::Null);
+    let saved = saved["name"].clone();
     assert_eq!(json!(songs()), json!([saved]));
     assert!(!has_sound(&saved));
     assert_eq!(ask("export_sound", json!({})), saved);

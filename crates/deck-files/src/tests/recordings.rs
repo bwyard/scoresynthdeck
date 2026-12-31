@@ -35,8 +35,8 @@ fn what_the_microphone_heard_is_saved_with_the_song() -> Result<()> {
     let place = tempfile::tempdir()?;
     save(place.path(), "song-1", &sung())?;
     assert_eq!(heard(&open(place.path(), "song-1")?), [0.25, -0.5]);
-    keep(place.path(), &sung(), None)?;
-    assert_eq!(heard(&kept(place.path())?.0), [0.25, -0.5]);
+    keep(place.path(), &sung(), None, false)?;
+    assert_eq!(heard(&last(place.path())?.0), [0.25, -0.5]);
     assert_eq!(names(place.path(), Saved::Song), ["song-1"]);
     Ok(())
 }
@@ -58,7 +58,7 @@ fn a_recording_that_can_not_be_read_is_told_with_the_reason() -> Result<()> {
     save(place.path(), "song-1", &sung())?;
     let told = || -> Result<Option<String>> {
         let place = place.path();
-        Ok(silent(place, &open(place, "song-1")?))
+        Ok(silent(place.into(), &open(place, "song-1")?))
     };
     assert_eq!(told()?, None);
     std::fs::write(&file, "no sound")?;
@@ -88,7 +88,7 @@ fn many_silent_recordings_are_counted_and_a_copied_one_only_once() {
         layers: vec![layer(1), layer(2), layer(1)],
         ..Song::default()
     };
-    let told = silent(Path::new("there is no such folder"), &song);
+    let told = silent(Path::new("there is no such folder").into(), &song);
     let wanted = "2 recordings in this song are silent: its file is gone";
     assert_eq!(told.as_deref(), Some(wanted));
 }
@@ -99,7 +99,7 @@ fn a_song_is_not_written_down_without_its_recording() -> Result<()> {
     let folder = place.path();
     std::fs::create_dir(folder.join("microphone-5.new"))?;
     assert!(save(folder, "song-1", &sung()).is_err());
-    assert!(keep(folder, &sung(), None).is_err());
+    assert!(keep(folder, &sung(), None, false).is_err());
     assert_eq!(names(folder, Saved::Song), Vec::<String>::new());
     assert!(kept(folder).is_err());
     Ok(())
@@ -115,10 +115,10 @@ fn a_recording_that_is_gone_from_memory_does_not_replace_its_file() -> Result<()
         sound: vec![].into(),
         ..take
     });
-    keep(folder, &silent, None)?;
+    keep(folder, &silent, None, false)?;
     assert_eq!(heard(&open(folder, "song-1")?), [0.25, -0.5]);
     std::fs::remove_file(folder.join("microphone-5.wav"))?;
-    keep(folder, &silent, None)?;
+    keep(folder, &silent, None, false)?;
     assert!(!folder.join("microphone-5.wav").exists());
     Ok(())
 }

@@ -2,10 +2,10 @@
 //! lies ready in the memory, so nothing has to be waited for when it begins. Every song is played live, so none of
 //! them is changed.
 
-use super::{App, Kept, Window, locked, not_heard};
+use super::{App, InFile, Kept, Window, locked};
 use crate::shown::{Dressed, Show, ShowSong};
 use deck_core::{Layer, Order, Sample, Song, Take, Wave};
-use deck_files::Saved;
+use deck_files::OpenedSong;
 use deck_files::disk::Place;
 use deck_files::shows::{self, List, MOST, Wrong};
 use deck_recorder::Keeper;
@@ -32,6 +32,7 @@ struct Sent {
     song: Arc<Song>,
     /// What is not heard of it.
     silent: Option<String>,
+    in_file: Option<InFile>,
 }
 
 /// The sound of a song that is over. It is in the memory until nobody has it any more.
@@ -72,8 +73,8 @@ struct Running {
     arrived: u64,
     is_waiting: bool,
     goes_on: bool,
-    /// Songs that were changed. They are offered at the end.
-    changed: Vec<Song>,
+    /// Songs that were changed, with the saved ones that they were. They are offered at the end.
+    changed: Vec<(Option<String>, Song)>,
     gone: Gone,
 }
 
@@ -298,8 +299,8 @@ impl App {
             };
             let known = self.look(|recorder| recorder.song().samples.clone());
             match deck_files::open_beside(folder.into(), &name, &known) {
-                Ok(song) => {
-                    self.send_next(turn, at, song);
+                Ok(opened) => {
+                    self.send_next(turn, at, opened);
                     return;
                 }
                 Err(problem) => {
@@ -330,16 +331,16 @@ impl App {
         }
     }
 
-    fn send_next(&self, turn: u64, at: usize, song: Song) {
-        let folder = self.folder().ok();
-        let silent = folder.and_then(|folder| not_heard(folder.into(), &song));
+    fn send_next(&self, turn: u64, at: usize, opened: OpenedSong) {
+        let in_file = self.in_file(&opened);
         self.for_turn(turn, |show| {
             let sent = Sent {
                 number: show.number(),
                 at,
                 turn,
-                song: Arc::new(song),
-                silent,
+                song: Arc::new(opened.song),
+                silent: opened.news,
+                in_file,
             };
             show.is_new = true;
             if let Some(on) = &mut show.on {
@@ -458,7 +459,9 @@ impl App {
             }
             return;
         };
-        on.changed.extend(changed_live(&keeper));
+        let changed = changed_live(&keeper);
+        on.changed
+            .extend(changed.map(|song| (kept.name.clone(), song)));
         on.at = sent.at;
         on.is_waiting = false;
         on.gone = Gone::of(keeper.recorder().song(), &sent.song);
@@ -468,6 +471,7 @@ impl App {
         *kept = Kept {
             song: Some(keeper.to_keep(None)),
             name: show.names().get(sent.at).cloned(),
+            in_file: sent.in_file,
             is_in_the_way: kept.is_in_the_way,
         };
         drop(keeper);
@@ -535,8 +539,8 @@ impl App {
         let Some(on) = &mut show.on else {
             return Ok(());
         };
-        while let Some(song) = on.changed.last() {
-            deck_files::save(place, &deck_files::new_name(place, Saved::Song)?, song)?;
+        while let Some((from, song)) = on.changed.last() {
+            deck_files::save_beside(place, from.as_deref(), song)?;
             on.changed.pop();
         }
         Ok(())

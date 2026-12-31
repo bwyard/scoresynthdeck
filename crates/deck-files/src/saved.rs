@@ -1,6 +1,7 @@
 //! The small files in the folder: what they are of, their names, and the head that each one has.
 
 use crate::disk::Place;
+use crate::song_file::ENDING;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -32,6 +33,9 @@ pub(crate) struct Head {
     /// The saved song that the one being made belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) saved_as: Option<String>,
+    /// Everything that is in the song being made is in the file of that saved song too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) is_saved: bool,
     /// What a kept loop or sound is called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -51,6 +55,14 @@ impl Saved {
             Self::Song => "song-",
             Self::Loop => "loop-",
             Self::Sound => "sound-",
+        }
+    }
+
+    /// Songs from before one file for each end in the first.
+    fn endings(self) -> &'static [&'static str] {
+        match self {
+            Self::Song => &["json", ENDING],
+            Self::Loop | Self::Sound => &["json"],
         }
     }
 
@@ -90,11 +102,12 @@ pub fn free_file(place: Place, begin: &str) -> Result<String> {
 }
 
 /// One that can't be looked at may be there, so that is a problem.
-fn first_free(place: Place, mut names: impl Iterator<Item = String>) -> Result<String> {
-    let free = names.find_map(|name| match place.has(&notes_file(&name)) {
+pub(crate) fn first_free(place: Place, mut names: impl Iterator<Item = String>) -> Result<String> {
+    let is_there = |name: &str| Ok(place.has(&notes_file(name))? || place.has(&song_file(name))?);
+    let free = names.find_map(|name| match is_there(&name) {
         Ok(true) => None,
         Ok(false) => Some(Ok(name)),
-        Err(error) => Some(Err(error.into())),
+        Err(error) => Some(Err(error)),
     });
     free.unwrap_or_else(|| Err("no name is free".into()))
 }
@@ -106,6 +119,10 @@ pub(crate) fn alone(writing: &Mutex<()>) -> MutexGuard<'_, ()> {
 
 pub(crate) fn notes_file(name: &str) -> String {
     format!("{name}.json")
+}
+
+pub(crate) fn song_file(name: &str) -> String {
+    format!("{name}.{ENDING}")
 }
 
 /// Writes one of the files that are listed. The one it takes the place of stays until it is whole.
@@ -160,10 +177,12 @@ pub fn names<'a>(place: impl Into<Place<'a>>, kind: Saved) -> Vec<String> {
         .names()
         .iter()
         .filter_map(|file| {
-            let name = file.strip_suffix(".json")?;
-            kind.has(name).then(|| name.to_owned())
+            let (name, ending) = file.rsplit_once('.')?;
+            let is_one = kind.has(name) && kind.endings().contains(&ending);
+            is_one.then(|| name.to_owned())
         })
         .collect();
     names.sort_unstable_by(|a, b| b.cmp(a));
+    names.dedup();
     names
 }

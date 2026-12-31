@@ -20,9 +20,8 @@ use deck_core::{
     BEAT, Change, Event, Heard, LOUDEST, Layer, MixDial, NoteChange, Order, Sample, Solo, Song,
     Take, Taps, loudest,
 };
-use deck_files::Saved;
 use deck_files::disk::Place;
-use deck_files::samples;
+use deck_files::{Older, OpenedSong, SavedSong};
 use deck_recorder::Keeper;
 use deck_recorder::Recorder;
 use serde::Serialize;
@@ -120,13 +119,33 @@ struct Kept {
     song: Option<Song>,
     /// Its name in the list of saved songs. From then on it saves itself.
     name: Option<String>,
+    in_file: Option<InFile>,
     /// The song of the last time can't be read, and is still where the next one goes.
     is_in_the_way: bool,
+}
+
+/// The song as it is in its file in the list. While somebody plays, that is behind.
+struct InFile {
+    song: Song,
+    /// Which sounds the file lacks.
+    missing: Option<String>,
+}
+
+/// Two songs are also equal when a sound is only there in one of them.
+fn is_same(one: &Song, other: &Song) -> bool {
+    let samples = |song: &Song| -> Vec<_> {
+        let samples = song.samples.iter();
+        samples.map(|it| (it.is_missing(), it.is_changed)).collect()
+    };
+    let takes = |song: &Song| -> Vec<_> { song.takes().map(|it| it.sound.is_empty()).collect() };
+    one == other && samples(one) == samples(other) && takes(one) == takes(other)
 }
 
 /// Why something can't be kept now, or could not be opened.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Trouble {
+    /// How far the songs of an older version are.
+    older: Option<String>,
     opening: Option<String>,
     song: Option<String>,
     /// Which recordings and samples of the open song can't be heard, or are not as they were.
@@ -137,12 +156,13 @@ struct Trouble {
 impl Trouble {
     fn shown(&self) -> Option<String> {
         let Self {
+            older,
             opening,
             song,
             recording,
             settings,
         } = self;
-        [song, opening, recording, settings]
+        [song, opening, recording, settings, older]
             .into_iter()
             .flatten()
             .next()
@@ -150,11 +170,12 @@ impl Trouble {
     }
 }
 
-/// What is missing or different in a song that was opened.
-fn not_heard(place: Place, song: &Song) -> Option<String> {
-    let news = [samples::news(song), deck_files::silent(place, song)];
-    let news: Vec<_> = news.into_iter().flatten().collect();
-    (!news.is_empty()).then(|| news.join(". "))
+/// What somebody hears while the songs of an older version become one file each.
+fn coming_over(count: usize) -> String {
+    if count == 1 {
+        return "Your song becomes one file. The old one stays".into();
+    }
+    format!("Your {count} songs become one file each. The old ones stay")
 }
 
 /// The sound, the keyboards and the song that is being made.
@@ -632,8 +653,11 @@ impl App {
             return;
         };
         self.bring_back(&*folder);
+        let (app, place) = (self.clone(), Arc::clone(&folder));
+        spawn(move || app.bring_over(&*place));
         let app = self.clone();
         let saver = spawn(move || {
+            app.catch_up(&*folder);
             loop {
                 park_timeout(KEEP_EVERY);
                 app.keep_in(&*folder);
@@ -668,7 +692,9 @@ impl App {
             if let Err(problem) = self.keep_recording(folder.into()) {
                 eprintln!("{problem}");
             }
-            self.keep_in(folder);
+            if let Err(problem) = self.close_in(folder) {
+                eprintln!("{problem}");
+            }
             if let Err(problem) = self.keep_live_changes(folder.into()) {
                 eprintln!("{problem}");
             }
@@ -683,10 +709,21 @@ impl App {
         let place = place.into();
         let mut kept = locked(&self.kept);
         match deck_files::kept(place) {
-            Ok((song, name)) => {
-                locked(&self.trouble).recording = not_heard(place, &song);
-                self.step(Order::Open, |recorder| recorder.opened(song));
-                kept.name = name;
+            Ok(last) => {
+                locked(&self.trouble)
+                    .recording
+                    .clone_from(&last.opened.news);
+                let in_file = self.in_file(&last.opened);
+                self.step(Order::Open, |recorder| recorder.opened(last.opened.song));
+                *kept = Kept {
+                    // From the file, it may not be what was written down the last time.
+                    song: (in_file.is_none()).then(|| self.look(Recorder::to_save)),
+                    in_file,
+                    name: last.saved_as,
+                    is_in_the_way: false,
+                };
+                self.take_over_current(&mut kept, place);
+                return;
             }
             // It also fails when there is no song yet.
             Err(problem) if deck_files::has_kept(place) => {
@@ -699,8 +736,65 @@ impl App {
             }
             Err(_) => {}
         }
-        // The app may have stopped before the saved one was written too, so that is done again.
-        kept.song = kept.name.is_none().then(|| self.look(Recorder::to_save));
+        kept.song = Some(self.look(Recorder::to_save));
+    }
+
+    /// The song of an older version is written down as this one does it. Only then the old file moves.
+    fn take_over_current(&self, kept: &mut Kept, place: Place) {
+        if !deck_files::has_only_current(place) {
+            return;
+        }
+        let song = kept.song.take();
+        if self.write(kept, place).is_ok() {
+            // It stays where it is when this fails, and comes over later.
+            let _ = deck_files::put_current_away(place);
+        } else {
+            kept.song = song;
+        }
+    }
+
+    /// The app may have stopped before the file of the song had everything.
+    fn catch_up<'a>(&self, place: impl Into<Place<'a>>) {
+        if let Err(problem) = self.close_in(place) {
+            let mut trouble = locked(&self.trouble);
+            trouble
+                .opening
+                .get_or_insert(format!("Not saved: {problem}"));
+        }
+    }
+
+    /// Makes one file of every song of an older version, one after the other. Somebody can go on meanwhile.
+    fn bring_over<'a>(&self, place: impl Into<Place<'a>>) {
+        let place = place.into();
+        let Older { ready, unreadable } = deck_files::older_songs(place);
+        if ready.is_empty() {
+            return;
+        }
+        locked(&self.trouble).older = Some(coming_over(ready.len()));
+        let failed = ready.into_iter().filter_map(|name| {
+            let _nobody_saves_it = locked(&self.kept);
+            let problem = deck_files::bring_over(place, &name).err()?;
+            Some((name, problem.to_string()))
+        });
+        let stays: Vec<_> = failed.chain(unreadable).collect();
+        let stays: Vec<_> = stays
+            .iter()
+            .map(|(name, why)| format!("{name}.json stays as it is: {why}"))
+            .collect();
+        let mut trouble = locked(&self.trouble);
+        trouble.older = None;
+        if !stays.is_empty() {
+            trouble.opening.get_or_insert(stays.join(". "));
+        }
+    }
+
+    /// The song is written down, and its file has everything too if it is in the list.
+    fn close_in<'a>(&self, place: impl Into<Place<'a>>) -> Result<(), String> {
+        let (mut kept, place) = (locked(&self.kept), place.into());
+        if kept.name.is_some() {
+            return self.put_away(&mut kept, place).map(drop);
+        }
+        self.write(&mut kept, place)
     }
 
     fn keep_in<'a>(&self, place: impl Into<Place<'a>>) {
@@ -716,8 +810,9 @@ impl App {
             locked(&self.trouble).song = None;
             return Ok(());
         }
+        let is_saved = (kept.in_file.as_ref()).is_some_and(|file| is_same(&file.song, &song));
         let written = make_way(kept, place)
-            .and_then(|()| deck_files::keep(place, &song, kept.name.as_deref()))
+            .and_then(|()| deck_files::keep(place, &song, kept.name.as_deref(), is_saved))
             .map_err(|error| error.to_string());
         let problem = written.as_ref().err();
         locked(&self.trouble).song = problem.map(|error| format!("Not saved: {error}"));
@@ -735,17 +830,29 @@ impl App {
     /// Puts the song that is being made in the list of saved ones, where it keeps itself from now on.
     /// Gives its name, or nothing when there is no song yet.
     fn put_away(&self, kept: &mut Kept, place: Place) -> Result<Option<String>, String> {
-        if kept.name.is_none() {
-            if locked(&self.keeper).to_keep(None).is_empty() {
-                return Ok(None);
-            }
-            let name =
-                deck_files::new_name(place, Saved::Song).map_err(|error| error.to_string())?;
-            kept.name = Some(name);
-            kept.song = None;
+        if kept.name.is_none() && locked(&self.keeper).to_keep(None).is_empty() {
+            return Ok(None);
         }
+        // Without room for the file, the song is at least written down.
         self.write(kept, place)?;
+        let song = kept.song.clone().unwrap_or_default();
+        if (kept.in_file.as_ref()).is_some_and(|file| is_same(&file.song, &song)) {
+            return Ok(kept.name.clone());
+        }
+        let saved = match &kept.name {
+            Some(name) => deck_files::save(place, name, &song),
+            None => deck_files::save_beside(place, None, &song),
+        };
+        let SavedSong { name, missing } = saved.map_err(|error| error.to_string())?;
+        deck_files::keep(place, &song, Some(&name), true).map_err(|error| error.to_string())?;
+        kept.in_file = Some(InFile { song, missing });
+        kept.name = Some(name);
         Ok(kept.name.clone())
+    }
+
+    /// What the file of the song lacks since it was saved.
+    pub fn missing_in_file(&self) -> Option<String> {
+        locked(&self.kept).in_file.as_ref()?.missing.clone()
     }
 
     /// Saves the song, and gives its name and the song for its sound file.
@@ -1036,25 +1143,26 @@ impl App {
         &self,
         place: Place,
         name: &str,
-        read: impl Fn(&[Sample]) -> deck_files::Result<Song>,
+        read: impl Fn(&[Sample]) -> deck_files::Result<OpenedSong>,
     ) -> Result<(), String> {
         let read = |known: &[Sample]| read(known).map_err(|error| error.to_string());
         self.check_leaving()?;
         let mut kept = locked(&self.kept);
         self.put_away(&mut kept, place)?;
-        let mut song = read(&[])?;
+        let mut opened = read(&[])?;
         // Reading can take seconds, and what was changed meanwhile belongs to the old song.
         let before = kept.song.clone();
         self.put_away(&mut kept, place)?;
         if kept.name.as_deref() == Some(name) && kept.song != before {
-            song = read(&song.samples)?;
+            opened = read(&opened.song.samples)?;
         }
-        let silent = not_heard(place, &song);
-        self.go_on_with(song);
-        locked(&self.trouble).recording = silent;
+        let in_file = self.in_file(&opened);
+        self.go_on_with(opened.song);
+        locked(&self.trouble).recording = opened.news;
         *kept = Kept {
             song: None,
             name: Some(name.to_owned()),
+            in_file,
             is_in_the_way: kept.is_in_the_way,
         };
         Ok(())
@@ -1072,6 +1180,15 @@ impl App {
             ..Kept::default()
         };
         Ok(old)
+    }
+
+    /// What the song will be when it is opened, as it is compared later.
+    fn in_file(&self, opened: &OpenedSong) -> Option<InFile> {
+        let to_save = |now: &Recorder| now.clone().opened(opened.song.clone()).to_save();
+        opened.is_saved.then(|| InFile {
+            song: self.look(to_save),
+            missing: opened.missing.clone(),
+        })
     }
 
     fn go_on_with(&self, song: Song) {
@@ -1442,6 +1559,8 @@ mod in_time;
 #[cfg(test)]
 mod loop_length;
 #[cfg(test)]
+mod one_file;
+#[cfg(test)]
 mod rolls;
 #[cfg(test)]
 mod together;
@@ -1452,6 +1571,7 @@ pub(crate) mod tests {
     use crate::audio::Moment;
     use crate::mic::Ear;
     use deck_core::{Output, Source, Speakers, StripDial};
+    use deck_files::Saved;
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::path::PathBuf;
@@ -1640,7 +1760,7 @@ pub(crate) mod tests {
             recorder.edited(Change::Bars { bars: 4 })
         });
         app.keep_in(place.path());
-        assert_eq!(deck_files::kept(place.path()).unwrap().0.bars, 4);
+        assert_eq!(deck_files::kept(place.path()).unwrap().opened.song.bars, 4);
         let texts: Vec<String> = std::fs::read_dir(place.path())
             .unwrap()
             .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap())
@@ -1662,7 +1782,7 @@ pub(crate) mod tests {
         assert!(deck_files::kept(&folder).is_err());
         std::fs::remove_file(&folder).unwrap();
         app.keep_in(&folder);
-        assert_eq!(deck_files::kept(&folder).unwrap().0.bars, 4);
+        assert_eq!(deck_files::kept(&folder).unwrap().opened.song.bars, 4);
     }
 
     fn with_bars(app: &App, bars: u8) {
@@ -1686,12 +1806,15 @@ pub(crate) mod tests {
         let (name, _) = app.save_in(place.path()).unwrap();
         with_bars(&app, 4);
         app.keep_in(place.path());
-        assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 4);
+        // Only the small file is written while somebody plays.
+        assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 2);
 
         let later = quiet();
         later.bring_back(place.path());
+        later.catch_up(place.path());
+        assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 4);
         with_bars(&later, 8);
-        later.keep_in(place.path());
+        later.close_in(place.path()).unwrap();
         assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 8);
         assert_eq!(later.save_in(place.path()).unwrap().0, name);
         assert_eq!(deck_files::names(place.path(), Saved::Song), [name]);
@@ -1847,7 +1970,7 @@ pub(crate) mod tests {
 
     fn wait_until_written(place: &Path, song: &Song) {
         let begin = Instant::now();
-        while deck_files::kept(place).map_or(true, |(kept, _)| kept != *song) {
+        while deck_files::kept(place).map_or(true, |kept| kept.opened.song != *song) {
             assert!(begin.elapsed() < 3 * KEEP_EVERY, "it is never written");
             sleep(Duration::from_millis(5));
         }
@@ -1857,7 +1980,7 @@ pub(crate) mod tests {
         /// What is in the file after the song was written down.
         fn keep_and_look(&self, place: &Path) -> Song {
             self.keep_in(place);
-            deck_files::kept(place).unwrap().0
+            deck_files::kept(place).unwrap().opened.song
         }
     }
 

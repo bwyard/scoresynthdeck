@@ -189,6 +189,9 @@ impl Place<'_> {
     pub fn rename(self, from: &str, to: &str) -> Result<()> {
         let [from, to] = [from, to].map(|name| self.folder.join(name));
         self.disk.rename(&from, &to)?;
+        if let Some(folder) = to.parent().filter(|folder| *folder != self.folder) {
+            self.disk.settle_folder(folder)?;
+        }
         self.disk.settle_folder(self.folder)
     }
 

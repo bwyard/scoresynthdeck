@@ -293,10 +293,7 @@ impl App {
     ) -> Answer<(Dressed, Option<String>)> {
         let kit = kits::open(place, name).map_err(in_words)?;
         let dressed = self.dress_with(&kit.parts(), &kit.samples, Some(&kit.rigs), window)?;
-        let news = samples::news(&Song {
-            samples: kit.samples,
-            ..Song::default()
-        });
+        let news = samples::news(&kit.samples);
         Ok((dressed, news))
     }
 }
@@ -386,7 +383,7 @@ mod tests {
         use_file(&app, folder.path(), &file, 3);
         app.keep_in(folder.path());
         std::fs::remove_file(&file).unwrap();
-        let text = std::fs::read_to_string(folder.path().join("current.json")).unwrap();
+        let text = std::fs::read_to_string(folder.path().join("working.json")).unwrap();
         assert!(text.contains("\"format\":5"));
         let later = App::quiet();
         later.bring_back(folder.path());
@@ -403,18 +400,22 @@ mod tests {
                 note: Some(60),
             })
             .unwrap();
-        let (name, _) = later.save_in(folder.path()).unwrap();
+        later.keep_in(folder.path());
         // It is gone now, but the song is not, and can be saved again.
         std::fs::remove_dir_all(folder.path().join(samples::FOLDER)).unwrap();
         let last = App::quiet();
         last.bring_back(folder.path());
-        assert!(last.trouble().unwrap().contains("Missing: Kick"));
+        assert!(last.trouble().unwrap().contains("Kick is missing"));
+        let (name, _) = last.save_in(folder.path()).unwrap();
+        let missing = Some("Kick is still missing in this file".to_owned());
+        assert_eq!(last.missing_in_file(), missing);
         last.open_in(folder.path(), &name).unwrap();
+        assert_eq!(last.missing_in_file(), missing);
         last.keep_in(folder.path());
-        assert!(last.trouble().unwrap().contains("Missing: Kick"));
+        assert!(last.trouble().unwrap().contains("Kick is missing"));
         last.edit(Change::Bars { bars: 4 }).unwrap();
         last.keep_in(folder.path());
-        let song = deck_files::kept(folder.path()).unwrap().0;
+        let song = deck_files::kept(folder.path()).unwrap().opened.song;
         assert_eq!((song.bars, song.samples.len()), (4, 1));
         assert!(song.parts[3].sample.is_some());
         // The same file, from anywhere, brings it back.
@@ -423,6 +424,8 @@ mod tests {
         assert!(last.look(|recorder| !recorder.song().samples[0].is_missing()));
         last.undo(&Nobody);
         assert!(last.look(|recorder| !recorder.song().samples[0].is_missing()));
+        last.close_in(folder.path()).unwrap();
+        assert_eq!(last.missing_in_file(), None);
     }
 
     #[test]
@@ -476,7 +479,7 @@ mod tests {
         std::fs::remove_dir_all(folder.path().join(samples::FOLDER)).unwrap();
         let other = App::quiet();
         let news = other.open_kit(place, "Mine", &Nobody).unwrap().1;
-        assert!(news.unwrap().contains("Missing: Kick"));
+        assert!(news.unwrap().contains("Kick is missing"));
     }
 
     #[test]

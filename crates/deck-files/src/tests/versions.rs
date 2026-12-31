@@ -4,9 +4,10 @@ use super::*;
 fn an_empty_layer_is_saved_as_any_other_and_makes_a_sound_file() -> Result<()> {
     let place = tempfile::tempdir()?;
     let song = beat().changed(Change::NewLayer);
-    keep(place.path(), &song, Some("song-1"))?;
+    save(place.path(), "song-1", &song)?;
+    keep(place.path(), &song, Some("song-1"), false)?;
     assert_eq!(open(place.path(), "song-1")?, song);
-    assert_eq!(kept(place.path())?.0, song);
+    assert_eq!(last(place.path())?.0, song);
     save_sound(place.path(), "song-1", song)?;
     assert!(place.path().join("song-1.wav").exists());
     // This is all that a layer had in the first version, which can still read it.

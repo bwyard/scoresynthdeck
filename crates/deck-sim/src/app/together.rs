@@ -9,6 +9,7 @@ use deck_core::{
     When, loudest, render,
 };
 use deck_files::pretend::tone;
+use deck_files::samples;
 use std::path::PathBuf;
 
 const PAD: u8 = 2;
@@ -149,8 +150,6 @@ fn a_song_with_everything_in_it_sounds_the_same_when_it_is_opened_again() {
     assert!(loudest(&before[last..]) < 1e-4);
 
     let (name, _) = app.save_in(folder.path()).unwrap();
-    let text = std::fs::read_to_string(folder.path().join(format!("{name}.json"))).unwrap();
-    assert!(text.contains("\"format\":5"));
     let later = App::quiet();
     later.open_in(folder.path(), &name).unwrap();
     assert_eq!((later.trouble(), song_of(&later)), (None, song.clone()));

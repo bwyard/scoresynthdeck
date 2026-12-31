@@ -4,7 +4,6 @@
 use super::{App, Window, locked};
 use crate::shown::{Dressed, Stage};
 use deck_core::{Arrange, Change, Event, NoteChange, Order, RigChange, SpanChange};
-use deck_files::Saved;
 use deck_files::disk::Place;
 use deck_recorder::Recorder;
 use std::sync::atomic::Ordering;
@@ -160,8 +159,9 @@ impl App {
         if !locked(&self.keeper).has_live_changes() {
             return Ok(());
         }
+        let from = locked(&self.kept).name.clone();
         let song = self.look(Recorder::to_save);
-        deck_files::save(place, &deck_files::new_name(place, Saved::Song)?, &song)
+        deck_files::save_beside(place, from.as_deref(), &song).map(drop)
     }
 
     /// Lets this place of the song begin at the next bar, or takes that back. When nothing plays it is there at
@@ -196,6 +196,7 @@ mod tests {
     use crate::midi::Device;
     use deck_core::loudest;
     use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
+    use deck_files::Saved;
     use proptest::prelude::*;
     use serde_json::{Value, json};
     use std::path::Path;
@@ -418,11 +419,12 @@ mod tests {
         plugs.hear(&app, 480);
         app.pass_on(&Nobody);
         app.end_live_in(folder.path(), true, &Nobody).unwrap();
+        app.close_in(folder.path()).unwrap();
         let saved = deck_files::open(folder.path(), &name).unwrap();
         assert_eq!((saved.bars, saved.parts[0].knobs[0]), (4, 0.25));
         assert!(!app.stage().is_live);
         edit(&app, Change::Bars { bars: 2 });
-        app.keep_in(folder.path());
+        app.close_in(folder.path()).unwrap();
         assert_eq!(deck_files::open(folder.path(), &name).unwrap().bars, 2);
     }
 
@@ -431,11 +433,12 @@ mod tests {
         let (folder, _plugs, app, name) = on_stage();
         edit(&app, Change::Bars { bars: 8 });
         app.begin_live_in(folder.path()).unwrap();
-        assert_eq!(deck_files::open(folder.path(), &name).unwrap().bars, 8);
+        let kept = deck_files::kept(folder.path()).unwrap();
+        assert_eq!(kept.opened.song.bars, 8);
         // Once more changes nothing: the song from before is still that one.
         edit(&app, Change::Bars { bars: 1 });
         app.begin_live_in(folder.path()).unwrap();
-        app.keep_in(folder.path());
+        app.close_in(folder.path()).unwrap();
         assert_eq!(deck_files::open(folder.path(), &name).unwrap().bars, 8);
     }
 

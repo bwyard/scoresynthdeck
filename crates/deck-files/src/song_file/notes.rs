@@ -21,7 +21,7 @@ pub(super) struct Head {
     title: String,
 }
 
-pub(super) struct Notes {
+pub(crate) struct Notes {
     pub title: String,
     pub song: Song,
     /// Something in the text is not known here, and would be lost.

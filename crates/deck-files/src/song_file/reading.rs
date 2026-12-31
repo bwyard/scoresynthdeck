@@ -4,7 +4,7 @@ use super::{
     ABOUT, FORMAT, FrontPage, Kind, Limits, MIMETYPE, NOTES, README, Sound, TYPE, USUAL, needed,
 };
 use crate::disk::{OldFile, Place};
-use crate::recordings::sound_in;
+use crate::recordings::{by_number, sound_in};
 use crate::samples::number;
 use crate::saved::{MOST_NOTES, Result, TOO_NEW};
 use crate::songs::with_takes;
@@ -26,7 +26,10 @@ const MOST_ABOUT: u64 = 1 << 20;
 const DAMAGED: &str = "it is damaged";
 const TOO_LARGE: &str = "it is too large";
 const GONE: &str = "it is not in the file";
-const NO_ROOM: &str = "there is no room for it in the memory";
+pub(crate) const NO_ROOM: &str = "there is no room for it in the memory";
+
+/// A wave has the sound at half its rate too, and at a quarter and so on.
+const BYTES_OF_A_FRAME: usize = 2 * size_of::<f32>();
 
 /// The zip crate reads the whole list before anybody can ask how long it is.
 struct Measured<'a> {
@@ -239,7 +242,7 @@ impl<'a> SongFile<'a> {
     }
 
     /// The name and the song, without any sound.
-    pub(super) fn notes(&mut self) -> Result<Notes> {
+    pub(crate) fn notes(&mut self) -> Result<Notes> {
         self.check_page()?;
         notes::read(&self.text_of_notes()?)
     }
@@ -255,9 +258,20 @@ impl<'a> SongFile<'a> {
         Ok(sound_in(&file).ok_or(DAMAGED)?.into())
     }
 
+    fn wave(&mut self, id: u64, known: &[Sample], room: &mut Room) -> Result<Arc<Wave>> {
+        let is_it = |it: &&Sample| it.id == id && !it.is_missing() && !it.is_changed;
+        let known = known
+            .iter()
+            .find(is_it)
+            .filter(|_| self.has(Sound::Sample(id)));
+        let Some(Sample { wave, .. }) = known else {
+            return self.sample(id, room);
+        };
+        room.take((wave.frames() * BYTES_OF_A_FRAME) as u64)?;
+        Ok(Arc::clone(wave))
+    }
+
     fn sample(&mut self, id: u64, room: &mut Room) -> Result<Arc<Wave>> {
-        /// A wave has the sound at half its rate too, and at a quarter and so on.
-        const BYTES_OF_A_FRAME: usize = 2 * size_of::<f32>();
         let file = self.unpacked(Sound::Sample(id), room)?;
         let wave = sound_file::read(&file);
         // Nobody says how much was unpacked before it went wrong.
@@ -266,8 +280,37 @@ impl<'a> SongFile<'a> {
         Ok(Arc::new(wave?))
     }
 
+    /// What the song has without its sound gets it from here, as far as it is here.
+    pub(crate) fn fill(&mut self, song: Song) -> Song {
+        let mut room = Room(self.limits.memory);
+        let is_wanted = |sample: &&Sample| sample.is_missing() || sample.is_changed;
+        let wanted: Vec<_> = song.samples.iter().filter(is_wanted).cloned().collect();
+        let samples = wanted.into_iter().filter_map(|sample| {
+            Some(Sample {
+                wave: self.sample(sample.id, &mut room).ok()?,
+                is_changed: false,
+                ..sample
+            })
+        });
+        let samples: Vec<_> = samples.collect();
+        let takes = by_number(song.takes()).into_iter();
+        let takes = takes.map(|(id, take)| {
+            let sound = Arc::clone(&take.sound);
+            let is_silent = sound.is_empty();
+            let read = is_silent.then(|| self.recording(id, &mut room).ok());
+            (id, read.flatten().unwrap_or(sound))
+        });
+        let takes = takes.collect();
+        with_takes(song, &takes).with_samples(&samples)
+    }
+
     /// The song with its sounds. It also opens when some of them are missing or damaged, and names those.
     pub fn song(&mut self) -> Result<Opened> {
+        self.song_beside(&[])
+    }
+
+    /// The same, but what another song has already is not read again.
+    pub(crate) fn song_beside(&mut self, known: &[Sample]) -> Result<Opened> {
         let Notes {
             title,
             song,
@@ -287,7 +330,7 @@ impl<'a> SongFile<'a> {
                 Sound::Recording(id) => self.recording(id, &mut room).map(|heard| {
                     recordings.insert(id, heard);
                 }),
-                Sound::Sample(id) => self.sample(id, &mut room).map(|wave| {
+                Sound::Sample(id) => self.wave(id, known, &mut room).map(|wave| {
                     samples.push(Sample {
                         id,
                         name: name.clone().unwrap_or_default(),

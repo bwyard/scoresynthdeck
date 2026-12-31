@@ -10,7 +10,9 @@ use crate::clicks::{self, ClickFile, ClickNote};
 use crate::gear::Gear;
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
-use crate::shown::{Dressed, Everything, Show, ShownSong, groups, rack, sampler, sounds, switches};
+use crate::shown::{
+    Dressed, Everything, SavedNow, Show, ShownSong, groups, rack, sampler, sounds, switches,
+};
 use deck_controls::{Handle, Midi};
 use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Solo, Span, Track};
 use deck_files::Saved;
@@ -404,9 +406,11 @@ pub fn volume(app: State<App>, value: f32) {
 }
 
 #[tauri::command]
-pub async fn save(app: State<'_, App>) -> Answer<String> {
+pub async fn save(app: State<'_, App>) -> Answer<SavedNow> {
     let folder = app.folder()?;
-    app.save_in(folder).map(|(name, _)| name)
+    let (name, _) = app.save_in(folder)?;
+    let missing = app.missing_in_file();
+    Ok(SavedNow { name, missing })
 }
 
 #[tauri::command]
@@ -487,7 +491,7 @@ pub async fn open(app: State<'_, App>, name: String) -> Answer<Everything> {
 
 /// Begins another song, and gives the name of the old one if there was anything in it.
 #[tauri::command]
-pub fn begin(app: State<App>) -> Answer<Option<String>> {
+pub async fn begin(app: State<'_, App>) -> Answer<Option<String>> {
     app.begin_in(app.folder()?)
 }
 

@@ -106,8 +106,8 @@ describe('the real buttons while the window hangs', () => {
 
 const filesOf = () =>
   readdirSync(app.songs)
-    .filter((name) => name.endsWith('.json'))
-    .map((name) => [name, readFileSync(join(app.songs, name), 'utf8')]);
+    .filter((name) => /\.(json|synthdeck)$/.test(name))
+    .map((name) => [name, readFileSync(join(app.songs, name), 'latin1')]);
 
 describe('a show', () => {
   it('leaves the files as they were, and gives the saved song back', async () => {

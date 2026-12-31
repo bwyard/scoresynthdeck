@@ -8,7 +8,7 @@ use crate::wav;
 use deck_core::{MOST_FRAMES_IN_A_SONG, Part, Sample, Song, Wave, sample_of};
 use serde::{Deserialize, Serialize};
 use std::cell::OnceCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 pub const FOLDER: &str = "samples";
@@ -164,6 +164,15 @@ pub fn next_name(place: Place, begin: &str) -> String {
 
 /// Keeps a copy of a file, and puts it in the list. The name it has there already stays.
 pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
+    keep_copy(place, name, file, false)
+}
+
+/// The same for a sample that came along in a song. The list stays as it is.
+pub(crate) fn keep_hidden(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
+    keep_copy(place, name, file, true)
+}
+
+fn keep_copy(place: Place, name: &str, file: &[u8], is_hidden: bool) -> Result<Kept> {
     let _alone = alone(&WRITING);
     let id = number(file);
     place.make()?;
@@ -175,16 +184,31 @@ pub fn keep(place: Place, name: &str, file: &[u8]) -> Result<Kept> {
                     .read_up_to(known, wav::MOST_BYTES)
                     .is_ok_and(|bytes| bytes == file)
         };
+        let is_new = !all(place).iter().any(|kept| kept.id == id);
         if !place.names().iter().any(is_there) {
             let new = file_name(name, id, file);
             place.write(&new, &format!("{id:x}.new"), |copy| copy.write_all(file))?;
         }
-        with_changed(place, id, |kept| Kept {
-            name: if kept.hidden { named(name) } else { kept.name },
-            hidden: false,
-            ..kept
+        with_changed(place, id, |kept| {
+            if is_hidden {
+                let hidden = kept.hidden || is_new;
+                return Kept { hidden, ..kept };
+            }
+            Kept {
+                name: if kept.hidden { named(name) } else { kept.name },
+                hidden: false,
+                ..kept
+            }
         })
     })
+}
+
+/// Those that have no file under their number.
+pub(crate) fn without_file(place: Place, ids: impl Iterator<Item = u64>) -> Vec<u64> {
+    let files = place.names_in(FOLDER);
+    let numbers = files.iter().filter_map(|file| parts_of(file));
+    let known: BTreeSet<u64> = numbers.map(|(_, id)| id).collect();
+    ids.filter(|id| !known.contains(id)).collect()
 }
 
 /// Changes what the list says of one sample.
@@ -245,29 +269,45 @@ impl<'a> Search<'a> {
         self.by_number.get_or_init(all).get(&id)
     }
 
-    fn has(&self, id: u64) -> bool {
+    pub(crate) fn has(&self, id: u64) -> bool {
         let mut names = self.names.iter();
         names.any(|name| parts_of(name).is_some_and(|(_, known)| known == id))
             || self.renamed(id).is_some()
     }
 
-    /// The sound with this number, and whether its file is not as it was.
-    fn find(&self, id: u64) -> Option<(Wave, bool)> {
-        let is_named = |name: &&String| parts_of(name).is_some_and(|(_, known)| known == id);
-        let named = || self.names.iter().filter(is_named);
-        let as_it_was = |name: &String| {
-            let file = self.read(name)?;
-            let is_same = number(&file) == id;
-            is_same.then(|| sound_file::read(&file).ok()).flatten()
-        };
-        named()
+    fn named(&self, id: u64) -> impl Iterator<Item = &String> {
+        let is_named = move |name: &&String| parts_of(name).is_some_and(|(_, known)| known == id);
+        self.names.iter().filter(is_named)
+    }
+
+    /// The file with this number, as it was when it came in.
+    pub(crate) fn file(&self, id: u64) -> Option<Vec<u8>> {
+        let as_it_was = |name: &String| self.read(name).filter(|file| number(file) == id);
+        self.named(id)
             .find_map(as_it_was)
             .or_else(|| self.renamed(id).and_then(as_it_was))
-            .map(|wave| (wave, false))
-            .or_else(|| {
-                let changed = named().find_map(|name| sound_file::read(&self.read(name)?).ok());
-                changed.map(|wave| (wave, true))
-            })
+    }
+
+    /// What another program made of the file with this number.
+    fn changed(&self, id: u64) -> Option<(Vec<u8>, Wave)> {
+        self.named(id).find_map(|name| {
+            let file = self.read(name)?;
+            let wave = sound_file::read(&file).ok()?;
+            Some((file, wave))
+        })
+    }
+
+    /// The number of such a file, when the one from before is nowhere.
+    pub(crate) fn new_number(&self, id: u64) -> Option<u64> {
+        let changed = || self.changed(id).map(|(file, _)| number(&file));
+        self.file(id).is_none().then(changed).flatten()
+    }
+
+    /// The sound with this number, and whether its file is not as it was.
+    fn find(&self, id: u64) -> Option<(Wave, bool)> {
+        let wave = self.file(id).and_then(|file| sound_file::read(&file).ok());
+        wave.map(|wave| (wave, false))
+            .or_else(|| self.changed(id).map(|(_, wave)| (wave, true)))
     }
 }
 
@@ -344,38 +384,40 @@ pub fn open(place: Place, id: u64) -> Result<(Kept, Sample)> {
     Ok((kept, sample))
 }
 
-fn listed(names: &[&str]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => (*one).to_owned(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+/// Those of one or of more of them, for a sentence.
+pub(crate) fn one_or_more<'a>(
+    names: &[impl AsRef<str>],
+    one: &'a str,
+    more: &'a str,
+) -> (String, &'a str) {
+    let names: Vec<_> = names.iter().map(AsRef::as_ref).collect();
+    match names.as_slice() {
+        [first @ .., last] if !first.is_empty() => {
+            (format!("{} and {last}", first.join(", ")), more)
+        }
+        names => (names.concat(), one),
     }
 }
 
 /// What somebody has to know about the samples of a song that was opened.
-pub fn news(song: &Song) -> Option<String> {
+pub fn news(samples: &[Sample]) -> Option<String> {
     let of = |is: fn(&Sample) -> bool| -> Vec<&str> {
-        let samples = song.samples.iter().filter(|sample| is(sample));
+        let samples = samples.iter().filter(|sample| is(sample));
         samples.map(|sample| sample.name.as_str()).collect()
     };
     let missing = of(Sample::is_missing);
     let changed = of(|sample| sample.is_changed);
     let missing = (!missing.is_empty()).then(|| {
-        let it = if missing.len() == 1 {
-            "it is"
-        } else {
-            "they are"
-        };
-        format!(
-            "Missing: {}. Its notes stay, without sound. Open the same file again and {it} back",
-            listed(&missing)
-        )
+        let (names, are) = one_or_more(
+            &missing,
+            "is missing. Its notes stay, without sound. Open the same file again and it is back",
+            "are missing. Their notes stay, without sound. Open the same files again and they are back",
+        );
+        format!("{names} {are}")
     });
     let changed = (!changed.is_empty()).then(|| {
-        format!(
-            "Changed by another program: {}. It plays as it is now",
-            listed(&changed)
-        )
+        let (names, plays) = one_or_more(&changed, "It plays as it is", "They play as they are");
+        format!("Changed by another program: {names}. {plays} now")
     });
     let news: Vec<String> = missing.into_iter().chain(changed).collect();
     (!news.is_empty()).then(|| news.join(". "))
@@ -530,7 +572,7 @@ mod tests {
                 place.with_folder(FOLDER, |it| it.rename(&old, &name).unwrap());
                 let song = bring(place, song_with(&kept));
                 assert_eq!(song.samples[0].wave.frames(), 300, "{name}");
-                assert!(!song.samples[0].is_changed && news(&song).is_none());
+                assert!(!song.samples[0].is_changed && news(&song.samples).is_none());
             }
         });
     }
@@ -548,10 +590,10 @@ mod tests {
             };
             let song = bring(place, song_with(&kept));
             assert!(song.samples[0].is_missing());
-            assert!(news(&song).unwrap().contains("Missing: Kick."));
+            assert!(news(&song.samples).unwrap().contains("Kick is missing."));
             assert_eq!(song.samples.len(), 1);
             keep(place, "Any name", &file).unwrap();
-            assert!(news(&bring(place, song)).is_none());
+            assert!(news(&bring(place, song).samples).is_none());
         });
     }
 
@@ -564,7 +606,7 @@ mod tests {
             let song = bring(place, song_with(&kept));
             assert_eq!(song.samples[0].wave.frames(), 200);
             assert!(
-                news(&song)
+                news(&song.samples)
                     .unwrap()
                     .contains("Changed by another program: Kick")
             );
@@ -573,7 +615,10 @@ mod tests {
             // The right one is there again beside it.
             keep(place, "Kick", &tone(300, 0.05)).unwrap();
             let song = bring(place, song_with(&kept));
-            assert_eq!((song.samples[0].wave.frames(), news(&song)), (300, None));
+            assert_eq!(
+                (song.samples[0].wave.frames(), news(&song.samples)),
+                (300, None)
+            );
         });
     }
 
@@ -629,14 +674,20 @@ mod tests {
                     let place = place(&later);
                     assert!(!bring(place, song_with(&first)).samples[0].is_missing());
                     if let Ok(kept) = &kept {
-                        assert!(news(&bring(place, song_with(kept))).is_none(), "{goes:?}");
+                        assert!(
+                            news(&bring(place, song_with(kept)).samples).is_none(),
+                            "{goes:?}"
+                        );
                     }
                     assert!(
                         list(place).iter().any(|kept| kept.name == "Kick"),
                         "{goes:?}"
                     );
                     let again = keep(place, "Bass", &two).unwrap();
-                    assert!(news(&bring(place, song_with(&again))).is_none(), "{goes:?}");
+                    assert!(
+                        news(&bring(place, song_with(&again)).samples).is_none(),
+                        "{goes:?}"
+                    );
                 }
             }
         }
@@ -657,7 +708,7 @@ mod tests {
                     let song = bring(place, song_with(&kept));
                     let wave = &song.samples[0].wave;
                     let missing = searching(place, |search| first_missing(search, &song));
-                    (wave.frames(), missing, news(&song))
+                    (wave.frames(), missing, news(&song.samples))
                 };
                 assert_eq!(is_there(place), (22_050, None, None));
                 place.with_folder(FOLDER, |place| {

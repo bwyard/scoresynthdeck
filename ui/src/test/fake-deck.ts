@@ -1190,7 +1190,7 @@ export const createFakeDeck = (
       stage = { ...stage, isLocked };
       return Promise.resolve(null);
     }),
-    save: vi.fn(() => Promise.resolve(save())),
+    save: vi.fn<Deck['save']>(() => Promise.resolve({ name: save(), missing: null })),
     exportSound: vi.fn(() => Promise.resolve(save())),
     layersApart: vi.fn<Deck['layersApart']>(() =>
       Promise.resolve([

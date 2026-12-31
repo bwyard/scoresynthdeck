@@ -128,6 +128,14 @@ describe('the microphone', () => {
 });
 
 describe('songs', () => {
+  it('that lack a sound are saved all the same, and the screen says which one', async () => {
+    const { deck, user } = await open();
+    const missing = 'Kick is still missing in this file';
+    deck.save.mockResolvedValue({ name: 'song-1766000000', missing });
+    await user.click(button('Save'));
+    expect(status()).toHaveTextContent(`Saved. ${missing}`);
+  });
+
   it('are saved, listed and opened again', async () => {
     const { deck, user } = await open();
     await user.click(button('Save'));

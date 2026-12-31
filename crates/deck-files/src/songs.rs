@@ -5,14 +5,18 @@ use crate::recordings::{take_sounds, write_takes};
 use crate::samples;
 use crate::saved::{
     Head, MOST_NOTES, Result, Saved, check, free_name, new_name, notes_file, read_with_head,
-    write_text,
+    song_file, write_text,
 };
+use crate::saved_songs::{OpenedSong, opened_from};
+use crate::song_file::SongFile;
 use deck_core::{Layer, Sample, Song, Take};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The song that is being made. It is not in the list of saved songs.
+pub(crate) const WORKING: &str = "working";
+/// The same from a version before one file for each song. Such a version may still run, and writes it again.
 pub(crate) const CURRENT: &str = "current";
 
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
@@ -97,7 +101,7 @@ pub(crate) fn text_of(head: impl Serialize, song: &Song) -> Result<String> {
 }
 
 /// A song without what the microphone heard and without its samples, which are in other files.
-fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
+pub(crate) fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
     let (head, song): (Head, Song) = read_with_head(place, name, FORMAT)?;
     if !song.is_sound() {
         return Err("the file is damaged".into());
@@ -106,7 +110,7 @@ fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
 }
 
 /// The samples in `known` are not read again.
-fn with_sounds(place: Place, song: Song, known: &[Sample]) -> Song {
+pub(crate) fn with_sounds(place: Place, song: Song, known: &[Sample]) -> Song {
     let sounds = take_sounds(place, &song);
     samples::bring_beside(place, with_takes(song, &sounds), known)
 }
@@ -121,53 +125,81 @@ pub(crate) fn with_takes(song: Song, sounds: &BTreeMap<u64, Arc<[f32]>>) -> Song
     })
 }
 
-fn read(place: Place, name: &str, known: &[Sample]) -> Result<(Song, Option<String>)> {
-    let (head, song) = read_notes(place, name)?;
-    let saved_as = head.saved_as.filter(|name| Saved::Song.has(name));
-    Ok((with_sounds(place, song, known), saved_as))
-}
-
-pub(crate) fn belonging_to(saved_as: Option<&str>) -> Head {
-    Head {
-        saved_as: saved_as.map(str::to_owned),
-        ..Head::default()
-    }
-}
-
-/// Keeps the song that is being made, for the next start, and also where it is saved.
-pub fn keep<'a>(place: impl Into<Place<'a>>, song: &Song, saved_as: Option<&str>) -> Result<()> {
+/// Keeps the song that is being made, for the next start, with the saved one that it belongs to.
+pub fn keep<'a>(
+    place: impl Into<Place<'a>>,
+    song: &Song,
+    saved_as: Option<&str>,
+    is_saved: bool,
+) -> Result<()> {
     let place = place.into();
     place.make()?;
     write_takes(place, song)?;
-    write_notes(place, CURRENT, song, belonging_to(saved_as))?;
-    saved_as.map_or(Ok(()), |name| save(place, name, song))
+    let head = Head {
+        saved_as: saved_as.map(str::to_owned),
+        is_saved,
+        ..Head::default()
+    };
+    write_notes(place, WORKING, song, head)
+}
+
+fn last(place: Place) -> std::io::Result<&'static str> {
+    Ok(if place.has(&notes_file(WORKING))? {
+        WORKING
+    } else {
+        CURRENT
+    })
 }
 
 /// Moves a song that can't be read out of the way of the next one, so that it is not lost. Gives its new name.
 pub fn set_aside<'a>(place: impl Into<Place<'a>>) -> Result<String> {
     let place = place.into();
-    let begin = format!("{CURRENT}-damaged-");
-    let aside = notes_file(&free_name(place, &begin)?);
-    place.rename(&notes_file(CURRENT), &aside)?;
+    let last = last(place)?;
+    let aside = notes_file(&free_name(place, &format!("{last}-damaged-"))?);
+    place.rename(&notes_file(last), &aside)?;
     Ok(aside)
+}
+
+/// Whether the song of the last time is still that of an older version.
+pub fn has_only_current<'a>(place: impl Into<Place<'a>>) -> bool {
+    let place = place.into();
+    let has = |name| place.has(&notes_file(name));
+    has(WORKING).is_ok_and(|has| !has) && has(CURRENT).unwrap_or(false)
 }
 
 /// Whether there is a song of the last time, also when it can't be read. What nobody can look at may be there.
 pub fn has_kept<'a>(place: impl Into<Place<'a>>) -> bool {
-    place.into().has(&notes_file(CURRENT)).unwrap_or(true)
-}
-
-/// The song that was being made the last time, and where it is saved.
-pub fn kept<'a>(place: impl Into<Place<'a>>) -> Result<(Song, Option<String>)> {
-    read(place.into(), CURRENT, &[])
-}
-
-/// Puts a song in the list of saved ones.
-pub fn save<'a>(place: impl Into<Place<'a>>, name: &str, song: &Song) -> Result<()> {
     let place = place.into();
-    place.make()?;
-    write_takes(place, song)?;
-    write_notes(place, name, song, Head::default())
+    let has = |name| place.has(&notes_file(name)).unwrap_or(true);
+    has(WORKING) || has(CURRENT)
+}
+
+/// The song that was being made the last time.
+#[derive(Clone, Debug)]
+pub struct Last {
+    /// It is only saved when nothing was changed after that.
+    pub opened: OpenedSong,
+    pub saved_as: Option<String>,
+}
+
+/// It is from the file where it is saved when that has all of it, because somebody may have put another one there.
+pub fn kept<'a>(place: impl Into<Place<'a>>) -> Result<Last> {
+    let place = place.into();
+    let (head, song) = read_notes(place, last(place)?)?;
+    let saved_as = head.saved_as.filter(|name| Saved::Song.has(name));
+    let file = |name: &String| SongFile::open(place, &song_file(name)).ok();
+    let mut file = saved_as.as_ref().and_then(file);
+    let whole = file.as_mut().filter(|_| head.is_saved);
+    if let Some(opened) = whole.and_then(|file| opened_from(place, file, &[]).ok()) {
+        return Ok(Last { opened, saved_as });
+    }
+    let song = with_sounds(place, song, &[]);
+    let song = match &mut file {
+        Some(file) => file.fill(song),
+        None => song,
+    };
+    let opened = OpenedSong::beside(place, song, false);
+    Ok(Last { opened, saved_as })
 }
 
 /// Puts a loop in the list of kept ones, and gives the name of its file.
@@ -203,21 +235,4 @@ pub fn open_loop<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
         return Err(samples::is_missing(name).into());
     }
     Ok(song)
-}
-
-#[cfg(any(test, feature = "pretend"))]
-pub fn open<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Song> {
-    open_beside(place.into(), name, &[])
-}
-
-/// Opens a song while another one is still there. Samples that both have are in the memory once.
-pub fn open_beside(place: Place, name: &str, known: &[Sample]) -> Result<Song> {
-    check(place, Saved::Song, name)?;
-    Ok(read(place, name, known)?.0)
-}
-
-/// A saved song without what the microphone heard and without its samples.
-pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
-    check(place, Saved::Song, name)?;
-    Ok(read_notes(place, name)?.1)
 }

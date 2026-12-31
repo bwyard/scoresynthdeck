@@ -136,16 +136,16 @@ describe('the window on a computer', () => {
   it('saves the song without a sound file, exports one, and opens the song again', async () => {
     const files = () =>
       readdirSync(app.songs)
-        .filter((name) => /^song-.*\.(json|wav)$/.test(name))
+        .filter((name) => /^song-.*\.(synthdeck|wav)$/.test(name))
         .toSorted();
     await app.press('Save');
     await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
-    expect(files()).toEqual([expect.stringMatching(/\.json$/)]);
+    expect(files()).toEqual([expect.stringMatching(/\.synthdeck$/)]);
 
     await app.press('Export');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     const file = /song-\d+\.wav$/.exec(await app.text(STATUS))?.[0] ?? '';
-    expect(files()).toEqual([file.replace('.wav', '.json'), file]);
+    expect(files()).toEqual([file.replace('.wav', '.synthdeck'), file]);
 
     await app.press('New');
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(0);

@@ -56,7 +56,7 @@ fn whole(song: &Song) -> (Song, Vec<f32>) {
 }
 
 fn kept(disk: &Pretend) -> Song {
-    deck_files::kept(songs(disk)).unwrap().0
+    deck_files::kept(songs(disk)).unwrap().opened.song
 }
 
 fn saved(disk: &Pretend) -> Song {
@@ -66,7 +66,8 @@ fn saved(disk: &Pretend) -> Song {
 /// A disk on which the first song is kept and saved, and is safe from a power cut.
 fn with_a_song() -> Pretend {
     let disk = Pretend::empty();
-    deck_files::keep(songs(&disk), &before(), Some(NAME)).unwrap();
+    deck_files::save(songs(&disk), NAME, &before()).unwrap();
+    deck_files::keep(songs(&disk), &before(), Some(NAME), true).unwrap();
     disk
 }
 
@@ -109,7 +110,12 @@ fn begins_with(told: &[Value], words: &str) -> bool {
 #[test]
 fn after_a_power_cut_at_any_step_of_saving_the_old_song_or_the_new_one_opens() {
     let disk = with_a_song();
-    let keep = |disk: &Pretend| deck_files::keep(songs(disk), &after(), Some(NAME));
+    let keep = |disk: &Pretend| {
+        let app = App::quiet();
+        locked(&app.kept).name = Some(NAME.into());
+        app.go_on_with(after());
+        app.save_in(songs(disk)).map(drop)
+    };
     let steps = steps_of(&disk, |disk| keep(disk).unwrap());
     assert!(steps > 10, "{steps}");
     let either = [before(), after()].map(|song| whole(&song));
@@ -199,10 +205,78 @@ fn a_song_that_can_not_be_kept_is_told_and_tried_again_and_the_last_good_one_sta
         }
         app.keep_in(songs(&disk));
         assert_eq!(told_of_trouble(&app), [json!(null)]);
-        for song in [kept(&disk), saved(&disk)] {
-            assert_eq!(whole(&song), whole(&after()), "{goes:?}");
+        assert_eq!(whole(&kept(&disk)), whole(&after()), "{goes:?}");
+        assert_eq!(whole(&saved(&disk)), whole(&before()), "{goes:?}");
+    }
+}
+
+/// The app closes, or another song is opened.
+#[test]
+fn a_song_that_can_not_be_put_in_its_file_stays_in_the_old_one_and_goes_in_the_next_time() {
+    let disk = with_a_song();
+    let app = changed(&disk);
+    let steps = steps_of(&disk, |disk| app.close_in(songs(disk)).unwrap());
+    let either = [before(), after()].map(|song| whole(&song));
+    let mut failed = 0;
+    for goes in every_fault(steps) {
+        let disk = disk.copy();
+        let app = changed(&disk);
+        disk.goes(goes);
+        let closed = app.close_in(songs(&disk));
+        failed += usize::from(closed.is_err());
+        disk.goes(Goes::Well);
+        for later in disk.after_a_power_cut().into_iter().chain([disk]) {
+            for song in [kept(&later), saved(&later)] {
+                assert!(either.contains(&whole(&song)), "{goes:?}");
+            }
+            if closed.is_ok() {
+                assert_eq!(whole(&saved(&later)), whole(&after()), "{goes:?}");
+            }
+            let next = App::quiet();
+            next.bring_back(songs(&later));
+            let song = next.look(Recorder::to_save);
+            next.catch_up(songs(&later));
+            assert_eq!(whole(&saved(&later)), whole(&song), "{goes:?}");
         }
     }
+    assert!(failed > steps, "{failed}");
+}
+
+/// Save, Export and closing the app at the same moment, while the disk is slow.
+#[test]
+fn whoever_saves_while_a_song_is_written_waits_for_it() {
+    let disk = with_a_song();
+    let app = changed(&disk);
+    let waiting = disk.keep_waiting();
+    std::thread::scope(|threads| {
+        let save = || app.save_in(songs(&disk)).map(|(name, _)| name);
+        let saving: Vec<_> = (0..3).map(|_| threads.spawn(save)).collect();
+        let closing = threads.spawn(|| app.close_in(songs(&disk)));
+        sleep(Duration::from_millis(50));
+        assert!(saving.iter().all(|one| !one.is_finished()) && !closing.is_finished());
+        drop(waiting);
+        for one in saving {
+            assert_eq!(one.join().unwrap().as_deref(), Ok(NAME));
+        }
+        assert_eq!(closing.join().unwrap(), Ok(()));
+    });
+    assert_eq!(whole(&saved(&disk)), whole(&after()));
+    assert_eq!(whole(&kept(&disk)), whole(&after()));
+    let left = songs(&disk).names();
+    assert!(left.iter().all(|name| !name.contains(".new")), "{left:?}");
+}
+
+#[test]
+fn only_a_changed_song_is_written_again() {
+    let disk = with_a_song();
+    let app = App::quiet();
+    app.bring_back(songs(&disk));
+    app.keep_in(songs(&disk));
+    disk.goes(Goes::WrongFrom(0, ErrorKind::Other));
+    app.save_in(songs(&disk)).unwrap();
+    app.keep_in(songs(&disk));
+    app.close_in(songs(&disk)).unwrap();
+    assert_eq!(disk.steps(), 0);
 }
 
 #[test]
@@ -281,7 +355,7 @@ fn aside(disk: &Pretend) -> Vec<String> {
 fn a_last_song_that_can_not_be_read_or_moved_is_never_written_over() {
     for kind in PROBLEMS {
         let disk = with_a_song();
-        let text = read(&disk, "current.json");
+        let text = read(&disk, "working.json");
         let app = App::quiet();
         disk.goes(Goes::WrongFrom(0, kind));
         app.bring_back(songs(&disk));
@@ -295,7 +369,7 @@ fn a_last_song_that_can_not_be_read_or_moved_is_never_written_over() {
             app.keep_in(songs(&disk));
             disk.goes(Goes::Well);
             let is_there = aside(&disk).iter().any(|name| read(&disk, name) == text);
-            assert!(is_there || read(&disk, "current.json") == text, "{step}");
+            assert!(is_there || read(&disk, "working.json") == text, "{step}");
         }
         app.keep_in(songs(&disk));
         assert_eq!(aside(&disk).len(), 1);
@@ -309,7 +383,7 @@ fn somebody_hears_where_a_damaged_song_went() {
     let disk = Pretend::empty();
     let place = songs(&disk);
     let damage = |file: &mut dyn deck_files::disk::NewFile| file.write_all(b"{ half");
-    place.write("current.json", "new", damage).unwrap();
+    place.write("working.json", "new", damage).unwrap();
     let app = App::quiet();
     app.bring_back(place);
     let names = aside(&disk);
@@ -326,7 +400,9 @@ fn somebody_hears_where_a_damaged_song_went() {
 #[test]
 fn a_silent_recording_is_told_until_the_song_is_changed_or_another_one_is_open() {
     const SILENT: &str = "A recording in this song is silent: ";
-    let disk = with_a_song();
+    let disk = Pretend::empty();
+    deck_files::save_as_before(songs(&disk), NAME, &before()).unwrap();
+    deck_files::keep(songs(&disk), &before(), None, false).unwrap();
     let damage = |file: &mut dyn deck_files::disk::NewFile| file.write_all(b"no sound");
     let place = songs(&disk);
     place.write("microphone-1.wav", "new", damage).unwrap();
@@ -368,12 +444,12 @@ fn a_real_full_disk_is_told_and_the_last_good_song_stays() {
     let app = App::quiet();
     app.go_on_with(before());
     app.keep_in(place.path());
-    let new = place.path().join("current.new");
+    let new = place.path().join("working.new");
     std::os::unix::fs::symlink("/dev/full", &new).unwrap();
     app.go_on_with(after());
     app.keep_in(place.path());
     assert!(begins_with(&told_of_trouble(&app), "Not saved: "));
-    let kept = || whole(&deck_files::kept(place.path()).unwrap().0);
+    let kept = || whole(&deck_files::kept(place.path()).unwrap().opened.song);
     assert_eq!(kept(), whole(&before()));
     std::fs::remove_file(&new).unwrap();
     app.keep_in(place.path());

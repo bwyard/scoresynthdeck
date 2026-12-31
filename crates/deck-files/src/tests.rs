@@ -1,13 +1,15 @@
 //! Songs on the disk, in every form they ever had.
 
 mod export;
+mod one_file;
 mod recordings;
 mod saving;
 mod versions;
 
-use crate::recordings::{MOST_SOUND, write_takes};
+use crate::older::save_as_before as save;
+use crate::recordings::{MOST_SOUND, silent, write_takes};
 use crate::saved::{MOST_NOTES, notes_file};
-use crate::songs::{CURRENT, FORMAT, belonging_to, write_notes};
+use crate::songs::FORMAT;
 use crate::wav::WAV;
 use crate::*;
 use deck_core::{
@@ -50,6 +52,12 @@ fn sung() -> Song {
         layers: vec![layer],
         ..Song::default()
     }
+}
+
+/// The song that was being made, and where it is saved.
+fn last(place: &Path) -> Result<(Song, Option<String>)> {
+    let last = kept(place)?;
+    Ok((last.opened.song, last.saved_as))
 }
 
 fn heard(song: &Song) -> Vec<f32> {

@@ -4,6 +4,7 @@ use super::super::faults::{Plugs, RATE, USUAL, told};
 use super::super::stage::LOCKED;
 use super::*;
 use deck_core::{BAR, Change, Event, KEYS, Note, Part, SAMPLE, STEP};
+use deck_files::Saved;
 use deck_recorder::Recorder;
 use serde_json::{Value, json};
 
@@ -251,7 +252,10 @@ fn a_song_that_goes_on_only_when_told_does_so_at_the_next_bar() {
 fn a_song_that_can_not_be_opened_is_told_before_the_show_and_left_out_with_a_word() {
     let stage = on_stage();
     std::fs::write(
-        stage.folder.path().join(format!("{}.json", stage.names[1])),
+        stage
+            .folder
+            .path()
+            .join(format!("{}.synthdeck", stage.names[1])),
         "{ half",
     )
     .unwrap();
@@ -298,7 +302,7 @@ fn the_file_of_a_song_that_goes_away_in_the_show_does_not_stop_it() {
     stage.begin();
     // The second one is in the memory already, and the third one is not.
     for at in 1..3 {
-        let file = format!("{}.json", stage.names[at]);
+        let file = format!("{}.synthdeck", stage.names[at]);
         std::fs::remove_file(stage.folder.path().join(file)).unwrap();
     }
     stage.run();
@@ -356,7 +360,7 @@ fn the_changes_of_every_song_are_offered_at_the_end() {
         }
         // From now on it is a song as any other.
         stage.edit(Change::Bars { bars: 4 });
-        stage.app.keep_in(stage.folder.path());
+        stage.app.close_in(stage.folder.path()).unwrap();
         assert_eq!(stage.saved(2).bars, 4);
         assert_eq!(stage.saved(1), before[1]);
     }
@@ -378,6 +382,57 @@ fn a_changed_song_does_not_hold_its_samples_in_the_memory_and_still_has_them_whe
     let song = deck_files::open(stage.folder.path(), &kept[0]).unwrap();
     assert_eq!(song.samples, stage.saved(0).samples);
     assert_eq!(song.samples[0].wave.frames(), 4_000);
+}
+
+/// Its recording is only in its own file, because it came from another deck.
+#[test]
+fn a_changed_song_of_somebody_else_still_has_its_recording_when_it_is_kept() {
+    let stage = on_stage();
+    let sound = [0.25; 800];
+    let take = Take {
+        id: 5,
+        ticks: 100,
+        sample_rate: 8_000,
+        sound: sound.into(),
+    };
+    let mut song = stage.saved(0);
+    song.layers.push(Layer {
+        take: Some(take),
+        ..Layer::default()
+    });
+    deck_files::save(stage.folder.path(), &stage.names[0], &song).unwrap();
+    stage.begin();
+    stage.edit(Change::Tempo { tempo: 200.0 });
+    stage.run();
+    stage.until("the second song", |stage| stage.now().at == Some(1));
+    std::fs::remove_file(stage.folder.path().join("microphone-5.wav")).ok();
+    stage.app.end_show(true, &Nobody).unwrap();
+    let mut kept = stage.songs();
+    kept.retain(|name| !stage.names.contains(name));
+    let song = deck_files::open(stage.folder.path(), &kept[0]).unwrap();
+    assert_eq!(*song.takes().next().unwrap().sound, sound);
+}
+
+#[test]
+fn a_show_finds_its_songs_after_they_became_one_file_each() {
+    let stage = on_stage();
+    let place = stage.folder.path();
+    let songs = [0, 1, 2].map(|at| stage.saved(at));
+    for (name, song) in stage.names.iter().zip(&songs) {
+        std::fs::remove_file(place.join(format!("{name}.synthdeck"))).unwrap();
+        deck_files::save_as_before(place, name, song).unwrap();
+    }
+    let wrong = || {
+        let show = stage.app.show().unwrap();
+        show.songs.into_iter().filter_map(|song| song.wrong).count()
+    };
+    assert_eq!(wrong(), 0);
+    stage.app.bring_over(place);
+    assert_eq!((stage.app.trouble(), wrong()), (None, 0));
+    assert_eq!([0, 1, 2].map(|at| stage.saved(at)), songs);
+    assert_eq!(stage.songs().len(), 3);
+    stage.begin();
+    assert_eq!(note_of(&song_of(&stage.app)), 40);
 }
 
 #[test]

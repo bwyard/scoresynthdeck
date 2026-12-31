@@ -109,7 +109,7 @@ type SongFile = { readonly layers: readonly { readonly notes: readonly Written[]
 
 /** The notes of the song that is being made. The app writes it down while it is recorded too. */
 const written = ({ songs }: Pick<typeof app, 'songs'>) => {
-  const song = readFileSync(join(songs, 'current.json'), 'utf8');
+  const song = readFileSync(join(songs, 'working.json'), 'utf8');
   return (JSON.parse(song) as SongFile).layers.flatMap((layer) => layer.notes);
 };
 /** The same, once all that the app itself has is written down. Before that it can be half of a recording. */
