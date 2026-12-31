@@ -84,7 +84,6 @@ const open = async (hidden?: readonly Unclear[]) => {
 };
 
 type User = Awaited<ReturnType<typeof open>>['user'];
-/** Goes the way, and gives the first step that is not there. */
 const missingOn = async (user: User, way: readonly string[]) => {
   const [last = '', ...before] = way.toReversed();
   const missing = await before
@@ -113,7 +112,6 @@ describe('nothing is gone from Build, Beat grid and Notes', () => {
   });
 });
 
-/** What is missing on the ways of that list. All steps before it are there. */
 const HIDDEN_STEPS = [
   'The change',
   'Everywhere',

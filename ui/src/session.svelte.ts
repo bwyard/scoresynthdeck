@@ -155,12 +155,7 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
 type Front = 'deck' | 'computer';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
-export const createSession = (
-  given: Deck,
-  store: Store,
-  /** What is off the screen. Without it, that is what has no clear words yet. */
-  hidden?: readonly Unclear[],
-) => {
+export const createSession = (given: Deck, store: Store, hidden?: readonly Unclear[]) => {
   const shows = showsAllBut(hidden);
   /** What somebody uses, for test sessions. It also sees whether a press asks anything of the deck. */
   const clicks = createClickNotes(
@@ -645,7 +640,6 @@ export const createSession = (
       selected = next;
     },
     name: padName,
-    shows,
     say,
   });
   const faders = createFaders({ master, mixing, say });
@@ -1048,7 +1042,6 @@ export const createSession = (
     /** What somebody wants to see on the calm pages, and which hints are not needed any more. */
     calm,
     shows,
-    /** Whether the steps of the beat have dots for the other sounds. */
     get showsOthers() {
       return shows('Show them on the steps') && calm.has('other sounds');
     },

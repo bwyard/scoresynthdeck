@@ -17,8 +17,8 @@ the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
   it takes for the kick, and **−** and **+** choose another one. **Room** says how far the rest steps back
 
 Volume, and Off of a layer, are the same ones as in **Layers**. A song can also have one side for all pads and one for
-the keys, left or right. A pad or the keys follow it while their own Place is in the middle, and then the page says that
-side beside the slider. Every other place of the slider counts instead.
+the keys, left or right. A pad or the keys are on that side until they get a Place of their own, and a layer keeps the
+side it was recorded on. The slider of Place is always where the sound is heard. Put in the middle, it is in the middle.
 
 Two things are off the screen for now, until they have better words. The deck can do both, and songs keep them: to give
 all pads or the keys a side (**Groups**), and to make a layer the same in every other part: on or off, volume, place,

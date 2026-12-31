@@ -24,7 +24,6 @@ const NOTE = { length: 240, note: 60, loudness: 0.8, sound: 'Organ', part: 0, ch
 const ORGAN: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [{ ...NOTE, at: 500 }] };
 const named = (title: string, of: number | null = null) => ({ name: null, title, of, bars: 2 });
 const place = (section: number, id: number) => ({ id, section, times: 1 });
-/** The third place has a part that is different only there. */
 const DIFFERENT: Partial<Song> = {
   steps: KICK_STEPS,
   layers: [ORGAN],
@@ -37,7 +36,6 @@ const names = () =>
     .getAllByRole('button')
     .map((one) => one.getAttribute('aria-label') ?? one.textContent.trim());
 
-/** Goes a way and gives every name of a button that was seen on it. */
 const seenOn = async (way: readonly (string | RegExp)[], hidden = HIDDEN) => {
   const song = { ...EMPTY, ...DIFFERENT };
   const { user, unmount } = await openKnobs(true, { song }, hidden);

@@ -204,7 +204,6 @@ describe('a whole song with only Build and what it opens', () => {
   });
 
   it('plays the end of a part and the begin of the next one round and round', async () => {
-    // No button does this for now. Only the first bar of the chorus has the higher note.
     const isBegin = () => app.ear.notes(57, 71).includes(67);
     await hear(app, () => app.ask('run_around', { place: 0 }));
     await expect.poll(isBegin, { timeout: 15_000 }).toBe(true);

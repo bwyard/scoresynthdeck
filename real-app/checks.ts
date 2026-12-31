@@ -466,10 +466,7 @@ export const soundOf = async (app: App) => {
   const { name } = await saveSong(app);
   return readFileSync(join(app.songs, `${name}.wav`));
 };
-/**
- * Does a change of the song that no button on the screen does for now. The window knows of it after the next one it
- * does itself, such as opening a part.
- */
+/** The window only knows of it after a change that it makes itself. */
 export const changeSong = (app: App, change: Change) => app.ask<Song>('edit', { change });
 /** One button after the other. It begins on Main, because a page goes back there when its button is pressed again. */
 const goBy = (app: App, names: readonly string[]) =>

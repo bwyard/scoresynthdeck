@@ -102,10 +102,8 @@ export const FURTHER = [
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
 
-/** Of these, the pages that are only there with everything on the screen. */
 const OFF: readonly string[] = ['Groups', 'Speakers of the groups', 'Slow move'];
 export const NOW = FURTHER.filter(({ page }) => !OFF.includes(page));
-/** All pages that have more with everything on the screen. */
 const MORE = [
   AFTER_FIRST,
   'Mixer',
@@ -124,7 +122,6 @@ export const recordFor = async (page: string, deck: FakeDeck, session: Session) 
   if (page !== AFTER_FIRST) {
     deck.addLayer();
     deck.tell('song', await deck.edit(KICK));
-    // Only a layer with a note in it can be moved.
     if (page === 'Quantize') {
       const how = { kind: 'add', layer: 0, at: 230, length: 100, part: PIANO, note: 60 } as const;
       deck.tell('song', await deck.edit({ kind: 'note', how }));

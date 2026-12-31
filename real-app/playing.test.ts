@@ -465,7 +465,6 @@ describe('the list of steps', () => {
 });
 
 describe('groups and the volume, while notes are changed', () => {
-  /** The group of the first layer. */
   const group = async () => (await app.ask<Everything>('everything')).song.layers[0]?.output.group;
   const slide = (dial: MixDial, value: number) => changeSong(app, { kind: 'mix', dial, value });
   /** Changes the chosen note, and gives how loud it is then. */
