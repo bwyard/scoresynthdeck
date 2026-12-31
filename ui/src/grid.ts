@@ -1,5 +1,5 @@
 import { type Beaten, beatSteps, notesIn, stepText } from './hits';
-import { aboutRow, type Row as Level } from './layering.svelte';
+import { aboutRow, type LayerRow } from './layering';
 import { inTime, type Shown } from './listing';
 import { closedText, hiddenText, USUAL } from './listing-text';
 import { ALWAYS } from './chance';
@@ -86,7 +86,7 @@ export const noteBefore = (notes: readonly Note[], at: number, end: number) => {
 export const isEmptyLayer = (layer: Layer) =>
   layer.notes.length === 0 && closedText(layer) === undefined;
 
-export const aboutLayer = (level: Level, layer: Layer, song: Pick<Song, 'bars'>) => {
+export const aboutLayer = (level: LayerRow, layer: Layer, song: Pick<Song, 'bars'>) => {
   const hidden = closedText(layer) === undefined ? hiddenText(layer, roundOf(layer, song)) : USUAL;
   return [level.muted ? 'off' : '', aboutRow(level), hidden === USUAL ? '' : hidden]
     .filter(Boolean)

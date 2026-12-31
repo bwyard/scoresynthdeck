@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { aboutRow, volumeText } from '../layering.svelte';
+  import { aboutRow, volumeText } from '../layering';
   import type { Layering } from '../layering.svelte';
   import Button from '../sparks/Button.svelte';
   import Scroll from '../sparks/Scroll.svelte';
