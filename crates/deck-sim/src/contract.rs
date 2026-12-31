@@ -96,6 +96,8 @@ fn told_the_same(value: Value) -> Value {
             .filter(|(name, _)| !OWN.contains(&name.as_str()))
             .map(|(name, value)| match name.as_str() {
                 "steps" => (name, steps_in(&value)),
+                // The pretend deck has sounds of its own, but one has to be there when it is here.
+                "voice" => (name, json!(true)),
                 _ => (name, told_the_same(value)),
             })
             .collect::<Map<_, _>>()

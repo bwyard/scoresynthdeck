@@ -132,6 +132,8 @@ const compared = (value: unknown): unknown =>
     JSON.stringify(value ?? null, (name, inner: unknown) => {
       if (OWN.includes(name)) return undefined;
       if (name === 'steps') return stepsIn(inner);
+      // Its sounds are its own, but there has to be one when the real deck says so.
+      if (name === 'voice') return inner !== undefined;
       // The deck counts with fewer digits.
       return typeof inner === 'number' ? Number(inner.toFixed(5)) : inner;
     }),

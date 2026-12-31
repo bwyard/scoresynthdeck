@@ -1,8 +1,8 @@
 //! Changing one note at a time.
 
 use deck_core::{
-    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Route, STEP,
-    Song, first_parts, loudest, render,
+    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Part, Route,
+    STEP, Song, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -55,6 +55,36 @@ fn a_new_note_takes_one_step_and_has_the_sound_of_its_part() {
 }
 
 #[test]
+fn all_notes_of_a_layer_get_another_sound_and_stay_as_loud_as_they_were() {
+    let new = first_parts()[2];
+    let give = |song: Song, voice| {
+        let (layer, knob) = (1, None);
+        song.changed(Change::Voice { layer, voice, knob })
+    };
+    let given = give(song(), new);
+    for (note, before) in given.layers[1].notes.iter().zip(&song().layers[1].notes) {
+        let voice = Part {
+            volume: before.voice.volume,
+            ..new
+        };
+        assert_eq!(*note, Note { voice, ..*before });
+    }
+    let broken = Part {
+        volume: f32::NAN,
+        ..new
+    };
+    assert_eq!(give(song(), broken), song());
+    let mut two_sounds = song();
+    two_sounds.layers[1].notes[0].voice = new;
+    assert_eq!(give(two_sounds.clone(), first_parts()[4]), two_sounds);
+    let how = NoteChange::Remove { layer: 1, index: 0 };
+    assert_eq!(
+        after(two_sounds, how).layers[1].voice(),
+        Some(&first_parts()[9])
+    );
+}
+
+#[test]
 fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
     let how = |loudness, length| NoteChange::Write {
         layer: 0,
@@ -72,6 +102,34 @@ fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
     let wild = after(song(), how(7.0, -4)).layers[0].notes[0];
     assert_eq!((wild.velocity, wild.length), (1.0, 1));
     assert_eq!(after(song(), how(f32::NAN, 80)), song());
+}
+
+#[test]
+fn a_note_like_another_one_has_its_sound_and_its_loudness_and_nothing_else_of_it() {
+    let rare = NoteChange::Chance {
+        layer: 1,
+        index: 0,
+        chance: 25,
+    };
+    let how = NoteChange::Like {
+        layer: 1,
+        index: 0,
+        at: 5 * STEP,
+        length: STEP,
+        note: 67,
+    };
+    let before = after(song(), rare);
+    let added = after(before.clone(), how);
+    let wanted = Note {
+        at: 5 * STEP,
+        length: STEP,
+        ..note(0, 67)
+    };
+    assert_ne!(wanted.voice, first_parts()[3]);
+    assert_eq!(added.layers[1].notes[..2], before.layers[1].notes[..]);
+    assert_eq!(added.layers[1].notes[2..], [wanted]);
+    assert_eq!(added.changed_note(how), Some(wanted));
+    assert!(!how.is_turn(&before));
 }
 
 #[test]
@@ -278,7 +336,17 @@ fn what_can_not_be_done_changes_nothing() {
         part,
         note,
     };
+    let like = |index, at, note| NoteChange::Like {
+        layer,
+        index,
+        at,
+        length: STEP,
+        note,
+    };
     let nothing = [
+        like(2, 0, 60),
+        like(index, 2 * BAR, 60),
+        like(index, 0, 128),
         add(2, 0, 0, 60),
         add(1, -1, 0, 60),
         add(1, 2 * BAR, 0, 60),
@@ -344,6 +412,15 @@ fn note_changes() -> impl Strategy<Value = NoteChange> {
                 at,
                 length: STEP,
                 part,
+                note,
+            }
+        }),
+        (place(), -BAR..10 * BAR, any::<u8>()).prop_map(|((layer, index), at, note)| {
+            NoteChange::Like {
+                layer,
+                index,
+                at,
+                length: STEP,
                 note,
             }
         }),

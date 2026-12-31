@@ -382,6 +382,10 @@ struct ShownLayer {
     strip: Strip,
     /// The names of the sounds in it.
     sounds: BTreeSet<String>,
+    /// The sound that all of its notes have. With more than one sound it has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    voice: Option<Part>,
     /// The knobs of its sound that can be turned slowly. With more than one sound it has none.
     knobs: Vec<ShownKnob>,
     /// The knob that it turns. Such a layer has nothing else in it.
@@ -488,6 +492,7 @@ impl ShownLayer {
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),
+            voice: layer.voice().copied(),
             knobs: shown_knobs(&layer.whose()),
             sweep: (layer.sweep.as_ref()).map(|sweep| ShownSweep::new(sweep, samples)),
             lines: layer.lines.clone(),

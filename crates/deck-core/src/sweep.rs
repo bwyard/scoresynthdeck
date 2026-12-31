@@ -364,6 +364,29 @@ impl Layer {
             sounds
         })
     }
+
+    /// The sound that all of its notes have, as the first one has it. With more than one sound there is none.
+    pub fn voice(&self) -> Option<&Part> {
+        match self.whose().as_slice() {
+            [_] => self.notes.first().map(|note| &note.voice),
+            _ => None,
+        }
+    }
+
+    /// Gives this sound to all notes when they have the same one. Each stays as loud, and where the mixer has it.
+    pub(crate) fn give(&mut self, voice: &Part) {
+        if self.voice().is_none() {
+            return;
+        }
+        for note in &mut self.notes {
+            note.voice = Part {
+                volume: note.voice.volume,
+                stops: note.voice.stops,
+                strip: note.voice.strip,
+                ..*voice
+            };
+        }
+    }
 }
 
 impl Song {

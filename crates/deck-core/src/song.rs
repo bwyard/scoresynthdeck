@@ -342,6 +342,13 @@ pub enum Change {
         layer: Option<usize>,
         volume: f32,
     },
+    /// Gives every note of a layer of the open part this sound, when all of them have the same one. The volume of each
+    /// note and what the mixer does to it stay. Without a `knob` that was turned, somebody chose another sound.
+    Voice {
+        layer: usize,
+        voice: Part,
+        knob: Option<u8>,
+    },
     /// Lets a layer of the open part go round after this many bars, or with its part.
     Round {
         layer: usize,
@@ -469,6 +476,7 @@ impl Change {
             | Self::Strip { .. }
             | Self::When { .. }
             | Self::Round { .. }
+            | Self::Voice { .. }
             | Self::Arrange {
                 how: Arrange::Ending { .. },
             }
@@ -489,6 +497,14 @@ impl Change {
             (Self::Loudness { layer, .. }, Self::Loudness { layer: before, .. })
             | (Self::When { layer, .. }, Self::When { layer: before, .. }) => layer == before,
             (Self::Round { layer, .. }, Self::Round { layer: before, .. }) => layer == before,
+            (
+                Self::Voice { layer, knob, .. },
+                Self::Voice {
+                    layer: other,
+                    knob: before,
+                    ..
+                },
+            ) => (layer, knob) == (other, before),
             (
                 Self::Arrange {
                     how: Arrange::Ending { place, .. },
@@ -697,19 +713,7 @@ impl Song {
             }
             Change::Swing { amount } => self.swing = Swing::new(amount).unwrap_or(self.swing),
             Change::Bars { bars } => self.bars = bars.clamp(1, MAX_BARS),
-            Change::Step { part, step, note } => {
-                if let Some(place) = self
-                    .steps
-                    .get_mut(usize::from(part))
-                    .and_then(|steps| steps.get_mut(usize::from(step)))
-                {
-                    *place = note.filter(|note| *note < NOTES);
-                    if place.is_none() {
-                        let at = i64::from(step) * STEP;
-                        self.special.retain(|it| (it.part, it.at) != (part, at));
-                    }
-                }
-            }
+            Change::Step { part, step, note } => return self.with_step(part, step, note),
             Change::Hit { part, at, note } => return self.with_hit(part, at, note),
             Change::Mute { layer, muted } => {
                 self.with_level(layer, |level| Level { muted, ..level });
@@ -724,6 +728,11 @@ impl Song {
             Change::Loudness { layer, volume } if volume.is_finite() => {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
+            }
+            Change::Voice { layer, voice, .. } if voice.is_sound() => {
+                if let Some(layer) = self.layers.get_mut(layer) {
+                    layer.give(&voice);
+                }
             }
             Change::Round { layer, bars } => return self.with_round(layer, bars),
             Change::Sweep {
@@ -767,7 +776,10 @@ impl Song {
             Change::RemoveLayer { layer } if layer < self.layers.len() => {
                 self.layers.remove(layer);
             }
-            Change::Tempo { .. } | Change::Loudness { .. } | Change::RemoveLayer { .. } => {}
+            Change::Tempo { .. }
+            | Change::Loudness { .. }
+            | Change::Voice { .. }
+            | Change::RemoveLayer { .. } => {}
             Change::Note { how } => return self.with_note(how),
             Change::Notes { how } => return self.with_span(how),
             Change::Pull { layer, pull } => return self.pulled(layer, pull),
@@ -786,6 +798,18 @@ impl Song {
                     samples: self.samples,
                     ..Self::default()
                 };
+            }
+        }
+        self
+    }
+
+    fn with_step(mut self, part: u8, step: u8, note: Option<u8>) -> Self {
+        let steps = self.steps.get_mut(usize::from(part));
+        if let Some(place) = steps.and_then(|steps| steps.get_mut(usize::from(step))) {
+            *place = note.filter(|note| *note < NOTES);
+            if place.is_none() {
+                let at = i64::from(step) * STEP;
+                self.special.retain(|it| (it.part, it.at) != (part, at));
             }
         }
         self
