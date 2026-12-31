@@ -3,7 +3,7 @@
 use crate::hands::safe_rate;
 
 /// Nothing sounds lower than this, so no wave needs more memory.
-const LOWEST_HZ: f32 = 50.0;
+const LOWEST_HZ: f32 = 30.0;
 /// A string is also heard from its other end, which is further back than one wave.
 const WAVES: f32 = 1.6;
 
