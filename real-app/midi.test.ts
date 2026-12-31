@@ -76,6 +76,7 @@ const play = (device: string, bpm: number) => {
 
 const openMidi = async () => {
   await app.pressOnScreen('Main');
+  await app.pressOnScreen('Menu');
   await app.pressOnScreen('Settings');
   await app.pressOnScreen('MIDI knobs and pedals');
 };

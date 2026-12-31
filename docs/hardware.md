@@ -184,8 +184,8 @@ the click too. At the top it changes nothing. On a computer it is above the pads
 the long slider, or on knob 5. A deck with sliders has no knob 5, so there it is on knob 4 too, on every page where
 that does nothing else: the steps of one sound, Sounds and Build, and Main for a sound that needs only three knobs.
 
-What belongs to a group also has a place: left, both or right. No page chooses the group or that place for now. More speakers than two need more outputs than this
-sound card has.
+What belongs to a group also has a place: left, both or right. The group is chosen in **Mixer**,
+**Groups**. No page chooses the place for now. More speakers than two need more outputs than this sound card has.
 
 Group 1, Group 2 and Main move 20 mm (Bourns PTA2043), and Volume moves 45 mm (PTA4543). So the pads have more room above them.
 In the other two designs the three still move 30 mm.

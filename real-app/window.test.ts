@@ -35,6 +35,7 @@ describe('the window on a computer', () => {
   });
 
   it('goes on with another speaker, and shows how loud a microphone is', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Speaker and microphone');
     // After "Automatic" come the ones that Linux names itself. They all lead to the pretend card.

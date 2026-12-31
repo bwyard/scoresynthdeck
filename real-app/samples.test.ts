@@ -53,8 +53,7 @@ const hearNote = async (button: string, note: number) => {
 };
 const openOwn = async () => {
   await app.pressOnScreen('Main');
-  await app.pressOnScreen('Sounds');
-  await app.pressOnScreen('My samples');
+  await app.pressOnScreen('Sampler');
 };
 const openFile = async (name: string) => {
   await app.pressOnScreen('Open a sample');

@@ -96,6 +96,8 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | WAV, MP3, FLAC and AIFF files of every kind, broken ones and rubbish. The tones in `crates/deck-files/src/tones` were made for these tests with FFmpeg | inside `crates/deck-files/src/wav.rs` and `sound_file.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-files/src/samples.rs` and `kits.rs`, `crates/deck-sim/src/app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
+| The top row, the menu, and what is not ready yet | `ui/src/app-top.test.ts` |
+| The group of a sound, and a song whose crossfader is at one end | `ui/src/mixing.test.ts` |
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |
 | Everything in one song: a sample, two of our own synths, loops of different length, a fill and an ending. It is saved and opened again, loses its speaker, becomes files for each layer, and gives loops to another song, which stay there when they are thrown away. Also the largest samples, and how long they take (`--nocapture`) | `crates/deck-sim/src/app/together.rs` |
 | The sound thread asks for no memory and waits for nobody | `crates/deck-sim/src/sound_thread.rs`, with the counter in `crates/deck-watch` |

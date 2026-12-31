@@ -64,6 +64,7 @@ describe('easier playing', () => {
   });
 
   it('plays the nearest note of a scale', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Easier playing');
     await app.setOnScreen('Scale', 'Happy');
@@ -136,6 +137,7 @@ describe('hold to repeat', () => {
   });
 
   it('plays it again and again while it is held, and ends when it is let go', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Easier playing');
     await app.pressOnScreen('Quarter');
@@ -169,6 +171,7 @@ describe('hold to repeat', () => {
   });
 
   it('can be turned off again', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Easier playing');
     await app.pressOnScreen('Turn all off');
@@ -546,6 +549,7 @@ describe('a robot that says the next word', () => {
     await app.pressOnScreen('Counting robot');
     await app.pressOnScreen('Main');
     await isAt('three');
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Easier playing');
     await app.pressOnScreen('The next word');
@@ -557,6 +561,7 @@ describe('a robot that says the next word', () => {
     await isAt('four');
     await app.press('Note 60');
     await isAt('five');
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Easier playing');
     await app.pressOnScreen('Turn all off');

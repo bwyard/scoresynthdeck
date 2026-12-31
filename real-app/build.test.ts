@@ -142,6 +142,7 @@ describe('a whole song with only Build and what it opens', () => {
   });
 
   it('becomes a sound file for every layer, all equally long', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save its layers apart');
     await expect.poll(() => app.texts(FILES)).toHaveLength(3);

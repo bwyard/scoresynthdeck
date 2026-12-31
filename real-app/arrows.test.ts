@@ -22,10 +22,8 @@ const open = async (way: readonly string[]) => {
   // The button of a page that is open already leads back to Main.
   await ['Main', ...way].reduce(async (before, name) => {
     await before;
-    // Effects stays on from the last page, and would be turned off.
-    const on = await app.texts('.device [aria-pressed="true"]');
     const places = await app.texts(PLACES);
-    if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
+    await app.pressOnScreen(name);
     // The page has other buttons once the copy is there, and nobody can walk over them before that.
     if (name === COPY) await expect.poll(() => app.texts(PLACES)).toHaveLength(places.length + 1);
   }, Promise.resolve());
@@ -42,9 +40,7 @@ describe('the arrows and OK', () => {
     expect(rest[2]).toBe(rest[1]);
     const back = await walk('▲ ▲ ▲');
     expect(back[0]).toBe('Layers');
-    expect(['Main', 'Beat grid', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']).toContain(
-      back[2],
-    );
+    expect(['Main', 'Sounds', 'Beat grid', 'Build', 'Sampler', 'Mixer', 'Menu']).toContain(back[2]);
     expect(back[1]).toMatch(/(Previous|Next) sound/);
   });
 
@@ -111,8 +107,9 @@ const TO_STEPS = ['Beat grid', 'More', 'Steps of this sound'];
 const TO_NOTES = ['Build', 'More', 'Layers', 'Notes'];
 const PAGES: readonly (readonly string[])[] = [
   [],
-  ['Effects', 'Mixer'],
-  ['Effects', 'Mixer', 'Whole song'],
+  ['Mixer'],
+  ['Mixer', 'Whole song'],
+  ['Mixer', 'Groups'],
   ['Theremin'],
   ['Beat grid'],
   ['Beat grid', 'More'],
@@ -124,7 +121,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Sounds', 'Make your own'],
   ['Sounds', 'My sounds'],
   ['Sounds', 'My samples'],
-  ['Songs'],
+  ['Menu', 'Songs'],
   ['Build', COPY],
   ['Build', 'More'],
   ['Build', 'More', 'Layers'],
@@ -132,20 +129,25 @@ const PAGES: readonly (readonly string[])[] = [
   [...TO_NOTES],
   [...TO_NOTES, 'More'],
   [...TO_NOTES, 'What to show'],
-  ['Settings'],
-  ['Settings', 'Easier playing'],
-  ['Settings', 'Speaker and microphone'],
-  ['Settings', 'Screen and colours'],
-  ['Settings', 'Pads'],
-  ['Settings', 'Buttons'],
-  ['Settings', 'MIDI knobs and pedals'],
-  ['Settings', 'MIDI knobs and pedals', 'This deck leads'],
-  ['Settings', 'Playing live'],
-  ['Settings', 'Songs for a show'],
-  ['Settings', 'Tempo by hand'],
-  ['Settings', 'Which sounds show'],
-  ['Settings', 'Click notes'],
-  ['Help'],
+  ['Menu', 'Settings'],
+  ['Menu', 'Settings', 'Easier playing'],
+  ['Menu', 'Settings', 'Speaker and microphone'],
+  ['Menu', 'Settings', 'Screen and colours'],
+  ['Menu', 'Settings', 'Pads'],
+  ['Menu', 'Settings', 'Buttons'],
+  ['Menu', 'Settings', 'MIDI knobs and pedals'],
+  ['Menu', 'Settings', 'MIDI knobs and pedals', 'This deck leads'],
+  ['Menu', 'Settings', 'Playing live'],
+  ['Menu', 'Settings', 'Songs for a show'],
+  ['Menu', 'Settings', 'Tempo by hand'],
+  ['Menu', 'Settings', 'Which sounds show'],
+  ['Menu', 'Settings', 'Click notes'],
+  ['Menu', 'Help'],
+  ['Menu'],
+  ['Sampler'],
+  ['Sampler', 'Open a sample'],
+  ['Sampler', 'Record a sample'],
+  ['Sampler', 'Drum kits'],
 ];
 
 describe('everything on the screen can be reached with the arrows', () => {

@@ -21,7 +21,7 @@ const press = (names: readonly string[]) =>
   }, Promise.resolve());
 
 it('writes click notes to one file, only while they are on, until they are thrown away', async () => {
-  await press(['Effects', 'Settings', 'Click notes']);
+  await press(['Effects', 'Menu', 'Settings', 'Click notes']);
   expect(existsSync(file())).toBe(false);
   await press(['Write click notes: off', 'Main', 'Effects']);
   await app.press('▼');
@@ -34,7 +34,7 @@ it('writes click notes to one file, only while they are on, until they are throw
   expect(notes().filter(({ by }) => by === 'arrows')).toHaveLength(1);
 
   await app.press('Play');
-  await press(['Settings', 'Click notes', 'Write click notes: on']);
+  await press(['Menu', 'Settings', 'Click notes', 'Write click notes: on']);
   await expect.poll(() => notes().at(-1)?.name).toBe('Click notes');
   await press(['Throw the notes away', 'Yes, throw away']);
   await expect.poll(() => existsSync(file())).toBe(false);

@@ -1,7 +1,7 @@
 # The mixer
 
 Every sound of a song beside the others: how loud it is, where it is from left to right, and how much of it goes to
-the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
+the delay and to the reverb. It is the button **Mixer** in the top row.
 
 ## What the player does
 
@@ -12,6 +12,12 @@ the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
 4. **On** or **Off** beside it lets it be heard or not. **Solo** lets only this one be heard, beside what you play by
    hand. Solo is never saved and ends when you leave the page
 
+**Groups**
+- Every sound is in **Group 1** or **Group 2**. Touch the other one beside its name to put it there. All 16 pads and the
+  beat are in one group together. The sliders Group 1 and Group 2 of the deck make a group louder or softer
+- **Crossfader**, on a knob, fades from one group to the other. It has no slider. When it makes a group softer or silent,
+  as in some older songs, the Mixer says so. Turned to **Both**, both groups are heard again
+
 **Whole song**
 - **Make room for the kick**: whenever the kick is hit, everything else steps back for a moment. The page says which pad
   it takes for the kick, and **−** and **+** choose another one. **Room** says how far the rest steps back
@@ -21,7 +27,7 @@ the keys, left or right. A pad or the keys are on that side until they get a Pla
 side it was recorded on. The slider of Place is always where the sound is heard. Put in the middle, it is in the middle.
 
 Two things are off the screen for now, until they have better words. The deck can do both, and songs keep them: to give
-all pads or the keys a side (**Groups**), and to make a layer the same in every other part: on or off, volume, place,
+all pads or the keys a side (**Speakers**, in **Groups**), and to make a layer the same in every other part: on or off, volume, place,
 delay and reverb (**Same in all parts**).
 
 A pad or the keys that are off are not recorded either.

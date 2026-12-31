@@ -6,14 +6,14 @@ A sample is a recording that plays like any other sound: over the keys, on the p
 ## What the player does
 
 **A sample as a sound**
-1. **Sounds**, the group **My samples**, **Open a sample**. It shows the folders of this computer or deck, the WAV,
+1. **Sampler**, **Open a sample**. It shows the folders of this computer or deck, the WAV,
    MP3, FLAC and AIFF files in them, and the recordings the app made itself
 2. Touch a file to hear it. **Use it** puts it on the keys or the pad that is chosen, and in **My samples**
 3. **Change this sample** shows its waveform. Drag **Start** and **End**, choose **Plays once**, **While held**,
    **Goes round** or **Round until hit again**, and say which key plays it as it was recorded
 
 **Recording straight onto a pad**
-1. Hit the pad, or a piano key. **Sounds**, **My samples**, **Record a sample**, **Start recording**
+1. Hit the pad, or a piano key. **Sampler**, **Record a sample**, **Start recording**
 2. Make the sound. The page shows what the microphone hears. **End recording**, and the pad plays it at once
 3. It begins where the sound begins. **Start** and **End** can be moved, and **Give it a name** renames it in **My samples**
 
@@ -141,7 +141,7 @@ whoever sent it keeps it until the sound thread has let go.
 
 ## The screen
 
-Nothing beside the screen moves or changes. **My samples** is one more group in **Sounds**, and what it opens are inner
+Nothing beside the screen moves or changes. **My samples** is one more group in **Sounds**, and **Sampler** has inner
 pages, as **Layers** is for **Build**. The knobs under the screen are Start, End, Comes back to and
 Fades out while a sample plays, as they are for every other sound.
 

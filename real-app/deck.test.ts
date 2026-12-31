@@ -53,6 +53,7 @@ describe('the deck itself', () => {
     await openSteps(app);
     await app.pressOnScreen('Step 5');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
@@ -61,6 +62,7 @@ describe('the deck itself', () => {
     await app.pressOnScreen('New song');
     await expect.poll(() => app.text(STATUS)).toContain('The other one is in Songs');
     await showsEmptyBeat(app);
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(SAVED));
     await openSteps(app);
@@ -78,6 +80,7 @@ describe('the deck itself', () => {
         .poll(() => app.text('.device'))
         .toContain('1 note between the steps. See Eighth Triplet');
     };
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('New song');
     await showsEmptyBeat(app);
@@ -96,11 +99,13 @@ describe('the deck itself', () => {
     await hearNothing(app);
     await hear(app, () => app.touch(...PLAY));
     app.touch(...PLAY);
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     await app.pressOnScreen('New song');
     await showsEmptyBeat(app);
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await openSteps(app);

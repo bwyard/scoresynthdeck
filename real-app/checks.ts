@@ -9,7 +9,21 @@ import { until } from './until';
 
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
-const PAGES = ['Main', 'Beat grid', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
+const PAGES = [
+  'Main',
+  'Sounds',
+  'Beat grid',
+  'Build',
+  'Sampler',
+  'Mixer',
+  'Groups',
+  'Menu',
+  'Songs',
+  'Menu',
+  'Settings',
+  'Menu',
+  'Help',
+];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
@@ -353,12 +367,14 @@ const lookBehindButtons = async (app: App) => {
     (await app.text('.device')).includes('Right is later'),
   );
   await app.pressOnScreen('Draw');
+  await app.pressOnScreen('Menu');
   await app.pressOnScreen('Settings');
   const inEasier = await lookBehind('Easier playing', async () =>
     (await app.text('.device')).includes('Every key plays its own note'),
   );
   /** From here on, every page of Settings is opened from its list. */
   const lookInSettings = async (name: string, words: string) => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     return lookBehind(name, async () => (await app.text('.device')).includes(words));
   };
@@ -409,6 +425,7 @@ const lookBehindButtons = async (app: App) => {
   await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
   await app.pressOnScreen('Take out');
+  await app.pressOnScreen('Menu');
   await app.pressOnScreen('Songs');
   const inApart = await lookBehind('Save its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),

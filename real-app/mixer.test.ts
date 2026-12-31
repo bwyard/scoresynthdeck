@@ -23,13 +23,13 @@ const loudest = async (pad: string) => {
 };
 
 describe('the mixer', () => {
-  it('is reached from Main, and everything on it fits', async () => {
+  it('is one press away, and everything on it fits', async () => {
     await app.press('New');
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Effects');
-    await expectRoom(app);
     await app.pressOnScreen('Mixer');
     await expectRoom(app);
+    await app.pressOnScreen('Groups');
+    await expectRoom(app);
+    await app.pressOnScreen('Mixer');
     await app.pressOnScreen('Whole song');
     await expectRoom(app);
     await app.pressOnScreen('Whole song');

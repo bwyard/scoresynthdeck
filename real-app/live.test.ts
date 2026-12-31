@@ -34,6 +34,7 @@ const SAVED_EVERY = 2000;
 
 const openLive = async () => {
   await app.pressOnScreen('Main');
+  await app.pressOnScreen('Menu');
   await app.pressOnScreen('Settings');
   await app.pressOnScreen('Playing live');
 };
@@ -52,6 +53,7 @@ const whileItHangs = async (act: () => Promise<void>) => {
 
 describe('the real buttons while the window hangs', () => {
   it('Panic ends what is held, and the song goes on', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Buttons');
     await app.pressOnScreen('Click');
@@ -171,6 +173,7 @@ describe('songs for a show', () => {
   const SONGS = '[aria-label="Songs of the show"] button';
   const ALL = '[aria-label="All songs"] button';
   const openShow = async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Songs for a show');
   };
@@ -219,6 +222,7 @@ describe('songs for a show', () => {
   });
 
   it('is pushed only while the button is held', async () => {
+    await app.pressOnScreen('Menu');
     await app.pressOnScreen('Settings');
     await app.pressOnScreen('Tempo by hand');
     await expectRoom(app);
