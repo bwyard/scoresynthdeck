@@ -7,14 +7,11 @@
   type Props = {
     news: News;
     name: string;
-    /** What a touch on the name does, for below it while there is no news. */
     hint: string;
     before: Way;
     after: Way;
-    /** Opens the sound. Something without one of its own has nothing to open. */
     onopen?: (() => void) | undefined;
   };
-  /** Which sound is chosen? A touch on its name opens it. */
   const { news, name, hint, before, after, onopen }: Props = $props();
   const old = untrack(() => news.said);
 </script>
@@ -55,7 +52,6 @@
     min-width: 0;
     text-align: center;
   }
-  /* All of the head but the arrows can be touched. The name needs no more room for that. */
   div > button[type] {
     min-height: 0;
     max-width: 100%;

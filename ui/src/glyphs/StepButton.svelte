@@ -3,25 +3,18 @@
   import { chanceText } from '../listing';
 
   type Props = {
-    /** Which step, and all that not everybody can see on it. */
     label: string;
-    /** Whether a beat begins here. */
     isStrong: boolean;
     isOn: boolean;
     isNow: boolean;
-    /** Whether something on it does not always play, and how often it does when there is room to say so. */
     isSometimes?: boolean;
     chance?: number | undefined;
-    /** How many notes come after it and before the next step. */
     after?: number;
-    /** As soon as a finger is on it. */
     onpress?: () => void;
     onclick: () => void;
-    /** What is written on it. */
     mark: string | number;
     children?: Snippet;
   };
-  /** One step, to put something in or take it out. */
   const {
     label,
     isStrong,
@@ -70,7 +63,6 @@
   .on {
     background: var(--colour);
   }
-  /* It does not always play. */
   .sometimes {
     border: 2px dashed #1d1b22;
   }
@@ -78,7 +70,6 @@
     margin-left: 0.3em;
     font-size: 0.75em;
   }
-  /* Notes that come before the next step. */
   em {
     margin-left: 0.3em;
     padding: 0 0.3em;

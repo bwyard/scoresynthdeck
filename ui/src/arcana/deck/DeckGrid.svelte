@@ -9,11 +9,9 @@
   import { comeIntoView } from '../../steer';
 
   type Props = { session: Session };
-  /** Which steps play? */
   const { session }: Props = $props();
   const { arranging, grid, more, tape } = $derived(session);
   const line = $derived(grid.lines[grid.at]);
-  /** How many bars have a button at once. */
   const MOST_BARS = 4;
   const first = $derived(grid.bar - (grid.bar % MOST_BARS));
   const bars = $derived(
@@ -175,7 +173,6 @@
     display: grid;
     min-height: 0;
   }
-  /* As high as there is room for, up to what still looks like a row. */
   .rows > :global([data-scrolls]) {
     grid-auto-rows: minmax(44px, 4.5em);
     gap: 0.25em;
@@ -195,7 +192,6 @@
   .row span {
     line-height: 1.1;
   }
-  /* Room for a few words below it. */
   .row span:has(+ small) {
     font-size: 0.82rem;
     line-height: 1;

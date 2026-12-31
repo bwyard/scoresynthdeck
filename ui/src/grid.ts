@@ -7,30 +7,20 @@ import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 import type { Song } from './types/Song';
 
-/** One of the 16 steps of a row. */
 export type Cell = {
-  /** Which one of the bar it is, from 0 on. */
   readonly step: number;
-  /** Where its notes are in the row itself, in ticks. A short layer has the same ones in every bar. */
   readonly at: number;
   readonly isOn: boolean;
   readonly isSometimes: boolean;
-  /** Its note, or the lowest one, where that says something. */
   readonly mark: string;
-  /** How many more there are before the next step. */
   readonly after: number;
-  /** Whether nothing is right on the step, only after it. */
   readonly isLate: boolean;
-  /** All of that for who can't see it. */
   readonly text: string;
 };
-/** One sound of a part. */
 export type Line = {
   readonly of: Shown;
   readonly name: string;
-  /** What is special about it, in a few words. */
   readonly about: string;
-  /** What it is, when it has no notes to put in or take out. */
   readonly closed?: string | undefined;
   readonly cells: readonly Cell[];
 };
@@ -38,7 +28,6 @@ export type Line = {
 const perStep = <Made>(make: (step: number) => Made) =>
   Array.from({ length: STEPS }, (_, step) => make(step));
 
-/** A pad that plays more than its own note has a tune, and then its notes have names. */
 export const beatCells = (beat: readonly Beaten[], own: number | undefined): readonly Cell[] => {
   const isNamed = isTune(notesIn(beat), own);
   return beatSteps(beat, STEP_TICKS).map(({ step, at, note, chance, after }) => ({
@@ -53,7 +42,6 @@ export const beatCells = (beat: readonly Beaten[], own: number | undefined): rea
   }));
 };
 
-/** Everything that begins on a step or before the next one. */
 export const notesOn = (notes: readonly Note[], at: number) =>
   notes.filter((note) => note.at >= at && note.at < at + STEP_TICKS);
 
@@ -77,7 +65,6 @@ const layerCell = (notes: readonly Note[], at: number): Omit<Cell, 'step'> => {
     text: words.flatMap((word) => (word === undefined ? [] : [`, ${word}`])).join(''),
   };
 };
-/** The steps of one bar of the part. A layer that is shorter begins again by then. */
 export const layerCells = (
   layer: Pick<Layer, 'notes' | 'bars'>,
   song: Pick<Song, 'bars'>,
@@ -87,7 +74,6 @@ export const layerCells = (
   return perStep((step) => ({ step, ...layerCell(layer.notes, from + step * STEP_TICKS) }));
 };
 
-/** The note that comes before this moment. The loop goes round, so before the first one is the last one. */
 export const noteBefore = (notes: readonly Note[], at: number) => {
   const inTime = notes
     .map((note, index) => ({ note, index }))
@@ -95,11 +81,9 @@ export const noteBefore = (notes: readonly Note[], at: number) => {
   return inTime.findLast(({ note }) => note.at < at) ?? inTime.at(-1);
 };
 
-/** Whether it only waits for notes. */
 export const isEmptyLayer = (layer: Layer) =>
   layer.notes.length === 0 && closedText(layer) === undefined;
 
-/** What there is to say about a layer, for under its name. */
 export const aboutLayer = (level: Level, layer: Layer, song: Pick<Song, 'bars'>) => {
   const hidden = closedText(layer) === undefined ? hiddenText(layer, roundOf(layer, song)) : USUAL;
   return [level.muted ? 'off' : '', aboutRow(level), hidden === USUAL ? '' : hidden]
@@ -107,7 +91,6 @@ export const aboutLayer = (level: Level, layer: Layer, song: Pick<Song, 'bars'>)
     .join(', ');
 };
 
-/** Two rows with the same name are told apart by the number that the layer has on every page. */
 export const withOwnNames = (lines: readonly Line[]): readonly Line[] =>
   lines.map((line) => {
     const isTwin = lines.some((other) => other !== line && other.name === line.name);

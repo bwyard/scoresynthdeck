@@ -52,7 +52,6 @@ const openGrid = async (song: Partial<Song> = {}, isDevice = true) => {
       pitch,
     ]);
   const touch = (name: string | RegExp) => all.user.click(button(name));
-  /** A key of the piano, as the deck tells it. */
   const press = (pitch: number) => {
     all.deck.tell('key', pitch);
   };

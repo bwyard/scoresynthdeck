@@ -6,7 +6,6 @@
   import Swing from './Swing.svelte';
 
   type Props = { session: Session };
-  /** What there is for the whole beat, and for the chosen row alone. */
   const { session }: Props = $props();
   const { grid, more, tape } = $derived(session);
   const line = $derived(grid.lines[grid.at]);

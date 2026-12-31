@@ -382,7 +382,6 @@ struct ShownLayer {
     strip: Strip,
     /// The names of the sounds in it.
     sounds: BTreeSet<String>,
-    /// The sound that all of its notes have. With more than one sound it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     voice: Option<Part>,

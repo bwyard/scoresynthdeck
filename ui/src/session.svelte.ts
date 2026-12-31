@@ -304,7 +304,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     picked = { ...picked, [at]: next };
     recent.chose(shelf, at, next);
   };
-  /** Shows what a part plays, and where that came from. */
   const giveSound = (at: number, { part, place, before }: Held) => {
     parts = parts.with(at, part);
     picked = place ? { ...picked, [at]: place } : without(picked, at);
@@ -588,7 +587,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   const showOnPiano = (held: Held) => {
     giveSound(PIANO, held);
   };
-  /** Another sound for the piano, which stays as loud and where the mixer has it. */
   const wearOnPiano = (held: Held) => {
     const now = parts[PIANO];
     if (!now) return;
@@ -1112,7 +1110,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     repeating,
     talking,
     beating,
-    /** Everything in the open part, each sound as a row of steps. */
     grid,
     /** The list of steps, where every note can be changed. */
     listing,

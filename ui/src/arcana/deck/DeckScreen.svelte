@@ -57,7 +57,6 @@
     /** How wide and how high it is drawn, before it is made larger. */
     width: number;
     height: number;
-    /** Another page for the steps of one sound, where there is room for more. */
     beat?: typeof DeckBeat;
     /** How many knobs are under it. */
     knobCount?: number;
@@ -136,7 +135,6 @@
     return session.more.box === 'more' ? MORE[session.side] : undefined;
   });
 
-  /** Everything inside a part is further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'sweep', 'loops', 'pull'].includes(session.side));
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
@@ -280,7 +278,6 @@
     white-space: nowrap;
     text-align: center;
   }
-  /* They belong to the row that has the same frame. */
   .framed {
     margin: 0 0.75rem;
     padding: 0.2rem 0.6rem;

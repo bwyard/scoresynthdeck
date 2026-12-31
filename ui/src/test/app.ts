@@ -50,21 +50,16 @@ export const inMore = async (user: User, ...names: readonly string[]) => {
   const close = screen.queryByRole('button', { name: 'Close' });
   if (close) await user.click(close);
 };
-/** A step of the first pad, so that it has a row in the grid. */
 export const KICK = { kind: 'hit', part: 1, at: 0, note: 33 } as const;
-/** The same step as the deck tells it. */
 export const KICK_STEPS = Array.from({ length: 17 }, (_, part) =>
   Array.from({ length: 16 }, (_, step) => (part === 1 && step === 0 ? 33 : null)),
 );
 type User = ReturnType<typeof userEvent.setup>;
-/** From anywhere to the steps of one sound: the chosen row of the grid, or the pad that was hit when it is empty. */
 export const TO_STEPS = ['Beat grid', 'More', 'Steps of this sound'] as const;
-/** From Build to the notes of the open part. */
 export const TO_NOTES = ['More', 'Layers', 'Notes'] as const;
 const goBy = async (user: User, way: readonly string[]) => {
   await way.reduce(async (before, name) => {
     await before;
-    // Build has a second button for the grid.
     const [first] = onScreen().getAllByRole('button', { name });
     if (first) await user.click(first);
   }, Promise.resolve());

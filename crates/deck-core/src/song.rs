@@ -342,8 +342,6 @@ pub enum Change {
         layer: Option<usize>,
         volume: f32,
     },
-    /// Gives every note of a layer of the open part this sound, when all of them have the same one. The volume of each
-    /// note and what the mixer does to it stay. Without a `knob` that was turned, somebody chose another sound.
     Voice {
         layer: usize,
         voice: Part,

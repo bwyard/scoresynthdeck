@@ -17,9 +17,6 @@ volume: number, strip: Strip,
  * The names of the sounds in it.
  */
 sounds: Array<string>, 
-/**
- * The sound that all of its notes have. With more than one sound it has none.
- */
 voice?: Part, 
 /**
  * The knobs of its sound that can be turned slowly. With more than one sound it has none.

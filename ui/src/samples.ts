@@ -8,7 +8,6 @@ import type { Sample } from './types/Sample';
 /** The number of the sound that plays a sample. The engine has the same. */
 export const SAMPLE = 255;
 
-/** Every page that is about samples. */
 export const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
 
 export const WAYS: readonly { readonly play: Play; readonly name: string }[] = [

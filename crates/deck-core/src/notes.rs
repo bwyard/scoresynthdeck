@@ -35,7 +35,6 @@ pub enum NoteChange {
         note: u8,
         loudness: f32,
     },
-    /// Adds a note with the sound of one that is in the layer already, and as loud. `index` is that one.
     Like {
         layer: usize,
         index: usize,
@@ -226,7 +225,6 @@ impl Song {
         self.layers.get_mut(layer)?.notes.get_mut(index)
     }
 
-    /// With a note more in a layer, that stays in the loop. One that can't be played is left out.
     fn with_added(mut self, layer: usize, note: Note) -> Self {
         let loop_length = self.round_of(layer);
         let can_be =
@@ -241,7 +239,6 @@ impl Song {
         self
     }
 
-    /// The same with the sound that its part has now.
     fn with_new(self, layer: usize, (at, length): (i64, i64), played: Event) -> Self {
         let Event::NoteOn {
             part,
@@ -266,7 +263,6 @@ impl Song {
         self.with_added(layer, added)
     }
 
-    /// With a note that is like another one of its layer, only at another moment and maybe higher or lower.
     pub(crate) fn with_like(
         self,
         (layer, index): (usize, usize),

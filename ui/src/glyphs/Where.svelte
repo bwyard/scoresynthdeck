@@ -7,7 +7,6 @@
     path: readonly (string | undefined)[];
     /** What comes next. */
     next?: string;
-    /** For a page about one thing, which has its name as a title. */
     isLarge?: boolean;
     /** Something to press at the begin of the line. */
     before?: Snippet;

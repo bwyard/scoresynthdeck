@@ -196,7 +196,6 @@ const withBeaten = (song: Song, how: InBeat): Song => {
 };
 type Adding = Extract<NoteChange, { kind: 'add' | 'write' | 'like' }>;
 const isAdding = (how: NoteChange): how is Adding => ['add', 'write', 'like'].includes(how.kind);
-/** The note that comes into a layer. One like another has nothing to be like when that is gone. */
 const addedTo = (layer: Layer, how: Adding): Note | undefined => {
   const { at, length, note } = how;
   if (how.kind === 'like') {
@@ -204,7 +203,6 @@ const addedTo = (layer: Layer, how: Adding): Note | undefined => {
     return other && { ...other, at, length, note, chance: ALWAYS };
   }
   const loudness = how.kind === 'write' ? how.loudness : 0.8;
-  // The last pad has a sound of its own.
   const sound = how.part === 16 ? 'Bell' : 'Organ';
   return { at, length, note, loudness, sound, part: how.part, chance: ALWAYS };
 };
@@ -500,7 +498,6 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
   }
 };
 
-/** The sound of its notes, as long as that is the same one. Nobody turned it before, as far as these tests know. */
 const withVoice = ({ voice: given, ...layer }: Layer): Layer => {
   const [name, ...others] = new Set(layer.notes.map(({ sound }) => sound));
   if (name === undefined || others.length > 0) return layer;

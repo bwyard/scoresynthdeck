@@ -21,17 +21,14 @@ const isSameMovement = (a: Movement, b: Movement) => MOVEMENT.every((dial) => a[
 const isSameCut = (a: Cut | undefined, b: Cut | undefined) =>
   CUT.every((setting) => a?.[setting] === b?.[setting]);
 
-/** The same without what the mixer does to them. */
 export const isSameVoice = (a: Part, b: Part) =>
   a.sound === b.sound &&
   a.knobs.every((value, at) => Math.abs(value - (b.knobs[at] ?? 0)) < CLOSE) &&
   isSameShape(a.shape, b.shape) &&
   isSameMovement(a.movement, b.movement) &&
   isSameCut(cutOf(a), cutOf(b));
-/** Whether two parts sound the same, apart from how loud they are and which note a pad has. */
 export const isSameSound = (a: Part, b: Part) =>
   isSameVoice(a, b) && isSameStrip(stripOf(a), stripOf(b));
-/** What stays the same about a sound while its knobs are turned. */
 export const soundKey = (part: Part) => [part.sound, cutOf(part)?.id, cutOf(part)?.piece].join(' ');
 
 /** The kept sound in a place, as far as it is there and can be used. */

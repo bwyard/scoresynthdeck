@@ -327,7 +327,6 @@ describe('a whole song with only Build and what it opens', () => {
     await begins(0.45);
     await app.pressOnScreen('Close');
     await app.pressOnScreen('Show all sounds');
-    // On the steps of one sound the keys go on with the pad.
     await app.pressOnScreen('Main');
   });
 

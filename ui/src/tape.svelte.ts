@@ -176,7 +176,6 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
     open: stopListening,
   };
   const isListening = () => microphone === 'opening' || microphone === 'open';
-  /** Says so when what was asked has to wait for the end of a recording. */
   const isBusy = () => {
     const isIt = isRecording() || isListening();
     if (isIt) say('Finish the recording first');

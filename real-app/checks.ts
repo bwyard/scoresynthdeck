@@ -274,7 +274,6 @@ const lookAtFamilies = async (app: App) => {
 const ALL_SOUNDS = 'Show all sounds';
 const ONE_SOUND = 'Show one sound';
 
-/** The grid with one row, and its box More. It ends on Main, with nothing in the song. */
 const lookInGrid = async (app: App) => {
   const { mistakesOn } = createLook(app);
   await goBy(app, ['Main', 'Beat grid', 'Add', 'Add this sound']);
@@ -291,7 +290,6 @@ const lookInGrid = async (app: App) => {
   return [...inRows, ...inMore];
 };
 
-/** The steps of one sound with short steps, which take the most room, and its box More. It ends on Main. */
 const lookInBeat = async (app: App) => {
   const { mistakesOn } = createLook(app);
   const shows = (words: string) =>
@@ -475,6 +473,5 @@ const goBy = (app: App, names: readonly string[]) =>
     await app.pressOnScreen(name);
   }, Promise.resolve());
 export const openNotes = (app: App) => goBy(app, ['Main', 'Build', 'More', 'Layers', 'Notes']);
-/** The steps of the row that is chosen on the grid, or of the pad that was hit when nothing has a row. */
 export const openSteps = (app: App) =>
   goBy(app, ['Main', 'Beat grid', 'More', 'Steps of this sound']);

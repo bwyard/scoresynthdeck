@@ -4,7 +4,6 @@
   import Button from '../sparks/Button.svelte';
 
   type Props = { session: Session };
-  /** The way back, on a page that was opened from the grid. */
   const { session }: Props = $props();
 </script>
 
