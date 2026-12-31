@@ -5,7 +5,7 @@ use crate::saved::{Result, alone};
 use crate::wav::write_wav;
 use deck_core::{Song, Take};
 use std::collections::BTreeMap;
-use std::io::ErrorKind;
+use std::io::{Cursor, ErrorKind, Seek, Write};
 use std::sync::{Arc, Mutex};
 
 const TAKE_BITS: u16 = 32;
@@ -33,19 +33,32 @@ fn write_take(place: Place, take: &Take) -> Result<()> {
         return Ok(());
     }
     let new = format!("microphone-{}.new", take.id);
+    place.write(&file, &new, |file| Ok(write_sound(file, take)?))
+}
+
+fn write_sound(file: impl Write + Seek, take: &Take) -> hound::Result<()> {
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate: take.sample_rate,
         bits_per_sample: TAKE_BITS,
         sample_format: hound::SampleFormat::Float,
     };
-    place.write(&file, &new, |file| {
-        Ok(write_wav(file, spec, take.sound.iter().copied())?)
-    })
+    write_wav(file, spec, take.sound.iter().copied())
 }
 
-fn sound_in(file: &[u8]) -> std::result::Result<Vec<f32>, hound::Error> {
-    hound::WavReader::new(file)?.into_samples().collect()
+/// The file that a take is kept in.
+pub(crate) fn file_of(take: &Take) -> Result<Vec<u8>> {
+    let mut file = Cursor::new(Vec::new());
+    write_sound(&mut file, take)?;
+    Ok(file.into_inner())
+}
+
+/// The sound in the file of a take, unless it is damaged.
+pub(crate) fn sound_in(file: &[u8]) -> Option<Vec<f32>> {
+    let file = hound::WavReader::new(file).ok()?;
+    let sound: Vec<f32> = file.into_samples().collect::<hound::Result<_>>().ok()?;
+    let is_whole = !sound.is_empty() && sound.iter().all(|x| x.is_finite());
+    is_whole.then_some(sound)
 }
 
 /// What a take sounds like, or why it is silent.
@@ -55,10 +68,7 @@ fn take_sound(place: Place, take: &Take) -> std::result::Result<Vec<f32>, String
         ErrorKind::NotFound => "its file is gone".into(),
         _ => error.to_string(),
     })?;
-    sound_in(&file)
-        .ok()
-        .filter(|sound| !sound.is_empty() && sound.iter().all(|x| x.is_finite()))
-        .ok_or_else(|| "its file is damaged".into())
+    sound_in(&file).ok_or_else(|| "its file is damaged".into())
 }
 
 /// The sound of every take, by its number. A copied part has the same ones, which are read once. Without
@@ -70,7 +80,7 @@ pub(crate) fn take_sounds(place: Place, song: &Song) -> BTreeMap<u64, Arc<[f32]>
 }
 
 /// Each once, also when it is in more than one part.
-fn by_number<'a>(takes: impl Iterator<Item = &'a Take>) -> BTreeMap<u64, &'a Take> {
+pub(crate) fn by_number<'a>(takes: impl Iterator<Item = &'a Take>) -> BTreeMap<u64, &'a Take> {
     takes.map(|take| (take.id, take)).collect()
 }
 

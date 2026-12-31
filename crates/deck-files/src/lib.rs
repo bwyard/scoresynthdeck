@@ -19,6 +19,7 @@ mod recordings;
 pub mod samples;
 mod saved;
 pub mod shows;
+pub mod song_file;
 mod songs;
 pub mod sound_file;
 #[cfg(test)]

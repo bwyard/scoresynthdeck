@@ -9,6 +9,8 @@ use crate::saved::{
 };
 use deck_core::{Layer, Sample, Song, Take};
 use serde::Serialize;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// The song that is being made. It is not in the list of saved songs.
 pub(crate) const CURRENT: &str = "current";
@@ -83,16 +85,23 @@ pub(crate) fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> 
         format: format_of(song),
         ..head
     };
+    write_text(place, name, &text_of(head, song)?)
+}
+
+pub(crate) fn text_of(head: Head, song: &Song) -> Result<String> {
     let text = serde_json::to_string(&Page { head, song })?;
     if text.len() as u64 > MOST_NOTES {
         return Err(format!("the song is larger than {} MB", MOST_NOTES >> 20).into());
     }
-    write_text(place, name, &text)
+    Ok(text)
 }
 
 /// A song without what the microphone heard and without its samples, which are in other files.
 fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
-    let (head, song): (Head, Song) = read_with_head(place, name, FORMAT)?;
+    playable(read_with_head(place, name, FORMAT)?)
+}
+
+pub(crate) fn playable((head, song): (Head, Song)) -> Result<(Head, Song)> {
     if !song.is_sound() {
         return Err("the file is damaged".into());
     }
@@ -102,14 +111,17 @@ fn read_notes(place: Place, name: &str) -> Result<(Head, Song)> {
 /// The samples in `known` are not read again.
 fn with_sounds(place: Place, song: Song, known: &[Sample]) -> Song {
     let sounds = take_sounds(place, &song);
-    let song = song.with_all_layers(|layer| Layer {
+    samples::bring_beside(place, with_takes(song, &sounds), known)
+}
+
+pub(crate) fn with_takes(song: Song, sounds: &BTreeMap<u64, Arc<[f32]>>) -> Song {
+    song.with_all_layers(|layer| Layer {
         take: layer.take.map(|take| Take {
             sound: sounds.get(&take.id).cloned().unwrap_or_default(),
             ..take
         }),
         ..layer
-    });
-    samples::bring_beside(place, song, known)
+    })
 }
 
 fn read(place: Place, name: &str, known: &[Sample]) -> Result<(Song, Option<String>)> {

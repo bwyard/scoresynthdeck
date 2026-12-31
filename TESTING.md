@@ -93,6 +93,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
 | WAV, MP3, FLAC and AIFF files of every kind, broken ones and rubbish. The tones in `crates/deck-files/src/tones` were made for these tests with FFmpeg | inside `crates/deck-files/src/wav.rs` and `sound_file.rs` |
+| A song with all its sounds in one file: alone in an empty folder it sounds the same, a sound that is gone is named, a failure or power cut at any step, and files from strangers: cut off, damaged, rubbish, two pieces with one name or in one place, paths out of the folder, pieces that unpack to too much, a newer format | `crates/deck-files/src/song_file/tests.rs` |
 | Samples that moved, were renamed, are gone or changed, drum kits, a full disk | inside `crates/deck-files/src/samples.rs` and `kits.rs`, `crates/deck-sim/src/app/sampler.rs` |
 | The pages for samples, kits and cutting | `ui/src/app-sampler.test.ts` |
 | Recording onto a pad with a pretend microphone: where the sound begins, a full disk, a microphone that goes, leaving the page | `crates/deck-sim/src/trim.rs`, `crates/deck-sim/src/app/record.rs`, `ui/src/app-record.test.ts` |

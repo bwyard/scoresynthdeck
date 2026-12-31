@@ -127,12 +127,16 @@ pub(crate) fn read_with_head<T: DeserializeOwned>(
     name: &str,
     newest: u32,
 ) -> Result<(Head, T)> {
-    let text = String::from_utf8(place.read_up_to(&notes_file(name), MOST_NOTES)?)?;
-    let head: Head = serde_json::from_str(&text)?;
+    parts_of(&place.read_up_to(&notes_file(name), MOST_NOTES)?, newest)
+}
+
+pub(crate) fn parts_of<T: DeserializeOwned>(text: &[u8], newest: u32) -> Result<(Head, T)> {
+    let text = std::str::from_utf8(text)?;
+    let head: Head = serde_json::from_str(text)?;
     if head.format > newest {
         return Err(TOO_NEW.into());
     }
-    Ok((head, serde_json::from_str(&text)?))
+    Ok((head, serde_json::from_str(text)?))
 }
 
 /// What the file of a loop or sound says it is called, also when the rest can't be read.
