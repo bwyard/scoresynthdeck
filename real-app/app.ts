@@ -16,6 +16,7 @@ import {
   askApp,
   buttonsOnOthers,
   countNotes,
+  countPictures,
   findCap,
   findSpot,
   fingerRoom,
@@ -160,6 +161,8 @@ export const createApp = (options: Options) => {
         details: Readonly<Record<string, unknown>> = {},
       ) => (await browser.ask(askApp, command, details)) as Answer,
       countNotes: () => browser.run(countNotes),
+      picturesIn: async (milliseconds: number) =>
+        (await browser.ask(countPictures, milliseconds)) as number,
       letGo: browser.letGo,
       resize: browser.resize,
       sizes: () => browser.run(sizes),
