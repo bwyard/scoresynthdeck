@@ -22,6 +22,11 @@ const WORD_KNOB = 2;
 const OWN_MIDDLE = 0.501;
 ```
 
+## Names
+- One thing has one name, everywhere: in the code, on the screen and in the docs
+- It is the usual word of the industry, such as volume, velocity or pan
+- A name that needs a comment is the wrong name
+
 ## Code
 - Functional: pure functions, values that never change, and reading or writing only at the edges
 - Nothing twice. Look for a function, crate or component that does it already, and make that one wider
