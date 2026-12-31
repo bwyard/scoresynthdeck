@@ -1,4 +1,4 @@
-use crate::app::faults::told;
+use super::window::told;
 use crate::app::speaker::{LOST, keep_sound};
 use crate::app::{App, locked};
 use crate::audio::{self, Wires};

@@ -312,16 +312,10 @@ pub fn own_samples(place: Place) -> Vec<OwnSample> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::pretend::window::{Nobody, orders};
     use super::*;
     use deck_core::{Change, Heard, NoteChange};
     use deck_files::pretend::tone;
-    use serde::Serialize;
-
-    struct Nobody;
-
-    impl Window for Nobody {
-        fn tell(&self, _: &str, _: impl Serialize + Clone) {}
-    }
 
     /// An app, and a folder with a file to open.
     fn start() -> (tempfile::TempDir, std::path::PathBuf, App) {
@@ -329,10 +323,6 @@ mod tests {
         let file = folder.path().join("from a stick.wav");
         std::fs::write(&file, tone(4_000, 0.05)).unwrap();
         (folder, file, App::quiet())
-    }
-
-    fn orders(app: &App) -> Vec<Order> {
-        std::iter::from_fn(|| app.wires.orders.pop()).collect()
     }
 
     fn use_file(app: &App, folder: &Path, file: &Path, part: u8) -> Dressed {

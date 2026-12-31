@@ -61,7 +61,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::pretend::{Notebook, with_beat};
+    use super::super::pretend::window::Notebook;
+    use super::super::pretend::with_beat;
     use super::*;
     use deck_core::Change;
     use serde::Serialize;
@@ -113,7 +114,7 @@ mod tests {
         app.stop_apart();
         let window = Notebook::default();
         assert!(app.export_apart_in(place.path(), false, &window).is_ok());
-        assert_eq!(*locked(&window.0), [("apart".to_owned(), json!([1, 1]))]);
+        assert_eq!(window.told(), [("apart".to_owned(), json!([1, 1]))]);
     }
 
     #[test]

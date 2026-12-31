@@ -170,6 +170,7 @@ impl App {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::super::pretend::window::{Notebook, orders};
     use super::*;
     use crate::app::sampler::own_samples;
     use crate::mic::Ear;
@@ -177,28 +178,16 @@ pub(crate) mod tests {
     use deck_files::disk::Place;
     use deck_files::pretend::{Goes, Pretend};
     use deck_recorder::Recorder;
-    use serde::Serialize;
     use serde_json::{Value, json};
     use std::io::ErrorKind;
     use std::path::Path;
-    use std::sync::Mutex;
 
     const RATE: u32 = 8_000;
-
-    #[derive(Default)]
-    struct Notebook(Mutex<Vec<(String, Value)>>);
-
-    impl Window for Notebook {
-        fn tell(&self, what: &str, details: impl Serialize + Clone) {
-            let details = serde_json::to_value(details).unwrap();
-            locked(&self.0).push((what.to_owned(), details));
-        }
-    }
 
     fn told(app: &App) -> Vec<(String, Value)> {
         let window = Notebook::default();
         app.tell_sampling(&window);
-        window.0.into_inner().unwrap()
+        window.told()
     }
 
     /// A quarter of a second of silence, a hit, and silence until a second is over.
@@ -221,10 +210,6 @@ pub(crate) mod tests {
         for x in sound {
             ear.sound.push(*x).unwrap();
         }
-    }
-
-    fn orders(app: &App) -> Vec<Order> {
-        std::iter::from_fn(|| app.wires.orders.pop()).collect()
     }
 
     pub fn finish(app: &App, folder: &Path) -> Option<Recorded> {

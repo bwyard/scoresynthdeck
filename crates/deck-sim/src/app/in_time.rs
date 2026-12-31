@@ -137,7 +137,7 @@ impl Show {
     }
 
     fn told(&self) -> Vec<(String, Value)> {
-        super::faults::told(&self.app)
+        super::pretend::window::told(&self.app)
     }
 
     fn state(&self) -> SharedBeat {

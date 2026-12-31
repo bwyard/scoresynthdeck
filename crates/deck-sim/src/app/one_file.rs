@@ -1,4 +1,4 @@
-use super::news::Window;
+use super::pretend::window::{Nobody, song_of};
 use super::record::tests as pad;
 use super::restoring::{came_over, coming_over};
 use super::{App, locked};
@@ -9,8 +9,6 @@ use deck_files::pretend::{Pretend, Watched, tone};
 use deck_files::song_file::{SongFile, Sound, write_new};
 use deck_files::{CameOver, samples};
 use deck_files::{Saved, names, open, save_as_before};
-use deck_recorder::Recorder;
-use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -20,16 +18,6 @@ use std::time::{Duration, Instant};
 
 const MP3: &[u8] = include_bytes!("../../../deck-files/src/tones/tone.mp3");
 const FLAC: &[u8] = include_bytes!("../../../deck-files/src/tones/tone.flac");
-
-struct Nobody;
-
-impl Window for Nobody {
-    fn tell(&self, _: &str, _: impl Serialize + Clone) {}
-}
-
-fn song_of(app: &App) -> Song {
-    app.look(Recorder::to_save)
-}
 
 /// Puts a file on a pad, and gives the pad with its sample.
 fn use_sound(app: &App, folder: &Path, name: &str, sound: &[u8], part: u8) -> (Part, Sample) {

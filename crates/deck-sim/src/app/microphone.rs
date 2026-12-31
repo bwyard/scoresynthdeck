@@ -217,7 +217,8 @@ fn new_number(now: SystemTime) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::super::news::LISTEN_EVERY;
-    use super::super::pretend::{Notebook, heard_by, names, told};
+    use super::super::pretend::heard_by;
+    use super::super::pretend::window::{Notebook, names, told};
     use super::*;
     use crate::audio::Moment;
     use crate::mic::Ear;
@@ -269,7 +270,7 @@ mod tests {
         let ear = Arc::new(Ear::new(8_000));
         app.listen_to(Microphone::pretend(Arc::clone(&ear)));
         ear.pulse.lose();
-        assert_eq!(names(&told(&app, [])), ["microphone"]);
+        assert_eq!(names(&told(&app)), ["microphone"]);
     }
 
     #[test]
@@ -284,10 +285,10 @@ mod tests {
             tick: 0,
         });
         (0..8_000).for_each(|_| ear.sound.push(0.5).unwrap());
-        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        assert_eq!(names(&told(&app)), Vec::<&str>::new());
         app.close_microphone();
         app.go_on_with(Song::default());
-        assert_eq!(names(&told(&app, [])), Vec::<&str>::new());
+        assert_eq!(names(&told(&app)), Vec::<&str>::new());
         assert!(app.look(|recorder| recorder.song().is_empty()));
     }
 
@@ -297,7 +298,7 @@ mod tests {
         app.listen_to(Microphone::pretend(Arc::new(Ear::new(8_000))));
         let long_ago = Instant::now().checked_sub(LONGEST_WAIT + LISTEN_EVERY);
         locked(&app.listening).as_mut().unwrap().playing = long_ago.unwrap();
-        assert_eq!(names(&told(&app, [])), ["microphone"]);
+        assert_eq!(names(&told(&app)), ["microphone"]);
         assert!(locked(&app.listening).is_none());
     }
 
@@ -316,7 +317,7 @@ mod tests {
         let loudness = |app: &App| {
             let window = Notebook::default();
             app.tell_loudness(&window);
-            locked(&window.0).clone()
+            window.told()
         };
         assert_eq!(loudness(&app), []);
         let ear = Arc::new(Ear::new(8_000));

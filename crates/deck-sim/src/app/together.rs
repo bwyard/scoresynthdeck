@@ -2,9 +2,8 @@
 //! our own, loops of different length, a fill, an ending and a swing.
 
 use super::App;
-use super::faults::told;
-use super::news::Window;
 use super::pretend::speaker::{Plugs, RATE, USUAL};
+use super::pretend::window::{Nobody, song_of, told};
 use crate::loops;
 use deck_core::{
     Arrange, BAR, BEAT, Change, Ending, EndingKind, Extra, KEYS, Layer, Note, Order, Output, Part,
@@ -13,7 +12,6 @@ use deck_core::{
 use deck_files::pretend::tone;
 use deck_files::samples;
 use deck_recorder::Recorder;
-use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -21,12 +19,6 @@ use std::time::{Duration, Instant};
 const PAD: u8 = 2;
 /// The layers of the song, from the bottom.
 const NAMES: [&str; 3] = ["Big mono", "Drip", "Warm poly"];
-
-struct Nobody;
-
-impl Window for Nobody {
-    fn tell(&self, _: &str, _: impl Serialize + Clone) {}
-}
 
 fn note(at: i64, note: u8, voice: Part) -> Note {
     Note {
@@ -114,10 +106,6 @@ fn made(app: App) -> (tempfile::TempDir, App) {
     });
     app.go_on_with(song);
     (folder, app)
-}
-
-fn song_of(app: &App) -> Song {
-    app.look(Recorder::to_save)
 }
 
 fn sound(song: &Song) -> Vec<f32> {

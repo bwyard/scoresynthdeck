@@ -1,8 +1,7 @@
 //! Hold to repeat from a MIDI pad to the recording, the window and the saved song.
 
-use super::faults::told;
-use super::news::Window;
 use super::pretend::speaker::{Plugs, RATE, USUAL};
+use super::pretend::window::{Nobody, told};
 use super::{App, locked};
 use crate::midi::Device;
 use deck_core::{BEAT, Change, Event, Grid, NoteLength, Order, SOUNDS, STEP, Shape};
@@ -91,12 +90,6 @@ fn a_pad_that_is_held_on_a_midi_device_is_recorded_hit_by_hit() {
     // One hold is one undo, also while it still records.
     app.step(Order::Song, Recorder::undone);
     assert_eq!(notes(&app), []);
-}
-
-struct Nobody;
-
-impl Window for Nobody {
-    fn tell(&self, _: &str, _: impl serde::Serialize + Clone) {}
 }
 
 /// "zero" of the numbers.

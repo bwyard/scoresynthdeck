@@ -98,7 +98,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::pretend::told;
+    use super::super::pretend::window::told_after;
     use super::*;
     use deck_panel::{Button, Control};
     use serde_json::json;
@@ -107,7 +107,7 @@ mod tests {
     fn the_loop_and_the_buttons_reach_the_window() {
         let app = App::quiet();
         let _ = app.wires.controls.push(Control::Press(Button::Undo).into());
-        let told = told(
+        let told = told_after(
             &app,
             [Heard::Step { step: -3 }, Heard::Loop { part: 1, note: 33 }],
         );

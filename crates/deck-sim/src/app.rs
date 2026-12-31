@@ -7,7 +7,7 @@ mod news;
 mod opening;
 mod playing;
 #[cfg(test)]
-mod pretend;
+pub mod pretend;
 #[cfg(test)]
 mod pulls;
 mod record;

@@ -3,6 +3,7 @@
 
 use super::news::Window;
 use super::pretend::speaker::{RATE, filled, on};
+use super::pretend::window::told;
 use super::{App, locked};
 use crate::gear::{self, Chosen};
 use deck_core::{Alone, Change, Event, KEYS, Layer, Order, Song, Take};
@@ -87,22 +88,6 @@ fn steps_of(disk: &Pretend, does: impl Fn(&Pretend)) -> usize {
     disk.goes(Goes::Well);
     does(&disk);
     disk.steps()
-}
-
-#[derive(Clone, Default)]
-struct Notebook(Arc<Mutex<Vec<(String, Value)>>>);
-
-impl Window for Notebook {
-    fn tell(&self, what: &str, details: impl Serialize + Clone) {
-        let details = serde_json::to_value(details).unwrap();
-        locked(&self.0).push((what.to_owned(), details));
-    }
-}
-
-pub fn told(app: &App) -> Vec<(String, Value)> {
-    let window = Notebook::default();
-    app.pass_on(&window);
-    locked(&window.0).clone()
 }
 
 /// What the window is told of a trouble that began or is over.

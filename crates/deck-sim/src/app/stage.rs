@@ -193,8 +193,8 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::faults::told;
     use super::super::pretend::speaker::{Plugs, RATE, USUAL};
+    use super::super::pretend::window::{Nobody, song_of, told};
     use super::*;
     use crate::midi::Device;
     use deck_core::loudest;
@@ -206,17 +206,6 @@ mod tests {
 
     /// At 240 beats in a minute.
     const BAR_FRAMES: usize = RATE as usize;
-
-    #[derive(Clone)]
-    struct Nobody;
-
-    impl Window for Nobody {
-        fn tell(&self, _: &str, _: impl serde::Serialize + Clone) {}
-    }
-
-    fn song_of(app: &App) -> Song {
-        app.look(Recorder::to_save)
-    }
 
     fn open(section: usize) -> Change {
         let how = Arrange::Open { section };

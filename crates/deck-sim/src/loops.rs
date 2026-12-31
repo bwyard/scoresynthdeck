@@ -136,6 +136,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::pretend::window::orders;
     use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
     use deck_files::pretend::Pretend;
     use deck_files::pretend::{steps_for_five_more, with_a_missing_sample};
@@ -333,10 +334,6 @@ mod tests {
             ]
         );
         Ok(())
-    }
-
-    fn orders(app: &App) -> Vec<Order> {
-        std::iter::from_fn(|| app.wires.orders.pop()).collect()
     }
 
     /// What is heard of the next two seconds, at its loudest.

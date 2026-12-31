@@ -1,6 +1,6 @@
 use super::*;
-use crate::app::faults::told;
 use crate::app::pretend::speaker::{Plugs, RATE, USUAL, filled, on};
+use crate::app::pretend::window::told;
 use crate::second_core::SecondCore;
 use deck_core::{Alone, Event, Heard, KEYS, Order, loudest};
 use serde_json::{Value, json};

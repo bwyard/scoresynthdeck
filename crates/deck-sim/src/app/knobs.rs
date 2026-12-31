@@ -184,7 +184,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::pretend::{Notebook, names, told};
+    use super::super::pretend::window::{Notebook, names, orders, told};
     use super::*;
     use crate::{gear, midi};
     use deck_controls::Jobs;
@@ -202,7 +202,7 @@ mod tests {
         app.learn(Some(job));
         turn(0);
         places.iter().copied().for_each(turn);
-        locked(&window.0).clone()
+        window.told()
     }
 
     #[test]
@@ -290,7 +290,7 @@ mod tests {
         turned(&app, "thisSound", &[127, 32]);
         turned(&app, "knob2", &[127, 32]);
         assert_eq!(app.look(|recorder| recorder.song().layers[0].volume), 0.5);
-        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let orders: Vec<_> = orders(&app);
         let is_volume = |order: &Order| matches!(order, Order::Play(Event::Volume { .. }));
         assert!(!orders.iter().any(is_volume));
         let (part, knob, value) = (0, 1, 0.25);
@@ -308,12 +308,12 @@ mod tests {
         };
         press(127);
         press(0);
-        let told_first = told(&app, []);
+        let told_first = told(&app);
         assert_eq!(names(&told_first), ["midi"]);
         assert_eq!(told_first[0].1["assigned"][0]["job"], json!("undo"));
         press(127);
         let wanted = json!({ "kind": "do", "command": "undo" });
-        assert_eq!(told(&app, []), [("control".to_owned(), wanted)]);
+        assert_eq!(told(&app), [("control".to_owned(), wanted)]);
     }
 
     #[test]
@@ -322,7 +322,7 @@ mod tests {
         let app = App::quiet();
         let song = app.look(Recorder::to_save);
         app.bend(5);
-        let news = told(&app, []);
+        let news = told(&app);
         assert_eq!(names(&news), ["midi"]);
         assert_eq!(news[0].1["bend"], json!(5));
         app.keep_gear_in(place.path());
@@ -339,7 +339,7 @@ mod tests {
         let app = App::quiet();
         turned(&app, "volume", &[]);
         let song = app.look(Recorder::to_save);
-        told(&app, []);
+        told(&app);
         app.keep_gear_in(place.path());
         assert_eq!(app.look(Recorder::to_save), song);
         let read = gear::read(place.path());
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(again.assigned(), locked(&app.jobs).assigned());
         assert_eq!(again.assigned().len(), 1);
         app.forget(None);
-        told(&app, []);
+        told(&app);
         app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).jobs, []);
     }
@@ -373,7 +373,7 @@ mod tests {
                 device.hear(&app.reach(), &[0xB0, 21, value]);
                 app.turn_all(&window);
             }
-            let has_told = !locked(&window.0).is_empty() || !told(&app, []).is_empty();
+            let has_told = !window.told().is_empty() || !told(&app).is_empty();
             assert!(has_told || !app.wires.orders.is_empty(), "{id}");
         }
     }

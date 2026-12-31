@@ -247,6 +247,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::pretend::window::Nobody;
     use deck_core::{BEAT, Change, Event, Extra, Layer, Movement, Note, Order, SOUNDS, Shape};
     use deck_files::pretend::tone;
     use deck_files::pretend::{Goes, Pretend};
@@ -257,12 +258,6 @@ mod tests {
     use std::io::ErrorKind;
     use std::path::Path;
     use std::sync::Arc;
-
-    struct Nobody;
-
-    impl Window for Nobody {
-        fn tell(&self, _: &str, _: impl Serialize + Clone) {}
-    }
 
     fn playing(part: u8, to: Part) -> App {
         let app = App::quiet();

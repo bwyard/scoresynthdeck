@@ -130,7 +130,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::pretend::{names, told};
+    use super::super::pretend::window::{names, orders, told_after};
     use super::*;
     use deck_core::{Heard, NoteChange, Output, Source, Speakers, StripDial};
     use serde_json::json;
@@ -200,7 +200,7 @@ mod tests {
             value,
         };
         let live = |event| Heard::Live { at: None, event };
-        told(&app, [live(place(0.9))]);
+        told_after(&app, [live(place(0.9))]);
         let output = Output {
             speakers: Speakers::Left,
             ..Song::default().mix.beat
@@ -210,13 +210,13 @@ mod tests {
             output,
         };
         app.edit(left).unwrap();
-        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let orders: Vec<_> = orders(&app);
         let [Order::Song(_), Order::Play(event)] = &orders[..] else {
             panic!("{orders:?}");
         };
         assert_eq!(*event, place(0.5));
         // The deck says what it did, as always, and that is what the window and the song get.
-        let told = told(&app, [live(*event)]);
+        let told = told_after(&app, [live(*event)]);
         assert!(told.iter().any(|(what, _)| what == "parts"));
         app.look(|recorder| assert_eq!(recorder.parts()[3], Song::default().parts[3]));
         app.edit(left).unwrap();
@@ -237,7 +237,7 @@ mod tests {
             note,
             velocity: 1.0,
         };
-        let told = told(
+        let told = told_after(
             &app,
             [live(0, press), live(90, Event::NoteOff { part, note })],
         );
@@ -256,7 +256,7 @@ mod tests {
             note: 72,
             velocity: 1.0,
         });
-        told(&app, [kick, bell]);
+        told_after(&app, [kick, bell]);
         let kept = app.look(Recorder::to_save).parts;
         assert_eq!(kept[1].knobs[0].to_bits(), value.to_bits());
         assert_eq!(kept[7], deck_core::first_parts()[7]);
@@ -268,7 +268,7 @@ mod tests {
             part: 2,
             value: 7.0,
         };
-        let told = told(&App::quiet(), [Heard::Live { at: None, event }]);
+        let told = told_after(&App::quiet(), [Heard::Live { at: None, event }]);
         assert_eq!(names(&told), ["live", "parts"]);
         assert_eq!(told[1].1[2]["volume"], json!(1.0));
     }

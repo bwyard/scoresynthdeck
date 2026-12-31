@@ -2,8 +2,8 @@
 
 use super::next_song::LAST;
 use super::*;
-use crate::app::faults::told;
 use crate::app::pretend::speaker::{Plugs, RATE, USUAL};
+use crate::app::pretend::window::{Nobody, Told, song_of, told};
 use crate::app::stage::LOCKED;
 use deck_core::{BAR, Change, Event, KEYS, Layer, Note, Part, SAMPLE, STEP, Sample, Take, Wave};
 use deck_files::Saved;
@@ -17,24 +17,11 @@ use std::time::{Duration, Instant};
 const BAR_FRAMES: usize = RATE as usize;
 const NOTES: [u8; 3] = [40, 50, 60];
 
-type Told = Vec<(String, Value)>;
-
-#[derive(Clone)]
-struct Nobody;
-
-impl Window for Nobody {
-    fn tell(&self, _: &str, _: impl serde::Serialize + Clone) {}
-}
-
 struct Stage {
     folder: tempfile::TempDir,
     plugs: Plugs,
     app: App,
     names: Vec<String>,
-}
-
-fn song_of(app: &App) -> Song {
-    app.look(Recorder::to_save)
 }
 
 fn note_of(song: &Song) -> u8 {

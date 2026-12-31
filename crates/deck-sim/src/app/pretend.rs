@@ -1,19 +1,18 @@
 pub mod speaker;
+pub mod window;
 
-use super::news::Window;
 use super::{App, locked};
 use crate::audio::{self, Moment, Wires};
 use crate::beat::{Beat, cables};
 use crate::mic::Ear;
 use crate::mic::Microphone;
-use deck_core::{Change, Event, Heard, Order};
+use deck_core::{Change, Event, Order};
 use deck_recorder::Recorder;
-use serde::Serialize;
-use serde_json::Value;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::mpsc::channel;
-use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use window::{Told, names, told};
 
 impl App {
     /// An app without a sound card, keyboards or a folder.
@@ -133,37 +132,6 @@ impl App {
     }
 }
 
-#[derive(Clone, Default)]
-pub struct Notebook(pub Arc<Mutex<Vec<(String, Value)>>>);
-
-impl Window for Notebook {
-    fn tell(&self, what: &str, details: impl Serialize + Clone) {
-        let details = serde_json::to_value(details).unwrap();
-        locked(&self.0).push((what.to_owned(), details));
-    }
-}
-
-pub fn told(app: &App, happened: impl IntoIterator<Item = Heard>) -> Vec<(String, Value)> {
-    for what in happened {
-        app.wires.heard.force_push(what);
-    }
-    let window = Notebook::default();
-    app.pass_on(&window);
-    // The time is another one at every start.
-    let mut told = locked(&window.0).clone();
-    for (what, how) in &mut told {
-        if what == "control" {
-            let at = how.as_object_mut().unwrap().remove("at");
-            assert!(at.is_some_and(|at| at.as_u64() > Some(1_700_000_000_000)));
-        }
-    }
-    told
-}
-
-pub fn names(told: &[(String, Value)]) -> Vec<&str> {
-    told.iter().map(|(what, _)| what.as_str()).collect()
-}
-
 pub fn with_bars(app: &App, bars: u8) {
     app.step(Order::Song, |recorder| {
         recorder.edited(Change::Bars { bars })
@@ -191,10 +159,10 @@ pub fn record_note(app: &App) {
 }
 
 /// An open microphone that hears this from now on, for one round.
-pub fn heard_by(app: &App, level: f32) -> Vec<(String, Value)> {
+pub fn heard_by(app: &App, level: f32) -> Told {
     let ear = Arc::new(Ear::new(8_000));
     app.listen_to(Microphone::pretend(Arc::clone(&ear)));
-    assert_eq!(names(&told(app, [])), Vec::<&str>::new());
+    assert_eq!(names(&told(app)), Vec::<&str>::new());
     let now = Instant::now();
     ear.began.set(now).unwrap();
     app.wires.moments.force_push(Moment {
@@ -207,7 +175,7 @@ pub fn heard_by(app: &App, level: f32) -> Vec<(String, Value)> {
             for _ in 0..8_000 {
                 ear.sound.push(level).unwrap();
             }
-            told(app, [])
+            told(app)
         })
         .collect()
 }
