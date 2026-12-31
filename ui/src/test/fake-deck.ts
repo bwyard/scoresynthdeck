@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
 import { RACK, withEffects } from './fake-effects';
+import { partAfter } from './fake-parts';
 import { createFakeSampler } from './fake-sampler';
 import { createFakeShow } from './fake-show';
 import type { Deck, Listeners, News } from '../deck';
@@ -867,14 +868,10 @@ export const createFakeDeck = (
     const isNote = event.kind === 'noteOn' || event.kind === 'noteOff';
     tell('live', isKey && isNote ? { ...event, part: keysPart } : event);
     if (event.kind === 'noteOn' && isKey) tell('key', event.note);
-    if (event.kind === 'strip') {
-      const { dial, value } = event;
-      setPart(event.part, (part) => ({
-        ...part,
-        strip: { ...NO_STRIP, ...part.strip, [dial]: within(value, 0, 1) },
-      }));
-      tell('parts', [...partsNow()]);
-    }
+    if (!('part' in event)) return;
+    const old = partsNow()[event.part];
+    setPart(event.part, (part) => partAfter(part, event));
+    if (partsNow()[event.part] !== old) tell('parts', [...partsNow()]);
   };
   /** Another side in Groups puts pads and keys back in the middle. */
   const placeAnew = (how: Change) => {
@@ -936,8 +933,10 @@ export const createFakeDeck = (
     if (isMoved) setWay(what, way);
     return Promise.resolve(song);
   };
+  let savedParts: readonly Part[] = [...partsNow()];
   const save = () => {
     saved = new Map([...saved, [SAVED, song]]);
+    savedParts = [...partsNow()];
     return SAVED;
   };
   const everything = (): Everything => ({
@@ -1247,6 +1246,9 @@ export const createFakeDeck = (
       song = { ...(saved.get(name) ?? song), canUndo: false };
       before = [];
       isPicked = !hasMusic(song) && song.bars !== EMPTY.bars;
+      savedParts.forEach((part, at) => {
+        setPart(at, () => part);
+      });
       return Promise.resolve(everything());
     }),
     begin: vi.fn<Deck['begin']>(() =>

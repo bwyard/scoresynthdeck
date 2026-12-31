@@ -217,9 +217,9 @@ it('turns its knobs with the mouse, the wheel and the keyboard', async () => {
   expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.6 });
   await fireEvent.pointerUp(knob, { pointerId: 1 });
   await fireEvent.wheel(knob, { deltaY: 1 });
-  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.47 });
+  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.57 });
   knob.focus();
   await user.keyboard('{ArrowUp}');
-  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.55 });
-  expect(knob).toHaveAttribute('aria-valuetext', 'Brightness 50');
+  expect(deck.play).toHaveBeenLastCalledWith({ kind: 'knob', part: 0, knob: 1, value: 0.62 });
+  expect(knob).toHaveAttribute('aria-valuetext', 'Brightness 62');
 });

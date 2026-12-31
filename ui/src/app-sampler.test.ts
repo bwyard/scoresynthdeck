@@ -157,7 +157,8 @@ describe('own samples', () => {
     expect(knob(0)).toMatchObject({ part: 0, value: 0.2 });
     touch(/^Drag Start/, 1, 'pointermove');
     expect(knob(0)?.value).toBeLessThan(1);
-    touch(/^Drag Start/, 1, 'pointerup');
+    touch(/^Drag Start/, 0.1, 'pointermove');
+    touch(/^Drag Start/, 0.1, 'pointerup');
     touch(/^Drag Start/, 0.7);
     expect(knob(1)).toMatchObject({ value: 0.7 });
   });
