@@ -2,7 +2,7 @@
 
 use deck_core::{
     Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Part, Route,
-    STEP, Song, first_parts, loudest, render,
+    STEP, Song, Span, SpanChange, Track, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -240,6 +240,73 @@ fn a_new_layer_waits_for_a_note_and_there_is_only_one_that_waits() {
     assert!(!played.is_empty());
     assert_eq!(played.layers[0].notes[0].voice, first_parts()[2]);
     assert_eq!(played.changed(Change::NewLayer).layers.len(), 2);
+}
+
+#[test]
+fn a_layer_keeps_its_sound_without_notes_and_the_next_note_has_it() {
+    let mut own = first_parts()[9];
+    own.volume = 0.3;
+    let mut old = song();
+    old.layers[1].notes = vec![Note {
+        voice: own,
+        ..note(0, 60)
+    }];
+    old.layers.push(old.layers[1].clone());
+    let (index, at) = (0, 2 * STEP);
+    let empty = [1, 2].into_iter().fold(old, |song, layer| {
+        after(song, NoteChange::Remove { layer, index })
+    });
+    for layer in [1, 2] {
+        assert_eq!(empty.layers[layer].voice(), Some(&own));
+        let add = |part| NoteChange::Add {
+            layer,
+            at,
+            length: STEP,
+            part,
+            note: 64,
+        };
+        let filled = after(empty.clone(), add(KEYS));
+        assert_eq!(filled.layers[layer].notes[0].voice, own);
+        assert_eq!(filled.layers[layer].sound, None);
+        // Another pad brings its own sound.
+        let hit = after(empty.clone(), add(2));
+        assert_eq!(hit.layers[layer].notes[0].voice, first_parts()[2]);
+    }
+    let (from, to, layer) = (0, BAR, 1);
+    let span = Span {
+        track: Track::Layer { layer },
+        from,
+        to,
+    };
+    let how = SpanChange::TakeAway { span };
+    let filled = after(
+        empty.clone(),
+        NoteChange::Like {
+            layer,
+            index,
+            at,
+            length: STEP,
+            note: 64,
+        },
+    );
+    assert_eq!(filled, empty);
+    assert_eq!(empty.clone().changed(Change::Notes { how }), empty);
+}
+
+#[test]
+fn every_sound_that_is_added_waits_in_a_layer_of_its_own() {
+    let [rain, bell] = [first_parts()[4], first_parts()[5]];
+    let sounds = [rain, bell].map(|voice| Change::NewSound { voice });
+    let song = sounds.into_iter().fold(Song::default(), Song::changed);
+    let waiting: Vec<_> = song.layers.iter().map(Layer::voice).collect();
+    assert_eq!(waiting, [Some(&rain), Some(&bell)]);
+    assert!(song.is_sound() && song.is_empty());
+    assert_eq!(song.clone().changed(Change::NewLayer).layers.len(), 3);
+    let (layer, knob) = (1, Some(1));
+    let mut voice = bell;
+    voice.knobs[1] = 0.9;
+    let turned = song.changed(Change::Voice { layer, voice, knob });
+    assert_eq!(turned.layers[1].voice(), Some(&voice));
 }
 
 #[test]

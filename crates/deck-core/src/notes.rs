@@ -5,7 +5,7 @@ use crate::extra::Extra;
 use crate::mix::Route;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Change, Layer, Note, STEP, Song};
-use crate::synth::Event;
+use crate::synth::{Event, KEYS};
 use serde::{Deserialize, Serialize};
 
 /// Changes one note of the open part. A note of a layer is counted from the first one in it.
@@ -230,10 +230,12 @@ impl Song {
         let can_be =
             note.note < NOTES && (0..loop_length).contains(&note.at) && note.velocity.is_finite();
         if let Some(layer) = self.layers.get_mut(layer).filter(|_| can_be) {
-            layer.notes.push(Note {
-                length: note.length.clamp(1, loop_length),
-                velocity: note.velocity.clamp(0.0, 1.0),
-                ..note
+            layer.with_notes(|notes| {
+                notes.push(Note {
+                    length: note.length.clamp(1, loop_length),
+                    velocity: note.velocity.clamp(0.0, 1.0),
+                    ..note
+                });
             });
         }
         self
@@ -248,7 +250,9 @@ impl Song {
         else {
             return self;
         };
-        let Some(voice) = self.parts.get(usize::from(part)).copied() else {
+        let waiting = self.layers.get(layer).and_then(|layer| layer.sound);
+        let own = waiting.filter(|_| part == KEYS);
+        let Some(voice) = own.or_else(|| self.parts.get(usize::from(part)).copied()) else {
             return self;
         };
         let added = Note {
@@ -321,7 +325,9 @@ impl Song {
                 if let Some(layer) = self.layers.get_mut(layer)
                     && index < layer.notes.len()
                 {
-                    layer.notes.remove(index);
+                    layer.with_notes(|notes| {
+                        notes.remove(index);
+                    });
                 }
             }
             NoteChange::Pitch { layer, index, note } if note < NOTES => {

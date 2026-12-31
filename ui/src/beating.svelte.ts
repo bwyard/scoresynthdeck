@@ -47,7 +47,6 @@ export const createBeating = (tape: Pick<Tape, 'song' | 'step'>) => {
       beatSteps(beatOf(tape.song, part), ticks).filter(
         ({ at }) => page && at >= page.from && at < page.to,
       ),
-    /** Says which notes of these sounds are not on the steps that are shown. */
     missedBy: (parts: readonly number[]) => {
       const beat = parts.flatMap((part) => beatOf(tape.song, part));
       const texts = [page && elsewhere(beat, grid, page), showing(beat, grid)];

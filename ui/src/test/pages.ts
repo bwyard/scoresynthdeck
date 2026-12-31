@@ -58,7 +58,7 @@ export const FURTHER = [
   { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
   { page: 'Length of the loop', way: ['Build', /^Loop /], label: 'Loop' },
   { page: 'More of Beat grid', way: ['Beat grid', 'More'], label: 'Swing' },
-  { page: 'Steps of one sound', way: TO_STEPS, there: 'Row' },
+  { page: 'Steps of this sound', way: TO_STEPS, there: 'Row' },
   { page: 'More of its steps', way: [...TO_STEPS, 'More'], label: 'A step is' },
   { page: 'More of Build', way: ['Build', 'Copy', 'More'], label: 'Place' },
   { page: 'Name of a part', way: ['Build', /^Name of this part/], label: 'Name of this part' },

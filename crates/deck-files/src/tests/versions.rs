@@ -21,6 +21,17 @@ fn an_empty_layer_is_saved_as_any_other_and_makes_a_sound_file() -> Result<()> {
 }
 
 #[test]
+fn a_layer_that_waits_with_a_sound_is_saved_with_it() -> Result<()> {
+    let place = tempfile::tempdir()?;
+    let voice = deck_core::first_parts()[3];
+    let song = beat().changed(Change::NewSound { voice });
+    save(place.path(), "song-1", &song)?;
+    assert_eq!(open(place.path(), "song-1")?, song);
+    assert_eq!(song.layers[0].voice(), Some(&voice));
+    Ok(())
+}
+
+#[test]
 fn a_split_that_needs_to_be_known_gets_a_new_format_and_any_other_keeps_its_own() -> Result<()> {
     let place = tempfile::tempdir()?;
     let read = || std::fs::read_to_string(place.path().join("song-1.json"));

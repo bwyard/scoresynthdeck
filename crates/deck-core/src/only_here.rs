@@ -23,8 +23,8 @@ fn level_followed(before: Level, now: Level, here: Level) -> Level {
 
 /// Everything in a layer but its level and where it goes.
 fn has_music_of(layer: &Layer, other: &Layer) -> bool {
-    (&layer.notes, &layer.take, &layer.lines, &layer.sweep)
-        == (&other.notes, &other.take, &other.lines, &other.sweep)
+    (&layer.notes, &layer.sound) == (&other.notes, &other.sound)
+        && (&layer.take, &layer.lines, &layer.sweep) == (&other.take, &other.lines, &other.sweep)
 }
 
 fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
@@ -32,6 +32,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
     let mut layer = Layer {
         id: here.id,
         notes: followed(&before.notes, now.notes.clone(), here.notes),
+        sound: followed(&before.sound, now.sound, here.sound),
         together: here.together,
         take: followed(&before.take, now.take.clone(), here.take),
         lines: followed(&before.lines, now.lines.clone(), here.lines),
@@ -42,6 +43,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
         ..Layer::default()
     };
     layer.set_level(level);
+    layer.sound = layer.sound.filter(|_| layer.is_empty());
     layer
 }
 

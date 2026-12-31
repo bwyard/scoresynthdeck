@@ -154,7 +154,7 @@ impl Song {
                     && has_place
                     && !layer.notes.iter().any(is_same)
                 {
-                    layer.notes.push(note);
+                    layer.with_notes(|notes| notes.push(note));
                 }
                 self
             }
@@ -174,16 +174,18 @@ impl Song {
         match span.track {
             Track::Layer { layer } => {
                 if let Some(layer) = self.layers.get_mut(layer) {
-                    let notes = std::mem::take(&mut layer.notes).into_iter();
-                    layer.notes = notes
-                        .filter_map(|note| {
-                            if span.has(note.at) {
-                                change(note)
-                            } else {
-                                Some(note)
-                            }
-                        })
-                        .collect();
+                    layer.with_notes(|notes| {
+                        let old = std::mem::take(notes).into_iter();
+                        *notes = old
+                            .filter_map(|note| {
+                                if span.has(note.at) {
+                                    change(note)
+                                } else {
+                                    Some(note)
+                                }
+                            })
+                            .collect();
+                    });
                 }
                 self
             }
