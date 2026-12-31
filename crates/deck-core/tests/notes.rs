@@ -1,8 +1,8 @@
 //! Changing one note at a time.
 
 use deck_core::{
-    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Route, STEP,
-    Song, first_parts, loudest, render,
+    Alone, Arrange, BAR, Change, Deck, Extra, KEYS, Layer, Note, NoteChange, Order, Part, Route,
+    STEP, Song, Span, SpanChange, Track, first_parts, loudest, render,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -55,6 +55,56 @@ fn a_new_note_takes_one_step_and_has_the_sound_of_its_part() {
 }
 
 #[test]
+fn all_notes_of_a_layer_get_another_sound_and_stay_as_loud_as_they_were() {
+    let new = first_parts()[2];
+    let give = |song: Song, voice| {
+        let (layer, knob) = (1, None);
+        song.changed(Change::Voice { layer, voice, knob })
+    };
+    let given = give(song(), new);
+    for (note, before) in given.layers[1].notes.iter().zip(&song().layers[1].notes) {
+        let voice = Part {
+            volume: before.voice.volume,
+            ..new
+        };
+        assert_eq!(*note, Note { voice, ..*before });
+    }
+    let broken = Part {
+        volume: f32::NAN,
+        ..new
+    };
+    assert_eq!(give(song(), broken), song());
+    let mut two_sounds = song();
+    two_sounds.layers[1].notes[0].voice = new;
+    assert_eq!(give(two_sounds.clone(), first_parts()[4]), two_sounds);
+    let how = NoteChange::Remove { layer: 1, index: 0 };
+    assert_eq!(
+        after(two_sounds, how).layers[1].voice(),
+        Some(&first_parts()[9])
+    );
+}
+
+#[test]
+fn a_turned_knob_of_a_layer_leaves_all_other_knobs_of_its_notes_alone() {
+    let mut words = song();
+    words.layers[1].notes[0].voice.knobs = [0.1, 0.2, 0.3, 0.4];
+    words.layers[1].notes[1].voice.knobs = [0.5, 0.6, 0.7, 0.8];
+    let turn = |knob| {
+        let mut voice = words.layers[1].notes[0].voice;
+        voice.knobs[1] = 0.9;
+        let layer = 1;
+        let turned = words.clone().changed(Change::Voice { layer, voice, knob });
+        let knobs = turned.layers[1].notes.iter().map(|note| note.voice.knobs);
+        knobs.collect::<Vec<_>>()
+    };
+    assert_eq!(turn(Some(1)), [[0.1, 0.9, 0.3, 0.4], [0.5, 0.9, 0.7, 0.8]]);
+    assert_eq!(
+        turn(Some(200)),
+        [[0.1, 0.2, 0.3, 0.4], [0.5, 0.6, 0.7, 0.8]]
+    );
+}
+
+#[test]
 fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
     let how = |loudness, length| NoteChange::Write {
         layer: 0,
@@ -72,6 +122,34 @@ fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
     let wild = after(song(), how(7.0, -4)).layers[0].notes[0];
     assert_eq!((wild.velocity, wild.length), (1.0, 1));
     assert_eq!(after(song(), how(f32::NAN, 80)), song());
+}
+
+#[test]
+fn a_note_like_another_one_has_its_sound_and_its_loudness_and_nothing_else_of_it() {
+    let rare = NoteChange::Chance {
+        layer: 1,
+        index: 0,
+        chance: 25,
+    };
+    let how = NoteChange::Like {
+        layer: 1,
+        index: 0,
+        at: 5 * STEP,
+        length: STEP,
+        note: 67,
+    };
+    let before = after(song(), rare);
+    let added = after(before.clone(), how);
+    let wanted = Note {
+        at: 5 * STEP,
+        length: STEP,
+        ..note(0, 67)
+    };
+    assert_ne!(wanted.voice, first_parts()[3]);
+    assert_eq!(added.layers[1].notes[..2], before.layers[1].notes[..]);
+    assert_eq!(added.layers[1].notes[2..], [wanted]);
+    assert_eq!(added.changed_note(how), Some(wanted));
+    assert!(!how.is_turn(&before));
 }
 
 #[test]
@@ -162,6 +240,73 @@ fn a_new_layer_waits_for_a_note_and_there_is_only_one_that_waits() {
     assert!(!played.is_empty());
     assert_eq!(played.layers[0].notes[0].voice, first_parts()[2]);
     assert_eq!(played.changed(Change::NewLayer).layers.len(), 2);
+}
+
+#[test]
+fn a_layer_keeps_its_sound_without_notes_and_the_next_note_has_it() {
+    let mut own = first_parts()[9];
+    own.volume = 0.3;
+    let mut old = song();
+    old.layers[1].notes = vec![Note {
+        voice: own,
+        ..note(0, 60)
+    }];
+    old.layers.push(old.layers[1].clone());
+    let (index, at) = (0, 2 * STEP);
+    let empty = [1, 2].into_iter().fold(old, |song, layer| {
+        after(song, NoteChange::Remove { layer, index })
+    });
+    for layer in [1, 2] {
+        assert_eq!(empty.layers[layer].voice(), Some(&own));
+        let add = |part| NoteChange::Add {
+            layer,
+            at,
+            length: STEP,
+            part,
+            note: 64,
+        };
+        let filled = after(empty.clone(), add(KEYS));
+        assert_eq!(filled.layers[layer].notes[0].voice, own);
+        assert_eq!(filled.layers[layer].sound, None);
+        // Another pad brings its own sound.
+        let hit = after(empty.clone(), add(2));
+        assert_eq!(hit.layers[layer].notes[0].voice, first_parts()[2]);
+    }
+    let (from, to, layer) = (0, BAR, 1);
+    let span = Span {
+        track: Track::Layer { layer },
+        from,
+        to,
+    };
+    let how = SpanChange::TakeAway { span };
+    let filled = after(
+        empty.clone(),
+        NoteChange::Like {
+            layer,
+            index,
+            at,
+            length: STEP,
+            note: 64,
+        },
+    );
+    assert_eq!(filled, empty);
+    assert_eq!(empty.clone().changed(Change::Notes { how }), empty);
+}
+
+#[test]
+fn every_sound_that_is_added_waits_in_a_layer_of_its_own() {
+    let [rain, bell] = [first_parts()[4], first_parts()[5]];
+    let sounds = [rain, bell].map(|voice| Change::NewSound { voice });
+    let song = sounds.into_iter().fold(Song::default(), Song::changed);
+    let waiting: Vec<_> = song.layers.iter().map(Layer::voice).collect();
+    assert_eq!(waiting, [Some(&rain), Some(&bell)]);
+    assert!(song.is_sound() && song.is_empty());
+    assert_eq!(song.clone().changed(Change::NewLayer).layers.len(), 3);
+    let (layer, knob) = (1, Some(1));
+    let mut voice = bell;
+    voice.knobs[1] = 0.9;
+    let turned = song.changed(Change::Voice { layer, voice, knob });
+    assert_eq!(turned.layers[1].voice(), Some(&voice));
 }
 
 #[test]
@@ -278,7 +423,17 @@ fn what_can_not_be_done_changes_nothing() {
         part,
         note,
     };
+    let like = |index, at, note| NoteChange::Like {
+        layer,
+        index,
+        at,
+        length: STEP,
+        note,
+    };
     let nothing = [
+        like(2, 0, 60),
+        like(index, 2 * BAR, 60),
+        like(index, 0, 128),
         add(2, 0, 0, 60),
         add(1, -1, 0, 60),
         add(1, 2 * BAR, 0, 60),
@@ -347,6 +502,15 @@ fn note_changes() -> impl Strategy<Value = NoteChange> {
                 note,
             }
         }),
+        (place(), -BAR..10 * BAR, any::<u8>()).prop_map(|((layer, index), at, note)| {
+            NoteChange::Like {
+                layer,
+                index,
+                at,
+                length: STEP,
+                note,
+            }
+        }),
         place().prop_map(|(layer, index)| NoteChange::Remove { layer, index }),
         (place(), any::<u8>()).prop_map(|((layer, index), note)| NoteChange::Pitch {
             layer,
@@ -392,4 +556,14 @@ proptest! {
         prop_assert!(changed.is_sound());
         prop_assert_eq!(changed.layers.len(), 2);
     }
+}
+
+#[test]
+fn a_synth_that_waits_for_its_first_note_is_used() {
+    let voice = Part {
+        sound: 54,
+        ..first_parts()[0]
+    };
+    let waits = Song::default().changed(Change::NewSound { voice });
+    assert!(waits.synths_used().contains(&54));
 }

@@ -5,7 +5,7 @@ import { nameOf } from './help';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
-import { button, createStore, open, status, onScreen } from './test/app';
+import { button, createStore, open, status, onScreen, openSteps } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 it('shows nothing until it knows whether it is the deck or a computer', async () => {
@@ -148,7 +148,7 @@ describe('what the computer can say on a button', () => {
   it('says on a pad how much of the beat it plays', async () => {
     const { user } = await open();
     await user.keyboard('1');
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 1 of pad 1'));
     await user.click(button('Step 5 of pad 1'));
     await user.click(button('Main'));
@@ -162,8 +162,8 @@ it.each([true, false])(
     const { user } = await open({ device });
     const shown = onScreen();
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
-    expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
-    await user.click(shown.getByRole('button', { name: 'Beat' }));
+    expect(pages).toEqual(['Main', 'Beat grid', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
+    await openSteps(user);
     expect(shown.queryAllByRole('region', { name: /^Beat of pad/ })).toHaveLength(device ? 0 : 16);
   },
 );

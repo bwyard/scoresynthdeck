@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LONGEST_NAME, orderOf, partNote, placeWords, titleOf } from '../../arranging';
+  import { COMMANDS } from '../../commands';
   import NameBox from '../../glyphs/NameBox.svelte';
   import TitleButton from '../../glyphs/TitleButton.svelte';
   import type { Session } from '../../session.svelte';
@@ -97,12 +98,12 @@
         {/each}
       {/if}
       <i></i>
+      <Button onclick={() => session.show('grid')}>{COMMANDS.beat}</Button>
       <Button disabled={!arranging.canAdd} onclick={arranging.add}>Add</Button>
       <Button disabled={!arranging.canAdd} onclick={arranging.copy}>Copy</Button>
       {#if isArranged}
         <Button disabled={order.length === 1} onclick={arranging.remove}>Take out</Button>
       {/if}
-      <Button onclick={() => session.show('steps')}>Notes</Button>
     </footer>
   {/if}
 </div>

@@ -5,6 +5,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
+  import BackToGrid from '../../sigils/BackToGrid.svelte';
   import LoopButton from '../../sigils/LoopButton.svelte';
   import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
@@ -33,8 +34,9 @@
     path={['Build', whereText(tape.song), 'Layers']}
     next="100 is as loud as it was made"
   >
+    {#snippet before()}<BackToGrid {session} />{/snippet}
     <Button onclick={() => session.show('loops')}>Kept loops</Button>
-    <Button onclick={() => session.show('steps')}>Notes</Button>
+    <Button onclick={session.grid.openNotes}>Notes</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
@@ -48,7 +50,7 @@
             isOn={at === layering.at}
             aria-pressed={at === layering.at}
             onclick={() => {
-              layering.choose(at);
+              layering.pick(at);
             }}
             ><span class={{ muted }}>{name}</span>
             {#if about}<small>{about}</small>{/if}

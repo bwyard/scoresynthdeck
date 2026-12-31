@@ -13,7 +13,7 @@ import { straightMove } from '../slope';
 import { isSameDial } from '../sweep';
 import { layerName } from '../layers';
 import { isPartOff, NO_STRIP } from '../strip';
-import { AS_MADE, EMPTY, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
+import { AS_MADE, EMPTY, roundOf, STEP_TICKS, STEPS, TICKS_IN_BAR } from '../song';
 import type { Arrange } from '../types/Arrange';
 import type { Change } from '../types/Change';
 import type { ClickNote } from '../types/ClickNote';
@@ -104,13 +104,18 @@ const GROUPS = [
   },
   { name: 'Drums', presets: [starter('Big kick', 3, 0.9, 'Kicks')] },
 ];
-const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
-  sound: part === 0 ? 0 : 3,
+const PIANO_PART: Part = {
+  sound: 0,
   knobs: [0.5, 0.5, 0.5, 0.5],
-  note: 32 + part,
+  note: 32,
   volume: 0.5,
   shape: PLAIN,
   movement: STILL,
+};
+const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
+  ...PIANO_PART,
+  sound: part === 0 ? 0 : 3,
+  note: part === PIANO ? 60 : 32 + part,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 
@@ -189,8 +194,29 @@ const withBeaten = (song: Song, how: InBeat): Song => {
   if (how.kind === 'hitChance') return withChance(song, how, how.chance);
   return withMoved(song, how.part, [how.from, how.to]);
 };
+type Adding = Extract<NoteChange, { kind: 'add' | 'write' | 'like' }>;
+const isAdding = (how: NoteChange): how is Adding => ['add', 'write', 'like'].includes(how.kind);
+const addedTo = (layer: Layer, how: Adding): Note | undefined => {
+  const { at, length, note } = how;
+  if (how.kind === 'like') {
+    const other = layer.notes[how.index];
+    return other && { ...other, at, length, note, chance: ALWAYS };
+  }
+  const loudness = how.kind === 'write' ? how.loudness : 0.8;
+  const waiting =
+    how.part === PIANO && layer.voice && layer.notes.length === 0 ? layer.sounds[0] : undefined;
+  const sound = waiting ?? (how.part === 16 ? 'Bell' : 'Organ');
+  return { at, length, note, loudness, sound, part: how.part, chance: ALWAYS };
+};
+const withAdded = (song: Song, layer: Layer, how: Adding): Layer => {
+  const added = addedTo(layer, how);
+  const isInLoop = how.at >= 0 && how.at < roundOf(layer, song) * TICKS_IN_BAR;
+  if (!added || !isInLoop) return layer;
+  const sounds = [...new Set([...layer.sounds, added.sound])];
+  return { ...layer, sounds, notes: [...layer.notes, added] };
+};
 /** What is turned about a note of a layer. */
-const turnedIn = (how: Exclude<NoteChange, InBeat | { kind: 'remove' | 'add' | 'write' }>) => {
+const turnedIn = (how: Exclude<NoteChange, InBeat | Adding | { kind: 'remove' }>) => {
   const { kind, layer: _layer, index: _index, ...rest } = how;
   if (kind === 'sound') {
     const to = PARTS[how.part];
@@ -207,15 +233,7 @@ const withNote = (song: Song, how: NoteChange | BeatChange): Song => {
     if (at !== how.layer) return layer;
     if (how.kind === 'remove')
       return { ...layer, notes: layer.notes.filter((_, index) => index !== how.index) };
-    if (how.kind === 'add' || how.kind === 'write') {
-      const { at, length, note } = how;
-      const loudness = how.kind === 'write' ? how.loudness : 0.8;
-      // The last pad has a sound of its own.
-      const sound = how.part === 16 ? 'Bell' : 'Organ';
-      const added = { at, length, note, loudness, sound, part: how.part, chance: ALWAYS };
-      const sounds = [...new Set([...layer.sounds, added.sound])];
-      return { ...layer, sounds, notes: [...layer.notes, added] };
-    }
+    if (isAdding(how)) return withAdded(song, layer, how);
     if (how.kind === 'sound' && how.part >= PARTS.length) return layer;
     const notes = layer.notes.map((note, index) =>
       index === how.index ? { ...note, ...turnedIn(how) } : note,
@@ -250,7 +268,14 @@ const withNotes = (song: Song, track: Track, notes: readonly Note[]): Song =>
         ...song,
         layers: song.layers.map((layer, at) =>
           at === track.layer
-            ? { ...layer, notes: [...notes], sounds: [...new Set(notes.map(({ sound }) => sound))] }
+            ? {
+                ...layer,
+                notes: [...notes],
+                sounds:
+                  notes.length === 0 && layer.voice
+                    ? layer.sounds
+                    : [...new Set(notes.map(({ sound }) => sound))],
+              }
             : layer,
         ),
       }
@@ -450,9 +475,12 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
 
 const isEmpty = ({ muted, notes, sounds, lines, sweep }: Layer) =>
   !muted && !sweep && notes.length + sounds.length + lines.length === 0;
-type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' | 'split' }>;
+type LayerChange = Extract<
+  Change,
+  { kind: 'newLayer' | 'newSound' | 'removeLayer' | 'clearLines' | 'split' }
+>;
 const isLayerChange = (change: Change): change is LayerChange =>
-  ['newLayer', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
+  ['newLayer', 'newSound', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
 /** Here two notes with the same name have the same sound. */
 const withSplits = (layer: Layer): Layer => ({
   ...layer,
@@ -474,6 +502,11 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
     case 'newLayer':
       // It goes where the piano keys go, as in the engine. One that is empty is enough.
       return layers.some(isEmpty) ? layers : [...layers, { ...NEW_LAYER, output: mix.keys }];
+    case 'newSound': {
+      const { voice } = change;
+      const sounds = [SOUNDS[voice.sound]?.name ?? ''];
+      return [...layers, { ...NEW_LAYER, output: mix.keys, sounds, voice }];
+    }
     case 'removeLayer':
       return layers.toSpliced(change.layer, 1);
     case 'split':
@@ -483,6 +516,34 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
     case 'clearLines':
       return layers.filter(({ lines }) => lines.length === 0);
   }
+};
+
+const withVoice = ({ voice: given, ...layer }: Layer): Layer => {
+  const [name, ...others] = new Set(layer.notes.map(({ sound }) => sound));
+  const isNew = layer.notes.length + layer.lines.length === 0 && !layer.sung && !layer.sweep;
+  if (given && isNew) return { ...layer, voice: given };
+  if (name === undefined || others.length > 0) return layer;
+  const sound = SOUNDS.findIndex((it) => it.name === name);
+  return { ...layer, voice: given ?? { ...PIANO_PART, sound: Math.max(sound, 0) } };
+};
+const voiced = (song: Song, how: Extract<Change, { kind: 'voice' }>): Song => {
+  const { name = '' } = SOUNDS[how.voice.sound] ?? {};
+  const given = (layer: Layer) => ({
+    ...layer,
+    voice: how.voice,
+    sounds: [name],
+    notes: layer.notes.map((note) => ({ ...note, sound: name })),
+  });
+  const after = (layer: Layer): Layer => {
+    if (!layer.voice) return layer;
+    if (how.knob === null) return given(layer);
+    const knobs = layer.voice.knobs.map((value, knob) =>
+      knob === how.knob ? (how.voice.knobs[knob] ?? value) : value,
+    );
+    return { ...layer, voice: { ...layer.voice, knobs } };
+  };
+  const layers = song.layers.map((layer, at) => (at === how.layer ? after(layer) : layer));
+  return { ...song, layers };
 };
 
 type LevelChange = Extract<Change, { kind: 'mute' | 'when' | 'loudness' | 'round' }>;
@@ -636,7 +697,7 @@ const written = (
     | LevelChange
     | SweepChange
     | StripChange
-    | { kind: 'swing' | 'pull' | 'step' | 'hit' }
+    | { kind: 'swing' | 'pull' | 'step' | 'hit' | 'voice' }
   >,
 ): Song => {
   switch (change.kind) {
@@ -681,6 +742,7 @@ const altered = (song: Song, change: Exclude<Change, Setting>): Song => {
   if (isLayerChange(change)) return { ...song, layers: layersAfter(song, change) };
   if (change.kind === 'swing') return { ...song, swing: within(change.amount, 0, 1) };
   if (change.kind === 'sweep') return swept(song, change);
+  if (change.kind === 'voice') return voiced(song, change);
   if (change.kind === 'pull') return pulled(song, change);
   if (change.kind === 'step' || change.kind === 'hit') return withNote(song, change);
   if (isStripChange(change)) return stripped(song, change);
@@ -689,7 +751,7 @@ const altered = (song: Song, change: Exclude<Change, Setting>): Song => {
 /** A change to the song, as far as these tests need it. The real rules are tested in Rust. */
 const changed = (song: Song, change: Exclude<Change, Setting>): Song => {
   const next = altered(song, change);
-  return { ...next, longestMove: longestMove(next) };
+  return { ...next, layers: next.layers.map(withVoice), longestMove: longestMove(next) };
 };
 
 export const SAVED = 'song-1766000000';

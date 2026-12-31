@@ -1,3 +1,4 @@
+import { TO_NOTES, TO_STEPS } from './test/app';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
@@ -27,8 +28,10 @@ const describeIt = (element: Element, size: string) =>
 
 it.each([
   'Main',
-  'Beat',
-  'More of Beat',
+  'Beat grid',
+  'More of Beat grid',
+  'Steps of this sound',
+  'More of its steps',
   'Sounds',
   'Find a sound',
   'Songs',
@@ -89,11 +92,13 @@ it.each([
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
     'Pads it stops': ['Settings', 'Pads', page],
-    'More of Beat': ['Beat', 'More'],
+    'More of Beat grid': ['Beat grid', 'More'],
+    'Steps of this sound': TO_STEPS,
+    'More of its steps': [...TO_STEPS, 'More'],
     'More of Build': ['Build', 'Copy', 'More'],
-    Notes: ['Build', 'Notes'],
-    'More of Notes': ['Build', 'Notes', 'More'],
-    'What to show': ['Build', 'Notes', /^What to show/],
+    Notes: ['Build', ...TO_NOTES],
+    'More of Notes': ['Build', ...TO_NOTES, 'More'],
+    'What to show': ['Build', ...TO_NOTES, /^What to show/],
     Quantize: ['Build', 'More', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],

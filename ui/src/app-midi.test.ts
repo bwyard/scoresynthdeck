@@ -136,10 +136,10 @@ describe('what a MIDI device does', () => {
 
   it('is for the sound that is chosen', async () => {
     const { deck } = await open();
-    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0);
+    expect(deck.knobsTurn).toHaveBeenLastCalledWith(0, null);
     deck.tell('live', { kind: 'noteOn', part: 4, note: 36, velocity: 1 });
     await waitFor(() => {
-      expect(deck.knobsTurn).toHaveBeenLastCalledWith(4);
+      expect(deck.knobsTurn).toHaveBeenLastCalledWith(4, null);
     });
   });
 });

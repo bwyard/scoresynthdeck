@@ -279,10 +279,10 @@ pub fn hold_effect(app: State<App>, rig: u8, throw: bool, freeze: bool) {
     app.wires.order(Order::HoldEffect { rig, throw, freeze });
 }
 
-/// Says which part the knobs of MIDI devices change from now on.
+/// Says which part the knobs of MIDI devices change from now on, or which layer.
 #[tauri::command]
-pub fn knobs_turn(app: State<App>, part: u8) {
-    app.knobs_turn(part);
+pub fn knobs_turn(app: State<App>, part: u8, layer: Option<usize>) {
+    app.knobs_turn(part, layer);
 }
 
 #[tauri::command]

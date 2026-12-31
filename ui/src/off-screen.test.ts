@@ -2,7 +2,19 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { HIDDEN } from './off-screen';
 import { EMPTY } from './song';
-import { ALL_ON_SCREEN, button, createStore, inMore, onScreen, open } from './test/app';
+import {
+  ALL_ON_SCREEN,
+  button,
+  createStore,
+  inMore,
+  onScreen,
+  open,
+  openNotes,
+  openSteps,
+  KICK_STEPS,
+  TO_STEPS,
+  TO_NOTES,
+} from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
@@ -13,6 +25,7 @@ const ORGAN: Layer = { ...NEW_LAYER, sounds: ['Organ'], notes: [{ ...NOTE, at: 5
 const named = (title: string, of: number | null = null) => ({ name: null, title, of, bars: 2 });
 const place = (section: number, id: number) => ({ id, section, times: 1 });
 const DIFFERENT: Partial<Song> = {
+  steps: KICK_STEPS,
   layers: [ORGAN],
   sections: [named('Verse'), named('Chorus'), named('Verse, only here', 0)],
   order: [place(0, 0), place(1, 1), place(2, 2)],
@@ -35,10 +48,10 @@ const seenOn = async (way: readonly (string | RegExp)[], hidden = HIDDEN) => {
   return all;
 };
 const WAYS = [
-  ['Beat', 'More'],
+  [...TO_STEPS, 'More'],
   ['Build', 'More', 'Layers', '1 Organ 100'],
   ['Effects', 'Mixer'],
-  ['Build', 'Notes', /^Bar 1, step 3, C4/, 'More', 'Pick lines'],
+  ['Build', ...TO_NOTES, /^Bar 1, step 3, C4/, 'More', 'Pick lines'],
 ];
 
 describe('what is off the screen', () => {
@@ -62,7 +75,7 @@ describe('what is off the screen', () => {
     });
     const dials = () => session.dials.map(({ name }) => name);
     await user.click(button('Build'));
-    await user.click(button('Notes'));
+    await openNotes(user);
     await user.click(button('More'));
     expect(dials()).toEqual(['Line', 'Steps', 'This sound']);
     turn(1, 3);
@@ -85,7 +98,8 @@ describe('what is off the screen', () => {
     const { deck, user } = await open({ device: true }, store);
     const steps = Array.from({ length: 17 }, (_, part) => (part === 2 ? [33] : []));
     deck.start({ ...EMPTY, steps });
-    await user.click(button('Beat'));
+    await openSteps(user);
+    deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     expect(document.querySelectorAll('.dots i')).toHaveLength(0);
     expect(screen.queryByText(/Also playing/)).toBeNull();
     await user.click(button('More'));

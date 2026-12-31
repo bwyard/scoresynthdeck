@@ -26,6 +26,7 @@
 <div>
   <TopLine {session} {hint} about={missed} where={partText(session.tape.song)}>
     <Namer
+      isTight={session.grid.isFrom}
       name={session.padName(session.selected)}
       colour={colourOf(session.selected)}
       isPlaying={session.lights.isPlaying(session.selected)}

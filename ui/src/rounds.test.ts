@@ -169,7 +169,7 @@ describe('the length of a layer on the page Layers', () => {
     const { deck, user, pick } = await openLong();
     await pick();
     await setLoop(user, 2);
-    await user.click(button('Notes'));
+    await user.click(screen.getByRole('button', { name: 'Notes' }));
     const lines = () =>
       within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('button').length;
     expect(lines()).toBe(32);
@@ -181,7 +181,7 @@ describe('the length of a layer on the page Layers', () => {
     const { deck, session, user, pick } = await openLong();
     await pick();
     await setLoop(user, 1);
-    await user.click(button('Notes'));
+    await user.click(screen.getByRole('button', { name: 'Notes' }));
     await session.tape.togglePlay();
     deck.tell('step', 2 * 16 + 5);
     await waitFor(() => {

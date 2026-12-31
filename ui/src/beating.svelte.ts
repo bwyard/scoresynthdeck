@@ -1,4 +1,4 @@
-import { beatOf, beatSteps, pagesOf, showing } from './hits';
+import { beatOf, beatSteps, elsewhere, pagesOf, showing } from './hits';
 import { ALL_GRIDS, FIRST_GRID, gridText, isSameGrid, ticksIn } from './lengths';
 import { inRange } from './notes';
 import type { Tape } from './tape.svelte';
@@ -47,12 +47,11 @@ export const createBeating = (tape: Pick<Tape, 'song' | 'step'>) => {
       beatSteps(beatOf(tape.song, part), ticks).filter(
         ({ at }) => page && at >= page.from && at < page.to,
       ),
-    /** Says which notes of these sounds are not on any step that is shown. */
-    missedBy: (parts: readonly number[]) =>
-      showing(
-        parts.flatMap((part) => beatOf(tape.song, part)),
-        grid,
-      ),
+    missedBy: (parts: readonly number[]) => {
+      const beat = parts.flatMap((part) => beatOf(tape.song, part));
+      const texts = [page && elsewhere(beat, grid, page), showing(beat, grid)];
+      return texts.filter(Boolean).join('. ') || undefined;
+    },
   };
 };
 

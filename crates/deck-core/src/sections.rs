@@ -10,7 +10,7 @@ use crate::mix::{Level, Output, Route, is_as_made, is_first, is_volume};
 use crate::section_name::SectionName;
 use crate::song::{BAR, BEAT, Due, Layer, MAX_BARS, Note, STEP, STEPS, Song};
 use crate::span::Track;
-use crate::synth::{BLOCK, PARTS};
+use crate::synth::{BLOCK, PARTS, Part};
 use crate::take::{Cut, Take, Window};
 use crate::when::When;
 use serde::{Deserialize, Serialize};
@@ -425,6 +425,8 @@ impl<'a> Round<'a> {
                         || layer.bars.is_none_or(|bars| (1..=MAX_BARS).contains(&bars)))
                     && layer.has_sound_sweep()
                     && layer.notes.iter().all(Note::is_sound)
+                    && layer.sound.iter().all(Part::is_sound)
+                    && (layer.sound.is_none() || layer.is_empty())
                     && layer.take.iter().all(Take::is_sound)
                     && layer.lines.iter().all(Line::is_sound)
             })

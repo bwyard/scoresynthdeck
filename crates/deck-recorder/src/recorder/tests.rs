@@ -199,6 +199,11 @@ pub(super) fn levels() -> impl Strategy<Value = Change> {
             Change::Strip { layer, dial, value }
         }),
         (0_usize..4).prop_map(|layer| Change::StripEverywhere { layer }),
+        (0_usize..4, 0_usize..4).prop_map(|(layer, part)| Change::Voice {
+            layer,
+            voice: Recorder::default().parts()[part],
+            knob: None
+        }),
         (0_usize..4).prop_map(|layer| Change::RemoveLayer { layer }),
         (0_usize..4).prop_map(|layer| Change::Split { layer }),
         (0_usize..4, proptest::option::of(any::<u8>()))
