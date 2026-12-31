@@ -70,6 +70,21 @@ describe('how long the steps of the beat are', () => {
     expect(steps()).toEqual(['1', '2', '3, 1 note after it', '4']);
   });
 
+  it('says which notes are on another page, as those are heard too', async () => {
+    const { user } = await openBeat();
+    await user.click(button('Step 1'));
+    await user.click(button('Step 2'));
+    await user.click(button('Step 9'));
+    await user.click(button('Shorter steps'));
+    expect(screen.getByRole('group', LENGTH)).toHaveTextContent('16th Triplet');
+    const between = '1 note between the steps. See 16th';
+    expect(screen.getByText(`1 more in Beats 3 and 4. ${between}`)).toBeVisible();
+    await user.click(button('Next beats'));
+    expect(screen.getByText(`1 more in Beats 1 and 2. ${between}`)).toBeVisible();
+    await user.click(button('Longer steps'));
+    expect(screen.queryByText(/more in|between the steps/)).toBeNull();
+  });
+
   it('changes no note, and says which notes are between the steps', async () => {
     const { user, session, deck } = await openBeat();
     await user.click(button('Step 1'));

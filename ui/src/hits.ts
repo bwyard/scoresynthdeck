@@ -117,6 +117,15 @@ export const showing = (beat: readonly Beaten[], grid: Grid) => {
   return `${count} between the steps. See ${all ? gridText(all) : 'Notes in Layers'}`;
 };
 
+/** Says how many notes are on steps of the other pages, and on which. */
+export const elsewhere = (beat: readonly Beaten[], grid: Grid, page: BeatPage) => {
+  const isIn = ({ from, to }: BeatPage, { at }: Beaten) => at >= from && at < to;
+  const others = beat.filter((one) => one.at % ticksIn(grid) === 0 && !isIn(page, one));
+  if (others.length === 0) return undefined;
+  const pages = pagesOf(grid).filter((one) => others.some((other) => isIn(one, other)));
+  return `${String(others.length)} more in ${pages.map(({ name }) => name).join(', ')}`;
+};
+
 /** Whether this step plays now. */
 export const isStepNow = ({ step }: BeatStep, ticks: number, now: number | null) =>
   isPlaying({ step, ticks }, stepInBar(now));
