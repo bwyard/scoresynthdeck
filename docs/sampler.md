@@ -85,7 +85,7 @@ too, byte for byte. That one is used first, then the copy in `samples`.
 |---|---|
 | The original moved or was renamed | Nothing changes, the copy is used |
 | The copy was renamed by hand | It is found by its number, or by reading the sound files in `samples` |
-| The song's file goes to another computer | It has all its sounds. They get a copy in `samples` there too, which is not in **My samples** |
+| The song's file goes to another computer | It has all its sounds. They get a copy in `samples` there too, which is not in **My samples**. In a show that waits until the show is over |
 | The copy is gone, and it is not in the song's file | The song opens. A message names the sample. Its notes stay, without sound. Open the same file again anywhere in the app, and every song that needs it has it back, because the number is the same |
 | The copy was changed by another program | A saved song plays as it was. One that is not saved plays it as it is now, and a message says so |
 | The song is opened, saved or played meanwhile | What is missing stays in the song, so nothing is lost by saving. **Save** says what its file still lacks |

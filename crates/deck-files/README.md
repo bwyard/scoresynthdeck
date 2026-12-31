@@ -53,10 +53,12 @@ A zip with fixed names inside. Its ending is only for people: a file is known by
 - `write_new` never takes the place of another song. `write_over` does, and what only the old file has comes along: sounds
   that nobody else has, also damaged ones, and files that this app does not know. A file that can't be read, or is from a
   newer app, stays
-- `Opened::has_unknown` says that something in the file is not known here. Such a song is saved as a new one beside it
-- A power cut can leave a file that ends in `.new`. It is never opened, and never deleted by itself, because it may be all
-  there is of a new song. The next save under that name writes over it
-- All sounds of a song share one limit of the memory. What does not fit is silent and says so, and stays in the file
+- `Opened::has_unknown` says that something in the file is not known here. Such a song is saved as a new one beside it.
+  So is one whose file is damaged or from a newer app by now, and a message says why
+- A power cut can leave a file that ends in `.new`. At the next start it goes when the song has a whole file, and becomes
+  the song when it is whole itself. Otherwise it stays, and the next save under that name writes over it
+- All samples of a song share one limit of the memory. What does not fit is silent and says so, and stays in the file. A
+  recording counts only with what it grows when it is unpacked, so what the app recorded always fits
 - `FORMAT` goes up with every change to what is in a file. A newer file is refused, and still says its name, tempo and length
 - A new file is written beside the old one, opened again and compared. Only then it takes the place of the old one
 - Nothing in a file is ever written to the disk under a name that the file gives
@@ -76,6 +78,9 @@ A zip with fixed names inside. Its ending is only for people: a file is known by
 - A song of an older version (`song-<number>.json`) gets its new file under another name. That is opened again and
   compared, notes and every byte of the sounds. Then it gets its name, and only then the old file moves. After a stop in
   between it goes on at the next start. What can't be read stays where it is, and a message names it
+- Before that, a file of 200 MB is written and removed again afterwards, so new recordings still have room. When it or a
+  song does not fit, the rest of the songs stay as they are until the next start, and a message says how much is needed
+- To go back to an older version, move the songs from `Older songs` to the folder above it
 - An older version that is started later sees no songs, and begins with an empty one. It writes `current.json` and
   `song-<number>.json`, never `working.json` or a file of this version. What it saved comes over at the next start. When
   its song has the name of another one, it gets the next free number, and both are in the list
