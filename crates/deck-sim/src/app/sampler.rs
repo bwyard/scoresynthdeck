@@ -465,13 +465,13 @@ mod tests {
         let first = app.look(|recorder| recorder.parts()[0]);
         use_file(&app, folder.path(), &file, KEYS);
         app.edit(Change::NewLayer).unwrap();
-        let (layer, at, length, note) = (0, 0, 240, 60);
+        let layer = 0;
         let add = NoteChange::Add {
             layer,
-            at,
-            length,
+            at: 0,
+            length: 240,
             part: KEYS,
-            note,
+            note: 60,
         };
         let take_out = NoteChange::Remove { layer, index: 0 };
         for how in [add, take_out] {
@@ -479,10 +479,10 @@ mod tests {
         }
         app.dress(&[(KEYS, first)], &Nobody).unwrap();
         app.keep_in(folder.path());
-        let later = App::quiet();
-        later.bring_back(folder.path());
-        assert_eq!(later.trouble(), None);
-        let song = later.look(Recorder::to_save);
+        let opened = App::quiet();
+        opened.bring_back(folder.path());
+        assert_eq!(opened.trouble(), None);
+        let song = opened.look(Recorder::to_save);
         let voice = song.layers[0].voice().unwrap();
         assert_eq!(deck_core::sample_of(voice), Some(song.samples[0].id));
         assert_eq!(song.samples[0].wave.frames(), 4_000);
