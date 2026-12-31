@@ -77,6 +77,12 @@ export const turnedTo = ({ sides }: Named<unknown>, value: number, by: number) =
   return sides && (isPast || isNear) ? MIDDLE : inRange(next);
 };
 
+/** Half a step of the mouse wheel. */
+const NEAR = 0.015;
+/** A knob that is put near the middle goes into it. Steps of a mouse wheel would go over it. */
+export const putAt = ({ sides }: Named<unknown>, value: number) =>
+  sides && Math.abs(value - MIDDLE) <= NEAR ? MIDDLE : value;
+
 /** One line of the mixer: the piano keys, a pad, or a layer of the open part. */
 export type Which =
   | { readonly kind: 'part'; readonly part: number }

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { DIALS, isPartOff, NO_MIXER, textOf, turnedTo, WHOLE } from './strip';
+import { DIALS, isPartOff, NO_MIXER, putAt, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
 import { onScreen } from './test/app';
 import type { Change } from './types/Change';
@@ -151,6 +151,16 @@ describe('the place of a sound', () => {
     });
   });
 
+  it('does not step over the middle when the drawn knob is put there', async () => {
+    const { session, user } = await openMixer();
+    await user.click(press('Place'));
+    await user.click(press(KICK));
+    session.turnTo(1, 0.48);
+    await says(KICK, 'Left 4');
+    session.turnTo(1, 0.51);
+    await says(KICK, 'Middle');
+  });
+
   it('is the side a layer was recorded on, and the middle when it is put there', async () => {
     const { deck, session, user } = await openMixer();
     await user.click(press('Place'));
@@ -274,6 +284,18 @@ describe('where a slider is', () => {
     expect(turnedTo(PLACE, 0.5, 0.03)).toBeCloseTo(0.53);
     expect(turnedTo(PLACE, 0.99, 0.03)).toBe(1);
     expect(turnedTo(ECHO, 0.49, 0.03)).toBeCloseTo(0.52);
+  });
+
+  it('goes into the middle with a mouse wheel too, from anywhere, and out of it again', () => {
+    if (!PLACE || !ECHO) throw new Error('No sliders');
+    const place = PLACE;
+    const wheel = 0.03;
+    [0, 0.01, 0.02].forEach((start) => {
+      const way = Array.from({ length: 33 }, (_, step) => putAt(place, start + step * wheel));
+      expect(way.filter((value) => value === 0.5).length).toBeGreaterThan(0);
+    });
+    expect(putAt(place, 0.5 + wheel)).toBeCloseTo(0.53);
+    expect(putAt(ECHO, 0.51)).toBe(0.51);
   });
 
   it('knows every pad that is off', () => {

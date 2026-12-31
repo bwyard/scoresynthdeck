@@ -11,6 +11,7 @@ import {
   isPartOff,
   isSameLine,
   placeFor,
+  putAt,
   stripOf,
   textOf,
   turnedTo,
@@ -252,8 +253,8 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
         void setWhole(knob, () => value);
         return;
       }
-      const dial = DIALS[knob]?.dial;
-      if (dial && line) void set(line, dial, () => value);
+      const named = DIALS[knob];
+      if (named && line) void set(line, named.dial, () => putAt(named, value));
     },
     turnBy: (knob: number, clicks: number) => {
       if (isWhole) {
