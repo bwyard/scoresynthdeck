@@ -47,7 +47,8 @@ const OWN_MIDDLE = 0.501;
 - Pictures from before and after for every page that looks different, and it was tried in the real app
 
 ## The review
-Somebody who did not write it goes through these against the real diff. What it says about itself is not proof.
+Somebody who did not write it goes through these against the real diff, and answers each one: fine, or what is wrong. The
+answers go to whoever asked for the review. What a change says about itself is not proof.
 
 1. Correct: it does what it says, also at the edges
 2. Tests
