@@ -330,6 +330,16 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    title: 'See all settings of a sound',
+    steps: [
+      'Hit a pad or a piano key, press [Sounds], then All settings. Hit another pad, and the page is for that one.',
+      'The first card has the knobs that only this sound has. Filter and Envelope have those of Shape, and Movement those of Move.',
+      'Drag a knob up or down. Or touch a card, and the sliders under the screen turn its knobs.',
+      '[Undo] puts back one knob after another, until you leave the page. While you record, it takes back what you recorded.',
+      'Its effects and Keep this sound are at the top. The name beside them goes back to all sounds.',
+    ],
+  },
+  {
     title: 'Add delay and reverb',
     steps: [
       'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
@@ -762,6 +772,15 @@ export const DECK_GUIDES: readonly Guide[] = [
       'The third says how fast. From 2 bars to 16th it keeps time with the song.',
       'The fourth picks how: smooth, zigzag, jump, or a drift that is different for every note.',
       'Turn How much down to stop it.',
+    ],
+  },
+  {
+    title: 'See all settings of a sound',
+    steps: [
+      'Hit a pad or a key, press [Sounds], then All settings. The first card has the knobs that only this sound has.',
+      'Touch a card, and the first four knobs turn it. Or drag a knob on the screen up or down.',
+      '[Undo] puts back one knob after another, until you leave the page.',
+      'Its effects and Keep this sound are at the top. The name beside them goes back to all sounds.',
     ],
   },
   {

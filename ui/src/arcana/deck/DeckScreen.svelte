@@ -16,6 +16,7 @@
   import ShowsSettings from '../../sigils/ShowsSettings.svelte';
   import TappingSettings from '../../sigils/TappingSettings.svelte';
   import type { Command } from '../../commands';
+  import DeckAdjust from './DeckAdjust.svelte';
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
   import DeckEffects from './DeckEffects.svelte';
@@ -84,7 +85,7 @@
     { side: 'settings', command: 'settings', content: DeckSettings },
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
-  /** The theremin, the groups, the mixer and effects are opened on another page and the others in Settings, so they have no button at the top. */
+  /** These are opened on another page, so they have no button at the top. */
   const INNER: Partial<Record<Side, typeof DeckMain>> = {
     theremin: DeckTheremin,
     steps: DeckSteps,
@@ -97,6 +98,7 @@
     groups: DeckGroups,
     mixer: DeckMixer,
     effects: DeckEffects,
+    adjust: DeckAdjust,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
@@ -135,9 +137,17 @@
 
   /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'sweep', 'loops', 'pull'].includes(session.side));
-  const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
+  const SOUND_PAGES: readonly Side[] = [
+    'adjust',
+    'files',
+    'record',
+    'sample',
+    'stops',
+    'kits',
+    'chop',
+  ];
   const top = $derived.by(() => {
-    if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
+    if (SOUND_PAGES.includes(session.side)) return 'sounds';
     if (session.side === 'apart') return 'songs';
     if (session.side === 'effects' && session.chaining.what.kind === 'part') return 'sounds';
     return isInBuild ? 'build' : session.side;

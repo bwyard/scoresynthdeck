@@ -40,6 +40,11 @@ export const FURTHER = [
     way: ['Sounds', 'Its effects', /^Ready-made/],
     label: 'Ready-made effects',
   },
+  {
+    page: 'All settings of a sound',
+    way: ['Sounds', 'All settings'],
+    label: 'Settings of this sound',
+  },
   { page: 'Groups', way: ['Groups'], there: 'Group 1' },
   { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Crossfader' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },

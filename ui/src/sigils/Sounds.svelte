@@ -1,5 +1,5 @@
 <script lang="ts">
-  import NameBox, { NAME_IT } from '../glyphs/NameBox.svelte';
+  import { NAME_IT } from '../glyphs/NameBox.svelte';
   import MarkFavourite from '../glyphs/MarkFavourite.svelte';
   import Where from '../glyphs/Where.svelte';
   import { findPath, soundPath } from '../paths';
@@ -7,6 +7,7 @@
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
   import FindSound from './FindSound.svelte';
+  import KeepSound from './KeepSound.svelte';
   import SoundGroups from './SoundGroups.svelte';
 
   type Props = { session: Session };
@@ -34,17 +35,12 @@
     {/if}
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
     {#if !mine.naming}
+      <Button size="tight" onclick={() => session.show('adjust')}>All settings</Button>
       <Button size="tight" onclick={() => session.showEffects(null)}>Its effects</Button>
     {/if}
   </Where>
   {#if mine.naming}
-    <NameBox
-      label="Name of this sound"
-      name={mine.naming.name}
-      done={mine.naming.isNew ? 'Keep it' : 'Take this name'}
-      ondone={mine.take}
-      onback={mine.endNaming}
-    />
+    <KeepSound {session} />
   {:else if isFinding}
     <FindSound
       {session}

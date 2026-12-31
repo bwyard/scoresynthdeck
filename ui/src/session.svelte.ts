@@ -1,3 +1,4 @@
+import { createAdjusting } from './adjusting.svelte';
 import { createApart } from './apart.svelte';
 import { createArranging, placeAt } from './arranging';
 import { createBrowsing } from './browsing.svelte';
@@ -112,6 +113,7 @@ export type Side =
   | 'loops'
   | 'pull'
   | 'sounds'
+  | 'adjust'
   | 'songs'
   | 'apart'
   | 'build'
@@ -145,6 +147,8 @@ export type Turning = 'sound' | 'shape' | 'move' | 'effects';
 /** Where the button Shape goes from here. From anywhere else it begins with the shape. */
 const AFTER_SHAPE: Partial<Record<Turning, Turning>> = { shape: 'move', move: 'sound' };
 const BEGIN = 'Play something!';
+/** Whoever goes from one of these to the other still looks for a sound. */
+const LOOKING: readonly Side[] = ['sounds', 'adjust'];
 /** The same without what one part has. */
 const without = <Value>(all: Readonly<Record<number, Value>>, part: number) =>
   Object.fromEntries(Object.entries(all).filter(([at]) => Number(at) !== part));
@@ -380,7 +384,7 @@ export const createSession = (given: Deck, store: Store) => {
     song: () => tape.song,
     selected: () => selected,
     parts: () => parts,
-    isLooking: () => side === 'sounds',
+    isLooking: () => LOOKING.includes(side),
     now: (at) => ({ name: nameFor(at), place: picked[at], before: wasBefore[at] }),
     isBusy: () => sampling.isBusy,
     doing: sampling.doing,
@@ -528,6 +532,7 @@ export const createSession = (given: Deck, store: Store) => {
   const choose = (next: Place) => {
     fingers.letGo(PREVIEW_HAND);
     mine.forget();
+    adjusting.forget();
     const damaged = mine.list.find(({ id }) => next.list === 'mine' && id === next.at);
     if (damaged?.problem) {
       mine.pointAt(damaged.id);
@@ -582,6 +587,18 @@ export const createSession = (given: Deck, store: Store) => {
     name: padName,
     say,
   });
+  const adjusting = createAdjusting({
+    parts: () => parts,
+    selected: () => selected,
+    sound: () => sound,
+    name: nameFor,
+    isRecording: () => tape.recording,
+    deck,
+    select: (next) => {
+      selected = next;
+    },
+    say,
+  });
   const paged: Partial<Record<Side, Paged>> = { steps: listing, effects: chaining };
   const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
@@ -630,6 +647,7 @@ export const createSession = (given: Deck, store: Store) => {
     groups: mixing,
     mixer,
     effects: chaining,
+    adjust: adjusting,
     build: arranging,
     steps: listing,
     layers: layering,
@@ -720,8 +738,11 @@ export const createSession = (given: Deck, store: Store) => {
   const turnTheScreenTo = (next: Side) => {
     endUnseen(next);
     mine.forget();
-    returning.forget();
-    recent.renew();
+    adjusting.forget();
+    if (![side, next].every((page) => LOOKING.includes(page))) {
+      returning.forget();
+      recent.renew();
+    }
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -763,6 +784,7 @@ export const createSession = (given: Deck, store: Store) => {
   const take = (all: Everything) => {
     ({ sounds, sampler, groups, switches, parts, rack } = all);
     returning.forget();
+    adjusting.forget();
     recent.renew();
     mixer.leave();
     front = all.device ? 'deck' : 'computer';
@@ -779,26 +801,33 @@ export const createSession = (given: Deck, store: Store) => {
     tape.show(all.song);
   };
 
-  const isCutting = () => side === 'chop' && chopping.canUndo;
+  /** On these pages, what was done there is what somebody wants back first. */
+  const undoing: Partial<Record<Side, Pick<typeof adjusting, 'canUndo' | 'undo'>>> = {
+    chop: chopping,
+    adjust: adjusting,
+  };
+  const undoHere = () => {
+    const page = undoing[side];
+    return page?.canUndo ? page : undefined;
+  };
+  const beginListening = () => {
+    listing.hearing.hearAll();
+    adjusting.forget();
+  };
   const commands: Readonly<Record<Command, () => unknown>> = {
     play: tape.togglePlay,
     record: () => {
       looping.leave();
-      listing.hearing.hearAll();
+      beginListening();
       return tape.toggleRecord();
     },
     pause: tape.togglePause,
     microphone: () => {
-      listing.hearing.hearAll();
+      beginListening();
       return tape.toggleMicrophone();
     },
     click: tape.toggleClick,
-    // While a sample is cut, that is what somebody wants back.
-    undo: () => {
-      if (!isCutting()) return listing.writing.undo();
-      chopping.undo();
-      return undefined;
-    },
+    undo: () => (undoHere() ?? listing.writing).undo(),
     sounds: () => show('sounds'),
     beat: () => show('beat'),
     songs: () => show('songs'),
@@ -1089,6 +1118,8 @@ export const createSession = (given: Deck, store: Store) => {
     mixer,
     /** The effects of one sound, of a layer or of the whole song. */
     chaining,
+    /** All settings of the chosen sound. */
+    adjusting,
     showEffects: (sent: Sent | null) => {
       chaining.begin(sent);
       return show('effects');
@@ -1100,7 +1131,7 @@ export const createSession = (given: Deck, store: Store) => {
     },
     /** Whether Undo has something to take back here. */
     get canUndo() {
-      return isCutting() || tape.song.canUndo;
+      return undoHere() !== undefined || tape.song.canUndo;
     },
     get isFavourite() {
       return Boolean(shelf.favourites?.some((favourite) => isSame(favourite, called)));

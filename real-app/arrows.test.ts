@@ -119,6 +119,7 @@ const PAGES: readonly (readonly string[])[] = [
   ['Sounds', 'Keys', 'Organs'],
   ['Sounds', 'Make your own'],
   ['Sounds', 'My sounds'],
+  ['Sounds', 'All settings'],
   ['Sounds', 'My samples'],
   ['Songs'],
   ['Build', COPY],

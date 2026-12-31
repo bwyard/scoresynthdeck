@@ -28,7 +28,9 @@
     path={[isOfSound ? 'Sounds' : 'Mixer', `Effects of ${owner}`]}
     next="The sound goes through them from left to right. {chaining.used} used"
   >
-    {#if !isOfSound}
+    {#if isOfSound}
+      <Button size="tight" onclick={() => session.show('adjust')}>All settings</Button>
+    {:else}
       <Button size="tight" onclick={() => session.show('mixer')}>Mixer</Button>
     {/if}
     <Button size="tight" onclick={openReady}>Ready-made ▾</Button>
