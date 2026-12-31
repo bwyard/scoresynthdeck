@@ -107,7 +107,7 @@ describe('the beat on the computer', () => {
     await user.click(button('Beat'));
     const row = within(screen.getByRole('region', { name: 'Beat of pad 3' }));
     deck.play.mockClear();
-    await user.click(row.getByRole('button', { name: 'Sound after' }));
+    await user.click(row.getByRole('button', { name: 'Next sound' }));
     expect(deck.play.mock.calls.map(([{ kind }]) => kind)).toEqual(['ready', 'noteOn']);
     expect(row.getByRole('button', { name: /^Hear pad 3,/ })).toBeVisible();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group' }), 'Keys (2)');

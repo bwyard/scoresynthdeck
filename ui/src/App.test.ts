@@ -86,9 +86,9 @@ describe('the sliders', () => {
       await user.clear(screen.getByRole('spinbutton', { name }));
       await user.type(screen.getByRole('spinbutton', { name }), `${text}{Enter}`);
     };
-    await type('Speed, exact', '137');
+    await type('Tempo, exact', '137');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 137 });
-    await type('Speed, exact', '999');
+    await type('Tempo, exact', '999');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 180 });
     await type('This sound, exact', '33');
     expect(deck.play.mock.calls).toEqual([[{ kind: 'volume', part: 0, value: 0.33 }]]);

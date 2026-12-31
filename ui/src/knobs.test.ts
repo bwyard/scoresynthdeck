@@ -18,7 +18,7 @@ const PAGES: readonly Page[] = [
     page: 'shape',
     there: ['shape'],
     back: ['shape', 'shape'],
-    names: ['Start', 'Fade', 'Filter', 'Edge'],
+    names: ['Attack', 'Release', 'Cutoff', 'Resonance'],
     turns: [
       ['attack', 10, 0.3],
       ['release', -5, 0.35],
@@ -44,7 +44,7 @@ const PAGES: readonly Page[] = [
     page: 'effects',
     there: ['effects'],
     back: ['effects'],
-    names: ['Echo', 'Echo time', 'Reverb', 'Room size'],
+    names: ['Delay', 'Delay time', 'Reverb', 'Room size'],
     turns: [
       ['echo', -5, 0],
       ['echoTime', 5, 7 / 12 + 0.15],

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { COMMANDS } from '../../commands';
   import { partName } from '../../parts';
   import type { Session } from '../../session.svelte';
   import Slider from '../../glyphs/Slider.svelte';
@@ -28,12 +29,14 @@
       onclick={session.commands.sounds}>Sounds</Button
     >
     <Button
-      aria-label="Previous sound"
+      aria-label={COMMANDS.previousSound}
       title={session.beside?.[0]}
       onclick={session.commands.previousSound}>◀</Button
     >
-    <Button aria-label="Next sound" title={session.beside?.[1]} onclick={session.commands.nextSound}
-      >▶</Button
+    <Button
+      aria-label={COMMANDS.nextSound}
+      title={session.beside?.[1]}
+      onclick={session.commands.nextSound}>▶</Button
     >
   </div>
   {#each sliders as { slider, columns } (slider.knob)}

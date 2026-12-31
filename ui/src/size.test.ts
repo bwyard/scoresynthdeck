@@ -118,7 +118,9 @@ it.each([
   expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
 
   const narrow = all
-    .filter((element) => element.matches('[aria-label="Sound before"], [aria-label="Sound after"]'))
+    .filter((element) =>
+      element.matches('[aria-label="Previous sound"], [aria-label="Next sound"]'),
+    )
     .map((element) => ({ element, size: getComputedStyle(element).minWidth }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(narrow.map(({ element, size }) => describeIt(element, size))).toEqual([]);
@@ -126,7 +128,7 @@ it.each([
   // The names of other sounds on Main have more room around them. The test of the real app measures it.
   const low = all
     .filter((element) => element.matches('button, input, select'))
-    .filter((element) => !/^Sound (before|after), /.test(element.getAttribute('aria-label') ?? ''))
+    .filter((element) => !/^(Previous|Next) sound, /.test(element.getAttribute('aria-label') ?? ''))
     .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);

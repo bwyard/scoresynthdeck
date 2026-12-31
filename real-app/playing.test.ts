@@ -156,7 +156,7 @@ describe('hold to repeat', () => {
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
     const notes = await allWritten();
-    // The first hit is where the hand was. Six a beat, at speed 100, make about ten in a second.
+    // The first hit is where the hand was. Six a beat, at tempo 100, make about ten in a second.
     const others = notes.slice(1);
     expect(others.length).toBeGreaterThan(5);
     expect(others.map(({ at }) => at % 160)).toEqual(others.map(() => 0));
@@ -253,7 +253,7 @@ describe('echo and reverb', () => {
   });
 
   it.each([
-    { name: 'Echo', least: 0.01 },
+    { name: 'Delay', least: 0.01 },
     { name: 'Reverb', least: 0.003 },
   ])('$name is heard after a short note, and ends', async ({ name, least }) => {
     await app.set(name, '60');
@@ -412,7 +412,7 @@ describe('the list of steps', () => {
     const roundsIn = (file: File) =>
       [0, 1, 2, 3].filter((round) => file.most(round * 2 * BAR, round * 2 * BAR + 0.3) > 0.01);
     await app.press('New');
-    await app.set('Speed', '100');
+    await app.set('Tempo', '100');
     await app.set('Loop', '2 bars');
     await app.press('Note 60');
     await app.pressOnScreen('Main');
@@ -511,11 +511,11 @@ describe('groups and the volume, while notes are changed', () => {
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
     await openGroups();
-    await app.set('Fade', '100');
+    await app.set('Crossfader', '100');
     await hearNothing(app);
-    await hear(app, () => app.set('Fade', '0'));
+    await hear(app, () => app.set('Crossfader', '0'));
     await app.press('Stop');
-    await app.set('Fade', '50');
+    await app.set('Crossfader', '50');
     await app.set('Group 2', '100');
   });
 

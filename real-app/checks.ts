@@ -326,14 +326,14 @@ const lookBehindButtons = async (app: App) => {
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
-    (await app.text('.device .knobs')).startsWith('Start'),
+    (await app.text('.device .knobs')).startsWith('Attack'),
   );
   const inMove = await lookBehind('Shape', async () =>
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
   const inMix = await lookBehind('Groups', async () =>
-    (await app.text('.device .knobs')).startsWith('Fade'),
+    (await app.text('.device .knobs')).startsWith('Crossfader'),
   );
   const inSpeakers = await lookBehind('Speakers', async () =>
     (await app.text('.device')).includes('Where it comes from'),
@@ -361,7 +361,7 @@ const lookBehindButtons = async (app: App) => {
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
   const inLicences = await lookInSettings('Licences', 'Thank you all');
-  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
+  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Sustain');
   const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
@@ -398,7 +398,7 @@ const lookBehindButtons = async (app: App) => {
     (await app.text('.device .knobs')).includes('What moves'),
   );
   // The layer that was chosen last can be a voice, which has no filter.
-  const hasMove = async () => /(Filter|Echo) move/.test(await app.text('.device'));
+  const hasMove = async () => /(Cutoff|Delay) move/.test(await app.text('.device'));
   const inMoved = await lookBehind('Make it', hasMove);
   // The deck itself has no Undo in its window.
   await app.pressOnScreen('Take this layer out');

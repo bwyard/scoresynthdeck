@@ -174,7 +174,7 @@ describe('the window on a computer', () => {
     const open = app.ear.most();
     await hearNothing(app);
     await app.pressOnScreen('Shape');
-    await app.set('Filter', '10');
+    await app.set('Cutoff', '10');
     await expect.poll(() => app.text('.screen .line')).toContain('changed');
     await hearNothing(app);
     app.ear.forget();
@@ -183,7 +183,7 @@ describe('the window on a computer', () => {
     expect(app.ear.most()).toBeLessThan(open / 2);
     // Soft, but not gone.
     expect(app.ear.most()).toBeGreaterThan(0.002);
-    await app.set('Filter', '100');
+    await app.set('Cutoff', '100');
     await app.pressOnScreen('Shape');
     await app.pressOnScreen('Move');
   });

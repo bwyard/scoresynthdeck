@@ -95,7 +95,7 @@ describe.skipIf(!isAskedFor)('the beat in a real MIDI cable', () => {
     await says('keeps time by itself');
     await app.pressOnScreen('This deck leads');
     await says('Pick the device');
-    await app.set('Speed', '120');
+    await app.set('Tempo', '120');
     await app.setOnScreen('Device that follows', nameOf(drums));
     await says(`Leads ${nameOf(drums)}`);
     expect(await app.textThatDoesNotFit()).toEqual([]);
@@ -106,7 +106,7 @@ describe.skipIf(!isAskedFor)('the beat in a real MIDI cable', () => {
     expect(heard.bytes().slice(0, 3)).toEqual([START, TICK, TICK]);
     expect(heard.pace()).toBeCloseTo(60_000 / 120 / 24, 1);
     heard.forget();
-    await app.set('Speed', '100');
+    await app.set('Tempo', '100');
     await wait(3000);
     expect(heard.pace()).toBeGreaterThan(60_000 / 100 / 24 - 0.5);
     expect(new Set(heard.bytes())).toEqual(new Set([TICK]));
@@ -132,7 +132,7 @@ describe.skipIf(!isAskedFor)('the beat in a real MIDI cable', () => {
     await hear(app);
     await says(`Follows ${nameOf(clock)}`);
     await wait(2500);
-    await says('at speed 132');
+    await says('at tempo 132');
     expect(await app.textThatDoesNotFit()).toEqual([]);
     await other.stop();
     await hearNothing(app);
@@ -140,7 +140,7 @@ describe.skipIf(!isAskedFor)('the beat in a real MIDI cable', () => {
 
     other = play(clock ?? '', 96);
     await wait(3000);
-    await says('at speed 96');
+    await says('at tempo 96');
     await other.beQuiet();
     await says('The clock is lost');
     // The song goes on.

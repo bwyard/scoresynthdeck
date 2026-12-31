@@ -50,8 +50,8 @@ are welcome, but no row may go.**
 
 | Before | Now |
 | --- | --- |
-| Sound before | `Beat` > `Sound before` |
-| Sound after | `Beat` > `Sound after` |
+| Sound before | `Beat` > `Previous sound` |
+| Sound after | `Beat` > `Next sound` |
 | The list of all sounds, as on the page Sounds | `Beat` > `All sounds` > `Find a sound` |
 | The name of the sound, which lights up | `Beat` > `Kick A1` |
 | The part it is for | `Beat` > `Step 2` > `in Verse, everywhere` |
@@ -71,7 +71,7 @@ are welcome, but no row may go.**
 | How often a step plays, when that is not always | `Beat` > `Step 5, plays 50%` |
 | "Also playing", with the names | `Beat` > `More` > `Also playing: Kick` |
 | The dots of other sounds on the steps | `Beat` > `More` > `Show them on the steps` |
-| Speed, as a number | `Beat` > `Speed` |
+| Speed, as a number | `Beat` > `Tempo` |
 | Loop | `Beat` > `Loop 2 bars` |
 | Another length, in the box of Loop | `Beat` > `Loop 2 bars` > `1, 2.4 seconds` |
 | Swing | `Beat` > `More` > `Swing` |

@@ -3,6 +3,7 @@
   import SettingsHead from './SettingsHead.svelte';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
+  import { PUSHES, TAP } from '../tapping.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -20,10 +21,6 @@
   const lifted = (who: number | 'key') => {
     if (who === by) letGo();
   };
-  const PUSHES = [
-    { how: -1, name: 'Hold for slower' },
-    { how: 1, name: 'Hold for faster' },
-  ] as const;
   onDestroy(letGo);
 </script>
 
@@ -50,15 +47,15 @@
     }}
     onclick={(event) => {
       if (event.detail === 0) tapping.tap(event.timeStamp);
-    }}>Tap the speed</Button
+    }}>{TAP}</Button
   >
-  <p>Speed <b>{Math.round(tape.song.tempo * 10) / 10}</b></p>
-  <footer role="group" aria-label="Push the speed">
+  <p>Tempo <b>{Math.round(tape.song.tempo * 10) / 10}</b></p>
+  <footer role="group" aria-label="Nudge the tempo">
     {#each PUSHES as { how, name } (how)}
       <Button
         isOn={tapping.pushing === how}
         aria-pressed={tapping.pushing === how}
-        note="Let go and the speed goes back"
+        note="Hold it. Let go and the tempo goes back"
         onpointerdown={(event) => {
           lean(how, event.pointerId);
         }}

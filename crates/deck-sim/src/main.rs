@@ -16,7 +16,6 @@ mod commands;
 #[cfg(test)]
 mod contract;
 mod gear;
-mod jobs;
 mod loops;
 mod mic;
 mod midi;

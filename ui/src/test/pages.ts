@@ -25,13 +25,13 @@ const AFTER_FIRST = 'Main right after the first recording';
 /** What is one or more buttons further than Main, and the name of what is there then. */
 export const FURTHER = [
   { page: AFTER_FIRST, way: [], label: /^Loop / },
-  { page: 'Shape', way: ['Shape'], there: 'Start' },
+  { page: 'Shape', way: ['Shape'], there: 'Attack' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
   { page: 'Mixer', way: ['Effects', 'Mixer'], label: 'What the sliders show' },
   { page: 'Mixer of the whole song', way: ['Effects', 'Mixer', 'Whole song'], there: 'Room' },
   { page: 'Groups', way: ['Groups'], there: 'Group 1' },
-  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
+  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Crossfader' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
   { page: 'My sounds', way: MINE, label: 'My sounds' },
@@ -94,7 +94,7 @@ export const FURTHER = [
   { page: 'Songs for a show', way: SHOW, label: 'Songs of the show' },
   { page: 'Songs to put in a show', way: ADDING, label: 'All songs' },
   { page: 'A show that goes on', way: PLAYING, label: 'The show' },
-  { page: 'Speed by hand', way: ['Settings', 'Speed by hand'], label: 'Push the speed' },
+  { page: 'Tempo by hand', way: ['Settings', 'Tempo by hand'], label: 'Nudge the tempo' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;

@@ -154,7 +154,7 @@ describe.each(NAMES)('with the layout $title', ({ id }: { id: LayoutId }) => {
 
   it('every slider, knob, pad and key does what it always does', async () => {
     const { user, deck } = await openLayout();
-    await ['Fade', 'Group 1', 'Group 2', 'Volume'].reduce(async (before, name) => {
+    await ['Crossfader', 'Group 1', 'Group 2', 'Volume'].reduce(async (before, name) => {
       await before;
       await fireEvent.input(screen.getByRole('slider', { name }), { target: { value: '30' } });
       await waitFor(() => {
@@ -187,15 +187,18 @@ describe.each(NAMES)('with the layout $title', ({ id }: { id: LayoutId }) => {
 it.each([
   {
     id: 'now',
-    stops: 'screen Play Record Click Sounds Undo Octave + Octave − ▲ Scroll knob Pad Knob Fade Key',
+    stops:
+      'screen Play Record Click Sounds Undo Octave + Octave − ▲ Scroll knob Pad Knob Crossfader Key',
   },
   {
     id: 'b',
-    stops: 'screen Undo Click Sounds ▲ Scroll knob Pad Knob Fade Play Record Octave + Octave − Key',
+    stops:
+      'screen Undo Click Sounds ▲ Scroll knob Pad Knob Crossfader Play Record Octave + Octave − Key',
   },
   {
     id: 'c',
-    stops: '▲ Scroll knob Sounds Click Undo Pad Fade Play Record Octave + Octave − screen Knob Key',
+    stops:
+      '▲ Scroll knob Sounds Click Undo Pad Crossfader Play Record Octave + Octave − screen Knob Key',
   },
 ])('Tab goes through layout $id as it looks', async ({ id, stops }) => {
   await open({ trying: `${id},8` });

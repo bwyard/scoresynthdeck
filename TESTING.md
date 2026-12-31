@@ -54,11 +54,11 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | A part that is different in one place: what is changed here stays here, the rest goes along, and the way back | `ui/src/only-here.test.ts`, `crates/deck-core/tests/only_here.rs`, inside `crates/deck-recorder/src/recorder/tests` |
 | Layers of different length: a round sounds as if it were written out, nothing is lost and a voice does not click | `ui/src/rounds.test.ts`, `crates/deck-core/tests/rounds.rs` |
 | Slow moves of a knob: a filter that opens over 16 bars gets brighter bar by bar in the sound file, without a jump, the same live, in a file and in the files of the layers. The hand wins, and old songs stay as they were | `crates/deck-core/tests/sweeps.rs`, inside `crates/deck-core/src/sweep.rs` and `crates/deck-recorder/src/recorder/tests`, `ui/src/sweeping.test.ts`, `real-app/build.test.ts` |
-| A loop that is kept for other songs: its own sounds, its length, the speed, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
+| A loop that is kept for other songs: its own sounds, its length, the tempo, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
 | A sound that is kept for every song: the same sample by sample for every synth, its own copy in each song, names, undo, a full disk or a power cut at every step, a file that is damaged, newer or gone | inside `crates/deck-sim/src/sounds.rs`, `ui/src/app-mine.test.ts`, `real-app/sounds.test.ts` |
 | Choosing sounds: every sound is in one family, as it was in the version before, and is found by touch, arrows and letters. Which kinds show, also after a damaged setting or when a version starts with fewer. Recent, favorites and the way back to the sound before | `crates/deck-core/tests/choosing.rs`, `ui/src/choosing.test.ts`, `ui/src/showing.test.ts`, `ui/src/returning.test.ts`, inside `crates/deck-sim/src/used.rs` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
-| The mixer: turned back it is the old song to the last bit, place, echo and reverb of one sound only, room for the kick, off and solo, no clicks, never too loud, and the files for each layer | `crates/deck-core/tests/mixer.rs`, inside `crates/deck-core/src/strip.rs`, `ui/src/mixer.test.ts`, `real-app/mixer.test.ts` |
+| The mixer: turned back it is the old song to the last bit, place, delay and reverb of one sound only, room for the kick, off and solo, no clicks, never too loud, and the files for each layer | `crates/deck-core/tests/mixer.rs`, inside `crates/deck-core/src/strip.rs`, `ui/src/mixer.test.ts`, `real-app/mixer.test.ts` |
 | Note names, song changes, arrows and OK | `ui/src/pure.test.ts`, `ui/src/steer.test.ts` |
 | An arrow or OK that is held, and the groups of a page | `ui/src/holding.test.ts`, `ui/src/jump.test.ts` |
 | How long the loop is: the first recording says it, any length can be picked while it plays, the loop never jumps, nothing is lost, and a lock only lets it get longer | `ui/src/app-loop.test.ts`, `crates/deck-core/tests/lengths.rs`, inside `crates/deck-recorder/src/recorder/tests` and `app/loop_length.rs` |
@@ -67,7 +67,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Drawing, easier playing, effects, Shape and Move | the test with that name in `ui/src` |
 | The instrument: every sound is heard, notes start in time, nothing gets too loud | `crates/deck-core/tests` |
 | Noise like wind and rain sounds the same whatever plays beside it, also on another thread. It is never far too loud. Every sound at every end of Shape. | `crates/deck-core/tests/own_noise.rs`, `crates/deck-core/tests/corners.rs` |
-| Play from the start is the same as the sound file, sample by sample, for every sound, also when other notes, another song, echo or reverb were still ringing. Those end within a moment and without a click. A key that is held goes on. | `crates/deck-core/tests/again.rs` |
+| Play from the start is the same as the sound file, sample by sample, for every sound, also when other notes, another song, delay or reverb were still ringing. Those end within a moment and without a click. A key that is held goes on. | `crates/deck-core/tests/again.rs` |
 | Every key plays its own note, and the sliders do what their words say | `crates/deck-core/tests/sounds.rs` |
 | Swing: any notes sound as if somebody had written them late, live and in every file and from any place. None is lost or comes twice while it is turned, and at 0 it is the old song | `crates/deck-core/tests/swing.rs`, `ui/src/swinging.test.ts`, inside `crates/deck-core/src/swing.rs` and `crates/deck-recorder/src/recorder/tests` |
 | Robot voice, the next word with every key: from the chosen word on and round, one word for a chord, a new one for every note of an arpeggio or a repeat, as if a hand had turned the knob, and recorded word by word | `crates/deck-core/tests/words.rs`, `crates/deck-sim/src/app/rolls.rs`, `ui/src/talking.test.ts` |
@@ -85,9 +85,9 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Hearing the change from one part to the next | `crates/deck-core/tests/around.rs`, `ui/src/app-build.test.ts` |
 | The next part begins exactly at the next bar, also after 1000 presses at random, and can be taken back. Panic is silent within 20 thousandths of a second, without a click, and the beat goes on in time | `crates/deck-core/tests/next.rs` |
 | Playing live: nothing is saved, both ways to end it, a crash, closing the app, the lock and what it stops, buttons and a pedal without the window | inside `crates/deck-sim/src/app/stage.rs`, `ui/src/app-live.test.ts`, `real-app/live.test.ts` |
-| A show: the next song begins exactly where the old one ends, to the sample. The old one sounds the same until then, and the new one as if it was opened by itself. No click, no key that hangs, the echo rings out, and its memory is given back | `crates/deck-core/tests/shows.rs` |
+| A show: the next song begins exactly where the old one ends, to the sample. The old one sounds the same until then, and the new one as if it was opened by itself. No click, no key that hangs, the delay rings out, and its memory is given back | `crates/deck-core/tests/shows.rs` |
 | A show in the app: a song that is damaged or goes away, changes that are offered at the end, no file that changes, a new speaker, a recording that keeps its song, ending it in the moment of a change, and a list that survives a power cut | inside `crates/deck-sim/src/app/show_tests.rs` and `crates/deck-files/src/shows.rs`, `ui/src/app-show.test.ts`, `real-app/live.test.ts` |
-| The speed by hand: taps at random speeds, late ones and wrong ones, and a push that is never saved and ends by itself when the window hangs or the pedal is pulled out | inside `crates/deck-core/src/tapping.rs` and `crates/deck-sim/src/app/show_tests.rs`, `crates/deck-core/tests/shows.rs`, `ui/src/app-show.test.ts` |
+| The tempo by hand: taps at random tempos, late ones and wrong ones, and a push that is never saved and ends by itself when the window hangs or the pedal is pulled out | inside `crates/deck-core/src/tapping.rs` and `crates/deck-sim/src/app/show_tests.rs`, `crates/deck-core/tests/shows.rs`, `ui/src/app-show.test.ts` |
 | Files, recording, MIDI | inside the files in `crates` |
 | Samples: pitch, false tones, clicks, who stops whom, the same song twice | `crates/deck-core/tests/sampler.rs`, inside `crates/deck-core/src/sample.rs` |
 | Finding the hits in a recording | `crates/deck-core/tests/chop.rs` |
@@ -102,12 +102,12 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | Damaged files and any MIDI message. `PROPTEST_CASES=100000` looks for longer | `crates/deck-sim/src/rubbish.rs` |
 | The pretend deck answers as the real one | `crates/deck-sim/src/contract.rs` and `ui/src/contract.test.ts` compare with the same file |
 | Every sound and the known songs are as before, and how long the sound takes | `crates/deck-core/tests/every_sound.rs`, `crates/deck-core/tests/known.rs`, `crates/deck-core/tests/speed.rs` |
-| Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. The clock stays with the song through a long push, after a tapped speed and from one song of a show to the next, and no note is ever sent. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` and `in_time/shows.rs` (their first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
+| Sharing the beat with other MIDI devices: leading, following, start, stop and jumps, plugging in and out, rubbish, and that nothing at all is different when it is off. The clock stays with the song through a long push, after a tapped tempo and from one song of a show to the next, and no note is ever sent. `HOURS=2` lets two decks play together for so long | inside `crates/deck-sim/src/app/in_time.rs` and `in_time/shows.rs` (their first lines are a list of what could go wrong), `crates/deck-sim/src/beat`, `crates/deck-core/tests/led.rs`, `ui/src/app-sharing.test.ts` |
 | The maths of a MIDI clock | `crates/deck-clock/tests` |
 | Effects made of boxes and cables: loops never run away and end by themselves, no clicks, any patch and any jump in the song | `crates/score-cables/tests` |
-| Jobs for MIDI knobs and pedals, with made-up messages | `crates/deck-sim/src/jobs.rs`, `ui/src/app-midi.test.ts` |
+| Jobs for MIDI knobs and pedals, with made-up messages. One test goes over the whole list of actions, and one over all jobs from a settings file to the deck | inside `crates/deck-controls/src`, `crates/deck-sim/src/midi/touches.rs` and `app.rs`, `ui/src/app-midi.test.ts`. The names are the same as on the screen: `ui/src/names.test.ts` |
 | A small MIDI keyboard with 25 keys: its Pitch, Mod and Sustain buttons are heard, in the numbers that a real one sent, and the piano on the screen goes along with its octave buttons, which send nothing themselves | inside `crates/deck-sim/src/midi.rs`, `ui/src/session.test.ts`, `ui/src/pure.test.ts` |
-| Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-sim/src/jobs.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
+| Pitch and Mod of a keyboard, for every sound: they come back exactly, nothing clicks, what was recorded stays, and what sets them back. The messages are made up | `crates/deck-core/tests/wheels.rs`, inside `crates/deck-core/src/wheels.rs`, `crates/deck-controls/src/jobs`, `crates/deck-sim/src/midi/touches.rs` and `midi.rs`, `ui/src/app-midi.test.ts` |
 | Click notes: only while they are on, and never a name that somebody made up, on every page | `ui/src/clicks.test.ts`, `ui/src/click-names.test.ts`, `crates/deck-sim/src/clicks.rs` |
 
 `pnpm test` also measures how much of `ui/src` the tests use, and fails when that gets less than the numbers
@@ -116,7 +116,7 @@ in `ui/vite.config.ts`. Axe does not look at colours.
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
 screen. It listens to what is played:
 
-- what Fade, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
+- what Crossfader, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether a pad that is held repeats and ends, and whether every hit of a roll is in the file of the song
@@ -124,7 +124,7 @@ screen. It listens to what is played:
 - whether the volume of everything makes it softer and silent, and stays when a new song begins
 - whether a note that is changed follows the group of its layer and the volume
 - whether an effect made of boxes is heard after a pad and in the sound file, sounds as before when a box, a cable, a movement or the effect behind it is put in and taken out again, and comes back with its song and with a kept loop
-- whether echo and reverb are heard and end, and whether Move moves the pitch
+- whether delay and reverb are heard and end, and whether Move moves the pitch
 - whether a note in the list of steps is heard when it is added, changed or gone to
 - whether a sample is in tune on the keys, is cut at its hits, comes back with its song, and is named when it is missing
 - whether a changed sound that is kept plays on a pad of a new song, and stays there when it is thrown away
@@ -135,7 +135,7 @@ screen. It listens to what is played:
 
 It makes a whole song from empty to sound file with only the page **Notes**, and another one with **Build**. That one
 has a layer that goes round every bar and is silent in one place only, a silence, a rise, a fade and a fill. It listens to both files, and to those of
-every layer, and puts a loop of it in a song with another speed. A song with two of our own synths, one in a loop
+every layer, and puts a loop of it in a song with another tempo. A song with two of our own synths, one in a loop
 of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It lets a beat swing and
 looks in the file when the late step begins. It saves
 and opens a song, and checks that all text fits on the 8 inch screen. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It

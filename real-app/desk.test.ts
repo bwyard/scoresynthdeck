@@ -55,14 +55,14 @@ describe('the deck the computer opens with', () => {
     expect(await loudnessOf(own)).toBeGreaterThan(AUDIBLE);
   });
 
-  it('Fade goes from one group to the other, and both are heard in the middle', async () => {
-    await drag('Fade', 0.5, 0, 'Fade: Only group 1');
+  it('Crossfader goes from one group to the other, and both are heard in the middle', async () => {
+    await drag('Crossfader', 0.5, 0, 'Crossfader: Only group 1');
     expect(await loudnessOf(PAD)).toBeGreaterThan(AUDIBLE);
     expect(await loudnessOf(KEY)).toBeLessThan(SILENT);
-    await drag('Fade', 0, 1, 'Fade: Only group 2');
+    await drag('Crossfader', 0, 1, 'Crossfader: Only group 2');
     expect(await loudnessOf(PAD)).toBeLessThan(SILENT);
     expect(await loudnessOf(KEY)).toBeGreaterThan(AUDIBLE);
-    await drag('Fade', 1, 0.5, 'Fade: ');
+    await drag('Crossfader', 1, 0.5, 'Crossfader: ');
     expect(await loudnessOf(PAD)).toBeGreaterThan(AUDIBLE);
     expect(await loudnessOf(KEY)).toBeGreaterThan(AUDIBLE);
   });

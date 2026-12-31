@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { button, open } from './test/app';
 
 const WAITING = 'Waiting for the clock of another device';
-const LOST = 'The clock is lost. The song goes on at the same speed';
+const LOST = 'The clock is lost. The song goes on at the same tempo';
 
 const openPage = async () => {
   const all = await open();
@@ -48,9 +48,9 @@ describe('the beat that MIDI devices share', () => {
     await user.click(button('This deck follows'));
     await status(WAITING);
     deck.changeBeat({ state: 'follows', source: 'Drums', tempo: 124 });
-    await status('Follows Drums at speed 124');
+    await status('Follows Drums at tempo 124');
     await user.click(button('Settings'));
-    expect(await screen.findByText('Follows Drums at speed 124')).toBeVisible();
+    expect(await screen.findByText('Follows Drums at tempo 124')).toBeVisible();
     await user.click(button('Main'));
     deck.changeBeat({ state: 'lost' });
     expect(await screen.findByText(LOST)).toBeVisible();

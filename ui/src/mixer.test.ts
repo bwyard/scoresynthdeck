@@ -47,7 +47,7 @@ describe('every sound', () => {
 
   it('says what a slider does, for a pad and for a layer', async () => {
     const { deck, user } = await openMixer();
-    await user.click(press('Echo'));
+    await user.click(press('Delay'));
     await slide(KICK, 40);
     await waitFor(() => {
       expect(deck.play).toHaveBeenLastCalledWith({
@@ -85,7 +85,7 @@ describe('every sound', () => {
   it('is turned with the four knobs once it is chosen, one for each slider', async () => {
     const { deck, session, user, names, turn } = await openMixer();
     await user.click(press(LAYER));
-    expect(names()).toEqual(['Volume', 'Place', 'Echo', 'Reverb', 'This sound']);
+    expect(names()).toEqual(['Volume', 'Place', 'Delay', 'Reverb', 'This sound']);
     turn(3, 10);
     await waitFor(() => {
       expect(session.dials[3]?.text).toBe('30');

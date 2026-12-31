@@ -21,8 +21,8 @@ type Job = {
 };
 /** What the first four knobs do on the effects, in their order. */
 export const EFFECT_DIALS: readonly Job[] = [
-  { dial: 'echo', name: 'Echo', ends: ['Off', 'A lot'] },
-  { dial: 'echoTime', name: 'Echo time', ends: ['Short', 'Long'] },
+  { dial: 'echo', name: 'Delay', ends: ['Off', 'A lot'] },
+  { dial: 'echoTime', name: 'Delay time', ends: ['Short', 'Long'] },
   { dial: 'reverb', name: 'Reverb', ends: ['Off', 'A lot'] },
   { dial: 'room', name: 'Room size', ends: ['Small', 'Hall'] },
 ];

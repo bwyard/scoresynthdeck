@@ -39,7 +39,7 @@ The screws carry the module, so that nothing pulls on the plug. A module can als
 ## Other modules that could be made
 Ideas, none of them made. Most only need a small board such as a Pico and a few parts, because they speak USB MIDI. **The app can
 already give their pedals, sliders and knobs a job**, on the page MIDI knobs and pedals in Settings. A new kind of job is
-one line in `crates/deck-sim/src/jobs.rs`. It does not understand bending notes, breath, or knobs without an end yet.
+one line in `crates/deck-controls/src/action.rs`. It does not understand bending notes, breath, or knobs without an end yet.
 
 | Module | What it is for | Work |
 |---|---|---|

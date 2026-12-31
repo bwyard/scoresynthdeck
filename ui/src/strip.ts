@@ -34,7 +34,7 @@ type Named<Of> = {
 export const DIALS: readonly Named<Dial>[] = [
   { dial: 'volume', name: 'Volume', ends: ['Quiet', 'Loud'] },
   { dial: 'place', name: 'Place', ends: ['Left', 'Right'], sides: ['Left ', 'Right '] },
-  { dial: 'echo', name: 'Echo', ends: ['Off', 'A lot'] },
+  { dial: 'echo', name: 'Delay', ends: ['Off', 'A lot'] },
   { dial: 'reverb', name: 'Reverb', ends: ['Off', 'A lot'] },
 ];
 export const WHOLE: readonly Named<MixerDial>[] = [

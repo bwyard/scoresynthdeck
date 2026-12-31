@@ -9,7 +9,7 @@ describe('help', () => {
 
   it('points at the slider and not at the number beside it', async () => {
     await open();
-    expect(findButton(document, 'Speed')).toHaveAttribute('type', 'range');
+    expect(findButton(document, 'Tempo')).toHaveAttribute('type', 'range');
   });
 
   it('only names buttons that are there', async () => {

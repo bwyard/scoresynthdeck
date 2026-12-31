@@ -185,9 +185,9 @@ const slider = (
   };
 };
 /**
- * Like the mixer between two record players. Each group has its own volume, `Fade` goes from one to the other. The one for the volume is there instead of the last knob.
+ * Like the mixer between two record players. Each group has its own volume, `Crossfader` goes from one to the other. The one for the volume is there instead of the last knob.
  */
-const FADE = slider('Fade', 'across', LONG, [152, 131.5]);
+const FADE = slider('Crossfader', 'across', LONG, [152, 131.5]);
 const uprights = (size: typeof SHORT | typeof SHORTEST, y: number) =>
   (
     [

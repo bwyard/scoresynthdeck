@@ -240,17 +240,17 @@ describe('a show', () => {
   });
 });
 
-describe('the speed by hand', () => {
+describe('the tempo by hand', () => {
   const openSpeed = async () => {
     const opened = await open();
     await opened.user.click(button('Settings'));
-    await opened.user.click(button('Speed by hand'));
+    await opened.user.click(button('Tempo by hand'));
     return opened;
   };
 
   it('is tapped, and counts a finger when it comes down', async () => {
     const { deck, user } = await openSpeed();
-    const tap = button('Tap the speed');
+    const tap = button('Tap tempo');
     await fireEvent.pointerDown(tap);
     expect(deck.tap).toHaveBeenCalledTimes(1);
     expect(status()).toHaveTextContent('3 more taps');
@@ -263,14 +263,14 @@ describe('the speed by hand', () => {
     expect(status()).toHaveTextContent('1 more tap');
     deck.tell('tapped', { count: 4, tempo: 121.5 });
     await vi.waitFor(() => {
-      expect(status()).toHaveTextContent('Speed 121.5. More taps make it more exact');
+      expect(status()).toHaveTextContent('Tempo 121.5. More taps make it more exact');
     });
   });
 
   it('is pushed only while the button is held, and says so again and again', async () => {
     const { deck } = await openSpeed();
     vi.useFakeTimers();
-    const faster = button('Hold for faster');
+    const faster = button('Nudge faster');
     await fireEvent.pointerDown(faster);
     expect(deck.pushSpeed.mock.calls).toEqual([[1]]);
     vi.advanceTimersByTime(1100);
@@ -284,8 +284,8 @@ describe('the speed by hand', () => {
 
   it('stays pushed while another finger taps', async () => {
     const { deck } = await openSpeed();
-    await fireEvent.pointerDown(button('Hold for faster'), { pointerId: 1 });
-    await fireEvent.pointerDown(button('Tap the speed'), { pointerId: 2 });
+    await fireEvent.pointerDown(button('Nudge faster'), { pointerId: 1 });
+    await fireEvent.pointerDown(button('Tap tempo'), { pointerId: 2 });
     await fireEvent.pointerUp(window, { pointerId: 2 });
     expect(deck.tap).toHaveBeenCalledTimes(1);
     expect(deck.pushSpeed.mock.calls).toEqual([[1]]);
@@ -295,7 +295,7 @@ describe('the speed by hand', () => {
 
   it('is let go when the key comes up', async () => {
     const { deck } = await openSpeed();
-    await fireEvent.keyDown(button('Hold for faster'), { key: 'Enter' });
+    await fireEvent.keyDown(button('Nudge faster'), { key: 'Enter' });
     expect(deck.pushSpeed).toHaveBeenLastCalledWith(1);
     await fireEvent.keyUp(window, { key: 'Enter' });
     expect(deck.pushSpeed).toHaveBeenLastCalledWith(0);
@@ -307,8 +307,8 @@ describe('the speed by hand', () => {
     ['another page opens', () => fireEvent.click(button('All settings'))],
   ])('is let go when %s', async (_, happens) => {
     const { deck } = await openSpeed();
-    expect(button('Hold for slower')).toHaveTextContent('Let go and the speed goes back');
-    await fireEvent.pointerDown(button('Hold for slower'));
+    expect(button('Nudge slower')).toHaveTextContent('Let go and the tempo goes back');
+    await fireEvent.pointerDown(button('Nudge slower'));
     expect(deck.pushSpeed).toHaveBeenLastCalledWith(-1);
     await happens();
     expect(deck.pushSpeed).toHaveBeenLastCalledWith(0);

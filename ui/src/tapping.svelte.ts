@@ -10,12 +10,19 @@ type Around = {
 const AGAIN = 500;
 const ENOUGH = 4;
 
+export const TAP = 'Tap tempo';
+/** What moves the tempo a little as long as it is held. */
+export const PUSHES = [
+  { how: -1, name: 'Nudge slower' },
+  { how: 1, name: 'Nudge faster' },
+] as const;
+
 const tappedText = ({ count, tempo }: Tapped) =>
   tempo === null
     ? `${String(ENOUGH - count)} more ${ENOUGH - count === 1 ? 'tap' : 'taps'}`
-    : `Speed ${String(tempo)}. More taps make it more exact`;
+    : `Tempo ${String(tempo)}. More taps make it more exact`;
 
-/** The speed by hand: tapped with the music, or pushed a little while a button is held. */
+/** The tempo by hand: tapped with the music, or pushed a little while a button is held. */
 export const createTapping = ({ deck, say }: Around) => {
   let pushing = $state(0);
   let timer: ReturnType<typeof setInterval> | undefined;
