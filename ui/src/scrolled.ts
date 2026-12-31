@@ -1,6 +1,5 @@
 import { percent } from './placing';
 
-/** Tells the element around a list which part of it is seen, for a bar that lies over nothing. */
 export const tellScrolled = (around: HTMLElement) => {
   const list = around.firstElementChild;
   if (!list) return undefined;

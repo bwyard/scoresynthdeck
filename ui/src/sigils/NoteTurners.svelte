@@ -6,7 +6,6 @@
 
   type What = 'step' | 'note' | 'loudness' | 'length';
   type Props = { listing: Listing; show: readonly What[] };
-  /** What can be changed about the note of one line. */
   const { listing, show }: Props = $props();
   const { played } = $derived(listing.row);
   const { rightStep } = $derived(listing);

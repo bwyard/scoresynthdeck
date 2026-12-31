@@ -6,7 +6,6 @@
   import Button from '../sparks/Button.svelte';
 
   type Props = { session: Session };
-  /** Many lines, playing, and writing with the keys. */
   const { session }: Props = $props();
   const { listing, tape } = $derived(session);
   const { writing, picking, hearing } = $derived(listing);

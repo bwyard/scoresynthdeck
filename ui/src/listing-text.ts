@@ -7,11 +7,9 @@ import type { Layer } from './types/Layer';
 export const spotText = (when: When) =>
   `Bar ${String(barOf(when))}, step ${String(stepInBarOf(when))}`;
 
-/** The length in steps, with one number behind the point when it is not a whole one. */
 export const lengthText = (length: number) => String(Math.max(Math.round(length * 10) / 10, 0.1));
 export const loudnessText = (loudness: number) => String(Math.round(loudness * 100));
 
-/** Everything about a line, for who can't see it. */
 export const rowText = (row: Row) => {
   const { played } = row;
   if (!played) return `${spotText(row)}, empty`;
@@ -29,7 +27,6 @@ export const rowText = (row: Row) => {
     .join(', ');
 };
 
-/** Why a layer has no lines, if it has none. */
 export const closedText = ({ notes, sounds, lines, sweep, voice }: Layer) => {
   if (sweep) return 'This turns a knob. It has no notes to change.';
   if (notes.length > 0 || voice || sounds.length === 0) return undefined;
@@ -38,7 +35,6 @@ export const closedText = ({ notes, sounds, lines, sweep, voice }: Layer) => {
     : 'This is what the microphone recorded. It has no notes to change.';
 };
 
-/** What is in a layer but not in the list. */
 export const USUAL = 'OK adds or takes out a note';
 export const hiddenText = ({ notes, lines }: Layer, bars: number) => {
   const after = notes.filter(({ at }) => at >= bars * STEPS * STEP_TICKS).length;

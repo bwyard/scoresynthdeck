@@ -122,7 +122,7 @@ export const createGridRows = ({ tape, layering, parts, selected, select, name }
     forget: () => {
       stays = NONE;
     },
-    /** Another part or Undo can take the chosen row away, and after Stop the same bar stays. */
+    /** Another part or Undo can take the chosen row away. */
     follow: () => {
       if (part !== selected()) select(part);
       if (isFollowing) wantedBar = bar;

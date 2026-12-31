@@ -6,15 +6,12 @@ import { isTune, stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
 import type { Grid } from './types/Grid';
 import type { Song } from './types/Song';
 
-/** A note of the beat, and when it begins in its bar. */
 export type Beaten = {
   readonly at: number;
   readonly note: number;
-  /** How often it plays, in percent. Set when that is not always. */
   readonly chance?: number;
 };
 
-/** All that a part plays in the beat, on the 16 steps and between them, in the order of time. */
 export const beatOf = (
   { steps, between, special }: Pick<Song, 'steps' | 'between' | 'special'>,
   part: number,
@@ -37,7 +34,6 @@ export const notesIn = (beat: readonly Beaten[]) => beat.map(({ note }) => note)
 export const playsTune = (song: Song, part: number, own: number | undefined) =>
   part === PIANO || isTune(notesIn(beatOf(song, part)), own);
 
-/** Puts a note in the beat at this moment, or takes it away. The 16 steps have a change of their own. */
 export const hitAt = <Note extends number | null>(part: number, at: number, note: Note) =>
   at % STEP_TICKS === 0
     ? ({ kind: 'step', part, step: at / STEP_TICKS, note } as const)
@@ -48,16 +44,14 @@ export const moveHit = (part: number, from: number, to: number) =>
     : ({ kind: 'moveHit', part, from, to } as const);
 
 export type BeatStep = {
-  /** Which one of the bar it is, from 0 on. */
   readonly step: number;
   readonly at: number;
   readonly note: number | null;
   readonly chance?: number | undefined;
-  /** How many notes come after it and before the next step. */
   readonly after: number;
 };
 
-/** The steps of one bar. A note that is on none of them is counted at the step before it. */
+/** A note on none of them is counted at the step before it. */
 export const beatSteps = (beat: readonly Beaten[], ticks: number): readonly BeatStep[] =>
   Array.from({ length: TICKS_IN_BAR / ticks }, (_, step) => {
     const at = step * ticks;
@@ -74,18 +68,15 @@ const afterText = (after: number) => {
   if (after === 0) return '';
   return `, ${String(after)} ${after === 1 ? 'note' : 'notes'} after it`;
 };
-/** What a step has to say about itself that not everybody can see. */
 export const stepText = ({ chance, after }: Pick<BeatStep, 'chance' | 'after'>) =>
   `${chance === undefined ? '' : `, plays ${chanceText(chance)}`}${afterText(after)}`;
 
 const BEATS = 4;
-/** No more fit on one page, in two rows that a finger can hit. */
-const MOST = 16;
+const MOST_ON_A_PAGE = 16;
 const MOST_IN_A_ROW = 8;
 
 export type BeatPage = {
   readonly name: string;
-  /** In ticks. */
   readonly from: number;
   readonly to: number;
   readonly columns: number;
@@ -95,11 +86,10 @@ const beatsText = (first: number, count: number) =>
     ? `Beat ${String(first)}`
     : `Beats ${String(first)} ${count === 2 ? 'and' : 'to'} ${String(first + count - 1)}`;
 
-/** One bar on as many pages as it needs, each with whole beats. */
 export const pagesOf = (grid: Grid): readonly BeatPage[] => {
   const ticks = ticksIn(grid);
   const count = TICKS_IN_BAR / ticks;
-  const pages = [1, 2, BEATS].find((pages) => count / pages <= MOST) ?? BEATS;
+  const pages = [1, 2, BEATS].find((pages) => count / pages <= MOST_ON_A_PAGE) ?? BEATS;
   const size = count / pages;
   const beats = BEATS / pages;
   return Array.from({ length: pages }, (_, page) => ({
@@ -129,6 +119,5 @@ export const elsewhere = (beat: readonly Beaten[], grid: Grid, page: BeatPage) =
   return `${String(others.length)} more in ${pages.map(({ name }) => name).join(', ')}`;
 };
 
-/** Whether this step plays now. */
 export const isStepNow = ({ step }: BeatStep, ticks: number, now: number | null) =>
   isPlaying({ step, ticks }, stepInBar(now));

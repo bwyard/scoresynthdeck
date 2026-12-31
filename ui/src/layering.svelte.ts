@@ -21,7 +21,6 @@ import {
 const LAYER_KNOB = 0;
 const LENGTH_KNOB = 2;
 const HEARD_KNOB = 3;
-/** How far one press of − or + goes. */
 const PRESS = 0.1;
 
 type Around = {
@@ -29,7 +28,6 @@ type Around = {
   readonly say: (message: string) => void;
 };
 
-/** How loud everything in the open part is, and whether it is heard. */
 export const createLayering = ({ tape, say }: Around) => {
   let wanted = $state(0);
   let isPicked = $state(false);
@@ -46,7 +44,7 @@ export const createLayering = ({ tape, say }: Around) => {
     choose(next);
     isPicked = true;
   };
-  /** One after the other, so that quick turns all count, each for the layer that was chosen when it was made. */
+  /** Quick turns all count, each for the layer chosen when it was made. */
   const change = (how: (row: LayerRow) => Change | undefined) => {
     const mine = at;
     return whileThere(() => {
@@ -60,7 +58,6 @@ export const createLayering = ({ tape, say }: Around) => {
       const value = next(volume);
       return isMove || value === volume ? undefined : { kind: 'loudness', layer, volume: value };
     });
-  /** Off, or on in some bars or in all. */
   const setHeard = (next: (choice: number) => number) =>
     change((row) => {
       const choice = inRange(next(heardAt(row)), 0, WHENS.length);
@@ -71,7 +68,6 @@ export const createLayering = ({ tape, say }: Around) => {
         : { kind: 'mute', layer: row.layer, muted: true };
     });
 
-  /** The beat is one bar, and a part of one bar leaves nothing to choose. */
   const canBeShorter = $derived(row !== undefined && row.most > 1);
   const setBars = (next: (bars: number) => number) =>
     change(({ layer, bars, most }) => {
@@ -85,7 +81,7 @@ export const createLayering = ({ tape, say }: Around) => {
     if (!canBeShorter || !row || row.isMove || layer === null || !own) return undefined;
     const { most } = row;
     return {
-      // With a layer less, or in another part, that number can be another layer.
+      // With a layer less, or in another part, that number is another layer.
       key: [tape.song.open, tape.song.layers.length, layer].join(),
       bars: row.bars,
       most,
@@ -108,7 +104,6 @@ export const createLayering = ({ tape, say }: Around) => {
           rows.map(({ name }) => name),
           at,
         ),
-        // The whole name is in the list, and too long beside the other knobs.
         text: row.layer === null ? row.name : String(row.layer + 1),
       },
       ...(row.isMove ? [] : [loudnessSlider(row)]),
@@ -137,7 +132,6 @@ export const createLayering = ({ tape, say }: Around) => {
     },
     choose,
     pick,
-    /** Whether somebody picked this row here. The beat is also chosen before anybody did. */
     get isPicked() {
       return isPicked;
     },
@@ -145,11 +139,9 @@ export const createLayering = ({ tape, say }: Around) => {
       pick(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
     },
-    /** The chosen layer as something with a length of its own, if it can have one. */
     get loop() {
       return loop;
     },
-    /** Whether the chosen one can be shorter than it is at most. */
     get canBeShorter() {
       return canBeShorter;
     },
@@ -157,7 +149,6 @@ export const createLayering = ({ tape, say }: Around) => {
       longer((bars) => bars + by);
     },
     louder: (presses: number) => setVolume((volume) => volumeAfter(volume, presses * PRESS)),
-    /** Does the same with this layer in all other parts. */
     everywhere: async () => {
       const name = row?.layer === null ? 'Every beat' : 'This layer';
       const isDone = await change(({ layer }) => ({ kind: 'levelEverywhere', layer }));
@@ -171,7 +162,6 @@ export const createLayering = ({ tape, say }: Around) => {
         return { kind: 'removeLayer', layer };
       });
     },
-    /** Whether every sound in it can get a layer of its own now. */
     get canSplit() {
       return canSplit;
     },

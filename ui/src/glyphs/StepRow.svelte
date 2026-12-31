@@ -7,12 +7,9 @@
 
   type Props = {
     row: Row;
-    /** Large enough for a finger, with less at its end. */
     isLarge?: boolean;
     isChosen: boolean;
-    /** Whether it is one of the lines that are changed together. */
     isPicked: boolean;
-    /** Whether it plays now, and whether the list goes along with that. */
     isNow: boolean;
     isFollowed: boolean;
     onchoose: () => void;
@@ -35,14 +32,13 @@
   const rest = (played: Listed) =>
     [chanceOf(played), played.late, played.sound].filter(Boolean).join(', ');
 
-  /** When a knob goes to another line, the arrows go on from there. */
   const bring = (line: HTMLElement) => {
     comeIntoView(line);
     if (line.parentElement?.contains(document.activeElement)) line.focus({ preventScroll: true });
   };
 </script>
 
-<!-- A line is too thin to be sure of, so a finger only chooses it. OK, which has no place, does more. -->
+<!-- A finger only chooses a line, because it is too thin to hit for sure. -->
 <button
   type="button"
   class={[
@@ -73,7 +69,6 @@
 <style>
   .row {
     display: grid;
-    /* The list has them, so that its headings are right above. */
     grid-template-columns: var(--places);
     align-items: center;
     gap: 0.5em;
