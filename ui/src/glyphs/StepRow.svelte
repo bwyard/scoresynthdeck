@@ -1,15 +1,7 @@
 <script lang="ts">
-  import {
-    barOf,
-    chanceText,
-    isBeat,
-    lengthText,
-    type Listed,
-    loudnessText,
-    type Row,
-    rowText,
-    stepInBarOf,
-  } from '../listing';
+  import { barOf, isBeat, type Listed, type Row, stepInBarOf } from '../listing';
+  import { lengthText, loudnessText, rowText } from '../listing-text';
+  import { chanceText } from '../chance';
   import { noteName } from '../notes';
   import { comeIntoView } from '../steer';
 

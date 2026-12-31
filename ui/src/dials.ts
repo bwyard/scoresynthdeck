@@ -137,3 +137,15 @@ export const slidersOf = (sound: Sound | undefined, part: Part | undefined): rea
     volumeSlider(part),
   ];
 };
+
+type InList = { readonly names: readonly string[]; readonly at: number; readonly text: string };
+/** A knob that goes through a list. What is not in it goes in front, with its own `text`. */
+export const listedSlider = (
+  dial: Pick<Slider, 'name' | 'knob'>,
+  { names, at, text }: InList,
+): Slider =>
+  at < 0
+    ? { ...listSlider(dial, [text, ...names], 0), isElsewhere: true }
+    : listSlider(dial, names, at);
+/** Which one of the list itself this place is. Below 0 it is what goes in front. */
+export const ownAt = ({ isElsewhere }: Slider, at: number) => (isElsewhere ? at - 1 : at);

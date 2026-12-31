@@ -1,5 +1,6 @@
 import { ALL_GRIDS, gridText, ticksIn } from './lengths';
-import { ALWAYS, chanceText, isPlaying, onlySometimes } from './listing';
+import { isPlaying } from './listing';
+import { ALWAYS, chanceText, onlySometimes } from './chance';
 import { PIANO } from './parts';
 import { isTune, stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
 import type { Grid } from './types/Grid';

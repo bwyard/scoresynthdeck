@@ -6,33 +6,25 @@ import { createHearing } from './hearing.svelte';
 import { createHold } from './hold.svelte';
 import {
   beatRows,
-  closedText,
   FIRST_GRID,
   GRIDS,
   gridText,
-  hiddenText,
   isPlaying,
   isSameShown,
-  isWaiting,
   lastStepOf,
   layerRows,
   type Listed,
-  noteSliders,
   type Row,
   rowAt,
   type Shown,
   type Spot,
-  spotText,
   stepInBarOf,
   straight,
   ticksOf,
-  type Turned,
-  turnedBy,
-  turnedTo,
-  TURNS,
-  USUAL,
 } from './listing';
-import { layerName } from './layers';
+import { closedText, hiddenText, spotText, USUAL } from './listing-text';
+import { noteSliders, type Turned, turnedBy, turnedTo, TURNS } from './note-knobs';
+import { isWaiting, layerName } from './layers';
 import { inRange, noteName } from './notes';
 import type { Shows } from './off-screen';
 import { partName, PIANO } from './parts';
