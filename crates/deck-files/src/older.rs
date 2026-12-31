@@ -1,9 +1,12 @@
 use crate::disk::Place;
+use crate::notes::read_notes;
 use crate::samples::{self, Search};
 use crate::saved::{Head, Result, Saved, alone, first_free, new_name, notes_file, song_file};
-use crate::saved_songs::{NAMING, NO_NAME, missing_on, sound_beside, with_new_numbers};
+use crate::saving::{NAMING, NO_NAME};
+use crate::sentences::missing_on;
 use crate::song_file::{SongFile, needed, write_new};
-use crate::songs::{CURRENT, WORKING, read_notes};
+use crate::sounds_beside::{sound_beside, with_new_numbers};
+use crate::working::{CURRENT, WORKING};
 use deck_core::Song;
 use std::error::Error;
 use std::io::ErrorKind;
@@ -204,5 +207,5 @@ pub fn save_as_before<'a>(place: impl Into<Place<'a>>, name: &str, song: &Song) 
     let place = place.into();
     place.make()?;
     crate::recordings::write_takes(place, song)?;
-    crate::songs::write_notes(place, name, song, Head::default())
+    crate::notes::write_notes(place, name, song, Head::default())
 }

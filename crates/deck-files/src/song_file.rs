@@ -26,7 +26,7 @@ pub const ENDING: &str = "synthdeck";
 /// It is in every file, so it may never change, and does not name the app.
 const MIMETYPE: &str = "application/x-music-box+zip";
 
-/// Goes up with every change to what is in a file, also when `songs::FORMAT` does.
+/// Goes up with every change to what is in a file, also when `crate::notes::FORMAT` does.
 pub const FORMAT: u32 = 1;
 
 const TYPE: &str = "mimetype";

@@ -3,7 +3,7 @@
 use crate::disk::Place;
 use crate::saved::{Result, alone};
 use crate::wav::write_wav;
-use deck_core::{Song, Take};
+use deck_core::{Layer, Song, Take};
 use std::collections::BTreeMap;
 use std::io::{Cursor, ErrorKind, Seek, Write};
 use std::sync::{Arc, Mutex};
@@ -130,4 +130,14 @@ pub(crate) fn has_recording(place: Place, id: u64) -> bool {
     const HEAD: u64 = 4_096;
     let head = place.begin_of(&file_name(id), HEAD).unwrap_or_default();
     hound::WavReader::new(&head[..]).is_ok_and(|file| file.duration() > 0)
+}
+
+pub(crate) fn with_takes(song: Song, sounds: &BTreeMap<u64, Arc<[f32]>>) -> Song {
+    song.with_all_layers(|layer| Layer {
+        take: layer.take.map(|take| Take {
+            sound: sounds.get(&take.id).cloned().unwrap_or_default(),
+            ..take
+        }),
+        ..layer
+    })
 }

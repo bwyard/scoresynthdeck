@@ -24,8 +24,12 @@ assert_eq!(look_at_song(place.into(), &name)?, Song::default());
 |---|---|
 | `disk.rs` | a folder on a disk, and how a file is written without losing the old one |
 | `saved.rs` | the small files in the folder: their names, their kinds and the head of each |
-| `songs.rs` | the song that is being made, and kept loops |
-| `saved_songs.rs` | the songs in the list: opening and saving them |
+| `notes.rs` | the notes and settings of a song as text, and the number of its format |
+| `working.rs` | the song that is being made |
+| `opening.rs`, `saving.rs` | the songs in the list |
+| `sounds_beside.rs` | the sounds in the folder that a song uses |
+| `sentences.rs` | what somebody reads about missing sounds |
+| `loops.rs` | kept loops |
 | `older.rs` | songs of older versions, and how each becomes one file |
 | `song_file.rs`, `song_file/` | a song with all its sounds in one file |
 | `recordings.rs` | what the microphone heard |

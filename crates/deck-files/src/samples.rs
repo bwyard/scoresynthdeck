@@ -3,6 +3,7 @@
 
 use crate::disk::Place;
 use crate::saved::{Result, alone, free_file};
+use crate::sentences::one_or_more;
 use crate::sound_file::{self, ENDINGS};
 use crate::wav;
 use deck_core::{MOST_FRAMES_IN_A_SONG, Part, Sample, Song, Wave, sample_of};
@@ -382,21 +383,6 @@ pub fn open(place: Place, id: u64) -> Result<(Kept, Sample)> {
         is_changed,
     };
     Ok((kept, sample))
-}
-
-/// Those of one or of more of them, for a sentence.
-pub(crate) fn one_or_more<'a>(
-    names: &[impl AsRef<str>],
-    one: &'a str,
-    more: &'a str,
-) -> (String, &'a str) {
-    let names: Vec<_> = names.iter().map(AsRef::as_ref).collect();
-    match names.as_slice() {
-        [first @ .., last] if !first.is_empty() => {
-            (format!("{} and {last}", first.join(", ")), more)
-        }
-        names => (names.concat(), one),
-    }
 }
 
 /// What somebody has to know about the samples of a song that was opened.

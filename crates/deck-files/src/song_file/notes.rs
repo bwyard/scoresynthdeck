@@ -1,6 +1,6 @@
 use super::FORMAT;
+use crate::notes::text_of;
 use crate::saved::{Result, TOO_NEW};
-use crate::songs::text_of;
 use deck_core::Song;
 use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};

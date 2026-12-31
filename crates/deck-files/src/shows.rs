@@ -1,9 +1,9 @@
 //! The songs of a show and their order, in one small file beside the songs.
 
 use crate::disk::Place;
+use crate::opening::first_missing;
 use crate::samples::{self, Search};
 use crate::saved::{Result, Saved, free_file, is_name, read_page, write_text};
-use crate::saved_songs::first_missing;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;

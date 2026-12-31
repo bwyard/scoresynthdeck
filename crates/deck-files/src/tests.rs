@@ -6,10 +6,10 @@ mod recordings;
 mod saving;
 mod versions;
 
+use crate::notes::FORMAT;
 use crate::older::save_as_before as save;
 use crate::recordings::{MOST_SOUND, silent, write_takes};
 use crate::saved::{MOST_NOTES, notes_file};
-use crate::songs::FORMAT;
 use crate::wav::WAV;
 use crate::*;
 use deck_core::{

@@ -1,5 +1,6 @@
 use super::*;
 use crate::disk::Place;
+use crate::notes::write_notes;
 use crate::older::{bring_over, compare};
 use crate::pretend::{Goes, Pretend, Watched, tone};
 use crate::samples::{self, FOLDER};
@@ -7,7 +8,6 @@ use crate::save;
 use crate::saved::{Head, song_file};
 use crate::song_file::tests::{packed, unpacked};
 use crate::song_file::{ENDING, SongFile, Sound, write_over};
-use crate::songs::write_notes;
 use deck_core::{SAMPLE, Sample};
 use std::io::ErrorKind;
 use std::sync::atomic::{AtomicU32, Ordering};

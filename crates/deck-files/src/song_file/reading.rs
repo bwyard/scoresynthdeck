@@ -4,10 +4,9 @@ use super::{
     ABOUT, FORMAT, FrontPage, Kind, Limits, MIMETYPE, NOTES, README, Sound, TYPE, USUAL, needed,
 };
 use crate::disk::{OldFile, Place};
-use crate::recordings::{by_number, sound_in};
+use crate::recordings::{by_number, sound_in, with_takes};
 use crate::samples::number;
 use crate::saved::{MOST_NOTES, Result, TOO_NEW};
-use crate::songs::with_takes;
 use crate::sound_file;
 use deck_core::{MOST_FRAMES, Sample, Song, Wave};
 use std::collections::BTreeMap;
