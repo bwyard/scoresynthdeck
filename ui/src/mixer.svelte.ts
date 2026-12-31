@@ -3,7 +3,7 @@ import { type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
 import { volumeAfter } from './layering.svelte';
 import { inRange } from './notes';
-import { PIANO, TURN } from './parts';
+import { PIANO, TURN, VOLUME_KNOB } from './parts';
 import {
   type Dial,
   DIALS,
@@ -28,7 +28,9 @@ import type { Speakers } from './types/Speakers';
 
 /** The mixer has a volume from 0 to 1 for everything. A layer can be twice as loud as it was made. */
 const LAYER_MOST = 2;
+const PERCENT = 100;
 const PADS = 16;
+const [VOLUME] = DIALS;
 
 type Line = {
   readonly which: Which;
@@ -128,7 +130,7 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
     });
   const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) =>
     which.kind === 'layer' && dial === 'volume'
-      ? String(Math.round(value * LAYER_MOST * 100))
+      ? String(Math.round(value * LAYER_MOST * PERCENT))
       : textOf(dialNamed(dial) ?? { dial, name: '', ends: ['', ''] }, value);
 
   const sliderFor = (dial: Dial, knob: number): Slider[] => {
@@ -137,7 +139,11 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
     const { name, ends } = named;
     const value = line.values[dial];
     return [
-      { ...sliderOf({ name, ends, choices: [] }, knob, value), text: wordsFor(line, dial, value) },
+      {
+        ...sliderOf({ name, ends, choices: [] }, knob, value),
+        text: wordsFor(line, dial, value),
+        ...(line.which.kind === 'layer' && dial === 'volume' && { most: LAYER_MOST * PERCENT }),
+      },
     ];
   };
   const wholeSliders = $derived(
@@ -148,9 +154,12 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
       return { ...slider, text: textOf(named, value) };
     }),
   );
-  const dials = $derived(
-    isWhole ? wholeSliders : DIALS.flatMap(({ dial }, knob) => sliderFor(dial, knob)),
-  );
+  const dials = $derived([
+    ...(isWhole ? wholeSliders : DIALS.flatMap(({ dial }, knob) => sliderFor(dial, knob))),
+    ...sliderFor('volume', VOLUME_KNOB),
+  ]);
+  const dialAt = (knob: number) => (knob === VOLUME_KNOB ? VOLUME : DIALS[knob]);
+  const isForWhole = (knob: number) => isWhole && knob !== VOLUME_KNOB;
 
   const setWhole = (knob: number, to: (value: number) => number) =>
     inTurn(() => {
@@ -248,20 +257,20 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
       return dials;
     },
     turnTo: (knob: number, value: number) => {
-      if (isWhole) {
+      if (isForWhole(knob)) {
         void setWhole(knob, () => value);
         return;
       }
-      const named = DIALS[knob];
+      const named = dialAt(knob);
       if (named && line) void set(line, named.dial, () => putAt(named, value));
     },
     turnBy: (knob: number, clicks: number) => {
-      if (isWhole) {
+      if (isForWhole(knob)) {
         const named = WHOLE[knob];
         if (named) void setWhole(knob, (value) => turnedTo(named, value, clicks * TURN));
         return;
       }
-      const dial = DIALS[knob]?.dial;
+      const dial = dialAt(knob)?.dial;
       if (dial && line) void set(line, dial, turned(line.which, dial, clicks));
     },
   };

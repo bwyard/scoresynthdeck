@@ -81,6 +81,12 @@ it('says on both fronts that somebody looked at the licences, and not which one'
   });
 });
 
+it('tells the slider Main from the page Main', () => {
+  const main = { name: 'Main', around: [], isOnScreen: false };
+  expect(nameFor('pads', { ...main, isTurned: true })).toBe('Slider Main');
+  expect(nameFor('pads', { ...main, isTurned: false })).toBe('Main');
+});
+
 it('does not say which letter, key, pad or step it was', () => {
   const on = { isTurned: false, isOnScreen: true, around: [] };
   const around = { ...on, isOnScreen: false };

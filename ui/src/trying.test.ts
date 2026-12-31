@@ -81,7 +81,7 @@ describe('trying layouts and sizes', () => {
     expect(screen.getByText('B and C are only there for 8 inch.')).toBeVisible();
     expect(button('Buttons B')).toBeDisabled();
     expect(screen.getByText(/it has no sliders/)).toBeVisible();
-    expect(screen.queryByRole('slider', { name: 'Volume' })).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Main' })).toBeNull();
     expect(isOn('Buttons Now')).toBe(true);
     const small = caseWidth();
     const padWidth = button(/^Pad 1,/).style.width;
@@ -154,7 +154,7 @@ describe.each(NAMES)('with the layout $title', ({ id }: { id: LayoutId }) => {
 
   it('every slider, knob, pad and key does what it always does', async () => {
     const { user, deck } = await openLayout();
-    await ['Crossfader', 'Group 1', 'Group 2', 'Volume'].reduce(async (before, name) => {
+    await ['Volume', 'Group 1', 'Group 2', 'Main'].reduce(async (before, name) => {
       await before;
       await fireEvent.input(screen.getByRole('slider', { name }), { target: { value: '30' } });
       await waitFor(() => {
@@ -188,17 +188,17 @@ it.each([
   {
     id: 'now',
     stops:
-      'screen Play Record Click Sounds Undo Octave + Octave − ▲ Scroll knob Pad Knob Crossfader Key',
+      'screen Play Record Click Sounds Undo Octave + Octave − ▲ Scroll knob Pad Knob Volume Key',
   },
   {
     id: 'b',
     stops:
-      'screen Undo Click Sounds ▲ Scroll knob Pad Knob Crossfader Play Record Octave + Octave − Key',
+      'screen Undo Click Sounds ▲ Scroll knob Pad Knob Volume Play Record Octave + Octave − Key',
   },
   {
     id: 'c',
     stops:
-      '▲ Scroll knob Sounds Click Undo Pad Crossfader Play Record Octave + Octave − screen Knob Key',
+      '▲ Scroll knob Sounds Click Undo Pad Volume Play Record Octave + Octave − screen Knob Key',
   },
 ])('Tab goes through layout $id as it looks', async ({ id, stops }) => {
   await open({ trying: `${id},8` });
@@ -207,8 +207,7 @@ it.each([
     .map((it) => (it.matches('.device') ? 'screen' : nameOf(it).replace(/,.*/, '')));
   const first = all
     .filter(
-      (name) =>
-        !/^(Pad ([2-9]|1.)|Key ([2-9]|1.|2.)|Knob [2-9]|[◀▶▼]|OK|Group .|Volume)$/.test(name),
+      (name) => !/^(Pad ([2-9]|1.)|Key ([2-9]|1.|2.)|Knob [2-9]|[◀▶▼]|OK|Group .|Main)$/.test(name),
     )
     .map((name) => name.replace(/ 1$/, ''));
   expect(first.join(' ')).toBe(stops);

@@ -6,7 +6,7 @@
   const { session }: Props = $props();
 
   const STEPS = 100;
-  const { name, value, text } = $derived(session.master.dial);
+  const { name, value, text } = $derived(session.mainVolume.dial);
 </script>
 
 <div title="How loud everything is">
@@ -17,7 +17,7 @@
     least={0}
     most={STEPS}
     onchange={(next) => {
-      session.master.turnTo(next / STEPS);
+      session.mainVolume.turnTo(next / STEPS);
     }}
   />
   <b>{text}</b>

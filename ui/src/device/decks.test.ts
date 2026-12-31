@@ -44,7 +44,7 @@ it('has sliders only on the planned one, where the one for the volume is there i
     DECKS.map((_, at) => at === PLANNED_AT),
   );
   const last = DECKS.map(({ knobs, sliders }) => [...knobs, ...sliders].at(-1)?.name);
-  expect(last).toEqual(DECKS.map((_, at) => (at === PLANNED_AT ? 'Volume' : 'Knob 5')));
+  expect(last).toEqual(DECKS.map((_, at) => (at === PLANNED_AT ? 'Main' : 'Knob 5')));
 });
 
 describe.each(DECKS.map((deck) => ({ inches: deck.panel.inches, deck })))(

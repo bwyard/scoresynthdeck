@@ -53,7 +53,7 @@ describe('playing', () => {
 describe('the sliders', () => {
   it('turn a knob', async () => {
     const { deck } = await open();
-    const volume = screen.getByRole('slider', { name: 'This sound' });
+    const volume = screen.getByRole('slider', { name: 'Volume' });
     await fireEvent.input(volume, { target: { value: 55 } });
     expect(deck.play).toHaveBeenCalledWith({ kind: 'volume', part: 0, value: 0.55 });
   });
@@ -90,7 +90,7 @@ describe('the sliders', () => {
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 137 });
     await type('Tempo, exact', '999');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 180 });
-    await type('This sound, exact', '33');
+    await type('Volume, exact', '33');
     expect(deck.play.mock.calls).toEqual([[{ kind: 'volume', part: 0, value: 0.33 }]]);
     await user.keyboard('1');
     expect(button('Sounds')).toHaveTextContent('for pad 1');
@@ -98,7 +98,7 @@ describe('the sliders', () => {
 
   it('stay as they were when nothing useful is typed', async () => {
     const { deck, user } = await open();
-    const box = screen.getByRole('spinbutton', { name: 'This sound, exact' });
+    const box = screen.getByRole('spinbutton', { name: 'Volume, exact' });
     await user.clear(box);
     await user.keyboard('{Enter}');
     expect(box).toHaveValue(50);
@@ -109,7 +109,7 @@ describe('the sliders', () => {
 
   it('leave the keys of the piano working', async () => {
     const { deck, user } = await open();
-    screen.getByRole('slider', { name: 'This sound' }).focus();
+    screen.getByRole('slider', { name: 'Volume' }).focus();
     await user.keyboard('a');
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', note: 48 }));
   });

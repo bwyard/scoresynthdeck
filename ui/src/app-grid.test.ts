@@ -340,7 +340,7 @@ describe('the knobs', () => {
   it('are named on the bottom line, with how loud the layer is', async () => {
     const { names, touch } = await openGrid();
     await touch('Organ');
-    expect(names().at(-1)).toBe('How loud');
+    expect(names().at(-1)).toBe('Volume');
   });
 });
 

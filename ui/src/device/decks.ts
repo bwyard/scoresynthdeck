@@ -184,21 +184,18 @@ const slider = (
     size: 'known',
   };
 };
-/**
- * Like the mixer between two record players. Each group has its own volume, `Crossfader` goes from one to the other. The one for the volume is there instead of the last knob.
- */
-const FADE = slider('Crossfader', 'across', LONG, [152, 131.5]);
+const CHOSEN = slider('Volume', 'across', LONG, [152, 131.5]);
 const uprights = (size: typeof SHORT | typeof SHORTEST, y: number) =>
   (
     [
       ['Group 1', 218],
       ['Group 2', 236],
-      ['Volume', 254],
+      ['Main', 254],
     ] as const
   ).map(([name, x]) => slider(name, 'up', size, [x, y]));
-const SLIDERS: readonly Item[] = [FADE, ...uprights(SHORT, 104)];
+const SLIDERS: readonly Item[] = [CHOSEN, ...uprights(SHORT, 104)];
 /** With less travel, so that the pads above them have more room. */
-export const SHORTER_SLIDERS: readonly Item[] = [FADE, ...uprights(SHORTEST, 114)];
+export const SHORTER_SLIDERS: readonly Item[] = [CHOSEN, ...uprights(SHORTEST, 114)];
 /** All the room its cap comes to. */
 export const reachOf = (item: Item): Area => {
   const slot = item.window ?? item;

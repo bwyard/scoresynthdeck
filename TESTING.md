@@ -118,7 +118,7 @@ in `ui/vite.config.ts`. Axe does not look at colours.
 `pnpm test:app` builds the real app and presses its buttons, both in the window and with only the deck's
 screen. It listens to what is played:
 
-- what Crossfader, Group 1, Group 2 and Volume do when the mouse moves them on the drawn deck
+- what Volume, Group 1, Group 2 and Main do when the mouse moves them on the drawn deck
 - whether the theremin is in tune, also when it is recorded or drawn
 - which notes a scale, a chord and an arpeggio play
 - whether a pad that is held repeats and ends, and whether every hit of a roll is in the file of the song

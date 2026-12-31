@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import actions from '../../crates/deck-controls/src/action.rs?raw';
 import { AROUND, CONTROLS } from './click-names';
 import { COMMANDS } from './commands';
-import { volumeSlider } from './dials';
+import { soundVolume } from './dials';
+import { createMainVolume } from './main-volume.svelte';
 import { EFFECT_DIALS, effectName } from './effects';
 import { MIX_DIALS } from './mixing';
 import { SHAPE_DIALS } from './shape';
@@ -27,7 +28,8 @@ const ON_SCREEN = new Map<string, string>([
   ...TURNED.map(({ dial, name }) => [dial, name] as const),
   ...PUSHES.map(({ how, name }) => [how.toFixed(1), name] as const),
   ['tap', TAP],
-  ['thisSound', volumeSlider(undefined).name],
+  ['thisSound', soundVolume(undefined).name],
+  ['volume', createMainVolume({ volume: () => undefined }).dial.name],
 ]);
 /** Everybody has other sounds, so their knobs only have a number. Sustain is a pedal. */
 const ONLY_MIDI = ['Sound knob 1', 'Sound knob 2', 'Sound knob 3', 'Sound knob 4', 'Sustain'];

@@ -20,8 +20,7 @@ export type Slider = Pick<Dial, 'name' | 'ends' | 'choices'> & {
   readonly isPlainAlone?: boolean;
 };
 
-/** Not called a volume, because that is the slider for everything. */
-const LOUDNESS: Dial = { name: 'This sound', ends: ['Quiet', 'Loud'], choices: [] };
+const SOUND_VOLUME: Dial = { name: 'Volume', ends: ['Quiet', 'Loud'], choices: [] };
 /** What a knob is called that goes through sounds. */
 export const SOUND = 'Sound';
 /** The knob that picks a word, while the first one picks a list of words. */
@@ -105,9 +104,11 @@ export const listKnobs = (lists: () => readonly Listed[]) => {
   };
 };
 
-/** How loud the chosen sound is, next to the others. */
-export const volumeSlider = (part: Part | undefined) =>
-  sliderOf(LOUDNESS, VOLUME_KNOB, part?.volume ?? 0);
+export const volumeIn = (dials: readonly Slider[]) =>
+  dials.find(({ knob }) => knob === VOLUME_KNOB);
+
+export const soundVolume = (part: Part | undefined) =>
+  sliderOf(SOUND_VOLUME, VOLUME_KNOB, part?.volume ?? 0);
 
 /**
  * What each knob of a deck does. Where the slider for everything took the place of the last knob, the one before
@@ -134,6 +135,6 @@ export const slidersOf = (sound: Sound | undefined, part: Part | undefined): rea
         values[knob] ?? 0,
       ),
     ),
-    volumeSlider(part),
+    soundVolume(part),
   ];
 };

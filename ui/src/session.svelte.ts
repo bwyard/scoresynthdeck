@@ -9,7 +9,7 @@ import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { createBeating } from './beating.svelte';
 import { beatOf, hitAt } from './hits';
-import { type Slider, slidersOf, volumeSlider } from './dials';
+import { type Slider, slidersOf, soundVolume, volumeIn } from './dials';
 import { createDesk } from './desk.svelte';
 import { createEasy } from './easy';
 import { createFaders } from './faders';
@@ -41,7 +41,7 @@ import { createListing } from './listing.svelte';
 import { createLights } from './lights.svelte';
 import { createLooping } from './looping.svelte';
 import { createLooks } from './looks.svelte';
-import { createMaster } from './master.svelte';
+import { createMainVolume } from './main-volume.svelte';
 import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
@@ -151,6 +151,9 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
   shape: 'Press again: let it move',
   move: 'Now turn up How much',
 };
+
+const canChooseLayer = (side: Side): side is 'grid' | 'mixer' =>
+  side === 'grid' || side === 'mixer';
 
 type Front = 'deck' | 'computer';
 
@@ -625,7 +628,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   const tapping = createTapping({ deck, say });
   const pulling = createPulling({ deck, tape, layering, say });
   const apart = createApart({ deck, say, look: tape.look });
-  const master = createMaster(deck);
+  const mainVolume = createMainVolume(deck);
   const midi = createMidi(deck, say);
   const sharing = createSharing(deck, say);
   const mixing = createMixing({ song: () => tape.song, edit: tape.edit });
@@ -640,7 +643,20 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     name: padName,
     say,
   });
-  const faders = createFaders({ master, mixing, say });
+  const faders = createFaders({
+    soundVolume: {
+      get dial() {
+        return canChooseLayer(side) ? volumeIn(choosers[side].dials) : soundVolume(part);
+      },
+      turnTo: (value) => {
+        if (canChooseLayer(side)) choosers[side].turnTo(VOLUME_KNOB, value);
+        else deck.play(setKnob(selected, VOLUME_KNOB, value));
+      },
+    },
+    mainVolume,
+    mixing,
+    say,
+  });
   const arranging = createArranging({
     tape,
     chosen: () => workingAt,
@@ -674,9 +690,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   const turningNow = $derived(side === 'pads' ? turning : 'sound');
   const ownDials: Readonly<Record<Turning, () => readonly Slider[]>> = {
     sound: () => slidersOf(sound, part),
-    shape: () => [...shapeSliders(part), volumeSlider(part)],
-    move: () => [...movementSliders(part, sound), volumeSlider(part)],
-    effects: () => [...effectSliders(tape.song.effects), volumeSlider(part)],
+    shape: () => [...shapeSliders(part), soundVolume(part)],
+    move: () => [...movementSliders(part, sound), soundVolume(part)],
+    effects: () => [...effectSliders(tape.song.effects), soundVolume(part)],
   };
   const own = $derived(ownDials[turningNow]());
   /** Turns a knob of the effects, and says whether it was one. */
@@ -697,11 +713,11 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   /** What every knob does now. */
   const dials = $derived.by(() => {
     if (side === 'theremin') return [];
-    if (side === 'grid') return grid.dials;
-    return choosing ? [...choosing.dials, volumeSlider(part)] : own;
+    if (canChooseLayer(side)) return choosers[side].dials;
+    return choosing ? [...choosing.dials, soundVolume(part)] : own;
   });
   const chooserFor = (knob: number) =>
-    knob === VOLUME_KNOB && side !== 'grid' ? undefined : choosing;
+    knob === VOLUME_KNOB && !canChooseLayer(side) ? undefined : choosing;
   const turnTo = (knob: number, value: number) => {
     if (side === 'theremin') return;
     const chooser = chooserFor(knob);
@@ -798,7 +814,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     grid.forget();
     mixer.leave();
     front = all.device ? 'deck' : 'computer';
-    master.show(all.volume);
+    mainVolume.show(all.volume);
     trouble = all.trouble;
     stage.show(all.stage);
     // Such a sound keeps its name when a knob is turned.
@@ -1003,7 +1019,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     microphone: tape.heard,
     loudness: gear.hear,
     sampling: capture.hear,
-    volume: master.show,
+    volume: mainVolume.show,
     midi: midi.show,
     beat: sharing.show,
     led: (how) => {
@@ -1123,7 +1139,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     /** Sound files of every layer. */
     apart,
     /** The volume of everything. */
-    master,
+    mainVolume,
     /** What the knobs and pedals of MIDI devices do. */
     midi,
     /** The beat that other MIDI devices share with the deck. */

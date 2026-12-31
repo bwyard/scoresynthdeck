@@ -77,7 +77,7 @@ describe('what is off the screen', () => {
     await user.click(button('Build'));
     await openNotes(user);
     await user.click(button('More'));
-    expect(dials()).toEqual(['Line', 'Steps', 'This sound']);
+    expect(dials()).toEqual(['Line', 'Steps', 'Volume']);
     turn(1, 3);
     session.turnTo(1, 0.9);
     expect(session.listing.writing.by).toBe(1);

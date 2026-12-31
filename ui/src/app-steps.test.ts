@@ -105,7 +105,7 @@ describe('the list of steps', () => {
 
   it('changes a note with the knobs, and leaves the volume where it is', async () => {
     const { deck, turn, names } = await openLines();
-    expect(names()).toEqual(['Line', 'Note', 'Loudness', 'Length', 'This sound']);
+    expect(names()).toEqual(['Line', 'Note', 'Loudness', 'Length', 'Volume']);
     turn(0, 2);
     await waitFor(() => {
       expect(chosen()).toHaveAccessibleName(/step 3, E4/);
@@ -131,7 +131,7 @@ describe('the list of steps', () => {
     const { turn, names } = await openLines();
     turn(0, 1);
     await waitFor(() => {
-      expect(names()).toEqual(['Line', 'This sound']);
+      expect(names()).toEqual(['Line', 'Volume']);
     });
     expect(screen.getByRole('button', { name: 'Higher note' })).toBeDisabled();
   });
@@ -417,7 +417,7 @@ describe('the list of steps', () => {
     await pickShown(user, '2 Microphone');
     expect(screen.getByText(/It has no notes to change/)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull();
-    expect(names()).toEqual(['This sound']);
+    expect(names()).toEqual(['Volume']);
   });
 
   it('shows the beat of a sound, where only the note can be changed', async () => {
@@ -431,7 +431,7 @@ describe('the list of steps', () => {
       kind: 'note',
       how: { kind: 'step', part: 3, step: 0, note: 35 },
     });
-    expect(names()).toEqual(['Line', 'Note', 'This sound']);
+    expect(names()).toEqual(['Line', 'Note', 'Volume']);
     turn(1, 2);
     expect(await screen.findByRole('button', { name: 'Bar 1, step 1, C#2' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();

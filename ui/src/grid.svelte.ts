@@ -235,7 +235,9 @@ export const createGrid = (around: Around) => {
   const dials = $derived.by((): readonly Slider[] => {
     if (!level) return around.own();
     const own = hasSound ? around.own().filter(({ knob }) => knob !== VOLUME_KNOB) : [];
-    return level.isMove ? own : [...own, { ...loudnessSlider(level), knob: VOLUME_KNOB }];
+    return level.isMove
+      ? own
+      : [...own, { ...loudnessSlider(level), name: 'Volume', knob: VOLUME_KNOB }];
   });
   const turn = (knob: number, next: (now: number) => number) => {
     const part = partOf(line?.of);

@@ -15,7 +15,7 @@ export const WRITE_EVERY = 2_000;
 /** Keys, pads and sliders that are used again within this time are one line. */
 const SAME = 2_000;
 const TOGETHER = ['Pads', 'Piano keys', 'Steps', 'Letters', 'Knobs'];
-const isTogether = (name: string) => TOGETHER.includes(name) || /^(Knob|Crossfader|Vol)/.test(name);
+const isTogether = (name: string) => TOGETHER.includes(name) || /^(Knob|Slider)/.test(name);
 /** The window asks these by itself, so they say nothing about a press. */
 const BY_ITSELF = ['keyboards', 'keysPlay', 'knobsTurn', 'playOnly', 'follow'];
 const SHOWS = ['pressed', 'current', 'expanded', 'label', 'valuenow', 'valuetext'].map(

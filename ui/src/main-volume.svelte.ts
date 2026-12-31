@@ -3,10 +3,10 @@ import { sliderOf } from './dials';
 import { inRange } from './notes';
 import { TURN } from './parts';
 
-const VOLUME = { name: 'Volume', ends: ['Quiet', 'Loud'] as [string, string], choices: [] };
+const MAIN = { name: 'Main', ends: ['Quiet', 'Loud'] as [string, string], choices: [] };
 
 /** How loud everything is. It belongs to this computer or deck, so no song changes it and Undo leaves it alone. */
-export const createMaster = (deck: Pick<Deck, 'volume'>) => {
+export const createMainVolume = (deck: Pick<Deck, 'volume'>) => {
   let value = $state(1);
   const turnTo = (next: number) => {
     value = inRange(next);
@@ -14,7 +14,7 @@ export const createMaster = (deck: Pick<Deck, 'volume'>) => {
   };
   return {
     get dial() {
-      return sliderOf(VOLUME, 0, value);
+      return sliderOf(MAIN, 0, value);
     },
     turnTo,
     turnBy: (clicks: number) => {

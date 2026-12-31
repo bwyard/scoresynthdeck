@@ -12,7 +12,7 @@ const openPage = async () => {
   const all = await open();
   await all.user.click(button('Settings'));
   await all.user.click(button('MIDI knobs and pedals'));
-  await screen.findByRole('group', { name: 'Volume' });
+  await screen.findByRole('group', { name: 'Main' });
   return all;
 };
 const job = (name: string) => within(screen.getByRole('group', { name }));
@@ -25,13 +25,13 @@ describe('the knobs and pedals of a MIDI device', () => {
 
   it('get a job by touching them', async () => {
     const { deck, user } = await openPage();
-    expect(job('Volume').getByText('Nothing yet')).toBeVisible();
-    await user.click(button('Learn: Volume'));
+    expect(job('Main').getByText('Nothing yet')).toBeVisible();
+    await user.click(button('Learn: Main'));
     expect(deck.learn).toHaveBeenLastCalledWith('volume');
-    expect(await screen.findByText('Now move a knob or a slider for Volume')).toBeVisible();
+    expect(await screen.findByText('Now move a knob or a slider for Main')).toBeVisible();
     deck.touch(KNOB);
-    expect(await job('Volume').findByText('Launchkey, number 21')).toBeVisible();
-    expect(button('Learn: Volume')).toHaveAttribute('aria-pressed', 'false');
+    expect(await job('Main').findByText('Launchkey, number 21')).toBeVisible();
+    expect(button('Learn: Main')).toHaveAttribute('aria-pressed', 'false');
     await user.click(button('Learn: Play'));
     expect(await screen.findByText('Now press a button, a key or a pedal for Play')).toBeVisible();
     await user.click(button('Learn: Play'));
@@ -45,13 +45,13 @@ describe('the knobs and pedals of a MIDI device', () => {
   it('lose one job or all of them', async () => {
     const { deck, user } = await openPage();
     expect(button('Remove all')).toBeDisabled();
-    await user.click(button('Learn: Volume'));
+    await user.click(button('Learn: Main'));
     deck.touch(KNOB);
     await user.click(button('Learn: Play'));
     deck.touch(KEY);
     await user.click(await screen.findByRole('button', { name: 'Remove: Launchkey, number 21' }));
     expect(deck.forget).toHaveBeenLastCalledWith(KNOB);
-    expect(await job('Volume').findByText('Nothing yet')).toBeVisible();
+    expect(await job('Main').findByText('Nothing yet')).toBeVisible();
     await user.click(button('Remove all'));
     expect(deck.forget).toHaveBeenLastCalledWith(null);
     expect(await job('Play').findByText('Nothing yet')).toBeVisible();
@@ -73,7 +73,7 @@ describe('the knobs and pedals of a MIDI device', () => {
 
   it('are still in the list after they were pulled out', async () => {
     const { deck, user } = await openPage();
-    await user.click(button('Learn: Volume'));
+    await user.click(button('Learn: Main'));
     deck.touch(KNOB);
     deck.unplug();
     expect(await screen.findByText('Launchkey, number 21 (not plugged in)')).toBeVisible();
@@ -92,7 +92,7 @@ describe('the knobs and pedals of a MIDI device', () => {
 
   it('learn nothing more after the page is left', async () => {
     const { deck, user } = await openPage();
-    await user.click(button('Learn: Volume'));
+    await user.click(button('Learn: Main'));
     await user.click(button('Main'));
     expect(deck.learn).toHaveBeenLastCalledWith(null);
   });
@@ -103,7 +103,7 @@ describe('what a MIDI device does', () => {
     const { deck } = await open();
     deck.tell('volume', 0.25);
     await waitFor(() => {
-      expect(screen.getByRole('slider', { name: 'Volume' })).toHaveValue('25');
+      expect(screen.getByRole('slider', { name: 'Main' })).toHaveValue('25');
     });
     expect(deck.volume).not.toHaveBeenCalled();
   });

@@ -12,13 +12,11 @@ const slide = (name: string, value: number) =>
 describe('the sliders of the drawn deck', () => {
   it('begin where nothing sounds different', async () => {
     await openDrawn();
-    expect(screen.getByRole('slider', { name: 'Crossfader' })).toHaveValue('50');
     expect(screen.getByRole('slider', { name: 'Group 1' })).toHaveValue('100');
     expect(screen.getByRole('slider', { name: 'Group 2' })).toHaveValue('100');
   });
 
   it.each([
-    { name: 'Crossfader', dial: 'fade' },
     { name: 'Group 1', dial: 'one' },
     { name: 'Group 2', dial: 'two' },
   ])('$name does what it says, and stays there', async ({ name, dial }) => {
@@ -97,7 +95,7 @@ describe('the page Groups', () => {
 
   it('gives the sliders to the first three knobs', async () => {
     const { session, deck, turn, names } = await openGroups();
-    expect(names()).toEqual(['Crossfader', 'Group 1', 'Group 2', 'This sound']);
+    expect(names()).toEqual(['Crossfader', 'Group 1', 'Group 2', 'Volume']);
     turn(1, -10);
     await waitFor(() => {
       expect(session.dials[1]?.text).toBe('70');

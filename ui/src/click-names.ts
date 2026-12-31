@@ -182,7 +182,7 @@ export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, si
 
 /** What is around the screen, and what only a computer key or a MIDI device can do. */
 export const AROUND = list(
-  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Crossfader | Group 1 | Group 2 | Volume | Pads | Piano keys',
+  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Slider Volume | Slider Group 1 | Slider Group 2 | Slider Main | Pads | Piano keys',
 );
 const ELSEWHERE = [
   ...LICENCE_ORDERS,
@@ -262,7 +262,9 @@ const onScreen = (side: Side, { name, around }: Shown) => {
   return known(CONTROLS[side], name) ?? ours;
 };
 const aroundScreen = ({ name, isTurned }: Shown) =>
-  known([...AROUND, ...ELSEWHERE], name) ?? (isTurned ? 'Knobs' : undefined);
+  (isTurned ? known(AROUND, `Slider ${name}`) : undefined) ??
+  known([...AROUND, ...ELSEWHERE], name) ??
+  (isTurned ? 'Knobs' : undefined);
 /** Which key, letter or step it was is left out. */
 const played = ({ name, around, isOnScreen }: Shown) =>
   PLAYED[isOnScreen ? 'screen' : 'around'].find(

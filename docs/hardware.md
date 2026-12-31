@@ -163,13 +163,14 @@ the battery will be less than without it.
 | Slider | What it does |
 |---|---|
 | Group 1, Group 2 | How loud all sounds in that group are |
-| Crossfader | From one group to the other |
-| Volume | How loud everything is that is heard. It is there instead of knob 5 |
+| Volume, the long one | How loud the chosen sound is: a pad, the piano, or a layer on Beat grid and in the Mixer |
+| Main | How loud everything is that is heard. It is there instead of knob 5 |
 
-In the app they work on the drawn deck. Crossfader is like the one between two
-record players: in the middle both groups are at full, and at an end only one is left.
+In the app they work on the drawn deck. All four are a volume. Whoever chooses another sound has the long slider for that
+one. A real slider stays where it was then, so it should only take hold once it passes the volume of that sound.
+Fading from one group to the other is still a job that a MIDI device can have.
 
-**Volume** comes after the groups, the crossfader, the delay and the reverb, and before the limiter. So it is for all of it,
+**Main** comes after the groups, the crossfader, the delay and the reverb, and before the limiter. So it is for all of it,
 the click too. At the top it changes nothing. On a computer it is above the pads.
 
 - **It belongs to the deck, not to the song.** A real slider stays where a hand put it. If a song could move the
@@ -179,14 +180,14 @@ the click too. At the top it changes nothing. On a computer it is above the pads
 - **A knob of a MIDI device can turn it**, once somebody gave it that job in Settings. It starts when it passes the
   place of now, so nothing gets loud at once
 
-**This sound** is how loud the chosen pad or the piano is, next to the others. That is saved with the song. It is on
-knob 5. A deck with sliders has no knob 5, so there it is on knob 4, on every page where that does nothing else:
-the steps of one sound, Sounds and Build, and Main for a sound that needs only three knobs.
+**Volume** is how loud the chosen pad or the piano is, next to the others. That is saved with the song. It is on
+the long slider, or on knob 5. A deck with sliders has no knob 5, so there it is on knob 4 too, on every page where
+that does nothing else: the steps of one sound, Sounds and Build, and Main for a sound that needs only three knobs.
 
 What belongs to a group also has a place: left, both or right. No page chooses the group or that place for now. More speakers than two need more outputs than this
 sound card has.
 
-Group 1, Group 2 and Volume move 20 mm (Bourns PTA2043), and Crossfader moves 45 mm (PTA4543). So the pads have more room above them.
+Group 1, Group 2 and Main move 20 mm (Bourns PTA2043), and Volume moves 45 mm (PTA4543). So the pads have more room above them.
 In the other two designs the three still move 30 mm.
 
 They need analog inputs. The Pico has three, so four sliders need a small extra chip. The firmware does not read them yet.

@@ -118,11 +118,11 @@ const fn no_job(command: Command) -> Action {
 
 /// All of them. A new action is one line here, and one above if it is a command.
 pub(crate) const ACTIONS: [Action; 48] = [
-    job("volume", "Volume", Does::Volume),
+    job("volume", "Main", Does::Volume),
     job("one", "Group 1", Does::Level(MixDial::One)),
     job("two", "Group 2", Does::Level(MixDial::Two)),
     job("fade", "Crossfader", Does::Level(MixDial::Fade)),
-    job("thisSound", "This sound", Does::ThisSound),
+    job("thisSound", "Volume", Does::ThisSound),
     job("knob1", "Sound knob 1", Does::Knob(0)),
     job("knob2", "Sound knob 2", Does::Knob(1)),
     job("knob3", "Sound knob 3", Does::Knob(2)),

@@ -432,7 +432,7 @@ describe('picking lines', () => {
   it('turns all of them together, by touch and with the knobs', async () => {
     const { deck, user, pickTo, turn, names, notes, session } = await openMore();
     await pickTo(/^Bar 1, step 1\b/, /^Bar 1, step 3\b/);
-    expect(names()).toEqual(['Line', 'Lowest', 'Loudest', 'Every', 'This sound']);
+    expect(names()).toEqual(['Line', 'Lowest', 'Loudest', 'Every', 'Volume']);
     await user.click(line('All higher'));
     turn(1, 11);
     turn(2, -1);
@@ -492,9 +492,9 @@ describe('picking lines', () => {
     session.listing.show({ kind: 'beat', part: 3 });
     await user.click(await screen.findByRole('button', { name: 'Pick lines' }));
     await user.click(line('Bar 1, step 9, empty'));
-    expect(names()).toEqual(['Line', 'Every', 'This sound']);
+    expect(names()).toEqual(['Line', 'Every', 'Volume']);
     await user.click(line('Fill with B1'));
-    expect(names()).toEqual(['Line', 'Lowest', 'Every', 'This sound']);
+    expect(names()).toEqual(['Line', 'Lowest', 'Every', 'Volume']);
     expect(line('All louder')).toBeDisabled();
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'notes',
@@ -602,7 +602,7 @@ describe('finer and coarser steps', () => {
 
   it('goes with the knob too, as far as there are steps', async () => {
     const { turn, session, names } = await openMore();
-    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
+    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'Volume']);
     turn(2, 99);
     expect(session.listing.gridText).toBe('64th');
     expect(session.listing.rows).toHaveLength(128);
@@ -618,6 +618,6 @@ describe('finer and coarser steps', () => {
     await user.click(await screen.findByRole('button', { name: 'Shorter steps' }));
     expect(session.listing.gridText).toBe('16th Triplet');
     expect(session.listing.rows).toHaveLength(24);
-    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'This sound']);
+    expect(names()).toEqual(['Line', 'Go on by', 'Steps', 'Volume']);
   });
 });

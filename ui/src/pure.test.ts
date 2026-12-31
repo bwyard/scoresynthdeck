@@ -125,8 +125,8 @@ describe('the third knob', () => {
     }).map(({ name, text }) => `${name}: ${text}`);
 
   it('picks a word while the first one is at a list of words', () => {
-    expect(shown(0.1)).toEqual(['Says: Vowels', 'Bright: 25', 'Vowel: 75', 'This sound: 50']);
-    expect(shown(0.9)).toEqual(['Says: Numbers', 'Bright: 25', 'Word: one', 'This sound: 50']);
+    expect(shown(0.1)).toEqual(['Says: Vowels', 'Bright: 25', 'Vowel: 75', 'Volume: 50']);
+    expect(shown(0.9)).toEqual(['Says: Numbers', 'Bright: 25', 'Word: one', 'Volume: 50']);
   });
 });
 

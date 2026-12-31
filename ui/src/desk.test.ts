@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { createDesk } from './desk.svelte';
 import { CHOSEN_DECK } from './device/chosen';
@@ -51,7 +52,7 @@ describe('the page the computer opens with', () => {
     expect(screen.getByRole('spinbutton', { name: 'Tempo, exact' })).toBeVisible();
     expect(createDesk(store).page).toBe('controls');
     await user.click(button('Back to the deck'));
-    expect(slider('Crossfader')).toBeVisible();
+    expect(slider('Volume')).toBeVisible();
     expect(createDesk(store).page).toBe('deck');
   });
 
@@ -67,7 +68,7 @@ describe('the page the computer opens with', () => {
     expect(screen.getByText(/The arrows move the white frame/)).toBeVisible();
     await user.click(button('Keys on your keyboard'));
     await user.keyboard('{Escape}');
-    expect(slider('Crossfader')).toBeVisible();
+    expect(slider('Volume')).toBeVisible();
     expect(button('Help').closest('.case')).toBeNull();
   });
 
@@ -85,10 +86,10 @@ it('draws the screen with larger words when there are few pixels for it', () => 
 
 describe('the sliders', () => {
   it.each([
-    { name: 'Crossfader', to: 100, says: 'Crossfader: Only group 2' },
+    { name: 'Volume', to: 90, says: 'Volume: 90' },
     { name: 'Group 1', to: 20, says: 'Group 1: 20' },
     { name: 'Group 2', to: 0, says: 'Group 2: 0' },
-    { name: 'Volume', to: 35, says: 'Volume: 35' },
+    { name: 'Main', to: 35, says: 'Main: 35' },
   ])('$name says on the screen where it is', async ({ name, to, says }) => {
     const { user } = await openDrawn();
     await slide(name, to);
@@ -98,22 +99,52 @@ describe('the sliders', () => {
     await user.click(button('Theremin'));
     await slide(name, 50);
     await waitFor(() => {
-      expect(status()).toHaveTextContent(
-        name === 'Crossfader' ? 'Crossfader: Both' : `${name}: 50`,
-      );
+      expect(status()).toHaveTextContent(`${name}: 50`);
     });
+  });
+
+  it('has a long one for the sound that is chosen, and only for that', async () => {
+    const { deck } = await openDrawn();
+    await slide('Volume', 30);
+    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.3 });
+    deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
+    await tick();
+    await slide('Volume', 40);
+    expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 3, value: 0.4 });
+  });
+
+  it.each([
+    { page: 'the Beat grid', way: ['Beat grid', 'Organ'] },
+    { page: 'the Mixer', way: ['Effects', 'Mixer', 'Layer 1: Organ'] },
+  ])('has a long one for the layer that is chosen on $page', async ({ way }) => {
+    const { deck, user } = await openDrawn();
+    deck.addLayer();
+    await tick();
+    await way.reduce(async (before, name) => {
+      await before;
+      await user.click(button(name));
+    }, Promise.resolve());
+    expect(slider('Volume')).toHaveValue('50');
+    deck.play.mockClear();
+    await slide('Volume', 100);
+    await waitFor(() => {
+      expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'loudness', layer: 0, volume: 2 });
+    });
+    expect(slider('Volume')).toHaveAttribute('aria-valuetext', '200');
+    expect(status()).toHaveTextContent('Volume: 200');
+    expect(deck.play).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'volume' }));
   });
 
   it('go along when the screen or a MIDI device moves them', async () => {
     const { deck, user } = await openDrawn({}, ALL_ON_SCREEN);
     deck.tell('volume', 0.4);
     await waitFor(() => {
-      expect(slider('Volume')).toHaveValue('40');
+      expect(slider('Main')).toHaveValue('40');
     });
     const levels = { fade: 0.9, one: 0.2, two: 0.7 };
     deck.start({ ...EMPTY, mix: { ...NO_MIX, levels } });
     await waitFor(() => {
-      expect(slider('Crossfader')).toHaveValue('90');
+      expect(slider('Group 1')).toHaveValue('20');
     });
     expect(
       [slider('Group 1'), slider('Group 2')].map((it) => it.getAttribute('aria-valuetext')),
@@ -128,7 +159,7 @@ describe('the sliders', () => {
   it('keep the arrows of the keyboard for themselves', async () => {
     const { deck } = await openDrawn();
     ['ArrowLeft', 'ArrowUp', 'Home', 'PageUp'].forEach((key) => {
-      expect(fireEvent.keyDown(slider('Crossfader'), { key, code: key })).toBeTruthy();
+      expect(fireEvent.keyDown(slider('Volume'), { key, code: key })).toBeTruthy();
     });
     expect(deck.play).not.toHaveBeenCalled();
     await userEvent.setup().keyboard('{ArrowRight}');
@@ -137,7 +168,7 @@ describe('the sliders', () => {
 
   it('say which way they go', async () => {
     await openDrawn();
-    expect(slider('Crossfader')).toHaveAttribute('aria-orientation', 'horizontal');
+    expect(slider('Volume')).toHaveAttribute('aria-orientation', 'horizontal');
     expect(slider('Group 1')).toHaveAttribute('aria-orientation', 'vertical');
   });
 });
@@ -165,7 +196,7 @@ describe('the pads and keys', () => {
       '{ArrowDown}{ArrowRight}{ArrowLeft}{ArrowRight}{ArrowUp}{ArrowUp}{ArrowDown}',
     );
     expect(button(/^Pad 5,/)).toHaveFocus();
-    slider('Volume').focus();
+    slider('Main').focus();
     button('Key 1, C3').focus();
     await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(button('Key 3, D3')).toHaveFocus();

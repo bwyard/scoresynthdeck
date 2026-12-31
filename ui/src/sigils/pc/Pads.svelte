@@ -3,7 +3,7 @@
   import { beatOf, notesIn } from '../../hits';
   import { stepsText } from '../../song';
   import type { Session } from '../../session.svelte';
-  import Volume from './Volume.svelte';
+  import MainVolume from './MainVolume.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -23,7 +23,7 @@
 <div class="pads">
   <header>
     <p>Pads: hit one to hear its sound</p>
-    <Volume {session} />
+    <MainVolume {session} />
   </header>
   {#each pads as { part, name, steps, isLit } (part)}
     <button

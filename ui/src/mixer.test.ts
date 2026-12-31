@@ -86,7 +86,7 @@ describe('every sound', () => {
   it('is turned with the four knobs once it is chosen, one for each slider', async () => {
     const { deck, session, user, names, turn } = await openMixer();
     await user.click(press(LAYER));
-    expect(names()).toEqual(['Volume', 'Place', 'Delay', 'Reverb', 'This sound']);
+    expect(names()).toEqual(['Volume', 'Place', 'Delay', 'Reverb', 'Volume']);
     turn(3, 10);
     await waitFor(() => {
       expect(session.dials[3]?.text).toBe('30');
@@ -94,6 +94,11 @@ describe('every sound', () => {
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'strip', layer: 0, dial: 'reverb' }),
     );
+    turn(4, 5);
+    await waitFor(() => {
+      expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'loudness', layer: 0, volume: 1.3 });
+    });
+    expect(deck.play).not.toHaveBeenCalled();
   });
 
   it('can be off, and comes back', async () => {
@@ -239,7 +244,7 @@ describe('the whole song', () => {
   it('has its own sliders, and the knobs turn them', async () => {
     const { deck, user, names, turn } = await openMixer();
     await user.click(press('Whole song'));
-    expect(names()).toEqual([...WHOLE.map(({ name }) => name), 'This sound']);
+    expect(names()).toEqual([...WHOLE.map(({ name }) => name), 'Volume']);
     await slide('Room', 60);
     await waitFor(() => {
       expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'mixer', dial: 'room', value: 0.6 });

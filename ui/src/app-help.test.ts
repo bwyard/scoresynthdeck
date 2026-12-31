@@ -12,6 +12,12 @@ describe('help', () => {
     expect(findButton(document, 'Tempo')).toHaveAttribute('type', 'range');
   });
 
+  it('points at the page Main and not at the slider that is also called that', async () => {
+    await open();
+    expect(screen.getByRole('slider', { name: 'Main' })).toBeVisible();
+    expect(findButton(document, 'Main')).toBe(button('Main'));
+  });
+
   it('only names buttons that are there', async () => {
     const { user } = await open();
     const notOnMain = missing(named(GUIDES));

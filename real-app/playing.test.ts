@@ -225,7 +225,7 @@ describe('the volume of everything', () => {
 
   /** The volume glides, so a note right after it would still be heard. */
   const setVolume = async (value: string) => {
-    await app.set('Volume', value);
+    await app.set('Main', value);
     await pause(200);
   };
 
@@ -514,13 +514,13 @@ describe('groups and the volume, while notes are changed', () => {
   it('makes a changed note softer with the volume of everything, which Undo leaves alone', async () => {
     await openNotes(app);
     const full = await loudnessAfter('Higher note', 'D#4');
-    await app.set('Volume', '30');
+    await app.set('Main', '30');
     await app.press('Undo');
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D4');
     const soft = await loudnessAfter('Higher note', 'D#4');
     expect(soft).toBeGreaterThan(0.002);
     expect(soft).toBeLessThan(full / 2);
-    await app.set('Volume', '100');
+    await app.set('Main', '100');
   });
 
   it('keeps the note and its group in a saved song', async () => {

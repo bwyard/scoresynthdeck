@@ -89,7 +89,7 @@ are welcome, but no row may go.** A row can only move to the last list, and back
 | Knob 1: Row | `Beat grid` > `More` > `Steps of this sound` > `Row` |
 | Knob 2: Group | `Beat grid` > `More` > `Steps of this sound` > `Group` |
 | Knob 3: Sound | `Beat grid` > `More` > `Steps of this sound` > `Sound Kick` |
-| Knob 4: This sound | `Beat grid` > `More` > `Steps of this sound` > `This sound` |
+| Knob 4: Volume | `Beat grid` > `More` > `Steps of this sound` > `Volume` |
 
 ## Notes: which note is here?
 

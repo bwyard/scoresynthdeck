@@ -78,7 +78,7 @@ describe('the picture of the real deck', () => {
 
   it('shows no second set of knobs, and says what the real ones do', async () => {
     await openDrawn();
-    expect(screen.getAllByRole('slider', { name: 'Volume' })).toHaveLength(1);
+    expect(screen.getAllByRole('slider', { name: 'Main' })).toHaveLength(1);
     expect(screen.getByText(/^Says/)).toHaveTextContent('Says Vowels');
   });
 });

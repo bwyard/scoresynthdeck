@@ -55,28 +55,27 @@ describe('the deck the computer opens with', () => {
     expect(await loudnessOf(own)).toBeGreaterThan(AUDIBLE);
   });
 
-  it('Crossfader goes from one group to the other, and both are heard in the middle', async () => {
-    await drag('Crossfader', 0.5, 0, 'Crossfader: Only group 1');
-    expect(await loudnessOf(PAD)).toBeGreaterThan(AUDIBLE);
-    expect(await loudnessOf(KEY)).toBeLessThan(SILENT);
-    await drag('Crossfader', 0, 1, 'Crossfader: Only group 2');
-    expect(await loudnessOf(PAD)).toBeLessThan(SILENT);
+  it('Volume makes only the sound that was played last softer, and silent', async () => {
     expect(await loudnessOf(KEY)).toBeGreaterThan(AUDIBLE);
-    await drag('Crossfader', 1, 0.5, 'Crossfader: ');
+    await app.set('Volume', '100');
+    await drag('Volume', 1, 0, 'Volume: 0');
+    expect(await loudnessOf(KEY)).toBeLessThan(SILENT);
     expect(await loudnessOf(PAD)).toBeGreaterThan(AUDIBLE);
+    await app.press(KEY, 'window', 300);
+    await drag('Volume', 0, 1, 'Volume: 100');
     expect(await loudnessOf(KEY)).toBeGreaterThan(AUDIBLE);
   });
 
-  it('Volume makes everything softer, and silent', async () => {
+  it('Main makes everything softer, and silent', async () => {
     const full = await loudnessOf(KEY);
-    await drag('Volume', 1, 0.3, /Volume: (2[89]|3[0-2])$/);
+    await drag('Main', 1, 0.3, /Main: (2[89]|3[0-2])$/);
     const soft = await loudnessOf(KEY);
     expect(soft).toBeGreaterThan(0.002);
     expect(soft).toBeLessThan(full / 2);
-    await drag('Volume', 0.3, 0, 'Volume: 0');
+    await drag('Main', 0.3, 0, 'Main: 0');
     expect(await loudnessOf(KEY)).toBeLessThan(SILENT);
     expect(await loudnessOf(PAD)).toBeLessThan(SILENT);
-    await drag('Volume', 0, 1, 'Volume: 100');
+    await drag('Main', 0, 1, 'Main: 100');
     expect(await loudnessOf(PAD)).toBeGreaterThan(AUDIBLE);
   });
 
@@ -90,7 +89,7 @@ describe('the deck the computer opens with', () => {
     await hear(app, () => app.press('Pad 16'));
     await app.press('Octave −');
     await app.press('Key 1');
-    await drag('Volume', 1, 0.5, /Volume: (4[89]|5[0-2])$/);
+    await drag('Main', 1, 0.5, /Main: (4[89]|5[0-2])$/);
   });
 
   it.each(TEXTS)('has room there for all text on $where', async ({ look }) => {

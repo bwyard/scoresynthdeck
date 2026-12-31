@@ -55,10 +55,10 @@ describe('trying other layouts and sizes', () => {
     await hear(app, () => app.press('Pad 16'));
     await hearNothing(app);
     await hear(app, () => app.press('Key 25', 'window', 300));
-    await app.drag('Volume', 1, 0.5);
-    await expect.poll(() => app.text(STATUS)).toMatch(/Volume: (4[89]|5[0-2])$/);
-    await app.drag('Volume', 0.5, 1);
-    await expect.poll(() => app.text(STATUS)).toBe('Volume: 100');
+    await app.drag('Main', 1, 0.5);
+    await expect.poll(() => app.text(STATUS)).toMatch(/Main: (4[89]|5[0-2])$/);
+    await app.drag('Main', 0.5, 1);
+    await expect.poll(() => app.text(STATUS)).toBe('Main: 100');
     await app.press('Octave +');
     await app.press('Octave −');
     await hear(app, () => app.press('Play'));

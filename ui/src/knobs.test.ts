@@ -71,7 +71,7 @@ describe.each(PAGES)('the knobs of the $page', ({ there, back, names, turns, eve
 
   it('have another job, and the volume stays', async () => {
     const { deck, press, turn, names: shown } = await openPage();
-    expect(shown()).toEqual([...names, 'This sound']);
+    expect(shown()).toEqual([...names, 'Volume']);
     turn(4, 1);
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.53 });
     await press(back);

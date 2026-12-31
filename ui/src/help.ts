@@ -99,7 +99,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Give a MIDI knob or pedal a job',
     steps: [
       'Plug the device in. Then press [Settings], and MIDI knobs and pedals.',
-      'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
+      'Press Learn beside a job, such as Main. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
       'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Sustain and press Other way round.',
@@ -319,18 +319,18 @@ export const GUIDES: readonly Guide[] = [
       'With the list closed, the sliders under the screen change the sound. You can also type a number.',
       'Make your own, the last group, has the synths that all the sounds are made with.',
       'One of them is BeepBox FM. Its first slider picks one of 91 sounds. They are in the other groups too.',
-      'This sound, the last slider, makes only this pad or the piano louder. For everything there is Volume, above the pads.',
+      'Volume, the last slider, makes only this pad or the piano louder. For everything there is Main, above the pads.',
     ],
   },
   KEEP_A_SOUND,
   {
     title: 'Make everything louder or softer',
     steps: [
-      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the delay and the click.',
+      'The slider Main is above the pads. It is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
       'It belongs to this computer and not to the song. It stays where it is when you open another one.',
       'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
-      'To change only one sound, hit its pad or a piano key. Then move This sound, the last slider under the screen.',
+      'To change only one sound, hit its pad or a piano key. Then move Volume, the last slider under the screen.',
     ],
   },
   {
@@ -484,7 +484,7 @@ export const GUIDES: readonly Guide[] = [
       'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
       'Every knob of a sound gets a layer of its own, such as Cutoff move. Turn it off or take it out under Layers. To change it, turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
-      'A filter changes most on a bright sound. Delay time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
+      'A filter changes most on a bright sound. Delay time goes from one length to the next. A list to pick from under Sounds and the slider Volume can not be recorded.',
     ],
   },
   {
@@ -501,12 +501,11 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Fade between two groups',
+    title: 'Make a group of sounds louder or softer',
     steps: [
       'Everything you hear is in Group 1 or Group 2. In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
-      'The three sliders for this are on the deck of 8 inch, under the screen and the pads, and not on this page. Press [Back to the deck] to get there.',
+      'The two sliders for this are on the deck of 8 inch, under the pads, and not on this page. Press [Back to the deck] to get there.',
       'Group 1 and Group 2 make everything in that group louder or softer.',
-      'Crossfader goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
       'A new layer gets the group of what you play it with. All of it is saved with the song.',
     ],
   },
@@ -664,8 +663,8 @@ export const GUIDES: readonly Guide[] = [
     kind: 'more',
     isReading: true,
     steps: [
-      'No sound at all: look at Volume, above the pads. If that is up, press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
-      'One sound is silent: choose it and turn up This sound, the last slider. Some sounds are also silent with a slider all the way down.',
+      'No sound at all: look at Main, above the pads. If that is up, press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
+      'One sound is silent: choose it and turn up Volume, the last slider. Some sounds are also silent with a slider all the way down.',
       'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
       'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
       'No microphone: pick one on the same page and press Try it. The computer also has to let apps use it.',
@@ -703,9 +702,9 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make it louder or softer',
     steps: [
-      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the delay and the click.',
+      'The slider Main is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'It is not a part of the song, so it stays where it is when you open another one.',
-      'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
+      'Volume, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
       'Does the last knob do something else now? Press [Beat grid] first.',
     ],
   },
@@ -822,10 +821,12 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Fade between two groups',
+    title: 'The four sliders of the deck',
     steps: [
+      'All four are a volume, and they work on every page.',
+      'The long one is [Volume]: the pad or the piano you played last. Play another one, and the slider is for that one. On Beat grid and in the Mixer it is for the sound you touched there.',
+      '[Group 1] and [Group 2] are for all sounds in that group, and the slider Main is for all you hear.',
       'In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
-      'The sliders [Crossfader], [Group 1] and [Group 2] work on every page. In the middle of Crossfader you hear both groups.',
     ],
   },
   {
@@ -907,6 +908,8 @@ export const findButton = (page: ParentNode, name: string) => {
   const found = exact.length
     ? exact
     : all.filter((element) => nameOf(element).startsWith(`${name},`));
-  // The screen has some of the same names. The button beside it is the one that is meant.
-  return found.find((element) => !element.closest('.device')) ?? found[0];
+  // Main is a page and a slider too, and the screen has some of the same names as the buttons beside it.
+  const buttons = found.filter((element) => element.tagName === 'BUTTON');
+  const meant = buttons.length > 0 ? buttons : found;
+  return meant.find((element) => !element.closest('.device')) ?? meant[0];
 };
