@@ -115,7 +115,7 @@ const PIANO_PART: Part = {
 const PARTS: readonly Part[] = Array.from({ length: 17 }, (_, part) => ({
   ...PIANO_PART,
   sound: part === 0 ? 0 : 3,
-  note: 32 + part,
+  note: part === PIANO ? 60 : 32 + part,
 }));
 const emptySteps = () => PARTS.map(() => Array<number | null>(STEPS).fill(null));
 
