@@ -102,6 +102,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
+      'A knob for a sound turns the one that is chosen. While Beat grid is open, that is the chosen row.',
       'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Sustain and press Other way round.',
       'A key or pad with a job plays no sound any more. Remove gives it back.',
       'This computer or deck remembers it, also when you pull the device out. It is not in the song.',
@@ -706,7 +707,8 @@ export const DECK_GUIDES: readonly Guide[] = [
       'The slider [Volume] is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'It is not a part of the song, so it stays where it is when you open another one.',
       'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
-      'Does the last knob do something else now? Press [Beat grid] first.',
+      'On Beat grid, a row that you play with the keys has How loud on the last knob. It turns only that row.',
+      'Does the last knob do something else now? Press [Main] first.',
     ],
   },
   {

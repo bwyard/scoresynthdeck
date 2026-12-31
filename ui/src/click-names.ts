@@ -13,7 +13,7 @@ import { PUSHES, TAP } from './tapping.svelte';
  */
 export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   pads: 'Main',
-  beat: 'Steps of one sound',
+  beat: 'Steps of this sound',
   grid: 'Beat grid',
   steps: 'Notes',
   layers: 'Layers',
@@ -69,7 +69,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     '◀ Beat grid | Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
   ),
   grid: list(
-    '◀ All parts | Sound before | Sound after | Another sound | Play | Stop | Bar … | Bars before | More bars | More | Swing | Steps of this sound | Notes | Slow move | Close | Add',
+    '◀ All parts | Sound before | Sound after | Another sound | Play | Stop | Bar … | Bars before | More bars | More | Swing | Steps of this sound | Notes | Layers | Close | Add',
   ),
   steps: list(
     '◀ Beat grid | Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
