@@ -47,8 +47,7 @@ const OWN_MIDDLE = 0.501;
 - Pictures from before and after for every page that looks different, and it was tried in the real app
 
 ## The review
-Somebody who did not write it goes through these against the real diff, and writes the result of each one in the pull
-request. What it says about itself is not proof.
+Somebody who did not write it goes through these against the real diff. What it says about itself is not proof.
 
 1. Correct: it does what it says, also at the edges
 2. Tests
@@ -67,4 +66,4 @@ request. What it says about itself is not proof.
 | T0 | Broken, unsafe, loses data, or has no test | Repair |
 | T1 | Wrong design, or something written twice | Repair |
 | T2 | Smaller things, comments too | Repair |
-| T3 | Taste | May stay |
+| T3 | Small things and wording | Repair |
