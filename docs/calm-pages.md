@@ -1,13 +1,13 @@
 # Build, Beat and Notes: where everything is
 
 These three pages begin with little on them. The rest is behind one button, More, which is always at the top right.
-Nothing was taken away. This list has everything that could be seen and done on the pages as they were before, and the
-way to it now.
+This list has everything that could be seen and done on the pages as they were before, and the way to it now. What has
+no clear words yet is [not on the screen for now](#not-on-the-screen-for-now). Nothing else was taken away.
 
 `ui/src/calm-pages.test.ts` reads this list and goes every way in it. It fails when something can not be reached.
 In the last column every step is a button or a list to touch, and the last one is what somebody is looking for: a
 button, a slider or some words. The way begins with a song of three parts that plays, with the kick chosen. **New rows
-are welcome, but no row may go.**
+are welcome, but no row may go.** A row can only move to the last list, and back.
 
 ## Build: which part, in what order?
 
@@ -23,12 +23,8 @@ are welcome, but no row may go.**
 | Which part is open, and whether a change is only here | `Build` > `Verse` |
 | "Beat and Main are for this part" | `Help` > `Make a whole song` > `for the part that is open` |
 | Play: This part | `Build` > `This part` |
-| Play: The change | `Build` > `More` > `The change` |
 | Play: Whole song | `Build` > `Whole song` |
-| A change is: Everywhere | `Build` > `More` > `Everywhere` |
-| A change is: Only here | `Build` > `More` > `Only here` |
 | "Heard in all 2 places" | `Build` > `More` > `Heard in all 2 places` |
-| As elsewhere again | `Build` > `More` > `Only here` > `As elsewhere again` |
 | Name of this part | `Build` > `Name of this part` > `Chorus` |
 | Own name of this part | `Build` > `Name of this part` > `Own name` |
 | Earlier | `Build` > `More` > `◀ Earlier` |
@@ -37,7 +33,6 @@ are welcome, but no row may go.**
 | More often | `Build` > `More` > `More often` |
 | Copy this part and go on | `Build` > `Copy` |
 | Add, an empty part (new) | `Build` > `Add` |
-| Play it again later | `Build` > `More` > `Play it again later` |
 | Take it out | `Build` > `Take out` |
 | Layers | `Build` > `More` > `Layers` |
 | Notes | `Build` > `Notes` |
@@ -70,7 +65,6 @@ are welcome, but no row may go.**
 | Which steps show all notes | `Beat` > `See 32nd Triplet` |
 | How often a step plays, when that is not always | `Beat` > `Step 5, plays 50%` |
 | "Also playing", with the names | `Beat` > `More` > `Also playing: Kick` |
-| The dots of other sounds on the steps | `Beat` > `More` > `Show them on the steps` |
 | Speed, as a number | `Beat` > `Tempo` |
 | Loop | `Beat` > `Loop 2 bars` |
 | Another length, in the box of Loop | `Beat` > `Loop 2 bars` > `1, 2.4 seconds` |
@@ -92,7 +86,6 @@ are welcome, but no row may go.**
 | Another length, in the box of Loop | `Build` > `Notes` > `Loop 2 bars` > `1, 2.4 seconds` |
 | "This beat goes round every bar" | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `This beat goes round every bar` |
 | "A note here gets", with the sound | `Build` > `Notes` > `More` > `New layer` > `More` > `A note here gets` |
-| "What you play is written down" | `Build` > `Notes` > `More` > `Keys write` > `What you play is written down` |
 | "It has no notes to change" | `Build` > `Notes` > `What to show` > `2 Microphone` > `It has no notes to change` |
 | A line for every step | `Build` > `Notes` > `Bar 1, step 2` |
 | About 15 lines at once | `Build` > `Notes` > `More` > `Show everything` |
@@ -106,7 +99,6 @@ are welcome, but no row may go.**
 | Next bar | `Build` > `Notes` > `More` > `Next bar` |
 | Earlier | `Build` > `Notes` > `More` > `Earlier` |
 | Later | `Build` > `Notes` > `More` > `Later` |
-| Put on step | `Build` > `Notes` > `Bar 1, step 3` > `More` > `Put on step` |
 | Which step it is | `Build` > `Notes` > `More` > `Step 1` |
 | Lower note | `Build` > `Notes` > `Lower note` |
 | Higher note | `Build` > `Notes` > `Higher note` |
@@ -135,18 +127,12 @@ are welcome, but no row may go.**
 | All higher | `Build` > `Notes` > `More` > `Pick lines` > `All higher` |
 | All softer | `Build` > `Notes` > `More` > `Pick lines` > `All softer` |
 | All louder | `Build` > `Notes` > `More` > `Pick lines` > `All louder` |
-| Fill more often | `Build` > `Notes` > `More` > `Pick lines` > `Fill more often` |
-| Fill less often | `Build` > `Notes` > `More` > `Pick lines` > `Fill less often` |
-| Fill with, and the note | `Build` > `Notes` > `More` > `Pick lines` > `Fill with` |
 | Close, for picked lines | `Build` > `Notes` > `More` > `Pick lines` > `Close` |
 | Paste | `Build` > `Notes` > `More` > `Paste` |
 | Play from here | `Build` > `Notes` > `More` > `Play from here` |
 | This part | `Build` > `Notes` > `More` > `This part` |
 | Only this layer | `Build` > `Notes` > `More` > `Only this layer` |
 | Only this beat | `Build` > `Notes` > `What to show` > `Beat of` > `More` > `Only this beat` |
-| Keys write | `Build` > `Notes` > `More` > `Keys write` |
-| Go on by less | `Build` > `Notes` > `More` > `Go on by less` |
-| Go on by more | `Build` > `Notes` > `More` > `Go on by more` |
 | Longer steps | `Build` > `Notes` > `More` > `Longer steps` |
 | Shorter steps | `Build` > `Notes` > `More` > `Shorter steps` |
 | Triplets | `Build` > `Notes` > `More` > `Longer steps` > `Triplet` |
@@ -154,7 +140,31 @@ are welcome, but no row may go.**
 | Knob 2: Note | `Build` > `Notes` > `Note C4` |
 | Knob 3: Loudness | `Build` > `Notes` > `Loudness 60` |
 | Knob 4: Length | `Build` > `Notes` > `Length 1` |
-| Knob 2 in More: Go on by | `Build` > `Notes` > `More` > `Go on by 1` |
 | Knob 3 in More: Steps | `Build` > `Notes` > `More` > `Steps 16th` |
 | Knob 2 in Extras: Chance | `Build` > `Notes` > `More` > `Extras` > `Chance 100%` |
 | Knob 3 in Extras: Sound | `Build` > `Notes` > `More` > `Extras` > `Sound Organ` |
+
+## Not on the screen for now
+
+Reading these buttons did not say what they do, so they are off the screen until they have better words. The deck can
+still do all of it, and a song that uses it keeps it and sounds the same. `ui/src/off-screen.ts` says what is off, and a
+line taken out there is back. The test goes these ways with everything on the screen, and checks that they lead nowhere
+without it.
+
+| Before | What it does | The way when it is on the screen |
+| --- | --- | --- |
+| Play: The change | Plays the last two bars of a part and the first two of the next one, round and round | `Build` > `More` > `The change` |
+| A change is: Everywhere | A change is for the part in all its places. This is how it is without a choice | `Build` > `More` > `Everywhere` |
+| A change is: Only here | A change is only for this place. The part is different here from then on | `Build` > `More` > `Only here` |
+| As elsewhere again | Makes the place the same as the others again | `Build` > `More` > `Only here` > `As elsewhere again` |
+| Play it again later | Puts the open part at the end of the song once more | `Build` > `More` > `Play it again later` |
+| The dots of other sounds on the steps | Shows which other sounds play on a step | `Beat` > `More` > `Show them on the steps` |
+| "What you play is written down" | Said while Keys write is on | `Build` > `Notes` > `More` > `Keys write` > `What you play is written down` |
+| Put on step | Puts a note that is late right on its step | `Build` > `Notes` > `Bar 1, step 3` > `More` > `Put on step` |
+| Fill more often | Every how many steps Fill with puts a note: fewer | `Build` > `Notes` > `More` > `Pick lines` > `Fill more often` |
+| Fill less often | Every how many steps Fill with puts a note: more. Knob 4 does it too | `Build` > `Notes` > `More` > `Pick lines` > `Fill less often` |
+| Fill with, and the note | Puts the last key you played in, every so many steps | `Build` > `Notes` > `More` > `Pick lines` > `Fill with` |
+| Keys write | Writes every key on the line, and goes on to the next line | `Build` > `Notes` > `More` > `Keys write` |
+| Go on by less | How many steps Keys write goes on: fewer | `Build` > `Notes` > `More` > `Go on by less` |
+| Go on by more | How many steps Keys write goes on: more | `Build` > `Notes` > `More` > `Go on by more` |
+| Knob 2 in More: Go on by | The same with a knob | `Build` > `Notes` > `More` > `Go on by 1` |

@@ -3,7 +3,7 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Arrow } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
-import { inMore } from './test/app';
+import { ALL_ON_SCREEN, inMore } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import { TUNE, VOICE, line, pickShown, shownNow } from './test/steps';
@@ -17,7 +17,7 @@ const chosen = () =>
     .find((one) => one.getAttribute('aria-pressed') === 'true');
 
 const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
-  const all = await openKnobs(isDeck);
+  const all = await openKnobs(isDeck, {}, ALL_ON_SCREEN);
   all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });

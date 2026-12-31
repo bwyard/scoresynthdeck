@@ -35,7 +35,7 @@
     />
   </TopLine>
   <Steps {session} />
-  {#if session.calm.has('other sounds')}<OtherSounds {session} />{/if}
+  {#if session.showsOthers}<OtherSounds {session} />{/if}
   <footer role="group" aria-label="Bottom bar">
     <SongSettings tape={session.tape} />
     <i></i>

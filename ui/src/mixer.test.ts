@@ -1,16 +1,17 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import type { Unclear } from './off-screen';
 import { DIALS, isPartOff, NO_MIXER, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
-import { onScreen } from './test/app';
+import { ALL_ON_SCREEN, onScreen } from './test/app';
 
 const PLACE = DIALS[1];
 const ECHO = DIALS[2];
 const KICK = '1 Kick A1';
 const LAYER = 'Layer 1: Organ';
 
-const openMixer = async (withLayer = true) => {
-  const all = await openKnobs(true);
+const openMixer = async (withLayer = true, hidden?: readonly Unclear[]) => {
+  const all = await openKnobs(true, {}, hidden);
   if (withLayer) all.deck.addLayer();
   await all.user.click(all.effects);
   await all.user.click(screen.getByRole('button', { name: 'Mixer' }));
@@ -110,8 +111,21 @@ describe('the place of a pad', () => {
   const output = (speakers: 'left' | 'both') =>
     ({ kind: 'output', source: { kind: 'beat' }, output: { group: 'one', speakers } }) as const;
 
-  it('is the one of Groups while its slider is in the middle, and the page says so', async () => {
+  it('is the side of its group while its slider is in the middle, and the page says which', async () => {
     const { session, user } = await openMixer();
+    await user.click(press('Place'));
+    await session.tape.edit(output('left'));
+    await waitFor(() => {
+      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Left 100');
+    });
+    expect(session.dials[1]?.text).toBe('Middle');
+    session.mixer.choose({ kind: 'part', part: 1 });
+    expect(session.dials[1]?.text).toBe('Left 100');
+    expect(line(LAYER).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+  });
+
+  it('is the one of Groups while its slider is in the middle, and the page says so', async () => {
+    const { session, user } = await openMixer(true, ALL_ON_SCREEN);
     await user.click(press('Place'));
     expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
     await session.tape.edit(output('left'));

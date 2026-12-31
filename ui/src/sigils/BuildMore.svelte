@@ -11,6 +11,8 @@
   const { arranging, tape } = $derived(session);
   const count = $derived(orderOf(tape.song).length);
   const isArranged = $derived(tape.song.order.length > 0);
+  const hasChange = $derived(session.shows('The change'));
+  const hasAgain = $derived(session.shows('Play it again later'));
   const isChange = $derived(tape.plays === 'change');
 </script>
 
@@ -32,11 +34,19 @@
       >
     </MoreRow>
     {#if arranging.hasOthers}<OnlyHere {session} />{/if}
-    <MoreRow name="Play">
-      <Button isOn={isChange} aria-pressed={isChange} onclick={() => tape.play('change')}
-        >The change</Button
-      >
-      <Button disabled={!arranging.canRepeat} onclick={arranging.again}>Play it again later</Button>
-    </MoreRow>
+    {#if hasChange || hasAgain}
+      <MoreRow name="Play">
+        {#if hasChange}
+          <Button isOn={isChange} aria-pressed={isChange} onclick={() => tape.play('change')}
+            >The change</Button
+          >
+        {/if}
+        {#if hasAgain}
+          <Button disabled={!arranging.canRepeat} onclick={arranging.again}
+            >Play it again later</Button
+          >
+        {/if}
+      </MoreRow>
+    {/if}
   {/if}
 </MoreBox>

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, inMore, open } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, inMore, open } from './test/app';
 
 describe('the beat on the deck', () => {
   it('puts the sound of the pad that was hit on the steps that are touched', async () => {
@@ -16,7 +16,7 @@ describe('the beat on the deck', () => {
   });
 
   it('shows with dots and names what else plays, and lights the name of what is heard', async () => {
-    const { deck, user } = await open({ device: true });
+    const { deck, user } = await open({ device: true }, createStore(), ALL_ON_SCREEN);
     deck.tell('live', { kind: 'noteOn', part: 1, note: 33, velocity: 1 });
     deck.tell('live', { kind: 'noteOff', part: 1, note: 33 });
     await user.click(button('Beat'));

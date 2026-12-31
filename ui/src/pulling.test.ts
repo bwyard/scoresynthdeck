@@ -36,7 +36,7 @@ const open = async () => {
   await press('Build');
   await press('More');
   await press('Layers');
-  await press('Pull into time');
+  await press('Quantize');
   await played(deck);
   deck.tell('song', (await deck.everything()).song);
   const group = (name: string) => within(page.getByRole('group', { name }));
@@ -48,7 +48,7 @@ const open = async () => {
 };
 const SIXTEENTH = { length: 'sixteenth', triplet: false };
 
-describe('pull into time while recording', () => {
+describe('Quantize while recording', () => {
   it('is off, and then the deck gets how far and to which length', async () => {
     const { deck, group, pressIn } = await open();
     const off = group('While you record').getByRole('button', { name: 'Off' });
@@ -70,20 +70,20 @@ describe('pull into time while recording', () => {
   });
 });
 
-describe('pull a layer into time', () => {
-  it('pulls only the chosen layer, and one Undo brings it back', async () => {
+describe('Quantize for a layer', () => {
+  it('moves only the chosen layer, and one Undo brings it back', async () => {
     const { deck, page, press, begins } = await open();
     expect(page.getByText(/^The beat is in time already/)).toBeVisible();
-    expect(page.queryByRole('button', { name: 'Pull this layer' })).toBeNull();
+    expect(page.queryByRole('button', { name: 'Quantize this layer' })).toBeNull();
     await press('Next layer');
     await press('Less far');
     await press('Less far');
-    await press('Pull this layer');
+    await press('Quantize this layer');
     const pull = { grid: SIXTEENTH, howFar: 50 };
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'pull', layer: 0, pull });
     expect(begins()).toEqual([[235, 710], [10]]);
     expect(page.getByRole('status')).toHaveTextContent(
-      'Pulled 50% of the way to the nearest 16th. Undo brings it back',
+      'Quantized 50% of the way to the nearest 16th. Undo brings it back',
     );
     deck.tell('control', { kind: 'press', button: 'undo' });
     await waitFor(() => {
@@ -92,12 +92,12 @@ describe('pull a layer into time', () => {
     await press('Further');
     await press('Further');
     await press('Further');
-    await press('Pull this layer');
+    await press('Quantize this layer');
     expect(begins()).toEqual([[240, 720], [10]]);
     expect(page.getByRole('status')).toHaveTextContent(
-      'Pulled to the nearest 16th. Undo brings it back',
+      'Quantized to the nearest 16th. Undo brings it back',
     );
-    await press('Pull this layer');
+    await press('Quantize this layer');
     expect(page.getByRole('status')).toHaveTextContent('It is in time already');
   });
 
@@ -109,7 +109,7 @@ describe('pull a layer into time', () => {
     expect(begins()[0]).toEqual([237, 715]);
   });
 
-  it('pulls the layer of the press as far as was chosen then, also when its turn comes later', async () => {
+  it('moves the layer of the press as far as was chosen then, also when its turn comes later', async () => {
     const { session, begins } = await open();
     session.layering.choose(1);
     session.pulling.turnStrength(-2);
@@ -155,13 +155,13 @@ describe('pull a layer into time', () => {
     const { deck, page, press, begins } = await open();
     await press('Next layer');
     await deck.lock(true);
-    await press('Pull this layer');
+    await press('Quantize this layer');
     expect(page.getByRole('status')).toHaveTextContent('it is locked');
     await deck.lock(false);
     deck.tell('control', { kind: 'press', button: 'record' });
     await page.findByText(/goes round in the loop/);
     deck.edit.mockClear();
-    await press('Pull this layer');
+    await press('Quantize this layer');
     expect(page.getByRole('status')).toHaveTextContent('Finish the recording first');
     expect(deck.edit).not.toHaveBeenCalled();
     expect(begins()[0]).toEqual([230, 700]);

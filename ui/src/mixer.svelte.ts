@@ -3,6 +3,7 @@ import { type Slider, sliderOf } from './dials';
 import { layerName } from './layers';
 import { volumeAfter } from './layering.svelte';
 import { inRange } from './notes';
+import type { Shows } from './off-screen';
 import { PIANO, TURN } from './parts';
 import {
   type Dial,
@@ -25,6 +26,8 @@ import type { Solo } from './types/Solo';
 /** The mixer has a volume from 0 to 1 for everything. A layer can be twice as loud as it was made. */
 const LAYER_MOST = 2;
 const PADS = 16;
+/** Where a slider is for all of a sound on one side. */
+const SIDES = { left: 0, right: 1 } as const;
 
 type Line = {
   readonly which: Which;
@@ -41,13 +44,14 @@ type Given = {
   /** Chooses a part without letting it be heard. */
   readonly select: (part: number) => void;
   readonly name: (part: number) => string;
+  readonly shows: Shows;
   readonly say: (message: string) => void;
 };
 
 const dialNamed = (dial: Dial) => DIALS.find((one) => one.dial === dial) ?? DIALS[0];
 
 /** Every sound with its sliders, and what is done to the whole song. */
-export const createMixer = ({ deck, tape, parts, selected, select, name, say }: Given) => {
+export const createMixer = ({ deck, tape, parts, selected, select, name, shows, say }: Given) => {
   const inTurn = createTurns();
   let shown = $state<Dial>('volume');
   let isWhole = $state(false);
@@ -114,18 +118,19 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
         dial === 'volume' ? { kind: 'volume', part, value } : { kind: 'strip', part, dial, value },
       );
     });
-  /** Pads and keys in the middle go where Groups says, and that can be another side. */
-  const isByGroups = (which: Which, dial: Dial, value: number) => {
+  /** Pads and keys in the middle go where their group goes, and that can be another side. */
+  const sideOf = (which: Which, dial: Dial, value: number) => {
     const { beat, keys } = song.mix;
     const { speakers } = which.kind === 'part' && which.part === PIANO ? keys : beat;
-    const isMiddle = value === NO_STRIP.place && speakers !== 'both';
-    return which.kind === 'part' && dial === 'place' && isMiddle;
+    const isMiddle = which.kind === 'part' && dial === 'place' && value === NO_STRIP.place;
+    return isMiddle && speakers !== 'both' ? speakers : undefined;
   };
   const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) => {
-    if (isByGroups(which, dial, value)) return 'Groups';
+    const side = sideOf(which, dial, value);
+    if (side && shows('Groups')) return 'Groups';
     return which.kind === 'layer' && dial === 'volume'
       ? String(Math.round(value * LAYER_MOST * 100))
-      : textOf(dialNamed(dial) ?? { dial, name: '', ends: ['', ''] }, value);
+      : textOf(dialNamed(dial) ?? { dial, name: '', ends: ['', ''] }, side ? SIDES[side] : value);
   };
 
   const sliderFor = (dial: Dial, knob: number): Slider[] => {

@@ -35,43 +35,47 @@ const pressTimes = async (name: string, times: number): Promise<void> => {
   await app.pressOnScreen(name);
   await pressTimes(name, times - 1);
 };
+/** Goes to each step and adds the note of the key there. Without a key it is the last one that was heard. */
+const addAt = (all: readonly { readonly step: number; readonly key?: number }[]) =>
+  all.reduce(async (before, { step, key }) => {
+    await before;
+    const count = async () => (await app.texts(NOTES)).filter(Boolean).length;
+    const old = await count();
+    if (key !== undefined) await app.press(`Note ${String(key)}`);
+    await app.set('Line', `Bar 1, step ${String(step)}`);
+    await pressFirst('Add ');
+    await expect.poll(count).toBe(old + 1);
+  }, Promise.resolve());
 /** What it shows changes a moment after a button is pressed. */
 const shows = async (notes: readonly string[]) => {
   await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toEqual(notes);
 };
 
 describe('a whole song with only the page Notes', () => {
-  it('fills a beat, one note every four steps', async () => {
+  it('gives a beat a note on every fourth step', async () => {
     await app.press('New');
     await app.press('Pad 1');
     await openNotes(app);
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('Pick lines');
-    await app.pressOnScreen('Pick all');
-    await pressFirst('Fill with');
+    await addAt([1, 5, 9, 13].map((step) => ({ step })));
     await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toHaveLength(4);
-    await app.pressOnScreen('Close');
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
     await app.press('Stop');
   });
 
-  it('writes what the piano keys play in a new layer', async () => {
+  it('puts three notes in a new layer', async () => {
     await app.pressOnScreen('Main');
     await app.press('Note 60');
     await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('Keys write');
-    await pressTimes('Go on by more', 3);
-    await app.press('Note 60');
-    await shows(['C4']);
-    await app.press('Note 64');
-    await shows(['C4', 'E4']);
-    await app.press('Note 67');
+    await addAt([
+      { step: 1, key: 60 },
+      { step: 5, key: 64 },
+      { step: 9, key: 67 },
+    ]);
     await shows(['C4', 'E4', 'G4']);
-    await app.pressOnScreen('Keys write');
+    await app.pressOnScreen('More');
   });
 
   it('copies some lines to a later step', async () => {

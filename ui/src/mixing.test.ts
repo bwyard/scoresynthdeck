@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { createMixing, NO_MIX } from './mixing';
 import { EMPTY } from './song';
-import { button, inMore, openDrawn } from './test/app';
+import { ALL_ON_SCREEN, button, inMore, openDrawn } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Change } from './types/Change';
 
@@ -34,7 +34,7 @@ describe('the sliders of the drawn deck', () => {
 
 describe('the page Groups', () => {
   const openGroups = async () => {
-    const opened = await openKnobs(true);
+    const opened = await openKnobs(true, {}, ALL_ON_SCREEN);
     opened.deck.addLayer();
     await opened.user.click(await screen.findByRole('button', { name: 'Groups' }));
     return opened;

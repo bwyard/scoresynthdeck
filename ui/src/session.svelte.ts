@@ -48,6 +48,7 @@ import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine
 import { createMine } from './mine.svelte';
 import { createMixer } from './mixer.svelte';
 import { createMixing } from './mixing';
+import { showsAllBut, type Unclear } from './off-screen';
 import { inRange, isShown, movedBy, movedTo, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
@@ -152,7 +153,13 @@ const SHAPING_SAYS: Partial<Record<Turning, string>> = {
 type Front = 'deck' | 'computer';
 
 /** Everything the window knows and can do. The deck is given, so that a test can use another one. */
-export const createSession = (given: Deck, store: Store) => {
+export const createSession = (
+  given: Deck,
+  store: Store,
+  /** What is off the screen. Without it, that is what has no clear words yet. */
+  hidden?: readonly Unclear[],
+) => {
+  const shows = showsAllBut(hidden);
   /** What somebody uses, for test sessions. It also sees whether a press asks anything of the deck. */
   const clicks = createClickNotes(
     given,
@@ -566,6 +573,7 @@ export const createSession = (given: Deck, store: Store) => {
     noteFor,
     hear: deck.hear,
     place: () => arranging.at,
+    shows,
     say,
   });
   const paged: Partial<Record<Side, Paged>> = { steps: listing };
@@ -596,6 +604,7 @@ export const createSession = (given: Deck, store: Store) => {
       selected = next;
     },
     name: padName,
+    shows,
     say,
   });
   const faders = createFaders({ master, mixing, say });
@@ -984,6 +993,11 @@ export const createSession = (given: Deck, store: Store) => {
     more,
     /** What somebody wants to see on the calm pages, and which hints are not needed any more. */
     calm,
+    shows,
+    /** Whether the steps of the beat have dots for the other sounds. */
+    get showsOthers() {
+      return shows('Show them on the steps') && calm.has('other sounds');
+    },
     /** What makes it safe to play for others. */
     stage,
     /** The songs of a show. */

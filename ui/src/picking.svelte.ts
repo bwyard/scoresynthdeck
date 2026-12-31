@@ -22,7 +22,7 @@ type Picked = Span & { readonly isHere: () => boolean };
 const notesText = (count: number) => `${String(count)} ${count === 1 ? 'note' : 'notes'}`;
 
 /** Copies and changes many lines at once: from where it began to where somebody is now. */
-export const createPicking = (cursor: Cursor) => {
+export const createPicking = (cursor: Cursor, canFill: boolean) => {
   const { tape, say, inTurn } = cursor;
   let began = $state<number | null>(null);
   let every = $state(4);
@@ -149,7 +149,7 @@ export const createPicking = (cursor: Cursor) => {
     return [
       ...(note ? [{ ...note, name: 'Lowest' }] : []),
       ...(loudness ? [{ ...loudness, name: 'Loudest' }] : []),
-      listSlider({ name: 'Every', knob: EVERY_KNOB }, EVERY, every - 1),
+      ...(canFill ? [listSlider({ name: 'Every', knob: EVERY_KNOB }, EVERY, every - 1)] : []),
     ];
   });
   const isTurn = (knob: number): knob is keyof typeof TURNS => Object.hasOwn(TURNS, knob);
@@ -193,11 +193,11 @@ export const createPicking = (cursor: Cursor) => {
     dials: () => dials,
     turnBy: (knob: number, clicks: number) => {
       if (isTurn(knob)) void turn(TURNS[knob], (now) => turnedBy(now, TURNS[knob], clicks, 1));
-      if (knob === EVERY_KNOB) fillEvery(every + clicks);
+      if (canFill && knob === EVERY_KNOB) fillEvery(every + clicks);
     },
     turnTo: (knob: number, value: number) => {
       if (isTurn(knob)) void turn(TURNS[knob], (now) => turnedTo(now, TURNS[knob], value, 1));
-      if (knob === EVERY_KNOB)
+      if (canFill && knob === EVERY_KNOB)
         fillEvery(chosenAt(listSlider({ name: '', knob }, EVERY, 0).choices, value) + 1);
     },
   };

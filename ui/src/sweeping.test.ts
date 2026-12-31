@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { aboutRow, rowsOf } from './layering.svelte';
 import { layerName } from './layers';
 import { closedText, isWaiting } from './listing';
+import { HIDDEN } from './off-screen';
 import { EMPTY, TICKS_IN_BAR } from './song';
 import { sizesUpTo } from './sweeping.svelte';
 import { slopeOf, straightMove } from './slope';
 import { sweepName } from './sweep';
-import { button, status } from './test/app';
+import { ALL_ON_SCREEN, button, status } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
@@ -31,7 +32,11 @@ const ORGAN: Layer = {
 };
 
 const openPage = async (song: Partial<Song> = {}, layer = 'Beat') => {
-  const opened = await openKnobs(true, { song: { ...EMPTY, layers: [ORGAN], ...song } });
+  const opened = await openKnobs(
+    true,
+    { song: { ...EMPTY, layers: [ORGAN], ...song } },
+    ALL_ON_SCREEN,
+  );
   await opened.user.click(button('Build'));
   await opened.user.click(button('More'));
   await opened.user.click(button('Layers'));
@@ -96,22 +101,22 @@ describe('a slow move between the other layers', () => {
     expect(isWaiting(NEW_LAYER)).toBe(true);
   });
 
-  it('can be off, shorter or gone, but it is not loud or soft', async () => {
-    const { deck, session, user, names } = await openKnobs(true, {
-      song: { ...EMPTY, longestMove: 16, layers: [ORGAN, { ...MOVE, bars: 16 }] },
-    });
+  it.each([
+    { hidden: ALL_ON_SCREEN, says: 'make it again: pick Organ, then Slow move.' },
+    { hidden: HIDDEN, says: 'turn the same knob again while you record.' },
+  ])('can be off, shorter or gone, but it is not loud or soft: $says', async ({ hidden, says }) => {
+    const song = { ...EMPTY, longestMove: 16, layers: [ORGAN, { ...MOVE, bars: 16 }] };
+    const { deck, session, user, names } = await openKnobs(true, { song }, hidden);
     await user.click(button('Build'));
     await user.click(button('More'));
     await user.click(button('Layers'));
     const row = screen.getByRole('group', { name: '2 Cutoff move: Organ' });
     await user.click(within(row).getByRole('button', { name: /16 bars/ }));
-    expect(
-      screen.getByText('To change it, make it again: pick Organ, then Slow move.'),
-    ).toBeVisible();
+    expect(screen.getByText(`To change it, ${says}`)).toBeVisible();
     expect(names().slice(0, 3)).toEqual(['Layer', 'Length', 'Heard']);
     expect(screen.queryByRole('button', { name: 'Louder' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Slow move' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pull into time' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quantize' })).toBeNull();
     session.turnTo(1, 0.3);
     await user.click(button('Shorter'));
     await waitFor(() => {
@@ -144,7 +149,9 @@ describe('a slow move between the other layers', () => {
     expect(mixed.filter((name) => name.startsWith('Layer'))).toEqual(['Layer 2: Organ']);
     session.layering.choose(1);
     await session.show('pull');
-    expect(await screen.findByText('This turns a knob. It has no notes to pull.')).toBeVisible();
+    expect(
+      await screen.findByText('This turns a knob. It has no notes to quantize.'),
+    ).toBeVisible();
     await session.show('loops');
     expect(await screen.findByText(/A slow move stays in its song/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Keep / })).toBeNull();

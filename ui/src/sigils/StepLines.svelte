@@ -11,6 +11,7 @@
   const { listing } = $derived(session);
   const { picking } = $derived(listing);
   const { edge } = $derived(picking);
+  const canFill = $derived(session.shows('Fill with'));
 </script>
 
 <!-- What can be done with all lines that are picked. -->
@@ -33,14 +34,16 @@
   more="All louder"
   onturn={(by) => picking.nudge('loudness', by)}
 />
-<Turner
-  name="Every"
-  text={picking.every === 1 ? 'step' : `${String(picking.every)} steps`}
-  less="Fill more often"
-  more="Fill less often"
-  onturn={picking.fillFurther}
-/>
+{#if canFill}
+  <Turner
+    name="Every"
+    text={picking.every === 1 ? 'step' : `${String(picking.every)} steps`}
+    less="Fill more often"
+    more="Fill less often"
+    onturn={picking.fillFurther}
+  />
+{/if}
 <ButtonRow>
-  <Button onclick={picking.fill}>Fill with {listing.adds}</Button>
+  {#if canFill}<Button onclick={picking.fill}>Fill with {listing.adds}</Button>{/if}
   <Button onclick={listing.togglePanel}>Close</Button>
 </ButtonRow>

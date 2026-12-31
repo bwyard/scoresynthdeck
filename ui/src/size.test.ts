@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import App from './App.svelte';
 import { PLANNED_DECK } from './device/decks';
 import { createSession } from './session.svelte';
+import { ALL_ON_SCREEN } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 /** Millimetres on the real screen. A capital letter is about three quarters as high as its font. */
@@ -55,17 +56,18 @@ it.each([
   'Give it a name',
   'Cut it up',
   'Pads it stops',
-  'Pull into time',
+  'Quantize',
   'Build',
   'More of Build',
   'Notes',
   'More of Notes',
   'What to show',
 ])('can be read and touched on the real screen: %s', async (page) => {
-  const session = createSession(createFakeDeck({ device: true }), {
-    getItem: () => null,
-    setItem: () => undefined,
-  });
+  const session = createSession(
+    createFakeDeck({ device: true }),
+    { getItem: () => null, setItem: () => undefined },
+    ALL_ON_SCREEN,
+  );
   render(App, { session });
   const user = userEvent.setup();
   await waitFor(() => {
@@ -92,7 +94,7 @@ it.each([
     Notes: ['Build', 'Notes'],
     'More of Notes': ['Build', 'Notes', 'More'],
     'What to show': ['Build', 'Notes', /^What to show/],
-    'Pull into time': ['Build', 'More', 'Layers', page],
+    Quantize: ['Build', 'More', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],

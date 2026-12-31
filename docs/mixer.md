@@ -11,20 +11,23 @@ the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
 3. Touch a name to choose it. The four knobs turn that sound: its volume, place, delay and reverb
 4. **On** or **Off** beside it lets it be heard or not. **Solo** lets only this one be heard, beside what you play by
    hand. Solo is never saved and ends when you leave the page
-5. **Same in all parts** makes the same layer in every other part as this one: on or off, volume, place, delay and reverb. Left and
-   Right from **Groups** come along, and the group does not
 
 **Whole song**
 - **Make room for the kick**: whenever the kick is hit, everything else steps back for a moment. The page says which pad
   it takes for the kick, and **−** and **+** choose another one. **Room** says how far the rest steps back
 
-Volume, and Off of a layer, are the same ones as in **Layers**. Place takes the place of **Left** and **Right** in
-**Groups**: whichever was changed last counts. **Groups** has one place for all pads and one for the keys. A pad or the
-keys follow it while their own Place is in the middle, and then the page says **Groups** beside the slider.
+Volume, and Off of a layer, are the same ones as in **Layers**. A song can also have one side for all pads and one for
+the keys, left or right. A pad or the keys follow it while their own Place is in the middle, and then the page says that
+side beside the slider. Every other place of the slider counts instead.
+
+Two things are off the screen for now, until they have better words. The deck can do both, and songs keep them: to give
+all pads or the keys a side (**Groups**), and to make a layer the same in every other part: on or off, volume, place,
+delay and reverb (**Same in all parts**).
 
 A pad or the keys that are off are not recorded either.
 
-A layer has one side for all of its notes: the one that **Groups** gives to the first sound of the recording. Once a sound
+A layer has one side for all of its notes: the one that the pads or the keys have in the song, whichever is the first
+sound of the recording. Once a sound
 with a Place of its own is in the layer, each of its notes says where it is, and the layer itself is in the middle. So a
 sound with a Place is recorded where it was heard.
 
@@ -89,7 +92,7 @@ together are the song.
 
 - The theremin has no line while it is played by hand. Once it is recorded, its layer has one
 - After the 32nd recording in the layers of one part, more of them get volume and place, and no delay or reverb of their own
-- With pads on **Left** and keys on **Right** in **Groups**, and no Place turned, one recording has one side for both.
+- In a song with all pads on the left and the keys on the right, and no Place turned, one recording has one side for both.
   Give one of them a Place, or record them one after the other
 - Place of a layer moves its notes from where they are. When they say it themselves, a note on the left is in the middle
   once the layer is all the way to the right, and not on the right

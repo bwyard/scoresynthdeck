@@ -18,7 +18,7 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   layers: 'Layers',
   sweep: 'Slow move',
   loops: 'Kept loops',
-  pull: 'Pull into time',
+  pull: 'Quantize',
   sounds: 'Sounds',
   songs: 'Songs',
   apart: 'Layers apart',
@@ -71,7 +71,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
     'Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
-    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Pull into time | Split by sound | Slow move | Shorter | Longer | Take this layer out',
+    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Quantize | Split by sound | Slow move | Shorter | Longer | Take this layer out',
   ),
   sweep: list(
     'All layers | What moves | From: less | From: more | To: less | To: more | Over: less | Over: more | Make it',
@@ -80,7 +80,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pull: [
     ...STEP_LENGTHS,
     ...namesOf(RECORDED),
-    ...list('Layers | Layer before | Next layer | Less far | Further | Pull this layer'),
+    ...list('Layers | Layer before | Next layer | Less far | Further | Quantize this layer'),
   ],
   sounds: [
     ...A_NAME,

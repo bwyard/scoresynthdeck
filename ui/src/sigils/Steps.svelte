@@ -27,7 +27,7 @@
       ...one,
       isNow: isStepNow(one, beating.ticks, tape.step),
       isStrong: one.at % BEAT === 0,
-      others: (session.calm.has('other sounds') ? beats : [])
+      others: (session.showsOthers ? beats : [])
         .filter(({ beat }) => beat.some(({ at }) => at >= one.at && at < one.at + beating.ticks))
         .slice(0, MOST_DOTS),
     })),
