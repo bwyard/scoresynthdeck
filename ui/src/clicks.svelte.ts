@@ -1,4 +1,4 @@
-import { nameFor } from './click-names';
+import { nameFor } from './click-naming';
 import { type Command, COMMANDS } from './commands';
 import type { Deck } from './deck';
 import { actionOf } from './keyboard';

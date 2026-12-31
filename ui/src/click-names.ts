@@ -140,7 +140,7 @@ export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, si
 export const AROUND = list(
   'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Crossfader | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
-const ELSEWHERE = [
+export const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
@@ -148,7 +148,7 @@ const ELSEWHERE = [
   ),
 ];
 
-const OUR_LISTS = [
+export const OUR_LISTS = [
   'Help',
   'Groups of sounds',
   'Buttons',
@@ -157,7 +157,7 @@ const OUR_LISTS = [
   'Which sounds show',
 ];
 /** What is in these would say what somebody typed or played. */
-const PLAYED = {
+export const PLAYED = {
   screen: [
     ['Letters', /^$/],
     ['Steps', /^Step \d/],
@@ -168,7 +168,7 @@ const PLAYED = {
   ],
 } as const;
 // Only the name of such a list is from us. What is in it may be typed.
-const LISTS = [
+export const LISTS = [
   'All kept loops',
   'All layers',
   'All licences',
@@ -188,43 +188,3 @@ const LISTS = [
   'What to show',
   'Which pad',
 ];
-
-export type Shown = {
-  readonly name: string;
-  /** The closest one first. */
-  readonly around: readonly string[];
-  readonly isOnScreen: boolean;
-  readonly isTurned: boolean;
-};
-
-const MORE = '…';
-const isIn = (names: readonly string[], name: string) =>
-  names.includes(name)
-    ? name
-    : names.find((it) => it.endsWith(MORE) && name.startsWith(it.slice(0, -MORE.length)));
-const begins = (name: string) => [name, ...[', ', ': '].map((sign) => name.split(sign)[0] ?? '')];
-const known = (names: readonly string[], name: string) =>
-  begins(name)
-    .map((begin) => isIn(names, begin))
-    .find((found) => found !== undefined);
-
-const onScreen = (side: Side, { name, around }: Shown) => {
-  const ours = around.some((it) => OUR_LISTS.includes(it)) ? name : undefined;
-  if (around.includes('Top bar')) return known(TABS, name);
-  return known(CONTROLS[side], name) ?? ours;
-};
-const aroundScreen = ({ name, isTurned }: Shown) =>
-  known([...AROUND, ...ELSEWHERE], name) ?? (isTurned ? 'Knobs' : undefined);
-const played = ({ name, around, isOnScreen }: Shown) =>
-  PLAYED[isOnScreen ? 'screen' : 'around'].find(
-    ([list, looks]) => around.includes(list) || looks.test(name),
-  )?.[0];
-
-export const UNKNOWN = 'Something else';
-export const nameFor = (side: Side, shown: Shown) => {
-  const name = played(shown) ?? (shown.isOnScreen ? onScreen(side, shown) : aroundScreen(shown));
-  if (name !== undefined) return name;
-  const inside = shown.around.find((it) => LISTS.includes(it));
-  if (inside) return `One of: ${inside}`;
-  return shown.around.some((it) => it.startsWith('Files in')) ? 'One of: Files' : UNKNOWN;
-};
