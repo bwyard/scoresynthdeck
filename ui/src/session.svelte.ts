@@ -4,7 +4,7 @@ import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners, News as Told } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
 import { createCoach } from './guiding.svelte';
-import { createGrid, type Held } from './grid.svelte';
+import { createGrid } from './grid.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { createBeating } from './beating.svelte';
@@ -45,7 +45,7 @@ import { createMaster } from './master.svelte';
 import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
-import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
+import { type Before, isSameSound, isSameVoice, keptAt, pickedNow, placeInMine } from './mine';
 import { createMine } from './mine.svelte';
 import { createMixer } from './mixer.svelte';
 import { createMixing } from './mixing';
@@ -74,7 +74,6 @@ import { type News, newsText, type Said } from './news';
 import { createTrying } from './trying.svelte';
 import { createShow } from './show.svelte';
 import { createStage } from './stage.svelte';
-import { NO_STRIP } from './strip';
 import { createTape } from './tape.svelte';
 import { createSweeping } from './sweeping.svelte';
 import { createTapping } from './tapping.svelte';
@@ -188,9 +187,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
-  const sound = $derived(
-    part?.sound === SAMPLE ? (sampler ?? undefined) : part && sounds[part.sound],
-  );
+  const soundOf = (settings: Part | undefined) =>
+    settings?.sound === SAMPLE ? (sampler ?? undefined) : settings && sounds[settings.sound];
+  const sound = $derived(soundOf(part));
 
   const say = (next: string) => {
     said = { text: next, during: lasting };
@@ -213,11 +212,18 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     },
     begun: () => {
       mixer.leave();
+      grid.forget();
     },
   });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
+  };
+  const wearPicked = (dressed: Dressed) => {
+    const before = parts[PIANO];
+    wear(dressed);
+    const now = parts[PIANO];
+    if (before && now && !isSameVoice(before, now)) grid.picked();
   };
   const stage = createStage({ deck, say, wear });
   const looping = createLooping({
@@ -247,14 +253,14 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     parts: () => parts,
     selected: () => selected,
     say,
-    wear,
+    wear: wearPicked,
     wearKit: (open) => wearKit(open),
   });
   const capture = createCapture({
     deck,
     selected: () => selected,
     say,
-    wear,
+    wear: wearPicked,
     look: sampling.look,
   });
 
@@ -303,11 +309,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     if (old && now && isSameSound(old.part, now)) wasBefore = without(wasBefore, at);
     picked = { ...picked, [at]: next };
     recent.chose(shelf, at, next);
-  };
-  const giveSound = (at: number, { part, place, before }: Held) => {
-    parts = parts.with(at, part);
-    picked = place ? { ...picked, [at]: place } : without(picked, at);
-    wasBefore = { ...wasBefore, [at]: before };
   };
   /** Gives many parts other sounds. Nobody picked those, so they are only called after what they are exactly. */
   const wearKit = async (open: () => ReturnType<Deck['openKit']>) => {
@@ -388,8 +389,10 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     isBusy: () => sampling.isBusy,
     doing: sampling.doing,
     wear,
-    onback: (at, had) => {
-      giveSound(at, had);
+    onback: (at, { part: old, place: from, before }) => {
+      parts = parts.with(at, old);
+      picked = from ? { ...picked, [at]: from } : without(picked, at);
+      wasBefore = { ...wasBefore, [at]: before };
       recent.took(at);
       tryOut();
     },
@@ -519,7 +522,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     aims = { ...aims, [at]: aim };
     const isWanted = () => aims[at] === aim;
     const isUsed = await sampling.doing('Not used', async () => {
-      if (isWanted()) await USES[next.list](at, next);
+      if (!isWanted()) return;
+      await USES[next.list](at, next);
+      if (at === PIANO) grid.picked();
     });
     if (!isWanted()) return;
     aims = without(aims, at);
@@ -542,6 +547,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       return;
     }
     useReady(selected, next);
+    if (selected === PIANO) grid.picked();
     tryOut();
   };
   /** Goes on in the list the sound came from. */
@@ -580,21 +586,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   const paged: Partial<Record<Side, Paged>> = { steps: listing };
   const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
-  const pianoNow = (): Held | undefined => {
-    const now = parts[PIANO];
-    return now && { part: now, place: picked[PIANO], before: wasBefore[PIANO] };
-  };
-  const showOnPiano = (held: Held) => {
-    giveSound(PIANO, held);
-  };
-  const wearOnPiano = (held: Held) => {
-    const now = parts[PIANO];
-    if (!now) return;
-    const { volume, strip = NO_STRIP } = now;
-    const part = { ...held.part, volume, strip };
-    giveSound(PIANO, { ...held, part });
-    deck.play({ kind: 'part', part: PIANO, to: part });
-  };
   const grid = createGrid({
     tape,
     layering,
@@ -608,8 +599,8 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     name: padName,
     toggleHit,
     own: () => own,
+    slidersOf: (settings) => slidersOf(soundOf(settings), settings),
     play: deck.play,
-    piano: { now: pianoNow, set: showOnPiano, wear: wearOnPiano },
     go: (next) => show(next),
     say,
   });
@@ -975,7 +966,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     key: followKey,
     parts: (next) => {
       parts = next;
-      grid.told();
     },
     song: tape.show,
     control: touched,
@@ -1270,8 +1260,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
         $effect(tellKeys);
         $effect(listing.hearing.tell);
         $effect(mixer.tell);
-        $effect(grid.lendAgain);
-        $effect(grid.dressAgain);
+        $effect(grid.forgetEmptied);
         $effect(() => {
           deck.knobsTurn(selected);
         });

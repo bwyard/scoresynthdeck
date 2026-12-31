@@ -19,7 +19,7 @@
   );
   const hint = $derived.by(() => {
     if (line && grid.hasSound) return 'Touch here for another sound';
-    return line?.closed === undefined && line ? 'This row has more than one sound' : '';
+    return line && line.closed === undefined ? 'This row has more than one sound' : '';
   });
 </script>
 

@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { STILL } from './movement';
+import { TURN } from './parts';
+import { SAMPLE } from './samples';
 import { PLAIN } from './shape';
 import { EMPTY, STEP_TICKS, TICKS_IN_BAR } from './song';
 import { button, KICK_STEPS, onScreen } from './test/app';
@@ -21,6 +23,10 @@ const soundOf = (sound: number): Part => ({
   shape: PLAIN,
   movement: STILL,
 });
+const SAMPLED: Part = {
+  ...soundOf(SAMPLE),
+  sample: { id: 7, root: 60, fine: 0, play: 'once', backwards: false, piece: 0 },
+};
 const note = (step: number, pitch: number, more: Partial<Note> = {}): Note => ({
   at: step * STEP_TICKS,
   length: STEP_TICKS,
@@ -59,6 +65,10 @@ const openGrid = async (song: Partial<Song> = {}, isDevice = true) => {
     all.deck.tell('live', { kind: 'noteOn', part, note: 32 + part, velocity: 1 });
   };
   return { ...all, notes, touch, press, hit };
+};
+const pickRain = async (touch: (name: string | RegExp) => Promise<void>) => {
+  if (!screen.queryByRole('button', { name: /^Rain/ })) await touch('Make your own');
+  await touch(/^Rain/);
 };
 const rows = () =>
   within(screen.getByRole('group', { name: 'Sounds in this part' }))
@@ -209,6 +219,27 @@ describe('a touch on an empty step of a layer', () => {
   });
 });
 
+describe('a layer without its last note', () => {
+  it('keeps its sound for the next one', async () => {
+    const { session, touch } = await openGrid({ layers: [organ(note(0, 36))] });
+    await touch('Step 1 of Organ, C2');
+    expect(rows()).toEqual(['Kick A1', 'Organ']);
+    await touch('Step 3 of Organ');
+    await expect.poll(() => session.tape.song.layers[0]?.sounds).toEqual(['Organ']);
+  });
+
+  it('gets the sound of the piano when the song has its sample no more', async () => {
+    const sampled: Layer = {
+      ...organ(note(0, 36, { sound: 'Door' })),
+      voice: SAMPLED,
+      sounds: ['Door'],
+    };
+    const { touch } = await openGrid({ layers: [sampled], samples: [] });
+    await touch('Step 1 of Door, C2');
+    expect(rows()).toEqual(['Kick A1', 'Classic synth']);
+  });
+});
+
 describe('a step with more than one note', () => {
   const CHORD = organ(note(0, 48), note(0, 43), note(0, 40, { at: 100 }), note(4, 36));
 
@@ -249,21 +280,13 @@ it('takes the note out again with a quick second touch', async () => {
 });
 
 describe('the chosen row', () => {
-  it('is what the keys play, and nothing else opens', async () => {
+  it('is what the steps are for, and nothing else opens', async () => {
     const { deck, session, touch } = await openGrid();
     expect(deck.keysPlay).toHaveBeenLastCalledWith(1);
     await touch('Organ');
     expect(session.side).toBe('grid');
     expect(chosen()).toBe('Organ');
     expect(deck.keysPlay).toHaveBeenLastCalledWith(0);
-    expect(session.parts[0]?.sound).toBe(ORGAN);
-  });
-
-  it('gives the piano its own sound back on another page', async () => {
-    const { session, touch } = await openGrid();
-    await touch('Organ');
-    await touch('Main');
-    expect(session.parts[0]?.sound).toBe(SYNTH);
   });
 
   it('is the one of a pad that is hit, but only if it has a row', async () => {
@@ -289,13 +312,20 @@ describe('the chosen row', () => {
     const { session, touch } = await openGrid();
     await touch('Organ');
     await touch('Another sound, Organ');
-    await touch('Make your own');
-    await touch(/^Rain/);
+    const says = 'The row Organ gets what you touch. So does the piano';
+    expect(onScreen().getByText(says)).toBeVisible();
+    await pickRain(touch);
     await expect.poll(() => session.tape.song.layers[0]?.sounds).toEqual(['Rain']);
     await touch('Beat grid');
     expect(chosen()).toBe('Rain');
-    await touch('Main');
-    expect(session.parts[0]?.sound).toBe(SYNTH);
+  });
+
+  it('gets a sample that is picked for it', async () => {
+    const { session, touch } = await openGrid();
+    await touch('Organ');
+    await touch('Another sound, Organ');
+    session.choose({ list: 'sample', at: 7 });
+    await expect.poll(() => session.tape.song.layers[0]?.voice?.sample?.id).toBe(7);
   });
 
   it('has everything else behind More', async () => {
@@ -326,6 +356,16 @@ describe('the knobs', () => {
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'voice', layer: 0, knob: 0 }),
     );
+  });
+
+  it('count every quick turn', async () => {
+    const { session, turn, touch } = await openGrid();
+    await touch('Organ');
+    turn(0, 5);
+    turn(0, 5);
+    turn(1, 5);
+    await expect.poll(() => session.tape.song.layers[0]?.voice?.knobs[1]).toBeGreaterThan(0.3);
+    expect(session.tape.song.layers[0]?.voice?.knobs[0]).toBeCloseTo(0.2 + 10 * TURN);
   });
 
   it('turn the sound of a pad', async () => {
@@ -421,6 +461,107 @@ describe('Add', () => {
     await touch('Main');
     await touch('Sounds');
     expect(screen.queryByRole('button', { name: 'Add this sound' })).toBeNull();
+  });
+});
+
+describe('the sound of the piano', () => {
+  it('stays what it is while the row of a layer is chosen', async () => {
+    const { deck, session, touch, turn } = await openGrid();
+    const before = session.parts[0];
+    await touch('Organ');
+    turn(0, 5);
+    await touch('Step 3 of Organ');
+    await touch('Main');
+    expect(deck.play).not.toHaveBeenCalledWith(expect.objectContaining({ part: 0 }));
+    expect(session.parts[0]).toEqual(before);
+  });
+
+  it('keeps its own sample when Undo takes that out of the song', async () => {
+    const { deck, session, touch } = await openGrid();
+    deck.tell('parts', session.parts.with(0, SAMPLED));
+    await touch('Organ');
+    await touch('Step 3 of Organ');
+    deck.tell('song', { ...session.tape.song, samples: [] });
+    await touch('Main');
+    expect(session.parts[0]).toEqual(SAMPLED);
+  });
+
+  it('gives a layer nothing when keys or something else change it', async () => {
+    const { deck, session, touch } = await openGrid();
+    await touch('Organ');
+    await new Promise((done) => setTimeout(done, 350));
+    deck.tell('parts', session.parts.with(0, { ...soundOf(ORGAN), knobs: [0.2, 0.3, 0.9, 0.5] }));
+    await Promise.resolve();
+    expect(deck.edit).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'voice' }));
+  });
+});
+
+describe('another sound', () => {
+  it('is for the row, and not a new one, after something was added', async () => {
+    const { session, touch } = await openGrid();
+    await touch('Add');
+    await pickRain(touch);
+    await touch('Add this sound');
+    await touch('Organ');
+    await touch('Another sound, Organ');
+    expect(screen.queryByRole('button', { name: 'Add this sound' })).toBeNull();
+    await pickRain(touch);
+    await expect.poll(() => session.tape.song.layers[0]?.sounds).toEqual(['Rain']);
+  });
+
+  it('for a pad leaves the layer as Undo made it', async () => {
+    const { hit, session, touch } = await openGrid();
+    await touch('Organ');
+    await touch('Another sound, Organ');
+    await pickRain(touch);
+    await expect.poll(() => session.tape.song.layers[0]?.sounds).toEqual(['Rain']);
+    await session.tape.undo();
+    expect(session.tape.song.layers[0]?.sounds).toEqual(['Organ']);
+    hit(1);
+    await expect.poll(() => session.selected).toBe(1);
+    session.choose({ list: 'own', at: SYNTH });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(session.tape.song.layers[0]?.sounds).toEqual(['Organ']);
+  });
+});
+
+describe('a new layer', () => {
+  const addRain = async () => {
+    const all = await openGrid({ layers: [] });
+    await all.touch('Add');
+    await pickRain(all.touch);
+    await all.touch('Add this sound');
+    expect(rows()).toEqual(['Kick A1', 'Rain']);
+    return all;
+  };
+  const makeAnother = async ({ session }: Awaited<ReturnType<typeof openGrid>>) => {
+    await session.show('pads');
+    session.choose({ list: 'own', at: ORGAN });
+    await session.listing.newLayer();
+    await session.show('grid');
+  };
+
+  it('has nothing of one that was taken out', async () => {
+    const all = await addRain();
+    await all.session.tape.edit({ kind: 'removeLayer', layer: 0 });
+    await makeAnother(all);
+    expect(rows()).toEqual(['Kick A1', 'Organ']);
+  });
+
+  it('has nothing of the song before it', async () => {
+    const all = await addRain();
+    await all.session.tape.begin();
+    await makeAnother(all);
+    expect(rows()).toEqual(['Organ']);
+  });
+
+  it('comes without the rows of the song before it', async () => {
+    const { hit, session, touch } = await openGrid();
+    await touch('Add');
+    hit(5);
+    await touch('Add this sound');
+    await session.tape.begin();
+    expect(session.grid.lines).toEqual([]);
   });
 });
 

@@ -16,6 +16,8 @@
   const { grid, mine, returning } = $derived(session);
   const hint = $derived.by(() => {
     if (grid.isAdding) return 'Touch a sound or hit a pad. Then press Add this sound';
+    if (grid.picksFor !== undefined)
+      return `The row ${grid.picksFor} gets what you touch. So does the piano`;
     return returning.name === undefined
       ? 'Touch a sound to hear it'
       : 'You hear it now. It stays when you leave this page';
