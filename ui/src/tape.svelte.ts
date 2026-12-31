@@ -376,6 +376,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
       say(message);
     },
     save: async () => {
+      say('Saving');
       const message = await deck.save().then(
         ({ missing }) => `Saved. ${missing ?? 'It is in Songs'}`,
         (problem: unknown) => `Not saved: ${String(problem)}`,

@@ -136,6 +136,13 @@ describe('songs', () => {
     expect(status()).toHaveTextContent(`Saved. ${missing}`);
   });
 
+  it('say at once that they are being saved, because a large one takes a while', async () => {
+    const { deck, user } = await open();
+    deck.save.mockReturnValue(new Promise(() => undefined));
+    await user.click(button('Save'));
+    expect(status()).toHaveTextContent('Saving');
+  });
+
   it('are saved, listed and opened again', async () => {
     const { deck, user } = await open();
     await user.click(button('Save'));
