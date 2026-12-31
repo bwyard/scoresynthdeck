@@ -1,12 +1,16 @@
 //! A whole show in the app, with a pretend speaker.
 
-use super::super::faults::{Plugs, RATE, USUAL, told};
-use super::super::stage::LOCKED;
+use super::next_song::LAST;
 use super::*;
-use deck_core::{BAR, Change, Event, KEYS, Note, Part, SAMPLE, STEP};
+use crate::app::faults::{Plugs, RATE, USUAL, told};
+use crate::app::stage::LOCKED;
+use deck_core::{BAR, Change, Event, KEYS, Layer, Note, Part, SAMPLE, STEP, Sample, Take, Wave};
 use deck_files::Saved;
 use deck_recorder::Recorder;
 use serde_json::{Value, json};
+use std::sync::Arc;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 /// At 240 beats in a minute.
 const BAR_FRAMES: usize = RATE as usize;
