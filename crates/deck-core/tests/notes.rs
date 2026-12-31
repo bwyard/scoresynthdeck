@@ -85,6 +85,26 @@ fn all_notes_of_a_layer_get_another_sound_and_stay_as_loud_as_they_were() {
 }
 
 #[test]
+fn a_turned_knob_of_a_layer_leaves_all_other_knobs_of_its_notes_alone() {
+    let mut words = song();
+    words.layers[1].notes[0].voice.knobs = [0.1, 0.2, 0.3, 0.4];
+    words.layers[1].notes[1].voice.knobs = [0.5, 0.6, 0.7, 0.8];
+    let turn = |knob| {
+        let mut voice = words.layers[1].notes[0].voice;
+        voice.knobs[1] = 0.9;
+        let layer = 1;
+        let turned = words.clone().changed(Change::Voice { layer, voice, knob });
+        let knobs = turned.layers[1].notes.iter().map(|note| note.voice.knobs);
+        knobs.collect::<Vec<_>>()
+    };
+    assert_eq!(turn(Some(1)), [[0.1, 0.9, 0.3, 0.4], [0.5, 0.9, 0.7, 0.8]]);
+    assert_eq!(
+        turn(Some(200)),
+        [[0.1, 0.2, 0.3, 0.4], [0.5, 0.6, 0.7, 0.8]]
+    );
+}
+
+#[test]
 fn a_note_that_was_played_keeps_how_loud_it_was_and_is_not_heard_again() {
     let how = |loudness, length| NoteChange::Write {
         layer: 0,

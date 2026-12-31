@@ -512,9 +512,15 @@ const voiced = (song: Song, how: Extract<Change, { kind: 'voice' }>): Song => {
     sounds: [name],
     notes: layer.notes.map((note) => ({ ...note, sound: name })),
   });
-  const layers = song.layers.map((layer, at) =>
-    at === how.layer && layer.voice ? given(layer) : layer,
-  );
+  const after = (layer: Layer): Layer => {
+    if (!layer.voice) return layer;
+    if (how.knob === null) return given(layer);
+    const knobs = layer.voice.knobs.map((value, knob) =>
+      knob === how.knob ? (how.voice.knobs[knob] ?? value) : value,
+    );
+    return { ...layer, voice: { ...layer.voice, knobs } };
+  };
+  const layers = song.layers.map((layer, at) => (at === how.layer ? after(layer) : layer));
   return { ...song, layers };
 };
 

@@ -727,9 +727,9 @@ impl Song {
                 let volume = volume.clamp(0.0, LOUDEST);
                 self.with_level(layer, |level| Level { volume, ..level });
             }
-            Change::Voice { layer, voice, .. } if voice.is_sound() => {
+            Change::Voice { layer, voice, knob } if voice.is_sound() => {
                 if let Some(layer) = self.layers.get_mut(layer) {
-                    layer.give(&voice);
+                    layer.give(&voice, knob);
                 }
             }
             Change::Round { layer, bars } => return self.with_round(layer, bars),

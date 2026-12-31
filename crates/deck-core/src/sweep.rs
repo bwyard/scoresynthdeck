@@ -372,17 +372,25 @@ impl Layer {
         }
     }
 
-    pub(crate) fn give(&mut self, voice: &Part) {
+    /// A turned knob leaves the others alone, such as the word of a robot voice.
+    pub(crate) fn give(&mut self, voice: &Part, knob: Option<u8>) {
         if self.voice().is_none() {
             return;
         }
         for note in &mut self.notes {
-            note.voice = Part {
-                volume: note.voice.volume,
-                stops: note.voice.stops,
-                strip: note.voice.strip,
-                ..*voice
+            let own = &mut note.voice;
+            let Some(knob) = knob.map(usize::from) else {
+                *own = Part {
+                    volume: own.volume,
+                    stops: own.stops,
+                    strip: own.strip,
+                    ..*voice
+                };
+                continue;
             };
+            if let (Some(own), Some(turned)) = (own.knobs.get_mut(knob), voice.knobs.get(knob)) {
+                *own = *turned;
+            }
         }
     }
 }
