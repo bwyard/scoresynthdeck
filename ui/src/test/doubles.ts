@@ -15,7 +15,8 @@ const SHORTEST = 22;
 const SAME = 0.9;
 
 /** Tests may say the same again. Here are the ones in the file of what they test. */
-const withoutTests = (text: string) => text.split(/^#\[cfg\(test\)\]\r?\nmod \w+ \{/m)[0] ?? '';
+const withoutTests = (text: string) =>
+  text.split(/^#\[cfg\(test\)\]\r?\n(?:pub(?:\(\w+\))? )?mod \w+ \{/m)[0] ?? '';
 /** The files that are only there for tests. Another file says so. */
 const testFiles = (sources: readonly Source[]): ReadonlySet<string> =>
   new Set(
