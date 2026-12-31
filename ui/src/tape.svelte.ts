@@ -380,6 +380,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
         (name) => `Saved in Music: ${name}.wav`,
         (problem: unknown) => `No sound file: ${String(problem)}`,
       );
+      await look();
       say(message);
     },
     look,

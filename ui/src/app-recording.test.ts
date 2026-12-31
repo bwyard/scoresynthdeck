@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/svelte';
+import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { button, open, status } from './test/app';
 
@@ -137,6 +137,17 @@ describe('songs', () => {
     await user.click(within(list ?? document.body).getByRole('button'));
     expect(deck.open).toHaveBeenCalledWith('song-1766000000');
     expect(status()).toHaveTextContent('Opened the song of');
+  });
+
+  it('are in the list at once when they are saved on the page Songs', async () => {
+    const { deck, user } = await open();
+    deck.songs.mockResolvedValueOnce([]);
+    await user.click(button('Songs'));
+    expect(screen.getByText(/^No other songs yet/)).toBeVisible();
+    await user.click(button('Save'));
+    await waitFor(() => {
+      expect(screen.queryByText(/^No other songs yet/)).toBeNull();
+    });
   });
 
   it('say why they could not be saved or opened', async () => {
