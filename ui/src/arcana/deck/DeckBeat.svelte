@@ -13,10 +13,8 @@
 
   type Props = {
     session: Session;
-    /** Shows all sounds at once, where there is room for them. */
     onall?: () => void;
   };
-  /** Which steps play? */
   const { session, onall }: Props = $props();
 
   const hint = $derived(session.calm.hint('beat', session.stepText));

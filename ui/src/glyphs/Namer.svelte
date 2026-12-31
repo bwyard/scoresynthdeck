@@ -10,11 +10,9 @@
     isPlaying?: boolean;
     before: Step;
     after: Step;
-    /** Where all of them are. A touch on the name goes there. */
     all: Way;
     isTight?: boolean;
   };
-  /** What the page is about, with the one before it and the one after it. */
   const { name, colour, isPlaying = false, before, after, all, isTight = false }: Props = $props();
 </script>
 

@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Session } from '../../session.svelte';
-
   import Button from '../../sparks/Button.svelte';
 
   type Props = { session: Session };

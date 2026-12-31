@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MOST_TIMES, orderOf } from '../arranging';
+  import { isArranged, MOST_TIMES, orderOf } from '../arranging';
   import MoreBox from '../glyphs/MoreBox.svelte';
   import MoreRow from '../glyphs/MoreRow.svelte';
   import type { Session } from '../session.svelte';
@@ -10,7 +10,7 @@
   const { session }: Props = $props();
   const { arranging, tape } = $derived(session);
   const count = $derived(orderOf(tape.song).length);
-  const isArranged = $derived(tape.song.order.length > 0);
+  const hasOrder = $derived(isArranged(tape.song));
   const hasChange = $derived(session.shows('The change'));
   const hasAgain = $derived(session.shows('Play it again later'));
   const isChange = $derived(tape.plays === 'change');
@@ -20,7 +20,7 @@
   <MoreRow name="This part">
     <Button onclick={() => session.show('layers')}>Layers</Button>
   </MoreRow>
-  {#if isArranged}
+  {#if hasOrder}
     <MoreRow name="Place">
       <Button disabled={arranging.at === 0} onclick={() => arranging.moveBy(-1)}>◀ Earlier</Button>
       <Button disabled={arranging.at === count - 1} onclick={() => arranging.moveBy(1)}

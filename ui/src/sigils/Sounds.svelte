@@ -22,7 +22,6 @@
       ? 'Touch a sound to hear it'
       : 'You hear it now. It stays when you leave this page';
   });
-  /** Whether somebody pressed the button to come back, so that the arrows go on in the groups. */
   let isBack = $state(false);
 </script>
 

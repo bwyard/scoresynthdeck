@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { titleOf } from '../../arranging';
+  import { isArranged, titleOf } from '../../arranging';
   import { filesText } from '../../apart.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
@@ -9,7 +9,7 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { apart, tape } = $derived(session);
-  const isArranged = $derived(tape.song.order.length > 0);
+  const hasOrder = $derived(isArranged(tape.song));
   const choices = $derived([
     { name: titleOf(tape.song, tape.song.open), whole: false },
     { name: 'Whole song', whole: true },
@@ -23,7 +23,7 @@
 
 <div class="page">
   <Where news={session.news} path={['Songs', 'Layers apart']} next="A sound file of every layer">
-    {#if isArranged}
+    {#if hasOrder}
       {#each choices as { name, whole } (whole)}
         <Button
           isOn={apart.isWhole === whole}

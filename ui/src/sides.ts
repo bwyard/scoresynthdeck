@@ -39,3 +39,6 @@ export const PAGE_NAMES = {
 } as const;
 
 export type Side = keyof typeof PAGE_NAMES;
+
+const WITH_ROWS: readonly Side[] = ['beat', 'grid'];
+export const hasRows = (side: Side) => WITH_ROWS.includes(side);

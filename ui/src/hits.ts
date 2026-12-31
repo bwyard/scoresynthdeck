@@ -1,6 +1,7 @@
 import { ALL_GRIDS, gridText, ticksIn } from './lengths';
 import { ALWAYS, chanceText, isPlaying, onlySometimes } from './listing';
-import { stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
+import { PIANO } from './parts';
+import { isTune, stepInBar, STEP_TICKS, TICKS_IN_BAR } from './song';
 import type { Grid } from './types/Grid';
 import type { Song } from './types/Song';
 
@@ -31,6 +32,9 @@ export const beatOf = (
       });
 };
 export const notesIn = (beat: readonly Beaten[]) => beat.map(({ note }) => note);
+
+export const playsTune = (song: Song, part: number, own: number | undefined) =>
+  part === PIANO || isTune(notesIn(beatOf(song, part)), own);
 
 /** Puts a note in the beat at this moment, or takes it away. The 16 steps have a change of their own. */
 export const hitAt = <Note extends number | null>(part: number, at: number, note: Note) =>

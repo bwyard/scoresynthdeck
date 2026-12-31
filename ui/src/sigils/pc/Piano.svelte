@@ -4,12 +4,13 @@
   import { colourOf } from '../../parts';
   import { finger } from '../../pointing';
   import type { Session } from '../../session.svelte';
+  import { hasRows } from '../../sides';
 
   type Props = { session: Session };
   const { session }: Props = $props();
 
   const keys = $derived(pianoKeys(session.lowest, KEY_COUNT));
-  const isForRow = $derived(session.side === 'beat' || session.side === 'grid');
+  const isForRow = $derived(hasRows(session.side));
   const whites = $derived(keys.filter((key) => !key.isBlack).length);
 </script>
 
@@ -17,7 +18,6 @@
   <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
     >−<small>Lower</small><kbd>Z</kbd></button
   >
-  <!-- On these pages the keys play the chosen row, and light up in its color. -->
   <div
     class="piano"
     style:--whites={whites}

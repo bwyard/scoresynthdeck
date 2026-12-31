@@ -1,17 +1,13 @@
 <script lang="ts">
   type Props = {
     name: string;
-    /** What a touch opens. */
     opens: string;
     onclick: () => unknown;
     colour?: string | undefined;
     isPlaying?: boolean;
-    /** Says that there is a list to pick from. */
     hasList?: boolean;
-    /** Says that there is less room, so that a shorter name takes two lines too. */
     isTight?: boolean;
   };
-  /** What the page is about. A touch opens what else it can be. */
   const {
     name,
     opens,
@@ -21,13 +17,12 @@
     hasList = false,
     isTight = false,
   }: Props = $props();
-  /** More letters than there is room for on one line. */
-  const long = $derived(isTight ? 9 : 16);
+  const mostOnOneLine = $derived(isTight ? 9 : 16);
 </script>
 
 <button
   type="button"
-  class={{ long: name.length > long }}
+  class={{ long: name.length > mostOnOneLine }}
   aria-label="{opens}, {name}"
   onclick={() => onclick()}
 >
@@ -37,7 +32,6 @@
 </button>
 
 <style>
-  /* It looks like a title. A long name makes room for the buttons. */
   button[type] {
     flex: 0 1 auto;
     min-width: 44px;
@@ -57,7 +51,6 @@
     font-size: 1.4rem;
     line-height: 1.35;
   }
-  /* It takes two lines, and leaves room for the hint beside it. */
   .long {
     min-width: min-content;
     max-width: 10.5rem;
