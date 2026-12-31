@@ -1,12 +1,15 @@
 mod front_page;
+mod measured;
+mod memory;
 mod notes;
 mod reading;
 #[cfg(test)]
 pub(crate) mod tests;
+mod until_it_fails;
 mod writing;
 
 pub use front_page::{FrontPage, Kind, Listed, PartName, Summary, Turn};
-pub(crate) use reading::NO_ROOM;
+pub(crate) use memory::NO_ROOM;
 pub use reading::{Opened, Silent, SongFile};
 pub(crate) use writing::tidy_one;
 pub use writing::{write_new, write_over};

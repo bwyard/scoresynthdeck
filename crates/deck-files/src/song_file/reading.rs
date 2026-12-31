@@ -1,9 +1,11 @@
 use super::front_page::{Inside, readable, sample_names};
+use super::measured::Measured;
+use super::memory::{BYTES_OF_A_FRAME, NO_ROOM, Room};
 use super::notes::{self, Notes, head_of};
 use super::{
     ABOUT, FORMAT, FrontPage, Kind, Limits, MIMETYPE, NOTES, README, Sound, TYPE, USUAL, needed,
 };
-use crate::disk::{OldFile, Place};
+use crate::disk::Place;
 use crate::recordings::{by_number, sound_in, with_takes};
 use crate::samples::number;
 use crate::saved::{MOST_NOTES, Result, TOO_NEW};
@@ -11,7 +13,7 @@ use crate::sound_file;
 use deck_core::{MOST_FRAMES, Sample, Song, Wave};
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::{BufReader, Error, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use zip::ZipArchive;
@@ -22,38 +24,9 @@ use zip::result::ZipError;
 const MOST_LIST: u64 = 4 << 20;
 const MOST_ABOUT: u64 = 1 << 20;
 
-const DAMAGED: &str = "it is damaged";
+pub(super) const DAMAGED: &str = "it is damaged";
 const TOO_LARGE: &str = "it is too large";
 const GONE: &str = "it is not in the file";
-pub(crate) const NO_ROOM: &str = "there is no room for it in the memory";
-
-/// A wave has the sound at half its rate too, and at a quarter and so on.
-const BYTES_OF_A_FRAME: usize = 2 * size_of::<f32>();
-
-/// The zip crate reads the whole list before anybody can ask how long it is.
-struct Measured<'a> {
-    file: BufReader<Box<dyn OldFile + 'a>>,
-    left: Arc<AtomicU64>,
-}
-
-impl Read for Measured<'_> {
-    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
-        let most = usize::try_from(self.left.load(Relaxed)).unwrap_or(usize::MAX);
-        if most == 0 && !into.is_empty() {
-            return Err(Error::other(DAMAGED));
-        }
-        let most = most.min(into.len());
-        let read = self.file.read(into.get_mut(..most).unwrap_or_default())?;
-        self.left.fetch_sub(read as u64, Relaxed);
-        Ok(read)
-    }
-}
-
-impl Seek for Measured<'_> {
-    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
-        self.file.seek(to)
-    }
-}
 
 /// A sound of a song that could not be read, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,17 +43,6 @@ pub struct Opened {
     pub silent: Vec<Silent>,
     /// There is something in the file that this app does not know. Written again, a line of the notes would be lost.
     pub has_unknown: bool,
-}
-
-/// What is left of the memory for the sounds of a song. As soon as one does not fit, there is none for the others.
-struct Room(u64);
-
-impl Room {
-    fn take(&mut self, bytes: u64) -> Result<()> {
-        let left = self.0.checked_sub(bytes);
-        self.0 = left.unwrap_or(0);
-        left.map(|_| ()).ok_or_else(|| NO_ROOM.into())
-    }
 }
 
 /// A song file from anybody. Nothing in it is ever written to the disk under a name that it gives.
