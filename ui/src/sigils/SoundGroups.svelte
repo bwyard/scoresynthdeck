@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import MineTools from './MineTools.svelte';
   import OwnSounds from './OwnSounds.svelte';
-  import SampleTools from './SampleTools.svelte';
   import SoundFamilies from './SoundFamilies.svelte';
   import SoundList from '../glyphs/SoundList.svelte';
   import { FAVOURITES, FIND, groupNames, MINE, OWN, type Place, RECENT, SAMPLES } from '../ready';
@@ -19,7 +18,7 @@
   /** What a group says while there is nothing in it. */
   const EMPTY: Readonly<Record<string, string>> = {
     [SAMPLES]:
-      'No samples yet. Open a sample takes WAV, MP3, FLAC and AIFF files, or something you recorded here.',
+      'No samples yet. Record one or open a file on the page Sampler. It takes WAV, MP3, FLAC and AIFF.',
     [FAVOURITES]:
       'No favorites yet. Pick a sound you like in another group, then press ☆ Favorite.',
     [RECENT]:
@@ -28,7 +27,7 @@
   };
   /** These have sounds from every group. */
   const MIXED: readonly string[] = [FAVOURITES, RECENT];
-  const tools = $derived({ [SAMPLES]: SampleTools, [MINE]: MineTools }[browsing.open]);
+  const hasTools = $derived(browsing.open === MINE);
   /** One that can't be used is not what plays, but it is what was touched. */
   const place = $derived.by((): Place | undefined => {
     const touched = session.mine.chosen;
@@ -64,11 +63,8 @@
   </nav>
   <!-- Another group begins at its top again. -->
   {#key browsing.open}
-    <section class={{ own: tools }}>
-      {#if tools}
-        {const Tools = $derived(tools)}
-        <header><Tools {session} /></header>
-      {/if}
+    <section class={{ own: hasTools }}>
+      {#if hasTools}<header><MineTools {session} /></header>{/if}
       {#if browsing.open === OWN}
         <OwnSounds {session} />
       {:else if browsing.open in EMPTY}

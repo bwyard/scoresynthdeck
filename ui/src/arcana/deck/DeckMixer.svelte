@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NotReady from '../../glyphs/NotReady.svelte';
   import Turner from '../../glyphs/Turner.svelte';
   import Where from '../../glyphs/Where.svelte';
   import type { Session } from '../../session.svelte';
@@ -9,7 +10,11 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { mixer } = $derived(session);
+  const { mixer, mixing } = $derived(session);
+  const next = $derived.by(() => {
+    if (mixing.faded) return `${mixing.faded}. Press Groups`;
+    return mixer.isWhole ? 'For everything that is heard' : 'The knobs turn the chosen sound';
+  });
 </script>
 
 {#snippet range(name: string, value: number, text: string, onchange: (value: number) => unknown)}
@@ -26,16 +31,13 @@
 {/snippet}
 
 <div class={['page', { whole: mixer.isWhole }]}>
-  <Where
-    news={session.news}
-    path={['Main', 'Mixer', mixer.isWhole ? 'Whole song' : undefined]}
-    next={mixer.isWhole ? 'For everything that is heard' : 'The knobs turn the chosen sound'}
-  >
+  <Where news={session.news} path={['Mixer', mixer.isWhole ? 'Whole song' : undefined]} {next}>
     {#if session.shows('Same in all parts')}
       <Button size="tight" disabled={!mixer.canBeEverywhere} onclick={mixer.everywhere}
         >Same in all parts</Button
       >
     {/if}
+    <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
     <Button
       size="tight"
       isOn={mixer.isWhole}
@@ -113,6 +115,7 @@
           >
         </div>
       {/each}
+      <NotReady name="Microphone" />
     </Scroll>
   {/if}
 </div>

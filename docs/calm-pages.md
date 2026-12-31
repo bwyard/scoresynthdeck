@@ -21,7 +21,7 @@ are welcome, but no row may go.** A row can only move to the last list, and back
 | The ending of a part, on the part | `Build` > `silence` |
 | "At the next bar" on the part that comes next | `Build` > `at the next bar` |
 | Which part is open, and whether a change is only here | `Build` > `Verse` |
-| "Beat and Main are for this part" | `Help` > `Make a whole song` > `for the part that is open` |
+| "Beat and Main are for this part" | `Menu` > `Help` > `Make a whole song` > `for the part that is open` |
 | Play: This part | `Build` > `This part` |
 | Play: Whole song | `Build` > `Whole song` |
 | "Heard in all 2 places" | `Build` > `More` > `Heard in all 2 places` |
@@ -68,7 +68,7 @@ are welcome, but no row may go.** A row can only move to the last list, and back
 | The name of the sound, which lights up | `Beat grid` > `More` > `Steps of this sound` > `Kick A1` |
 | The part it is for | `Beat grid` > `More` > `Steps of this sound` > `Step 2` > `in Verse, everywhere` |
 | "Touch a step to add it", with the note | `Beat grid` > `More` > `Steps of this sound` > `More` > `Touch a step to add` |
-| "Hit a pad to go to its beat" | `Help` > `Make a beat` > `Hit another pad` |
+| "Hit a pad to go to its beat" | `Menu` > `Help` > `Make a beat` > `Hit another pad` |
 | Longer steps | `Beat grid` > `More` > `Steps of this sound` > `More` > `Longer steps` |
 | Shorter steps | `Beat grid` > `More` > `Steps of this sound` > `More` > `Shorter steps` |
 | How long a step is | `Beat grid` > `More` > `Steps of this sound` > `More` > `16th` |

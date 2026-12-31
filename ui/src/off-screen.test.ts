@@ -50,7 +50,7 @@ const seenOn = async (way: readonly (string | RegExp)[], hidden = HIDDEN) => {
 const WAYS = [
   [...TO_STEPS, 'More'],
   ['Build', 'More', 'Layers', '1 Organ 100'],
-  ['Effects', 'Mixer'],
+  ['Mixer', 'Groups'],
   ['Build', ...TO_NOTES, /^Bar 1, step 3, C4/, 'More', 'Pick lines'],
 ];
 

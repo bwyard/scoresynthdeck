@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { savedText } from './apart.svelte';
-import { button, status } from './test/app';
+import { button, openFromMenu, status } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { LayerApart } from './types/LayerApart';
 import type { SavedApart } from './types/SavedApart';
@@ -9,7 +9,7 @@ import type { SavedApart } from './types/SavedApart';
 const openApart = async () => {
   const opened = await openKnobs(true);
   opened.deck.addLayer();
-  await opened.user.click(button('Songs'));
+  await openFromMenu(opened.user, 'Songs');
   await opened.user.click(button('Save its layers apart'));
   return opened;
 };
@@ -88,7 +88,7 @@ describe('the page Layers apart', () => {
     expect(screen.queryByRole('button', { name: 'Whole song' })).toBeNull();
     await user.click(button('Build'));
     await user.click(button('Copy'));
-    await user.click(button('Songs'));
+    await openFromMenu(user, 'Songs');
     await user.click(button('Save its layers apart'));
     expect(button('Whole song')).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('New part'));

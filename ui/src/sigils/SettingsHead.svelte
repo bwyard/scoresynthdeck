@@ -9,7 +9,7 @@
   const { session, page, next }: Props = $props();
 </script>
 
-<Where news={session.news} path={['Settings', nameOf(page)]} {next}>
+<Where news={session.news} path={['Menu', 'Settings', nameOf(page)]} {next}>
   <Button onclick={session.commands.settings}>All settings</Button>
   <Button onclick={() => session.show(after(page))}>Next</Button>
 </Where>

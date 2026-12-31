@@ -16,7 +16,7 @@
   import ShowSettings from '../../sigils/ShowSettings.svelte';
   import ShowsSettings from '../../sigils/ShowsSettings.svelte';
   import TappingSettings from '../../sigils/TappingSettings.svelte';
-  import type { Command } from '../../commands';
+  import { PAGE_NAMES, TAB_SIDES } from '../../click-names';
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
   import DeckGrid from './DeckGrid.svelte';
@@ -29,7 +29,9 @@
   import DeckBuild from './DeckBuild.svelte';
   import DeckMixer from './DeckMixer.svelte';
   import DeckMain from './DeckMain.svelte';
+  import DeckMenu from './DeckMenu.svelte';
   import DeckPull from './DeckPull.svelte';
+  import DeckSampler from './DeckSampler.svelte';
   import DeckSettings from './DeckSettings.svelte';
   import DeckSongs from './DeckSongs.svelte';
   import DeckSteps from './DeckSteps.svelte';
@@ -47,8 +49,8 @@
   import StopsPage from '../../sigils/StopsPage.svelte';
   import { SAMPLE_PAGES } from '../../samples';
   import { jump, keepPlace, openTab, stayAt, steer } from '../../steer';
-  import { COMMANDS } from '../../commands';
   import { dialsOf } from '../../dials';
+  import { PAGES } from '../../settings';
 
   import Button from '../../sparks/Button.svelte';
 
@@ -75,18 +77,17 @@
   /** As high as the 8 inch screen. Pages with a sample on them use it for larger buttons. */
   const ROOMY = 480;
 
-  type View = { side: Side; command: Command; content: typeof DeckMain };
-  const VIEWS: readonly View[] = $derived([
-    { side: 'pads', command: 'back', content: DeckMain },
-    { side: 'grid', command: 'beat', content: DeckGrid },
-    { side: 'sounds', command: 'sounds', content: Sounds },
-    { side: 'songs', command: 'songs', content: DeckSongs },
-    { side: 'build', command: 'build', content: DeckBuild },
-    { side: 'settings', command: 'settings', content: DeckSettings },
-    { side: 'help', command: 'help', content: DeckHelp },
-  ]);
-  /** The theremin, the groups and the mixer are opened on Main and the others in Settings, so they have no button at the top. */
-  const INNER: Partial<Record<Side, typeof DeckMain>> = $derived({
+  const CONTENT: Readonly<Record<Side, typeof DeckMain>> = $derived({
+    pads: DeckMain,
+    sounds: Sounds,
+    grid: DeckGrid,
+    build: DeckBuild,
+    sampler: DeckSampler,
+    mixer: DeckMixer,
+    menu: DeckMenu,
+    songs: DeckSongs,
+    settings: DeckSettings,
+    help: DeckHelp,
     beat,
     theremin: DeckTheremin,
     steps: DeckSteps,
@@ -97,7 +98,6 @@
     apart: DeckApart,
     easy: DeckEasy,
     groups: DeckGroups,
-    mixer: DeckMixer,
     gear: GearSettings,
     looks: LooksSettings,
     pad: PadSettings,
@@ -117,9 +117,7 @@
     kits: KitsPage,
     chop: ChopPage,
   });
-  const Content = $derived(
-    INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
-  );
+  const Content = $derived(CONTENT[session.side]);
 
   const MORE: Partial<Record<Side, typeof DeckMain>> = {
     grid: GridMore,
@@ -135,13 +133,16 @@
     return session.more.box === 'more' ? MORE[session.side] : undefined;
   });
 
-  const isInBuild = $derived(['steps', 'layers', 'sweep', 'loops', 'pull'].includes(session.side));
-  const top = $derived.by(() => {
-    if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
-    if (session.side === 'apart') return 'songs';
-    if (session.side === 'beat') return 'grid';
-    return isInBuild ? 'build' : session.side;
-  });
+  const UNDER: Partial<Record<Side, readonly Side[]>> = {
+    grid: ['beat'],
+    build: ['steps', 'layers', 'sweep', 'loops', 'pull'],
+    sampler: SAMPLE_PAGES,
+    mixer: ['groups'],
+    menu: ['songs', 'apart', 'settings', 'help', ...PAGES.map(({ side }) => side)],
+  };
+  const top = $derived(
+    TAB_SIDES.find((tab) => tab === session.side || UNDER[tab]?.includes(session.side)),
+  );
 
   /** Halfway between two knobs, a place on the screen goes from the one to the other. */
   const middles = KNOBS.map(({ x, width }) => (x + width / 2 - PICTURE_BOX.x) / PICTURE_BOX.width);
@@ -182,12 +183,12 @@
     })}
 >
   <nav aria-label="Top bar">
-    {#each VIEWS as { side, command } (side)}
+    {#each TAB_SIDES as side (side)}
       <Button
         isOn={top === side}
         aria-current={top === side ? 'page' : undefined}
-        onclick={() => session.commands[command]()}
-        {@attach top === side && openTab}>{COMMANDS[command]}</Button
+        onclick={() => session.show(side)}
+        {@attach top === side && openTab}>{PAGE_NAMES[side]}</Button
       >
     {/each}
   </nav>

@@ -127,7 +127,7 @@ describe('OK twice on a button that is replaced', () => {
   };
 
   it('ends a recording, and stays where it was recorded', async () => {
-    const { ok } = await openAt('Sounds', 'My samples', 'Record a sample');
+    const { ok } = await openAt('Sampler', 'Record a sample');
     buttonOnScreen(/^Start recording/).focus();
     await ok('End recording');
     await ok('Record again');
@@ -135,7 +135,7 @@ describe('OK twice on a button that is replaced', () => {
   });
 
   it('goes live, asks how to end it, and stays live', async () => {
-    const { deck, ok } = await openAt('Settings', 'Playing live');
+    const { deck, ok } = await openAt('Menu', 'Settings', 'Playing live');
     buttonOnScreen('Play live').focus();
     await ok('Stop playing live');
     await ok('Stay live');

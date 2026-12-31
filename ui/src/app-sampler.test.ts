@@ -5,7 +5,7 @@ import { STILL } from './movement';
 import { SAMPLE } from './samples';
 import { PLAIN } from './shape';
 import type { Part } from './types/Part';
-import { button, open, status, onScreen, buttonOnScreen } from './test/app';
+import { button, open, status, onScreen, buttonOnScreen, openInSampler } from './test/app';
 import type { FakeDeck } from './test/fake-deck';
 
 /** Comes to the own samples, with this pad chosen. */
@@ -41,7 +41,7 @@ describe('own samples', () => {
   it('opens a file for a pad: heard first, then kept, then ready to change', async () => {
     const { deck, user, pick } = await openOwn();
     await pick(3);
-    await user.click(buttonOnScreen('Open a sample'));
+    await openInSampler(user, 'Open a sample');
     await user.click(await onScreen().findByRole('button', { name: 'Music' }));
     const others = await onScreen().findByText(/2 other sound files can't be opened/);
     await user.click(buttonOnScreen(/^Rain drop/));
@@ -56,13 +56,13 @@ describe('own samples', () => {
     expect(
       await onScreen().findByRole('button', { name: 'Plays once', pressed: true }),
     ).toBeVisible();
-    await user.click(buttonOnScreen('All sounds'));
+    await user.click(buttonOnScreen('Sounds'));
     expect(buttonOnScreen('Rain drop')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('calls any kind of file by its name without the ending', async () => {
     const { deck, user } = await openOwn();
-    await user.click(buttonOnScreen('Open a sample'));
+    await openInSampler(user, 'Open a sample');
     await user.click(await onScreen().findByRole('button', { name: 'Music' }));
     await user.click(await onScreen().findByRole('button', { name: /^Bell.mp3/ }));
     await user.click(await onScreen().findByRole('button', { name: 'Use it for the piano' }));
@@ -71,7 +71,7 @@ describe('own samples', () => {
 
   it('says what is wrong with a file, and calls recordings by their time', async () => {
     const { user } = await openOwn();
-    await user.click(buttonOnScreen('Open a sample'));
+    await openInSampler(user, 'Open a sample');
     expect(await onScreen().findByRole('button', { name: /^Microphone .*2025/ })).toBeVisible();
     await user.click(buttonOnScreen('Music'));
     await user.click(await onScreen().findByRole('button', { name: /^broken/ }));
@@ -83,7 +83,7 @@ describe('own samples', () => {
 
   it('plays the file that was touched last, also while another one is read', async () => {
     const { deck, user } = await openOwn();
-    await user.click(buttonOnScreen('Open a sample'));
+    await openInSampler(user, 'Open a sample');
     await user.click(await onScreen().findByRole('button', { name: 'Music' }));
     await onScreen().findByRole('button', { name: /^Rain drop/ });
     let read: (tried: { seconds: number; outline: [number, number][] }) => void = () => undefined;
@@ -118,7 +118,7 @@ describe('own samples', () => {
     const { deck, user, pick } = await openOwn();
     await pick(2);
     await user.click(buttonOnScreen('Door'));
-    await user.click(await onScreen().findByRole('button', { name: 'Change this sample' }));
+    await openInSampler(user, 'Change this sample');
     await user.click(buttonOnScreen('Goes round'));
     expect(lastDressed(deck)[0]?.[1].sample?.play).toBe('round');
     await user.click(buttonOnScreen('Backwards'));
@@ -146,7 +146,7 @@ describe('own samples', () => {
   it('moves Start and End with a finger, and never past each other', async () => {
     const { deck, user } = await openOwn();
     await user.click(buttonOnScreen('Door'));
-    await user.click(await onScreen().findByRole('button', { name: 'Change this sample' }));
+    await openInSampler(user, 'Change this sample');
     const knob = (at: number) =>
       deck.play.mock.calls
         .map(([event]) => event)
@@ -166,7 +166,7 @@ describe('own samples', () => {
     const { deck, user, pick } = await openOwn();
     await pick(2);
     await user.click(buttonOnScreen('Door'));
-    await user.click(await onScreen().findByRole('button', { name: 'Change this sample' }));
+    await openInSampler(user, 'Change this sample');
     await user.click(buttonOnScreen('Pads it stops'));
     const pads = within(onScreen().getByRole('group', { name: 'Pads it stops' }));
     expect(pads.getByRole('button', { name: '2 Itself' })).toHaveAttribute('aria-pressed', 'true');
@@ -189,7 +189,7 @@ describe('own samples', () => {
       parts: Array.from({ length: 17 }, () => part),
       song: { ...EMPTY, steps: Array.from({ length: 17 }, () => []), samples: [gone] },
     });
-    await user.click(buttonOnScreen('Change this sample'));
+    await openInSampler(user, 'Change this sample');
     expect(onScreen().getByText(/The file of Door is gone/)).toBeVisible();
     expect(onScreen().getByText(/Door \(missing\)/)).toBeVisible();
     await user.click(buttonOnScreen('Open a sample'));
@@ -200,7 +200,7 @@ describe('own samples', () => {
 describe('drum kits', () => {
   it('keeps the pads under a name, opens them again, and asks before it replaces', async () => {
     const { deck, user } = await openOwn();
-    await user.click(buttonOnScreen('Drum kits'));
+    await openInSampler(user, 'Drum kits');
     const type = async (letters: string) => {
       await user.click(await onScreen().findByRole('button', { name: 'Keep these pads as a kit' }));
       await user.click(buttonOnScreen('Clear'));
@@ -232,7 +232,7 @@ describe('cutting a sample up', () => {
   const openChop = async () => {
     const opened = await openOwn();
     await opened.user.click(buttonOnScreen('Door'));
-    await opened.user.click(await onScreen().findByRole('button', { name: 'Change this sample' }));
+    await openInSampler(opened.user, 'Change this sample');
     await opened.user.click(buttonOnScreen('Cut it up'));
     await onScreen().findByText('1 of 3');
     return opened;
@@ -307,7 +307,7 @@ describe('cutting a sample up', () => {
   const openTwo = async () => {
     const opened = await openChop();
     await opened.user.click(buttonOnScreen('Sounds'));
-    await opened.user.click(buttonOnScreen('Open a sample'));
+    await openInSampler(opened.user, 'Open a sample');
     await opened.user.click(await onScreen().findByRole('button', { name: 'Music' }));
     await opened.pick(2);
     await opened.user.click(await onScreen().findByRole('button', { name: /^Rain drop/ }));
@@ -352,7 +352,7 @@ describe('cutting a sample up', () => {
   it('says why no hits are found, and tries again when the page opens again', async () => {
     const { deck, user } = await openOwn();
     await user.click(buttonOnScreen('Door'));
-    await user.click(await onScreen().findByRole('button', { name: 'Change this sample' }));
+    await openInSampler(user, 'Change this sample');
     deck.hits.mockRejectedValueOnce('it is gone');
     await user.click(buttonOnScreen('Cut it up'));
     await waitFor(() => {

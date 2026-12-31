@@ -15,6 +15,7 @@ const open = async (device = true) => {
 };
 const openPage = async (device = true) => {
   const opened = await open(device);
+  await opened.press('Menu');
   await opened.press('Settings');
   await opened.press('Easier playing');
   return opened;
@@ -56,6 +57,7 @@ describe('hold to repeat', () => {
     });
     expect(await page.findByText('Keys: rich chords')).toBeVisible();
     expect(page.getByText('Hold to repeat: 16th Triplet')).toBeVisible();
+    await press('Menu');
     await press('Settings');
     expect(page.getByText('Keys are easier, hold to repeat is on')).toBeVisible();
     await press('Easier playing');
@@ -79,6 +81,7 @@ describe('hold to repeat', () => {
     expect(await page.findByRole('status')).toHaveTextContent('Hold to repeat: Eighth');
     toggle();
     expect(deck.repeat).toHaveBeenLastCalledWith(null);
+    await press('Menu');
     await press('Settings');
     await press('Buttons');
     await press('Hold to repeat');

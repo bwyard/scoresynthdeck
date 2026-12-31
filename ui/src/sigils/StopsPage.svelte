@@ -19,7 +19,7 @@
     path={[capital(who), session.nameFor(session.selected), 'Pads it stops']}
     next="Such as an open hi-hat, which ends at a closed one"
   >
-    <Button onclick={session.commands.sounds}>All sounds</Button>
+    <Button onclick={() => session.show('sampler')}>◀ Sampler</Button>
   </Where>
   <p>
     {isPad ? `When ${who} is hit, these end:` : 'Hit a pad first. Then choose which pads it stops.'}

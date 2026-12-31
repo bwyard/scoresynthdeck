@@ -2,12 +2,12 @@ import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { createSession } from './session.svelte';
 import { PAGES } from './settings';
-import { button, createStore, open, status } from './test/app';
+import { button, createStore, open, status, openFromMenu } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 const openPage = async (name: string, start = {}, store = createStore()) => {
   const all = await open(start, store);
-  await all.user.click(button('Settings'));
+  await openFromMenu(all.user, 'Settings');
   await all.user.click(button(name));
   return all;
 };
@@ -26,7 +26,7 @@ describe('the speaker and the microphone', () => {
     await says('The sound comes from here now');
     await user.selectOptions(list('Microphone to use'), 'Webcam');
     expect(deck.useMicrophone).toHaveBeenLastCalledWith('webcam');
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     expect(await screen.findByText('Chosen by you')).toBeVisible();
     await user.click(button('Speaker and microphone'));
     await user.selectOptions(list('Speaker to use'), 'Automatic');
@@ -58,7 +58,7 @@ describe('the speaker and the microphone', () => {
   it('keeps a chosen one in the list while it is unplugged', async () => {
     const all = await open();
     await all.deck.useMicrophone('old');
-    await all.user.click(button('Settings'));
+    await openFromMenu(all.user, 'Settings');
     await all.user.click(button('Speaker and microphone'));
     await waitFor(() => {
       expect(list('Microphone to use')).toHaveDisplayValue('Not plugged in');
@@ -96,7 +96,8 @@ describe('the speaker and the microphone', () => {
 describe('the way through the settings', () => {
   it('goes from every page to the next one, and back to the list', async () => {
     const { user } = await openPage('Speaker and microphone');
-    const title = () => screen.getByRole('heading', { level: 2, name: /^Settings/ }).textContent;
+    const title = () =>
+      screen.getByRole('heading', { level: 2, name: /^Menu › Settings/ }).textContent;
     const seen = await PAGES.reduce<Promise<readonly string[]>>(async (before, { name }) => {
       const names = await before;
       expect(title()).toContain(name);

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import App from '../App.svelte';
 import type { Store } from '../buttons.svelte';
@@ -63,6 +63,14 @@ const goBy = async (user: User, way: readonly string[]) => {
     const [first] = onScreen().getAllByRole('button', { name });
     if (first) await user.click(first);
   }, Promise.resolve());
+};
+export const openFromMenu = (user: User, name: string) => goBy(user, ['Menu', name]);
+export const openInSampler = async (user: User, name: string) => {
+  await user.click(buttonOnScreen('Sampler'));
+  await waitFor(() => {
+    if (buttonOnScreen(name).hasAttribute('disabled')) throw new Error(`${name} is off`);
+  });
+  await user.click(buttonOnScreen(name));
 };
 export const openSteps = (user: User) => goBy(user, TO_STEPS);
 export const openNotes = (user: User) => goBy(user, TO_NOTES);

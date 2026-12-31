@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { DIALS, isPartOff, NO_MIXER, putAt, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
-import { onScreen } from './test/app';
 import type { Change } from './types/Change';
 
 const PLACE = DIALS[1];
@@ -13,7 +12,6 @@ const LAYER = 'Layer 1: Organ';
 const openMixer = async (withLayer = true) => {
   const all = await openKnobs(true);
   if (withLayer) all.deck.addLayer();
-  await all.user.click(all.effects);
   await all.user.click(screen.getByRole('button', { name: 'Mixer' }));
   await screen.findByRole('group', { name: KICK });
   return all;
@@ -22,21 +20,6 @@ const line = (name: string) => within(screen.getByRole('group', { name }));
 const slide = (name: string, value: number) =>
   fireEvent.input(line(name).getByRole('slider'), { target: { value: String(value) } });
 const press = (name: string | RegExp) => screen.getByRole('button', { name });
-
-describe('the way to the mixer', () => {
-  it('is there with the effects, and nothing else on Main goes away or gets another name', async () => {
-    const { effects, user } = await openKnobs(true);
-    const names = () =>
-      onScreen()
-        .getAllByRole('button')
-        .map((it) => it.getAttribute('aria-label') ?? it.textContent.trim());
-    const before = names();
-    expect(before).not.toContain('Mixer');
-    await user.click(effects);
-    expect(names().filter((name) => name !== 'Mixer')).toEqual(before);
-    expect(names()).toContain('Mixer');
-  });
-});
 
 describe('every sound', () => {
   it('has a line: the piano keys, the 16 pads and the layers', async () => {

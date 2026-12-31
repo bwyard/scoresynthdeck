@@ -92,7 +92,7 @@ describe('the list of licences', () => {
 });
 
 describe.each([
-  { front: 'the deck', device: true, way: ['Settings', 'Licences'] },
+  { front: 'the deck', device: true, way: ['Menu', 'Settings', 'Licences'] },
   { front: 'the computer', device: false, way: ['Licences'] },
 ])('the page Licences on $front', ({ device, way }) => {
   it('shows one licence at a time, in two orders', async () => {

@@ -162,7 +162,7 @@ it.each([true, false])(
     const { user } = await open({ device });
     const shown = onScreen();
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
-    expect(pages).toEqual(['Main', 'Beat grid', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
+    expect(pages).toEqual(['Main', 'Sounds', 'Beat grid', 'Build', 'Sampler', 'Mixer', 'Menu']);
     await openSteps(user);
     expect(shown.queryAllByRole('region', { name: /^Beat of pad/ })).toHaveLength(device ? 0 : 16);
   },

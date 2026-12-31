@@ -48,7 +48,20 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   stops: 'Pads it stops',
   kits: 'Drum kits',
   chop: 'Cut up',
+  sampler: 'Sampler',
+  menu: 'Menu',
 };
+
+export const TAB_SIDES = [
+  'pads',
+  'sounds',
+  'grid',
+  'build',
+  'sampler',
+  'mixer',
+  'menu',
+] as const satisfies readonly Side[];
+export const TABS = TAB_SIDES.map((side) => PAGE_NAMES[side]);
 
 const list = (names: string) => names.split(' | ');
 const OF_SETTINGS = list('All settings | Next');
@@ -58,12 +71,10 @@ const STEP_LENGTHS = [...namesOf(LENGTHS), TRIPLET];
 const LICENCE_ORDERS = list('By name | By licence');
 const A_NAME = list('Back | Take this name');
 
-export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings | Help');
-
 /** What is on every page of the screen. */
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
-    'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
+    'Previous sound | Next sound | Pause | Go on | Layers | Shape | Move | Effects | Theremin | Microphone | Shorter loop | Longer loop',
   ),
   beat: list(
     '◀ Beat grid | Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
@@ -89,7 +100,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   sounds: [
     ...A_NAME,
     ...list(
-      'Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
+      'Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Which sounds show',
     ),
   ],
   songs: list('New song | Save this song | Save its layers apart'),
@@ -109,10 +120,10 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
       'Off | Scale | Home | Chord | Arpeggio | Strum | Arpeggio speed | The chosen word | The next word | Turn all off',
     ),
   ],
-  groups: list('Speakers | Group 1 | Group 2 | Left | Both | Right'),
+  groups: list('◀ Mixer | Speakers | Group 1 | Group 2 | Left | Both | Right'),
   mixer: [
     ...namesOf(DIALS),
-    ...list('Same in all parts | Whole song | Room | Pad before | Pad after | On | Off'),
+    ...list('Same in all parts | Groups | Whole song | Room | Pad before | Pad after | On | Off'),
   ],
   gear: [...OF_SETTINGS, ...list('Speaker to use | Play a note | Microphone to use | Try it')],
   looks: [
@@ -152,23 +163,25 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
       'Write click notes | Show where the file is | Throw the notes away | No | Yes, throw away',
     ),
   ],
-  files: list('All sounds | ◀ Out of … | Use it for …'),
+  sampler: list('Record a sample | Open a sample | Change this sample | Drum kits'),
+  menu: list('Songs | Settings | Help'),
+  files: list('◀ Sampler | ◀ Out of … | Use it for …'),
   record: [
     ...A_NAME,
     ...list(
-      'All sounds | What the microphone hears | How … | End recording | Try to keep it again | Start recording for … | Record again | Hear it | Give it a name | Change it | Name of this sample',
+      '◀ Sampler | What the microphone hears | How … | End recording | Try to keep it again | Start recording for … | Record again | Hear it | Give it a name | Change it | Name of this sample',
     ),
   ],
   sample: [
     ...SEEN,
     ...A_NAME,
     ...list(
-      'Hear it | Cut it up | All sounds | Drag Start and End of this sample | Plays once | While held | Goes round | Round until hit again | Its key: lower | Its key: higher | Pitch: lower | Pitch: higher | Fine: lower | Fine: higher | Backwards | Pads it stops | More | Give it a name | Always begin like this | Take off the list | Name of this sample | Open a sample',
+      'Hear it | Cut it up | ◀ Sampler | Drag Start and End of this sample | Plays once | While held | Goes round | Round until hit again | Its key: lower | Its key: higher | Pitch: lower | Pitch: higher | Fine: lower | Fine: higher | Backwards | Pads it stops | More | Give it a name | Always begin like this | Take off the list | Name of this sample | Open a sample',
     ),
   ],
-  stops: ['All sounds'],
+  stops: ['◀ Sampler'],
   kits: list(
-    'All sounds | Keep these pads as a kit | Take off the list | Name of this kit | Keep it | Back | Replace it | Take another name',
+    '◀ Sampler | Keep these pads as a kit | Take off the list | Name of this kit | Keep it | Back | Replace it | Take another name',
   ),
   chop: [
     ...SEEN,

@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { button, open, status } from './test/app';
+import { button, open, status, openFromMenu } from './test/app';
 import { EMPTY } from './song';
 import type { Song } from './types/Song';
 
@@ -9,7 +9,7 @@ afterEach(cleanup);
 const openLive = async (song: Song = EMPTY) => {
   const opened = await open();
   opened.deck.start(song);
-  await opened.user.click(button('Settings'));
+  await openFromMenu(opened.user, 'Settings');
   await opened.user.click(button('Playing live'));
   return opened;
 };
@@ -206,7 +206,7 @@ describe('Panic and Stop', () => {
   it('tells the deck what its buttons do, at the start and after a change', async () => {
     const { deck, user } = await open();
     expect(deck.buttonsDo).toHaveBeenLastCalledWith(expect.arrayContaining([['play', 'play']]));
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     await user.click(button('Buttons'));
     await user.click(button('Button 3 Click'));
     await user.click(press(screen.getByLabelText('What it does'), 'Panic'));

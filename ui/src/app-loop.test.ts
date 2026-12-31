@@ -8,6 +8,7 @@ import {
   button,
   KICK_STEPS,
   openDrawn,
+  openFromMenu,
   status,
   onScreen,
   openSteps,
@@ -64,7 +65,7 @@ describe('the button for how long the loop is', () => {
 
   it('only gets longer while it is locked', async () => {
     const { deck, user } = await openLoop();
-    await user.click(onScreen().getByRole('button', { name: 'Settings' }));
+    await openFromMenu(user, 'Settings');
     await user.click(onScreen().getByRole('button', { name: /^Playing live/ }));
     await user.click(onScreen().getByRole('button', { name: 'Lock' }));
     expect(deck.lock).toHaveBeenCalledWith(true);
@@ -165,7 +166,7 @@ describe('the first recording', () => {
 
   it.each([
     ['a new recording', () => button('Record')],
-    ['another page', () => onScreen().getByRole('button', { name: 'Songs' })],
+    ['another page', () => onScreen().getByRole('button', { name: 'Menu' })],
   ])('takes the row away with %s', async (_, next) => {
     const { user } = await record(2);
     await user.click(button('Record'));

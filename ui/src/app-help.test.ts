@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { buttonsIn, DECK_GUIDES, findButton, GUIDES } from './help';
-import { button, open } from './test/app';
+import { button, open, openFromMenu } from './test/app';
 
 describe('help', () => {
   const named = (guides: typeof GUIDES) => guides.flatMap(({ steps }) => steps.flatMap(buttonsIn));
@@ -77,7 +77,7 @@ describe('help', () => {
 
   it('is on the deck too', async () => {
     const { user } = await open({ device: true });
-    await user.click(button('Help'));
+    await openFromMenu(user, 'Help');
     await user.click(button('Change the buttons'));
     expect(screen.getByText(/There are more jobs than buttons/)).toBeVisible();
   });

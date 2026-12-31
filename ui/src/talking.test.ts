@@ -11,6 +11,7 @@ const openPage = async (start: Partial<Everything> = {}) => {
   const page = onScreen();
   const button = (name: string) => page.getByRole('button', { name });
   const press = (name: string) => opened.user.click(button(name));
+  await press('Menu');
   await press('Settings');
   await press('Easier playing');
   return { ...opened, page, button, press };

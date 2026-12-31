@@ -17,6 +17,7 @@ import { PRESETS, REAL, startingOff } from './test/real-sounds';
 
 const switchCalled = (name: string) => onScreen().getByRole('switch', { name });
 const toggle = async (...names: readonly string[]) => {
+  await press('Menu');
   await press('Settings');
   await press(/^Which sounds show/);
   await inTurn(names, (name) => fireEvent.click(switchCalled(name)));
@@ -25,6 +26,7 @@ const toggle = async (...names: readonly string[]) => {
 describe('which sounds show', () => {
   it('starts with all of them, and says how many each switch has', async () => {
     const { deck } = await open();
+    await press('Menu');
     await press('Settings');
     const page = onScreen().getByRole('button', { name: /^Which sounds show/ });
     expect(page).toHaveTextContent('All of them');

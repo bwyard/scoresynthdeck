@@ -1,11 +1,10 @@
 <script lang="ts">
+  import PageList from '../../glyphs/PageList.svelte';
   import Where from '../../glyphs/Where.svelte';
   import { RELEASES } from '../../releases';
   import { playingNote } from '../../repeating.svelte';
   import type { Session } from '../../session.svelte';
   import { PAGES } from '../../settings';
-  import Button from '../../sparks/Button.svelte';
-  import Scroll from '../../sparks/Scroll.svelte';
 
   type Props = { session: Session };
   const { session }: Props = $props();
@@ -36,14 +35,15 @@
 </script>
 
 <div>
-  <Where news={session.news} path={['Settings']} next="What do you want to change?" />
-  <section aria-label="All settings">
-    <Scroll columns={2}>
-      {#each PAGES as { side, name } (side)}
-        <Button isLeft note={now[side]} onclick={() => session.show(side)}>{name}</Button>
-      {/each}
-    </Scroll>
-  </section>
+  <Where news={session.news} path={['Menu', 'Settings']} next="What do you want to change?" />
+  <PageList
+    label="All settings"
+    pages={PAGES.map(({ side, name }) => ({
+      name,
+      note: now[side],
+      open: () => session.show(side),
+    }))}
+  />
 </div>
 
 <style>
@@ -52,21 +52,5 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.5rem;
     min-height: 0;
-  }
-  section {
-    display: grid;
-    min-height: 0;
-  }
-  /* So high that five fit, and the next ones are reached by scrolling. */
-  section :global(button) {
-    min-height: 68px;
-    padding-inline: 0.9rem;
-    font-size: 1.15rem;
-  }
-  section :global(small) {
-    overflow: hidden;
-    font-size: 1rem;
-    line-height: 1.4;
-    text-overflow: ellipsis;
   }
 </style>

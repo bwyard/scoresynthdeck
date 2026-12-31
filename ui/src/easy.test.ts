@@ -18,6 +18,7 @@ const open = async (device = true) => {
 describe('easier playing', () => {
   it('is opened in the settings, and the knobs choose there', async () => {
     const { session, press, turn, edited } = await open();
+    await press('Menu');
     await press('Settings');
     await press('Easier playing');
     expect(session.dials.map(({ name, text }) => [name, text])).toEqual([
@@ -38,6 +39,7 @@ describe('easier playing', () => {
 
   it('does nothing at the end of a list', async () => {
     const { deck, session, press, turn } = await open();
+    await press('Menu');
     await press('Settings');
     await press('Easier playing');
     turn(0, -1);
@@ -50,6 +52,7 @@ describe('easier playing', () => {
   it('is chosen by touch too, and Main says what is on until it is turned off', async () => {
     const { user, page, press, edited } = await open();
     expect(page.queryByText(/^Keys:/)).toBeNull();
+    await press('Menu');
     await press('Settings');
     await press('Easier playing');
     await user.selectOptions(page.getByRole('combobox', { name: 'Chord' }), 'Rich');
@@ -58,6 +61,7 @@ describe('easier playing', () => {
     edited({ chord: 'rich', strum: 'slow', pace: 'four' });
     await press('Main');
     expect(page.getByText('Keys: rich chords, strummed')).toBeVisible();
+    await press('Menu');
     await press('Settings');
     await press('Easier playing');
     await press('Turn all off');

@@ -8,7 +8,7 @@ import { nameOf } from './help';
 import { NO_MIX } from './mixing';
 import { drawnFor, placer, scaleFor } from './placing';
 import { EMPTY } from './song';
-import { ALL_ON_SCREEN, button, createStore, open, openDrawn, status } from './test/app';
+import { button, createStore, open, openDrawn, status } from './test/app';
 
 const slider = (name: string) => screen.getByRole('slider', { name });
 const slide = (name: string, value: number) =>
@@ -115,7 +115,7 @@ describe('the sliders', () => {
 
   it.each([
     { page: 'the Beat grid', way: ['Beat grid', 'Organ'] },
-    { page: 'the Mixer', way: ['Effects', 'Mixer', 'Layer 1: Organ'] },
+    { page: 'the Mixer', way: ['Mixer', 'Layer 1: Organ'] },
   ])('has a long one for the layer that is chosen on $page', async ({ way }) => {
     const { deck, user } = await openDrawn();
     deck.addLayer();
@@ -136,7 +136,7 @@ describe('the sliders', () => {
   });
 
   it('go along when the screen or a MIDI device moves them', async () => {
-    const { deck, user } = await openDrawn({}, ALL_ON_SCREEN);
+    const { deck, user } = await openDrawn();
     deck.tell('volume', 0.4);
     await waitFor(() => {
       expect(slider('Main')).toHaveValue('40');
@@ -149,6 +149,7 @@ describe('the sliders', () => {
     expect(
       [slider('Group 1'), slider('Group 2')].map((it) => it.getAttribute('aria-valuetext')),
     ).toEqual(['20', '70']);
+    await user.click(button('Mixer'));
     await user.click(button('Groups'));
     deck.tell('control', { kind: 'turn', knob: 1, by: 10 });
     await waitFor(() => {

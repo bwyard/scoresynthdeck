@@ -39,7 +39,7 @@
     path={['Pads', 'Drum kits']}
     next={isNaming ? NAME_IT : 'A kit is what all 16 pads play'}
   >
-    <Button onclick={session.commands.sounds}>All sounds</Button>
+    <Button onclick={() => session.show('sampler')}>◀ Sampler</Button>
   </Where>
   {#if taken !== undefined}
     {const name = $derived(taken)}

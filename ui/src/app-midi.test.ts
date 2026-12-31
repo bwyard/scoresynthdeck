@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { handleName } from './midi.svelte';
-import { button, open } from './test/app';
+import { button, open, openFromMenu } from './test/app';
 import type { Handle } from './types/Handle';
 
 const KNOB: Handle = { device: 'Launchkey', kind: 'control', channel: 0, number: 21 };
@@ -10,7 +10,7 @@ const KEY: Handle = { device: 'Pads', kind: 'note', channel: 9, number: 36 };
 
 const openPage = async () => {
   const all = await open();
-  await all.user.click(button('Settings'));
+  await openFromMenu(all.user, 'Settings');
   await all.user.click(button('MIDI knobs and pedals'));
   await screen.findByRole('group', { name: 'Main' });
   return all;
@@ -38,7 +38,7 @@ describe('the knobs and pedals of a MIDI device', () => {
     expect(deck.learn).toHaveBeenLastCalledWith(null);
     deck.touch(KEY);
     expect(job('Play').getByText('Nothing yet')).toBeVisible();
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     expect(await screen.findByText('1 with a job')).toBeVisible();
   });
 

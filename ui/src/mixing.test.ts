@@ -31,10 +31,11 @@ describe('the sliders of the drawn deck', () => {
 });
 
 describe('the page Groups', () => {
-  const openGroups = async () => {
-    const opened = await openKnobs(true, {}, ALL_ON_SCREEN);
+  const openGroups = async (hidden?: typeof ALL_ON_SCREEN) => {
+    const opened = await openKnobs(true, {}, hidden);
     opened.deck.addLayer();
-    await opened.user.click(await screen.findByRole('button', { name: 'Groups' }));
+    await opened.user.click(button('Mixer'));
+    await opened.user.click(button('Groups'));
     return opened;
   };
   const choice = (row: string, name: string) =>
@@ -62,7 +63,7 @@ describe('the page Groups', () => {
   });
 
   it('lets a layer come from one side, and keeps its group', async () => {
-    const { deck, user } = await openGroups();
+    const { deck, user } = await openGroups(ALL_ON_SCREEN);
     await user.click(button('Speakers'));
     expect(choice('Layer 1: Organ', 'Both')).toHaveAttribute('aria-pressed', 'true');
     await user.click(choice('Layer 1: Organ', 'Left'));
@@ -81,7 +82,7 @@ describe('the page Groups', () => {
     await user.click(button('Build'));
     await openNotes(user);
     await inMore(user, 'New layer');
-    await user.click(button('Main'));
+    await user.click(button('Mixer'));
     await user.click(button('Groups'));
     expect(choice('Layer 2: Empty', 'Group 1')).toHaveAttribute('aria-pressed', 'true');
     await user.click(choice('Layer 2: Empty', 'Group 2'));
@@ -106,10 +107,30 @@ describe('the page Groups', () => {
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.53 });
   });
 
-  it('is left with the buttons at the top', async () => {
+  it('has no choice of speakers for now, and a way back to the mixer', async () => {
     const { session, user } = await openGroups();
-    await user.click(button('Main'));
-    expect(session.side).toBe('pads');
+    expect(screen.queryByRole('button', { name: 'Speakers' })).toBeNull();
+    await user.click(button('◀ Mixer'));
+    expect(session.side).toBe('mixer');
+  });
+
+  it.each([
+    { fade: 0, says: 'Crossfader makes group 2 silent' },
+    { fade: 0.2, says: 'Crossfader makes group 2 softer' },
+    { fade: 1, says: 'Crossfader makes group 1 silent' },
+  ])('says why a group is not heard in an old song: $fade', async ({ fade, says }) => {
+    const { deck, session, user } = await openKnobs(true);
+    const levels = { ...NO_MIX.levels, fade };
+    deck.start({ ...EMPTY, mix: { ...NO_MIX, levels } });
+    await user.click(button('Mixer'));
+    expect(screen.getByRole('status')).toHaveTextContent(`${says}. Press Groups`);
+    await user.click(button('Groups'));
+    expect(screen.getByRole('status')).toHaveTextContent(`${says}. Turn it to Both`);
+    expect(deck.edit).not.toHaveBeenCalled();
+    session.turnTo(0, 0.5);
+    await waitFor(() => {
+      expect(screen.queryByText(/Crossfader makes/)).toBeNull();
+    });
   });
 });
 

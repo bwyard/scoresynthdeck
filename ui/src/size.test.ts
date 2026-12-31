@@ -77,21 +77,24 @@ it.each([
     expect(session.device).toBe(true);
   });
   const shown = within(await screen.findByRole('region', { name: 'Screen' }));
-  const change = ['Sounds', 'My samples', 'Door', 'Change this sample'];
+  const change = ['Sounds', 'My samples', 'Door', 'Sampler', 'Change this sample'];
   const ways: Readonly<Record<string, readonly (string | RegExp)[]>> = {
     'Find a sound': ['Sounds', page],
-    Mixer: ['Effects', page],
-    'Whole song': ['Effects', 'Mixer', page],
+    Groups: ['Mixer', page],
+    'Whole song': ['Mixer', page],
+    Songs: ['Menu', page],
+    Settings: ['Menu', page],
+    Help: ['Menu', page],
     Draw: ['Theremin', page],
-    'Open a sample': ['Sounds', 'My samples', page],
-    'Record a sample': ['Sounds', 'My samples', page],
-    'Drum kits': ['Sounds', 'My samples', page],
+    'Open a sample': ['Sampler', page],
+    'Record a sample': ['Sampler', page],
+    'Drum kits': ['Sampler', page],
     'My sounds': ['Sounds', page],
     'Keep this sound': ['Sounds', 'My sounds', page],
     'Change this sample': change,
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
-    'Pads it stops': ['Settings', 'Pads', page],
+    'Pads it stops': ['Menu', 'Settings', 'Pads', page],
     'More of Beat grid': ['Beat grid', 'More'],
     'Steps of this sound': TO_STEPS,
     'More of its steps': [...TO_STEPS, 'More'],
@@ -100,14 +103,14 @@ it.each([
     'More of Notes': ['Build', ...TO_NOTES, 'More'],
     'What to show': ['Build', ...TO_NOTES, /^What to show/],
     Quantize: ['Build', 'More', 'Layers', page],
-    'Easier playing': ['Settings', 'Easier playing'],
-    'Speaker and microphone': ['Settings', 'Speaker and microphone'],
-    'Screen and colours': ['Settings', 'Screen and colours'],
-    Pads: ['Settings', 'Pads'],
-    Buttons: ['Settings', 'Buttons'],
-    'MIDI knobs and pedals': ['Settings', 'MIDI knobs and pedals'],
-    'This deck leads': ['Settings', 'MIDI knobs and pedals', page],
-    'Which sounds show': ['Settings', 'Which sounds show'],
+    'Easier playing': ['Menu', 'Settings', 'Easier playing'],
+    'Speaker and microphone': ['Menu', 'Settings', 'Speaker and microphone'],
+    'Screen and colours': ['Menu', 'Settings', 'Screen and colours'],
+    Pads: ['Menu', 'Settings', 'Pads'],
+    Buttons: ['Menu', 'Settings', 'Buttons'],
+    'MIDI knobs and pedals': ['Menu', 'Settings', 'MIDI knobs and pedals'],
+    'This deck leads': ['Menu', 'Settings', 'MIDI knobs and pedals', page],
+    'Which sounds show': ['Menu', 'Settings', 'Which sounds show'],
   };
   const way = ways[page] ?? [page];
   await way.reduce(async (before, name) => {

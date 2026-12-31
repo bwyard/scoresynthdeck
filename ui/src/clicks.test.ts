@@ -32,6 +32,7 @@ const open = async (store = createStore({ page: 'deck' })) => {
   };
   /** Turns the notes on, and forgets what was written until then. */
   const begin = async () => {
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     await touch(button('Write click notes: off'));
@@ -92,8 +93,10 @@ describe('click notes', () => {
   it('say when nothing happened', async () => {
     const { written, begin } = await open();
     await begin();
+    await touch(button('Menu'));
     await touch(button('Songs'));
     await touch(screen.getByRole('region', { name: 'Screen' }));
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     await touch(button('Show where the file is'));
@@ -106,6 +109,7 @@ describe('click notes', () => {
     const { session, written, begin } = await open();
     await begin();
     await session.clicks.look();
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     const off = button('Throw the notes away');
@@ -180,6 +184,7 @@ describe('click notes', () => {
     await written();
     expect(session.clicks.isOn).toBe(false);
     expect(session.clicks.problem).toBe('The file is full, so nothing more is written');
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     await touch(button('Write click notes: off'));
@@ -194,6 +199,7 @@ describe('click notes', () => {
   it('are only thrown away after a question', async () => {
     const { deck, session, begin, written } = await open();
     await begin();
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await written();
     await touch(button('Click notes'));
@@ -210,6 +216,7 @@ describe('click notes', () => {
   it('are kept while the deck is locked, and the page says why', async () => {
     const { deck, session, begin, written } = await open();
     await begin();
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await written();
     await touch(button('Click notes'));
@@ -223,6 +230,7 @@ describe('click notes', () => {
   it('can be thrown away as soon as something is written', async () => {
     const { written, begin } = await open();
     await begin();
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     expect(button('Throw the notes away')).toBeDisabled();
@@ -232,6 +240,7 @@ describe('click notes', () => {
 
   it('show where the file is when somebody asks', async () => {
     await open();
+    await touch(button('Menu'));
     await touch(button('Settings'));
     await touch(button('Click notes'));
     expect(onScreen().queryByText('/music/click-notes.jsonl')).toBeNull();

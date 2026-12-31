@@ -133,7 +133,7 @@ describe('songs', () => {
     await user.click(button('Save'));
     expect(status()).toHaveTextContent('song-1766000000.wav');
     await user.click(button('Songs'));
-    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
+    const list = screen.getByRole('heading', { name: /Songs$/ }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
     expect(deck.open).toHaveBeenCalledWith('song-1766000000');
     expect(status()).toHaveTextContent('Opened the song of');
@@ -146,10 +146,10 @@ describe('songs', () => {
     await user.click(button('Save'));
     expect(status()).toHaveTextContent('No sound file: there is nothing in the song yet');
     await user.click(button('Songs'));
-    const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
+    const list = screen.getByRole('heading', { name: /Songs$/ }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
     expect(status()).toHaveTextContent('Not opened: the file is damaged');
-    expect(screen.getByRole('heading', { name: 'Songs' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: /Songs$/ })).toBeVisible();
   });
 
   it('make room for a new one, and say where the old one is', async () => {

@@ -1,7 +1,7 @@
 const OFF_SCREEN = {
   'Slow move': 'turns a knob by itself over some bars, and has a page of its own',
   'As loud in all parts': 'makes a layer as loud in every part as in this one',
-  Groups: 'puts sounds in group 1 or 2, and left or right, on a page of its own',
+  Speakers: 'lets all pads, the keys or a layer come from left or right, on the page Groups',
   'Show them on the steps': 'shows dots for the other sounds of the beat',
   'The change': 'plays the end of a part and the begin of the next one',
   'Play it again later': 'puts the open part at the end once more',

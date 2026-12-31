@@ -11,7 +11,7 @@
 </script>
 
 <div class="songs">
-  <Where news={session.news} path={['Songs']} next="Pick a song to open it" />
+  <Where news={session.news} path={['Menu', 'Songs']} next="Pick a song to open it" />
   <Scroll name="Other songs">
     {#each session.tape.saved as name (name)}
       <Button onclick={() => session.open(name)}>{savedAt(name)}</Button>

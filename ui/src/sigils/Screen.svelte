@@ -77,9 +77,6 @@
       onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
     />
     <Button size="tight" onclick={() => session.show('layers')}>Layers</Button>
-    {#if session.shows('Groups')}
-      <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
-    {/if}
   </div>
 </div>
 

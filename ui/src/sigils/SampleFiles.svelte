@@ -28,7 +28,7 @@
 
 <div class="page">
   <Where news={session.news} path={[who, 'Open a sample']} next="Touch a file to hear it">
-    <Button onclick={session.commands.sounds}>All sounds</Button>
+    <Button onclick={() => session.show('sampler')}>◀ Sampler</Button>
   </Where>
   <section>
     <nav aria-label="Places">

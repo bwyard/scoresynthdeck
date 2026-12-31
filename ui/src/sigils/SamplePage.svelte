@@ -68,7 +68,7 @@
       >
       <Button disabled={sample?.isMissing} onclick={() => session.show('chop')}>Cut it up</Button>
     {/if}
-    <Button onclick={session.commands.sounds}>All sounds</Button>
+    <Button onclick={() => session.show('sampler')}>◀ Sampler</Button>
   </Where>
   {#if isNaming && sample}
     <NameBox

@@ -14,15 +14,10 @@
 <div>
   <Screen {session} />
   <footer role="group" aria-label="Bottom bar">
-    <div class="news">
-      <p role="status" class={{ state: session.stage.text || session.looping.isNew }}>
-        {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
-        {session.stage.after(session.message)}
-      </p>
-      {#if isEffects}
-        <Button onclick={() => session.show('mixer')}>Mixer</Button>
-      {/if}
-    </div>
+    <p role="status" class={{ state: session.stage.text || session.looping.isNew }}>
+      {#if session.stage.text}<b>{session.stage.text}.</b>{/if}
+      {session.stage.after(session.message)}
+    </p>
     {#if session.looping.isNew}<LoopRow {session} />{/if}
     <!-- Two pages behind one button, and its name says which one it is. -->
     <Button isOn={isShaping} aria-pressed={isShaping} onclick={session.nextShaping}
@@ -42,17 +37,11 @@
 </div>
 
 <style>
-  div:not(.news) {
+  div {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 0.4rem;
     min-height: 0;
-  }
-  .news {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
   }
   footer {
     display: grid;

@@ -8,6 +8,9 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { mixing } = $derived(session);
+  const next = $derived(
+    mixing.faded ? `${mixing.faded}. Turn it to Both` : 'Each group has a slider on the deck',
+  );
 
   let isSpeakers = $state(false);
   const rows = $derived(
@@ -32,17 +35,20 @@
 <div class="page">
   <Where
     news={session.news}
-    path={['Groups', isSpeakers ? 'Speakers' : undefined]}
-    next={isSpeakers ? 'Where it comes from' : 'Each group has its own volume'}
+    path={['Mixer', 'Groups', isSpeakers ? 'Speakers' : undefined]}
+    next={isSpeakers ? 'Where it comes from' : next}
   >
-    <Button
-      size="tight"
-      isOn={isSpeakers}
-      aria-pressed={isSpeakers}
-      onclick={() => {
-        isSpeakers = !isSpeakers;
-      }}>Speakers</Button
-    >
+    {#if session.shows('Speakers')}
+      <Button
+        size="tight"
+        isOn={isSpeakers}
+        aria-pressed={isSpeakers}
+        onclick={() => {
+          isSpeakers = !isSpeakers;
+        }}>Speakers</Button
+      >
+    {/if}
+    <Button size="tight" onclick={() => session.show('mixer')}>◀ Mixer</Button>
   </Where>
   <Scroll name="What is in each group">
     {#each rows as { name, choices }, at (at)}

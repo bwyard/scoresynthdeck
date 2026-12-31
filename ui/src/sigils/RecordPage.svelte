@@ -41,7 +41,7 @@
     path={[capital(who), 'Record a sample']}
     next={isNaming ? NAME_IT : next}
   >
-    <Button onclick={session.commands.sounds}>All sounds</Button>
+    <Button onclick={() => session.show('sampler')}>◀ Sampler</Button>
   </Where>
   {#if isNaming && made}
     <NameBox

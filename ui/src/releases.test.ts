@@ -2,7 +2,7 @@ import { screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import app from '../../crates/deck-sim/tauri.conf.json';
 import { readReleases, RELEASES } from './releases';
-import { button, open } from './test/app';
+import { button, open, openFromMenu } from './test/app';
 
 const WRITTEN = `# Changelog
 
@@ -52,7 +52,7 @@ describe('the changelog', () => {
 describe("What's new", () => {
   it('is in Settings, and shows what each version brought', async () => {
     const { user } = await open();
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     expect(screen.getByText(`This is version ${app.version}`)).toBeVisible();
     await user.click(button("What's new"));
     expect(button(`Version ${app.version}`)).toHaveAttribute('aria-current', 'page');

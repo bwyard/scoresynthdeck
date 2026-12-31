@@ -86,6 +86,7 @@ describe('the drawn deck', () => {
 
   it('has the chosen sound on the last knob that is left, where that is free', async () => {
     const { deck, user } = await openRealDeck();
+    await user.click(button('Mixer'));
     await user.click(button('Groups'));
     const knob = slider('Knob 4');
     expect(knob).toHaveAttribute('aria-valuetext', 'Volume 50');
@@ -101,6 +102,7 @@ describe('the drawn deck', () => {
     const { user } = await openRealDeck();
     await user.click(button('Try layouts and sizes'));
     await user.click(button('5 inch'));
+    await user.click(button('Mixer'));
     await user.click(button('Groups'));
     expect(slider('Knob 4')).not.toHaveAttribute('aria-valuetext');
     expect(slider('Knob 5')).toHaveAttribute('aria-valuetext', 'Volume 50');

@@ -22,7 +22,11 @@
 </script>
 
 <div class="page">
-  <Where news={session.news} path={['Songs', 'Layers apart']} next="A sound file of every layer">
+  <Where
+    news={session.news}
+    path={['Menu', 'Songs', 'Layers apart']}
+    next="A sound file of every layer"
+  >
     {#if isArranged}
       {#each choices as { name, whole } (whole)}
         <Button

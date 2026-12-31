@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { STILL } from './movement';
 import { SAMPLE } from './samples';
 import { PLAIN } from './shape';
-import { button, createStore, open, status, onScreen, buttonOnScreen } from './test/app';
+import {
+  button,
+  createStore,
+  open,
+  openFromMenu,
+  status,
+  onScreen,
+  buttonOnScreen,
+} from './test/app';
 import type { KeptSound } from './types/KeptSound';
 import type { Part } from './types/Part';
 
@@ -201,7 +209,7 @@ describe('using a kept sound', () => {
   it('is known again when a song with it opens, and not when another synth took its place', async () => {
     const start = { parts: playedBy(TURNED) };
     const { deck, user } = await openMine([keptAs(5, 'Rust')], start);
-    await user.click(buttonOnScreen('Songs'));
+    await openFromMenu(user, 'Songs');
     await user.click(await onScreen().findByRole('button', { name: /2025/ }));
     await waitFor(() => {
       expect(onScreen().getByText('Rust')).toBeVisible();

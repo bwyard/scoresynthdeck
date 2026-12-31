@@ -52,7 +52,7 @@ type Around = {
   readonly say: (message: string) => void;
 };
 
-const PICKING: readonly Side[] = ['sounds', 'shows', ...SAMPLE_PAGES];
+const PICKING: readonly Side[] = ['sounds', 'shows', 'sampler', ...SAMPLE_PAGES];
 /** The deck sends a change of ours back within this time. */
 const ECHO_MS = 300;
 const TAKEN = 'Taken out. Undo brings it back';

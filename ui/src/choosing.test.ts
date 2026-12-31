@@ -280,6 +280,7 @@ describe('twice as many sounds', () => {
     await press('Bass');
     await press('Slap bass');
     await press('Favorite');
+    await press('Menu');
     await press('Settings');
     await press(/^Which sounds show/);
     await fireEvent.click(onScreen().getByRole('switch', { name: 'BeepBox FM' }));

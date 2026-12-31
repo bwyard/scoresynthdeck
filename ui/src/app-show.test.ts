@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { button, open, status } from './test/app';
+import { button, open, status, openFromMenu } from './test/app';
 import { EMPTY, savedAt } from './song';
 
 afterEach(() => {
@@ -25,7 +25,7 @@ const openShow = async (names: readonly string[] = NAMES) => {
   const opened = await open();
   opened.deck.songs.mockResolvedValue(NAMES);
   await opened.deck.arrangeShow(names, true);
-  await opened.user.click(button('Settings'));
+  await openFromMenu(opened.user, 'Settings');
   await opened.user.click(button('Songs for a show'));
   return opened;
 };
@@ -243,7 +243,7 @@ describe('a show', () => {
 describe('the tempo by hand', () => {
   const openSpeed = async () => {
     const opened = await open();
-    await opened.user.click(button('Settings'));
+    await openFromMenu(opened.user, 'Settings');
     await opened.user.click(button('Tempo by hand'));
     return opened;
   };
@@ -321,7 +321,7 @@ it('says on Main that it is live or locked, before anything else', async () => {
     expect(status()).toHaveTextContent('Locked. Play something!');
   });
   await deck.lock(false);
-  await user.click(button('Settings'));
+  await openFromMenu(user, 'Settings');
   await user.click(button('Playing live'));
   await user.click(button('Play live'));
   await user.click(button('Main'));
@@ -330,7 +330,7 @@ it('says on Main that it is live or locked, before anything else', async () => {
 
 it('says only once on Main that it is locked', async () => {
   const { user } = await open({ song: EMPTY });
-  await user.click(button('Settings'));
+  await openFromMenu(user, 'Settings');
   await user.click(button('Playing live'));
   await user.click(button('Lock'));
   expect(status()).toHaveTextContent(/^Locked\. You can play, and nothing can be lost$/);

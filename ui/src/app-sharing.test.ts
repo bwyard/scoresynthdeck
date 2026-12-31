@@ -1,13 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, open } from './test/app';
+import { button, open, openFromMenu } from './test/app';
 
 const WAITING = 'Waiting for the clock of another device';
 const LOST = 'The clock is lost. The song goes on at the same tempo';
 
 const openPage = async () => {
   const all = await open();
-  await all.user.click(button('Settings'));
+  await openFromMenu(all.user, 'Settings');
   await all.user.click(button('MIDI knobs and pedals'));
   await screen.findByRole('group', { name: 'Shared beat' });
   return all;
@@ -49,7 +49,7 @@ describe('the beat that MIDI devices share', () => {
     await status(WAITING);
     deck.changeBeat({ state: 'follows', source: 'Drums', tempo: 124 });
     await status('Follows Drums at tempo 124');
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     expect(await screen.findByText('Follows Drums at tempo 124')).toBeVisible();
     await user.click(button('Main'));
     deck.changeBeat({ state: 'lost' });

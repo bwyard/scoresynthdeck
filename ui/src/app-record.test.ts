@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, open, status, onScreen, buttonOnScreen } from './test/app';
+import { button, open, status, onScreen, buttonOnScreen, openInSampler } from './test/app';
 import type { FakeDeck } from './test/fake-deck';
 
 const find = (name: string | RegExp) => onScreen().findByRole('button', { name });
@@ -14,10 +14,8 @@ const openPage = async (pad = 3) => {
       { keys: '[/MouseLeft]' },
     ]);
   };
-  await user.click(button('Sounds'));
-  await user.click(buttonOnScreen('My samples'));
   await pick(pad);
-  await user.click(buttonOnScreen('Record a sample'));
+  await openInSampler(user, 'Record a sample');
   return { deck, user, pick };
 };
 const hears = (deck: FakeDeck, loudness: number, seconds = 1) => {
@@ -44,7 +42,7 @@ describe('recording for a pad', () => {
     expect(onScreen().getByText('1.00 s')).toBeVisible();
     await user.click(buttonOnScreen('Hear it'));
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 3 }));
-    await user.click(buttonOnScreen('All sounds'));
+    await user.click(buttonOnScreen('Sounds'));
     expect(buttonOnScreen('Recording 1')).toHaveAttribute('aria-pressed', 'true');
   });
 

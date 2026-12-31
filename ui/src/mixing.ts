@@ -54,6 +54,13 @@ const sliderFor = (levels: Levels, { dial, name, ends }: Job, knob: number): Sli
   return dial === 'fade' ? { ...slider, text: FADES[levels.fade] ?? slider.text } : slider;
 };
 
+const fadedText = (fade: number) => {
+  if (fade === MIDDLE) return undefined;
+  const group = fade < MIDDLE ? 2 : 1;
+  const how = fade === 0 || fade === 1 ? 'silent' : 'softer';
+  return `Crossfader makes group ${String(group)} ${how}`;
+};
+
 /** A knob that comes past the middle of the fade stops there, where nothing is faded. */
 const turnedFrom = (dial: MixDial, value: number, by: number) => {
   const next = value + by;
@@ -90,6 +97,9 @@ export const createMixing = ({ song, edit }: Editor) => {
     get dials() {
       const { levels } = song().mix;
       return MIX_DIALS.map((job, knob) => sliderFor(levels, job, knob));
+    },
+    get faded() {
+      return fadedText(song().mix.levels.fade);
     },
     turnTo,
     turnBy: (knob: number, clicks: number) => {

@@ -3,7 +3,7 @@ import type userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { createSession } from './session.svelte';
-import { button, createStore, open, openDrawn, status } from './test/app';
+import { button, createStore, open, openDrawn, status, openFromMenu } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 describe('the deck itself', () => {
@@ -85,7 +85,7 @@ describe('the picture of the real deck', () => {
 
 describe('choosing what a button does', () => {
   const chooseFor = async (user: ReturnType<typeof userEvent.setup>, job: string) => {
-    await user.click(button('Settings'));
+    await openFromMenu(user, 'Settings');
     await user.click(button('Buttons'));
     await user.click(button('Button 3 Click'));
     await user.click(
@@ -130,9 +130,9 @@ it('is steered with the arrows and OK, without touching the screen', async () =>
   };
   press('ok');
   expect(button('Main')).toHaveFocus();
-  button('Settings').focus();
+  button('Menu').focus();
   press('ok');
-  expect(await screen.findByText('What do you want to change?')).toBeVisible();
+  expect(await screen.findByText('What do you want to open?')).toBeVisible();
 });
 
 describe('the scroll knob of the drawn deck', () => {
@@ -151,9 +151,9 @@ describe('the scroll knob of the drawn deck', () => {
     const { user } = await openDrawn();
     await user.click(knob());
     expect(button('Main')).toHaveFocus();
-    button('Settings').focus();
+    button('Menu').focus();
     await user.click(knob());
-    expect(await screen.findByText('What do you want to change?')).toBeVisible();
+    expect(await screen.findByText('What do you want to open?')).toBeVisible();
   });
 
   it('goes down and up with the wheel of the mouse', async () => {
@@ -181,7 +181,7 @@ describe('the scroll knob of the drawn deck', () => {
 
   it('goes with a finger that moves, and that is no press', async () => {
     const sent = await openWatched();
-    button('Settings').focus();
+    button('Menu').focus();
     await fireEvent.pointerDown(knob(), finger(100));
     await fireEvent.pointerMove(knob(), finger(105));
     expect(sent()).toEqual([]);
@@ -192,6 +192,6 @@ describe('the scroll knob of the drawn deck', () => {
     await fireEvent.pointerUp(knob(), finger(114));
     await fireEvent.pointerMove(knob(), finger(200));
     expect(sent()).toHaveLength(3);
-    expect(screen.queryByText('What do you want to change?')).toBeNull();
+    expect(screen.queryByText('What do you want to open?')).toBeNull();
   });
 });

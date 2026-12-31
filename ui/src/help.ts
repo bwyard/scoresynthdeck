@@ -80,7 +80,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Choose a speaker or microphone',
     steps: [
-      'Press [Settings], then Speaker and microphone.',
+      'Press [Menu], then Settings, then Speaker and microphone.',
       'Pick a speaker, and press Play a note to hear where the sound comes from. Automatic follows the computer.',
       'Pick a microphone, press Try it and say something. When the bar moves, it hears you. Nothing is recorded.',
       'A MIDI keyboard works by itself when you plug it in. Its name is on the same page.',
@@ -89,7 +89,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Change what a pad plays',
     steps: [
-      'Press [Settings], then Pads, and pick a pad.',
+      'Press [Menu], then Settings, then Pads, and pick a pad.',
       'Pick another sound opens the list of sounds for this pad. The buttons − and + give it another note. Steps that are already in the beat keep theirs.',
       'Pads it stops is for pads that end when this one is hit, such as an open hi-hat at the closed one.',
       'Every pad keeps its own sound, note and knobs, also when you go to another pad.',
@@ -98,7 +98,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Give a MIDI knob or pedal a job',
     steps: [
-      'Plug the device in. Then press [Settings], and MIDI knobs and pedals.',
+      'Plug the device in. Then press [Menu], then Settings, then MIDI knobs and pedals.',
       'Press Learn beside a job, such as Main. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
@@ -111,7 +111,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Bend notes on a keyboard',
     steps: [
       'Plug in a MIDI keyboard that has Pitch and Mod, as two buttons, wheels or a stick. They work at once, for all that you hold and play on the keys.',
-      'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Settings], then MIDI knobs and pedals, and Pitch bend.',
+      'Pitch bends the notes up or down, and they come back exactly when you let go. It goes two half steps far. To change that, press [Menu], then Settings, then MIDI knobs and pedals, and Pitch bend.',
       'Mod makes a sound that moves move more. Another sound gets brighter, and one that is bright already begins to wobble.',
       'Noise, such as a hi-hat, has no pitch, so there you hear only little of it.',
       'When you pick another sound or pad, open or begin another song, or press Panic, both are set back. Let go of Pitch before you bend again, and move Mod a little.',
@@ -122,7 +122,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play in time with other devices',
     steps: [
-      'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
+      'Connect a drum machine, a synth or another deck by MIDI. Then press [Menu], then Settings, then MIDI knobs and pedals. Shared beat is at the top.',
       'This deck leads: pick the device that follows. It gets the tempo, also a tapped or nudged one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
       'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
       'If you press Play yourself while the other device plays, the song begins at its next bar.',
@@ -133,7 +133,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play for others',
     steps: [
-      'Press [Settings], then Playing live.',
+      'Press [Menu], then Settings, then Playing live.',
       'Press Play live before you begin. From then on you hear everything you change, and nothing of it is saved. If the power goes, the song is there as it was before.',
       'Press Stop playing live when it is over. Keep the changes saves them, and Back to the saved song leaves them out. When you close the app instead, the saved song stays, and what you changed is beside it in Songs.',
       'Press Lock, and nothing can be lost by accident: New song, opening a song, recording and throwing away do nothing, and the screen says why. Playing always works. Unlock asks once more, at another place.',
@@ -146,7 +146,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play several songs, one after the other',
     steps: [
-      'Press [Settings], then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take out are for the song you touched last.',
+      'Press [Menu], then Settings, then Songs for a show. Add songs, and touch them in the order you play them. Earlier, Later and Take out are for the song you touched last.',
       'A song with something wrong says so here, before the show. One that can not be opened is left out when its turn comes, and the screen says which.',
       'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
       'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
@@ -159,7 +159,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play along with a record',
     steps: [
-      'Press [Settings], then Tempo by hand. Press Tap tempo with the beat of the record, four times or more. More taps make it more exact.',
+      'Press [Menu], then Settings, then Tempo by hand. Press Tap tempo with the beat of the record, four times or more. More taps make it more exact.',
       'Nudge faster or Nudge slower, while you hold it, moves the song a little until its beat falls on that of the record. Let go and the tempo goes back.',
       'A nudge is never saved, and the tapped tempo not while you play live. While this deck follows another device, that device says the tempo and a nudge does nothing.',
       'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
@@ -168,7 +168,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Choose which sounds show',
     steps: [
-      'Press [Settings], then Which sounds show. Every line is one kind of synth. Touch it to turn it on or off.',
+      'Press [Menu], then Settings, then Which sounds show. Every line is one kind of synth. Touch it to turn it on or off.',
       'Off only hides those sounds in Sounds, so that there is less to look through. Songs, pads and Favorites keep them and play them.',
       'Find a sound finds them too. There they say switched off, and you can use them.',
       'A group says how many of its sounds are switched off. The button beside it brings you here.',
@@ -178,7 +178,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Change the colours',
     steps: [
-      'Press [Settings], then Screen and colours. Pick a colour for the lights and one for the background.',
+      'Press [Menu], then Settings, then Screen and colours. Pick a colour for the lights and one for the background.',
       'On a computer, the page More controls can also be made larger or smaller.',
     ],
   },
@@ -186,7 +186,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Write down which buttons you use',
     steps: [
       'This is only for trying the deck out together, to find what is hard to use. It is off until you turn it on.',
-      'Press [Settings], then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
+      'Press [Menu], then Settings, then Click notes, and turn it on. A dot at the top right of the screen says that it is on, and where there is room also words.',
       'The deck now writes down when you press which button, on which page, and whether anything happened. It never writes sounds, songs, names, files or what you type.',
       'It is all in one file on this computer or deck, and is never sent anywhere. Show where the file is says where. Throw the notes away asks first.',
       'It stops when you turn it off, when you close the app, or when the file is full.',
@@ -199,7 +199,7 @@ const SAMPLE_GUIDES: readonly Guide[] = [
   {
     title: 'Play a sound of your own',
     steps: [
-      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Open a sample.',
+      'Hit the pad that gets it, or a piano key. Then press [Sampler], and Open a sample.',
       'Pick a place on the left, and touch a WAV, MP3, FLAC or AIFF file to hear it. Your own recordings are there too. Use it keeps it.',
       'Drag Start and End to where it begins and ends. The sliders or knobs do the same.',
       'Plays once goes on to the end. While held ends when you let go. Goes round repeats while you hold it. Round until hit again does that without holding.',
@@ -211,27 +211,27 @@ const SAMPLE_GUIDES: readonly Guide[] = [
   {
     title: 'Record a sound onto a pad',
     steps: [
-      'Hit the pad that gets it, or a piano key. Then press [Sounds], the group My samples, and Record a sample.',
+      'Hit the pad that gets it, or a piano key. Then press [Sampler], and Record a sample.',
       'Press Start recording, and clap, sing or knock on something. The page shows what the microphone hears.',
       'Press End recording. The pad plays it at once. The silence before it and after it is left out, and you can move Start and End with the first two sliders or knobs.',
       'Give it a name says what it is called in My samples. Record again keeps this one there, and gives the pad the new one.',
       'When you go to another page, the recording ends and is kept.',
-      'It is the same microphone as in [Settings], Speaker and microphone.',
+      'It is the same microphone as in Settings, Speaker and microphone.',
     ],
   },
   {
     title: 'Make a drum kit',
     steps: [
       'Give every pad you want a sound: press [Sounds], and hit the next pad each time.',
-      'An open hi-hat ends when you hit the closed one: choose the closed one, press Change this sample, then Pads it stops, and touch the pad of the open one.',
-      'Press Drum kits in the group My samples, and Keep these pads as a kit. All 16 pads are in it.',
+      'An open hi-hat ends when you hit the closed one: choose the closed one, press [Sampler], Change this sample, then Pads it stops, and touch the pad of the open one.',
+      'Press [Sampler], then Drum kits, and Keep these pads as a kit. All 16 pads are in it.',
       'Touch a kit to open it. [Undo] brings back the pads you had. What you recorded keeps its own sounds.',
     ],
   },
   {
     title: 'Cut up a sample',
     steps: [
-      'Pick one in My samples, press Change this sample and then Cut it up.',
+      'Press [Sounds] and pick one in the group My samples. Then press [Sampler], Change this sample and Cut it up.',
       'At its hits finds where something begins. With + it finds more of them, and with − fewer. Equal parts is good for a loop.',
       'By hand: touch the waveform where a piece begins. The + beside it shows it larger. You can always drag a line, or take it out.',
       'Touch a piece to hear it. Undo line takes back the last cut.',
@@ -367,7 +367,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Mix all the sounds',
     steps: [
-      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'Press [Mixer]. It has the piano, all 16 pads and the layers of this part.',
       'The row on top says what the sliders are for: Volume, Place from left to right, Delay or Reverb.',
       'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, delay and reverb.',
       'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
@@ -399,7 +399,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Easier playing on the screen. All but Hold to repeat and Robot voice is only for the piano keys.',
+      'Press [Menu], then Settings, then Easier playing on the screen. All but Hold to repeat and Robot voice is only for the piano keys.',
       'Pick a Scale, such as Easy happy. Now every key plays a note that fits, so nothing sounds wrong.',
       'Home is the note where a tune feels finished.',
       'With a Chord, one key plays three or four notes. Strum plays them one after another, as on a guitar.',
@@ -506,6 +506,7 @@ export const GUIDES: readonly Guide[] = [
       'Everything you hear is in Group 1 or Group 2. In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
       'The two sliders for this are on the deck of 8 inch, under the pads, and not on this page. Press [Back to the deck] to get there.',
       'Group 1 and Group 2 make everything in that group louder or softer.',
+      'To put a sound in the other group, press [Mixer], then Groups, and touch Group 1 or Group 2 beside its name.',
       'A new layer gets the group of what you play it with. All of it is saved with the song.',
     ],
   },
@@ -578,13 +579,13 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Hold a pad for a roll',
     steps: [
-      'Press [Settings], then Easier playing. Hold to repeat is above the last line. Pick Quarter, Eighth, 16th or 32nd. Triplet puts three where there were two.',
+      'Press [Menu], then Settings, then Easier playing. Hold to repeat is above the last line. Pick Quarter, Eighth, 16th or 32nd. Triplet puts three where there were two.',
       'Now hold a pad or a key. It plays again and again until you let go, as hard as you hit it. A roll on a hi-hat is often 16th or 32nd.',
       'The first hit comes when you press, so it never feels late. While the song plays, all others are on its beat, and they swing with it.',
       'You can pick another length while you hold. The next hit has it. Several pads and keys can repeat at once.',
       '[Record] writes every hit as a note of its own. One [Undo] takes back all that came from one hold.',
       'With an Arpeggio, the piano keys go on with that, and only the pads repeat. The theremin and the microphone do not repeat.',
-      'To turn it on and off with one button, give a button the job Hold to repeat, in [Settings], Buttons, or MIDI knobs and pedals.',
+      'To turn it on and off with one button, give a button the job Hold to repeat, in Settings, Buttons, or MIDI knobs and pedals.',
       'It is off when you start the app, and it is not in the song.',
     ],
   },
@@ -593,7 +594,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press [Sounds] and pick Robot voice, or Counting robot. On Main, Says picks a list, such as Numbers or Letters, and Word picks a word of it.',
       'Every key and pad says that one word, high or low, so you can play a tune with it.',
-      'Press [Settings], then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again. The list Vowels has no words, so it stays the same.',
+      'Press [Menu], then Settings, then Easier playing. Robot voice is there when the keys or a pad have a robot. Pick The next word. Now every key and pad says the next word of the list, and after the last one it begins again. The list Vowels has no words, so it stays the same.',
       'It begins with the word that you picked. It goes back to that one when you press [Play] or [Record], or pick The chosen word.',
       'A chord says one word. An Arpeggio and Hold to repeat say a new word with every note.',
       '[Record] keeps the word of every note. The song says them again the same way, also when this is off.',
@@ -663,7 +664,7 @@ export const GUIDES: readonly Guide[] = [
     kind: 'more',
     isReading: true,
     steps: [
-      'No sound at all: look at Main, above the pads. If that is up, press [Settings], then Speaker and microphone. Pick a speaker there and press Play a note.',
+      'No sound at all: look at Main, above the pads. If that is up, press [Menu], then Settings, then Speaker and microphone. Pick a speaker there and press Play a note.',
       'One sound is silent: choose it and turn up Volume, the last slider. Some sounds are also silent with a slider all the way down.',
       'The letters play nothing: click somewhere on the deck first, away from a number or a list.',
       'A pad changed instead of the piano: play the piano first. The top left of the screen says what is chosen.',
@@ -737,7 +738,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Mix all the sounds',
     steps: [
-      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Press [Mixer]. Every sound has a slider, and the row on top says what for.',
       'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
       'Solo lets you hear only one, until you leave the page. It is never saved.',
       'Whole song has Make room for the kick: everything else steps back when the kick is hit.',
@@ -769,7 +770,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make the keys easier to play',
     steps: [
-      'Press [Settings], then Easier playing. Knobs 1 to 4 pick a scale, its home note, a chord and an arpeggio.',
+      'Press [Menu], then Settings, then Easier playing. Knobs 1 to 4 pick a scale, its home note, a chord and an arpeggio.',
       'With a scale, every key plays a note that fits. With a chord, one key plays three or four.',
       'Strum plays a chord one note after another. An arpeggio does it again and again, in time with the song.',
       'Main says what is on, after Keys. Turn all off ends it.',
@@ -798,7 +799,7 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Save every layer apart',
     steps: [
-      'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
+      'Press [Menu], then Songs, then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
       'All of them begin together and are equally long, so another music program can go on with them.',
     ],
   },
@@ -827,6 +828,8 @@ export const DECK_GUIDES: readonly Guide[] = [
       'The long one is [Volume]: the pad or the piano you played last. Play another one, and the slider is for that one. On Beat grid and in the Mixer it is for the sound you touched there.',
       '[Group 1] and [Group 2] are for all sounds in that group, and the slider Main is for all you hear.',
       'In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
+      'To put a sound in the other group, press [Mixer], then Groups, and touch Group 1 or Group 2 beside its name.',
+      'In an older song one group can be silent with its slider up. The Mixer then says so. Press Groups there, and turn the knob Crossfader to Both.',
     ],
   },
   {
@@ -861,12 +864,14 @@ export const DECK_GUIDES: readonly Guide[] = [
   },
   {
     title: 'Save and open songs',
-    steps: ['Press [Songs]. There you can save this song, open another or make a new one.'],
+    steps: [
+      'Press [Menu], then Songs. There you can save this song, open another or make a new one.',
+    ],
   },
   {
     title: 'Change the buttons',
     steps: [
-      'Press [Settings], then Buttons. Pick a button, and then what it does.',
+      'Press [Menu], then Settings, then Buttons. Pick a button, and then what it does.',
       'There are more jobs than buttons, so you can also give one to the microphone.',
     ],
   },
