@@ -561,3 +561,30 @@ fn a_broken_sound_is_noticed() {
     listen(&mut synth, 12.0);
     assert!(!synth.is_silent());
 }
+
+/// All of them, so that a new one can't have a filter that stays below its high notes. What fades by itself while its
+/// key is held fades sooner up there, as strings and bars do, and is left out.
+#[test]
+fn whatever_goes_on_while_it_is_held_is_about_as_loud_on_high_keys() {
+    const NEAR: f32 = 12.0;
+    let mut bad = vec![];
+    let mut count = 0;
+    for (number, sound) in (0..).zip(&SOUNDS) {
+        let heard = |note| play(number, sound.knobs, note, 1.5);
+        let middle = heard(60);
+        let [begins, later] = [&middle[..SECOND / 2], &middle[SECOND..]].map(loudness);
+        if later < begins * 0.5 {
+            continue;
+        }
+        count += 1;
+        for note in [72, 84, 96] {
+            let change =
+                20.0 * (loudness(middle_of(&heard(note))) / loudness(middle_of(&middle))).log10();
+            if change.is_nan() || change.abs() > NEAR {
+                bad.push(format!("{} {note} {change:.1}", sound.name));
+            }
+        }
+    }
+    assert!(count > 50, "{count}");
+    assert!(bad.is_empty(), "{count} {bad:#?}");
+}
