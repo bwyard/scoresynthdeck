@@ -80,7 +80,7 @@ together are the song.
 - A sound that is kept, a kept loop and a drum kit take what each sound has along. What is done to the whole song stays
   with the song
 - **Undo** takes back what was done to a layer, and **Off**. Like the knobs, what a pad or the keys have and what is done to the
-  whole song is not in **Undo**
+  whole song is not in **Undo**. Only the page **All settings** of a sound puts its knobs back, as long as it is open
 - Nothing is saved while **Playing live** is on, as with everything else
 - What a song does not say of the mixer changes nothing. So more can be done to each sound later, and the songs of now
   stay as they are

@@ -5,8 +5,8 @@ thing after another, from left to right. There is no page for the cables yet.
 
 ## The page
 
-It is **Its effects** on **Sounds**, for the chosen pad or the keys, and **Its effects** in the **Mixer**, for the chosen layer or the
-whole song.
+It is **Its effects** on **Sounds** and on **All settings**, for the chosen pad or the keys, and **Its effects** in the
+**Mixer**, for the chosen layer or the whole song.
 
 - **Ready-made** puts one of the ready ones in the place of everything that is there. It is one thing in the row, with four
   sliders, however many boxes it has
