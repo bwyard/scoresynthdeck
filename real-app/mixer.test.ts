@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, saveSong, STATUS, expectRoom } from './checks';
+import { hear, hearNothing, exportSong, STATUS, expectRoom } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -60,7 +60,7 @@ describe('the mixer', () => {
   });
 
   it('puts the kick to the right, in the sound file too', async () => {
-    const before = await saveSong(app);
+    const before = await exportSong(app);
     // Only the left side of the file is looked at.
     expect(before.file.most(0, 1)).toBeGreaterThan(AUDIBLE);
     await app.pressOnScreen('Main');
@@ -73,7 +73,7 @@ describe('the mixer', () => {
     await app.pressOnScreen(`Only ${OTHER}`);
     await app.pressOnScreen(`Only ${OTHER}`);
     await expect.poll(() => app.text(STATUS)).toContain('Everything is heard again');
-    const after = await saveSong(app);
+    const after = await exportSong(app);
     expect(after.file.channels).toBe(2);
     expect(after.file.most(0, 1)).toBeLessThan(SILENT);
   });

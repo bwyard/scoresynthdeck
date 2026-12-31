@@ -10,7 +10,7 @@ const openApart = async () => {
   const opened = await openKnobs(true);
   opened.deck.addLayer();
   await opened.user.click(button('Songs'));
-  await opened.user.click(button('Save its layers apart'));
+  await opened.user.click(button('Export its layers apart'));
   return opened;
 };
 /** Files that are only ready when the test says so. */
@@ -89,7 +89,7 @@ describe('the page Layers apart', () => {
     await user.click(button('Build'));
     await user.click(button('Copy'));
     await user.click(button('Songs'));
-    await user.click(button('Save its layers apart'));
+    await user.click(button('Export its layers apart'));
     expect(button('Whole song')).toHaveAttribute('aria-pressed', 'true');
     await user.click(button('New part'));
     expect(deck.layersApart).toHaveBeenLastCalledWith(false);

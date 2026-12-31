@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -132,11 +132,19 @@ describe('the window on a computer', () => {
     await app.press('Stop');
   });
 
-  it('saves the song as a sound file, and opens it again', async () => {
+  it('saves the song without a sound file, exports one, and opens the song again', async () => {
+    const files = () =>
+      readdirSync(app.songs)
+        .filter((name) => /^song-.*\.(json|wav)$/.test(name))
+        .toSorted();
     await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
+    expect(files()).toEqual([expect.stringMatching(/\.json$/)]);
+
+    await app.press('Export');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     const file = /song-\d+\.wav$/.exec(await app.text(STATUS))?.[0] ?? '';
-    expect(existsSync(join(app.songs, file)), `${file} is in the folder`).toBe(true);
+    expect(files()).toEqual([file.replace('.wav', '.json'), file]);
 
     await app.press('New');
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(0);

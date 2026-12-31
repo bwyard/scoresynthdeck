@@ -273,6 +273,8 @@ export const deck = {
   /** While it is locked, nothing can be taken away or replaced. */
   lock: (on: boolean) => invoke<null>('lock', { on }),
   save: () => invoke<string>('save'),
+  /** Keeps the song too, and gives its name. */
+  exportSound: () => invoke<string>('export_sound'),
   /** Every layer of the song or of the open part, and whether it would get a sound file. */
   layersApart: (whole: boolean) => invoke<readonly LayerApart[]>('layers_apart', { whole }),
   /** Makes them all, which can take minutes. */

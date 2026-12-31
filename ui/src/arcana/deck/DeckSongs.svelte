@@ -13,7 +13,8 @@
   <section aria-label="This song">
     <Button onclick={session.tape.begin}>New song</Button>
     <Button onclick={session.commands.save}>Save this song</Button>
-    <Button onclick={() => session.show('apart')}>Save its layers apart</Button>
+    <Button onclick={session.tape.exportSound}>Export a sound file</Button>
+    <Button onclick={() => session.show('apart')}>Export its layers apart</Button>
   </section>
 </div>
 

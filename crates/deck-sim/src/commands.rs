@@ -63,6 +63,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         pause,
         microphone,
         save,
+        export_sound,
         layers_apart,
         save_apart,
         stop_apart,
@@ -404,6 +405,13 @@ pub fn volume(app: State<App>, value: f32) {
 
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
+    let folder = app.folder()?;
+    app.save_in(folder).map(|(name, _)| name)
+}
+
+/// Saves the song, and makes a sound file of it.
+#[tauri::command]
+pub async fn export_sound(app: State<'_, App>) -> Answer<String> {
     let folder = app.folder()?;
     let (name, song) = app.save_in(folder)?;
     deck_files::save_sound(folder, &name, song).map_err(in_words)?;

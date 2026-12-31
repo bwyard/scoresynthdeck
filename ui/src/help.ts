@@ -265,7 +265,7 @@ export const GUIDES: readonly Guide[] = [
       'In the row of pad 3, click the steps under 5 and 13. Now there is a beat.',
       'Press [Main], so that the keys play the piano. Press [Record] and play a few keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
-      'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
+      'Press [Save]. Your song is now in Songs, and you can open it again. For a sound file, press [Export].',
     ],
   },
   {
@@ -303,7 +303,7 @@ export const GUIDES: readonly Guide[] = [
       '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
       'It belongs to this computer and not to the song. It stays where it is when you open another one.',
-      'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
+      'The sound file from [Export] never gets softer by it, and [Undo] does not move it.',
       'To change only one sound, hit its pad or a piano key. Then move This sound, the last slider under the screen.',
     ],
   },
@@ -612,23 +612,24 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Save and open songs',
     steps: [
-      '[Save] makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
-      'You find it in the folder Music, Synth Deck.',
+      '[Save] keeps the song itself in Songs: its layers, its beat and what you made on Build.',
       'Press [Songs] to see your songs, with the newest first. Pick one to go on with it.',
-      'A saved song keeps later changes by itself. The sound file does not, so press Save again for a new one.',
+      'A saved song keeps later changes by itself.',
       'Open another song or begin a new one when you like. The one you were making stays in Songs.',
       'If you close the app without saving, the song is still there next time.',
+      '[Export] saves the song too, and makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
+      'You find the sound file in the folder Music, Synth Deck. It does not get later changes, so press Export again for a new one.',
     ],
   },
   {
-    title: 'Save every layer apart',
+    title: 'Export every layer apart',
     steps: [
       'This is for going on in another music program, or for sending somebody only your voice.',
-      'Press [Songs], then Save its layers apart. You see which layers get a sound file. The beat gets one too.',
+      'Press [Songs], then Export its layers apart. You see which layers get a sound file. The beat gets one too.',
       'A layer that is off gets none. Turn it on first if you want it.',
       'Press Make. A long song can take some minutes, and you can go on playing. Stop keeps nothing.',
       'They are in a folder of their own in Music, Synth Deck. All of them begin together and are equally long.',
-      'Pick the open part if you do not need the whole song. It is in its files four times, as with Save.',
+      'Pick the open part if you do not need the whole song. It is in its files four times, as with Export.',
       'Played together they sound almost like your song. Only very loud moments can be a little different.',
     ],
   },
@@ -795,9 +796,9 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Save every layer apart',
+    title: 'Export every layer apart',
     steps: [
-      'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
+      'Press [Songs], then Export its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
       'All of them begin together and are equally long, so another music program can go on with them.',
     ],
   },
@@ -858,7 +859,9 @@ export const DECK_GUIDES: readonly Guide[] = [
   },
   {
     title: 'Save and open songs',
-    steps: ['Press [Songs]. There you can save this song, open another or make a new one.'],
+    steps: [
+      'Press [Songs]. There you can save this song, export a sound file of it, open another or make a new one.',
+    ],
   },
   {
     title: 'Change the buttons',
