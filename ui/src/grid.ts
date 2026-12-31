@@ -1,6 +1,6 @@
 import { type Beaten, beatSteps, notesIn, stepText } from './hits';
 import { aboutRow, type Row as Level } from './layering.svelte';
-import { ALWAYS, closedText, hiddenText, type Shown, USUAL } from './listing';
+import { ALWAYS, closedText, hiddenText, inTime, type Shown, USUAL } from './listing';
 import { noteName } from './notes';
 import { isTune, roundOf, STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
 import type { Layer } from './types/Layer';
@@ -74,11 +74,11 @@ export const layerCells = (
   return perStep((step) => ({ step, ...layerCell(layer.notes, from + step * STEP_TICKS) }));
 };
 
-export const noteBefore = (notes: readonly Note[], at: number) => {
-  const inTime = notes
-    .map((note, index) => ({ note, index }))
-    .toSorted((one, other) => one.note.at - other.note.at);
-  return inTime.findLast(({ note }) => note.at < at) ?? inTime.at(-1);
+/** After the end of a part that is shorter now, nothing is heard. */
+export const noteBefore = (notes: readonly Note[], at: number, end: number) => {
+  const all = inTime(notes);
+  const heard = all.filter(({ note }) => note.at < end);
+  return heard.findLast(({ note }) => note.at < at) ?? heard.at(-1) ?? all.at(-1);
 };
 
 export const isEmptyLayer = (layer: Layer) =>

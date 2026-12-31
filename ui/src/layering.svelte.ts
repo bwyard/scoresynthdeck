@@ -5,7 +5,7 @@ import { inRange } from './notes';
 import { barsText, roundOf } from './song';
 import { TURN } from './parts';
 import type { Tape } from './tape.svelte';
-import { createTurns } from './turns';
+import { createLayerTurns } from './layer-turns';
 import type { Change } from './types/Change';
 import type { Layer } from './types/Layer';
 import type { Song } from './types/Song';
@@ -123,20 +123,24 @@ type Around = {
 /** How loud everything in the open part is, and whether it is heard. */
 export const createLayering = ({ tape, say }: Around) => {
   let wanted = $state(0);
-  const inTurn = createTurns();
+  let isPicked = $state(false);
+  const { inTurn, whileThere } = createLayerTurns(() => tape.song);
   const rows = $derived(rowsOf(tape.song));
   const at = $derived(inRange(wanted, 0, rows.length - 1));
   const row = $derived(rows[at]);
 
   const choose = (next: number) => {
     wanted = inRange(next, 0, rows.length - 1);
+    isPicked = false;
+  };
+  const pick = (next: number) => {
+    choose(next);
+    isPicked = true;
   };
   /** One after the other, so that quick turns all count, each for the layer that was chosen when it was made. */
   const change = (how: (row: Row) => Change | undefined) => {
-    const [mine, count, part] = [at, rows.length, tape.song.open];
-    return inTurn(() => {
-      // With a layer less, or in another part, that number can be another layer.
-      if (rows.length < count || tape.song.open !== part) return undefined;
+    const mine = at;
+    return whileThere(() => {
       const now = rows[mine];
       const next = now && how(now);
       return next && tape.edit(next);
@@ -223,6 +227,11 @@ export const createLayering = ({ tape, say }: Around) => {
       return row;
     },
     choose,
+    pick,
+    /** Whether somebody picked this row here. The beat is also chosen before anybody did. */
+    get isPicked() {
+      return isPicked;
+    },
     toggle: (which: number) => {
       choose(which);
       return change(({ layer, muted }) => ({ kind: 'mute', layer, muted: !muted }));
@@ -269,7 +278,7 @@ export const createLayering = ({ tape, say }: Around) => {
       return dials;
     },
     turnBy: (knob: number, clicks: number) => {
-      if (knob === LAYER_KNOB) choose(at + clicks);
+      if (knob === LAYER_KNOB) pick(at + clicks);
       if (knob === LOUD_KNOB)
         void setVolume((volume) => volumeAfter(volume, clicks * TURN * LOUDEST));
       if (knob === LENGTH_KNOB) longer((bars) => bars + clicks);
@@ -279,7 +288,7 @@ export const createLayering = ({ tape, say }: Around) => {
       const slider = dials.find((one) => one.knob === knob);
       if (!slider) return;
       const choice = chosenAt(slider.choices, value);
-      if (knob === LAYER_KNOB) choose(choice);
+      if (knob === LAYER_KNOB) pick(choice);
       if (knob === LOUD_KNOB)
         void setVolume((volume) => volumeAfter(volume, value * LOUDEST - volume));
       if (knob === LENGTH_KNOB) longer(() => choice + 1);

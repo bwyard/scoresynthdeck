@@ -367,6 +367,7 @@ impl Layer {
 
     pub fn voice(&self) -> Option<&Part> {
         match self.whose().as_slice() {
+            [] => self.sound.as_ref(),
             [_] => self.notes.first().map(|note| &note.voice),
             _ => None,
         }
@@ -377,8 +378,8 @@ impl Layer {
         if self.voice().is_none() {
             return;
         }
-        for note in &mut self.notes {
-            let own = &mut note.voice;
+        let voices = self.notes.iter_mut().map(|note| &mut note.voice);
+        for own in voices.chain(&mut self.sound) {
             let Some(knob) = knob.map(usize::from) else {
                 *own = Part {
                     volume: own.volume,

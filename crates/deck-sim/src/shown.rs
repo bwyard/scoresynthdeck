@@ -487,7 +487,9 @@ impl ShownLayer {
             muted: layer.muted,
             volume: layer.volume,
             strip: layer.strip,
-            sounds: layer.sounds(samples),
+            sounds: (layer.sounds(samples).into_iter())
+                .chain(layer.sound.iter().map(|sound| named_in(samples, sound)))
+                .collect(),
             notes: (layer.notes.iter())
                 .map(|note| ShownNote::new(note, samples))
                 .collect(),

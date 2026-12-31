@@ -203,7 +203,9 @@ const addedTo = (layer: Layer, how: Adding): Note | undefined => {
     return other && { ...other, at, length, note, chance: ALWAYS };
   }
   const loudness = how.kind === 'write' ? how.loudness : 0.8;
-  const sound = how.part === 16 ? 'Bell' : 'Organ';
+  const waiting =
+    how.part === PIANO && layer.voice && layer.notes.length === 0 ? layer.sounds[0] : undefined;
+  const sound = waiting ?? (how.part === 16 ? 'Bell' : 'Organ');
   return { at, length, note, loudness, sound, part: how.part, chance: ALWAYS };
 };
 const withAdded = (song: Song, layer: Layer, how: Adding): Layer => {
@@ -266,7 +268,14 @@ const withNotes = (song: Song, track: Track, notes: readonly Note[]): Song =>
         ...song,
         layers: song.layers.map((layer, at) =>
           at === track.layer
-            ? { ...layer, notes: [...notes], sounds: [...new Set(notes.map(({ sound }) => sound))] }
+            ? {
+                ...layer,
+                notes: [...notes],
+                sounds:
+                  notes.length === 0 && layer.voice
+                    ? layer.sounds
+                    : [...new Set(notes.map(({ sound }) => sound))],
+              }
             : layer,
         ),
       }
@@ -466,9 +475,12 @@ const sent = (song: Song, { source, output }: Extract<Change, { kind: 'output' }
 
 const isEmpty = ({ muted, notes, sounds, lines, sweep }: Layer) =>
   !muted && !sweep && notes.length + sounds.length + lines.length === 0;
-type LayerChange = Extract<Change, { kind: 'newLayer' | 'removeLayer' | 'clearLines' | 'split' }>;
+type LayerChange = Extract<
+  Change,
+  { kind: 'newLayer' | 'newSound' | 'removeLayer' | 'clearLines' | 'split' }
+>;
 const isLayerChange = (change: Change): change is LayerChange =>
-  ['newLayer', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
+  ['newLayer', 'newSound', 'removeLayer', 'clearLines', 'split'].includes(change.kind);
 /** Here two notes with the same name have the same sound. */
 const withSplits = (layer: Layer): Layer => ({
   ...layer,
@@ -490,6 +502,11 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
     case 'newLayer':
       // It goes where the piano keys go, as in the engine. One that is empty is enough.
       return layers.some(isEmpty) ? layers : [...layers, { ...NEW_LAYER, output: mix.keys }];
+    case 'newSound': {
+      const { voice } = change;
+      const sounds = [SOUNDS[voice.sound]?.name ?? ''];
+      return [...layers, { ...NEW_LAYER, output: mix.keys, sounds, voice }];
+    }
     case 'removeLayer':
       return layers.toSpliced(change.layer, 1);
     case 'split':
@@ -503,6 +520,8 @@ const layersAfter = ({ layers, mix }: Song, change: LayerChange): Layer[] => {
 
 const withVoice = ({ voice: given, ...layer }: Layer): Layer => {
   const [name, ...others] = new Set(layer.notes.map(({ sound }) => sound));
+  const isNew = layer.notes.length + layer.lines.length === 0 && !layer.sung && !layer.sweep;
+  if (given && isNew) return { ...layer, voice: given };
   if (name === undefined || others.length > 0) return layer;
   const sound = SOUNDS.findIndex((it) => it.name === name);
   return { ...layer, voice: given ?? { ...PIANO_PART, sound: Math.max(sound, 0) } };

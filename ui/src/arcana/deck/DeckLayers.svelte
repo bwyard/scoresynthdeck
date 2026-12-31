@@ -36,7 +36,7 @@
   >
     {#snippet before()}<BackToGrid {session} />{/snippet}
     <Button onclick={() => session.show('loops')}>Kept loops</Button>
-    <Button onclick={() => session.show('steps')}>Notes</Button>
+    <Button onclick={session.grid.openNotes}>Notes</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
@@ -50,7 +50,7 @@
             isOn={at === layering.at}
             aria-pressed={at === layering.at}
             onclick={() => {
-              layering.choose(at);
+              layering.pick(at);
             }}
             ><span class={{ muted }}>{name}</span>
             {#if about}<small>{about}</small>{/if}

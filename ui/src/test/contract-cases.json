@@ -686,6 +686,75 @@
       ]
     },
     {
+      "name": "every sound that is added waits in a layer of its own, and the next note has it",
+      "does": [
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "newSound",
+              "voice": {
+                "sound": 3,
+                "knobs": [0.2, 0.5, 0.5, 0.5],
+                "note": 60,
+                "volume": 0.5,
+                "shape": { "attack": 0, "release": 0.5, "cutoff": 1, "resonance": 0 },
+                "movement": { "what": 0, "amount": 0, "speed": 0.5, "kind": 0 }
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "newSound",
+              "voice": {
+                "sound": 1,
+                "knobs": [0.2, 0.5, 0.5, 0.5],
+                "note": 60,
+                "volume": 0.5,
+                "shape": { "attack": 0, "release": 0.5, "cutoff": 1, "resonance": 0 },
+                "movement": { "what": 0, "amount": 0, "speed": 0.5, "kind": 0 }
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 1, "at": 240, "length": 240, "part": 0, "note": 60 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "notes",
+              "how": {
+                "kind": "takeAway",
+                "span": { "track": { "kind": "layer", "layer": 1 }, "from": 240, "to": 480 }
+              }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "note",
+              "how": { "kind": "add", "layer": 1, "at": 480, "length": 240, "part": 0, "note": 60 }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "a layer is split by sound, but not while it is locked, and undo makes it one again",
       "does": [
         ["edit", { "change": { "kind": "newLayer" } }],
@@ -1073,7 +1142,8 @@
         ["pull_recorded", { "pull": null }],
         ["hear", { "how": { "kind": "hit", "part": 1, "at": 160, "note": 33 } }],
         ["click", { "on": false }],
-        ["knobs_turn", { "part": 2 }],
+        ["knobs_turn", { "part": 2, "layer": null }],
+        ["knobs_turn", { "part": 0, "layer": 1 }],
         ["volume", { "value": 0.5 }],
         ["stop", {}]
       ]

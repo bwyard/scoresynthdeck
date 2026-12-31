@@ -69,7 +69,7 @@ pub(crate) fn is_first<T: Default + PartialEq>(it: &T) -> bool {
 }
 
 /// Twice as loud, which is about 6 dB more. A soft voice can need that.
-pub(crate) const LOUDEST: f32 = 2.0;
+pub const LOUDEST: f32 = 2.0;
 
 /// As loud as it was made.
 pub(crate) fn as_made() -> f32 {

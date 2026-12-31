@@ -394,6 +394,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       picked = from ? { ...picked, [at]: from } : without(picked, at);
       wasBefore = { ...wasBefore, [at]: before };
       recent.took(at);
+      if (at === PIANO) grid.goBack();
       tryOut();
     },
   });
@@ -425,7 +426,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   /** While the beat is open, the piano keys play the sound that is chosen there. */
   const keysPart = $derived.by(() => {
     if (side === 'beat') return selected;
-    if (side === 'grid') return grid.keysPart;
+    if (side === 'grid') return grid.part;
     return side === 'steps' ? listing.writing.keysPart : PIANO;
   });
   let toldKeys = PIANO;
@@ -598,7 +599,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     },
     name: padName,
     toggleHit,
-    own: () => own,
     slidersOf: (settings) => slidersOf(soundOf(settings), settings),
     play: deck.play,
     go: (next) => show(next),
@@ -1260,9 +1260,10 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
         $effect(tellKeys);
         $effect(listing.hearing.tell);
         $effect(mixer.tell);
-        $effect(grid.forgetEmptied);
+        $effect(grid.follow);
         $effect(() => {
-          deck.knobsTurn(selected);
+          if (side === 'grid') deck.knobsTurn(grid.part, grid.turnedLayer ?? null);
+          else deck.knobsTurn(selected, null);
         });
         $effect(() => {
           deck.playsWhole(tape.isWhole);
