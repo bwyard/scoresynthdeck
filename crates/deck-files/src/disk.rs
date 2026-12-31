@@ -14,11 +14,17 @@ pub trait NewFile: Write + Seek {
     fn settle(&self) -> Result<()>;
 }
 
+/// A file that is read a piece at a time.
+pub trait OldFile: Read + Seek {}
+
+impl<T: Read + Seek> OldFile for T {}
+
 pub trait Disk: Debug + Send + Sync {
     fn make_folder(&self, folder: &Path) -> Result<()>;
     fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>>;
     /// At most so many bytes, from the beginning.
     fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>>;
+    fn open<'a>(&'a self, file: &Path) -> Result<Box<dyn OldFile + 'a>>;
     /// How long a file is.
     fn bytes(&self, file: &Path) -> Result<u64>;
     /// Gives a file another name, in the place of what had it. There is never a moment without either.
@@ -54,6 +60,10 @@ impl Disk for Computer {
         let mut bytes = Vec::new();
         File::open(file)?.take(most).read_to_end(&mut bytes)?;
         Ok(bytes)
+    }
+
+    fn open<'a>(&'a self, file: &Path) -> Result<Box<dyn OldFile + 'a>> {
+        Ok(Box::new(File::open(file)?))
     }
 
     fn bytes(&self, file: &Path) -> Result<u64> {
@@ -122,6 +132,13 @@ impl<'a> Place<'a> {
 
     pub fn read(self, name: &str) -> Result<Vec<u8>> {
         self.read_up_to(name, u64::MAX - 1)
+    }
+}
+
+impl<'a> Place<'a> {
+    /// For a file that is too large for the memory.
+    pub fn open(self, name: &str) -> Result<Box<dyn OldFile + 'a>> {
+        self.disk.open(&self.folder.join(name))
     }
 }
 
@@ -194,12 +211,25 @@ impl Place<'_> {
         beside: &str,
         write: impl FnOnce(&mut dyn NewFile) -> std::result::Result<(), E>,
     ) -> std::result::Result<(), E> {
+        self.write_checked(name, beside, write, |()| Ok(()))
+    }
+
+    /// The same, but the new file only takes the place of the old one when `check` finds nothing wrong with it.
+    pub fn write_checked<T, E: From<std::io::Error>>(
+        self,
+        name: &str,
+        beside: &str,
+        write: impl FnOnce(&mut dyn NewFile) -> std::result::Result<T, E>,
+        check: impl FnOnce(&T) -> std::result::Result<(), E>,
+    ) -> std::result::Result<T, E> {
         let mut file = self.disk.create(&self.folder.join(beside))?;
-        write(&mut *file)?;
+        let written = write(&mut *file)?;
         file.flush()?;
         file.settle()?;
         drop(file);
-        Ok(self.rename(beside, name)?)
+        check(&written)?;
+        self.rename(beside, name)?;
+        Ok(written)
     }
 }
 
@@ -264,6 +294,47 @@ mod tests {
             assert_eq!(place.read("a").unwrap(), b"one");
             text(place, "a", "two").unwrap();
             assert_eq!(place.read("a").unwrap(), b"two");
+        });
+    }
+
+    #[test]
+    fn a_file_that_does_not_pass_its_check_leaves_the_old_one() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one").unwrap();
+            let checked = |is_fine: bool| {
+                place.write_checked(
+                    "a",
+                    "new",
+                    |file| file.write_all(b"two"),
+                    |()| {
+                        assert_eq!(place.read("new")?, b"two");
+                        assert_eq!(place.read("a")?, b"one");
+                        is_fine.then_some(()).ok_or(ErrorKind::InvalidData.into())
+                    },
+                )
+            };
+            assert_eq!(checked(false).unwrap_err().kind(), ErrorKind::InvalidData);
+            assert_eq!(place.read("a").unwrap(), b"one");
+            checked(true).unwrap();
+            assert_eq!(place.read("a").unwrap(), b"two");
+        });
+    }
+
+    #[test]
+    fn a_piece_of_a_file_is_read_without_the_rest() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            text(place, "a", "one two").unwrap();
+            let mut file = place.open("a").unwrap();
+            let mut piece = [0; 3];
+            file.seek(SeekFrom::End(-3)).unwrap();
+            file.read_exact(&mut piece).unwrap();
+            assert_eq!(&piece, b"two");
+            let missing = place.open("b").map(|_| ()).map_err(|error| error.kind());
+            assert_eq!(missing, Err(ErrorKind::NotFound));
         });
     }
 

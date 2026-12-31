@@ -8,11 +8,11 @@
     reason = "a test may stop here"
 )]
 
-use crate::disk::{Disk, NewFile, Place};
+use crate::disk::{Disk, NewFile, OldFile, Place};
 use crate::samples::keep;
 use deck_core::{Part, SAMPLE, Sample, Song, first_parts};
 use std::collections::BTreeMap;
-use std::io::{Cursor, Error, ErrorKind, Result, Seek, SeekFrom, Write};
+use std::io::{Cursor, Error, ErrorKind, Read, Result, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -33,6 +33,8 @@ pub enum Goes {
     WrongFrom(usize, ErrorKind),
     /// Only this step fails.
     WrongAt(usize, ErrorKind),
+    /// What is written in this step is not what arrives, and nobody says so.
+    LiesAt(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -160,6 +162,7 @@ struct Writing {
 impl Write for Writing {
     fn write(&mut self, bytes: &[u8]) -> Result<usize> {
         let mut inside = locked(&self.inside);
+        let lies = matches!(inside.goes, Goes::LiesAt(at) if at == inside.steps);
         let went = inside.step();
         // A disk that gets full takes the first part.
         let taken = if went.is_ok() {
@@ -167,7 +170,8 @@ impl Write for Writing {
         } else {
             bytes.len() / 2
         };
-        self.sound.write_all(&bytes[..taken])?;
+        let arrived = bytes[..taken].iter().map(|x| if lies { !x } else { *x });
+        self.sound.write_all(&arrived.collect::<Vec<_>>())?;
         inside.files[self.file].clone_from(self.sound.get_ref());
         went.map(|()| taken)
     }
@@ -190,6 +194,24 @@ impl NewFile for Writing {
         let whole = inside.files[self.file].clone();
         inside.settled_files.insert(self.file, whole);
         Ok(())
+    }
+}
+
+struct Reading {
+    inside: Arc<Mutex<Inside>>,
+    sound: Cursor<Vec<u8>>,
+}
+
+impl Read for Reading {
+    fn read(&mut self, into: &mut [u8]) -> Result<usize> {
+        locked(&self.inside).step()?;
+        self.sound.read(into)
+    }
+}
+
+impl Seek for Reading {
+    fn seek(&mut self, to: SeekFrom) -> Result<u64> {
+        self.sound.seek(to)
     }
 }
 
@@ -219,6 +241,16 @@ impl Disk for Pretend {
         Ok(bytes
             .take(usize::try_from(most).unwrap_or(usize::MAX))
             .collect())
+    }
+
+    fn open<'a>(&'a self, file: &Path) -> Result<Box<dyn OldFile + 'a>> {
+        let mut inside = locked(&self.0);
+        inside.step()?;
+        let at = *inside.names.get(file).ok_or_else(missing)?;
+        Ok(Box::new(Reading {
+            inside: Arc::clone(&self.0),
+            sound: Cursor::new(inside.files[at].clone()),
+        }))
     }
 
     fn bytes(&self, file: &Path) -> Result<u64> {
