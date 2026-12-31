@@ -67,7 +67,7 @@ const textOf = ({ name, text }: RustLicence, works: readonly string[]) => {
       `${works.join(', ')}: no licence file was found. Say in about.toml where it is`,
     );
   }
-  return NEEDS_NAMES.test(name) && !/copyright (\(c\)|©|\d)/i.test(text)
+  return NEEDS_NAMES.test(name) && !/copyright (\(c\)|©|\d)|\(c\) \d/i.test(text)
     ? [NO_NAMES, '', text]
     : [text];
 };
