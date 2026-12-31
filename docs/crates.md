@@ -27,7 +27,7 @@ The app is meant to be played with hardware, and to play other hardware. So neit
 
 ## Today
 
-- 54 of the files in `deck-core` need each other in one circle. So they can't be cut apart as they are
+- 44 of the files in `deck-core` need each other in one circle. So they can't be cut apart as they are
 - In `deck-sim` 14 files do
 - The jobs need no other file of `deck-sim`
 
@@ -42,10 +42,10 @@ From low to high. Each may use the ones above it in the list.
 | `deck-synths`, `deck-models` | our synths and modeled instruments | are there |
 | `deck-clock` | the beat that is shared with other gear | is there |
 | `deck-panel` | the keys, pads, knobs and buttons of the real deck as messages. The firmware uses it too | is there |
-| `deck-song` | the song as data and what can be changed in it. It makes no sound | `song`, `sections`, `notes`, `span`, `split`, `sweep`, `mixer`, `rig` |
+| `deck-song` | the song as data and what can be changed in it. It makes no sound | is there for everything that names no sound. Still in `deck-core`: `song`, `sections`, `notes`, `span`, `split`, `sweep`, `rig` |
 | `deck-voices` | a note becomes sound: every synth, the sampler, presets, envelope, movement | `sounds`, `family`, `score`, `sampler`, `presets`, `shape`, `movement` |
 | `deck-effects` | the sound goes through effects, in rows, and the limiter | `racks`, `row`, `ready`, `effects`, `limiter` |
-| `deck-hands` | what somebody plays: chords, arpeggios, repeats, tapping, words | `hands`, `easy`, `repeats`, `tapping`, `words` |
+| `deck-hands` | what somebody plays: chords, arpeggios, repeats, tapping, words | `hands`, `repeats`, `tapping`, `words` |
 | `deck-engine` | joins all of it and plays the song | `deck`, `player`, `table`, `ringing` |
 | `deck-controls` | what each button, knob, pad and pedal does, wherever it is, and which lights are on | parts of `deck-sim` and of the window |
 | `deck-recorder` | what is played goes into the song, with Undo | is there |
@@ -61,7 +61,14 @@ The apps move to `apps/`: the PC app (now `deck-sim`), and later the one for the
    `deck-sounds` (done): our synths and the models had the same description each for themselves. `deck-core` has its own
    list with what plays each sound, until `deck-voices` is there
 2. `deck-song`: opens the big circle. The settings of a sound are data and go here, what makes the sound goes to
-   `deck-voices`. It is the hardest step
+   `deck-voices`. It is the hardest step, so it goes in parts:
+   - What names no sound (done): time, the keys and pads, help for the keys, the mixer, the settings of sounds and
+     effects, and when a note plays. `deck-core` gives all of it on under the same names
+   - What every sound says about itself, as data below what plays it. A `Part` asks the list of sounds where its knobs
+     are at first, and today that list also says what plays each of them
+   - `Part`, `Note`, `Layer` and `Song`, and all that changes them
+   - `rig`: its boxes and cables are a `Patch` of `score-cables`, which also plays it. What it says has to come apart
+     from what plays it first
 3. `deck-voices`, `deck-effects`, `deck-hands`. What is left of `deck-core` is `deck-engine`
 4. `deck-midi`, `deck-audio` and `deck-controls`, and the app moves to `apps/`
 

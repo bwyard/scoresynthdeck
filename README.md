@@ -21,6 +21,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | Part | What it is |
 |---|---|
 | `crates/deck-core` | The instrument: sounds, beats, layers, and songs with their parts |
+| `crates/deck-song` | The song as data, and what can be changed in it. Songs and their layers are still in `deck-core` |
 | `crates/deck-sounds` | What a sound says about itself: its name, what it is, and what its knobs do |
 | `crates/deck-synths` | The synths of our own: Big mono, Warm poly, Pocket chip, Little mono, Royal poly, BeepBox FM, and four that the instrument does not play yet |
 | `crates/deck-models` | Models of real instruments: sitar, mandolin, whistle, bottle, saxophone and shakers |

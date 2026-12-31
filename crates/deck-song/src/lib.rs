@@ -1,6 +1,4 @@
-//! The song as data, and what can be changed in it.
-//!
-//! It makes no sound, and knows no screen, no disk, no MIDI, no clock and no operating system.
+#![doc = include_str!("../README.md")]
 
 mod easy;
 mod effects;
