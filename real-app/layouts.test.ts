@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
 import { hear, hearNothing, STATUS, STEPS_ON } from './checks';
 
-const real = createApp({ width: 1280, height: 900, isDrawn: true });
+const real = createApp({ width: 1920, height: 1000, isDrawn: true });
 let app: App;
 beforeAll(async () => {
   app = await real.open();
@@ -11,6 +11,8 @@ beforeAll(async () => {
 afterAll(() => real.close(app));
 
 const STEPS = 16;
+/** With fewer pictures in a second, a press is seen and heard too late. */
+const FLUENT = 15;
 /** A beat is never this many seconds quieter than it is on its own. */
 const SPARE = 0.1;
 
@@ -28,6 +30,15 @@ describe('trying other layouts and sizes', () => {
     await expect.poll(async () => (await app.texts(STEPS_ON)).length).toBe(STEPS);
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
+  });
+
+  it('keeps drawing while it plays, also in a large window', async () => {
+    await app.resize(1920, 1000);
+    await expect.poll(app.sizes).toMatchObject({ window: { width: 1920, height: 1000 } });
+    await pause(1000);
+    expect(await app.picturesIn(3000)).toBeGreaterThan(3 * FLUENT);
+    await app.resize(1080, 800);
+    await expect.poll(app.sizes).toMatchObject({ window: { width: 1080, height: 800 } });
   });
 
   it('switches while the song plays, and no gap is heard', async () => {

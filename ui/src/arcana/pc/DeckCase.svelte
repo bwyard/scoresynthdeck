@@ -89,9 +89,15 @@
       color-mix(in srgb, var(--paint-case), #000 9%)
     );
     border-radius: var(--corner);
+    /* The edge in steps. A blur inside something this large takes WebKit half a second at every change. */
     box-shadow:
-      inset 0 1px 1px #fff,
-      inset 0 -2px 3px #0005,
+      inset 0 1px #ffffffe3,
+      inset 0 1px 0 1px #ffffff1a,
+      inset 0 -2px 0 -1px #00000017,
+      inset 0 -2px #00000019,
+      inset 0 -2px 0 1px #00000013,
+      inset 0 -2px 0 2px #0000000a,
+      inset 0 -2px 0 3px #00000004,
       0 6px 16px #0007;
   }
   .glass {

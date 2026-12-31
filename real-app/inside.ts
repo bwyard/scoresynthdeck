@@ -41,6 +41,18 @@ export const findSpot = (named: string, place: Place, right: number, down: numbe
   return spot ?? { problem: `"${named}" is behind something or outside the window` };
 };
 
+/** How many pictures the window draws until this time is over. */
+export const countPictures = (done: (reply: { found: number }) => void, milliseconds: number) => {
+  const end = performance.now() + milliseconds;
+  const draw = (pictures: number) => {
+    requestAnimationFrame(() => {
+      if (performance.now() < end) draw(pictures + 1);
+      else done({ found: pictures });
+    });
+  };
+  draw(0);
+};
+
 /** Asks the app behind the window for something, as the window does it itself. */
 export const askApp = (
   done: (reply: { found: unknown } | { problem: string }) => void,
