@@ -6,6 +6,7 @@
   import type { Session } from '../../session.svelte';
   import Button from '../../sparks/Button.svelte';
   import Scroll from '../../sparks/Scroll.svelte';
+  import { tellScrolled } from '../../scrolled';
   import { comeIntoView } from '../../steer';
 
   type Props = { session: Session };
@@ -90,7 +91,7 @@
   {#if grid.lines.length === 0}
     <p class="empty">Nothing is in this part yet. Touch Add and pick a sound.</p>
   {:else}
-    <div class="rows">
+    <div class="rows" {@attach tellScrolled}>
       <Scroll name="Sounds in this part">
         {#each grid.lines as { of, name, about, closed, cells }, at (at)}
           {const isChosen = $derived(at === grid.at)}
@@ -170,6 +171,7 @@
     text-overflow: ellipsis;
   }
   .rows {
+    position: relative;
     display: grid;
     min-height: 0;
   }
@@ -177,6 +179,20 @@
     grid-auto-rows: minmax(44px, 4.5em);
     gap: 0.25em;
     max-height: 100%;
+    /* On Linux a real bar takes the clicks on the last step. */
+    scrollbar-width: none;
+  }
+  @media (pointer: fine) {
+    .rows::after {
+      content: '';
+      position: absolute;
+      top: var(--from);
+      right: -0.6rem;
+      width: 4px;
+      height: var(--seen);
+      background: #6a6375;
+      border-radius: 2px;
+    }
   }
   .row {
     display: grid;
