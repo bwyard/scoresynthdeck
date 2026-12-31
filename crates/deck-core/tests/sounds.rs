@@ -854,6 +854,28 @@ fn the_highest_keys_are_about_as_loud_as_the_middle_ones() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+#[test]
+fn a_plucked_string_is_about_as_loud_on_high_keys_with_every_knob() {
+    let (number, _) = sounds()
+        .find(|(_, sound)| sound.name == "Plucked string")
+        .unwrap();
+    let places = [0.1, 0.5, 0.9];
+    let level = |note| {
+        let each = places
+            .iter()
+            .flat_map(|a| places.map(|b| [(0, *a), (1, b)]));
+        let sum: f32 = each
+            .map(|dials| loudness(&play(number, note, &dials)[..SECOND / 4]))
+            .sum();
+        sum / 9.0
+    };
+    let middle = level(60);
+    for note in [84, 90, 96, 102] {
+        let change = level(note) - middle;
+        assert!(change.abs() < 4.0, "{note}: {change:.1}");
+    }
+}
+
 /// Its tones are up to 24 times higher than the key, so on a high key they can be out of reach.
 #[test]
 fn every_key_of_the_organ_is_heard_however_bright_it_is() {
