@@ -3,6 +3,7 @@ import type { Layer } from './types/Layer';
 import type { Mixer } from './types/Mixer';
 import type { MixerDial } from './types/MixerDial';
 import type { Part } from './types/Part';
+import type { Speakers } from './types/Speakers';
 import type { Strip } from './types/Strip';
 import type { StripDial } from './types/StripDial';
 
@@ -40,6 +41,25 @@ export const DIALS: readonly Named<Dial>[] = [
 export const WHOLE: readonly Named<MixerDial>[] = [
   { dial: 'room', name: 'Room', ends: ['A little', 'A lot'] },
 ];
+
+/** Where a sound is heard that has no place of its own. */
+const HEARD_FROM: Readonly<Record<Speakers, number>> = { left: 0, both: MIDDLE, right: 1 };
+/**
+ * The middle for a pad or the keys when all of them have a side. The middle itself would send them to that side, so
+ * this is just beside it, too near to hear.
+ */
+const OWN_MIDDLE = 0.501;
+const isMiddle = (place: number) =>
+  Math.abs(place - MIDDLE) <= OWN_MIDDLE - MIDDLE + Number.EPSILON;
+
+/** Where a sound is heard: at its own place, or else at the side it was given. */
+export const heardAt = (place: number, speakers: Speakers) => {
+  if (place === MIDDLE) return HEARD_FROM[speakers];
+  return isMiddle(place) ? MIDDLE : place;
+};
+/** The place a pad or the keys need to be heard there. */
+export const placeFor = (heard: number, speakers: Speakers) =>
+  heard === MIDDLE && speakers !== 'both' ? OWN_MIDDLE : heard;
 
 /** Where a slider is, in words. */
 export const textOf = ({ sides }: Named<unknown>, value: number) => {

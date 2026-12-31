@@ -604,7 +604,6 @@ export const createSession = (
       selected = next;
     },
     name: padName,
-    shows,
     say,
   });
   const faders = createFaders({ master, mixing, say });

@@ -1,4 +1,4 @@
-//! Pull into time from a MIDI pad to the recording and back to the ear.
+//! Quantize from a MIDI pad to the recording and back to the ear.
 
 use super::faults::{Plugs, RATE, USUAL};
 use super::rolls::{notes, wait};

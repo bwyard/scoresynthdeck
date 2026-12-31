@@ -1,17 +1,17 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import type { Unclear } from './off-screen';
 import { DIALS, isPartOff, NO_MIXER, textOf, turnedTo, WHOLE } from './strip';
 import { openKnobs } from './test/open-knobs';
-import { ALL_ON_SCREEN, onScreen } from './test/app';
+import { onScreen } from './test/app';
+import type { Change } from './types/Change';
 
 const PLACE = DIALS[1];
 const ECHO = DIALS[2];
 const KICK = '1 Kick A1';
 const LAYER = 'Layer 1: Organ';
 
-const openMixer = async (withLayer = true, hidden?: readonly Unclear[]) => {
-  const all = await openKnobs(true, {}, hidden);
+const openMixer = async (withLayer = true) => {
+  const all = await openKnobs(true);
   if (withLayer) all.deck.addLayer();
   await all.user.click(all.effects);
   await all.user.click(screen.getByRole('button', { name: 'Mixer' }));
@@ -107,39 +107,63 @@ describe('every sound', () => {
   });
 });
 
-describe('the place of a pad', () => {
-  const output = (speakers: 'left' | 'both') =>
-    ({ kind: 'output', source: { kind: 'beat' }, output: { group: 'one', speakers } }) as const;
+describe('the place of a sound', () => {
+  type Source = Extract<Change, { kind: 'output' }>['source'];
+  const output = (speakers: 'left' | 'both', source: Source = { kind: 'beat' }) =>
+    ({ kind: 'output', source, output: { group: 'one', speakers } }) as const;
+  const says = (name: string, text: string) =>
+    waitFor(() => {
+      expect(line(name).getByRole('slider')).toHaveAttribute('aria-valuetext', text);
+    });
 
-  it('is the side of its group while its slider is in the middle, and the page says which', async () => {
+  it('is the side of all pads until it has one of its own, and its slider is there', async () => {
     const { session, user } = await openMixer();
     await user.click(press('Place'));
     await session.tape.edit(output('left'));
-    await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Left 100');
-    });
+    await says(KICK, 'Left 100');
+    expect(line(KICK).getByRole('slider')).toHaveValue('0');
     expect(session.dials[1]?.text).toBe('Middle');
     session.mixer.choose({ kind: 'part', part: 1 });
     expect(session.dials[1]?.text).toBe('Left 100');
     expect(line(LAYER).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
   });
 
-  it('is the one of Groups while its slider is in the middle, and the page says so', async () => {
-    const { session, user } = await openMixer(true, ALL_ON_SCREEN);
+  it('can be the middle while all pads are on one side, and is turned from where it is heard', async () => {
+    const { deck, session, user, turn } = await openMixer();
     await user.click(press('Place'));
-    expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
     await session.tape.edit(output('left'));
+    await says(KICK, 'Left 100');
+    await slide(KICK, 50);
+    await says(KICK, 'Middle');
+    const sent = deck.play.mock.lastCall?.[0];
+    expect(sent).toMatchObject({ kind: 'strip', part: 1, dial: 'place' });
+    // The middle itself is where the engine sends it to the side of all pads.
+    expect(sent).not.toHaveProperty('value', 0.5);
+    turn(1, 1);
     await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Groups');
+      expect(session.dials[1]?.text).toMatch(/^Right [0-9]+$/);
     });
-    expect(line(LAYER).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
-    await slide(KICK, 100);
+    turn(1, -1);
+    await says(KICK, 'Middle');
+    turn(1, -1);
     await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Right 100');
+      expect(session.dials[1]?.text).toMatch(/^Left [0-9]+$/);
     });
-    await session.tape.edit(output('both'));
-    await waitFor(() => {
-      expect(line(KICK).getByRole('slider')).toHaveAttribute('aria-valuetext', 'Middle');
+  });
+
+  it('is the side a layer was recorded on, and the middle when it is put there', async () => {
+    const { deck, session, user } = await openMixer();
+    await user.click(press('Place'));
+    await session.tape.edit(output('left', { kind: 'layer', layer: 0 }));
+    await says(LAYER, 'Left 100');
+    expect(line(LAYER).getByRole('slider')).toHaveValue('0');
+    await slide(LAYER, 50);
+    await says(LAYER, 'Middle');
+    expect(deck.edit).toHaveBeenLastCalledWith({
+      kind: 'strip',
+      layer: 0,
+      dial: 'place',
+      value: 0.5,
     });
   });
 });

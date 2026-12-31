@@ -1,4 +1,4 @@
-//! Pull into time. What is pulled has to sound as if somebody had written it on the steps.
+//! Quantize. What is pulled has to sound as if somebody had written it on the steps.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use deck_core::{
