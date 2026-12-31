@@ -1,10 +1,10 @@
 //! Which samples a song needs. It takes them along, and lets go of those that nothing plays any more.
 
-use crate::sample::{SAMPLE, Sample};
+use crate::sample::{Cut, SAMPLE, Sample};
 use crate::song::{Layer, Song};
 use crate::span::Clip;
 use crate::synth::Part;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// The sample that this part plays, if its sound is one.
@@ -64,6 +64,36 @@ impl Song {
                 .collect(),
             ..self
         }
+    }
+
+    /// Gives samples another number, wherever they are played.
+    #[must_use]
+    pub fn with_sample_numbers(self, new: &BTreeMap<u64, u64>) -> Self {
+        let of = |id: u64| new.get(&id).copied().unwrap_or(id);
+        let numbered = |part: Part| Part {
+            sample: part.sample.map(|cut| Cut {
+                id: of(cut.id),
+                ..cut
+            }),
+            ..part
+        };
+        let mut song = self.with_all_layers(|mut layer| {
+            for note in &mut layer.notes {
+                note.voice = numbered(note.voice);
+            }
+            layer.sound = layer.sound.map(numbered);
+            layer
+        });
+        song.parts = song.parts.into_iter().map(numbered).collect();
+        let samples = std::mem::take(&mut song.samples);
+        let samples: Vec<_> = samples
+            .into_iter()
+            .map(|sample| Sample {
+                id: of(sample.id),
+                ..sample
+            })
+            .collect();
+        song.with_samples(&samples)
     }
 
     /// Whether a version from before the sampler can open it.
