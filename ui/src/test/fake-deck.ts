@@ -1139,7 +1139,7 @@ export const createFakeDeck = (
         { name: 'Beat', isOff: song.beat.muted },
       ]),
     ),
-    saveApart: vi.fn<Deck['saveApart']>(() =>
+    exportApart: vi.fn<Deck['exportApart']>(() =>
       Promise.resolve({ folder: 'song-1766000000 layers', files: 2, leftOut: [] }),
     ),
     stopApart: vi.fn<Deck['stopApart']>(),

@@ -57,7 +57,7 @@ own screen. Windows is only for developers: the code has to build there, and tha
 | A loop that is kept for other songs: its own sounds, its length, the tempo, hearing it first, throwing it away, a file that is damaged or gone | `ui/src/keeping.test.ts`, `crates/deck-core/tests/kept.rs`, inside `crates/deck-sim/src/loops.rs` |
 | A sound that is kept for every song: the same sample by sample for every synth, its own copy in each song, names, undo, a full disk or a power cut at every step, a file that is damaged, newer or gone | inside `crates/deck-sim/src/sounds.rs`, `ui/src/app-mine.test.ts`, `real-app/sounds.test.ts` |
 | Choosing sounds: every sound is in one family, as it was in the version before, and is found by touch, arrows and letters. Which kinds show, also after a damaged setting or when a version starts with fewer. Recent, favorites and the way back to the sound before | `crates/deck-core/tests/choosing.rs`, `ui/src/choosing.test.ts`, `ui/src/showing.test.ts`, `ui/src/returning.test.ts`, inside `crates/deck-sim/src/used.rs` |
-| Save keeps the song in Songs and makes no sound file. Export keeps it too, and makes one | inside `crates/deck-sim/src/contract.rs`, `ui/src/app-recording.test.ts`, `real-app/window.test.ts` |
+| Save keeps the song in Songs and makes no sound file. Export keeps it too, and makes one, also when it is pressed twice | inside `crates/deck-sim/src/contract.rs` and `crates/deck-sim/src/app.rs`, `ui/src/app-recording.test.ts`, `real-app/window.test.ts` |
 | A sound file for every layer: all equally long, nothing lost or twice, what is off is named, stopping | `ui/src/apart.test.ts`, `crates/deck-core/tests/stems.rs`, inside `crates/deck-sim/src/apart.rs` |
 | The mixer: turned back it is the old song to the last bit, place, delay and reverb of one sound only, room for the kick, off and solo, no clicks, never too loud, and the files for each layer | `crates/deck-core/tests/mixer.rs`, inside `crates/deck-core/src/strip.rs`, `ui/src/mixer.test.ts`, `real-app/mixer.test.ts` |
 | Buttons that are off the screen for now: they are on no page, no knob does them, and a song that uses them says so truthfully and can still be changed | `ui/src/off-screen.test.ts`, `ui/src/calm-pages.test.ts` |
@@ -140,7 +140,7 @@ has a layer that goes round every bar and is silent in one place only, a silence
 every layer, and puts a loop of it in a song with another tempo. A song with two of our own synths, one in a loop
 of one bar, is saved and opened again, and its sound file must stay the same to the last byte. It lets a beat swing and
 looks in the file when the late step begins. It saves
-and opens a song, and checks that all text fits on the 8 inch screen. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
+a song without a sound file, exports one, and opens the song again. It checks that all text fits on the 8 inch screen. It uses a screen and a sound card that are not real, and its only microphone hears what the app plays. It
 only runs on Linux, and needs
 `tauri-driver` and the packages that `.github/workflows/ci.yml` installs. After a change in `real-app` only,
 `pnpm vitest run --root real-app` is enough.

@@ -612,7 +612,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Save and open songs',
     steps: [
-      '[Save] keeps the song itself in Songs: its layers, its beat and what you made on Build.',
+      '[Save] keeps the whole song in Songs: layers, beat, parts, sounds, effects, mixer and recordings.',
       'Press [Songs] to see your songs, with the newest first. Pick one to go on with it.',
       'A saved song keeps later changes by itself.',
       'Open another song or begin a new one when you like. The one you were making stays in Songs.',

@@ -384,6 +384,7 @@ export const createTape = (deck: Deck, { say, chosen, onfirst, begun }: Around) 
       say(message);
     },
     exportSound: async () => {
+      say('Making the sound file');
       const message = await deck.exportSound().then(
         (name) => `Exported to Music: ${name}.wav`,
         (problem: unknown) => `No sound file: ${String(problem)}`,
