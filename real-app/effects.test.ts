@@ -6,7 +6,7 @@ import type { Everything } from '../ui/src/types/Everything';
 import type { KeptLoop } from '../ui/src/types/KeptLoop';
 import type { RigChange } from '../ui/src/types/RigChange';
 import { type App, createApp } from './app';
-import { hear, SAVED, exportAgain, exportSong, STATUS, STEPS_ON } from './checks';
+import { hear, SAVED, exportAgain, exportSong, STATUS, STEPS_ON, openSteps } from './checks';
 import { openSoundFile } from './sound-file';
 import { until } from './until';
 
@@ -39,7 +39,7 @@ const beginWithKick = async () => {
   await app.press('New');
   await app.set('Loop', '2 bars');
   await app.press('Pad 1');
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await app.pressOnScreen('Step 1 of pad 1');
   await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
 };

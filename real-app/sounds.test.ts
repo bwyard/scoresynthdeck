@@ -2,7 +2,16 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, showSound, SOUNDS, STATUS, expectRoom, soundOf } from './checks';
+import {
+  hear,
+  hearNothing,
+  showSound,
+  SOUNDS,
+  STATUS,
+  expectRoom,
+  soundOf,
+  openSteps,
+} from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -78,7 +87,7 @@ describe('a sound that somebody changed', () => {
   });
 
   it('stays in the song as it was when it is thrown away', async () => {
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 5');
     const before = await soundOf(app);
     writeFileSync(join(app.songs, 'sound-7.json'), '{ half');

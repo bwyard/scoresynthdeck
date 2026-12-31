@@ -8,16 +8,26 @@
     isPlaying?: boolean;
     /** Says that there is a list to pick from. */
     hasList?: boolean;
+    /** Says that there is less room, so that a shorter name takes two lines too. */
+    isTight?: boolean;
   };
   /** What the page is about. A touch opens what else it can be. */
-  const { name, opens, onclick, colour, isPlaying = false, hasList = false }: Props = $props();
+  const {
+    name,
+    opens,
+    onclick,
+    colour,
+    isPlaying = false,
+    hasList = false,
+    isTight = false,
+  }: Props = $props();
   /** More letters than there is room for on one line. */
-  const LONG = 16;
+  const long = $derived(isTight ? 9 : 16);
 </script>
 
 <button
   type="button"
-  class={{ long: name.length > LONG }}
+  class={{ long: name.length > long }}
   aria-label="{opens}, {name}"
   onclick={() => onclick()}
 >
@@ -49,6 +59,7 @@
   }
   /* It takes two lines, and leaves room for the hint beside it. */
   .long {
+    min-width: min-content;
     max-width: 10.5rem;
   }
   .long > strong {

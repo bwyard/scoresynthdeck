@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { ALL_ON_SCREEN, button } from './test/app';
+import { ALL_ON_SCREEN, button, openSteps } from './test/app';
 import { openKnobs } from './test/open-knobs';
 
 const LENGTH = { name: 'How long a step is' };
@@ -10,7 +10,7 @@ const steps = () =>
     .map((one) => one.getAttribute('aria-label')?.replace('Step ', ''));
 const openBeat = async (isDevice = true) => {
   const opened = await openKnobs(isDevice, {}, ALL_ON_SCREEN);
-  await opened.user.click(button('Beat'));
+  await openSteps(opened.user);
   if (isDevice) {
     await opened.user.click(button('More'));
     await opened.user.click(button('Show them on the steps'));
@@ -68,6 +68,21 @@ describe('how long the steps of the beat are', () => {
     expect(screen.getByRole('group', LENGTH)).toHaveTextContent('Quarter');
     // The 32nd from before is still there.
     expect(steps()).toEqual(['1', '2', '3, 1 note after it', '4']);
+  });
+
+  it('says which notes are on another page, as those are heard too', async () => {
+    const { user } = await openBeat();
+    await user.click(button('Step 1'));
+    await user.click(button('Step 2'));
+    await user.click(button('Step 9'));
+    await user.click(button('Shorter steps'));
+    expect(screen.getByRole('group', LENGTH)).toHaveTextContent('16th Triplet');
+    const between = '1 note between the steps. See 16th';
+    expect(screen.getByText(`1 more in Beats 3 and 4. ${between}`)).toBeVisible();
+    await user.click(button('Next beats'));
+    expect(screen.getByText(`1 more in Beats 1 and 2. ${between}`)).toBeVisible();
+    await user.click(button('Longer steps'));
+    expect(screen.queryByText(/more in|between the steps/)).toBeNull();
   });
 
   it('changes no note, and says which notes are between the steps', async () => {

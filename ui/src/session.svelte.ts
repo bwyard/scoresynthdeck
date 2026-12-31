@@ -4,6 +4,7 @@ import { createBrowsing } from './browsing.svelte';
 import type { Deck, Listeners, News as Told } from './deck';
 import { effectBy, effectSliders, effectTo } from './effects';
 import { createCoach } from './guiding.svelte';
+import { createGrid } from './grid.svelte';
 import { createDrawing } from './drawing.svelte';
 import { createBeat } from './beat';
 import { createBeating } from './beating.svelte';
@@ -44,12 +45,12 @@ import { createMaster } from './master.svelte';
 import { createMore, type Paged } from './more.svelte';
 import { createMidi } from './midi.svelte';
 import { createSharing } from './sharing.svelte';
-import { type Before, isSameSound, keptAt, pickedNow, placeInMine } from './mine';
+import { type Before, isSameSound, isSameVoice, keptAt, pickedNow, placeInMine } from './mine';
 import { createMine } from './mine.svelte';
 import { createMixer } from './mixer.svelte';
 import { createMixing } from './mixing';
 import { showsAllBut, type Unclear } from './off-screen';
-import { inRange, isShown, movedBy, movedTo, noteName } from './notes';
+import { inRange, isShown, MIDDLE_C, movedBy, movedTo, noteName } from './notes';
 import { isStill, moveBy, movementSliders, moveTo, STILL } from './movement';
 import { PIANO, setKnob, turned, VOLUME_KNOB } from './parts';
 import { createHolding } from './holding';
@@ -85,7 +86,6 @@ import type { Part } from './types/Part';
 import type { Sound } from './types/Sound';
 import type { Switch } from './types/Switch';
 
-const MIDDLE_C = 60;
 const POINTS = 512;
 const PREVIEW = 500;
 /** Who plays a sound that is only tried. */
@@ -104,6 +104,7 @@ const FASTER = 5;
 export type Side =
   | 'pads'
   | 'beat'
+  | 'grid'
   | 'steps'
   | 'layers'
   | 'sweep'
@@ -186,9 +187,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   let previewEnd: ReturnType<typeof setTimeout> | undefined;
 
   const part = $derived(parts[selected]);
-  const sound = $derived(
-    part?.sound === SAMPLE ? (sampler ?? undefined) : part && sounds[part.sound],
-  );
+  const soundOf = (settings: Part | undefined) =>
+    settings?.sound === SAMPLE ? (sampler ?? undefined) : settings && sounds[settings.sound];
+  const sound = $derived(soundOf(part));
 
   const say = (next: string) => {
     said = { text: next, during: lasting };
@@ -211,11 +212,18 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     },
     begun: () => {
       mixer.leave();
+      grid.forget();
     },
   });
   const wear = (dressed: Dressed) => {
     ({ parts } = dressed);
     tape.show(dressed.song);
+  };
+  const wearPicked = (dressed: Dressed) => {
+    const before = parts[PIANO];
+    wear(dressed);
+    const now = parts[PIANO];
+    if (before && now && !isSameVoice(before, now)) grid.picked();
   };
   const stage = createStage({ deck, say, wear });
   const looping = createLooping({
@@ -245,14 +253,14 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     parts: () => parts,
     selected: () => selected,
     say,
-    wear,
+    wear: wearPicked,
     wearKit: (open) => wearKit(open),
   });
   const capture = createCapture({
     deck,
     selected: () => selected,
     say,
-    wear,
+    wear: wearPicked,
     look: sampling.look,
   });
 
@@ -386,6 +394,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       picked = from ? { ...picked, [at]: from } : without(picked, at);
       wasBefore = { ...wasBefore, [at]: before };
       recent.took(at);
+      if (at === PIANO) grid.goBack();
       tryOut();
     },
   });
@@ -417,6 +426,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   /** While the beat is open, the piano keys play the sound that is chosen there. */
   const keysPart = $derived.by(() => {
     if (side === 'beat') return selected;
+    if (side === 'grid') return grid.part;
     return side === 'steps' ? listing.writing.keysPart : PIANO;
   });
   let toldKeys = PIANO;
@@ -513,7 +523,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     aims = { ...aims, [at]: aim };
     const isWanted = () => aims[at] === aim;
     const isUsed = await sampling.doing('Not used', async () => {
-      if (isWanted()) await USES[next.list](at, next);
+      if (!isWanted()) return;
+      await USES[next.list](at, next);
+      if (at === PIANO) grid.picked();
     });
     if (!isWanted()) return;
     aims = without(aims, at);
@@ -536,6 +548,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       return;
     }
     useReady(selected, next);
+    if (selected === PIANO) grid.picked();
     tryOut();
   };
   /** Goes on in the list the sound came from. */
@@ -574,6 +587,23 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   const paged: Partial<Record<Side, Paged>> = { steps: listing };
   const more = createMore(() => paged[side]);
   const layering = createLayering({ tape, say });
+  const grid = createGrid({
+    tape,
+    layering,
+    listing,
+    side: () => side,
+    parts: () => parts,
+    selected: () => selected,
+    select: (next) => {
+      selected = next;
+    },
+    name: padName,
+    toggleHit,
+    slidersOf: (settings) => slidersOf(soundOf(settings), settings),
+    play: deck.play,
+    go: (next) => show(next),
+    say,
+  });
   const sweeping = createSweeping({
     tape,
     layering,
@@ -619,6 +649,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     groups: mixing,
     mixer,
     build: arranging,
+    grid,
     steps: listing,
     layers: layering,
     sweep: sweeping,
@@ -657,9 +688,11 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   /** What every knob does now. */
   const dials = $derived.by(() => {
     if (side === 'theremin') return [];
+    if (side === 'grid') return grid.dials;
     return choosing ? [...choosing.dials, volumeSlider(part)] : own;
   });
-  const chooserFor = (knob: number) => (knob === VOLUME_KNOB ? undefined : choosing);
+  const chooserFor = (knob: number) =>
+    knob === VOLUME_KNOB && side !== 'grid' ? undefined : choosing;
   const turnTo = (knob: number, value: number) => {
     if (side === 'theremin') return;
     const chooser = chooserFor(knob);
@@ -710,6 +743,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     mine.forget();
     returning.forget();
     recent.renew();
+    grid.went(next);
     side = next;
     if (next === 'beat') browsing.goHome();
   };
@@ -748,6 +782,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     ({ sounds, sampler, groups, switches, parts } = all);
     returning.forget();
     recent.renew();
+    grid.forget();
     mixer.leave();
     front = all.device ? 'deck' : 'computer';
     master.show(all.volume);
@@ -784,7 +819,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       return undefined;
     },
     sounds: () => show('sounds'),
-    beat: () => show('beat'),
+    beat: () => show('grid'),
     songs: () => show('songs'),
     build: () => show('build'),
     settings: () => show('settings'),
@@ -870,15 +905,20 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
   };
 
   /** Whether it is the sound that was tried just now, and not a key. */
-  const isTried = (event: DeckEvent) =>
-    event.kind === 'noteOn' && event.part === tried?.part && performance.now() - tried.at < TRIED;
+  const isTriedOn = (at: number) => at === tried?.part && performance.now() - tried.at < TRIED;
+  const isTried = (event: DeckEvent) => event.kind === 'noteOn' && isTriedOn(event.part);
+  const played = (at: number, note: number) => {
+    if (!isTriedOn(at)) grid.heard(at, note);
+  };
   const follow = (event: DeckEvent) => {
     lights.follow(event);
     if (!isTried(event)) listing.writing.heard(event);
     // The keys say so themselves. An arpeggio goes on while somebody hits a pad.
     if (event.kind !== 'noteOn' || event.part === PIANO) return;
-    selected = event.part;
+    if (side === 'grid') grid.hit(event.part);
+    else selected = event.part;
     hear(event.part, event.note);
+    played(event.part, event.note);
   };
   /**
    * A MIDI keyboard never says that its octave buttons were pressed. Its next key does. With more keys than the
@@ -892,7 +932,9 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     showKey(note);
     // In the beat the keys play the chosen sound. On the other pages they are the piano.
     if (keysPart === PIANO) selected = PIANO;
-    if (selected === PIANO) hear(PIANO, note);
+    if (selected !== PIANO) return;
+    hear(PIANO, note);
+    played(PIANO, note);
   };
   const touched = (control: Told['control']) => {
     if (control.kind === 'lowest') lowest = control.note;
@@ -1054,6 +1096,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     repeating,
     talking,
     beating,
+    grid,
     /** The list of steps, where every note can be changed. */
     listing,
     /** How loud every layer of the open part is, and the beat. */
@@ -1213,8 +1256,10 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
         $effect(tellKeys);
         $effect(listing.hearing.tell);
         $effect(mixer.tell);
+        $effect(grid.follow);
         $effect(() => {
-          deck.knobsTurn(selected);
+          if (side === 'grid') deck.knobsTurn(grid.part, grid.layer ?? null);
+          else deck.knobsTurn(selected, null);
         });
         $effect(() => {
           deck.playsWhole(tape.isWhole);

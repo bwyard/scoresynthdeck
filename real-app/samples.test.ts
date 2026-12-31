@@ -2,7 +2,7 @@ import { copyFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, SAVED, STATUS, expectRoom } from './checks';
+import { hear, hearNothing, SAVED, STATUS, expectRoom, openNotes } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -146,9 +146,7 @@ describe('a sample', () => {
   });
 
   it('comes back with its song, and a song that misses it says so', async () => {
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
+    await openNotes(app);
     await app.press('Note 60');
     await app.pressOnScreen('Add C4');
     await app.press('Save');

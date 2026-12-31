@@ -3,19 +3,19 @@ import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import type { Arrow } from './steer';
 import type { Unclear } from './off-screen';
-import { ALL_ON_SCREEN, inMore } from './test/app';
+import { ALL_ON_SCREEN, inMore, openNotes } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
 import { TUNE, VOICE, line, pickShown, shownNow } from './test/steps';
 
-const openSteps = async (layers: Layer[] = [TUNE], hidden?: readonly Unclear[]) => {
+const openLines = async (layers: Layer[] = [TUNE], hidden?: readonly Unclear[]) => {
   const all = await openKnobs(true, {}, hidden);
   all.session.calm.toggle('every line');
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers });
   await all.user.click(screen.getByRole('button', { name: 'Build' }));
-  await all.user.click(screen.getByRole('button', { name: 'Notes' }));
+  await openNotes(all.user);
   await screen.findByRole('group', { name: 'Change it' });
   return {
     ...all,
@@ -38,7 +38,7 @@ describe('two quick presses of Later', () => {
       part: 0,
       chance: 100,
     }));
-    const { session } = await openSteps([{ ...TUNE, notes: chord }]);
+    const { session } = await openLines([{ ...TUNE, notes: chord }]);
     const { listing, tape } = session;
     listing.goTo(1);
     await Promise.all([listing.move(1), listing.move(1), listing.nudge('note', 1)]);
@@ -50,7 +50,7 @@ describe('two quick presses of Later', () => {
   });
 
   it('move a note of the beat twice', async () => {
-    const { session } = await openSteps();
+    const { session } = await openLines();
     const { listing, tape } = session;
     await tape.edit({ kind: 'step', part: 3, step: 0, note: 35 });
     listing.show({ kind: 'beat', part: 3 });
@@ -62,7 +62,7 @@ describe('two quick presses of Later', () => {
 
 describe('the list of steps', () => {
   it('shows every step of a layer, with its notes', async () => {
-    await openSteps();
+    await openLines();
     expect(
       within(screen.getByRole('group', { name: 'Steps' })).getAllByRole('button'),
     ).toHaveLength(32);
@@ -72,7 +72,7 @@ describe('the list of steps', () => {
   });
 
   it('has a word above the loudness and the length, but not for the beat', async () => {
-    const { session } = await openSteps();
+    const { session } = await openLines();
     const words = () =>
       [...document.querySelectorAll('.headings small')].map((word) => word.textContent);
     expect(words()).toEqual(['Note', 'Loud', 'Long']);
@@ -83,20 +83,20 @@ describe('the list of steps', () => {
   });
 
   it('is a page of Build, and goes back to the parts', async () => {
-    const { user } = await openSteps();
+    const { user } = await openLines();
     expect(line('Build')).toHaveAttribute('aria-current', 'page');
     await inMore(user, 'All parts');
     expect(line('Copy')).toBeVisible();
   });
 
   it('has lines that are thinner than the buttons, so that more of them fit', async () => {
-    await openSteps();
+    await openLines();
     expect(getComputedStyle(line('Bar 2, step 1, empty')).minHeight).toMatch(/^0(px)?$/);
     expect(getComputedStyle(line('Next line')).minHeight).toBe('44px');
   });
 
   it('has no accessibility mistakes', async () => {
-    await openSteps();
+    await openLines();
     const { violations } = await axe.run(document.body, {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });
@@ -104,7 +104,7 @@ describe('the list of steps', () => {
   });
 
   it('changes a note with the knobs, and leaves the volume where it is', async () => {
-    const { deck, turn, names } = await openSteps();
+    const { deck, turn, names } = await openLines();
     expect(names()).toEqual(['Line', 'Note', 'Loudness', 'Length', 'This sound']);
     turn(0, 2);
     await waitFor(() => {
@@ -128,7 +128,7 @@ describe('the list of steps', () => {
   });
 
   it('has only the knob for the line where there is no note', async () => {
-    const { turn, names } = await openSteps();
+    const { turn, names } = await openLines();
     turn(0, 1);
     await waitFor(() => {
       expect(names()).toEqual(['Line', 'This sound']);
@@ -137,7 +137,7 @@ describe('the list of steps', () => {
   });
 
   it('adds and takes away by touch, with the sound that is chosen', async () => {
-    const { deck, user } = await openSteps();
+    const { deck, user } = await openLines();
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     await user.click(line('Bar 1, step 2, empty'));
     expect(deck.edit).not.toHaveBeenCalled();
@@ -162,7 +162,7 @@ describe('the list of steps', () => {
   });
 
   it('puts more notes on one step, for a chord', async () => {
-    const { deck, user } = await openSteps();
+    const { deck, user } = await openLines();
     const play = (note: number) => {
       deck.tell('live', { kind: 'noteOn', part: 3, note, velocity: 1 });
     };
@@ -185,7 +185,7 @@ describe('the list of steps', () => {
   });
 
   it('lets a note be heard when somebody goes to it, but not in between what plays', async () => {
-    const { deck, user, session } = await openSteps();
+    const { deck, user, session } = await openLines();
     await user.click(line('Bar 1, step 2, empty'));
     expect(deck.hear).not.toHaveBeenCalled();
     await user.click(line(/step 3, E4/));
@@ -202,7 +202,7 @@ describe('the list of steps', () => {
   });
 
   it('goes to the first and the last step, and no further', async () => {
-    const { turn, user } = await openSteps();
+    const { turn, user } = await openLines();
     await user.click(line('Line before'));
     expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
     turn(0, 99);
@@ -225,7 +225,7 @@ describe('the list of steps', () => {
       part: 0,
       chance: 100,
     };
-    const { deck, user } = await openSteps([{ ...TUNE, notes: [...TUNE.notes, later] }]);
+    const { deck, user } = await openLines([{ ...TUNE, notes: [...TUNE.notes, later] }]);
     await user.click(line(/^Bar 1, step 3/));
     deck.hear.mockClear();
     await user.click(line('Next bar'));
@@ -241,7 +241,7 @@ describe('the list of steps', () => {
   });
 
   it('has no other bar to jump to in the beat', async () => {
-    const { session } = await openSteps();
+    const { session } = await openLines();
     session.listing.show({ kind: 'beat', part: 3 });
     await waitFor(() => {
       expect(line('Next bar')).toBeDisabled();
@@ -250,7 +250,7 @@ describe('the list of steps', () => {
   });
 
   it('shows what Undo brings back', async () => {
-    const { deck, user, session } = await openSteps();
+    const { deck, user, session } = await openLines();
     const { song } = session.tape;
     await user.click(line('Take out'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, empty');
@@ -263,7 +263,7 @@ describe('the list of steps', () => {
   });
 
   it('moves a note to another step, one at a time, and not out of the loop', async () => {
-    const { deck, user } = await openSteps();
+    const { deck, user } = await openLines();
     await user.click(line('Earlier'));
     expect(deck.edit).not.toHaveBeenCalled();
     await user.click(line('Later'));
@@ -278,7 +278,7 @@ describe('the list of steps', () => {
   });
 
   it('puts a late note right on its step', async () => {
-    const { deck, user } = await openSteps([TUNE], ALL_ON_SCREEN);
+    const { deck, user } = await openLines([TUNE], ALL_ON_SCREEN);
     expect(screen.queryByRole('button', { name: /^Put on step/ })).toBeNull();
     await user.click(line(/step 3, E4/));
     await user.click(line('Put on step 3'));
@@ -300,14 +300,14 @@ describe('the list of steps', () => {
       part: 0,
       chance: 100,
     };
-    const { user } = await openSteps([{ ...TUNE, notes: [early] }], ALL_ON_SCREEN);
+    const { user } = await openLines([{ ...TUNE, notes: [early] }], ALL_ON_SCREEN);
     await user.click(line(/^Bar 2, step 16, C4/));
     await user.click(line('Put on step 1'));
     expect(chosen()).toHaveAccessibleName('Bar 1, step 1, C4, loudness 80, length 1');
   });
 
   it('moves a note of the beat, but not over another one', async () => {
-    const { deck, user } = await openSteps([]);
+    const { deck, user } = await openLines([]);
     await user.click(line('Add C4'));
     await user.click(line('Later'));
     const part = 0;
@@ -324,7 +324,7 @@ describe('the list of steps', () => {
   });
 
   it('writes a tune from nothing, in a new layer', async () => {
-    const { deck, session, user } = await openSteps([]);
+    const { deck, session, user } = await openLines([]);
     await inMore(user, 'New layer');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'newLayer' });
     expect(shownNow()).toHaveTextContent('1 Empty');
@@ -349,7 +349,7 @@ describe('the list of steps', () => {
   });
 
   it('opens the new layer when there are others, and none while it records', async () => {
-    const { deck, session, user } = await openSteps([TUNE, VOICE]);
+    const { deck, session, user } = await openLines([TUNE, VOICE]);
     await inMore(user, 'New layer');
     expect(shownNow()).toHaveTextContent('3 Empty');
     await session.commands.record();
@@ -359,19 +359,19 @@ describe('the list of steps', () => {
   });
 
   it('says which sound the first note of an empty layer gets', async () => {
-    await openSteps([{ ...TUNE, sounds: [], notes: [] }]);
+    await openLines([{ ...TUNE, sounds: [], notes: [] }]);
     expect(screen.getByText('A note here gets Classic synth')).toBeVisible();
   });
 
   it('adds the first note to an empty layer', async () => {
-    const { user } = await openSteps([{ ...TUNE, sounds: [], notes: [] }]);
+    const { user } = await openLines([{ ...TUNE, sounds: [], notes: [] }]);
     expect(shownNow()).toHaveTextContent('1 Empty');
     await user.click(line('Add C4'));
     expect(chosen()).toHaveAccessibleName(/^Bar 1, step 1, C4/);
   });
 
   it('adds and takes away with OK, and twice quickly is on and off', async () => {
-    const { deck, press } = await openSteps();
+    const { deck, press } = await openLines();
     line('Bar 1, step 2, empty').focus();
     press('ok');
     await waitFor(() => {
@@ -391,7 +391,7 @@ describe('the list of steps', () => {
   });
 
   it('changes the line it was turned on, also when the first knob is quicker', async () => {
-    const { turn } = await openSteps();
+    const { turn } = await openLines();
     turn(1, 1);
     turn(1, 1);
     turn(0, 2);
@@ -400,7 +400,7 @@ describe('the list of steps', () => {
   });
 
   it('changes nothing while it records, and says why', async () => {
-    const { deck, turn, session, user } = await openSteps();
+    const { deck, turn, session, user } = await openLines();
     await session.commands.record();
     turn(1, 1);
     expect(await screen.findByText('Finish the recording first')).toBeVisible();
@@ -413,7 +413,7 @@ describe('the list of steps', () => {
   });
 
   it('says so when a layer has no notes to change', async () => {
-    const { user, names } = await openSteps([TUNE, VOICE]);
+    const { user, names } = await openLines([TUNE, VOICE]);
     await pickShown(user, '2 Microphone');
     expect(screen.getByText(/It has no notes to change/)).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull();
@@ -421,7 +421,7 @@ describe('the list of steps', () => {
   });
 
   it('shows the beat of a sound, where only the note can be changed', async () => {
-    const { deck, turn, names, user } = await openSteps([]);
+    const { deck, turn, names, user } = await openLines([]);
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     await waitFor(() => {
       expect(shownNow()).toHaveTextContent('Beat of pad 3, Kick B1');
@@ -440,7 +440,7 @@ describe('the list of steps', () => {
   });
 
   it('marks what plays, and follows it until somebody chooses a line', async () => {
-    const { deck, session, turn } = await openSteps();
+    const { deck, session, turn } = await openLines();
     expect(session.listing.isFollowing).toBe(false);
     await session.commands.play();
     deck.tell('step', 2);

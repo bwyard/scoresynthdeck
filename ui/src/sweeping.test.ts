@@ -8,7 +8,7 @@ import { EMPTY, TICKS_IN_BAR } from './song';
 import { sizesUpTo } from './sweeping.svelte';
 import { slopeOf, straightMove } from './slope';
 import { sweepName } from './sweep';
-import { ALL_ON_SCREEN, button, status } from './test/app';
+import { ALL_ON_SCREEN, button, status, openNotes } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
@@ -134,7 +134,7 @@ describe('a slow move between the other layers', () => {
       song: { ...EMPTY, layers: [MOVE, ORGAN] },
     });
     await user.click(button('Build'));
-    await user.click(button('Notes'));
+    await openNotes(user);
     await user.click(button(/^What to show/));
     const choices = within(screen.getByRole('group', { name: 'What to show' }));
     expect(choices.queryByRole('button', { name: /move/ })).toBeNull();

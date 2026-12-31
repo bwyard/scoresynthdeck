@@ -5,6 +5,7 @@ import { beatOf, beatSteps, stepText } from './hits';
 import { beatRows, layerRows, nextIn, rowText } from './listing';
 import type { Arrow } from './steer';
 import { NEW_LAYER } from './test/fake-deck';
+import { openNotes, openSteps } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';
@@ -32,7 +33,7 @@ const openExtras = async (more: Partial<Song> = {}) => {
   const { song } = await all.deck.everything();
   all.deck.start({ ...song, layers: [TUNE], ...more });
   await all.user.click(line('Build'));
-  await all.user.click(line('Notes'));
+  await openNotes(all.user);
   const { deck, session, user } = all;
   await user.click(line('More'));
   await user.click(line('Extras'));
@@ -131,7 +132,7 @@ describe('how often a note plays', () => {
       how: { kind: 'hitChance', part: 3, at: 0, chance: 50 },
     });
     session.hearPart(3);
-    await user.click(line('Beat'));
+    await openSteps(user);
     const step = screen.getByRole('button', { name: 'Step 1, plays 50%' });
     expect(step).toHaveTextContent('50%');
     expect(line('Step 2')).not.toHaveTextContent('%');
@@ -192,7 +193,7 @@ describe('the page of the extras', () => {
     await user.click(line('Extras'));
     await user.click(line('Main'));
     await user.click(line('Build'));
-    await user.click(line('Notes'));
+    await openNotes(user);
     expect(line('Take out')).toBeVisible();
     expect(screen.queryByRole('group', { name: 'Chance' })).toBeNull();
   });

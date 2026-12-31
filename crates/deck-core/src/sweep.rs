@@ -364,6 +364,36 @@ impl Layer {
             sounds
         })
     }
+
+    pub fn voice(&self) -> Option<&Part> {
+        match self.whose().as_slice() {
+            [] => self.sound.as_ref(),
+            [_] => self.notes.first().map(|note| &note.voice),
+            _ => None,
+        }
+    }
+
+    /// A turned knob leaves the others alone, such as the word of a robot voice.
+    pub(crate) fn give(&mut self, voice: &Part, knob: Option<u8>) {
+        if self.voice().is_none() {
+            return;
+        }
+        let voices = self.notes.iter_mut().map(|note| &mut note.voice);
+        for own in voices.chain(&mut self.sound) {
+            let Some(knob) = knob.map(usize::from) else {
+                *own = Part {
+                    volume: own.volume,
+                    stops: own.stops,
+                    strip: own.strip,
+                    ..*voice
+                };
+                continue;
+            };
+            if let (Some(own), Some(turned)) = (own.knobs.get_mut(knob), voice.knobs.get(knob)) {
+                *own = *turned;
+            }
+        }
+    }
 }
 
 impl Song {

@@ -1,13 +1,13 @@
 import { fireEvent, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, open } from './test/app';
+import { button, open, openSteps } from './test/app';
 
 const swing = () => screen.getByRole('slider', { name: 'Swing' });
 
 describe('the swing of a song', () => {
   it('is set beside its speed on the deck, and Undo takes it back', async () => {
     const { deck, user } = await open({ device: true });
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('More'));
     expect(swing()).toHaveValue('0');
     expect(swing()).toHaveAttribute('aria-valuetext', '0 %');
@@ -20,7 +20,7 @@ describe('the swing of a song', () => {
 
   it('is in the window with one sound, and not between the buttons that never move', async () => {
     const { user } = await open();
-    await user.click(button('Beat'));
+    await openSteps(user);
     expect(screen.queryByRole('slider', { name: 'Swing' })).toBeNull();
     await user.click(button('Show one sound'));
     await user.click(button('More'));

@@ -14,7 +14,10 @@ use serde::Serialize;
 pub(crate) const CURRENT: &str = "current";
 
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-pub(crate) const FORMAT: u32 = 8;
+pub(crate) const FORMAT: u32 = 9;
+
+/// A song in which no layer keeps a sound for its first note.
+const RIGS: u32 = 8;
 
 /// A song without the second lot of sounds of Score and without effects made of boxes, in which nobody typed the name of
 /// a part and no knob turns by itself.
@@ -53,8 +56,14 @@ struct Page<'a> {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_second_lot() || song.has_own_names() || song.has_sweeps() || !song.has_no_rigs() {
+    if song.has_waiting_sounds() {
         FORMAT
+    } else if song.has_second_lot()
+        || song.has_own_names()
+        || song.has_sweeps()
+        || !song.has_no_rigs()
+    {
+        RIGS
     } else if song.has_extras() {
         CHANCE
     } else if !song.has_first_mixer() || song.has_hits_between() || song.has_layers_together() {

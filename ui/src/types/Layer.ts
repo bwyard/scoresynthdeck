@@ -2,6 +2,7 @@
 import type { Line } from "./Line";
 import type { Note } from "./Note";
 import type { Output } from "./Output";
+import type { Part } from "./Part";
 import type { SlowKnob } from "./SlowKnob";
 import type { Strip } from "./Strip";
 import type { Sweep } from "./Sweep";
@@ -15,7 +16,7 @@ volume: number, strip: Strip,
 /**
  * The names of the sounds in it.
  */
-sounds: Array<string>, 
+sounds: Array<string>, voice?: Part, 
 /**
  * The knobs of its sound that can be turned slowly. With more than one sound it has none.
  */

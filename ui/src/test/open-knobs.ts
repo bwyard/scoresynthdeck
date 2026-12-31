@@ -16,7 +16,7 @@ export const openKnobs = async (
 ) => {
   const deck = createFakeDeck({ device, ...start });
   const session = createSession(deck, createStore(), hidden);
-  const { unmount } = render(App, { session });
+  const { container, unmount } = render(App, { session });
   await waitFor(() => {
     if (session.device !== device || session.parts.length === 0) throw new Error('Not open yet');
   });
@@ -24,6 +24,7 @@ export const openKnobs = async (
   return {
     deck,
     session,
+    container,
     unmount,
     user: userEvent.setup(),
     shape: screen.getByRole('button', { name: 'Shape' }),

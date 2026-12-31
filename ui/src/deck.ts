@@ -159,8 +159,8 @@ export const deck = {
     send('keys_play', { part });
   },
   /** Which part the knobs of a MIDI device change from now on. */
-  knobsTurn: (part: number) => {
-    send('knobs_turn', { part });
+  knobsTurn: (part: number, layer: number | null) => {
+    send('knobs_turn', { part, layer });
   },
   midi: () => invoke<Midi>('midi'),
   /** Gives this job to whatever is touched next on a MIDI device. Without a job it stops waiting. */

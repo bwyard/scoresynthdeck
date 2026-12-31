@@ -29,16 +29,19 @@ describe('help', () => {
     await user.click(button('Help'));
     await user.click(button('Make a beat'));
     await user.click(button('Show me on the deck'));
-    expect(button('Beat')).toHaveAttribute('data-pointed');
-    await user.click(button('Beat'));
+    expect(button('Beat grid')).toHaveAttribute('data-pointed');
+    await user.click(button('Beat grid'));
     await user.click(button('Next'));
-    expect(button('Beat')).not.toHaveAttribute('data-pointed');
-    await user.click(button('Step 5 of pad 1'));
+    expect(button('Beat grid')).not.toHaveAttribute('data-pointed');
+    await user.click(button('Add'));
+    await user.click(button(/^Pad 1,/));
+    await user.click(button('Add this sound'));
+    await user.click(button('Next'));
+    await user.click(button('Step 5 of Kick A1'));
     expect(deck.edit).toHaveBeenCalled();
-    await user.click(button('Next'));
-    expect(button(/^Pad 3,/)).toHaveAttribute('data-pointed');
+    expect(button('Undo')).toHaveAttribute('data-pointed');
     await user.click(button('Close'));
-    expect(button(/^Pad 3,/)).not.toHaveAttribute('data-pointed');
+    expect(button('Undo')).not.toHaveAttribute('data-pointed');
     expect(button('Help')).toBeVisible();
   });
 
@@ -63,7 +66,7 @@ describe('help', () => {
     await user.click(button('Keys on your keyboard'));
     expect(screen.getByText('F1')).toBeVisible();
     await user.keyboard('{Escape}');
-    expect(button('Beat')).toBeVisible();
+    expect(button('Beat grid')).toBeVisible();
   });
 
   it('is on the deck too', async () => {

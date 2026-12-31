@@ -101,13 +101,16 @@ const rowsFrom = (
       : [{ step, ticks, nth: 0 }];
   });
 
-/** A line for every note of a layer, and one for every step without any. */
-export const layerRows = ({ notes, sounds }: Layer, bars: number, ticks = STEP_TICKS) => {
-  const inTime = notes
+export const inTime = (notes: readonly Note[]) =>
+  notes
     .map((note, index) => ({ note, index }))
     .toSorted((one, other) => one.note.at - other.note.at);
+
+/** A line for every note of a layer, and one for every step without any. */
+export const layerRows = ({ notes, sounds }: Layer, bars: number, ticks = STEP_TICKS) => {
+  const all = inTime(notes);
   return rowsFrom((bars * TICKS_IN_BAR) / ticks, ticks, (step) =>
-    inTime
+    all
       .filter(({ note }) => Math.floor(note.at / ticks) === step)
       .map(({ note, index }) => listed(note, index, sounds.length > 1, ticks)),
   );
@@ -173,9 +176,9 @@ export const rowText = (row: Row) => {
 };
 
 /** Why a layer has no lines, if it has none. */
-export const closedText = ({ notes, sounds, lines, sweep }: Layer) => {
+export const closedText = ({ notes, sounds, lines, sweep, voice }: Layer) => {
   if (sweep) return 'This turns a knob. It has no notes to change.';
-  if (notes.length > 0 || sounds.length === 0) return undefined;
+  if (notes.length > 0 || voice || sounds.length === 0) return undefined;
   return lines.length > 0
     ? 'This is a line of the theremin. You can change it in Theremin, with Draw.'
     : 'This is what the microphone recorded. It has no notes to change.';
