@@ -17,12 +17,12 @@
     /** What the page is about. */
     children: Snippet;
   };
-  /** The same on Build, Beat and Notes: how long the loop is, what the page is about, and More. */
+  /** The same on Build, Steps of this sound and Notes: how long the loop is, what the page is about, and More. */
   const { session, hint, about, where, children }: Props = $props();
   const before = untrack(() => session.news.said);
 </script>
 
-<header role="group" aria-label="Where you are">
+<header role="group" aria-label="Where you are" class={{ full: session.grid.isFrom }}>
   <BackToGrid {session} />
   <LoopButton looping={session.looping} />
   {@render children()}
@@ -54,6 +54,16 @@
   }
   header > :global(button:last-child) {
     width: 5em;
+  }
+  /* With one more button, a word goes below another one before the name or the words beside it are cut. */
+  .full > :global(button:nth-child(-n + 2)),
+  .full > :global(button:nth-child(4)) {
+    flex-shrink: 1;
+    min-width: min-content;
+    white-space: normal;
+  }
+  .full > div {
+    flex: 1 0 8.5rem;
   }
   div {
     flex: 1;

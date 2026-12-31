@@ -285,8 +285,8 @@ const lookInGrid = async (app: App) => {
   await app.pressOnScreen('More');
   const inMore = await mistakesOn('Beat grid, More');
   await app.pressOnScreen('Close');
-  await app.press('Undo');
-  await app.pressOnScreen('Main');
+  // The real deck has Undo beside its screen, and not in the window.
+  await goBy(app, ['Main', 'Build', 'More', 'Layers', 'Take this layer out', 'Main']);
   return [...inRows, ...inMore];
 };
 
