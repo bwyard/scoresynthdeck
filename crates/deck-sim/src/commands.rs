@@ -3,7 +3,7 @@
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use crate::apart::{self, LayerApart, SavedApart};
+use crate::apart::{self, ExportedApart, LayerApart};
 use crate::app::{App, is_device};
 use crate::beat::{BeatWay, SharedBeat};
 use crate::clicks::{self, ClickFile, ClickNote};
@@ -65,7 +65,7 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         save,
         export_sound,
         layers_apart,
-        save_apart,
+        export_apart,
         stop_apart,
         keep_loop,
         kept_loops,
@@ -409,13 +409,10 @@ pub async fn save(app: State<'_, App>) -> Answer<String> {
     app.save_in(folder).map(|(name, _)| name)
 }
 
-/// Saves the song, and makes a sound file of it.
 #[tauri::command]
 pub async fn export_sound(app: State<'_, App>) -> Answer<String> {
     let folder = app.folder()?;
-    let (name, song) = app.save_in(folder)?;
-    deck_files::save_sound(folder, &name, song).map_err(in_words)?;
-    Ok(name)
+    app.export_in(folder)
 }
 
 /// Every layer that would get a sound file, and those that are off.
@@ -426,13 +423,13 @@ pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
 
 /// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
 #[tauri::command]
-pub async fn save_apart<R: Runtime>(
+pub async fn export_apart<R: Runtime>(
     app: State<'_, App>,
     window: AppHandle<R>,
     whole: bool,
-) -> Answer<SavedApart> {
+) -> Answer<ExportedApart> {
     let folder = app.folder()?;
-    app.save_apart_in(folder, whole, &window)
+    app.export_apart_in(folder, whole, &window)
 }
 
 /// Makes no more files after this one, and keeps none of them.

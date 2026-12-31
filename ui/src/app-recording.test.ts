@@ -140,12 +140,12 @@ describe('songs', () => {
     expect(status()).toHaveTextContent('Opened the song of');
   });
 
-  it('are in the list at once when they are saved on the page Songs', async () => {
+  it.each(['Save', 'Export'])('are in the list at once after %s', async (name) => {
     const { deck, user } = await open();
     deck.songs.mockResolvedValueOnce([]);
     await user.click(button('Songs'));
     expect(screen.getByText(/^No other songs yet/)).toBeVisible();
-    await user.click(button('Save'));
+    await user.click(button(name));
     await waitFor(() => {
       expect(screen.queryByText(/^No other songs yet/)).toBeNull();
     });
@@ -163,6 +163,13 @@ describe('songs', () => {
     await user.click(button('Export a sound file'));
     expect(deck.exportSound).toHaveBeenCalledTimes(2);
     expect(status()).toHaveTextContent('Exported to Music: song-1766000000.wav');
+  });
+
+  it('say at once that the sound file is being made', async () => {
+    const { deck, user } = await open();
+    deck.exportSound.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(button('Export'));
+    expect(status()).toHaveTextContent('Making the sound file');
   });
 
   it('say why they could not be saved, exported or opened', async () => {

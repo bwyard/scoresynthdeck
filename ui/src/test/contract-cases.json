@@ -1395,7 +1395,7 @@
     ["save", {}],
     ["export_sound", {}],
     ["layers_apart", { "whole": true }],
-    ["save_apart", { "whole": false }],
+    ["export_apart", { "whole": false }],
     ["stop_apart", {}],
     ["keep_loop", { "layer": null }],
     ["kept_loops", {}],
