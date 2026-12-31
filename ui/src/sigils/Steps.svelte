@@ -1,17 +1,14 @@
 <script lang="ts">
   import StepButton from '../glyphs/StepButton.svelte';
-  import { beatOf, isStepNow, notesIn, stepText } from '../hits';
-  import { BEAT } from '../lengths';
+  import { beatOf, playsTune, stepText } from '../hits';
   import { noteName } from '../notes';
-  import { colourOf, PIANO } from '../parts';
+  import { colourOf } from '../parts';
   import type { Session } from '../session.svelte';
-  import { isTune } from '../song';
 
   type Props = { session: Session };
   const { session }: Props = $props();
 
-  /** More dots than this do not fit on a step. */
-  const MOST_DOTS = 5;
+  const MOST_DOTS_THAT_FIT = 5;
   const { beating, tape } = $derived(session);
   const beats = $derived(
     session.beatParts
@@ -19,22 +16,18 @@
       .map((part) => ({ part, beat: beatOf(tape.song, part) })),
   );
   const isNamed = $derived(
-    session.selected === PIANO ||
-      isTune(notesIn(beatOf(tape.song, session.selected)), session.parts[session.selected]?.note),
+    playsTune(tape.song, session.selected, session.parts[session.selected]?.note),
   );
   const steps = $derived(
     beating.stepsOf(session.selected).map((one) => ({
       ...one,
-      isNow: isStepNow(one, beating.ticks, tape.step),
-      isStrong: one.at % BEAT === 0,
       others: (session.showsOthers ? beats : [])
         .filter(({ beat }) => beat.some(({ at }) => at >= one.at && at < one.at + beating.ticks))
-        .slice(0, MOST_DOTS),
+        .slice(0, MOST_DOTS_THAT_FIT),
     })),
   );
 </script>
 
-<!-- Two long rows, so that nobody takes them for the pads. -->
 <section
   aria-label="Beat"
   style:--colour={colourOf(session.selected)}

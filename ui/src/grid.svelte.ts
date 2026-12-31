@@ -72,6 +72,9 @@ export const createGrid = (around: Around) => {
     get lines() {
       return rows.lines;
     },
+    get line() {
+      return rows.line;
+    },
     get at() {
       return rows.at;
     },

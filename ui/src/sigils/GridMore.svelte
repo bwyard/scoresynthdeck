@@ -8,7 +8,7 @@
   type Props = { session: Session };
   const { session }: Props = $props();
   const { grid, more, tape } = $derived(session);
-  const line = $derived(grid.lines[grid.at]);
+  const { line } = $derived(grid);
   const own = $derived.by(() => {
     const of = line?.of;
     if (of?.kind !== 'layer')
