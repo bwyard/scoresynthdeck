@@ -1,5 +1,7 @@
-import { chosenAt, type Slider } from './dials';
-import { ALWAYS, chanceText, listedSlider, nextIn, ownAt, type Row, type Shown } from './listing';
+import { chosenAt, listedSlider, ownAt, type Slider } from './dials';
+import type { Row, Shown } from './listing';
+import { nextIn } from './note-knobs';
+import { ALWAYS, chanceText } from './chance';
 import { inRange } from './notes';
 import { partName } from './parts';
 import type { NoteChange } from './types/NoteChange';

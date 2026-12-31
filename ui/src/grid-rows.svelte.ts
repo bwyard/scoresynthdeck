@@ -2,8 +2,9 @@ import { aboutLayer, beatCells, isEmptyLayer, layerCells, type Line, withOwnName
 import { beatOf } from './hits';
 import { createHold } from './hold.svelte';
 import type { Layering } from './layering.svelte';
-import { layerName } from './layers';
-import { closedText, isSameShown, isWaiting, type Shown } from './listing';
+import { isWaiting, layerName } from './layers';
+import { isSameShown, type Shown } from './listing';
+import { closedText } from './listing-text';
 import { inRange } from './notes';
 import { PIANO } from './parts';
 import { stepInRound, STEPS } from './song';

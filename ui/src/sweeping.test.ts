@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutRow, rowsOf } from './layering.svelte';
-import { layerName } from './layers';
-import { closedText, isWaiting } from './listing';
+import { isWaiting, layerName } from './layers';
+import { closedText } from './listing-text';
 import { HIDDEN } from './off-screen';
 import { EMPTY, TICKS_IN_BAR } from './song';
 import { sizesUpTo } from './sweeping.svelte';

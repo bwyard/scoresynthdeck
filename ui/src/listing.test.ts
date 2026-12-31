@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  beatRows,
-  closedText,
-  hiddenText,
-  isBeat,
-  isPlaying,
-  layerRows,
-  lengthText,
-  noteSliders,
-  rowAt,
-  rowText,
-  straight,
-  turnedBy,
-  turnedTo,
-} from './listing';
+import { beatRows, isBeat, isPlaying, layerRows, rowAt, straight } from './listing';
+import { closedText, hiddenText, lengthText, rowText } from './listing-text';
+import { noteSliders, turnedBy, turnedTo } from './note-knobs';
 import { NEW_LAYER } from './test/fake-deck';
 import type { Layer } from './types/Layer';
 import type { Note } from './types/Note';

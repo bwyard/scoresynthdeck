@@ -1,6 +1,6 @@
 <script lang="ts">
   import Turner from '../glyphs/Turner.svelte';
-  import { lengthText, loudnessText } from '../listing';
+  import { lengthText, loudnessText } from '../listing-text';
   import type { Listing } from '../listing.svelte';
   import { noteName } from '../notes';
 

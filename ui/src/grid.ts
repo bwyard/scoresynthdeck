@@ -1,6 +1,8 @@
 import { type Beaten, beatSteps, notesIn, stepText } from './hits';
 import { aboutRow, type Row as Level } from './layering.svelte';
-import { ALWAYS, closedText, hiddenText, inTime, type Shown, USUAL } from './listing';
+import { inTime, type Shown } from './listing';
+import { closedText, hiddenText, USUAL } from './listing-text';
+import { ALWAYS } from './chance';
 import { noteName } from './notes';
 import { isTune, roundOf, STEP_TICKS, STEPS, TICKS_IN_BAR } from './song';
 import type { Layer } from './types/Layer';

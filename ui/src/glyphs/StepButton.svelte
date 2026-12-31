@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { chanceText } from '../listing';
+  import { chanceText } from '../chance';
 
   type Props = {
     label: string;

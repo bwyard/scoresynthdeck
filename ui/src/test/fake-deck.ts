@@ -6,7 +6,7 @@ import type { Deck, Listeners, News } from '../deck';
 import { NO_MIX } from '../mixing';
 import { STILL } from '../movement';
 import { beatOf } from '../hits';
-import { ALWAYS } from '../listing';
+import { ALWAYS } from '../chance';
 import { PIANO } from '../parts';
 import { PLAIN } from '../shape';
 import { straightMove } from '../slope';

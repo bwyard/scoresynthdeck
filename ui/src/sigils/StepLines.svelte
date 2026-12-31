@@ -1,7 +1,7 @@
 <script lang="ts">
   import ButtonRow from '../glyphs/ButtonRow.svelte';
   import Turner from '../glyphs/Turner.svelte';
-  import { loudnessText } from '../listing';
+  import { loudnessText } from '../listing-text';
   import { noteName } from '../notes';
   import type { Session } from '../session.svelte';
   import Button from '../sparks/Button.svelte';
