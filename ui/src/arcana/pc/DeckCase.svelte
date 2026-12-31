@@ -22,7 +22,7 @@
 
   /** How high the words on the case are, in millimetres. */
   const WORDS = 2.3;
-  /** WebKit makes no letters smaller than about 9 pixels. A smaller case is drawn at this scale, and then shrunk. */
+  /** Below this, WebKit draws zoomed letters too large. So it is shrunk instead. */
   const SMALLEST = 2;
   const drawnAt = $derived(Math.max(scale, SMALLEST));
   const place = $derived(placer(drawnAt));
@@ -74,7 +74,7 @@
   style="{PAINTED}; width: {pixels(deck.width)}; height: {pixels(deck.height)}; --corner: {pixels(
     deck.corner,
   )}; --words: {pixels(WORDS)}"
-  style:transform={scale < drawnAt ? `scale(${String(scale / drawnAt)})` : undefined}
+  style:scale={scale < drawnAt ? scale / drawnAt : undefined}
 >
   <svg viewBox="0 0 {deck.width} {deck.height}" aria-hidden="true">
     {#each deck.soundHoles as { x, y, across }, at (at)}
@@ -98,7 +98,7 @@
       color-mix(in srgb, var(--paint-case), #000 9%)
     );
     border-radius: var(--corner);
-    /* The edge in steps. A blur inside something this large takes WebKit half a second at every change. */
+    /* In steps, because WebKit needs half a second to blur the inside. */
     box-shadow:
       inset 0 1px #ffffffe3,
       inset 0 1px 0 1px #ffffff1a,

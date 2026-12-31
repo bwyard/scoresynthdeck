@@ -5,7 +5,7 @@
   import Curve from '../glyphs/Curve.svelte';
   import { noteName } from '../notes';
   import { percent } from '../placing';
-  import { placeIn, sizeOf } from '../pointing';
+  import { placeIn, shownSizeOf } from '../pointing';
   import { STEPS } from '../song';
   import type { Tape } from '../tape.svelte';
   import { MARKS, placeOfNote, REACH } from '../theremin';
@@ -27,7 +27,7 @@
   /** Everywhere the pointer was since the last event. Not every browser tells about each place. */
   const placesIn = (event: Pointer): readonly Place[] => {
     const { right, down } = placeIn(event);
-    const box = sizeOf(event.currentTarget);
+    const box = shownSizeOf(event.currentTarget);
     const all = (event as Partial<PointerEvent>).getCoalescedEvents?.call(event) ?? [];
     return (all.length > 0 ? all : [event]).map(({ clientX, clientY }) => ({
       right: right + (clientX - event.clientX) / box.width,

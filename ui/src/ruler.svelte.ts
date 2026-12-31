@@ -2,8 +2,14 @@ import type { Store } from './buttons.svelte';
 
 /** Every bank card in the world has this size, in millimetres. */
 export const CARD = { width: 85.6, height: 53.98 } as const;
-/** Pixels per millimetre. The least is for a very large screen, such as a television. */
+/** Pixels per millimetre. A television has few of them. */
 export const SCALES = { least: 0.5, most: 14, usual: 96 / 25.4 } as const;
+
+/** How much larger the card gets with every step of its slider. */
+const GROWTH = 1.0025;
+export const scaleAt = (step: number) => Math.min(SCALES.most, SCALES.least * GROWTH ** step);
+export const stepOf = (scale: number) =>
+  Math.round(Math.log(scale / SCALES.least) / Math.log(GROWTH));
 
 const nameOf = ({ width, height }: Pick<Screen, 'width' | 'height'>) =>
   `true size ${String(width)} x ${String(height)}`;

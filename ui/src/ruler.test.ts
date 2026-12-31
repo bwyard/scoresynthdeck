@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRuler, SCALES } from './ruler.svelte';
+import { createRuler, scaleAt, SCALES, stepOf } from './ruler.svelte';
 
 const createStore = () => {
   const kept = new Map<string, string>();
@@ -47,6 +47,18 @@ describe('the ruler', () => {
     expect(ruler.scale).toBeUndefined();
     ruler.keep(4.5);
     expect(ruler.scale).toBe(4.5);
+  });
+
+  it('has steps that are equally large for a small and a large card, and small ones', () => {
+    const growth = [0, 400, stepOf(SCALES.most) - 2].map((at) => scaleAt(at + 1) / scaleAt(at));
+    growth.forEach((by) => {
+      expect(by).toBeCloseTo(growth[0] ?? 0, 6);
+      expect(by).toBeGreaterThan(1);
+      expect(by).toBeLessThan(1.003);
+    });
+    expect(scaleAt(0)).toBe(SCALES.least);
+    expect(scaleAt(stepOf(SCALES.most))).toBe(SCALES.most);
+    expect(stepOf(scaleAt(777))).toBe(777);
   });
 
   it.each(['', 'wide', '-3', '0.49', '14.01', 'NaN'])(

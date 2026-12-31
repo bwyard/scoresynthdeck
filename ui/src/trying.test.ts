@@ -5,7 +5,7 @@ import App from './App.svelte';
 import { CHOSEN_DECK } from './device/chosen';
 import { type LayoutId, LAYOUTS } from './device/layouts';
 import { nameOf } from './help';
-import { CARD } from './ruler.svelte';
+import { CARD, stepOf } from './ruler.svelte';
 import { createSession } from './session.svelte';
 import { button, createStore, status } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
@@ -37,8 +37,16 @@ const drawnButton = (name: string | RegExp) => {
 const leftOf = (element: Element | undefined | null) =>
   parseFloat(element instanceof HTMLElement ? element.style.left : '');
 const caseWidth = () => {
-  const { width = '', transform = '' } = document.querySelector<HTMLElement>('.case')?.style ?? {};
-  return parseFloat(width) * Number(/[0-9.]+/.exec(transform)?.[0] ?? 1);
+  const { width = '', scale = '' } = document.querySelector<HTMLElement>('.case')?.style ?? {};
+  return parseFloat(width) * Number(scale || 1);
+};
+/** Moves the slider of the bank card, and says how wide the card is then. */
+const makeCard = async (width: number) => {
+  const slider = screen.getByRole('slider', { name: 'Width of the card' });
+  await fireEvent.input(slider, { target: { value: String(stepOf(width / CARD.width)) } });
+  const made = parseFloat(screen.getByText('Bank card').style.width);
+  expect(Math.abs(made - width)).toBeLessThan(1);
+  return made;
 };
 const isOn = (name: string) => button(name).getAttribute('aria-pressed') === 'true';
 
@@ -109,11 +117,9 @@ describe('trying layouts and sizes', () => {
   it('is drawn in real millimetres after a bank card was held to it, also the next time', async () => {
     const { user, store, unmount } = await openTrying();
     await user.click(button('True size'));
-    const width = screen.getByRole('slider', { name: 'Width of the card' });
-    await fireEvent.input(width, { target: { value: '428' } });
-    expect(screen.getByText('Bank card').style.width).toBe('428px');
+    const width = await makeCard(428);
     await user.click(button('It fits'));
-    const real = (CHOSEN_DECK.width * 428) / CARD.width;
+    const real = (CHOSEN_DECK.width * width) / CARD.width;
     expect(caseWidth()).toBeCloseTo(real, 1);
     await user.click(button('Done'));
     expect(caseWidth()).toBeCloseTo(real, 1);
@@ -125,18 +131,14 @@ describe('trying layouts and sizes', () => {
     });
     await user.click(button(TRY));
     await user.click(button('Measure again'));
-    expect(screen.getByRole('slider', { name: 'Width of the card' })).toHaveValue('428');
+    expect(parseFloat(screen.getByText('Bank card').style.width)).toBe(width);
   });
 });
 
 it('is drawn as small as it is on a very large monitor, also the next time', async () => {
   const { user, unmount, store } = await openTrying();
   await user.click(button('True size'));
-  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Width of the card' });
-  const width = 100;
-  expect(Number(slider.min)).toBeLessThan(width);
-  await fireEvent.input(slider, { target: { value: String(width) } });
-  expect(screen.getByText('Bank card').style.width).toBe('100px');
+  const width = await makeCard(100);
   await user.click(button('It fits'));
   const real = (CHOSEN_DECK.width * width) / CARD.width;
   expect(caseWidth()).toBeCloseTo(real, 1);
