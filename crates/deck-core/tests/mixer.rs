@@ -8,7 +8,7 @@ use deck_core::{
     Alone, Arrange, BAR, Change, Deck, Event, KEYS, Layer, MixerDial, Note, Order, Output, PADS,
     STEP, Solo, Song, SoundGroup, Source, Speakers, Strip, StripDial, Take, loudest, render_sides,
 };
-use ear::steepest;
+use ear::{later, sharpest, steepest};
 use proptest::prelude::*;
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
@@ -625,26 +625,55 @@ fn turns() -> impl Strategy<Value = Vec<Change>> {
     prop::collection::vec(prop_oneof![4 => layer, 3 => whole, 1 => room], 1..12)
 }
 
+/// Fails when what a turn adds has a click in it. That is the difference with the same song that gets every turn a
+/// moment later. The song by itself is no measure: while its reverb comes and goes, it is not equally steep.
+fn turned(turns: &[Change]) -> Result<(), TestCaseError> {
+    // At every turn this hum is somewhere else in its wave. One that is always at zero there never clicks.
+    let mut song = with(vec![hum(1, 83.125, 0.1), organ(36)]);
+    let (mut now, mut behind) = (Played::new(&song), Played::new(&song));
+    let [plain, _] = now.next(1.0, [RUN]);
+    behind.next(1.0, [RUN]);
+    // How sharp the corners of this song are for how loud it is, after the note began.
+    let own = sharpest(later(&plain)) / loudest(&plain);
+    for turn in turns {
+        song = song.changed(*turn);
+        let with = now.next(0.05, [send(&song)]);
+        let without = behind.next(0.05, []);
+        now.next(0.05, []);
+        behind.next(0.05, [send(&song)]);
+        for (with, without) in with.iter().zip(&without) {
+            prop_assert!(with.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+            let added: Vec<_> = with.iter().zip(without).map(|(a, b)| a - b).collect();
+            let (corner, most) = (sharpest(&added), own * loudest(&added) * 2.0 + 0.001);
+            prop_assert!(corner < most, "{turn:?} {corner} {most}");
+        }
+    }
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
     #[test]
     fn nothing_clicks_while_the_mixer_is_turned(turns in turns()) {
-        // Low sounds, so that every step would be seen beside them.
-        let mut song = with(vec![hum(1, 80.0, 0.1), organ(36)]);
-        let mut played = Played::new(&song);
-        let mut before = played.next(1.0, [RUN]).map(|side| steepest(&side, 1));
-        for turn in turns {
-            song = song.changed(turn);
-            let turned = played.next(0.05, [send(&song)]);
-            let after = played.next(0.05, []).map(|side| steepest(&side, 1));
-            for (side, most) in turned.iter().zip([0, 1].map(|n| before[n].max(after[n]))) {
-                prop_assert!(side.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
-                prop_assert!(steepest(side, 1) < most * 1.2 + 0.002, "{turn:?} {} {most}", steepest(side, 1));
-            }
-            before = after;
-        }
+        turned(&turns)?;
     }
+}
+
+#[test]
+fn a_reverb_that_still_fades_is_no_click() {
+    let turns = [
+        mixer(MixerDial::Room, 0.0),
+        strip(0, StripDial::Place, 0.0),
+        strip(1, StripDial::Place, 0.0),
+        strip(0, StripDial::Place, 0.0),
+        strip(1, StripDial::Reverb, 0.919_957_1),
+        mixer(MixerDial::Room, 0.0),
+        strip(1, StripDial::Place, 0.826_837_3),
+        // It is there already.
+        strip(0, StripDial::Place, 0.0),
+    ];
+    turned(&turns).unwrap();
 }
 
 #[test]
