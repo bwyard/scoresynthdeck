@@ -1,63 +1,8 @@
-//! Notes of the beat that begin between its 16 steps, such as triplets and 32nds.
-//!
-//! The 16 steps stay as they always were, so an old beat is still written in the same way.
+//! The notes of the beat, on its 16 steps and between them.
 
-use crate::extra::extra_of;
 use crate::sections::{Round, STEP_LENGTH, STEP_VELOCITY};
 use crate::song::{Change, Note, Song};
-use deck_song::{BAR, NOTES, PARTS, STEP};
-use serde::{Deserialize, Serialize};
-
-/// A 64th, and the triplet of a 32nd. Every longer step ends on one of them too.
-const FINEST: [i64; 2] = [STEP / 4, STEP / 3];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
-pub struct Hit {
-    pub part: u8,
-    /// In ticks from the start of the bar.
-    #[cfg_attr(feature = "types", ts(type = "number"))]
-    pub at: i64,
-    pub note: u8,
-}
-
-/// Whether a step of the beat can be here.
-pub(crate) fn is_in_beat(at: i64) -> bool {
-    (0..BAR).contains(&at) && at % STEP == 0 || is_between(at)
-}
-
-fn is_between(at: i64) -> bool {
-    (0..BAR).contains(&at) && at % STEP != 0 && FINEST.iter().any(|finest| at % finest == 0)
-}
-
-impl Hit {
-    /// In ticks. It is over just before the next step of its own kind, as on the 16 steps.
-    pub(crate) fn length(self) -> i64 {
-        let kinds = [STEP * 2 / 3, STEP / 2, STEP / 3];
-        let kind = kinds.into_iter().find(|kind| self.at % kind == 0);
-        kind.unwrap_or(STEP / 4) * 9 / 10
-    }
-
-    fn is_sound(self) -> bool {
-        is_between(self.at) && usize::from(self.part) < PARTS && self.note < NOTES
-    }
-
-    fn place(self) -> (i64, u8) {
-        (self.at, self.part)
-    }
-}
-
-/// In the order that they are kept in.
-pub(crate) fn in_time(mut hits: Vec<Hit>) -> Vec<Hit> {
-    hits.sort_unstable_by_key(|hit| hit.place());
-    hits
-}
-
-/// Whether they can be played: in the order of time, and never two of a part at the same moment.
-pub(crate) fn are_sound(hits: &[Hit]) -> bool {
-    hits.iter().all(|hit| hit.is_sound())
-        && hits.is_sorted_by(|one, next| one.place() < next.place())
-}
+use deck_song::{BAR, Hit, STEP, Special, is_in_beat};
 
 impl Song {
     /// Whether any beat has a note between the 16 steps.
@@ -84,7 +29,7 @@ impl Song {
             note,
             velocity: STEP_VELOCITY,
             voice,
-            extra: extra_of(&self.special, part, at),
+            extra: Special::at(&self.special, part, at),
         })
     }
 
@@ -120,7 +65,7 @@ impl Song {
         self.between.retain(|hit| (hit.part, hit.at) != (part, at));
         let new = note.map(|note| Hit { part, at, note });
         self.between.extend(new.filter(|hit| hit.is_sound()));
-        self.between = in_time(self.between);
+        self.between = Hit::in_time(self.between);
         self
     }
 }

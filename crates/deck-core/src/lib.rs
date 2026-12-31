@@ -66,23 +66,21 @@ pub use alike::named_in;
 pub use chop::{MOST_PIECES, hits};
 pub use deck::{Alone, Deck, Heard, Helper, Order, Passed, SongHalf};
 pub use deck_song::{
-    Arpeggio, BAR, BEAT, Chord, Easy, EffectDial, Effects, Ending, EndingKind, Grid, KEYS, Level,
-    Levels, Line, Mix, MixDial, Mixer, MixerDial, Movement, MovementDial, NoteLength, Output,
-    OwnName, PADS, PARTS, Pace, Point, RIGS, Route, STEP, STEPS, Scale, SectionName, Shape,
-    ShapeDial, Solo, SoundGroup, Source, Speakers, Strip, StripDial, Strum, Swing, Take, Through,
-    When,
+    Arpeggio, BAR, BEAT, Chord, Easy, EffectDial, Effects, Ending, EndingKind, Extra, Grid, Hit,
+    HowFar, KEYS, Level, Levels, Line, Mix, MixDial, Mixer, MixerDial, Movement, MovementDial,
+    NoteLength, Output, OwnName, PADS, PARTS, Pace, Point, Pull, RIGS, Route, STEP, STEPS, Scale,
+    SectionName, Shape, ShapeDial, Solo, SoundGroup, Source, Speakers, Special, Strip, StripDial,
+    Strum, Swing, Take, Through, When,
 };
 pub use deck_sounds::{Choice, Dial, KNOBS};
-pub use extra::{Extra, Special};
 pub use first_loop::LONGEST;
-pub use hits::Hit;
 pub use loudest::loudest;
 pub use notes::NoteChange;
 pub use player::{Led, render, render_sides};
 pub use presets::{
     Family, GROUPS, Group, Placed, Preset, SWITCHES, Starts, Switch, name_of, switch_of,
 };
-pub use pull::{Ahead, HowFar, Pull, with_once};
+pub use pull::{Ahead, with_once};
 pub use ready::{BEATS, READY, Ready, Slider, SliderTurn, What};
 pub use rig::{
     BoxDial, BoxKind, BoxSpec, MOST_POINTS, Rig, RigCause, RigChange, RigEvery, RigFrom, RigShape,

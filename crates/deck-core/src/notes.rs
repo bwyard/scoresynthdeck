@@ -1,10 +1,9 @@
 //! Changing one note at a time, of a layer or of the beat.
 
-use crate::extra::Extra;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Change, Layer, Note, Song};
 use crate::synth::Event;
-use deck_song::{NOTES, Route, STEP};
+use deck_song::{Extra, NOTES, Route, STEP};
 use serde::{Deserialize, Serialize};
 
 /// Changes one note of the open part. A note of a layer is counted from the first one in it.

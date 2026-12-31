@@ -1,7 +1,4 @@
-use crate::extra::{Extra, Special};
-use crate::hits::Hit;
 use crate::notes::NoteChange;
-use crate::pull::Pull;
 use crate::rig::{Rig, RigChange, Sent};
 use crate::sample::Sample;
 use crate::sections::{Arrange, Place, Round, Section};
@@ -11,9 +8,10 @@ use crate::split::Together;
 use crate::sweep::{Sweep, SweepDial};
 use crate::synth::{Part, first_parts};
 use deck_song::{
-    BAR, Easy, EffectDial, Effects, Level, Line, MAX_BARS, MOST_VOLUME, Mix, MixDial, Mixer,
-    MixerDial, NOTES, Output, PARTS, Point, RIGS, Route, STEP, STEPS, SectionName, Source,
-    Speakers, Strip, StripDial, Swing, Take, Through, When, as_made, is_as_made, is_first,
+    BAR, Easy, EffectDial, Effects, Extra, Hit, Level, Line, MAX_BARS, MOST_VOLUME, Mix, MixDial,
+    Mixer, MixerDial, NOTES, Output, PARTS, Point, Pull, RIGS, Route, STEP, STEPS, SectionName,
+    Source, Speakers, Special, Strip, StripDial, Swing, Take, Through, When, as_made, is_as_made,
+    is_first,
 };
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;

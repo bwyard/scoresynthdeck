@@ -1,14 +1,13 @@
 //! The parts of a song, such as its verse and its chorus, and the order they are played in. On the
 //! screen they are called parts. In the code a `Part` is already what a pad plays.
 
-use crate::extra::{self, Moment, Special, extra_of};
-use crate::hits::{Hit, are_sound};
 use crate::song::{Due, Layer, Note, Song};
 use crate::span::Track;
 use crate::synth::BLOCK;
 use deck_song::{
-    BAR, BEAT, Closing, CutOff, Ending, Level, Line, MAX_BARS, NOTES, Output, PARTS, Point, Route,
-    STEP, STEPS, SectionName, Take, When, Window, is_as_made, is_first, is_volume,
+    BAR, BEAT, Closing, CutOff, Ending, Hit, Level, Line, MAX_BARS, Moment, NOTES, Output, PARTS,
+    Point, Route, STEP, STEPS, SectionName, Special, Take, When, Window, is_as_made, is_first,
+    is_volume,
 };
 use serde::{Deserialize, Serialize};
 
@@ -327,7 +326,7 @@ impl<'a> Round<'a> {
             passed,
         };
         let is_played = move |part| {
-            let extra = extra_of(self.special, part, tick % BAR);
+            let extra = Special::at(self.special, part, tick % BAR);
             is_time && self.has_beat_of(part) && extra.plays(moment, part, None)
         };
         let hit = move |part, note, length| Due {
@@ -352,8 +351,9 @@ impl<'a> Round<'a> {
         let heard = self.heard();
         let played = heard.flat_map(move |(first, _)| self.played(first, passed));
         // After the turns of the notes, so that one that is left out changes nothing for the others.
-        let played = played
-            .filter(move |(_, _, note)| note.extra.plays(moment, note.part, Some(&note.voice)));
+        let played = played.filter(move |(_, _, note)| {
+            note.extra.plays(moment, note.part, Some(note.voice.sound))
+        });
         let played = played.map(move |(at, layer, note)| Due {
             part: note.part,
             note: note.note,
@@ -413,8 +413,8 @@ impl<'a> Round<'a> {
             && is_volume(self.beat.volume)
             && self.steps.len() == PARTS
             && steps.all(|note| *note < NOTES)
-            && are_sound(self.between)
-            && extra::are_sound(self.special)
+            && Hit::are_sound(self.between)
+            && Special::are_sound(self.special)
             && layers.all(|layer| {
                 is_volume(layer.volume)
                     && layer.strip.is_sound()

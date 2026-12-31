@@ -325,9 +325,9 @@ impl Song {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::extra::Extra;
     use crate::ready::READY;
     use crate::song::Note;
+    use deck_song::Extra;
 
     #[test]
     fn more_than_fits_is_refused_and_less_is_not() {

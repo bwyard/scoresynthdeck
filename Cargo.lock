@@ -760,6 +760,7 @@ dependencies = [
 name = "deck-song"
 version = "0.1.0"
 dependencies = [
+ "prime-random",
  "proptest",
  "serde",
  "serde_json",

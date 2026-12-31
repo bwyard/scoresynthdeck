@@ -1,11 +1,9 @@
 //! A part that is different in one place of the song only. It is a part of its own that follows the usual one
 //! in everything that was not changed in it.
 
-use crate::extra::{Special, in_order};
-use crate::hits::{Hit, in_time};
 use crate::sections::{Place, Section};
 use crate::song::{Layer, Song};
-use deck_song::{Level, STEPS, SectionName};
+use deck_song::{Hit, Level, STEPS, SectionName, Special};
 
 /// What it is after a change of the usual one, unless it was changed here before.
 fn followed<T: PartialEq>(before: &T, now: T, here: T) -> T {
@@ -113,7 +111,11 @@ fn beat_followed(before: &Section, now: &Section, here: &Section) -> Beat {
     let (steps, rest): (Vec<_>, Vec<_>) = rows.unzip();
     let (between, special): (Vec<_>, Vec<_>) = rest.into_iter().unzip();
     let steps = steps.into_iter().flatten().copied().collect();
-    (steps, in_time(between.concat()), in_order(special.concat()))
+    (
+        steps,
+        Hit::in_time(between.concat()),
+        Special::in_order(special.concat()),
+    )
 }
 
 fn section_followed(before: &Section, now: &Section, here: Section) -> Section {

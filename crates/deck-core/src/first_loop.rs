@@ -108,7 +108,7 @@ mod tests {
             note,
             velocity: 0.7,
             voice: first_parts()[0],
-            extra: crate::extra::Extra::default(),
+            extra: deck_song::Extra::default(),
         }
     }
 
