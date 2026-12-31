@@ -78,13 +78,14 @@ fn full(folder: &Path) -> App {
     app.open_kit(place(), "My kit", &Nobody).unwrap();
     let (loud, one) = use_sound(&app, folder, "Loud", MP3, 3);
     let (off, two) = use_sound(&app, folder, "Off", FLAC, 3);
+    let (waits, three) = use_sound(&app, folder, "Waits", &tone(5_000, 0.09), 3);
     use_sound(&app, folder, "Kick", &tone(4_000, 0.05), 1);
     pad::hears(&pad::open(&app, 3), &pad::hit(2_000.0));
     pad::finish(&app, folder).unwrap();
     app.put_loop_in(folder, kept["name"].as_str().unwrap())
         .unwrap();
 
-    let mut song = song_of(&app).with_samples(&[one, two]);
+    let mut song = song_of(&app).with_samples(&[one, two, three]);
     song.layers.push(sung(22, 0.3));
     song.layers.push(Layer {
         muted: true,
@@ -92,11 +93,11 @@ fn full(folder: &Path) -> App {
     });
     let mut song = song.changed(Change::Arrange { how: Arrange::Copy });
     song.layers = vec![playing(loud), sung(23, 0.4)];
-    app.go_on_with(song);
+    app.go_on_with(song.changed(Change::NewSound { voice: waits }));
     app
 }
 
-/// The song, and the same with every pad hit and all layers on.
+/// The song, and the same with every pad hit, all layers on and a note in each that waits for one.
 fn heard(song: &Song) -> [Vec<f32>; 2] {
     let hit = |song: Song, part: u8| {
         song.changed(Change::Step {
@@ -107,7 +108,10 @@ fn heard(song: &Song) -> [Vec<f32>; 2] {
     };
     let all = song.clone().with_all_layers(|layer| Layer {
         muted: false,
-        ..layer
+        ..match layer.sound {
+            Some(voice) if layer.notes.is_empty() => playing(voice),
+            _ => layer,
+        }
     });
     let all = (1..17).fold(all, hit);
     [song.clone(), all].map(|song| render(&Arc::new(song), 48_000, 1))
@@ -170,7 +174,7 @@ fn a_song_file_alone_on_another_computer_plays_the_same_and_says_when_a_sound_wa
         .unwrap()
         .front_page()
         .unwrap();
-    assert_eq!((page.sounds.len(), page.missing.len()), (8, 0));
+    assert_eq!((page.sounds.len(), page.missing.len()), (9, 0));
 
     let (there, later) = elsewhere(first.path(), name);
     let hidden = tempfile::tempdir().unwrap();

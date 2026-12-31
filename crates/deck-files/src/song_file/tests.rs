@@ -1188,7 +1188,7 @@ fn the_first_format_still_opens() {
 
 #[test]
 fn a_song_with_other_lines_or_another_old_format_has_a_new_number() {
-    assert_eq!((FORMAT, crate::songs::FORMAT), (1, 8));
+    assert_eq!((FORMAT, crate::songs::FORMAT), (1, 9));
     let point = |at| deck_core::Point {
         at,
         pitch: 60.0,
