@@ -304,19 +304,18 @@ fn take() -> Take {
 }
 
 #[test]
-fn what_the_microphone_and_the_theremin_have_can_not_be_split_and_is_not_lost() {
+fn what_the_microphone_and_the_theremin_have_stays_together_and_is_not_lost() {
     let sung = Layer {
         take: Some(take()),
         ..Layer::default()
     };
-    let one = keys(&[voice("Kick")]).layers[0].clone();
     for layer in [
         Layer::default(),
         sung.clone(),
         Layer::default().with_line(line()),
         Layer {
             take: Some(take()),
-            ..one
+            ..Layer::default().with_line(line())
         },
     ] {
         let before = Song {
@@ -541,12 +540,13 @@ fn edit(song: &Song, change: Change) -> Song {
 }
 
 /// A part that is played three times, and the last time only here.
-fn in_two_places(layer: Vec<Note>, here: Change) -> Song {
+fn in_two_places(notes: Vec<Note>, here: Change) -> Song {
+    layer_in_two_places(song(notes).layers[0].clone(), here)
+}
+
+fn layer_in_two_places(layer: Layer, here: Change) -> Song {
     let song = Song {
-        layers: vec![
-            keys(&[voice("Marimba")]).layers[0].clone(),
-            song(layer).layers[0].clone(),
-        ],
+        layers: vec![keys(&[voice("Marimba")]).layers[0].clone(), layer],
         ..song(Vec::new())
     };
     let arrange = |how| Change::Arrange { how };
@@ -652,6 +652,18 @@ fn a_change_somewhere_else_does_not_take_the_order_from_a_place_that_is_differen
 }
 
 #[test]
+fn a_theremin_that_was_cleared_in_one_place_does_not_come_back_there() {
+    let chord = keys(&[voice("Dreamy chord")]).layers[0].clone();
+    let before = layer_in_two_places(chord.with_line(line()), Change::ClearLines);
+    let after = split(&before, 1);
+    let usual = ids(&after, 0);
+    let named: Vec<_> = usual.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(named, ["Marimba", "Dreamy chord", "Theremin"]);
+    assert_eq!(ids(&after, 1), usual[..2]);
+    assert_eq!(differ(&bits(&before, 1), &bits(&after, 1)), None);
+}
+
+#[test]
 fn where_the_part_is_different_in_many_places_each_of_them_is_split_once() {
     let quiet = |volume| Change::Loudness {
         layer: Some(1),
@@ -696,6 +708,35 @@ fn a_layer_that_is_split_only_here_stays_whole_everywhere_else() {
     assert_eq!(names(&after), ["Marimba", "Kick", "Grand piano", "Laser"]);
     assert_eq!(ids(&after, 0), ids(&here, 0));
     assert_eq!(differ(&bits(&here, 1), &bits(&after, 1)), None);
+}
+
+#[test]
+fn one_sound_that_was_played_with_the_theremin_or_the_microphone_gets_a_layer_of_its_own() {
+    let chord = keys(&[voice("Dreamy chord")]).layers[0].clone();
+    let sung = Layer {
+        take: Some(take()),
+        ..chord.clone()
+    };
+    for layer in [
+        chord.clone().with_line(line()),
+        sung.clone(),
+        sung.with_line(line()),
+    ] {
+        let before = Song {
+            layers: vec![layer.clone()],
+            ..song(Vec::new())
+        };
+        assert!(layer.can_split());
+        let after = split(&before, 0);
+        assert_eq!(after.layers.len(), 2);
+        assert_eq!(after.layers[0].notes, chord.notes);
+        assert!(after.layers[0].lines.is_empty() && after.layers[0].take.is_none());
+        assert_eq!(after.layers[1].notes, []);
+        assert_eq!(after.layers[1].lines, layer.lines);
+        assert_eq!(after.layers[1].take, layer.take);
+        assert!(after.layers.iter().all(|it| !it.can_split()));
+        assert_eq!(differ(&bits(&before, 1), &bits(&after, 1)), None);
+    }
 }
 
 /// Pads that end each other, synths with one voice, sounds of one synth, and a knob that was turned.

@@ -237,6 +237,27 @@ describe('the page Layers', () => {
       expect(names()).toEqual(['Beat', '1 Organ', '2 Organ', '3 Kick, Marimba, Open hat']);
     });
 
+    it('gives the theremin a layer of its own when it was played with one chord', async () => {
+      const { deck, session, user, pick } = await openLayers();
+      const [first] = PLAYED.notes;
+      if (!first) throw new Error('no note');
+      deck.putLayer({
+        ...PLAYED,
+        sounds: ['Dreamy chord', 'Theremin'],
+        notes: [{ ...first, sound: 'Dreamy chord' }],
+        lines: [[{ at: 0, pitch: 60, volume: 0.5 }]],
+      });
+      await waitFor(() => {
+        expect(session.layering.rows).toHaveLength(4);
+      });
+      await pick('3 Dreamy chord, Theremin');
+      await user.click(button('Split by sound'));
+      await screen.findByText('It is 2 layers now. Undo makes it one again');
+      const names = session.layering.rows.map(({ name }) => name);
+      expect(names.slice(3)).toEqual(['3 Dreamy chord', '4 Theremin']);
+      expect(splitButton()).toBeNull();
+    });
+
     it('is only there for a layer with more than one sound, and not during a recording', async () => {
       const { session, pick } = await openPlayed();
       expect(splitButton()).toBeNull();
