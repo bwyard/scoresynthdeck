@@ -111,7 +111,7 @@ fn write(place: Place, search: &Search, name: &str, song: &Song) -> Result<()> {
     Ok(place.rename(&beside, &song_file(name))?)
 }
 
-fn compare(place: Place, search: &Search, file: &str, song: &Song) -> Result<()> {
+pub(crate) fn compare(place: Place, search: &Search, file: &str, song: &Song) -> Result<()> {
     let mut file = SongFile::open(place, file)?;
     let mut is_same = file.notes()?.song == *song;
     for sound in needed(song)? {

@@ -1,10 +1,12 @@
 use super::*;
 use crate::disk::Place;
+use crate::older::compare;
 use crate::pretend::{Goes, Pretend, tone};
 use crate::samples::{self, FOLDER};
 use crate::save;
-use crate::saved::song_file;
+use crate::saved::{Head, song_file};
 use crate::song_file::{ENDING, SongFile, Sound, write_over};
+use crate::songs::write_notes;
 use deck_core::{SAMPLE, Sample};
 use std::io::ErrorKind;
 
@@ -347,10 +349,56 @@ fn an_older_version_that_goes_on_writing_never_loses_or_hides_a_song() {
     save_as_before(place.path(), "current", &at(130.0)).unwrap();
     bring_all();
     assert_eq!(tempos(), [110, 120, 130]);
-    save_as_before(place.path(), "current", &at(110.0)).unwrap();
-    save_as_before(place.path(), "current", &Song::default()).unwrap();
-    bring_all();
-    assert_eq!(tempos(), [110, 120, 130]);
+    let head = |name: &str| Head {
+        saved_as: Some(name.to_owned()),
+        ..Head::default()
+    };
+    let current = |song: &Song, name| {
+        write_notes(place.path().into(), "current", song, head(name)).unwrap();
+        bring_all();
+        tempos()
+    };
+    assert_eq!(current(&at(110.0), "song-9"), [110, 120, 130]);
+    assert_eq!(current(&Song::default(), "song-9"), [110, 120, 130]);
+    keep(place.path(), &at(115.0), Some("song-1"), false).unwrap();
+    assert_eq!(current(&at(110.0), "song-1"), [110, 120, 130]);
+    assert_eq!(current(&at(140.0), "song-1"), [110, 120, 130, 140]);
+}
+
+#[test]
+fn the_song_of_an_older_version_only_comes_over_when_there_is_another_one_to_go_on_with() {
+    let place = tempfile::tempdir().unwrap();
+    let song = full(place.path().into());
+    save_as_before(place.path(), "current", &song).unwrap();
+    assert_eq!(older_songs(place.path()).ready, Vec::<String>::new());
+    keep(place.path(), &song, None, false).unwrap();
+    assert_eq!(older_songs(place.path()).ready, ["current"]);
+    put_current_away(place.path()).unwrap();
+    assert_eq!(older_songs(place.path()).ready, Vec::<String>::new());
+    let away = place.path().join(crate::older::FOLDER);
+    assert_eq!(names_of(&away), ["current.json"]);
+}
+
+#[test]
+fn a_new_file_with_other_notes_or_another_sound_than_the_older_song_is_noticed() {
+    let place = tempfile::tempdir().unwrap();
+    let song = full(place.path().into());
+    keep(place.path(), &song, None, false).unwrap();
+    save(place.path(), "song-1", &song).unwrap();
+    let is_same = |song: &Song| {
+        samples::searching(place.path().into(), |search| {
+            compare(place.path().into(), search, &song_file("song-1"), song)
+        })
+        .is_ok()
+    };
+    assert!(is_same(&song));
+    assert!(!is_same(&faster(&song)));
+    let recording = place.path().join("microphone-5.wav");
+    let other = std::fs::read(&recording).unwrap();
+    std::fs::write(&recording, tone(500, 0.03)).unwrap();
+    assert!(!is_same(&song));
+    std::fs::write(&recording, other).unwrap();
+    assert!(is_same(&song));
 }
 
 #[test]
