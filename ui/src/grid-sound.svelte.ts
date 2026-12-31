@@ -1,5 +1,4 @@
 import type { Slider } from './dials';
-import { isEmptyLayer } from './grid';
 import type { GridRows } from './grid-rows.svelte';
 import type { LayerTurns } from './layer-turns';
 import { type Layering, LOUD_KNOB, loudnessSlider } from './layering.svelte';
@@ -62,10 +61,6 @@ export const createGridSound = (around: Around) => {
       void turnLayer(rows.layer, knob, next);
     else turnPart(knob, next);
   };
-  const turnedLayer = $derived.by(() => {
-    const own = tape.song.layers[rows.layer ?? -1];
-    return own && (own.voice || !isEmptyLayer(own)) ? rows.layer : undefined;
-  });
   const isLoudness = (knob: number) => level !== undefined && knob === VOLUME_KNOB;
   const chooseLevel = () => {
     if (rows.layer !== undefined) layering.choose(rows.layer + 1);
@@ -97,9 +92,6 @@ export const createGridSound = (around: Around) => {
     },
     get dials() {
       return dials;
-    },
-    get turnedLayer() {
-      return turnedLayer;
     },
     turnBy: (knob: number, clicks: number) => {
       chooseLevel();

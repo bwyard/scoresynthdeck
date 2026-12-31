@@ -5,7 +5,7 @@ use crate::extra::Extra;
 use crate::mix::Route;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Change, Layer, Note, STEP, Song};
-use crate::synth::{Event, KEYS};
+use crate::synth::{Event, KEYS, Part};
 use serde::{Deserialize, Serialize};
 
 /// Changes one note of the open part. A note of a layer is counted from the first one in it.
@@ -241,6 +241,13 @@ impl Song {
         self
     }
 
+    /// How a new note of this part sounds in a layer. One that waits with a sound gives it to the piano's notes.
+    pub(crate) fn voice_for(&self, layer: usize, part: u8) -> Option<Part> {
+        let waiting = self.layers.get(layer).and_then(|layer| layer.sound);
+        let own = waiting.filter(|_| part == KEYS);
+        own.or_else(|| self.parts.get(usize::from(part)).copied())
+    }
+
     fn with_new(self, layer: usize, (at, length): (i64, i64), played: Event) -> Self {
         let Event::NoteOn {
             part,
@@ -250,9 +257,7 @@ impl Song {
         else {
             return self;
         };
-        let waiting = self.layers.get(layer).and_then(|layer| layer.sound);
-        let own = waiting.filter(|_| part == KEYS);
-        let Some(voice) = own.or_else(|| self.parts.get(usize::from(part)).copied()) else {
+        let Some(voice) = self.voice_for(layer, part) else {
             return self;
         };
         let added = Note {

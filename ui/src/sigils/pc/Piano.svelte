@@ -17,7 +17,7 @@
   <button type="button" aria-label="Octave down" onclick={session.commands.octaveDown}
     >−<small>Lower</small><kbd>Z</kbd></button
   >
-  <!-- On these pages the keys play the chosen row, and light up in its colour. -->
+  <!-- On these pages the keys play the chosen row, and light up in its color. -->
   <div
     class="piano"
     style:--whites={whites}

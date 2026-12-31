@@ -102,7 +102,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
-      'A knob for a sound turns the one that is chosen. While Beat grid is open, that is the chosen row.',
+      'A knob for a sound turns the one that is chosen. While Beat grid is open, that is the chosen row. Attack, Release, Cutoff and Resonance only turn the piano and the pads.',
       'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Sustain and press Other way round.',
       'A key or pad with a job plays no sound any more. Remove gives it back.',
       'This computer or deck remembers it, also when you pull the device out. It is not in the song.',

@@ -557,3 +557,13 @@ proptest! {
         prop_assert_eq!(changed.layers.len(), 2);
     }
 }
+
+#[test]
+fn a_synth_that_waits_for_its_first_note_is_used() {
+    let voice = Part {
+        sound: 54,
+        ..first_parts()[0]
+    };
+    let waits = Song::default().changed(Change::NewSound { voice });
+    assert!(waits.synths_used().contains(&54));
+}

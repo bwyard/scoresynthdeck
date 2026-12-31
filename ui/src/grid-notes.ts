@@ -37,7 +37,7 @@ export const createGridNotes = ({ tape, rows, turns, toggleHit, say }: Around) =
     const last = voice && played[soundKey(voice)];
     return before
       ? ({ kind: 'like', ...place, index: before.index, note: last ?? before.note.note } as const)
-      : ({ kind: 'add', ...place, part: PIANO, note: last ?? MIDDLE_C } as const);
+      : ({ kind: 'add', ...place, part: PIANO, note: last ?? voice?.note ?? MIDDLE_C } as const);
   };
   const putIn = async (layer: number, at: number) => {
     const how = nextIn(layer, at);
