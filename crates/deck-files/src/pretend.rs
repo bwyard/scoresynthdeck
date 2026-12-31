@@ -8,9 +8,13 @@
     reason = "a test may stop here"
 )]
 
-use crate::disk::{Disk, NewFile, OldFile, Place};
-use crate::samples::keep;
-use deck_core::{Part, SAMPLE, Sample, Song, first_parts};
+mod samples;
+mod watched;
+
+pub use samples::{steps_for_five_more, tone, with_a_missing_sample};
+pub use watched::Watched;
+
+use crate::disk::{Disk, NewFile, OldFile};
 use std::collections::BTreeMap;
 use std::io::{Cursor, Error, ErrorKind, Read, Result, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -337,117 +341,4 @@ impl Disk for Pretend {
         here.filter_map(|file| file.to_str().map(str::to_owned))
             .collect()
     }
-}
-
-/// A disk with somebody who does something just before a file is read or made.
-pub struct Watched<'a, F> {
-    pub disk: &'a Pretend,
-    pub before: F,
-}
-
-impl<F> std::fmt::Debug for Watched<'_, F> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.disk.fmt(f)
-    }
-}
-
-impl<F: Fn(&Path) + Send + Sync> Disk for Watched<'_, F> {
-    fn make_folder(&self, folder: &Path) -> Result<()> {
-        self.disk.make_folder(folder)
-    }
-
-    fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>> {
-        (self.before)(file);
-        self.disk.create(file)
-    }
-
-    fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>> {
-        (self.before)(file);
-        self.disk.read(file, most)
-    }
-
-    fn open<'a>(&'a self, file: &Path) -> Result<Box<dyn OldFile + 'a>> {
-        self.disk.open(file)
-    }
-
-    fn bytes(&self, file: &Path) -> Result<u64> {
-        self.disk.bytes(file)
-    }
-
-    fn rename(&self, from: &Path, to: &Path) -> Result<()> {
-        self.disk.rename(from, to)
-    }
-
-    fn settle_folder(&self, folder: &Path) -> Result<()> {
-        self.disk.settle_folder(folder)
-    }
-
-    fn remove(&self, file: &Path) -> Result<()> {
-        self.disk.remove(file)
-    }
-
-    fn take_room(&self, file: &Path, bytes: u64) -> Result<()> {
-        self.disk.take_room(file, bytes)
-    }
-
-    fn has(&self, file: &Path) -> Result<bool> {
-        self.disk.has(file)
-    }
-
-    fn names(&self, folder: &Path) -> Vec<String> {
-        self.disk.names(folder)
-    }
-}
-
-/// A WAV file with a tone of this many moments in it.
-pub fn tone(frames: u16, pitch: f32) -> Vec<u8> {
-    let mut file = std::io::Cursor::new(Vec::new());
-    let spec = hound::WavSpec {
-        channels: 1,
-        sample_rate: 48_000,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut wav = hound::WavWriter::new(&mut file, spec).unwrap();
-    for at in 0..frames {
-        let x = (f32::from(at) * pitch).sin() * 16_000.0;
-        wav.write_sample(x as i16).unwrap();
-    }
-    wav.finalize().unwrap();
-    file.into_inner()
-}
-
-/// A song that plays a sample whose file is nowhere.
-pub fn with_a_missing_sample() -> Song {
-    let mut parts = first_parts();
-    let cut = serde_json::from_str(r#"{"id":5,"root":60}"#).unwrap();
-    parts[1] = Part {
-        sound: SAMPLE,
-        sample: Some(cut),
-        ..parts[1]
-    };
-    Song {
-        parts: parts.to_vec(),
-        samples: vec![Sample {
-            id: 5,
-            name: "Gone".into(),
-            ..Sample::default()
-        }],
-        ..Song::default()
-    }
-}
-
-/// How many more steps of the disk it takes when there are five samples more.
-pub fn steps_for_five_more(disk: &Pretend, folder: &Path, look: impl Fn(Place)) -> usize {
-    let steps = |disk: &Pretend| {
-        disk.goes(Goes::Well);
-        look(Place::on(disk, folder));
-        disk.steps()
-    };
-    let before = steps(disk);
-    for pitch in 1_u8..=5 {
-        let file = tone(100, f32::from(pitch) / 10.0);
-        keep(Place::on(disk, folder), "More", &file).unwrap();
-    }
-    steps(disk) - before
 }

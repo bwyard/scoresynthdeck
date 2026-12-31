@@ -1,23 +1,27 @@
 //! Songs on the disk, in every form they ever had.
 
+mod coming_over;
 mod export;
 mod one_file;
 mod recordings;
 mod saving;
 mod versions;
 
+use crate::disk::Place;
 use crate::notes::FORMAT;
 use crate::older::save_as_before as save;
+use crate::pretend::{Pretend, tone};
 use crate::recordings::{MOST_SOUND, silent, write_takes};
-use crate::saved::{MOST_NOTES, notes_file};
+use crate::samples;
+use crate::saved::{MOST_NOTES, notes_file, song_file};
 use crate::wav::WAV;
 use crate::*;
 use deck_core::{
     Alone, Arpeggio, Arrange, Change, Chord, Deck, Easy, EffectDial, Effects, Ending, EndingKind,
     Event, Extra, Layer, Levels, Mix, MixDial, MixerDial, Movement, Note, NoteChange, Order,
-    Output, OwnName, Pace, Part, RigChange, SOUNDS, STEP, Scale, SectionName, Sent, Shape,
-    ShapeDial, Solo, Song, SoundGroup, Source, Speakers, Strip, StripDial, Strum, SweepDial, Take,
-    Through, When, changed, first_parts, render,
+    Output, OwnName, Pace, Part, RigChange, SAMPLE, SOUNDS, STEP, Sample, Scale, SectionName, Sent,
+    Shape, ShapeDial, Solo, Song, SoundGroup, Source, Speakers, Strip, StripDial, Strum, SweepDial,
+    Take, Through, When, changed, first_parts, render,
 };
 use std::error::Error;
 use std::path::Path;
@@ -118,4 +122,59 @@ fn shaped(shape: Shape) -> Song {
 fn number_of(sound: &str) -> Result<u8> {
     let at = deck_core::SOUNDS.iter().position(|one| one.name == sound);
     Ok(u8::try_from(at.ok_or("no such sound")?)?)
+}
+
+type Heard = Vec<Vec<f32>>;
+
+/// A song with a recording and a sample from the list.
+fn full(place: Place) -> Song {
+    let kept = samples::keep(place, "Kick", &tone(300, 0.05)).unwrap();
+    with_sample(sung(), &samples::open(place, kept.id).unwrap().1)
+}
+
+fn with_sample(mut song: Song, sample: &Sample) -> Song {
+    let cut = serde_json::json!({ "id": sample.id, "root": 60 });
+    song.parts[1] = Part {
+        sound: SAMPLE,
+        sample: serde_json::from_value(cut).unwrap(),
+        ..song.parts[1]
+    };
+    song.with_samples(std::slice::from_ref(sample))
+        .changed(Change::Step {
+            part: 1,
+            step: 0,
+            note: Some(60),
+        })
+}
+
+fn faster(song: &Song) -> Song {
+    song.clone().changed(Change::Tempo { tempo: 150.0 })
+}
+
+/// Songs are the same without a sound too, so that is asked apart.
+fn whole(song: &Song) -> (Song, Heard) {
+    let takes = song.takes().map(|take| take.sound.to_vec());
+    let samples = song.samples.iter().map(|it| it.wave.sound().to_vec());
+    (song.clone(), takes.chain(samples).collect())
+}
+
+fn on(disk: &Pretend) -> Place<'_> {
+    Place::on(disk, Path::new("songs"))
+}
+
+fn opened(place: Place, name: &str) -> OpenedSong {
+    open_beside(place, name, &[]).unwrap()
+}
+
+fn copied(from: &Path, name: &str) -> tempfile::TempDir {
+    let place = tempfile::tempdir().unwrap();
+    let file = song_file(name);
+    std::fs::copy(from.join(&file), place.path().join(&file)).unwrap();
+    place
+}
+
+fn names_of(folder: &Path) -> Vec<String> {
+    let mut names = Place::from(folder).names();
+    names.sort();
+    names
 }
