@@ -13,8 +13,8 @@ import {
   isInTune,
   PLACES,
   SAVED,
-  saveAgain,
-  saveSong,
+  exportAgain,
+  exportSong,
   STATUS,
   waitForRecording,
   writesNotes,
@@ -319,7 +319,7 @@ describe('the theremin in a song', () => {
 
   it('keeps the lines in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await expect.poll(() => app.texts(LINES)).toHaveLength(0);
     await app.press('Songs');
@@ -391,7 +391,7 @@ describe('a song of two parts', () => {
 
   it('keeps the parts in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await app.pressOnScreen('Build');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(1);
@@ -410,7 +410,7 @@ describe('the list of steps', () => {
 
   it('plays a note in some of the rounds, the same ones in every file, and with the sound of a pad', async () => {
     const BAR = 2.4;
-    type File = Awaited<ReturnType<typeof saveAgain>>;
+    type File = Awaited<ReturnType<typeof exportAgain>>;
     /** Four rounds of two bars are in the file. */
     const roundsIn = (file: File) =>
       [0, 1, 2, 3].filter((round) => file.most(round * 2 * BAR, round * 2 * BAR + 0.3) > 0.01);
@@ -423,7 +423,7 @@ describe('the list of steps', () => {
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('Add C4');
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('C4');
-    const { name, file: always } = await saveSong(app);
+    const { name, file: always } = await exportSong(app);
     expect(roundsIn(always)).toEqual([0, 1, 2, 3]);
 
     await app.pressOnScreen('More');
@@ -435,7 +435,7 @@ describe('the list of steps', () => {
     await expect.poll(() => app.text('.device')).toContain('Chance 50%');
     expect(await app.textThatDoesNotFit()).toEqual([]);
     expect(await app.buttonsOnOthers()).toEqual([]);
-    const rounds = roundsIn(await saveAgain(app, name));
+    const rounds = roundsIn(await exportAgain(app, name));
     expect(rounds.length).toBeGreaterThan(0);
     expect(rounds.length).toBeLessThan(4);
 
@@ -443,7 +443,7 @@ describe('the list of steps', () => {
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
-    const again = await saveAgain(app, name);
+    const again = await exportAgain(app, name);
     expect(roundsIn(again)).toEqual(rounds);
 
     await openNotes(app);
@@ -455,7 +455,7 @@ describe('the list of steps', () => {
     const sound = () => app.text('[aria-label="Sound of this note"] option:checked');
     await app.setOnScreen('Sound of this note', 'pad 1');
     await expect.poll(sound).toMatch(/^pad 1, /);
-    const other = await saveAgain(app, name);
+    const other = await exportAgain(app, name);
     expect(roundsIn(other).length).toBeGreaterThan(0);
     const same = (file: File) => file.most(0, 8 * BAR);
     expect(same(other)).not.toBe(same(again));
@@ -525,7 +525,7 @@ describe('groups and the volume, while notes are changed', () => {
 
   it('keeps the note and its group in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));

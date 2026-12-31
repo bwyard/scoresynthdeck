@@ -770,10 +770,6 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
       kind: 'tempo',
       tempo: inRange(tape.song.tempo + by, TEMPO.least, TEMPO.most),
     });
-  const save = async () => {
-    await tape.save();
-    await tape.look();
-  };
   /** A song does not say which kept sounds it has, but it plays them exactly. */
   const callAfterMine = () => {
     const kept = parts.flatMap((settings, at) => {
@@ -831,7 +827,7 @@ export const createSession = (given: Deck, store: Store, hidden?: readonly Uncle
     theremin: () => show('theremin'),
     easy: () => show('easy'),
     repeat: repeating.toggle,
-    save,
+    save: tape.save,
     slower: () => speedUp(-FASTER),
     faster: () => speedUp(FASTER),
     back: () => {

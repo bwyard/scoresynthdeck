@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, saveSong, openNotes } from './checks';
+import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, exportSong, openNotes } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -133,7 +133,7 @@ describe('a whole song with only the page Notes', () => {
   });
 
   it('becomes a sound file with both parts', async () => {
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(file.channels).toBe(1);
     expect(file.seconds).toBeGreaterThan(2 * PART);
     const heard = [0, 4, 8].flatMap((step) =>

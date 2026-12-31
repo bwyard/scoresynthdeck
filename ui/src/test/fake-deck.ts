@@ -1172,6 +1172,7 @@ export const createFakeDeck = (
       return Promise.resolve(null);
     }),
     save: vi.fn(() => Promise.resolve(save())),
+    exportSound: vi.fn(() => Promise.resolve(save())),
     layersApart: vi.fn<Deck['layersApart']>(() =>
       Promise.resolve([
         ...song.layers.map((layer, at) => ({

@@ -59,6 +59,7 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['play_only', 'playOnly'],
   ['stop', 'stop'],
   ['save', 'save'],
+  ['export_sound', 'exportSound'],
   ['layers_apart', 'layersApart'],
   ['save_apart', 'saveApart'],
   ['stop_apart', 'stopApart'],

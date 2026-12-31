@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/svelte';
+import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { button, open, status } from './test/app';
 
@@ -131,7 +131,8 @@ describe('songs', () => {
   it('are saved, listed and opened again', async () => {
     const { deck, user } = await open();
     await user.click(button('Save'));
-    expect(status()).toHaveTextContent('song-1766000000.wav');
+    expect(status()).toHaveTextContent('Saved. It is in Songs');
+    expect(deck.exportSound).not.toHaveBeenCalled();
     await user.click(button('Songs'));
     const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));
@@ -139,12 +140,40 @@ describe('songs', () => {
     expect(status()).toHaveTextContent('Opened the song of');
   });
 
-  it('say why they could not be saved or opened', async () => {
+  it('are in the list at once when they are saved on the page Songs', async () => {
     const { deck, user } = await open();
+    deck.songs.mockResolvedValueOnce([]);
+    await user.click(button('Songs'));
+    expect(screen.getByText(/^No other songs yet/)).toBeVisible();
+    await user.click(button('Save'));
+    await waitFor(() => {
+      expect(screen.queryByText(/^No other songs yet/)).toBeNull();
+    });
+  });
+
+  it('become a sound file with Export, which says where it is', async () => {
+    const { deck, user } = await open();
+    await user.click(button('Export'));
+    expect(deck.save).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent('Exported to Music: song-1766000000.wav');
+    await user.click(button('Songs'));
+    await user.click(button('Save this song'));
+    expect(deck.save).toHaveBeenCalledOnce();
+    expect(status()).toHaveTextContent('Saved. It is in Songs');
+    await user.click(button('Export a sound file'));
+    expect(deck.exportSound).toHaveBeenCalledTimes(2);
+    expect(status()).toHaveTextContent('Exported to Music: song-1766000000.wav');
+  });
+
+  it('say why they could not be saved, exported or opened', async () => {
+    const { deck, user } = await open();
+    deck.exportSound.mockRejectedValue('the disk is full');
     deck.save.mockRejectedValue('there is nothing in the song yet');
     deck.open.mockRejectedValue('the file is damaged');
     await user.click(button('Save'));
-    expect(status()).toHaveTextContent('No sound file: there is nothing in the song yet');
+    expect(status()).toHaveTextContent('Not saved: there is nothing in the song yet');
+    await user.click(button('Export'));
+    expect(status()).toHaveTextContent('No sound file: the disk is full');
     await user.click(button('Songs'));
     const list = screen.getByRole('heading', { name: 'Songs' }).closest<HTMLElement>('.songs');
     await user.click(within(list ?? document.body).getByRole('button'));

@@ -7,7 +7,7 @@ import {
   hear,
   hearNothing,
   PLACES,
-  saveSong,
+  exportSong,
   showSound,
   STATUS,
   STEPS_ON,
@@ -113,7 +113,7 @@ describe('a show', () => {
   it('leaves the files as they were, and gives the saved song back', async () => {
     await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
-    await saveSong(app);
+    await exportSong(app);
     await openLive();
     await expectRoom(app);
     await app.pressOnScreen('Play live');
