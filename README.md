@@ -8,7 +8,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 - Linux needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libasound2-dev` and `librsvg2-dev`
 - **Help** in the app, or F1, explains every part and shows it step by step on the deck. How a sound gets from a key to the speakers is in [the mixer](docs/mixer.md)
 - `SYNTH_DECK_DEVICE=1` shows only the handheld's screen
-- `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, the sounds you kept, and the list of songs for a show (`show.json`). Otherwise that is `Music/Synth Deck`
+- `SYNTH_DECK_FOLDER` changes where songs are saved, with the [samples](docs/sampler.md) and drum kits they use, the sounds you kept, and the list of songs for a show (`show.json`). Otherwise that is `Music/Synth Deck`. Each song is [one file with all its sounds](crates/deck-files/README.md#the-song-file)
 - `SYNTH_DECK_PANEL` is a file or device whose bytes are heard as MIDI from the deck's own buttons, for tests on Linux
 
 ## Versions

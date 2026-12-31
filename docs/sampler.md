@@ -78,15 +78,17 @@ list stays in the folder under another name.
 ## How a song finds them again
 
 A part and every recorded note say which sample they play, from where to where, and how. The song has a list of its
-samples with number and name. The sound itself is never in the song's file.
+samples with number and name. A saved song has the sounds themselves [in its file](../crates/deck-files/README.md#the-song-file)
+too, byte for byte. That one is used first, then the copy in `samples`.
 
 | What happened | What the player gets |
 |---|---|
 | The original moved or was renamed | Nothing changes, the copy is used |
 | The copy was renamed by hand | It is found by its number, or by reading the sound files in `samples` |
-| The copy is gone | The song opens. A message names the sample. Its notes stay, without sound. Open the same file again anywhere in the app, and every song that needs it has it back, because the number is the same |
-| The copy was changed by another program | It plays as it is now, and a message says so |
-| The song is opened, saved or played meanwhile | What is missing stays in the song, so nothing is lost by saving |
+| The song's file goes to another computer | It has all its sounds. They get a copy in `samples` there too, which is not in **My samples** |
+| The copy is gone, and it is not in the song's file | The song opens. A message names the sample. Its notes stay, without sound. Open the same file again anywhere in the app, and every song that needs it has it back, because the number is the same |
+| The copy was changed by another program | A saved song plays as it was. One that is not saved plays it as it is now, and a message says so |
+| The song is opened, saved or played meanwhile | What is missing stays in the song, so nothing is lost by saving. **Save** says what its file still lacks |
 
 ## The format of a song
 
