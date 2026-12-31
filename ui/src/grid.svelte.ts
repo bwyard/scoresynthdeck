@@ -108,7 +108,6 @@ export const createGrid = (around: Around) => {
       else go(of.kind === 'beat' ? 'beat' : 'steps');
       isFrom = true;
     },
-    /** A slow move has no notes, so Notes stays where it was. */
     openNotes: () => {
       const { row, isPicked } = around.layering;
       if (row && !row.isMove && (row.layer !== null || isPicked)) {
@@ -172,7 +171,6 @@ export const createGrid = (around: Around) => {
       notes.forget();
       sound.pickFor(undefined);
     },
-    /** The keys sound like the piano, but are for the chosen row. */
     heard: (part: number, note: number) => {
       const own = part === PIANO && side() === 'grid' ? sound.voice : undefined;
       notes.heard(own ?? parts()[part], note);

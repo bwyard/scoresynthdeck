@@ -51,7 +51,6 @@ export type BeatStep = {
   readonly after: number;
 };
 
-/** A note on none of them is counted at the step before it. */
 export const beatSteps = (beat: readonly Beaten[], ticks: number): readonly BeatStep[] =>
   Array.from({ length: TICKS_IN_BAR / ticks }, (_, step) => {
     const at = step * ticks;

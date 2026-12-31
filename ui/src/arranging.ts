@@ -39,8 +39,6 @@ const TIMES = Array.from({ length: MOST_TIMES }, (_, at) => String(at + 1));
 export const orderOf = ({ order }: Song): readonly Place[] =>
   order.length ? order : [{ id: 0, section: 0, times: 1 }];
 
-export const isArranged = ({ order }: Pick<Song, 'order'>) => order.length > 0;
-
 export const titleOf = (song: Song, section: number) => song.sections[section]?.title ?? '';
 
 /** The places that play this part, also those where it is different. */

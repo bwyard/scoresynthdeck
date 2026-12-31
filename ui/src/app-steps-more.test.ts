@@ -33,7 +33,6 @@ const openMore = async (layers: Layer[] = [TUNE], isDeck = true) => {
     press: (arrow: Arrow) => {
       deck.tapButton(arrow);
     },
-    /** Presses a key or a pad, some time after the last one. */
     play: async (note: number, { part = 0, after = 500, velocity = 0.7 } = {}) => {
       now += after;
       deck.tell('live', { kind: 'noteOn', part, note, velocity });
@@ -329,7 +328,6 @@ describe('picking lines', () => {
     expect(session.listing.row.step).toBe(10);
   });
 
-  /** Something that is over only when `go` is called. */
   const wait = () => {
     let go: () => void = () => undefined;
     const isOver = new Promise<void>((done) => {

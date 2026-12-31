@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isArranged } from '../arranging';
   import Slope from '../glyphs/Slope.svelte';
   import Turner from '../glyphs/Turner.svelte';
   import { volumeText } from '../layering';
@@ -13,7 +12,9 @@
   const { layering, tape } = $derived(session);
   const { row } = $derived(layering);
   const sweep = $derived(tape.song.layers[row?.layer ?? -1]?.sweep);
-  const canBeEverywhere = $derived(session.shows('As loud in all parts') && isArranged(tape.song));
+  const canBeEverywhere = $derived(
+    session.shows('As loud in all parts') && tape.song.order.length > 0,
+  );
   const canMove = $derived(session.shows('Slow move'));
   const howToRemake = $derived.by(() => {
     if (!canMove) return 'turn the same knob again while you record';
@@ -75,7 +76,6 @@
     gap: 0.4em;
     min-height: 0;
     overflow-y: auto;
-    /* Room for the line around the button that the arrows are at. */
     padding: 0.3em;
     margin: -0.3em;
   }

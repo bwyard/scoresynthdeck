@@ -76,7 +76,6 @@ export const layerCells = (
   return perStep((step) => ({ step, ...layerCell(layer.notes, from + step * STEP_TICKS) }));
 };
 
-/** After the end of a part that is shorter now, nothing is heard. */
 export const noteBefore = (notes: readonly Note[], at: number, end: number) => {
   const all = inTime(notes);
   const heard = all.filter(({ note }) => note.at < end);

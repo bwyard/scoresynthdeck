@@ -1,5 +1,5 @@
-import { chosenAt, listedSlider, listSlider, ownAt, type Slider, sliderOf } from './dials';
-import type { Listed } from './listing';
+import { chosenAt, listSlider, type Slider, sliderOf } from './dials';
+import type { ListedNote } from './listing';
 import { lengthText, loudnessText } from './listing-text';
 import { inRange, noteName } from './notes';
 
@@ -25,7 +25,7 @@ const louder = (loudness: number, clicks: number) => {
   return inRange((from + clicks) * PERCENT_A_CLICK, PERCENT_A_CLICK, 100) / 100;
 };
 
-export const turnedBy = (played: Listed, what: Turned, clicks: number, steps: number) => {
+export const turnedBy = (played: ListedNote, what: Turned, clicks: number, steps: number) => {
   const now = played[what];
   if (now === undefined) return undefined;
   if (what === 'note') return inRange(now + clicks, 0, NOTES - 1);
@@ -44,7 +44,7 @@ const lengthSlider = (knob: number, length: number, steps: number) => {
 };
 
 export const noteSliders = (
-  { note, loudness, length }: Listed,
+  { note, loudness, length }: ListedNote,
   from: number,
   steps: number,
 ): readonly Slider[] => [
@@ -64,7 +64,7 @@ export const noteSliders = (
   ...(length === undefined ? [] : [lengthSlider(from + 2, length, steps)]),
 ];
 
-export const turnedTo = (played: Listed, what: Turned, value: number, steps: number) => {
+export const turnedTo = (played: ListedNote, what: Turned, value: number, steps: number) => {
   if (what === 'loudness') return inRange(value, PERCENT_A_CLICK / 100);
   const slider = noteSliders(played, 0, steps)[TURNS.indexOf(what)];
   if (!slider) return undefined;
@@ -72,3 +72,15 @@ export const turnedTo = (played: Listed, what: Turned, value: number, steps: num
   if (what === 'note') return at;
   return lengthsUpTo(steps)[ownAt(slider, at)];
 };
+
+type InList = { readonly names: readonly string[]; readonly at: number; readonly text: string };
+/** A knob that goes through a list. What is not in it goes in front, with its own `text`. */
+export const listedSlider = (
+  dial: Pick<Slider, 'name' | 'knob'>,
+  { names, at, text }: InList,
+): Slider =>
+  at < 0
+    ? { ...listSlider(dial, [text, ...names], 0), isElsewhere: true }
+    : listSlider(dial, names, at);
+/** Which one of the list itself this place is. Below 0 it is what goes in front. */
+export const ownAt = ({ isElsewhere }: Slider, at: number) => (isElsewhere ? at - 1 : at);

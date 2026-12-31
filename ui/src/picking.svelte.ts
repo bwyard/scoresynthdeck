@@ -2,7 +2,7 @@ import { timesText } from './arranging';
 import { beatOf } from './hits';
 import type { Cursor } from './cursor';
 import { chosenAt, listSlider, type Slider } from './dials';
-import type { Listed } from './listing';
+import type { ListedNote } from './listing';
 import { noteSliders, turnedBy, turnedTo } from './note-knobs';
 import { inRange, noteName } from './notes';
 import type { Span } from './types/Span';
@@ -22,12 +22,10 @@ type Picked = Span & { readonly isHere: () => boolean };
 
 const notesText = (count: number) => `${String(count)} ${count === 1 ? 'note' : 'notes'}`;
 
-/** Copies and changes many lines at once: from where it began to where somebody is now. */
 export const createPicking = (cursor: Cursor, canFill: boolean) => {
   const { tape, say, inTurn } = cursor;
   let began = $state<number | null>(null);
   let every = $state(4);
-  /** How many notes were copied, and how long that was. */
   let clip = $state.raw({ count: 0, ticks: 0 });
 
   const ends = $derived.by(() => {
@@ -39,8 +37,7 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
   const picked = $derived(
     cursor.rows().flatMap(({ step, played }) => (played && has(step) ? [played] : [])),
   );
-  /** The lowest note and the loudest one, as if they were one note. */
-  const edge = $derived.by((): Listed | undefined => {
+  const edge = $derived.by((): ListedNote | undefined => {
     if (picked.length === 0) return undefined;
     const loud = picked.flatMap(({ loudness }) => (loudness === undefined ? [] : [loudness]));
     return {
@@ -59,7 +56,6 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
       ? (tape.song.layers[shown.layer]?.notes.length ?? 0)
       : beatOf(tape.song, shown.part).length;
   };
-  /** Does it, and says how many notes there are more than before. */
   const more = async (act: () => Promise<unknown>) => {
     const before = countAll();
     await act();
@@ -72,7 +68,6 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
   const close = () => {
     began = null;
   };
-  /** Keeps the notes to put them somewhere else. Says whether there were any. */
   const keep = async (mine: Span) => {
     const count = await tape.copy(mine);
     if (count === 0) {
@@ -82,14 +77,12 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
     clip = { count, ticks: mine.to - mine.from };
     return true;
   };
-  /** Goes back to the first line, unless somebody went to another one before the deck was done. */
   const finish = ({ from, isHere }: Picked, message: string) => {
     close();
     if (isHere()) cursor.place(from / cursor.ticks());
     say(message);
     return true;
   };
-  /** What is picked at this moment, however long the deck needs for it. */
   const now = (): Picked => ({ ...span(), isHere: cursor.mark() });
   const copy = async ({ isHere, ...mine }: Picked) => {
     if (!(await keep(mine))) return false;
@@ -106,7 +99,6 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
       ? `Pasted ${notesText(count)}. Undo takes them away`
       : `Pasted ${String(count)} of ${String(clip.count)}. The rest does not fit`;
   };
-  /** Goes on behind what was pasted, so that it can be pasted again, unless somebody went elsewhere meanwhile. */
   const paste = async () => {
     if (clip.count === 0) {
       say('Copy some lines first, with Pick lines');
@@ -127,8 +119,7 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
     );
     say(count > 0 ? `Added ${noteName(note)} ${timesText(count)}` : NOTHING_NEW);
   };
-  /** Turns all notes as far as the lowest or the loudest one has to go. */
-  const turn = (what: Turn, next: (edge: Listed) => number | undefined) =>
+  const turn = (what: Turn, next: (edge: ListedNote) => number | undefined) =>
     whenFree(async () => {
       const before = edge;
       const wanted = before && next(before);
@@ -168,12 +159,10 @@ export const createPicking = (cursor: Cursor, canFill: boolean) => {
     get edge() {
       return edge;
     },
-    /** From the first line to the last one. */
     all: () => {
       began = 0;
       cursor.place(cursor.count() - 1);
     },
-    /** Give whether there was something to copy. */
     copy: () => {
       const mine = now();
       return whenFree(() => copy(mine));

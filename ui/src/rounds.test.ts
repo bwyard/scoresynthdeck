@@ -90,7 +90,6 @@ const openLong = async (bars = 4) => {
     );
   return { ...opened, pick };
 };
-/** The box with the length opens, a number is touched, and it closes. */
 const setLoop = async (user: UserEvent, bars: number) => {
   await user.click(button(/^Loop /));
   await user.click(button(new RegExp(`^${String(bars)}, `)));

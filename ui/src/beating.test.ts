@@ -43,7 +43,6 @@ describe('how long the steps of the beat are', () => {
     await user.click(button('Step 2'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'hit', part: 3, at: 320, note: 35 });
     expect(button('Step 2')).toHaveAttribute('aria-pressed', 'true');
-    // Every third one is on a beat, and that is one of the 16 steps.
     await user.click(button('Step 4'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 4, note: 35 });
     await user.click(button('Step 2'));
@@ -66,7 +65,6 @@ describe('how long the steps of the beat are', () => {
     expect(steps().at(0)).toBe('25');
     await times(() => user.click(button('Longer steps')), 9);
     expect(screen.getByRole('group', LENGTH)).toHaveTextContent('Quarter');
-    // The 32nd from before is still there.
     expect(steps()).toEqual(['1', '2', '3, 1 note after it', '4']);
   });
 
@@ -97,12 +95,10 @@ describe('how long the steps of the beat are', () => {
     expect(screen.getByText('2 notes between the steps. See Eighth Triplet')).toBeVisible();
     expect(button('Step 2, 1 note after it')).toHaveTextContent('+1');
     expect(button('Step 2, 1 note after it')).toHaveAttribute('aria-pressed', 'false');
-    // A touch is for the step itself. What comes after it stays.
     await user.click(button('Step 2, 1 note after it'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 1, note: 35 });
     await user.click(button('Step 2, 1 note after it'));
     expect(session.tape.song.between).toEqual(before.between);
-    // Another sound has none.
     deck.tell('live', { kind: 'noteOn', part: 2, note: 34, velocity: 1 });
     await waitFor(() => {
       expect(screen.queryByText(/between the steps/)).toBeNull();

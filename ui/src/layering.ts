@@ -69,7 +69,6 @@ export const rowsOf = (song: Song): readonly LayerRow[] => [
 
 const roundText = ({ isMove, isWhole, bars, when }: LayerRow) => {
   if (isMove) return barsText(bars);
-  // What is only in one bar is not in every bar.
   return isWhole || when === 'lastBar' ? '' : `every ${bars === 1 ? 'bar' : barsText(bars)}`;
 };
 
@@ -78,7 +77,6 @@ export const aboutRow = (row: LayerRow) =>
     .filter(Boolean)
     .join(', ');
 
-/** A knob that comes past where it was made stops there. */
 export const volumeAfter = (volume: number, by: number) => {
   const next = Math.round((volume + by) * 100) / 100;
   const isPast = (volume - AS_MADE) * (next - AS_MADE) < 0;

@@ -2,7 +2,7 @@ import type { Cursor } from './cursor';
 import { beatOf, hitAt, moveHit } from './hits';
 import {
   isSameShown,
-  type Listed,
+  type ListedNote,
   type Row,
   rowAt,
   type Shown,
@@ -44,7 +44,6 @@ export const createNoteChanges = ({ cursor, bars, spot, goTo, hold }: Around) =>
   };
   const change = (how: NoteChange) => tape.edit({ kind: 'note', how });
 
-  /** Quick turns all count, and a note is never added twice. */
   const onLine = (act: (row: Row, from: Spot) => unknown) => {
     // Before its turn comes, somebody can go to another line, and the note can move.
     const [before, of] = [spot(), shown()];
@@ -78,14 +77,14 @@ export const createNoteChanges = ({ cursor, bars, spot, goTo, hold }: Around) =>
     if (added && isHere()) goTo({ step, nth: added.nth });
     say(`Added ${noteName(note)}. Undo takes it away`);
   };
-  const takeOut = async ({ step }: Row, { index = 0, at = step * ticks() }: Listed) => {
+  const takeOut = async ({ step }: Row, { index = 0, at = step * ticks() }: ListedNote) => {
     const on = shown();
     const isDone = await (on.kind === 'beat'
       ? tape.edit(hitAt(on.part, at, null))
       : change({ kind: 'remove', layer: on.layer, index }));
     if (isDone) say('Taken out. Undo brings it back');
   };
-  const turn = (what: Turned, next: (played: Listed) => number | undefined) =>
+  const turn = (what: Turned, next: (played: ListedNote) => number | undefined) =>
     onLine((mine) => {
       const { played } = mine;
       const value = played && next(played);
@@ -108,7 +107,7 @@ export const createNoteChanges = ({ cursor, bars, spot, goTo, hold }: Around) =>
     }
     return follow(from, moveHit(part, at, to), ({ played }) => played?.at === to);
   };
-  const moveTo = (from: Spot, to: number, { index = 0, at = 0 }: Listed) => {
+  const moveTo = (from: Spot, to: number, { index = 0, at = 0 }: ListedNote) => {
     const on = shown();
     if (on.kind === 'beat') return moveInBeat(on.part, from, [at, to]);
     const how = { kind: 'move', layer: on.layer, index, at: to } as const;

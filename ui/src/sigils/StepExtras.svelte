@@ -10,7 +10,6 @@
   const { extras } = $derived(listing);
 </script>
 
-<!-- What a note can have beyond the note itself. Most have none of it. -->
 <Turner
   name="Chance"
   text={extras.chance}
@@ -26,7 +25,7 @@
   </label>
 {/if}
 <p>
-  {#if listing.hasChords}
+  {#if listing.isLayer}
     Only this note gets that sound. The rest of the layer stays as it is.
   {:else}
     In a beat, all notes have the sound of their pad.

@@ -44,7 +44,6 @@ export const createLayering = ({ tape, say }: Around) => {
     choose(next);
     isPicked = true;
   };
-  /** Quick turns all count, each for the layer chosen when it was made. */
   const change = (how: (row: LayerRow) => Change | undefined) => {
     const mine = at;
     return whileThere(() => {

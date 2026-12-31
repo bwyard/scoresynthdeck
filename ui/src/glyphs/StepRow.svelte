@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { barOf, isBeat, type Listed, type Row, stepInBarOf } from '../listing';
+  import { barOf, isBeat, type ListedNote, type Row, stepInBarOf } from '../listing';
   import { lengthText, loudnessText, rowText } from '../listing-text';
   import { chanceText } from '../chance';
   import { noteName } from '../notes';
@@ -28,8 +28,8 @@
   const { nth, played } = $derived(row);
   const isFirst = $derived(stepInBarOf(row) === 1 && nth === 0);
 
-  const chanceOf = ({ chance }: Listed) => (chance === undefined ? '' : chanceText(chance));
-  const rest = (played: Listed) =>
+  const chanceOf = ({ chance }: ListedNote) => (chance === undefined ? '' : chanceText(chance));
+  const rest = (played: ListedNote) =>
     [chanceOf(played), played.late, played.sound].filter(Boolean).join(', ');
 
   const bring = (line: HTMLElement) => {
@@ -38,7 +38,6 @@
   };
 </script>
 
-<!-- A finger only chooses a line, because it is too thin to hit for sure. -->
 <button
   type="button"
   class={[

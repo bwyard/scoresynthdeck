@@ -50,7 +50,6 @@ const openExtras = async (more: Partial<Song> = {}) => {
   };
 };
 
-/** With a step of pad 3 in the beat. */
 const openBeat = async () => {
   const all = await openExtras();
   await all.session.tape.edit({ kind: 'step', part: 3, step: 0, note: 35 });
@@ -151,7 +150,6 @@ describe('the sound of a note', () => {
     expect(sound()).toHaveDisplayValue(/^pad 3, Kick/);
     expect(within(sound()).getAllByRole('option')).toHaveLength(17);
     expect(notes().map(({ sound: name }) => name)).toEqual(['Kick', 'Organ']);
-    // A pad plays its own note.
     expect(line(/^Bar 1, step 1, B1, .*, Kick$/)).toBeVisible();
     expect(line(/^Bar 1, step 3, C4, .*, Organ$/)).toBeVisible();
   });
@@ -211,7 +209,6 @@ describe('the page of the extras', () => {
 
   it('is reached with arrows and OK', async () => {
     const { changes, press } = await openExtras();
-    // Nothing has a size in these tests.
     vi.spyOn(sound(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 10, 10));
     line('Plays less often').focus();
     press('ok');

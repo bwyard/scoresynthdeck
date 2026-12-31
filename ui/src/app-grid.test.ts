@@ -803,7 +803,6 @@ it('stays at the bar that was shown when the song stops', async () => {
   expect(button('Bar 2')).toHaveAttribute('aria-pressed', 'true');
 });
 
-/** The page has no sizes in a test, so every row gets a place below the one before it. */
 const layOut = () => {
   const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
   rect.mockImplementation(function (this: HTMLElement) {

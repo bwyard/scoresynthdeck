@@ -219,7 +219,6 @@ describe('the page Slow move', () => {
       expect(session.layering.row?.name).toBe('3 Cutoff move: Organ');
     };
     await again();
-    // The same once more changes nothing.
     session.layering.choose(1);
     await session.show('sweep');
     await again();

@@ -41,7 +41,7 @@
     {#if !listing.closed}
       {const { hearing } = $derived(listing)}
       <Button isOn={hearing.isAlone} aria-pressed={hearing.isAlone} onclick={hearing.toggleAlone}
-        >{listing.hasChords ? 'Only this layer' : 'Only this beat'}</Button
+        >{listing.isLayer ? 'Only this layer' : 'Only this beat'}</Button
       >
     {/if}
     <Button onclick={session.commands.build}>All parts</Button>

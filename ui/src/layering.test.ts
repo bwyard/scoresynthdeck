@@ -129,7 +129,6 @@ describe('the page Layers', () => {
     const { deck, user } = await openKnobs(false);
     deck.addLayer();
     await user.click(button('Layers'));
-    // The volume of everything is beside it, so this one has another name.
     const slider = screen.getByRole('slider', { name: 'How loud' });
     expect(slider).toHaveValue('100');
     await fireEvent.input(slider, { target: { value: '160' } });

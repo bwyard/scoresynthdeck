@@ -14,7 +14,6 @@ type Around = {
 };
 type Choice = { readonly shown: Shown; readonly name: string };
 
-/** The layer, or the beat of a sound, that Notes shows. */
 export const createShown = ({ tape, selected, parts, name }: Around) => {
   let wanted = $state.raw<Shown | undefined>();
 

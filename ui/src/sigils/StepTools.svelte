@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isArranged } from '../arranging';
   import MoreRow from '../glyphs/MoreRow.svelte';
   import Turner from '../glyphs/Turner.svelte';
   import type { Session } from '../session.svelte';
@@ -11,14 +10,14 @@
   const { writing, picking, hearing } = $derived(listing);
   const hasKeysWrite = $derived(session.shows('Keys write'));
   const hasGoOn = $derived(session.shows('Go on by'));
-  const hasOrder = $derived(isArranged(tape.song));
+  const isArranged = $derived(tape.song.order.length > 0);
 </script>
 
 <MoreRow name="Lines">
   <Button onclick={picking.open}>Pick lines</Button>
   <Button onclick={picking.paste}>Paste</Button>
   <Button onclick={listing.playFrom}>Play from here</Button>
-  {#if hasOrder}
+  {#if isArranged}
     <Button isOn={!tape.isWhole} aria-pressed={!tape.isWhole} onclick={hearing.toggleWhole}
       >This part</Button
     >

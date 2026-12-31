@@ -13,8 +13,7 @@ export const isSameShown = (one: Shown, other: Shown) =>
     ? other.kind === 'layer' && one.layer === other.layer
     : other.kind === 'beat' && one.part === other.part;
 
-/** Those of the beat have no loudness and no length of their own. */
-export type Listed = {
+export type ListedNote = {
   readonly note: number;
   readonly index?: number;
   readonly at?: number;
@@ -29,7 +28,7 @@ export type Row = {
   readonly step: number;
   readonly ticks: number;
   readonly nth: number;
-  readonly played?: Listed;
+  readonly played?: ListedNote;
 };
 export type Spot = Pick<Row, 'step' | 'nth'>;
 const BEATS = 4;
@@ -45,11 +44,10 @@ export const lateText = (at: number, ticks = STEP_TICKS) => {
   return late <= 0.5 ? 'a bit late' : 'very late';
 };
 
-/** After the last step comes the first, because the loop goes round. */
 export const straight = (at: number, bars: number, ticks = STEP_TICKS) =>
   (Math.floor((at + ticks / 2 - 1) / ticks) * ticks) % (bars * TICKS_IN_BAR);
 
-const listed = (note: Note, index: number, showsSound: boolean, ticks: number): Listed => {
+const listed = (note: Note, index: number, showsSound: boolean, ticks: number): ListedNote => {
   const late = lateText(note.at, ticks);
   return {
     note: note.note,
@@ -67,7 +65,7 @@ const listed = (note: Note, index: number, showsSound: boolean, ticks: number): 
 const rowsFrom = (
   count: number,
   ticks: number,
-  on: (step: number) => readonly Listed[],
+  on: (step: number) => readonly ListedNote[],
 ): readonly Row[] =>
   Array.from({ length: count }, (_, step) => step).flatMap((step): readonly Row[] => {
     const here = on(step);
@@ -94,7 +92,7 @@ export const beatRows = (beat: readonly Beaten[], ticks = STEP_TICKS) =>
   rowsFrom(TICKS_IN_BAR / ticks, ticks, (step) =>
     beat
       .filter(({ at }) => Math.floor(at / ticks) === step)
-      .map((one): Listed => {
+      .map((one): ListedNote => {
         const late = lateText(one.at, ticks);
         return { ...one, ...(late ? { late } : {}) };
       }),
@@ -102,7 +100,6 @@ export const beatRows = (beat: readonly Beaten[], ticks = STEP_TICKS) =>
 
 export const lastStepOf = (rows: readonly Row[]) => rows.at(-1)?.step ?? 0;
 
-/** Which line somebody is at. When a note is gone, that is the one beside it. */
 export const rowAt = (rows: readonly Row[], { step, nth }: Spot) =>
   Math.max(
     rows.findLastIndex((row) => row.step < step || (row.step === step && row.nth <= nth)),

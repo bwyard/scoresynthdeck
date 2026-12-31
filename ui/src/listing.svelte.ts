@@ -12,7 +12,7 @@ import {
   isPlaying,
   lastStepOf,
   layerRows,
-  type Listed,
+  type ListedNote,
   type Row,
   rowAt,
   type Shown,
@@ -53,7 +53,6 @@ const LINE_KNOB = 0;
 const FIRST_TURN = 1;
 const GO_ON_KNOB = 1;
 const GRID_KNOB = 2;
-/** 'more' has the buttons that are not for one note. */
 type Panel = 'note' | 'extra' | 'more' | 'lines';
 
 export const createListing = (around: Around) => {
@@ -164,12 +163,11 @@ export const createListing = (around: Around) => {
     text: spotText(row),
     isPlainAlone: true,
   });
-  /** No note is changed by it. */
   const setGrid = (next: number) => {
     const { step, played } = row;
     const moment = played?.at ?? step * ticks;
     grids[shown.now.kind] = inRange(next, 0, GRIDS.length - 1);
-    const isSame = (one?: Listed) => one?.at === played?.at && one?.index === played?.index;
+    const isSame = (one?: ListedNote) => one?.at === played?.at && one?.index === played?.index;
     const same = played && rows.find((one) => isSame(one.played));
     spot = same ?? { step: Math.floor(moment / ticks), nth: 0 };
     say('Every note stays where it is');
@@ -184,7 +182,10 @@ export const createListing = (around: Around) => {
 
   const hasGoOn = shows('Go on by');
   const panel = $derived<Panel>(picking.isOpen ? 'lines' : open);
-  const turnNote = (knob: number, next: (played: Listed, what: Turned) => number | undefined) => {
+  const turnNote = (
+    knob: number,
+    next: (played: ListedNote, what: Turned) => number | undefined,
+  ) => {
     const what = TURNS[knob - FIRST_TURN];
     if (what) void notes.turn(what, (played) => next(played, what));
   };
@@ -267,7 +268,6 @@ export const createListing = (around: Around) => {
     },
     copy: () => thenPaste(picking.copy()),
     cut: () => thenPaste(picking.cut()),
-    /** Nothing goes on there that can't be seen. */
     leave: () => {
       writing.stop();
       open = 'note';
@@ -309,10 +309,7 @@ export const createListing = (around: Around) => {
     get adds() {
       return noteName(noteFor(shown.partOfNewNotes));
     },
-    get hasChords() {
-      return shown.now.kind === 'layer';
-    },
-    get hasLoudness() {
+    get isLayer() {
       return shown.now.kind === 'layer';
     },
     isNow: (one: Row) => isPlaying(one, stepInRound(tape.step, bars)),

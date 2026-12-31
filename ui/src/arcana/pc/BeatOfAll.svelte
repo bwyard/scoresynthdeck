@@ -79,7 +79,6 @@
     line-height: 1.1;
     text-align: center;
   }
-  /* A mouse needs less room than a finger, and the screen makes every button larger. */
   p > :global(button[type]) {
     min-height: 27px;
   }

@@ -16,7 +16,6 @@
     list?.querySelector<HTMLElement>('[data-chosen]')?.focus();
   };
   const pressLine = async () => {
-    // With lines picked, OK goes on and never takes one away.
     if (!isLines) await listing.toggle();
     await goToLine();
   };
@@ -39,7 +38,7 @@
 >
   <div class="headings" aria-hidden="true">
     <small class="note">Note</small>
-    {#if listing.hasLoudness}
+    {#if listing.isLayer}
       <small>Loud</small>
       <small>Long</small>
     {/if}

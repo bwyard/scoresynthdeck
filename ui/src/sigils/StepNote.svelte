@@ -4,7 +4,6 @@
   import NoteTurners from './NoteTurners.svelte';
 
   type Props = { session: Session };
-  /** The note of one line: what it is, how loud and how long. */
   const { session }: Props = $props();
   const { listing } = $derived(session);
   const { played } = $derived(listing.row);
@@ -16,7 +15,7 @@
   show={[...(isAll ? (['step'] as const) : []), 'note', 'loudness', 'length']}
 />
 <div>
-  {#if !played || listing.hasChords}
+  {#if !played || listing.isLayer}
     <Button onclick={listing.add}>Add {listing.adds}</Button>
   {/if}
   {#if played}
