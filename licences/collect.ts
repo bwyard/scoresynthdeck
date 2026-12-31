@@ -37,7 +37,8 @@ The settings of some of the sounds were worked out from BeepBox by John Nesky,
 and the synth BeepBox FM was adapted from its code.
 The sitar, mandolin, whistle, bottle, saxophone and shakers were adapted from the
 Synthesis ToolKit by Perry R. Cook and Gary P. Scavone.
-Their licences and all the others are in this list. Synth Deck itself has the Apache License 2.0.
+Their licences and all the others are in this list.
+Synth Deck itself: copyright 2026 AvaPink, Apache License 2.0.
 `;
 
 /** As they are called for the Rust packages. */
