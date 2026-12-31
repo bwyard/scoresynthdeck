@@ -163,6 +163,16 @@ impl<'a> SongFile<'a> {
         Ok((bytes.len() as u64, number(&bytes)))
     }
 
+    /// Whether nothing in it is cut off or damaged.
+    pub(super) fn is_whole(&mut self) -> bool {
+        let mut pieces = 0..self.zip.len();
+        let is_read = |at| {
+            let piece = self.zip.by_index(at).ok();
+            piece.is_some_and(|mut it| std::io::copy(&mut it, &mut std::io::sink()).is_ok())
+        };
+        pieces.all(is_read) && self.notes().is_ok()
+    }
+
     /// Files inside that no song of this app has.
     pub(super) fn unknown(&self) -> Vec<String> {
         let ours = [TYPE, ABOUT, NOTES, README];
@@ -187,6 +197,47 @@ impl<'a> SongFile<'a> {
     fn bytes_of(&self, sound: Sound) -> Option<u64> {
         let at = self.zip.index_for_name(&self.path_of(sound)?)?;
         Some(self.zip.by_index_data(at).ok()?.size())
+    }
+
+    /// How much larger it is when it is unpacked.
+    fn growth_of(&self, sound: Sound) -> Option<u64> {
+        let at = self.zip.index_for_name(&self.path_of(sound)?)?;
+        let piece = self.zip.by_index_data(at).ok()?;
+        Some(
+            piece
+                .size()
+                .min(sound.most())
+                .saturating_sub(piece.compressed_size()),
+        )
+    }
+
+    /// The first of these that would be silent, because the memory has no room for it. It reads samples only when there
+    /// may be too much of them.
+    pub(crate) fn first_without_room(&mut self, sounds: &[Sound]) -> Option<Sound> {
+        let most = |sound: &Sound| {
+            let bytes = self.bytes_of(*sound).unwrap_or(0).min(sound.most());
+            // Every other kind of file can have a long sound in few bytes.
+            let is_wav = self.path_of(*sound).is_some_and(|it| it.contains(".wav"));
+            let frames = if is_wav { bytes } else { u64::MAX };
+            match sound {
+                Sound::Recording(_) => self.growth_of(*sound).unwrap_or(0),
+                Sound::Sample(_) => {
+                    bytes + frames.min(MOST_FRAMES as u64) * BYTES_OF_A_FRAME as u64
+                }
+            }
+        };
+        if sounds.iter().map(most).sum::<u64>() <= self.limits.memory {
+            return None;
+        }
+        let mut room = Room(self.limits.memory);
+        let mut is_out = |sound: &Sound| {
+            let read = match *sound {
+                Sound::Recording(_) => room.take(self.growth_of(*sound).unwrap_or(0)),
+                Sound::Sample(id) => self.sample(id, &mut room).map(drop),
+            };
+            read.is_err_and(|why| why.to_string() == NO_ROOM)
+        };
+        sounds.iter().copied().find(|it| is_out(it))
     }
 
     /// The file of one sound, byte for byte as it was put in.
@@ -232,7 +283,7 @@ impl<'a> SongFile<'a> {
     }
 
     /// Whether this app may write another file in its place. Damaged notes are no reason against it.
-    pub(super) fn check_replaceable(&mut self) -> Result<()> {
+    pub(crate) fn check_replaceable(&mut self) -> Result<()> {
         self.check_page()?;
         let head = self.text_of_notes().and_then(|text| head_of(&text));
         if head.is_ok_and(|head| head.format > FORMAT) {
@@ -247,15 +298,14 @@ impl<'a> SongFile<'a> {
         notes::read(&self.text_of_notes()?)
     }
 
-    /// Unpacking takes memory too, also when nothing good comes out.
-    fn unpacked(&mut self, sound: Sound, room: &mut Room) -> Result<Vec<u8>> {
-        room.take(self.bytes_of(sound).unwrap_or(0).min(sound.most()))?;
-        self.sound(sound)
-    }
-
     fn recording(&mut self, id: u64, room: &mut Room) -> Result<Arc<[f32]>> {
-        let file = self.unpacked(Sound::Recording(id), room)?;
-        Ok(sound_in(&file).ok_or(DAMAGED)?.into())
+        let it = Sound::Recording(id);
+        room.take(self.growth_of(it).unwrap_or(0))?;
+        let file = self.sound(it)?;
+        let sound = sound_in(&file).ok_or(DAMAGED)?;
+        // One with fewer bits than the app itself writes gets larger here too.
+        room.take(size_of_val(&*sound).saturating_sub(file.len()) as u64)?;
+        Ok(sound.into())
     }
 
     fn wave(&mut self, id: u64, known: &[Sample], room: &mut Room) -> Result<Arc<Wave>> {
@@ -272,7 +322,10 @@ impl<'a> SongFile<'a> {
     }
 
     fn sample(&mut self, id: u64, room: &mut Room) -> Result<Arc<Wave>> {
-        let file = self.unpacked(Sound::Sample(id), room)?;
+        let it = Sound::Sample(id);
+        // Unpacking takes memory too, also when nothing good comes out.
+        room.take(self.bytes_of(it).unwrap_or(0).min(it.most()))?;
+        let file = self.sound(it)?;
         let wave = sound_file::read(&file);
         // Nobody says how much was unpacked before it went wrong.
         let frames = wave.as_ref().map_or(MOST_FRAMES, Wave::frames);

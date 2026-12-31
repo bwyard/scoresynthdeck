@@ -35,6 +35,8 @@ pub enum Goes {
     WrongAt(usize, ErrorKind),
     /// What is written in this step is not what arrives, and nobody says so.
     LiesAt(usize),
+    /// It is full when the files in it have this many bytes.
+    FullAt(u64),
 }
 
 #[derive(Clone, Debug)]
@@ -45,6 +47,8 @@ struct Inside {
     renamed: Vec<Renamed>,
     files: Vec<Vec<u8>>,
     settled_files: BTreeMap<usize, Vec<u8>>,
+    /// Files that are only there for their size.
+    taken: BTreeMap<PathBuf, u64>,
     steps: usize,
     goes: Goes,
 }
@@ -60,6 +64,18 @@ impl Inside {
         match self.goes {
             Goes::WrongFrom(from, kind) if now >= from => Err(kind.into()),
             Goes::WrongAt(at, kind) if now == at => Err(kind.into()),
+            _ => Ok(()),
+        }
+    }
+
+    fn used(&self) -> u64 {
+        let files = self.names.values().map(|at| self.files[*at].len() as u64);
+        files.chain(self.taken.values().copied()).sum()
+    }
+
+    fn check_room(&self, bytes: u64) -> Result<()> {
+        match self.goes {
+            Goes::FullAt(most) if self.used() + bytes > most => Err(ErrorKind::StorageFull.into()),
             _ => Ok(()),
         }
     }
@@ -101,6 +117,7 @@ impl Pretend {
             names,
             files,
             renamed: Vec::new(),
+            taken: BTreeMap::new(),
             steps: 0,
             goes: Goes::Well,
         })))
@@ -122,6 +139,10 @@ impl Pretend {
     /// Lets everybody wait who wants something of it, as long as this is there.
     pub fn keep_waiting(&self) -> impl Drop + '_ {
         locked(&self.0)
+    }
+
+    pub fn used(&self) -> u64 {
+        locked(&self.0).used()
     }
 
     pub fn steps(&self) -> usize {
@@ -164,6 +185,7 @@ impl Write for Writing {
         let mut inside = locked(&self.inside);
         let lies = matches!(inside.goes, Goes::LiesAt(at) if at == inside.steps);
         let went = inside.step();
+        let went = went.and_then(|()| inside.check_room(bytes.len() as u64));
         // A disk that gets full takes the first part.
         let taken = if went.is_ok() {
             bytes.len()
@@ -256,6 +278,9 @@ impl Disk for Pretend {
     fn bytes(&self, file: &Path) -> Result<u64> {
         let mut inside = locked(&self.0);
         inside.step()?;
+        if let Some(bytes) = inside.taken.get(file) {
+            return Ok(*bytes);
+        }
         let at = *inside.names.get(file).ok_or_else(missing)?;
         Ok(inside.files[at].len() as u64)
     }
@@ -279,6 +304,9 @@ impl Disk for Pretend {
     fn remove(&self, file: &Path) -> Result<()> {
         let mut inside = locked(&self.0);
         inside.step()?;
+        if inside.taken.remove(file).is_some() {
+            return Ok(());
+        }
         if !inside.names.contains_key(file) {
             return Err(missing());
         }
@@ -286,10 +314,17 @@ impl Disk for Pretend {
         Ok(())
     }
 
+    fn take_room(&self, file: &Path, bytes: u64) -> Result<()> {
+        let mut inside = locked(&self.0);
+        inside.step()?;
+        inside.taken.insert(file.to_owned(), bytes);
+        inside.check_room(0)
+    }
+
     fn has(&self, file: &Path) -> Result<bool> {
         let mut inside = locked(&self.0);
         inside.step()?;
-        Ok(inside.names.contains_key(file))
+        Ok(inside.names.contains_key(file) || inside.taken.contains_key(file))
     }
 
     fn names(&self, folder: &Path) -> Vec<String> {
@@ -301,6 +336,66 @@ impl Disk for Pretend {
             .filter_map(|file| file.strip_prefix(folder).ok());
         here.filter_map(|file| file.to_str().map(str::to_owned))
             .collect()
+    }
+}
+
+/// A disk with somebody who does something just before a file is read or made.
+pub struct Watched<'a, F> {
+    pub disk: &'a Pretend,
+    pub before: F,
+}
+
+impl<F> std::fmt::Debug for Watched<'_, F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.disk.fmt(f)
+    }
+}
+
+impl<F: Fn(&Path) + Send + Sync> Disk for Watched<'_, F> {
+    fn make_folder(&self, folder: &Path) -> Result<()> {
+        self.disk.make_folder(folder)
+    }
+
+    fn create<'a>(&'a self, file: &Path) -> Result<Box<dyn NewFile + 'a>> {
+        (self.before)(file);
+        self.disk.create(file)
+    }
+
+    fn read(&self, file: &Path, most: u64) -> Result<Vec<u8>> {
+        (self.before)(file);
+        self.disk.read(file, most)
+    }
+
+    fn open<'a>(&'a self, file: &Path) -> Result<Box<dyn OldFile + 'a>> {
+        self.disk.open(file)
+    }
+
+    fn bytes(&self, file: &Path) -> Result<u64> {
+        self.disk.bytes(file)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> Result<()> {
+        self.disk.rename(from, to)
+    }
+
+    fn settle_folder(&self, folder: &Path) -> Result<()> {
+        self.disk.settle_folder(folder)
+    }
+
+    fn remove(&self, file: &Path) -> Result<()> {
+        self.disk.remove(file)
+    }
+
+    fn take_room(&self, file: &Path, bytes: u64) -> Result<()> {
+        self.disk.take_room(file, bytes)
+    }
+
+    fn has(&self, file: &Path) -> Result<bool> {
+        self.disk.has(file)
+    }
+
+    fn names(&self, folder: &Path) -> Vec<String> {
+        self.disk.names(folder)
     }
 }
 

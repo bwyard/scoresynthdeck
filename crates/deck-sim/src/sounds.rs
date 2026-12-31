@@ -198,6 +198,7 @@ fn dressed_as(part: u8, before: Part, page: &Page) -> Part {
 impl App {
     /// Keeps what the keys or a pad play now. The song stays as it is.
     pub fn keep_sound_in(&self, place: Place, part: u8, name: &str) -> Result<KeptSound> {
+        self.keep_samples(place);
         let song = self.look(Recorder::to_save);
         let kept = song.parts.get(usize::from(part)).copied();
         let kept = kept.ok_or("there is no such pad")?;

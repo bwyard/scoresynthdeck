@@ -1,14 +1,16 @@
 use super::*;
 use crate::disk::Place;
-use crate::older::compare;
-use crate::pretend::{Goes, Pretend, tone};
+use crate::older::{bring_over, compare};
+use crate::pretend::{Goes, Pretend, Watched, tone};
 use crate::samples::{self, FOLDER};
 use crate::save;
 use crate::saved::{Head, song_file};
+use crate::song_file::tests::{packed, unpacked};
 use crate::song_file::{ENDING, SongFile, Sound, write_over};
 use crate::songs::write_notes;
 use deck_core::{SAMPLE, Sample};
 use std::io::ErrorKind;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 type Heard = Vec<Vec<f32>>;
 
@@ -317,7 +319,7 @@ fn an_older_version_that_goes_on_writing_never_loses_or_hides_a_song() {
     let song = full(place.path().into());
     let bring_all = || {
         let ready = older_songs(place.path()).ready.into_iter();
-        ready.for_each(|name| bring_over(place.path(), &name).unwrap());
+        ready.for_each(|name| drop(bring_over(place.path(), &name).unwrap()));
     };
     let tempos = || {
         let names = names(place.path(), Saved::Song).into_iter();
@@ -399,6 +401,226 @@ fn a_new_file_with_other_notes_or_another_sound_than_the_older_song_is_noticed()
     assert!(!is_same(&song));
     std::fs::write(&recording, other).unwrap();
     assert!(is_same(&song));
+}
+
+/// A recording never changes, so it is no recording of the song any more.
+#[test]
+fn a_song_whose_sound_changed_while_it_came_over_stays_as_it_is() {
+    let disk = Pretend::empty();
+    let song = full(on(&disk));
+    save_as_before(on(&disk), "song-1", &song).unwrap();
+    let file = "microphone-5.wav";
+    let looked = AtomicU32::new(0);
+    let watched = Watched {
+        disk: &disk,
+        before: |path: &Path| {
+            if path.ends_with(file) && looked.fetch_add(1, Ordering::Relaxed) == 1 {
+                let other = tone(500, 0.03);
+                let write = on(&disk).write(file, "new", |it| it.write_all(&other));
+                write.unwrap();
+            }
+        },
+    };
+    let place = Place::on(&watched, Path::new("songs"));
+    let problem = bring_over(place, "song-1").unwrap_err().to_string();
+    assert_eq!(problem, "the new file is not the same");
+    let left = place.names();
+    assert!(left.contains(&"song-1.json".into()), "{left:?}");
+    assert!(!left.iter().any(|it| it.contains("coming")), "{left:?}");
+}
+
+#[test]
+fn a_song_that_came_over_meanwhile_is_no_problem() {
+    let place = tempfile::tempdir().unwrap();
+    save_as_before(place.path(), "song-1", &sung()).unwrap();
+    let ready = older_songs(place.path()).ready;
+    save(place.path(), "song-1", &faster(&sung())).unwrap();
+    let over = bring_all_over(place.path(), &ready);
+    assert_eq!((over.count, over.stays), (1, vec![]));
+    assert_eq!(names(place.path(), Saved::Song), ["song-1"]);
+}
+
+#[test]
+fn songs_come_over_until_the_disk_has_only_room_for_new_recordings() {
+    let start = Pretend::empty();
+    for at in 1..=6_u16 {
+        let mut song = sung();
+        let take = song.layers.iter_mut().find_map(|it| it.take.as_mut());
+        let take = take.unwrap();
+        (take.id, take.sound) = (u64::from(at), vec![0.5; 5_000].into());
+        save_as_before(on(&start), &format!("song-{at}"), &song).unwrap();
+    }
+    let ready = older_songs(on(&start)).ready;
+    let used = start.used();
+    let with_room = |room: u64| {
+        let disk = start.copy();
+        disk.goes(Goes::FullAt(used + room));
+        let over = bring_all_over(on(&disk), &ready);
+        disk.goes(Goes::Well);
+        assert_eq!(names(on(&disk), Saved::Song), ready);
+        for name in &ready {
+            assert_eq!(opened(on(&disk), name).news, None);
+        }
+        assert!(!on(&disk).names().iter().any(|it| it.contains(".coming")));
+        (over, disk.used() - used)
+    };
+    let none = CameOver {
+        without_room: 6,
+        ..CameOver::default()
+    };
+    assert_eq!(with_room(ROOM - 1), (none, 0));
+    let (some, more) = with_room(ROOM + 100_000);
+    assert_eq!(some.count + some.without_room, 6);
+    assert!((1..6).contains(&some.count) && some.stays.is_empty());
+    assert!(more <= 100_000, "{more}");
+    assert_eq!(with_room(ROOM + 1_000_000).0.count, 6);
+}
+
+#[test]
+fn an_older_song_without_one_of_its_sounds_says_so_when_it_came_over() {
+    let place = tempfile::tempdir().unwrap();
+    save_as_before(place.path(), "song-1", &sung()).unwrap();
+    std::fs::remove_file(place.path().join("microphone-5.wav")).unwrap();
+    let over = bring_all_over(place.path(), &["song-1".into()]);
+    let missing = "A recording is still missing in this file";
+    assert_eq!(over.missing, [("song-1".into(), missing.into())]);
+}
+
+/// The file of a version that knows more says a higher number.
+fn from_a_newer_version(file: &Path) {
+    let bytes = std::fs::read(file).unwrap();
+    let mut pieces = unpacked(&bytes);
+    let page = pieces.iter_mut().find(|(path, _)| path == "about.json");
+    let page = &mut page.unwrap().1;
+    let mut about: serde_json::Value = serde_json::from_slice(page).unwrap();
+    about["fileFormat"] = 99.into();
+    *page = serde_json::to_vec(&about).unwrap();
+    std::fs::write(file, packed(&pieces)).unwrap();
+}
+
+type Spoil = fn(&Path);
+
+#[test]
+fn a_song_whose_file_can_not_be_replaced_goes_on_in_a_new_one() {
+    let cut_off = |file: &Path| {
+        let bytes = std::fs::read(file).unwrap();
+        std::fs::write(file, &bytes[..bytes.len() / 2]).unwrap();
+    };
+    let cases: [(Spoil, &str); 2] = [
+        (cut_off, "it is damaged"),
+        (
+            from_a_newer_version,
+            "it was made with a newer version of Synth Deck",
+        ),
+    ];
+    for (spoil, why) in cases {
+        let place = tempfile::tempdir().unwrap();
+        let song = full(place.path().into());
+        save(place.path(), "song-1", &song).unwrap();
+        let file = place.path().join(song_file("song-1"));
+        spoil(&file);
+        let before = std::fs::read(&file).unwrap();
+        let saved = save(place.path(), "song-1", &faster(&song)).unwrap();
+        assert_ne!(saved.name, "song-1", "{why}: {saved:?}");
+        let told = format!(
+            "{} stays as it is: {why}. The song goes on in a new file",
+            song_file("song-1")
+        );
+        assert_eq!(saved.beside, Some(told));
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        let new = opened(place.path().into(), &saved.name).song;
+        assert_eq!(whole(&new), whole(&faster(&song)));
+    }
+}
+
+/// Two computers can give two recordings the same number.
+#[test]
+fn a_recording_beside_the_songs_never_takes_the_place_of_the_one_in_the_file() {
+    let place = tempfile::tempdir().unwrap();
+    let with = |x: f32| {
+        let mut song = sung();
+        for layer in &mut song.layers {
+            if let Some(take) = &mut layer.take {
+                take.sound = vec![x; 300].into();
+            }
+        }
+        song
+    };
+    let theirs = with(0.25);
+    save(place.path(), "song-1", &theirs).unwrap();
+    keep(place.path(), &with(0.5), None, false).unwrap();
+    keep(place.path(), &faster(&theirs), Some("song-1"), false).unwrap();
+    let last = kept(place.path()).unwrap().opened;
+    assert_eq!(whole(&last.song), whole(&faster(&theirs)));
+}
+
+#[test]
+fn a_file_that_a_power_cut_left_goes_when_its_song_is_whole_and_becomes_one_when_it_is_not() {
+    let place = tempfile::tempdir().unwrap();
+    let at = |name: &str| place.path().join(name);
+    save(place.path(), "song-1", &sung()).unwrap();
+    let whole_file = std::fs::read(at(&song_file("song-1"))).unwrap();
+    let half = &whole_file[..whole_file.len() / 2];
+    let after = |file: &[u8], new: &[u8]| {
+        for file in names_of(place.path()) {
+            std::fs::remove_file(at(&file)).unwrap();
+        }
+        if !file.is_empty() {
+            std::fs::write(at("song-1.synthdeck"), file).unwrap();
+        }
+        std::fs::write(at("song-1.synthdeck.new"), new).unwrap();
+        tidy(place.path());
+        let is_left = at("song-1.synthdeck.new").exists();
+        (is_left, names(place.path(), Saved::Song).len())
+    };
+    assert_eq!(after(&whole_file, &whole_file), (false, 1));
+    assert_eq!(after(&whole_file, half), (false, 1));
+    assert_eq!(after(&[], &whole_file), (false, 1));
+    assert_eq!(open(place.path(), "song-1").unwrap(), sung());
+    assert_eq!(after(half, &whole_file), (false, 2));
+    assert_eq!(std::fs::read(at("song-1.synthdeck")).unwrap(), half);
+    assert_eq!(after(&[], half), (true, 0));
+    assert_eq!(after(half, half), (true, 1));
+}
+
+#[test]
+fn a_song_in_a_show_copies_no_sample_until_somebody_asks() {
+    let first = tempfile::tempdir().unwrap();
+    let song = full(first.path().into());
+    save(first.path(), "song-1", &song).unwrap();
+    let there = copied(first.path(), "song-1");
+    let place = Place::from(there.path());
+    let song = open_for_show(place, "song-1", &[]).unwrap().song;
+    assert_eq!(place.names_in(FOLDER), Vec::<String>::new());
+    keep_samples(place, "song-1", &song);
+    assert_eq!(place.names_in(FOLDER).len(), 2);
+    assert_eq!(samples::list(place), []);
+}
+
+/// Sixty rounds of the microphone, 48 seconds each, are more than 512 MB.
+#[test]
+#[ignore = "takes 2 GB of the disk and of the memory"]
+fn a_song_with_more_recordings_than_any_other_is_whole_after_it_came_over() {
+    let place = tempfile::tempdir().unwrap();
+    let sound: Arc<[f32]> = (0..48 * 48_000).map(|at| (at as f32 * 0.1).sin()).collect();
+    let layers = (1..=60).map(|id| Layer {
+        take: Some(Take {
+            id,
+            ticks: 1_920,
+            sample_rate: 48_000,
+            sound: Arc::clone(&sound),
+        }),
+        ..Layer::default()
+    });
+    let song = Song {
+        layers: layers.collect(),
+        ..Song::default()
+    };
+    save_as_before(place.path(), "song-1", &song).unwrap();
+    bring_over(place.path(), "song-1").unwrap();
+    let after = opened(place.path().into(), "song-1");
+    assert_eq!(after.news, None);
+    assert!(after.song.takes().all(|it| it.sound == sound));
 }
 
 #[test]

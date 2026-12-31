@@ -2,12 +2,13 @@ mod front_page;
 mod notes;
 mod reading;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod writing;
 
 pub use front_page::{FrontPage, Kind, Listed, PartName, Summary, Turn};
 pub(crate) use reading::NO_ROOM;
 pub use reading::{Opened, Silent, SongFile};
+pub(crate) use writing::tidy_one;
 pub use writing::{write_new, write_over};
 
 use crate::disk::Place;
@@ -48,7 +49,8 @@ const MOST_PIECES: usize = 2_000;
 struct Limits {
     /// Of a whole file. More needs another kind of zip, and does not fit on every card.
     file: u64,
-    /// In bytes, for all sounds of a song together: about 55 of the longest recordings.
+    /// In bytes, for the samples of a song and for what gets larger when it is unpacked. The app itself never makes a
+    /// song with more, and its recordings are as large in the memory as they are in the file.
     memory: u64,
 }
 

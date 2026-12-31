@@ -634,6 +634,7 @@ export const GUIDES: readonly Guide[] = [
       '[Export] saves the song too, and makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
       'You find the sound file in the folder Music, Synth Deck. It does not get later changes, so press Export again for a new one.',
       'Your songs are in that folder too. Each is one file with all its sounds, so a copy of that file is a copy of the whole song.',
+      'Songs from an older version became one file each, and the old ones are in the folder Older songs. To go back to that version, move them from there to the folder Synth Deck.',
     ],
   },
   {

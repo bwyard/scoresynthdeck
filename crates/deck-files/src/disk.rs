@@ -32,6 +32,8 @@ pub trait Disk: Debug + Send + Sync {
     /// Waits until a power cut can't take away the names in a folder.
     fn settle_folder(&self, folder: &Path) -> Result<()>;
     fn remove(&self, file: &Path) -> Result<()>;
+    /// Makes a file of this size that nobody reads, so that others can't have the room.
+    fn take_room(&self, file: &Path, bytes: u64) -> Result<()>;
     fn has(&self, file: &Path) -> Result<bool>;
     /// Of everything in a folder. One that is not there has none.
     fn names(&self, folder: &Path) -> Vec<String>;
@@ -87,6 +89,12 @@ impl Disk for Computer {
 
     fn remove(&self, file: &Path) -> Result<()> {
         std::fs::remove_file(file)
+    }
+
+    /// A file that only says how long it is takes no room on many disks.
+    fn take_room(&self, file: &Path, bytes: u64) -> Result<()> {
+        let mut file = File::create(file)?;
+        std::io::copy(&mut std::io::repeat(1).take(bytes), &mut file).map(drop)
     }
 
     fn has(&self, file: &Path) -> Result<bool> {
@@ -205,6 +213,10 @@ impl Place<'_> {
     pub fn remove(self, name: &str) -> Result<()> {
         self.disk.remove(&self.folder.join(name))?;
         self.disk.settle_folder(self.folder)
+    }
+
+    pub fn take_room(self, name: &str, bytes: u64) -> Result<()> {
+        self.disk.take_room(&self.folder.join(name), bytes)
     }
 
     /// Writes a file beside the one it takes the place of. A full disk or a power cut leaves the old one whole.
@@ -382,6 +394,18 @@ mod tests {
             assert_eq!(place.names(), ["b"]);
             let missing = place.remove("a").map_err(|error| error.kind());
             assert_eq!(missing, Err(ErrorKind::NotFound));
+        });
+    }
+
+    #[test]
+    fn room_is_taken_until_its_file_is_removed() {
+        on_both(|disk, folder| {
+            let place = Place::on(disk, folder);
+            place.make().unwrap();
+            place.take_room("room", 300_000).unwrap();
+            assert_eq!(place.bytes("room").unwrap(), 300_000);
+            place.remove("room").unwrap();
+            assert!(!place.has("room").unwrap());
         });
     }
 

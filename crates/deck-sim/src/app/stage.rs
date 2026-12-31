@@ -154,14 +154,15 @@ impl App {
         Ok(dressed)
     }
 
-    /// The app closes while somebody plays live. What was changed is put in the list as another song.
-    pub fn keep_live_changes(&self, place: Place) -> Result<(), Box<dyn std::error::Error>> {
+    /// The app closes while somebody plays live. What was changed is put in the list as another song. Gives what its
+    /// file lacks.
+    pub fn keep_live_changes(&self, place: Place) -> deck_files::Result<Option<String>> {
         if !locked(&self.keeper).has_live_changes() {
-            return Ok(());
+            return Ok(None);
         }
         let from = locked(&self.kept).name.clone();
         let song = self.look(Recorder::to_save);
-        deck_files::save_beside(place, from.as_deref(), &song).map(drop)
+        Ok(deck_files::save_beside(place, from.as_deref(), &song)?.missing)
     }
 
     /// Lets this place of the song begin at the next bar, or takes that back. When nothing plays it is there at

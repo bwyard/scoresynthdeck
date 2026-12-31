@@ -21,7 +21,7 @@ use deck_core::{
     Take, Taps, loudest,
 };
 use deck_files::disk::Place;
-use deck_files::{Older, OpenedSong, SavedSong};
+use deck_files::{CameOver, OLDER_SONGS, Older, OpenedSong, ROOM, SavedSong};
 use deck_recorder::Keeper;
 use deck_recorder::Recorder;
 use serde::Serialize;
@@ -120,6 +120,8 @@ struct Kept {
     /// Its name in the list of saved songs. From then on it saves itself.
     name: Option<String>,
     in_file: Option<InFile>,
+    /// Why it has a new file, until somebody was told.
+    beside: Option<String>,
     /// The song of the last time can't be read, and is still where the next one goes.
     is_in_the_way: bool,
 }
@@ -173,9 +175,42 @@ impl Trouble {
 /// What somebody hears while the songs of an older version become one file each.
 fn coming_over(count: usize) -> String {
     if count == 1 {
-        return "Your song becomes one file. The old one stays".into();
+        return format!("Your song becomes one file. The old one goes in the folder {OLDER_SONGS}");
     }
-    format!("Your {count} songs become one file each. The old ones stay")
+    format!("Your {count} songs become one file each. The old ones go in the folder {OLDER_SONGS}")
+}
+
+/// What somebody has to know after that. What is wrong comes first.
+fn came_over(over: &CameOver) -> Option<String> {
+    let CameOver {
+        count,
+        missing,
+        stays,
+        without_room,
+    } = over;
+    let stays = stays.iter();
+    let stays = stays.map(|(name, why)| format!("{name}.json stays as it is: {why}"));
+    let room = match without_room {
+        0 => None,
+        1 => Some("A song stays as it is".to_owned()),
+        count => Some(format!("{count} songs stay as they are")),
+    };
+    let room = room.map(|stays| {
+        let most = ROOM >> 20;
+        format!("{stays}, because the disk is nearly full. It needs {most} MB more than the songs")
+    });
+    let missing = missing.iter().map(|(name, what)| format!("{name}: {what}"));
+    let done = match count {
+        0 => None,
+        1 => Some(format!(
+            "Your song is one file now. The old one is in the folder {OLDER_SONGS}"
+        )),
+        count => Some(format!(
+            "Your {count} songs are one file each now. The old ones are in the folder {OLDER_SONGS}"
+        )),
+    };
+    let all = stays.chain(room).chain(missing).chain(done);
+    deck_files::joined(all.map(Some))
 }
 
 /// The sound, the keyboards and the song that is being made.
@@ -729,7 +764,7 @@ impl App {
                     song: (in_file.is_none()).then(|| self.look(Recorder::to_save)),
                     in_file,
                     name: last.saved_as,
-                    is_in_the_way: false,
+                    ..Kept::default()
                 };
                 self.take_over_current(&mut kept, place);
                 return;
@@ -762,38 +797,43 @@ impl App {
         }
     }
 
-    /// The app may have stopped before the file of the song had everything.
+    /// The app may have stopped before the file of a song in the list had everything.
     fn catch_up<'a>(&self, place: impl Into<Place<'a>>) {
-        if let Err(problem) = self.close_in(place) {
-            let mut trouble = locked(&self.trouble);
-            trouble
-                .opening
-                .get_or_insert(format!("Not saved: {problem}"));
+        let mut kept = locked(&self.kept);
+        if kept.name.is_none() {
+            return;
         }
+        if let Err(problem) = self.put_away(&mut kept, place.into()) {
+            self.say_after_the_start(format!("Not saved: {problem}"));
+        }
+        self.say(kept.beside.take());
+    }
+
+    fn say_after_the_start(&self, text: String) {
+        let mut trouble = locked(&self.trouble);
+        trouble.opening = deck_files::joined([trouble.opening.take(), Some(text)]);
+    }
+
+    /// Something about the song that is open. It stays until somebody changes it.
+    fn say(&self, text: Option<String>) {
+        let mut trouble = locked(&self.trouble);
+        trouble.recording = deck_files::joined([text, trouble.recording.take()]);
     }
 
     /// Makes one file of every song of an older version, one after the other. Somebody can go on meanwhile.
     fn bring_over<'a>(&self, place: impl Into<Place<'a>>) {
         let place = place.into();
+        deck_files::tidy(place);
         let Older { ready, unreadable } = deck_files::older_songs(place);
-        if ready.is_empty() {
-            return;
+        let mut over = CameOver::default();
+        if !ready.is_empty() {
+            locked(&self.trouble).older = Some(coming_over(ready.len()));
+            over = deck_files::bring_all_over(place, &ready);
         }
-        locked(&self.trouble).older = Some(coming_over(ready.len()));
-        let failed = ready.into_iter().filter_map(|name| {
-            let _nobody_saves_it = locked(&self.kept);
-            let problem = deck_files::bring_over(place, &name).err()?;
-            Some((name, problem.to_string()))
-        });
-        let stays: Vec<_> = failed.chain(unreadable).collect();
-        let stays: Vec<_> = stays
-            .iter()
-            .map(|(name, why)| format!("{name}.json stays as it is: {why}"))
-            .collect();
-        let mut trouble = locked(&self.trouble);
-        trouble.older = None;
-        if !stays.is_empty() {
-            trouble.opening.get_or_insert(stays.join(". "));
+        over.stays.extend(unreadable);
+        locked(&self.trouble).older = None;
+        if let Some(text) = came_over(&over) {
+            self.say_after_the_start(text);
         }
     }
 
@@ -852,10 +892,16 @@ impl App {
             Some(name) => deck_files::save(place, name, &song),
             None => deck_files::save_beside(place, None, &song),
         };
-        let SavedSong { name, missing } = saved.map_err(|error| error.to_string())?;
+        let SavedSong {
+            name,
+            beside,
+            missing,
+        } = saved.map_err(|error| error.to_string())?;
+        // From now on that is its file, also when the rest goes wrong.
+        kept.name = Some(name.clone());
+        kept.beside = beside.or(kept.beside.take());
         deck_files::keep(place, &song, Some(&name), true).map_err(|error| error.to_string())?;
         kept.in_file = Some(InFile { song, missing });
-        kept.name = Some(name);
         Ok(kept.name.clone())
     }
 
@@ -873,6 +919,7 @@ impl App {
             return Err("there is nothing in the song yet".into());
         }
         let name = self.put_away(&mut kept, place.into())?;
+        self.say(kept.beside.take());
         name.map(|name| (name, song))
             .ok_or_else(|| "there is nothing in the song yet".into())
     }
@@ -1168,11 +1215,12 @@ impl App {
         let in_file = self.in_file(&opened);
         self.go_on_with(opened.song);
         locked(&self.trouble).recording = opened.news;
+        self.say(kept.beside.take());
         *kept = Kept {
-            song: None,
             name: Some(name.to_owned()),
             in_file,
             is_in_the_way: kept.is_in_the_way,
+            ..Kept::default()
         };
         Ok(())
     }
@@ -1184,6 +1232,7 @@ impl App {
         let mut kept = locked(&self.kept);
         let old = self.put_away(&mut kept, place.into())?;
         self.go_on_by(Recorder::begun);
+        self.say(kept.beside.take());
         *kept = Kept {
             is_in_the_way: kept.is_in_the_way,
             ..Kept::default()
@@ -2014,6 +2063,17 @@ pub(crate) mod tests {
             app.finish();
         });
         assert!(time < KEEP_EVERY, "it took {time:?}");
+    }
+
+    /// It is written every two seconds, and what was only begun is not worth more.
+    #[test]
+    fn a_song_that_is_not_in_the_list_has_nothing_to_catch_up_with() {
+        let place = tempfile::tempdir().unwrap();
+        let app = App::quiet_in(place.path());
+        app.bring_back(place.path());
+        record_note(&app);
+        app.catch_up(place.path());
+        assert!(deck_files::kept(place.path()).is_err());
     }
 
     /// A slow disk holds the writing up for as long as it takes.

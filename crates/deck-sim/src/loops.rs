@@ -94,6 +94,8 @@ impl App {
         place: impl Into<Place<'a>>,
         layer: Option<usize>,
     ) -> Result<KeptLoop> {
+        let place = place.into();
+        self.keep_samples(place);
         let song = self.look(Recorder::to_save);
         let (title, kept) = song.kept(layer).ok_or("there is nothing in it yet")?;
         let name = save_loop(place, title.clone(), &kept)?;

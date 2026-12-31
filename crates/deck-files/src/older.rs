@@ -1,12 +1,17 @@
 use crate::disk::Place;
 use crate::samples::{self, Search};
-use crate::saved::{Head, Result, Saved, first_free, new_name, notes_file, song_file};
-use crate::saved_songs::{NO_NAME, sound_beside, with_new_numbers};
+use crate::saved::{Head, Result, Saved, alone, first_free, new_name, notes_file, song_file};
+use crate::saved_songs::{NAMING, NO_NAME, missing_on, sound_beside, with_new_numbers};
 use crate::song_file::{SongFile, needed, write_new};
 use crate::songs::{CURRENT, WORKING, read_notes};
 use deck_core::Song;
+use std::error::Error;
+use std::io::ErrorKind;
 
 pub const FOLDER: &str = "Older songs";
+/// So much stays free for what somebody records meanwhile. The longest sample is 115 MB.
+pub const ROOM: u64 = 200 << 20;
+const RESERVED: &str = "room for recordings.new";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Older {
@@ -14,6 +19,18 @@ pub struct Older {
     pub ready: Vec<String>,
     /// With the reason of each.
     pub unreadable: Vec<(String, String)>,
+}
+
+/// What became of the songs of an older version.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CameOver {
+    pub count: usize,
+    /// Those that are not as they were, with what their new file lacks.
+    pub missing: Vec<(String, String)>,
+    /// With the reason of each.
+    pub stays: Vec<(String, String)>,
+    /// How many the disk had no room for.
+    pub without_room: usize,
 }
 
 /// What did not come over yet. The song that an older version was making is one of them, once this one has its own.
@@ -37,21 +54,65 @@ pub fn older_songs<'a>(place: impl Into<Place<'a>>) -> Older {
     names.into_iter().fold(Older::default(), add)
 }
 
-/// Makes one file of an older song, and only then moves the older one to a folder of its own. When another song has that
-/// name already, both stay in the list.
-pub fn bring_over<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<()> {
+fn is_full(problem: &(dyn Error + 'static)) -> bool {
+    let kind = problem
+        .downcast_ref::<std::io::Error>()
+        .map(std::io::Error::kind);
+    matches!(
+        kind,
+        Some(ErrorKind::StorageFull | ErrorKind::QuotaExceeded)
+    ) || problem.source().is_some_and(is_full)
+}
+
+/// Makes one file of each of these songs, one after the other, until the disk has no more room than `ROOM`.
+pub fn bring_all_over<'a>(place: impl Into<Place<'a>>, names: &[String]) -> CameOver {
     let place = place.into();
+    let mut all = CameOver::default();
+    let mut room = (place.take_room(RESERVED, ROOM)).map_err(Into::into);
+    for (at, name) in names.iter().enumerate() {
+        let came = std::mem::replace(&mut room, Ok(())).and_then(|()| bring_over(place, name));
+        match came {
+            Ok(missing) => {
+                all.count += 1;
+                all.missing.extend(missing.map(|it| (name.clone(), it)));
+            }
+            Err(problem) if is_full(&*problem) => {
+                all.without_room = names.len() - at;
+                break;
+            }
+            Err(problem) => all.stays.push((name.clone(), problem.to_string())),
+        }
+    }
+    free_room(place);
+    all
+}
+
+/// A power cut can leave it there.
+pub(crate) fn free_room(place: Place) {
+    let _ = place.remove(RESERVED);
+}
+
+/// Makes one file of an older song, and only then moves the older one to a folder of its own. When another song has that
+/// name already, both stay in the list. Gives what the new file lacks.
+pub fn bring_over<'a>(place: impl Into<Place<'a>>, name: &str) -> Result<Option<String>> {
+    let _alone = alone(&NAMING);
+    let place = place.into();
+    if !place.has(&notes_file(name))? {
+        // Whoever saved it meanwhile did this first.
+        return Ok(None);
+    }
     let (head, song) = read_notes(place, name)?;
-    samples::searching(place, |search| {
+    let missing = samples::searching(place, |search| {
         let song = with_new_numbers(search, song.with_needed_samples(), |_| true);
         let to = if name == CURRENT {
             name_for_current(place, &head, &song)?
         } else {
             name_for(place, name, &song)?
         };
-        to.map_or(Ok(()), |to| write(place, search, &to, &song))
+        to.map_or(Ok(None), |to| write(place, search, &to, &song))
     })?;
-    put_away(place, name)
+    put_away(place, name)?;
+    Ok(missing)
 }
 
 fn has_same(place: Place, name: &str, song: &Song) -> bool {
@@ -94,21 +155,21 @@ fn name_for_current(place: Place, head: &Head, song: &Song) -> Result<Option<Str
 }
 
 /// It gets its name when it was compared with the old one, so that no half song is ever in the list.
-fn write(place: Place, search: &Search, name: &str, song: &Song) -> Result<()> {
+fn write(place: Place, search: &Search, name: &str, song: &Song) -> Result<Option<String>> {
     let beside = format!("{name}.coming");
     if place.has(&beside)? {
         place.remove(&beside)?;
     }
     let page = write_new(place, &beside, NO_NAME, song, |sound| {
         sound_beside(place, search, sound)
-    });
-    page.map(drop)?;
+    })?;
     let compared = compare(place, search, &beside, song);
     if compared.is_err() {
         let _ = place.remove(&beside);
     }
     compared?;
-    Ok(place.rename(&beside, &song_file(name))?)
+    place.rename(&beside, &song_file(name))?;
+    Ok(missing_on(&page))
 }
 
 pub(crate) fn compare(place: Place, search: &Search, file: &str, song: &Song) -> Result<()> {

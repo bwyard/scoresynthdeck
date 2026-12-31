@@ -1,14 +1,19 @@
 use crate::disk::Place;
-use crate::older::bring_over;
+use crate::older::{bring_over, free_room};
 use crate::recordings::{file_beside, has_recording, in_words, silent};
 use crate::samples::{self, Search, one_or_more};
-use crate::saved::{Result, Saved, check, new_name, notes_file, song_file};
+use crate::saved::{Result, Saved, alone, check, new_name, notes_file, song_file};
 use crate::song_file::{
-    FrontPage, NO_ROOM, Opened, Silent, SongFile, Sound, needed, write_new, write_over,
+    FrontPage, NO_ROOM, Opened, Silent, SongFile, Sound, needed, tidy_one, write_new, write_over,
 };
 use crate::songs::{read_notes, with_sounds};
 use deck_core::{Sample, Song};
 use std::collections::BTreeMap;
+use std::error::Error;
+use std::sync::Mutex;
+
+/// A name is only free until somebody writes a song there.
+pub(crate) static NAMING: Mutex<()> = Mutex::new(());
 
 /// Nobody can give a song a name yet.
 pub(crate) const NO_NAME: &str = "";
@@ -28,6 +33,8 @@ pub struct OpenedSong {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedSong {
     pub name: String,
+    /// Why it has a new file, when the one it had stays as it is.
+    pub beside: Option<String>,
     pub missing: Option<String>,
 }
 
@@ -44,7 +51,7 @@ impl OpenedSong {
     }
 }
 
-fn joined(news: impl IntoIterator<Item = Option<String>>) -> Option<String> {
+pub fn joined(news: impl IntoIterator<Item = Option<String>>) -> Option<String> {
     let news: Vec<_> = news.into_iter().flatten().collect();
     (!news.is_empty()).then(|| news.join(". "))
 }
@@ -67,6 +74,14 @@ fn told(sounds: &[(Sound, Option<String>)], one: &str, more: &str) -> Option<Str
     (!sounds.is_empty()).then(|| format!("{names} {rest}"))
 }
 
+fn without_room(sounds: &[(Sound, Option<String>)]) -> Option<String> {
+    told(
+        sounds,
+        "is silent, because there is no room for it in the memory",
+        "are silent, because there is no room for them in the memory",
+    )
+}
+
 fn missing_text(
     gone: &[(Sound, Option<String>)],
     damaged: &[(Sound, Option<String>)],
@@ -85,7 +100,7 @@ fn missing_text(
     ])
 }
 
-fn missing_on(page: &FrontPage) -> Option<String> {
+pub(crate) fn missing_on(page: &FrontPage) -> Option<String> {
     let damaged = page.sounds.iter().filter(|it| it.is_damaged);
     let damaged: Vec<_> = damaged.map(|it| (it.sound, it.name.clone())).collect();
     let gone = page.missing.iter();
@@ -98,6 +113,25 @@ fn is_heard(song: &Song, sound: Sound) -> bool {
         Sound::Recording(id) => (song.takes()).any(|it| it.id == id && !it.sound.is_empty()),
         Sound::Sample(id) => (song.samples.iter()).any(|it| it.id == id && !it.is_missing()),
     }
+}
+
+/// Why a saved song has to stay as it is, although it was changed.
+fn why_it_stays(place: Place, file: &str) -> Result<Option<String>> {
+    if !place.has(file)? {
+        return Ok(None);
+    }
+    let loses = || {
+        let mut old = SongFile::open(place, file)?;
+        old.check_replaceable()?;
+        Ok(loses_lines(&mut old))
+    };
+    // A disk that fails once is no reason for a second song.
+    let why = match loses().or_else(|_: Box<dyn Error>| loses()) {
+        Ok(false) => return Ok(None),
+        Ok(true) => "it has something in it that this version does not know".to_owned(),
+        Err(problem) => problem.to_string(),
+    };
+    Ok(Some(format!("{file} stays as it is: {why}")))
 }
 
 fn loses_lines(file: &mut SongFile) -> bool {
@@ -116,13 +150,22 @@ fn keep_along(place: Place, file: &mut SongFile, song: &Song) {
     }
 }
 
+/// The same for a song that was opened in a show, where nothing is copied while it plays.
+pub fn keep_samples(place: Place, name: &str, song: &Song) {
+    let mut lost = samples::without_file(place, song.samples.iter().map(|it| it.id)).into_iter();
+    if lost.next().is_some()
+        && let Ok(mut file) = SongFile::open(place, &song_file(name))
+    {
+        keep_along(place, &mut file, song);
+    }
+}
+
 pub(crate) fn opened_from(
     place: Place,
     file: &mut SongFile,
     known: &[Sample],
 ) -> Result<OpenedSong> {
     let Opened { song, silent, .. } = file.song_beside(known)?;
-    keep_along(place, file, &song);
     let (too_much, lost): (Vec<_>, Vec<_>) = silent.into_iter().partition(|it| it.why == NO_ROOM);
     let song = if lost.is_empty() {
         song
@@ -164,11 +207,7 @@ pub(crate) fn opened_from(
                 "was not in this song. It was still beside your songs, and is in the song from now on",
                 "were not in this song. They were still beside your songs, and are in the song from now on",
             ),
-            told(
-                &named(&too_much, |_| true),
-                "is silent, because there is no room for it in the memory",
-                "are silent, because there is no room for them in the memory",
-            ),
+            without_room(&named(&too_much, |_| true)),
             unknown,
         ]),
         missing: {
@@ -203,8 +242,33 @@ fn read<T>(
 
 /// Opens a song while another one is still there. Samples that both have are in the memory once.
 pub fn open_beside(place: Place, name: &str, known: &[Sample]) -> Result<OpenedSong> {
+    let opened = open_for_show(place, name, known)?;
+    keep_samples(place, name, &opened.song);
+    Ok(opened)
+}
+
+/// The same, but nothing is written meanwhile.
+pub fn open_for_show(place: Place, name: &str, known: &[Sample]) -> Result<OpenedSong> {
     let older = |song| OpenedSong::beside(place, with_sounds(place, song, known), true);
     read(place, name, |file| opened_from(place, file, known), older)
+}
+
+/// Puts away what a power cut left. A song that was whole but had no name yet comes in the list.
+pub fn tidy<'a>(place: impl Into<Place<'a>>) {
+    let place = place.into();
+    free_room(place);
+    let ending = format!("{}.new", song_file(""));
+    let left = place.names().into_iter().filter(|file| {
+        let name = file.strip_suffix(&ending);
+        name.is_some_and(|name| Saved::Song.has(name))
+    });
+    for new in left {
+        let _alone = alone(&NAMING);
+        // What can't be put away now is there the next time.
+        let _ = tidy_one(place, &new, || {
+            Ok(song_file(&new_name(place, Saved::Song)?))
+        });
+    }
 }
 
 #[cfg(any(test, feature = "pretend"))]
@@ -219,13 +283,19 @@ pub fn look_at_song(place: Place, name: &str) -> Result<Song> {
 
 /// What is not there of a saved song. It reads no sound unless it has to look for it.
 pub(crate) fn first_missing(place: Place, search: &Search, name: &str) -> Result<Option<String>> {
-    let is_inside = |file: &mut SongFile| {
+    let mut too_much = None;
+    let look = |file: &mut SongFile| {
         let song = file.notes()?.song;
         let inside = needed(&song)?.into_iter().filter(|sound| file.has(*sound));
-        Ok((song, inside.collect()))
+        let inside: Vec<Sound> = inside.collect();
+        too_much = file.first_without_room(&inside);
+        Ok((song, inside))
     };
-    let (song, inside): (Song, Vec<Sound>) =
-        read(place, name, is_inside, |song| (song, Vec::new()))?;
+    let (song, inside) = read(place, name, look, |song| (song, Vec::new()))?;
+    let name_of = |id| {
+        let sample = song.samples.iter().find(|it| it.id == id);
+        sample.map(|it| it.name.clone())
+    };
     let is_gone = |sound: &Sound| {
         !inside.contains(sound)
             && match *sound {
@@ -234,13 +304,18 @@ pub(crate) fn first_missing(place: Place, search: &Search, name: &str) -> Result
             }
     };
     let gone = needed(&song)?.into_iter().find(is_gone);
-    Ok(gone.map(|sound| match sound {
+    let gone = gone.map(|sound| match sound {
         Sound::Recording(_) => "a recording in it is gone".to_owned(),
-        Sound::Sample(id) => {
-            let sample = song.samples.iter().find(|it| it.id == id);
-            samples::is_missing(sample.map_or("A sample", |it| &it.name))
-        }
-    }))
+        Sound::Sample(id) => samples::is_missing(name_of(id).as_deref().unwrap_or("A sample")),
+    });
+    let too_much = too_much.and_then(|sound| {
+        let name = match sound {
+            Sound::Recording(_) => None,
+            Sound::Sample(id) => name_of(id),
+        };
+        without_room(&[(sound, name)])
+    });
+    Ok(gone.or(too_much))
 }
 
 /// The file of a sound beside the songs.
@@ -272,17 +347,24 @@ pub fn save<'a>(place: impl Into<Place<'a>>, name: &str, song: &Song) -> Result<
     let place = place.into();
     place.make()?;
     let is_older = !place.has(&song_file(name))? && place.has(&notes_file(name))?;
-    let is_in_the_way = is_older && bring_over(place, name).is_err();
-    let old = SongFile::open(place, &song_file(name)).ok();
-    if is_in_the_way || old.is_some_and(|mut old| loses_lines(&mut old)) {
-        return save_beside(place, Some(name), song);
-    }
-    write(place, Some(name), name, song)
+    let in_the_way = is_older.then(|| bring_over(place, name).err()).flatten();
+    let stays = match in_the_way {
+        Some(problem) => Some(format!("{name}.json stays as it is: {problem}")),
+        None => why_it_stays(place, &song_file(name))?,
+    };
+    let Some(stays) = stays else {
+        return write(place, Some(name), name, song);
+    };
+    Ok(SavedSong {
+        beside: Some(format!("{stays}. The song goes on in a new file")),
+        ..save_beside(place, Some(name), song)?
+    })
 }
 
 /// Puts a song in the list. What it has without its sound comes from the saved one that it was made from.
 pub fn save_beside(place: Place, from: Option<&str>, song: &Song) -> Result<SavedSong> {
     place.make()?;
+    let _alone = alone(&NAMING);
     write(place, from, &new_name(place, Saved::Song)?, song)
 }
 
@@ -304,6 +386,7 @@ fn write(place: Place, from: Option<&str>, name: &str, song: &Song) -> Result<Sa
     })?;
     Ok(SavedSong {
         name: name.to_owned(),
+        beside: None,
         missing: missing_on(&page),
     })
 }

@@ -298,7 +298,7 @@ impl App {
                 return;
             };
             let known = self.look(|recorder| recorder.song().samples.clone());
-            match deck_files::open_beside(folder.into(), &name, &known) {
+            match deck_files::open_for_show(folder.into(), &name, &known) {
                 Ok(opened) => {
                     self.send_next(turn, at, opened);
                     return;
@@ -473,6 +473,7 @@ impl App {
             name: show.names().get(sent.at).cloned(),
             in_file: sent.in_file,
             is_in_the_way: kept.is_in_the_way,
+            ..Kept::default()
         };
         drop(keeper);
         locked(&self.trouble).recording = sent.silent;
@@ -517,10 +518,13 @@ impl App {
         if locked(&self.show).on.is_none() {
             return Err(NO_SHOW.into());
         }
+        let mut missing = None;
         if keeps {
-            self.keep_show_changes(place)
-                .and_then(|()| self.keep_live_changes(place))
-                .map_err(|error| error.to_string())?;
+            let before = self.keep_show_changes(place);
+            let before = before.map_err(|error| error.to_string())?;
+            let last = self.keep_live_changes(place);
+            let last = last.map_err(|error| error.to_string())?;
+            missing = deck_files::joined([before, last]);
         }
         {
             let mut show = locked(&self.show);
@@ -530,20 +534,32 @@ impl App {
             self.wires.order(Order::AtEnd(false));
             self.wires.order(Order::NextSong(false));
         }
-        self.end_live_in(place, false, window)
+        let dressed = self.end_live_in(place, false, window)?;
+        self.say(missing);
+        self.keep_samples(place);
+        Ok(dressed)
     }
 
-    /// Puts every song that was changed in the show in the list, beside the saved one.
-    pub fn keep_show_changes(&self, place: Place) -> deck_files::Result<()> {
+    /// The song of a show has its samples only in its own file. What is kept from it looks for them beside the songs.
+    pub fn keep_samples(&self, place: Place) {
+        let name = locked(&self.kept).name.clone();
+        if let Some(name) = name {
+            deck_files::keep_samples(place, &name, &self.look(super::Recorder::to_save));
+        }
+    }
+
+    /// Puts every song that was changed in the show in the list, beside the saved one. Gives what their files lack.
+    pub fn keep_show_changes(&self, place: Place) -> deck_files::Result<Option<String>> {
         let mut show = locked(&self.show);
         let Some(on) = &mut show.on else {
-            return Ok(());
+            return Ok(None);
         };
+        let mut missing = Vec::new();
         while let Some((from, song)) = on.changed.last() {
-            deck_files::save_beside(place, from.as_deref(), song)?;
+            missing.push(deck_files::save_beside(place, from.as_deref(), song)?.missing);
             on.changed.pop();
         }
-        Ok(())
+        Ok(deck_files::joined(missing))
     }
 
     /// How many songs of the show are not as they were saved, with the one that is open.

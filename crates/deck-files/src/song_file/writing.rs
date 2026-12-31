@@ -10,7 +10,7 @@ use crate::saved::{Result, alone};
 use crate::sound_file::ending;
 use deck_core::Song;
 use std::collections::BTreeMap;
-use std::io::{BufWriter, Write};
+use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 use std::sync::Mutex;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -30,8 +30,39 @@ pub(super) struct Piece {
     is_raw: bool,
 }
 
+/// A `ZipWriter` goes on after a failure, and would write the end of a zip after half a file.
+struct UntilItFails<'a>(Option<&'a mut dyn NewFile>);
+
+impl UntilItFails<'_> {
+    fn try_to<T>(&mut self, act: impl FnOnce(&mut dyn NewFile) -> io::Result<T>) -> io::Result<T> {
+        let file = self.0.as_deref_mut();
+        let done = act(file.ok_or_else(|| io::Error::other("it failed before"))?);
+        let goes_on = |why: &io::Error| why.kind() == io::ErrorKind::Interrupted;
+        if done.as_ref().is_err_and(|why| !goes_on(why)) {
+            self.0 = None;
+        }
+        done
+    }
+}
+
+impl Write for UntilItFails<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.try_to(|file| file.write(bytes))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.try_to(|file| file.flush())
+    }
+}
+
+impl Seek for UntilItFails<'_> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.try_to(|file| file.seek(to))
+    }
+}
+
 struct Packer<'a> {
-    zip: ZipWriter<BufWriter<&'a mut dyn NewFile>>,
+    zip: ZipWriter<BufWriter<UntilItFails<'a>>>,
     pieces: Vec<Piece>,
     limits: Limits,
 }
@@ -101,6 +132,32 @@ pub fn write_over<'a>(
     save(place, file, (name, song), old, &mut sound, USUAL)
 }
 
+/// What is left of a file that was being written. When the song has a whole one it goes, and when it is whole itself it
+/// becomes a song. Otherwise it stays.
+pub(crate) fn tidy_one(
+    place: Place,
+    new: &str,
+    free: impl FnOnce() -> Result<String>,
+) -> Result<()> {
+    let _alone = alone(&WRITING);
+    let is_whole = |file: &str| SongFile::open(place, file).is_ok_and(|mut it| it.is_whole());
+    let file = new.strip_suffix(".new").unwrap_or(new);
+    if !place.has(new)? {
+        return Ok(());
+    }
+    if is_whole(file) {
+        place.remove(new)?;
+    } else if is_whole(new) {
+        let to = if place.has(file)? {
+            free()?
+        } else {
+            file.to_owned()
+        };
+        place.rename(new, &to)?;
+    }
+    Ok(())
+}
+
 fn old_file<'a>(place: Place<'a>, file: &str) -> Result<SongFile<'a>> {
     let old = SongFile::open(place, file).and_then(|mut old| {
         old.check_replaceable()?;
@@ -147,7 +204,7 @@ pub(super) fn pack(
 ) -> Result<(FrontPage, Vec<Piece>)> {
     use CompressionMethod::{Deflated, Stored};
     let mut packer = Packer {
-        zip: ZipWriter::new(BufWriter::new(file)),
+        zip: ZipWriter::new(BufWriter::new(UntilItFails(Some(file)))),
         pieces: Vec::new(),
         limits,
     };

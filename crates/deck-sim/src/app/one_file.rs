@@ -3,7 +3,7 @@ use super::*;
 use crate::contract::{ask, window};
 use deck_core::{Arrange, KEYS, Layer, Note, Part, Sample, render};
 use deck_files::disk::Place;
-use deck_files::pretend::tone;
+use deck_files::pretend::{Pretend, Watched, tone};
 use deck_files::samples;
 use deck_files::song_file::{SongFile, Sound, write_new};
 use deck_files::{Saved, names, open, save_as_before};
@@ -265,12 +265,14 @@ fn songs_of_an_older_version_come_over_at_the_start_and_everybody_hears_of_it() 
     app.remember();
     let began = Instant::now();
     let is_done = || place.join("Older songs").join("song-1.json").exists();
-    while !is_done() || app.trouble().is_none_or(|text| text.contains("become")) {
+    while !is_done() || app.trouble().is_none_or(|text| text.contains("become one")) {
         assert!(began.elapsed() < Duration::from_secs(20));
         sleep(Duration::from_millis(5));
     }
     let text = app.trouble().unwrap();
     assert!(text.starts_with("song-3.json stays as it is: "), "{text}");
+    let done = "Your 2 songs are one file each now. The old ones are in the folder Older songs";
+    assert!(text.ends_with(done), "{text}");
     assert_eq!(song_of(&app), older(103.0));
     assert_eq!(names(place, Saved::Song), ["song-3", "song-2", "song-1"]);
     let mut away = Place::from(place).names_in("Older songs");
@@ -285,12 +287,111 @@ fn songs_of_an_older_version_come_over_at_the_start_and_everybody_hears_of_it() 
 fn somebody_reads_how_many_songs_come_over() {
     assert_eq!(
         coming_over(1),
-        "Your song becomes one file. The old one stays"
+        "Your song becomes one file. The old one goes in the folder Older songs"
     );
     assert_eq!(
         coming_over(12),
-        "Your 12 songs become one file each. The old ones stay"
+        "Your 12 songs become one file each. The old ones go in the folder Older songs"
     );
+}
+
+#[test]
+fn somebody_reads_what_became_of_them_and_what_is_wrong_comes_first() {
+    let one = |name: &str, what: &str| vec![(name.to_owned(), what.to_owned())];
+    assert_eq!(came_over(&CameOver::default()), None);
+    let all = CameOver {
+        count: 1,
+        missing: one("song-1", "Kick is still missing in this file"),
+        stays: one("song-2", "it is damaged"),
+        without_room: 3,
+    };
+    let room = "3 songs stay as they are, because the disk is nearly full. \
+        It needs 200 MB more than the songs";
+    let text = format!(
+        "song-2.json stays as it is: it is damaged. {room}. \
+        song-1: Kick is still missing in this file. \
+        Your song is one file now. The old one is in the folder Older songs"
+    );
+    assert_eq!(came_over(&all), Some(text));
+}
+
+#[test]
+fn a_song_that_can_not_be_read_is_named_also_when_no_other_one_comes_over() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("song-3.json"), "{ half").unwrap();
+    let app = App::quiet_in(folder.path());
+    app.bring_over(folder.path());
+    let text = app.trouble().unwrap();
+    assert!(text.starts_with("song-3.json stays as it is: "), "{text}");
+}
+
+/// Saving, opening, closing and playing live need the same lock, and there can be hundreds of songs.
+#[test]
+fn nobody_waits_while_older_songs_come_over() {
+    let disk = Pretend::empty();
+    let songs = Path::new("songs");
+    for at in 1..=3 {
+        save_as_before(
+            Place::on(&disk, songs),
+            &format!("song-{at}"),
+            &older(100.0),
+        )
+        .unwrap();
+    }
+    let app = App::quiet();
+    let is_free = Mutex::new(Vec::new());
+    let watched = Watched {
+        disk: &disk,
+        before: |file: &Path| {
+            if file.to_string_lossy().contains(".coming") {
+                locked(&is_free).push(app.kept.try_lock().is_ok());
+            }
+        },
+    };
+    app.bring_over(Place::on(&watched, songs));
+    let is_free = locked(&is_free);
+    assert!(is_free.len() >= 3 && is_free.iter().all(|it| *it));
+}
+
+#[test]
+fn a_song_whose_file_was_damaged_never_stands_in_the_way() {
+    let does: [fn(&App, &Path); 4] = [
+        |app, place| drop(app.save_in(place).unwrap()),
+        |app, place| drop(app.export_in(place).unwrap()),
+        |app, place| drop(app.begin_in(place).unwrap()),
+        |app, place| app.open_in(place, "song-2").unwrap(),
+    ];
+    for (at, act) in does.into_iter().enumerate() {
+        for is_restarted in [false, true] {
+            let folder = tempfile::tempdir().unwrap();
+            let place = folder.path();
+            deck_files::save(place, "song-1", &older(101.0)).unwrap();
+            deck_files::save(place, "song-2", &older(102.0)).unwrap();
+            let app = App::quiet_in(place);
+            app.open_in(place, "song-1").unwrap();
+            app.go_on_with(older(103.0));
+            app.keep_in(place);
+            std::fs::write(place.join(file("song-1")), "rubbish").unwrap();
+            let app = if is_restarted {
+                let later = App::quiet_in(place);
+                later.bring_back(place);
+                later.catch_up(place);
+                later
+            } else {
+                app
+            };
+            let text = app.trouble();
+            act(&app, place);
+            let text = if is_restarted { text } else { app.trouble() };
+            let text = text.unwrap();
+            let wanted = format!("{} stays as it is: it is damaged", file("song-1"));
+            assert!(text.starts_with(&wanted), "{at}: {text}");
+            let bytes = std::fs::read(place.join(file("song-1"))).unwrap();
+            assert_eq!(bytes, b"rubbish");
+            std::fs::remove_file(place.join(file("song-1"))).unwrap();
+            assert_eq!(tempos(place), [102, 103].into(), "{at}");
+        }
+    }
 }
 
 /// Without room for the new files the old ones are used as before.
@@ -329,5 +430,9 @@ fn an_older_version_on_the_same_folder_never_takes_the_newest_work_away() {
     later.catch_up(place);
     later.bring_over(place);
     assert_eq!(tempos(place), [120, 130].into());
-    assert_eq!(later.trouble(), None);
+    let text = later.trouble().unwrap();
+    assert!(
+        text.starts_with("Your 2 songs are one file each now"),
+        "{text}"
+    );
 }

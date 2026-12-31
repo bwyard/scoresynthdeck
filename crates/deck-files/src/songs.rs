@@ -202,11 +202,13 @@ pub fn kept<'a>(place: impl Into<Place<'a>>) -> Result<Last> {
     if let Some(opened) = whole.and_then(|file| opened_from(place, file, &[]).ok()) {
         return Ok(Last { opened, saved_as });
     }
-    let song = with_sounds(place, song, &[]);
+    // Another recording beside the songs can have the same number as one from somebody else.
     let song = match &mut file {
         Some(file) => file.fill(song),
         None => song,
     };
+    let known = song.samples.clone();
+    let song = with_sounds(place, song, &known);
     let opened = OpenedSong::beside(place, song, false);
     Ok(Last { opened, saved_as })
 }

@@ -414,6 +414,57 @@ fn a_changed_song_of_somebody_else_still_has_its_recording_when_it_is_kept() {
 }
 
 #[test]
+fn what_a_song_that_is_kept_after_a_show_lacks_is_said() {
+    let stage = on_stage();
+    let take = Take {
+        id: 5,
+        ticks: 100,
+        sample_rate: 8_000,
+        sound: Arc::default(),
+    };
+    let mut song = stage.saved(0);
+    song.layers.push(Layer {
+        take: Some(take),
+        ..Layer::default()
+    });
+    deck_files::save(stage.folder.path(), &stage.names[0], &song).unwrap();
+    stage.begin();
+    stage.edit(Change::Tempo { tempo: 200.0 });
+    stage.app.end_show(true, &Nobody).unwrap();
+    let text = stage.app.trouble().unwrap();
+    let wanted = "A recording is still missing in this file";
+    assert!(text.starts_with(wanted), "{text}");
+}
+
+/// Copying takes the disk and the processor away from the music.
+#[test]
+fn the_samples_of_a_song_are_only_copied_after_the_show() {
+    use deck_files::{pretend::tone, samples};
+    let stage = on_stage();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let kept = samples::keep(elsewhere.path().into(), "Kick", &tone(300, 0.05)).unwrap();
+    let sample = samples::open(elsewhere.path().into(), kept.id).unwrap().1;
+    let mut song = stage.saved(1);
+    let cut = serde_json::json!({ "id": kept.id, "root": 60 });
+    song.parts[1].sound = deck_core::SAMPLE;
+    song.parts[1].sample = serde_json::from_value(cut).unwrap();
+    let song = song.with_samples(&[sample]);
+    deck_files::save(elsewhere.path(), "song-1", &song).unwrap();
+    let file = |name: &str| format!("{name}.{}", deck_files::song_file::ENDING);
+    let from = elsewhere.path().join(file("song-1"));
+    std::fs::copy(from, stage.folder.path().join(file(&stage.names[1]))).unwrap();
+    let copied = || Place::from(stage.folder.path()).names_in("samples").len();
+    let before = copied();
+    stage.begin();
+    stage.run();
+    stage.until("the second song", |stage| stage.now().at == Some(1));
+    assert!(!song_of(&stage.app).samples[0].is_missing());
+    assert_eq!(copied(), before);
+    stage.app.end_show(false, &Nobody).unwrap();
+    assert_eq!(copied(), before + 1);
+}
+
+#[test]
 fn a_show_finds_its_songs_after_they_became_one_file_each() {
     let stage = on_stage();
     let place = stage.folder.path();
@@ -428,7 +479,12 @@ fn a_show_finds_its_songs_after_they_became_one_file_each() {
     };
     assert_eq!(wrong(), 0);
     stage.app.bring_over(place);
-    assert_eq!((stage.app.trouble(), wrong()), (None, 0));
+    let text = stage.app.trouble().unwrap();
+    assert!(
+        text.starts_with("Your 3 songs are one file each now"),
+        "{text}"
+    );
+    assert_eq!(wrong(), 0);
     assert_eq!([0, 1, 2].map(|at| stage.saved(at)), songs);
     assert_eq!(stage.songs().len(), 3);
     stage.begin();

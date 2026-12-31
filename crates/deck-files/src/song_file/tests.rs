@@ -22,7 +22,7 @@ const FILE: &str = "a.synthdeck";
 const DAMAGED: &str = "it is damaged";
 
 type Files = BTreeMap<u64, Vec<u8>>;
-type Pieces = Vec<(String, Vec<u8>)>;
+pub(crate) type Pieces = Vec<(String, Vec<u8>)>;
 
 fn playing(id: u64) -> Part {
     let cut = Cut {
@@ -147,7 +147,7 @@ fn page_of(bytes: &[u8]) -> Result<FrontPage> {
     SongFile::open(on(&disk), FILE)?.front_page()
 }
 
-fn unpacked(bytes: &[u8]) -> Pieces {
+pub(crate) fn unpacked(bytes: &[u8]) -> Pieces {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();
     (0..zip.len())
         .map(|at| {
@@ -159,7 +159,7 @@ fn unpacked(bytes: &[u8]) -> Pieces {
         .collect()
 }
 
-fn packed(pieces: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn packed(pieces: &[(String, Vec<u8>)]) -> Vec<u8> {
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     for (path, inside) in pieces {
@@ -1000,12 +1000,23 @@ fn open_with(bytes: &[u8], limits: Limits) -> std::result::Result<Vec<Silent>, S
 fn all_sounds_of_a_song_share_one_limit_of_the_memory() {
     let song = small();
     let bytes = bytes_with("Mine", &song);
-    let recordings: usize = song.0.takes().map(|it| file_of(it).unwrap().len()).sum();
     let samples: usize = song.1.values().map(Vec::len).sum();
     let frames: usize = song.0.samples.iter().map(|it| it.wave.frames()).sum();
-    let enough = (recordings + samples + 8 * frames) as u64;
+    // The recordings are in the file as they are in the memory, and whoever has room for the file has room for them.
+    let enough = (samples + 8 * frames) as u64;
     let within = |memory| open_with(&bytes, Limits { memory, ..USUAL }).unwrap();
     assert_eq!(within(enough), []);
+    // Whoever only looks at the song says the same.
+    for memory in (0..=enough + 997).step_by(997) {
+        let disk = disk_with(&bytes);
+        let limits = Limits { memory, ..USUAL };
+        let mut file = SongFile::open_within(on(&disk), FILE, limits).unwrap();
+        let sounds: Vec<_> = needed(&song.0).unwrap().into_iter().collect();
+        let silent = within(memory).into_iter();
+        let mut silent = silent.filter(|it| it.why.contains("no room"));
+        let first = silent.next().map(|it| it.sound);
+        assert_eq!(file.first_without_room(&sounds), first, "{memory}");
+    }
     let without = |memory| {
         within(memory)
             .iter()
@@ -1013,11 +1024,28 @@ fn all_sounds_of_a_song_share_one_limit_of_the_memory() {
             .count()
     };
     assert_eq!(without(enough - 1), 1);
-    assert_eq!(without(recordings as u64), 3);
-    assert_eq!(without(recordings as u64 - 1), 4);
-    // The first does not fit, and the smaller ones after it are not tried any more.
-    let first = file_of(song.0.takes().find(|it| it.id == 5).unwrap()).unwrap();
-    assert_eq!(without(first.len() as u64 - 1), 5);
+    assert_eq!(without(0), 3);
+}
+
+#[test]
+fn a_recording_that_gets_larger_when_it_is_unpacked_needs_room_for_that() {
+    let song = small();
+    let few_bits = tone(4_000, 0.0);
+    let pieces = unpacked(&bytes_with("Mine", &song)).into_iter();
+    let pieces: Vec<_> = pieces
+        .map(|(path, file)| {
+            let is_it = path == "recordings/5.wav";
+            (path, if is_it { few_bits.clone() } else { file })
+        })
+        .collect();
+    let bytes = packed(&pieces);
+    let is_out = |memory| {
+        let silent = open_with(&bytes, Limits { memory, ..USUAL }).unwrap();
+        let mut silent = silent.iter();
+        silent.any(|it| it.sound == Sound::Recording(5) && it.why.contains("no room"))
+    };
+    assert!(is_out(7_900));
+    assert!(!is_out(1_000_000));
 }
 
 /// A sample that has no sound in it was unpacked all the same.

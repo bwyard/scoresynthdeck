@@ -280,6 +280,7 @@ impl App {
     }
 
     pub fn keep_kit(&self, place: Place, name: &str, replaces: bool) -> Answer<String> {
+        self.keep_samples(place);
         let kit = self.look(|recorder| Kit::of(&recorder.to_save()));
         kits::keep(place, name, &kit, replaces).map_err(in_words)
     }
