@@ -1,6 +1,7 @@
 //! Taps the speed of a song, and pushes it a little while something is held.
 
-use super::{App, Window, locked};
+use super::news::Window;
+use super::{App, locked};
 use crate::shown::Tapped;
 use deck_core::{Change, Order};
 use std::time::{Duration, Instant};

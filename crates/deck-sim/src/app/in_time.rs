@@ -19,13 +19,15 @@
 
 mod shows;
 
-use super::*;
+use super::{App, locked};
+use crate::audio::Speakers;
 use crate::beat::cables::pretend::Pretend;
 use crate::beat::{BeatState, BeatWay, SharedBeat};
-use deck_core::{Alone, Arrange, STEP};
+use deck_core::{Alone, Arrange, BEAT, Change, Order, STEP, Song};
 use proptest::prelude::*;
 use serde_json::Value;
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 const RATE: u32 = 48_000;
 const FRAMES: usize = 480;
@@ -40,7 +42,7 @@ type Mail = VecDeque<(f64, Vec<u8>)>;
 struct Show {
     app: App,
     devices: Pretend,
-    speakers: audio::Speakers<Alone>,
+    speakers: Speakers<Alone>,
     base: Instant,
     now: f64,
     next_sound: f64,

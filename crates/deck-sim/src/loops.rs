@@ -136,7 +136,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::tests::quiet;
     use deck_core::{Alone, Arrange, BAR, Change, Deck, Event, Order, Take};
     use deck_files::pretend::Pretend;
     use deck_files::pretend::{steps_for_five_more, with_a_missing_sample};
@@ -162,7 +161,7 @@ mod tests {
 
     /// A song with a beat and a voice, that is about to be left for another one.
     fn first() -> App {
-        let app = quiet();
+        let app = App::quiet();
         app.step(Order::Song, |recorder| {
             recorder
                 .edited(Change::Tempo { tempo: 90.0 })

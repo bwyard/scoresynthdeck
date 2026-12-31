@@ -1,16 +1,21 @@
 //! The parts of the app that were made one after the other, in one song: a sample on a pad and in a layer, a synth of
 //! our own, loops of different length, a fill, an ending and a swing.
 
+use super::App;
 use super::faults::{Plugs, RATE, USUAL, told};
-use super::*;
+use super::news::Window;
 use crate::loops;
 use deck_core::{
-    Arrange, BAR, BEAT, Ending, EndingKind, Extra, KEYS, Layer, Note, Output, Part, SOUNDS, STEP,
-    When, loudest, render,
+    Arrange, BAR, BEAT, Change, Ending, EndingKind, Extra, KEYS, Layer, Note, Order, Output, Part,
+    SOUNDS, STEP, Song, When, loudest, render,
 };
 use deck_files::pretend::tone;
 use deck_files::samples;
+use deck_recorder::Recorder;
+use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 const PAD: u8 = 2;
 /// The layers of the song, from the bottom.

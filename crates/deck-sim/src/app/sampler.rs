@@ -1,6 +1,7 @@
 //! What the app does with samples and drum kits.
 
-use super::{App, Window, locked};
+use super::news::Window;
+use super::{App, locked};
 use crate::browse;
 use crate::shown::{Dressed, OwnSample, Tried};
 use deck_core::{

@@ -2,7 +2,9 @@
 //! lies ready in the memory, so nothing has to be waited for when it begins. Every song is played live, so none of
 //! them is changed.
 
-use super::{App, InFile, Kept, Window, locked};
+use super::news::Window;
+use super::saving::{InFile, Kept};
+use super::{App, locked};
 use crate::shown::{Dressed, Show, ShowSong};
 use deck_core::{Layer, Order, Sample, Song, Take, Wave};
 use deck_files::OpenedSong;

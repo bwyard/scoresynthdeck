@@ -10,6 +10,7 @@
 use super::*;
 use deck_core::{BAR, Event, KEYS, Layer, Note, first_parts};
 use deck_files::shows::List;
+use std::path::Path;
 use std::thread::sleep;
 
 /// How often the app looks what happened, in seconds.

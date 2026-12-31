@@ -1,11 +1,13 @@
 //! How long the loop is, from a MIDI pad or the window to the ear.
 
+use super::App;
 use super::faults::{Plugs, RATE, USUAL};
+use super::news::Window;
 use super::rolls::{notes, wait};
 use super::stage::LOCKED;
-use super::*;
 use crate::midi::Device;
-use deck_core::{Arrange, BAR};
+use deck_core::{Arrange, BAR, Change, Order};
+use deck_recorder::Recorder;
 
 /// Two seconds at 120 beats per minute.
 const BAR_FRAMES: usize = RATE as usize * 2;

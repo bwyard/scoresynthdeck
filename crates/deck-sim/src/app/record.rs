@@ -1,6 +1,7 @@
 //! Records from the microphone straight onto the keys or a pad.
 
-use super::{App, Window, locked};
+use super::news::Window;
+use super::{App, locked};
 use crate::mic::Microphone;
 use crate::shown::{Dressed, OverBecause, Recorded, SoFar};
 use crate::trim::trimmed;

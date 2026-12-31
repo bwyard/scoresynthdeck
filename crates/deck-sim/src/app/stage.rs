@@ -1,7 +1,8 @@
 //! What makes the deck safe to play for others: nothing changes the saved song, nothing is lost by accident,
 //! and the next part comes in time.
 
-use super::{App, Window, locked};
+use super::news::Window;
+use super::{App, locked};
 use crate::shown::{Dressed, Stage};
 use deck_core::{Arrange, Change, Event, NoteChange, Order, RigChange, SpanChange};
 use deck_files::disk::Place;

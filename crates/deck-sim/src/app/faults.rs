@@ -1,13 +1,25 @@
 //! What happens when something breaks: the disk, the speaker, the helper of the sound thread or the window.
 //! It has to show, the last good song has to stay, and nothing may stop or wait for ever.
 
-use super::*;
-use crate::gear::Chosen;
+use super::news::Window;
+use super::speaker::{LOST, keep_sound};
+use super::{App, locked};
+use crate::audio::{self, Wires};
+use crate::gear::{self, Chosen};
 use crate::second_core::SecondCore;
-use deck_core::{Alone, KEYS, Layer, loudest};
+use deck_core::{Alone, Change, Event, Heard, KEYS, Layer, Order, Song, Take, loudest};
+use deck_files::disk::Place;
 use deck_files::pretend::{Goes, Pretend};
+use deck_recorder::Recorder;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::io::ErrorKind;
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
+use std::thread::{sleep, spawn};
+use std::time::{Duration, Instant};
 
 const NAME: &str = "song-1";
 /// What a disk can say: it is full, not allowed, held by another program, only for reading, or broken.
