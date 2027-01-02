@@ -229,9 +229,15 @@ impl Recorder {
 
     /// Gives parts the sounds back that they had before, with the effects that those went through then.
     pub fn with_parts_back(self, old: &[(u8, Part)], samples: &[Sample]) -> Self {
-        // As long as nothing came from somewhere else, every effect still has the number it had.
-        let tried = self.before.iter().rev().take_while(|it| it.has_brought);
-        let tried: Vec<_> = tried.collect();
+        // Only a sound from somewhere else gives the number of an effect away. Who changes an effect is done with trying.
+        let songs = self.before.iter().map(|before| &before.song).skip(1);
+        let after = songs.chain([&self.song]);
+        let steps: Vec<_> = self.before.iter().zip(after).collect();
+        let since = steps.iter().rev();
+        let tried: Vec<_> = since
+            .take_while(|(before, after)| before.has_brought || before.song.rigs == after.rigs)
+            .filter_map(|(before, _)| before.has_brought.then_some(*before))
+            .collect();
         let find = |is_same: fn(&Part, &Part) -> bool| {
             tried.iter().rev().find(|before| {
                 let had = |part: u8| before.parts.as_deref()?.get(usize::from(part));

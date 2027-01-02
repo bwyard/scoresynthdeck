@@ -397,7 +397,15 @@ fn going_back_brings_the_effect_as_it_was_last_and_not_an_older_one() {
         let back = looked.clone().with_parts_back(&[(3, old)], &[]);
         assert_eq!((back.parts()[3], effect_of(&back, 3)), (old, effect));
         let many = (1..30).fold(looked, tried);
-        let back = many.with_parts_back(&[(3, old)], &[]);
+        let back = many.clone().with_parts_back(&[(3, old)], &[]);
+        assert_eq!(effect_of(&back, 3), effect);
+        // Steps that change no effect are no reason to forget it.
+        let other = Part {
+            sound: 2,
+            ..many.parts()[3]
+        };
+        let more = many.with_parts(&[(3, other)], &[]).edited(Change::NewLayer);
+        let back = more.with_parts_back(&[(3, old)], &[]);
         assert_eq!(effect_of(&back, 3), effect);
     }
 }
