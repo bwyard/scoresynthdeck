@@ -813,11 +813,16 @@ fn a_kept_loop_takes_the_whole_row_along() {
     // The same effects are not there twice.
     assert_eq!(song.clone().with_kept(kept).unwrap().rigs.len(), 3);
     let full = (0..6).fold(Song::default(), |song, rig| {
-        with_ready(song, rig, "Dark tape")
+        with_ready(song, rig, "Dark tape").changed(sent(Sent::Part { part: rig }, rig + 1))
     });
     let (_, kept) = song.kept(Some(0)).unwrap();
-    let with = full.clone().with_kept(kept).unwrap();
+    let with = full.clone().with_kept(kept.clone()).unwrap();
     assert_eq!((row(&with), &with.rigs), (Vec::new(), &full.rigs));
+    // Those that nothing goes through make room.
+    let free = (0..6).fold(full, |song, part| {
+        song.changed(sent(Sent::Part { part }, 0))
+    });
+    assert_eq!(row(&free.with_kept(kept).unwrap()), wanted);
 }
 
 #[test]

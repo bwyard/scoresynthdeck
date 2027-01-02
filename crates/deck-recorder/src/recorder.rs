@@ -102,7 +102,7 @@ impl Recorder {
 
     /// Without anything in it, for another song. A length that nobody picked does not stay.
     pub fn cleared(&self) -> Song {
-        let song = self.to_save().changed(Change::Clear);
+        let song = self.to_save().changed(Change::Clear).without_unused_rigs();
         if self.is_picked {
             return song;
         }
@@ -176,6 +176,11 @@ impl Recorder {
 
     pub fn is_recording(&self) -> bool {
         self.recording.is_some()
+    }
+
+    /// Whether a change of the effects is refused because they take too much already.
+    pub fn has_no_room_for(&self, change: Change) -> bool {
+        matches!(change, Change::Effects { .. }) && self.as_it_plays().has_no_room_for(change)
     }
 
     /// Whether the loop goes on for as long as the first recording does.

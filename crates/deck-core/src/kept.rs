@@ -10,20 +10,12 @@ use std::mem::take;
 
 const BEAT: &str = "Beat";
 
-/// Sends a layer, each of its notes and the sound that waits in it through other effects. What `to` needs goes from one to the next.
+/// Sends a layer and each of its notes through other effects. What `to` needs goes from one to the next.
 fn sent_on<T>(layer: Layer, first: T, to: impl Fn(T, Through) -> (T, Through)) -> (T, Layer) {
     let (first, through) = to(first, layer.strip.through);
     let strip = Strip {
         through,
         ..layer.strip
-    };
-    let (first, sound) = match layer.sound {
-        Some(mut sound) => {
-            let (next, through) = to(first, sound.strip.through);
-            sound.strip.through = through;
-            (next, Some(sound))
-        }
-        None => (first, None),
     };
     let none = Vec::with_capacity(layer.notes.len());
     let (last, notes) =
@@ -38,7 +30,6 @@ fn sent_on<T>(layer: Layer, first: T, to: impl Fn(T, Through) -> (T, Through)) -
             });
     let layer = Layer {
         notes,
-        sound,
         strip,
         ..layer
     };
@@ -100,8 +91,10 @@ impl Song {
     /// With a kept loop as one more layer of the open part. It goes where the piano keys go, and round by
     /// itself when it is not as long as the part.
     pub fn with_kept(self, mut kept: Self) -> Option<Self> {
+        let parts = self.parts.clone();
+        let song = self.with_room_for(&parts, &kept.rigs, kept.ways());
         let layer = take(&mut kept.layers).into_iter().next()?;
-        let (mut song, layer) = sent_on(layer, self, |song, through| {
+        let (mut song, layer) = sent_on(layer, song, |song, through| {
             song.with_rig_of(&kept.rigs, through)
         });
         song.layers.push(Layer {

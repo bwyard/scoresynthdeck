@@ -721,6 +721,26 @@ fn a_row_of_effects_is_saved_as_it_is_and_an_older_version_refuses_it() -> Resul
 }
 
 #[test]
+fn an_effect_that_nothing_uses_is_not_saved_and_keeps_no_older_version_out() -> Result<()> {
+    let place = tempfile::tempdir()?;
+    let effect = Change::Effects {
+        what: Sent::Layer { layer: 0 },
+        how: RigChange::Put {
+            kind_of_box: BoxKind::Filter,
+        },
+    };
+    let changes = [Change::NewLayer, effect, Change::RemoveLayer { layer: 0 }];
+    let song = changes.into_iter().fold(beat(), Song::changed);
+    assert_eq!(song.rigs.len(), 1);
+    save(place.path(), "song-1", &song)?;
+    save(place.path(), "song-2", &beat())?;
+    let text = |name| std::fs::read_to_string(place.path().join(name));
+    assert_eq!(open(place.path(), "song-1")?, open(place.path(), "song-2")?);
+    assert!(!text("song-1.json")?.contains("rigs"));
+    Ok(())
+}
+
+#[test]
 fn a_song_from_a_newer_version_is_refused_and_left_whole() -> Result<()> {
     let place = tempfile::tempdir()?;
     let file = place.path().join("song-1.json");

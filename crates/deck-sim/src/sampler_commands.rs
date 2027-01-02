@@ -129,13 +129,17 @@ pub async fn chop(
     Ok(app.chop(id, (from, to), sensitivity))
 }
 
-/// Gives the keys and pads other sounds, in one step that undo takes back.
+/// Gives the keys and pads other sounds, or the ones back that they had, in one step that undo takes back.
 #[tauri::command]
 pub async fn dress<R: Runtime>(
     app: State<'_, App>,
     window: AppHandle<R>,
     parts: Vec<(u8, Part)>,
+    back: Option<bool>,
 ) -> Answer<Dressed> {
+    if back == Some(true) {
+        return Ok(app.dress_back(&parts, &window));
+    }
     app.dress(&parts, &window)
 }
 

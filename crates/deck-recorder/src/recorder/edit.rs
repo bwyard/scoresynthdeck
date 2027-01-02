@@ -5,7 +5,7 @@ use super::recording::Recording;
 use super::undo::{Before, MOST_UNDOS, as_far_as_they_fit, remembered};
 use deck_core::{
     Arrange, Change, Clip, Event, Layer, MOST_FRAMES_IN_A_SONG, Part, Point, Rig, Sample, Sent,
-    Song, Span, Strip, Take, Track, changed,
+    Song, Span, Strip, Take, Through, Track, changed,
 };
 use std::sync::Arc;
 
@@ -198,7 +198,15 @@ impl Recorder {
 
     /// The same with sounds from somewhere else, whose effects come along.
     pub fn with_parts_and_rigs(self, new: &[(u8, Part)], samples: &[Sample], rigs: &[Rig]) -> Self {
-        let first = (Song::clone(&self.song), Vec::with_capacity(new.len()));
+        let mut left = self.chosen_parts();
+        for (part, _) in new {
+            if let Some(part) = left.get_mut(usize::from(*part)) {
+                part.strip.through = Through::default();
+            }
+        }
+        let ways = new.iter().map(|(_, to)| to.strip.through);
+        let song = Song::clone(&self.song).with_room_for(&left, rigs, ways);
+        let first = (song, Vec::with_capacity(new.len()));
         let (song, parts) = new.iter().fold(first, |(song, mut parts), (part, to)| {
             let (song, through) = song.with_rig_of(rigs, to.strip.through);
             let strip = Strip {
@@ -209,6 +217,23 @@ impl Recorder {
             (song, parts)
         });
         self.with_parts_in(song, &parts, samples)
+    }
+
+    /// Gives parts the sounds back that they had before, with the effects that those went through then.
+    pub fn with_parts_back(self, old: &[(u8, Part)], samples: &[Sample]) -> Self {
+        let find = |is_same: fn(&Part, &Part) -> bool| {
+            self.before.iter().rev().find(|before| {
+                let had = |part: u8| before.parts.as_deref()?.get(usize::from(part));
+                old.iter()
+                    .all(|(part, to)| had(*part).is_some_and(|had| is_same(had, to)))
+            })
+        };
+        // Only a sound that brought something is a step, so it can have been turned or replaced before that.
+        let had = find(|had, to| had == to).or_else(|| find(|had, to| had.strip == to.strip));
+        match had.map(|before| before.song.rigs.clone()) {
+            Some(rigs) => self.with_parts_and_rigs(old, samples, &rigs),
+            None => self.with_parts(old, samples),
+        }
     }
 
     /// The same in a song that has other effects by now. Undo takes them away again too.
@@ -301,7 +326,7 @@ impl Recorder {
     pub fn pasted(self, track: Track, at: i64) -> Self {
         let song = self.as_it_plays();
         let (song, clip) = match track {
-            Track::Layer { .. } => self.clip.with_effects_in(song, &self.clip_rigs),
+            Track::Layer { .. } => self.clip.with_effects_in(song, track, &self.clip_rigs),
             // A beat plays them with the sound of its pad.
             Track::Beat { .. } => (song, Clip::clone(&self.clip)),
         };
@@ -356,10 +381,15 @@ impl Recorder {
 
     /// With a kept loop as one more layer, but not while it records.
     pub fn with_kept(self, kept: Song) -> Self {
-        let next = Song::clone(&self.song).with_kept(kept);
+        let now = Song {
+            parts: self.chosen_parts().to_vec(),
+            ..Song::clone(&self.song)
+        };
+        let next = now.with_kept(kept);
         let Some(next) = next.filter(|_| self.recording.is_none()) else {
             return self;
         };
-        self.replaced_by(next)
+        let parts = self.song.parts.clone();
+        self.replaced_by(Song { parts, ..next })
     }
 }

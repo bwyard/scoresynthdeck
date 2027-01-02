@@ -101,6 +101,11 @@ impl App {
         Ok(self.sounds_step(window, step))
     }
 
+    /// Gives parts the sounds back that they had before somebody tried others.
+    pub fn dress_back(&self, old: &[(u8, Part)], window: &impl Window) -> Dressed {
+        self.sounds_step(window, |recorder| recorder.with_parts_back(old, &[]))
+    }
+
     /// Takes a step that can change the sounds, and lets the sound thread and the window know which.
     pub(super) fn sounds_step(
         &self,

@@ -93,6 +93,7 @@ fn format_of(song: &Song) -> u32 {
 }
 
 pub(crate) fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> Result<()> {
+    let song = &song.without_unused_rigs();
     let head = Head {
         format: format_of(song),
         ..head

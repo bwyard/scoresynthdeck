@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
-import { RACK, withEffects } from './fake-effects';
+import { pointsUsed, RACK, withEffects } from './fake-effects';
 import { createFakeSampler } from './fake-sampler';
 import { createFakeShow } from './fake-show';
 import type { Deck, Listeners, News } from '../deck';
@@ -903,9 +903,18 @@ export const createFakeDeck = (
     isBeatNew = true;
     return null;
   };
+  const waysIn = ({ layers, mixer }: Song) => [
+    ...partsNow().map(({ strip }) => strip?.through),
+    ...layers.map(({ strip }) => strip.through),
+    mixer.through,
+  ];
   /** Goes on with a song that undo can take back. */
   const change = (wanted: Song, wasPicked = isPicked, parts?: readonly Part[]) => {
-    const next = { ...wanted, layers: wanted.layers.map(withSplits) };
+    const points =
+      wanted.layers.length < song.layers.length
+        ? pointsUsed(wanted.rigs, waysIn(wanted))
+        : wanted.points;
+    const next = { ...wanted, points, layers: wanted.layers.map(withSplits) };
     if (isSame(song, next)) return Promise.resolve(song);
     before = [...before, { song, isPicked: wasPicked, parts }];
     song = { ...withKick(next), canUndo: true };
@@ -994,15 +1003,12 @@ export const createFakeDeck = (
   };
   const changeEffects = ({ what, how }: Extract<Change, { kind: 'effects' }>) => {
     const old = wayOf(what);
-    const ways = [
-      ...partsNow().map(({ strip }) => strip?.through),
-      ...song.layers.map(({ strip }) => strip.through),
-      song.mixer.through,
-    ];
-    const done = withEffects(song, old, how, ways);
+    const done = withEffects(song, old, how, waysIn(song));
     if (!done)
       return Promise.reject(
-        new Error('there is no room for that. Take out an effect or a layer first'),
+        new Error(
+          'there is no room for that. First take out a layer, or an effect of this or another sound',
+        ),
       );
     const { song: next, way } = done;
     const isMoved = old?.rig !== way?.rig;

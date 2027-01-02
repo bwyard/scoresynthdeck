@@ -178,6 +178,7 @@ const pointsOf = (rigs: readonly Rig[]) =>
     ])
     .reduce((all, points) => all + points, 0);
 
+const isSame = (one: Rig, other: Rig) => JSON.stringify(one) === JSON.stringify(other);
 const placeOfRig = (way: Through | undefined) => (way?.rig ?? 0) - 1;
 const hasRoom = (rigs: readonly Rig[]) => rigs.length <= MOST_RIGS && pointsOf(rigs) <= RACK.most;
 const isThere = (rig: Rig | undefined) => (rig?.boxes.length ?? 0) > 0;
@@ -191,20 +192,25 @@ const withRig = (rigs: readonly Rig[], at: number, rig: Rig) => {
   return all.slice(0, all.findLastIndex(isThere) + 1);
 };
 
+type Ways = readonly (Through | undefined)[];
+const usersOf = (ways: Ways, at: number) => ways.filter((way) => way?.rig === at + 1).length;
+const usedRigs = (rigs: readonly Rig[], ways: Ways) =>
+  rigs.map((rig, at) => (usersOf(ways, at) > 0 ? rig : NO_RIG));
+const ownOrFree = (rigs: readonly Rig[], own: number) =>
+  isThere(rigs[own]) ? own : firstFree(rigs);
+/** What the effects take that something goes through. */
+export const pointsUsed = (rigs: readonly Rig[], ways: Ways) => pointsOf(usedRigs(rigs, ways));
+
 /** Changes the effects of something that goes this way, and says which way it goes then. Nothing when it has no room. */
-export const withEffects = (
-  song: Song,
-  way: Through | undefined,
-  how: RigChange,
-  ways: readonly (Through | undefined)[],
-) => {
+export const withEffects = (song: Song, way: Through | undefined, how: RigChange, ways: Ways) => {
   const own = placeOfRig(way);
-  const rig = after(song.rigs[own] ?? NO_RIG, how);
-  const users = (at: number) => ways.filter((other) => other?.rig === at + 1).length;
-  const isShared = users(own) > 1;
+  const start = song.rigs[own] ?? NO_RIG;
+  const rig = after(start, how);
+  if (isSame(rig, start)) return how.kind === 'put' ? undefined : { song, way };
+  const isShared = usersOf(ways, own) > 1;
   if (isShared && !isThere(rig)) return { song, way: undefined };
-  const rigs = song.rigs.map((one, at) => (users(at) > 0 ? one : NO_RIG));
-  const at = isThere(rigs[own]) && !isShared ? own : firstFree(rigs);
+  const rigs = usedRigs(song.rigs, ways);
+  const at = isShared ? firstFree(rigs) : ownOrFree(rigs, own);
   const used = withRig(rigs, at, rig);
   if (!hasRoom(used)) return undefined;
   return {

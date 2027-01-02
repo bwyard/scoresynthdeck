@@ -12,7 +12,8 @@ use std::sync::atomic::Ordering;
 type Answer<T> = Result<T, String>;
 
 /// Why something is not done while the deck is locked.
-pub(super) const NO_ROOM: &str = "there is no room for that. Take out an effect or a layer first";
+pub(super) const NO_ROOM: &str =
+    "there is no room for that. First take out a layer, or an effect of this or another sound";
 pub(super) const LOCKED: &str = "it is locked. Turn the lock off in Settings, Playing live";
 const RECORDING: &str = "finish the recording first";
 /// Why another song can't come yet.

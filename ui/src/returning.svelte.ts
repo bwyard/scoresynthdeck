@@ -29,6 +29,9 @@ type Around = {
   readonly onback: (at: number, had: Had) => void;
 };
 
+/** The number of an effect can be another one by now, so the deck has to find it. */
+const hasEffect = ({ strip }: Part) => (strip?.through?.rig ?? 0) > 0;
+
 /**
  * Brings back what a part had when the list of sounds was opened, with its knobs, its shape and its movement. A sound
  * is on as soon as it is touched, so somebody who only looks around needs one way back, after however many.
@@ -47,12 +50,13 @@ export const createReturning = (around: Around) => {
   /** The song lets go of a sample that nothing plays, so it may have to get it again. */
   const giveBack = async (at: number, part: Part) => {
     const id = cutOf(part)?.id;
-    if (id === undefined) {
+    if (id === undefined && !hasEffect(part)) {
       playAgain(at, part);
       return;
     }
-    if (!song().samples.some((sample) => sample.id === id)) wear(await deck.useSample(id, at));
-    wear(await deck.dress([[at, part]]));
+    const isMissing = id !== undefined && !song().samples.some((sample) => sample.id === id);
+    if (isMissing) wear(await deck.useSample(id, at));
+    wear(await deck.dress([[at, part]], true));
   };
 
   return {
@@ -72,7 +76,7 @@ export const createReturning = (around: Around) => {
     goBack: async () => {
       if (!old) return;
       const [at, from] = [selected(), old];
-      if (!isBusy() && !cutOf(from.part)) {
+      if (!isBusy() && !cutOf(from.part) && !hasEffect(from.part)) {
         playAgain(at, from.part);
         onback(at, from);
         return;

@@ -320,6 +320,135 @@ fn a_sound_from_elsewhere_brings_its_effect_and_undo_takes_both_away() {
     assert_eq!(undone.parts(), &first_parts());
 }
 
+/// A sound from elsewhere that goes through an effect of its own, which is different for every number.
+fn from_elsewhere(part: usize, number: u8) -> (Part, Vec<Rig>) {
+    let change = |how| Change::Rig { rig: 0, how };
+    let there = Song::default()
+        .changed(change(RigChange::Ready { ready: Some(3) }))
+        .changed(change(RigChange::Slider {
+            slider: 0,
+            value: f32::from(number) / 40.0,
+        }));
+    let mut voice = first_parts()[part];
+    voice.knobs[0] = f32::from(number) / 40.0;
+    voice.strip.through = Through { rig: 1, share: 1.0 };
+    (voice, there.rigs)
+}
+
+fn effect_of(recorder: &Recorder, part: usize) -> Option<Rig> {
+    let rig = recorder.parts()[part].strip.through.rig;
+    let at = usize::from(rig).checked_sub(1)?;
+    recorder.song().rigs.get(at).copied()
+}
+
+fn tried(recorder: Recorder, number: u8) -> Recorder {
+    let (voice, rigs) = from_elsewhere(3, number);
+    recorder.with_parts_and_rigs(&[(3, voice)], &[], &rigs)
+}
+
+#[test]
+fn many_sounds_can_be_tried_and_each_has_its_effect_and_so_has_the_first_one_again() {
+    let first = tried(Recorder::default(), 0);
+    let old = first.parts()[3];
+    let many = (1..30).fold(first.clone(), |recorder, number| {
+        let next = tried(recorder, number);
+        let (_, rigs) = from_elsewhere(3, number);
+        assert_eq!(effect_of(&next, 3), rigs.first().copied(), "{number}");
+        next
+    });
+    let back = many.with_parts_back(&[(3, old)], &[]);
+    assert_eq!(effect_of(&back, 3), effect_of(&first, 3));
+    assert_eq!(back.parts()[3].knobs, old.knobs);
+}
+
+#[test]
+fn a_kit_takes_the_places_of_the_one_before_it() {
+    let kit = |from: u8| {
+        let pads = (1..6_u8).map(|pad| (pad, from_elsewhere(pad.into(), from + pad)));
+        let rigs: Vec<_> = pads.clone().map(|(_, (_, rigs))| rigs[0]).collect();
+        let parts = pads.map(|(pad, (mut voice, _))| {
+            voice.strip.through.rig = pad;
+            (pad, voice)
+        });
+        (parts.collect::<Vec<_>>(), rigs)
+    };
+    let ((one, rigs), (two, others)) = (kit(0), kit(10));
+    let with = Recorder::default()
+        .with_parts_and_rigs(&one, &[], &rigs)
+        .with_parts_and_rigs(&two, &[], &others);
+    for (pad, rig) in (1..).zip(&others) {
+        assert_eq!(effect_of(&with, pad), Some(*rig), "{pad}");
+    }
+    let undone = with.undone();
+    for (pad, rig) in (1..).zip(&rigs) {
+        assert_eq!(effect_of(&undone, pad), Some(*rig), "{pad}");
+    }
+}
+
+#[test]
+fn an_effect_of_a_layer_is_not_taken_from_a_pad_that_got_it_just_now() {
+    let what = Sent::Layer { layer: 0 };
+    let put = |kind_of_box| Change::Effects {
+        what,
+        how: RigChange::Put { kind_of_box },
+    };
+    let recorder = Recorder::default()
+        .edited(Change::NewLayer)
+        .edited(put(BoxKind::Filter));
+    // The song has not heard yet that the pad goes the same way.
+    let mut voice = recorder.parts()[5];
+    voice.strip.through = recorder.song().layers[0].strip.through;
+    let shared = recorder.heard(None, Event::Part { part: 5, to: voice });
+    assert_ne!(shared.song().parts[5], voice);
+    let filter = effect_of(&shared, 5);
+    let changed = shared.edited(put(BoxKind::Echo));
+    assert_eq!(effect_of(&changed, 5), filter);
+    assert_eq!(changed.song().layers[0].strip.through.rig, 2);
+}
+
+#[test]
+fn notes_bring_the_effect_of_their_layer_and_keep_their_number_in_the_same_one() {
+    let layer = |layer| Track::Layer { layer };
+    let span = |from| Span {
+        track: layer(0),
+        from,
+        to: from + BEAT,
+    };
+    let put = |what| Change::Effects {
+        what,
+        how: RigChange::Put {
+            kind_of_box: BoxKind::Filter,
+        },
+    };
+    let pad = Sent::Part { part: 2 };
+    let of_layer = Sent::Layer { layer: 0 };
+    // Two effects that are the same, so that the number says which one it is.
+    let two = two_notes().edited(put(pad)).edited(put(of_layer));
+    let way = two.song().layers[0].strip.through;
+    assert_eq!(way.rig, 2);
+    let again = two.clone().copied(span(0)).pasted(layer(0), 0);
+    assert_eq!(again.song().layers, two.song().layers);
+    let other = two
+        .copied(span(0))
+        .edited(Change::NewLayer)
+        .pasted(layer(1), 0);
+    assert_eq!(other.song().layers[1].way(), way);
+}
+
+#[test]
+fn a_new_song_has_no_effects_of_layers_that_are_gone() {
+    let recorder = Recorder::default()
+        .edited(Change::NewLayer)
+        .edited(Change::Effects {
+            what: Sent::Layer { layer: 0 },
+            how: RigChange::Put {
+                kind_of_box: BoxKind::Filter,
+            },
+        });
+    assert_eq!(recorder.song().rigs.len(), 1);
+    assert_eq!(recorder.begun().song().rigs, []);
+}
+
 #[test]
 fn the_kick_is_guessed_from_the_pads_as_they_sound_now() {
     let mut parts = first_parts();

@@ -929,20 +929,23 @@ impl App {
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
-        if let Change::Effects { .. } = change
-            && self.look(|recorder| recorder.to_save().has_no_room_for(change))
-        {
-            return Err(stage::NO_ROOM.into());
-        }
         self.end_trying();
         let before = self.look(|recorder| *recorder.parts());
         let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
         // The song may go on from another moment then, so what is held ends here.
         let now = matches!(change, Change::Bars { .. }).then(|| self.wires.position());
+        let mut has_room = true;
         let is_new = self.change(Order::Song, |recorder| match now {
             Some(now) => self.with_ahead(recorder.let_go(now)).edited(change),
+            None if recorder.has_no_room_for(change) => {
+                has_room = false;
+                recorder
+            }
             None => recorder.edited(change),
         });
+        if !has_room {
+            return Err(stage::NO_ROOM.into());
+        }
         // It comes back with the moment of the song it was turned at.
         let turned = match change {
             Change::Effect { dial, value } => Some(Event::Effect { dial, value }),

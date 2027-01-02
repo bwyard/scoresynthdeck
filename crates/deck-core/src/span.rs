@@ -2,9 +2,11 @@
 
 use crate::easy::NOTES;
 use crate::extra::Extra;
-use crate::rig::Rig;
+use crate::rig::{Rig, sent};
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Note, STEP, Song};
+use crate::strip::Through;
+use crate::synth::Part;
 use serde::{Deserialize, Serialize};
 
 /// The shortest time between two notes of a fill, which is a quarter of a step.
@@ -77,9 +79,21 @@ impl Clip {
         self.notes.iter()
     }
 
-    /// Brings the effects that it was copied with into a song, and says what goes through them there.
+    /// Brings the effects that it was copied with into a song, and says what goes through them there. In a layer with
+    /// an effect of its own they all go through that one.
     #[must_use]
-    pub fn with_effects_in(&self, song: Song, rigs: &[Rig]) -> (Song, Self) {
+    pub fn with_effects_in(&self, song: Song, track: Track, rigs: &[Rig]) -> (Song, Self) {
+        if song.has_way_for(track) {
+            let notes = self.notes.iter().map(|note| Note {
+                voice: sent(note.voice, Through::default()),
+                ..*note
+            });
+            let notes = notes.collect();
+            return (song, Self { notes });
+        }
+        let parts = song.parts.clone();
+        let ways = self.notes.iter().map(|note| note.voice.strip.through);
+        let song = song.with_room_for(&parts, rigs, ways);
         let first = (song, Vec::with_capacity(self.notes.len()));
         let (song, notes) = self.notes.iter().fold(first, |(song, mut notes), note| {
             let (song, through) = song.with_rig_of(rigs, note.voice.strip.through);
@@ -129,13 +143,29 @@ impl Song {
         }
     }
 
+    /// Whether a layer sends all its notes through one effect.
+    fn has_way_for(&self, track: Track) -> bool {
+        self.way_for(track).rig != 0
+    }
+
+    fn way_for(&self, track: Track) -> Through {
+        let Track::Layer { layer } = track else {
+            return Through::default();
+        };
+        let layer = self.layers.get(layer);
+        layer.map_or_default(|layer| layer.strip.through)
+    }
+
+    /// Notes of this span, with the effect that they are heard through.
     pub fn copied(&self, span: Span) -> Clip {
         let notes = self.notes_of(span.track).into_iter();
+        let way = self.way_for(span.track);
         Clip {
             notes: notes
                 .filter(|note| span.has(note.at))
                 .map(|note| Note {
                     at: note.at.saturating_sub(span.from),
+                    voice: sent(note.voice, way.or(note.voice.strip.through)),
                     ..note
                 })
                 .collect(),
@@ -159,11 +189,13 @@ impl Song {
 
     fn with_one(mut self, track: Track, note: Note) -> Self {
         let has_place = (0..self.round_of_track(track)).contains(&note.at);
+        let way = self.way_for(track);
         match track {
             Track::Layer { layer } => {
+                let heard = |voice: Part| sent(voice, way.or(voice.strip.through));
                 let is_same = |other: &Note| {
                     (other.at, other.note, other.part) == (note.at, note.note, note.part)
-                        && other.voice == note.voice
+                        && heard(other.voice) == heard(note.voice)
                 };
                 if let Some(layer) = self.layers.get_mut(layer)
                     && has_place

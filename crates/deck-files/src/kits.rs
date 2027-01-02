@@ -80,12 +80,14 @@ pub fn samples_for(parts: &[Part], song: &Song) -> Vec<Sample> {
     song.samples.iter().filter(is_used).cloned().collect()
 }
 
-/// The effects of this song, if one of these parts goes through one.
+/// The effects of this song that these parts go through, each with the number it has.
 pub fn rigs_for(parts: &[Part], song: &Song) -> Vec<Rig> {
-    if parts.iter().all(|part| part.strip.through.rig == 0) {
-        return Vec::new();
-    }
-    song.rigs.clone()
+    let only = Song {
+        parts: parts.to_vec(),
+        rigs: song.rigs.clone(),
+        ..Song::default()
+    };
+    only.without_unused_rigs().rigs
 }
 
 /// A song in which these parts play, and nothing else. Nothing when a file says what no part can be.
@@ -186,7 +188,7 @@ mod tests {
     use super::*;
     use crate::pretend::{Goes, Pretend, tone};
     use crate::samples::keep as keep_sample;
-    use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
+    use deck_core::{BoxKind, Change, Cut, PADS, Play, RigChange, SAMPLE, Sent};
     use std::io::ErrorKind;
     use std::path::Path;
 
@@ -265,19 +267,30 @@ mod tests {
             assert_eq!(open(place, "One").unwrap(), Kit::of(song));
             let file = folder.path().join(FOLDER).join("One.json");
             let text = std::fs::read_to_string(file).unwrap();
-            [1, 2, 3].map(|format| text.contains(&format!("\"format\": {format}")))
+            [1, 2, 3, 4].map(|format| text.contains(&format!("\"format\": {format}")))
         };
         let mut song = Song::default();
-        assert_eq!(format(&song), [true, false, false]);
+        assert_eq!(format(&song), [true, false, false, false]);
         song.parts[5].strip.place = 0.2;
-        assert_eq!(format(&song), [false, true, false]);
+        assert_eq!(format(&song), [false, true, false, false]);
         song = song.changed(Change::Rig {
             rig: 0,
             how: RigChange::Ready { ready: Some(1) },
         });
-        assert_eq!(format(&song), [false, true, false]);
+        assert_eq!(format(&song), [false, true, false, false]);
         song.parts[5].strip.through.rig = 1;
-        assert_eq!(format(&song), [false, false, true]);
+        assert_eq!(format(&song), [false, false, true, false]);
+        let put = |part| Change::Effects {
+            what: Sent::Part { part },
+            how: RigChange::Put {
+                kind_of_box: BoxKind::Filter,
+            },
+        };
+        // The row of the keys is not in the kit.
+        song = song.changed(put(0));
+        assert_eq!(format(&song), [false, false, true, false]);
+        song = song.changed(put(6));
+        assert_eq!(format(&song), [false, false, false, true]);
     }
 
     #[test]

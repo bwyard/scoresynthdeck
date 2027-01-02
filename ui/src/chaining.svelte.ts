@@ -17,6 +17,8 @@ const BANK = 4;
 const FIRST_BEATS = 3;
 export const NO_RACK: Rack = { ready: [], boxes: [], beats: [], most: 0 };
 
+const keyOf = (sent: Sent) => JSON.stringify(sent);
+
 type Given = {
   readonly tape: Pick<Tape, 'song' | 'edit'>;
   readonly rack: () => Rack;
@@ -33,6 +35,8 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
   let fixed = $state.raw<Sent | null>(null);
   /** The last one can be chosen before the deck has told its number. */
   let chosenId = $state<number | null | 'last'>(null);
+  /** Which sound that is the last one of. */
+  let lastOf = $state('');
   let bank = $state(0);
   let listed = $state<'ready' | 'more'>('ready');
 
@@ -48,7 +52,7 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
   const rig = $derived(tape.song.rigs[(wayOf(what)?.rig ?? 0) - 1]);
   const effects = $derived(effectsOf(rack(), rig));
   const chosen = $derived(
-    chosenId === 'last'
+    chosenId === 'last' && lastOf === keyOf(what)
       ? effects.at(-1)
       : (effects.find(({ id }) => id === chosenId) ?? effects[0]),
   );
@@ -66,6 +70,7 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
   const choose = (id: number | null | 'last') => {
     if (id !== chosen?.id) bank = 0;
     chosenId = id;
+    lastOf = keyOf(what);
   };
   /** Whether the deck took it. When it refuses, it says why. */
   const change = (how: RigChange) => tape.edit({ kind: 'effects', what, how });
