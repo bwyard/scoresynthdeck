@@ -1,4 +1,5 @@
 use super::*;
+use deck_core::BoxKind;
 
 #[test]
 fn an_empty_layer_is_saved_as_any_other_and_makes_a_sound_file() -> Result<()> {
@@ -690,6 +691,32 @@ fn an_own_name_of_a_part_is_saved_and_a_ready_one_needs_no_newer_version() -> Re
     let file = place.path().join("song-1.json");
     std::fs::write(&file, text.replace("Hook 2", ""))?;
     assert!(open(place.path(), "song-1").is_err());
+    Ok(())
+}
+
+#[test]
+fn a_row_of_effects_is_saved_as_it_is_and_an_older_version_refuses_it() -> Result<()> {
+    let place = tempfile::tempdir()?;
+    let what = Sent::Part { part: 1 };
+    let effects = |how| Change::Effects { what, how };
+    let put = |kind_of_box| effects(RigChange::Put { kind_of_box });
+    let off = |id| effects(RigChange::Off { id, off: true });
+    let ready = effects(RigChange::Ready { ready: Some(0) });
+    for (changes, format) in [
+        (vec![ready], 8),
+        (vec![ready, off(None)], 10),
+        (vec![ready, put(BoxKind::Filter)], 10),
+        (
+            vec![put(BoxKind::Filter), put(BoxKind::Echo), off(Some(0))],
+            10,
+        ),
+    ] {
+        let song = changes.into_iter().fold(beat(), Song::changed);
+        save(place.path(), "song-1", &song)?;
+        let text = std::fs::read_to_string(place.path().join("song-1.json"))?;
+        assert!(text.contains(&format!("\"format\":{format}")), "{text}");
+        assert_eq!(open(place.path(), "song-1")?, song);
+    }
     Ok(())
 }
 

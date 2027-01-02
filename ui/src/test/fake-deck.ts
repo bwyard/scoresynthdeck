@@ -994,9 +994,19 @@ export const createFakeDeck = (
   };
   const changeEffects = ({ what, how }: Extract<Change, { kind: 'effects' }>) => {
     const old = wayOf(what);
-    const { song: next, way } = withEffects(song, old, how);
-    if (isSame(song, next)) return Promise.resolve(song);
+    const ways = [
+      ...partsNow().map(({ strip }) => strip?.through),
+      ...song.layers.map(({ strip }) => strip.through),
+      song.mixer.through,
+    ];
+    const done = withEffects(song, old, how, ways);
+    if (!done)
+      return Promise.reject(
+        new Error('there is no room for that. Take out an effect or a layer first'),
+      );
+    const { song: next, way } = done;
     const isMoved = old?.rig !== way?.rig;
+    if (isSame(song, next) && !isMoved) return Promise.resolve(song);
     void change(next, isPicked, isMoved ? [...partsNow()] : undefined);
     if (isMoved) setWay(what, way);
     return Promise.resolve(song);

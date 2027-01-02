@@ -136,12 +136,52 @@ describe('the effects of a sound', () => {
   });
 
   it('say so when there is no room', async () => {
+    const { deck, press } = await openEffects('Filter');
+    const sounds = Array.from({ length: 7 }, (_, at) => at + PAD.part + 1);
+    await sounds.reduce(async (before, part) => {
+      await before;
+      const how = { kind: 'put', kindOfBox: 'level' } as const;
+      await deck.edit({ kind: 'effects', what: { kind: 'part', part }, how });
+    }, Promise.resolve());
+    await press('+ Add effect');
+    await press('Delay');
+    await press('Turn off');
+    expect(row()).toEqual(['Filter, on', 'Delay, off', '+ Add effect']);
+    await press('Main');
+    await press('Song effects');
+    await press('Mixer');
+    await press('Whole song');
+    await press('Effects');
+    await press('+ Add effect');
+    await press('Filter');
+    expect(await screen.findByText(/there is no room for that/)).toBeVisible();
+    expect(row()).toEqual(['+ Add effect']);
+  });
+
+  it('choose the new one, also when the deck tells later which effect the sound has', async () => {
     const { deck, press, session } = await openEffects('Filter');
     deck.edit.mockImplementationOnce(() => Promise.resolve(session.tape.song));
     await press('+ Add effect');
     await press('Delay');
-    expect(await screen.findByText(/^There is no room for that/)).toBeVisible();
     expect(row()).toEqual(['Filter, on', '+ Add effect']);
+    const how = { kind: 'put', kindOfBox: 'echo' } as const;
+    await session.tape.edit({ kind: 'effects', what: PAD, how });
+    expect(await button('Delay, on')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/there is no room/i)).toBeNull();
+  });
+
+  it('say when the notes of a layer have different ones', async () => {
+    const { deck, session } = await openKnobs(true);
+    deck.addLayer();
+    await waitFor(() => {
+      expect(session.tape.song.layers).toHaveLength(1);
+    });
+    await session.showEffects({ kind: 'layer', layer: 0 });
+    expect(session.chaining.nothingText).toMatch(/^No effect yet/);
+    const [layer] = session.tape.song.layers;
+    if (!layer) throw new Error('No layer');
+    layer.effects = 'different';
+    expect(session.chaining.nothingText).toMatch(/^Its notes have different effects/);
   });
 
   it('are those of the pad that is hit', async () => {

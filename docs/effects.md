@@ -94,7 +94,7 @@ a layer, the hand                    |                                          
 - A song has up to 8 effects. The keys, a pad, a layer, a group and the whole song each say which one they go through, and
   how much of them. It is the same value, the same change and the same code for all of them
 - Several sounds can go through one effect, each with a share of its own. They are added up first
-- A sound without an effect of its own goes through the one of its layer, and without that through the one of its group. What
+- The effect of a layer goes before the ones its notes were recorded with. Without either, a sound goes through the one of its group. What
   is played by hand and a recording from the microphone go the same ways
 - The effect comes after volume and place. So a softer sound is bent less, and everything in an effect that several sounds
   share stays where it was put
@@ -177,12 +177,12 @@ Plate, spring and reverse are names for the real thing. They come when Score has
 
 ## Saving
 
-- A song with chains has format 8. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
+- A song with chains has format 8, and format 10 when there is a row with single boxes in it or something that is off, because an older app would play that without sound. Nothing is written for a song without chains, and such a song opens and sounds as before, to the last bit
 - The row is saved with the chain. A file without one has all its boxes as one thing in the row
 - All boxes, cables and movers are saved, and not only the name of a ready one. So a ready one can get better later without
   changing old songs
 - The effect of a sound goes along with kept sounds, kits and kept loops, with all that it goes on into, to free places in the
-  other song. If there are too few, the sound comes without any of them. Kits get format 3 then, and kept sounds too
+  other song. If there are too few, the sound comes without any of them. Kits get format 3 then, and kept sounds too. With such a row it is 4
 - A layer file has the layer through its effect. An effect that bends or loops sounds different for the sum than for each alone,
   so then the files together are close to the song, but not the same. The page where they are made has to say so
 - **Undo** takes back every change to an effect and to what goes through it. One turn of a slider is one step. The lock refuses to

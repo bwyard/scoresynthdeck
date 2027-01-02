@@ -18,7 +18,9 @@ use std::sync::Mutex;
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
+/// A sound whose effect is one ready one.
+const RIG: u32 = 3;
 /// A sound without an effect made of boxes.
 const STRIP: u32 = 2;
 /// A sound that the mixer does nothing to, which the versions before the mixer can use too.
@@ -204,19 +206,22 @@ impl App {
         let samples = samples_for(&[kept], &song);
         let _alone = locked(&WRITING);
         place.make()?;
+        let rigs = rigs_for(&[kept], &song);
         let page = Page {
             format: if kept.strip == Strip::default() {
                 FIRST_STRIP
             } else if kept.strip.through.rig == 0 {
                 STRIP
-            } else {
+            } else if rigs.iter().any(Rig::needs_its_row) {
                 FORMAT
+            } else {
+                RIG
             },
             title: title_for(place, name, None)?,
             is_from_pad: part != KEYS,
             part: Part { stops: 0, ..kept },
             samples,
-            rigs: rigs_for(&[kept], &song),
+            rigs,
         };
         let id = id_of(&new_name(place, Saved::Sound)?).ok_or("no name is free")?;
         write(place, id, page)
@@ -532,7 +537,7 @@ mod tests {
         let wrong = [
             ("{ half".to_owned(), "", DAMAGED),
             (
-                changed("\"format\": 1", "\"format\": 4"),
+                changed("\"format\": 1", "\"format\": 5"),
                 "Good",
                 deck_files::TOO_NEW,
             ),

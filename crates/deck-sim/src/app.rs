@@ -929,6 +929,11 @@ impl App {
     /// Changes the song. One note that was added or changed is heard once.
     pub fn edit(&self, change: Change) -> Result<ShownSong, String> {
         self.check_change(change)?;
+        if let Change::Effects { .. } = change
+            && self.look(|recorder| recorder.to_save().has_no_room_for(change))
+        {
+            return Err(stage::NO_ROOM.into());
+        }
         self.end_trying();
         let before = self.look(|recorder| *recorder.parts());
         let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));

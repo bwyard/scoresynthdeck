@@ -10,7 +10,9 @@ use std::sync::Mutex;
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
 pub const FIRST: &str = "First kit";
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
+/// A kit in which every effect is one ready one.
+const RIGS: u32 = 3;
 /// A kit without effects made of boxes.
 const STRIPS: u32 = 2;
 /// A kit that the mixer does nothing to, which the versions before the mixer can open too.
@@ -32,13 +34,15 @@ pub struct Kit {
     pub rigs: Vec<Rig>,
 }
 
-fn format_of(pads: &[Part]) -> u32 {
+fn format_of(pads: &[Part], rigs: &[Rig]) -> u32 {
     if pads.iter().all(|pad| pad.strip == Strip::default()) {
         FIRST_STRIPS
     } else if pads.iter().all(|pad| pad.strip.through.rig == 0) {
         STRIPS
-    } else {
+    } else if rigs.iter().any(Rig::needs_its_row) {
         FORMAT
+    } else {
+        RIGS
     }
 }
 
@@ -46,10 +50,11 @@ impl Kit {
     /// The pads of this song, with the samples they need.
     pub fn of(song: &Song) -> Self {
         let pads: Vec<Part> = song.parts.iter().skip(1).copied().collect();
+        let rigs = rigs_for(&pads, song);
         Self {
-            format: format_of(&pads),
+            format: format_of(&pads, &rigs),
             samples: samples_for(&pads, song),
-            rigs: rigs_for(&pads, song),
+            rigs,
             pads,
         }
     }
@@ -324,7 +329,7 @@ mod tests {
         let file = folder.path().join(FOLDER).join("One.json");
         let text = std::fs::read_to_string(&file).unwrap();
         for (old, new, problem) in [
-            ("\"format\": 1", "\"format\": 4", "newer version"),
+            ("\"format\": 1", "\"format\": 5", "newer version"),
             ("\"volume\": 0.5", "\"volume\": 50", "damaged"),
             ("pads", "bads", "damaged"),
         ] {

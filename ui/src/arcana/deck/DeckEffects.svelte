@@ -95,7 +95,7 @@
       {/if}
     </section>
   {:else}
-    <p>No effect yet. Add one, or pick a ready-made one.</p>
+    <p>{chaining.nothingText}</p>
   {/if}
   <footer role="group" aria-label="The chosen effect">
     <Button size="tight" disabled={!chaining.canGoEarlier} onclick={chaining.earlier}

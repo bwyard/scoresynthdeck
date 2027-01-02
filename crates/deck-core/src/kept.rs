@@ -10,12 +10,20 @@ use std::mem::take;
 
 const BEAT: &str = "Beat";
 
-/// Sends a layer and each of its notes through other effects. What `to` needs goes from one to the next.
+/// Sends a layer, each of its notes and the sound that waits in it through other effects. What `to` needs goes from one to the next.
 fn sent_on<T>(layer: Layer, first: T, to: impl Fn(T, Through) -> (T, Through)) -> (T, Layer) {
     let (first, through) = to(first, layer.strip.through);
     let strip = Strip {
         through,
         ..layer.strip
+    };
+    let (first, sound) = match layer.sound {
+        Some(mut sound) => {
+            let (next, through) = to(first, sound.strip.through);
+            sound.strip.through = through;
+            (next, Some(sound))
+        }
+        None => (first, None),
     };
     let none = Vec::with_capacity(layer.notes.len());
     let (last, notes) =
@@ -30,6 +38,7 @@ fn sent_on<T>(layer: Layer, first: T, to: impl Fn(T, Through) -> (T, Through)) -
             });
     let layer = Layer {
         notes,
+        sound,
         strip,
         ..layer
     };

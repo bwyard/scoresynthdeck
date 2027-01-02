@@ -1,6 +1,53 @@
 //! Where a sound goes: groups, speakers, the mixer and effects.
 
 use super::*;
+use deck_core::{BoxKind, Rig};
+
+#[test]
+fn notes_are_pasted_with_the_effect_they_were_copied_with() {
+    let what = Sent::Part { part: 3 };
+    let put = |kind_of_box| Change::Effects {
+        what,
+        how: RigChange::Put { kind_of_box },
+    };
+    let out = Change::Effects {
+        what,
+        how: RigChange::TakeOut { id: Some(0) },
+    };
+    let pad = |velocity| Event::NoteOn {
+        part: 3,
+        note: 40,
+        velocity,
+    };
+    let let_go = Event::NoteOff { part: 3, note: 40 };
+    let recorder = played(
+        Recorder::default().edited(put(BoxKind::Filter)).started(),
+        &[(0, pad(0.8)), (90, let_go)],
+    )
+    .finished(Some(100));
+    let filter: Rig = recorder.song().rigs[0];
+    let track = Track::Layer { layer: 0 };
+    let span = Span {
+        track,
+        from: 0,
+        to: 100,
+    };
+    let copied = recorder.copied(span);
+    assert_eq!(copied.clip().count(), 1);
+    // Its place goes to another effect before it is pasted.
+    let without = copied
+        .edited(Change::RemoveLayer { layer: 0 })
+        .edited(out)
+        .edited(put(BoxKind::Echo))
+        .edited(Change::NewLayer);
+    assert_ne!(without.song().rigs[0], filter);
+    let pasted = without.pasted(track, 200);
+    let way = pasted.song().layers[0].way();
+    assert_eq!(
+        pasted.song().rigs.get(usize::from(way.rig) - 1),
+        Some(&filter)
+    );
+}
 
 #[test]
 fn a_new_layer_goes_where_the_sound_goes_that_it_was_played_with() {

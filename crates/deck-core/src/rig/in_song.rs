@@ -6,8 +6,9 @@ use super::{RIGS, Rig};
 use crate::mix::SoundGroup;
 use crate::mixer::Mixer;
 use crate::row::follow;
-use crate::song::{Change, Layer, Song};
+use crate::song::{Change, Layer, Note, Song};
 use crate::strip::{Strip, Through};
+use crate::synth::Part;
 use serde::{Deserialize, Serialize};
 
 /// What all of them together may take. One is a thousandth of a core of a PC, as it was measured.
@@ -121,18 +122,32 @@ fn without_empty_ends(rigs: &[Rig]) -> Vec<Rig> {
     rigs.iter().take(count).copied().collect()
 }
 
+/// Why a change of the effects comes to nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Nothing {
+    IsTheSame,
+    HasNoRoom,
+}
+
 impl Layer {
+    /// The one effect that all its notes were recorded with. Nothing when they have different ones.
+    fn way_of_notes(&self) -> Option<Through> {
+        let mut ways = self.voices().map(|voice| voice.strip.through);
+        let first = ways.next().unwrap_or_default();
+        ways.all(|way| way == first).then_some(first)
+    }
+
     /// The effect that it goes through, its own or the one that all its notes were recorded with.
     #[must_use]
     pub fn way(&self) -> Through {
-        let mut ways = self.notes.iter().map(|note| note.voice.strip.through);
-        let first = ways.next().unwrap_or_default();
-        let is_same = ways.all(|way| way == first);
-        if is_same {
-            self.strip.through.or(first)
-        } else {
-            self.strip.through
-        }
+        let of_notes = self.way_of_notes().unwrap_or_default();
+        self.strip.through.or(of_notes)
+    }
+
+    /// Whether its notes go through different effects, and it has none for all of them.
+    #[must_use]
+    pub fn has_different_effects(&self) -> bool {
+        self.strip.through.rig == 0 && self.way_of_notes().is_none()
     }
 
     /// The same, with that effect on the layer and not on each note.
@@ -141,13 +156,20 @@ impl Layer {
         if self.strip.through == through {
             return self.clone();
         }
-        let notes = self.notes.iter().map(|note| {
-            let mut note = *note;
-            note.voice.strip.through = Through::default();
-            note
+        let without = |voice: Part| Part {
+            strip: Strip {
+                through: Through::default(),
+                ..voice.strip
+            },
+            ..voice
+        };
+        let notes = self.notes.iter().map(|note| Note {
+            voice: without(note.voice),
+            ..*note
         });
         Self {
             notes: notes.collect(),
+            sound: self.sound.map(without),
             strip: Strip {
                 through,
                 ..self.strip
@@ -220,9 +242,17 @@ impl Song {
     /// Changes the effect of one sound, and of nothing else. If others go through the same one, it gets one of its own
     /// first. It is the same song when all effects are taken.
     fn with_effects_of(self, what: Sent, how: RigChange) -> Self {
-        let ready = self.ready_for(what);
-        let next = ready.with_effects_there(what, how);
+        let next = self.ready_for(what).with_effects_there(what, how);
         next.unwrap_or(self)
+    }
+
+    /// Whether this is refused because the effects of the song take too much already.
+    #[must_use]
+    pub fn has_no_room_for(&self, change: Change) -> bool {
+        let Change::Effects { what, how } = change else {
+            return false;
+        };
+        self.ready_for(what).with_effects_there(what, how) == Err(Nothing::HasNoRoom)
     }
 
     /// With the effect of a layer where it can be changed.
@@ -240,32 +270,73 @@ impl Song {
         }
     }
 
-    /// Nothing when it can't be done.
-    fn with_effects_there(&self, what: Sent, how: RigChange) -> Option<Self> {
-        let way = self.way_of(what)?;
+    fn with_effects_there(&self, what: Sent, how: RigChange) -> Result<Self, Nothing> {
+        let way = self.way_of(what).ok_or(Nothing::IsTheSame)?;
         let used = numbered(&self.rigs, way.rig).filter(|rig| !rig.is_empty());
         let own = used.filter(|_| self.ways_to(way.rig) == 1);
         let start = used.copied().unwrap_or_default();
-        let free = || (1..=RIGS as u8).find(|rig| self.is_free(*rig, way.rig));
-        let number = own.map(|_| way.rig).or_else(free)?;
+        let wanted = start.changed(how);
+        if wanted == start {
+            // A new box that is not there found no number in the effect.
+            let is_new = matches!(how, RigChange::Put { .. });
+            return Err(if is_new {
+                Nothing::HasNoRoom
+            } else {
+                Nothing::IsTheSame
+            });
+        }
+        if wanted.is_empty() && own.is_none() {
+            return Ok(self.clone().sent_through(what, Through::default()));
+        }
+        let song = self.without_unused_rigs();
+        let free = || (1..=RIGS as u8).find(|rig| song.is_free(*rig, way.rig));
+        let number = own.map(|_| way.rig).or_else(free);
+        let number = number.ok_or(Nothing::HasNoRoom)?;
         let at = number - 1;
         let place = usize::from(at);
         let placed = Self {
-            rigs: with_rig(self.rigs.clone(), place, &start),
-            ..self.clone()
+            rigs: with_rig(song.rigs.clone(), place, &start),
+            ..song.clone()
         };
         let next = placed.with_rig_changed(at, how);
         let new = next.rigs.get(place).copied().unwrap_or_default();
-        let is_too_full = !fits(&next.rigs) && points(&next.rigs) >= points(&self.rigs);
+        let is_too_full = !fits(&next.rigs) && points(&next.rigs) >= points(&song.rigs);
         if new == start || is_too_full {
-            return None;
+            return Err(Nothing::HasNoRoom);
         }
         let to = if new.is_empty() {
             Through::default()
         } else {
             Through { rig: number, ..way }
         };
-        Some(next.sent_through(what, to))
+        Ok(next.sent_through(what, to))
+    }
+
+    /// An effect that nothing goes through any more gives its place back. What is left keeps its number.
+    fn without_unused_rigs(&self) -> Self {
+        let next = |rig: u8| numbered(&self.rigs, rig).map_or(0, |own| own.next.rig);
+        let used = self.ways().fold([false; RIGS + 1], |used, way| {
+            follow(way.rig, next).fold(used, |mut used, rig| {
+                if let Some(place) = used.get_mut(usize::from(rig)) {
+                    *place = true;
+                }
+                used
+            })
+        });
+        let kept = self.rigs.iter().zip(used.into_iter().skip(1));
+        let rigs: Vec<_> = kept
+            .map(|(rig, is_used)| if is_used { *rig } else { Rig::default() })
+            .collect();
+        Self {
+            rigs: without_empty_ends(&rigs),
+            ..self.clone()
+        }
+    }
+
+    /// What the effects take that something goes through.
+    #[must_use]
+    pub fn points(&self) -> u16 {
+        points(&self.without_unused_rigs().rigs)
     }
 
     /// Whether there is no effect here, and nothing waits for one. The sound that looks for a place can.
@@ -283,16 +354,20 @@ impl Song {
         }
     }
 
-    /// How many sounds, notes and effects go into this one.
-    fn ways_to(&self, rig: u8) -> usize {
+    /// Where every sound, note, layer and group goes, and the whole song.
+    pub(crate) fn ways(&self) -> impl Iterator<Item = Through> {
         let strips = self.all_layers().flat_map(|layer| {
-            let notes = layer.notes.iter().map(|note| note.voice.strip);
-            notes.chain([layer.strip])
+            let voices = layer.voices().map(|voice| voice.strip);
+            voices.chain([layer.strip])
         });
         let strips = strips.chain(self.parts.iter().map(|part| part.strip));
         let ways = strips.map(|strip| strip.through);
-        ways.chain(self.mixer.groups)
-            .chain([self.mixer.through])
+        ways.chain(self.mixer.groups).chain([self.mixer.through])
+    }
+
+    /// How many sounds, notes and effects go into this one.
+    fn ways_to(&self, rig: u8) -> usize {
+        self.ways()
             .chain(self.rigs.iter().map(Rig::next))
             .filter(|way| way.rig == rig)
             .count()
@@ -329,7 +404,6 @@ mod tests {
     use super::*;
     use crate::extra::Extra;
     use crate::ready::READY;
-    use crate::song::Note;
 
     #[test]
     fn more_than_fits_is_refused_and_less_is_not() {
@@ -469,5 +543,85 @@ mod tests {
         assert_eq!(full.parts[RIGS].strip.through, Through::default());
         let what = Sent::Layer { layer: 9 };
         assert_eq!(put(full.clone(), what, BoxKind::Level), full);
+        let wanted = |part, how| Change::Effects {
+            what: Sent::Part { part },
+            how,
+        };
+        let more = RigChange::Put {
+            kind_of_box: BoxKind::Level,
+        };
+        assert!(full.has_no_room_for(wanted(RIGS as u8, more)));
+        assert!(!full.has_no_room_for(wanted(0, more)));
+        // Nothing to take out is no want of room.
+        let out = RigChange::TakeOut { id: Some(0) };
+        assert!(!full.has_no_room_for(wanted(RIGS as u8, out)));
+    }
+
+    #[test]
+    fn an_effect_that_nothing_goes_through_any_more_gives_its_place_back() {
+        let what = Sent::Layer { layer: 0 };
+        let song = (0..3 * RIGS).fold(put(Song::default(), PAD, BoxKind::Filter), |song, _| {
+            let song = put(song.changed(Change::NewLayer), what, BoxKind::Reverb);
+            assert_eq!(effect_of(&song, what).unwrap().patch.boxes().count(), 1);
+            song.changed(Change::RemoveLayer { layer: 0 })
+        });
+        assert_eq!(
+            song.points(),
+            points(&put(Song::default(), PAD, BoxKind::Filter).rigs)
+        );
+        let song = put(song, KEYS, BoxKind::Echo);
+        assert_eq!(song.rigs.iter().filter(|rig| !rig.is_empty()).count(), 2);
+    }
+
+    #[test]
+    fn what_an_effect_goes_on_into_is_used_too() {
+        let song = put(
+            put(Song::default(), PAD, BoxKind::Filter),
+            KEYS,
+            BoxKind::Echo,
+        );
+        let to = Through { rig: 2, share: 1.0 };
+        let how = RigChange::GoOn { to };
+        let song = song
+            .changed(Change::Rig { rig: 0, how })
+            .changed(Change::Through {
+                what: KEYS,
+                to: Through::default(),
+            });
+        let next = put(song.clone(), Sent::Song, BoxKind::Level);
+        assert_eq!(next.rigs[..2], song.rigs[..2]);
+    }
+
+    #[test]
+    fn a_shared_effect_can_be_taken_out_when_no_place_is_free() {
+        let to = Through { rig: 1, share: 1.0 };
+        let sounds = (0..RIGS as u8).map(|part| Sent::Part { part });
+        let full = sounds.fold(Song::default(), |song, what| {
+            put(song, what, BoxKind::Level)
+        });
+        let what = Sent::Song;
+        let song = full.changed(Change::Through { what, to });
+        let how = RigChange::TakeOut { id: Some(0) };
+        let next = song.clone().changed(Change::Effects { what, how });
+        assert_eq!(next.way_of(what), Some(Through::default()));
+        assert_eq!(next.rigs, song.rigs);
+    }
+
+    #[test]
+    fn a_layer_that_waits_for_its_first_note_has_the_effect_of_its_sound() {
+        let what = Sent::Layer { layer: 0 };
+        let song = put(Song::default(), KEYS, BoxKind::Filter);
+        let voice = song.parts[0];
+        let song = song.changed(Change::NewSound { voice });
+        assert_eq!(song.layers[0].way().rig, 1);
+        assert!(!song.has_no_rigs());
+        // The keys get one of their own, and the layer stays as it is.
+        let other = put(song.clone(), KEYS, BoxKind::Echo);
+        let of_layer = other.layers[0].way();
+        assert_eq!(numbered(&other.rigs, of_layer.rig), song.rigs.first());
+        let how = RigChange::TakeOut { id: Some(0) };
+        let without = song.clone().changed(Change::Effects { what, how });
+        assert_eq!(without.layers[0].way(), Through::default());
+        assert_eq!(effect_of(&without, KEYS), effect_of(&song, KEYS));
     }
 }

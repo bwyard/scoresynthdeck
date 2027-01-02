@@ -71,6 +71,12 @@ impl Rig {
         self.patch == Patch::default()
     }
 
+    /// Whether an app that knows only one ready effect for each would lose something of it.
+    #[must_use]
+    pub fn needs_its_row(&self) -> bool {
+        self.row.iter().any(|unit| unit.id.is_some() || unit.is_off)
+    }
+
     #[must_use]
     pub fn next(&self) -> Through {
         self.next

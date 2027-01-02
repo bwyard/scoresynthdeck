@@ -96,6 +96,19 @@ pub enum RigChange {
 }
 
 impl RigChange {
+    /// Whether something that somebody made is gone after it.
+    #[must_use]
+    pub fn takes_away(self) -> bool {
+        matches!(
+            self,
+            Self::Ready { .. }
+                | Self::Remove { .. }
+                | Self::TakeOut { .. }
+                | Self::Cut { .. }
+                | Self::Still { .. }
+        )
+    }
+
     /// Whether it is one moment of a turn.
     pub(crate) fn is_turn(self) -> bool {
         matches!(

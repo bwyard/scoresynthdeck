@@ -4,8 +4,8 @@ use super::Recorder;
 use super::recording::Recording;
 use super::undo::{Before, MOST_UNDOS, as_far_as_they_fit, remembered};
 use deck_core::{
-    Arrange, Change, Event, Layer, MOST_FRAMES_IN_A_SONG, Part, Point, Rig, Sample, Sent, Song,
-    Span, Strip, Take, Track, changed,
+    Arrange, Change, Clip, Event, Layer, MOST_FRAMES_IN_A_SONG, Part, Point, Rig, Sample, Sent,
+    Song, Span, Strip, Take, Track, changed,
 };
 use std::sync::Arc;
 
@@ -64,7 +64,16 @@ impl Recorder {
             before.mixer.kick = guess;
         }
         let has_kick = before.mixer.kick.is_some();
-        let mut next = before.changed(change);
+        let mut next = if let Change::Effects { .. } = change {
+            // Who goes through an effect is asked of the pads as they are now.
+            let parts = std::mem::replace(&mut before.parts, self.chosen_parts().to_vec());
+            Song {
+                parts,
+                ..before.changed(change)
+            }
+        } else {
+            before.changed(change)
+        };
         if let Change::Rig { .. } | Change::Effects { .. } = change
             && !has_kick
         {
@@ -282,6 +291,7 @@ impl Recorder {
         let clip = self.as_it_plays().copied(span);
         Self {
             clip_samples: self.song.samples_for(&clip),
+            clip_rigs: self.song.rigs.clone(),
             clip: Arc::new(clip),
             ..self
         }
@@ -289,9 +299,14 @@ impl Recorder {
 
     /// Puts what was copied into a layer or a beat, from this moment on, but not while it records.
     pub fn pasted(self, track: Track, at: i64) -> Self {
-        let next = self
-            .as_it_plays()
-            .pasted(&self.clip, track, at)
+        let song = self.as_it_plays();
+        let (song, clip) = match track {
+            Track::Layer { .. } => self.clip.with_effects_in(song, &self.clip_rigs),
+            // A beat plays them with the sound of its pad.
+            Track::Beat { .. } => (song, Clip::clone(&self.clip)),
+        };
+        let next = song
+            .pasted(&clip, track, at)
             .with_samples(&self.clip_samples)
             .with_needed_samples();
         let frames: usize = next.samples.iter().map(|it| it.wave.frames()).sum();

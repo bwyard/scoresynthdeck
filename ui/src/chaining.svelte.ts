@@ -31,7 +31,8 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
   const inTurn = createTurns();
   /** A layer or the whole song. Without it, the page is for the chosen pad or the piano. */
   let fixed = $state.raw<Sent | null>(null);
-  let chosenId = $state<number | null>(null);
+  /** The last one can be chosen before the deck has told its number. */
+  let chosenId = $state<number | null | 'last'>(null);
   let bank = $state(0);
   let listed = $state<'ready' | 'more'>('ready');
 
@@ -46,7 +47,11 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
   };
   const rig = $derived(tape.song.rigs[(wayOf(what)?.rig ?? 0) - 1]);
   const effects = $derived(effectsOf(rack(), rig));
-  const chosen = $derived(effects.find(({ id }) => id === chosenId) ?? effects[0]);
+  const chosen = $derived(
+    chosenId === 'last'
+      ? effects.at(-1)
+      : (effects.find(({ id }) => id === chosenId) ?? effects[0]),
+  );
   const place = $derived(chosen ? effects.indexOf(chosen) : -1);
   const banks = $derived(Math.ceil((chosen?.knobs.length ?? 0) / BANK));
   const from = $derived(Math.min(bank, Math.max(banks - 1, 0)) * BANK);
@@ -58,31 +63,24 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
       : 'Whole song';
   });
 
-  const choose = (id: number | null) => {
+  const choose = (id: number | null | 'last') => {
     if (id !== chosen?.id) bank = 0;
     chosenId = id;
   };
-  /** Whether it is another effect now. It can say why, when the deck took the change but nothing came of it. */
-  const change = async (how: RigChange, why?: string) => {
-    const before = JSON.stringify(rig);
-    if (!(await tape.edit({ kind: 'effects', what, how }))) return false;
-    const isDone = JSON.stringify(rig) !== before;
-    if (!isDone && why !== undefined) say(why);
-    return isDone;
-  };
-  const NO_ROOM = 'There is no room for that. Take an effect out first, here or of another sound';
+  /** Whether the deck took it. When it refuses, it says why. */
+  const change = (how: RigChange) => tape.edit({ kind: 'effects', what, how });
   const add = (at: number) =>
     inTurn(async () => {
       const kind = rack().boxes[at]?.kind;
-      if (!kind || !(await change({ kind: 'put', kindOfBox: kind }, NO_ROOM))) return;
-      choose(effects.at(-1)?.id ?? null);
+      if (!kind || !(await change({ kind: 'put', kindOfBox: kind }))) return;
+      choose('last');
       say(`${boxName(kind)} is at the end. Turn its knobs`);
     });
   const useReady = (at: number) =>
     inTurn(async () => {
       const ready = rack().ready[at];
       const had = effects.length > 0;
-      if (!ready || !(await change({ kind: 'ready', ready: at }, NO_ROOM))) return;
+      if (!ready || !(await change({ kind: 'ready', ready: at }))) return;
       choose(null);
       say(had ? `${ready.name}. Undo brings the old effects back` : ready.name);
     });
@@ -124,7 +122,11 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
       if (effect) await change(how(effect));
     });
   };
-  const shift = (later: boolean) => withChosen(({ id }) => ({ kind: 'shift', id, later }));
+  const shift = (later: boolean) =>
+    withChosen(({ id }) => {
+      choose(id);
+      return { kind: 'shift', id, later };
+    });
 
   return {
     /** Opens it for the chosen pad or the piano, or for something that stays when another pad is hit. */
@@ -141,6 +143,12 @@ export const createChaining = ({ tape, rack, parts, selected, name, say }: Given
     },
     get effects() {
       return effects;
+    },
+    get nothingText() {
+      const layer = what.kind === 'layer' ? tape.song.layers[what.layer] : undefined;
+      return layer?.effects === 'different'
+        ? 'Its notes have different effects. One that you add here is for all of them instead.'
+        : 'No effect yet. Add one, or pick a ready-made one.';
     },
     get chosen() {
       return chosen;

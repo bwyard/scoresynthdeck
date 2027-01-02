@@ -2,6 +2,7 @@
 
 use crate::easy::NOTES;
 use crate::extra::Extra;
+use crate::rig::Rig;
 use crate::sections::STEP_VELOCITY;
 use crate::song::{Note, STEP, Song};
 use serde::{Deserialize, Serialize};
@@ -74,6 +75,20 @@ impl Clip {
 
     pub(crate) fn notes(&self) -> impl Iterator<Item = &Note> {
         self.notes.iter()
+    }
+
+    /// Brings the effects that it was copied with into a song, and says what goes through them there.
+    #[must_use]
+    pub fn with_effects_in(&self, song: Song, rigs: &[Rig]) -> (Song, Self) {
+        let first = (song, Vec::with_capacity(self.notes.len()));
+        let (song, notes) = self.notes.iter().fold(first, |(song, mut notes), note| {
+            let (song, through) = song.with_rig_of(rigs, note.voice.strip.through);
+            let mut note = *note;
+            note.voice.strip.through = through;
+            notes.push(note);
+            (song, notes)
+        });
+        (song, Self { notes })
     }
 }
 

@@ -493,7 +493,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Turn a knob slowly before a drop',
     steps: [
       'A filter that opens slowly tells everybody that something big comes. Turn it by hand once, and the song does it from then on.',
-      'Press [Build] and touch the part before the drop. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Effects all work, also from a MIDI knob.',
+      'Press [Build] and touch the part before the drop. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Song effects all work, also from a MIDI knob.',
       'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
       'Every knob of a sound gets a layer of its own, such as Cutoff move. Turn it off or take it out under Layers. To change it, turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
@@ -869,7 +869,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     title: 'Turn a knob slowly before a drop',
     steps: [
       'Press [Build] and touch the part before the drop.',
-      'Press [Record], and turn a knob of a sound that plays already, or one of Shape or Effects. The song turns it the same way from then on.',
+      'Press [Record], and turn a knob of a sound that plays already, or one of Shape or Song effects. The song turns it the same way from then on.',
       'It is a layer of its own. Turn it off or take it out under Layers. To change it, turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins until the move begins again.',
     ],
