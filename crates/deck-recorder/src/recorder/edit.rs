@@ -216,20 +216,32 @@ impl Recorder {
             parts.push((*part, Part { strip, ..*to }));
             (song, parts)
         });
-        self.with_parts_in(song, &parts, samples)
+        let steps = self.before.len();
+        let before = self.parts;
+        let mut next = self.with_parts_in(song, &parts, samples);
+        if next.parts != before
+            && let Some(step) = next.before.get_mut(steps.min(MOST_UNDOS - 1))
+        {
+            step.has_brought = true;
+        }
+        next
     }
 
     /// Gives parts the sounds back that they had before, with the effects that those went through then.
     pub fn with_parts_back(self, old: &[(u8, Part)], samples: &[Sample]) -> Self {
+        // As long as nothing came from somewhere else, every effect still has the number it had.
+        let tried = self.before.iter().rev().take_while(|it| it.has_brought);
+        let tried: Vec<_> = tried.collect();
         let find = |is_same: fn(&Part, &Part) -> bool| {
-            self.before.iter().rev().find(|before| {
+            tried.iter().rev().find(|before| {
                 let had = |part: u8| before.parts.as_deref()?.get(usize::from(part));
                 old.iter()
                     .all(|(part, to)| had(*part).is_some_and(|had| is_same(had, to)))
             })
         };
-        // Only a sound that brought something is a step, so it can have been turned or replaced before that.
-        let had = find(|had, to| had == to).or_else(|| find(|had, to| had.strip == to.strip));
+        // A ready-made sound is no step, so the old one can have been replaced before the first step.
+        let had = find(|had, to| had == to)
+            .or_else(|| find(|had, to| had.strip.through == to.strip.through));
         match had.map(|before| before.song.rigs.clone()) {
             Some(rigs) => self.with_parts_and_rigs(old, samples, &rigs),
             None => self.with_parts(old, samples),
@@ -288,6 +300,7 @@ impl Recorder {
             song: self.song,
             parts: Some(Box::new(old)),
             is_picked: self.is_picked,
+            has_brought: false,
         };
         Self {
             before: as_far_as_they_fit(remembered(next.before, before)),

@@ -315,7 +315,7 @@ impl Song {
         let ways = layers.flat_map(|layer| {
             let has_notes = (&layer.notes, &layer.sound) == (&usual.notes, &usual.sound);
             let voices = layer.voices().filter(move |_| has_notes);
-            let strip = Some(layer.strip).filter(|strip| *strip == usual.strip);
+            let strip = Some(layer.strip).filter(|strip| strip.through == usual.strip.through);
             voices.map(|voice| voice.strip).chain(strip)
         });
         ways.filter(|strip| strip.through.rig == rig).count()
@@ -697,6 +697,12 @@ mod tests {
         assert_eq!(song.rigs.len(), 1);
         let ways: Vec<_> = song.all_layers().map(|layer| layer.way().rig).collect();
         assert_eq!(ways, [1, 1]);
+        // Another place there is no reason to lose the effect.
+        let mut moved = song.clone();
+        moved.after[0].layers[0].strip.place = 0.1;
+        let moved = changed(moved, put(BoxKind::Level));
+        let ways: Vec<_> = moved.all_layers().map(|layer| layer.way().rig).collect();
+        assert_eq!((ways, moved.rigs.len()), (vec![1, 1], 1));
         // Changed there only, it is another layer's effect, and the usual one gets its own.
         let here = arranged(song, Arrange::Open { section: 1 });
         let here = changed(here, put(BoxKind::Level));

@@ -52,11 +52,14 @@ export const createReturning = (around: Around) => {
     const id = cutOf(part)?.id;
     if (id === undefined && !hasEffect(part)) {
       playAgain(at, part);
-      return;
+      return part;
     }
     const isMissing = id !== undefined && !song().samples.some((sample) => sample.id === id);
     if (isMissing) wear(await deck.useSample(id, at));
-    wear(await deck.dress([[at, part]], true));
+    const dressed = await deck.dress([[at, part]], true);
+    wear(dressed);
+    // The deck may have given its effect another number.
+    return dressed.parts[at] ?? part;
   };
 
   return {
@@ -81,7 +84,10 @@ export const createReturning = (around: Around) => {
         onback(at, from);
         return;
       }
-      if (await doing('Not back', () => giveBack(at, from.part))) onback(at, from);
+      const give = async () => {
+        onback(at, { ...from, part: await giveBack(at, from.part) });
+      };
+      await doing('Not back', give);
     },
   };
 };

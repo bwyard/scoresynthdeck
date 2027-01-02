@@ -106,6 +106,16 @@ describe('the way back to the sound somebody came with', () => {
     await waitFor(() => {
       expect(session.parts[0]).toEqual(old);
     });
+    await press('Bass');
+    await press('Slap bass');
+    const moved = { ...old, strip: { ...strip, through: { rig: 2, share: 1 } } };
+    deck.dress.mockImplementationOnce(() =>
+      Promise.resolve({ parts: session.parts.with(0, moved), song: session.tape.song }),
+    );
+    await press(/^Back to/);
+    await waitFor(() => {
+      expect(session.parts[0]).toEqual(moved);
+    });
   });
 
   /** The piano plays a recording, and somebody comes back to look for another sound. */

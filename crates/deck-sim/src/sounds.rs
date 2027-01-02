@@ -251,7 +251,10 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{BEAT, Change, Event, Extra, Layer, Movement, Note, Order, SOUNDS, Shape};
+    use deck_core::{
+        BEAT, BoxKind, Change, Event, Extra, Layer, Movement, Note, Order, RigChange, SOUNDS, Sent,
+        Shape,
+    };
     use deck_files::pretend::tone;
     use deck_files::pretend::{Goes, Pretend};
     use proptest::prelude::*;
@@ -515,6 +518,21 @@ mod tests {
             assert_eq!(text.contains("strip"), format == 2);
             let part = app.look(Recorder::to_save).parts[3];
             assert_eq!(kept.part, Some(part));
+        }
+        let effects = |how| Change::Effects {
+            what: Sent::Part { part: 3 },
+            how,
+        };
+        let ready = RigChange::Ready { ready: Some(0) };
+        let put = RigChange::Put {
+            kind_of_box: BoxKind::Filter,
+        };
+        for (how, format) in [(ready, 3), (put, 4)] {
+            let app = playing(3, turned(3));
+            app.edit(effects(how)).unwrap();
+            let kept = app.keep_sound_in(place, 3, "It").unwrap();
+            let text = fs::read_to_string(file(folder.path(), kept.id)).unwrap();
+            assert!(text.contains(&format!("\"format\": {format}")), "{text}");
         }
     }
 

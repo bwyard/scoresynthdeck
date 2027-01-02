@@ -7,6 +7,7 @@ use crate::mix::Level;
 use crate::section_name::SectionName;
 use crate::sections::{Place, Section};
 use crate::song::{Layer, STEPS, Song};
+use crate::strip::{Strip, Through};
 
 /// What it is after a change of the usual one, unless it was changed here before.
 fn followed<T: PartialEq>(before: &T, now: T, here: T) -> T {
@@ -18,6 +19,19 @@ fn level_followed(before: Level, now: Level, here: Level) -> Level {
         muted: followed(&before.muted, now.muted, here.muted),
         volume: followed(&before.volume, now.volume, here.volume),
         when: followed(&before.when, now.when, here.when),
+    }
+}
+
+/// The effect follows by itself, because it goes along with the notes.
+fn strip_followed(before: Strip, now: Strip, here: Strip) -> Strip {
+    let through = followed(&before.through, now.through, here.through);
+    let plain = |strip| Strip {
+        through: Through::default(),
+        ..strip
+    };
+    Strip {
+        through,
+        ..followed(&plain(before), plain(now), plain(here))
     }
 }
 
@@ -39,7 +53,7 @@ fn layer_followed(before: &Layer, now: &Layer, here: Layer) -> Layer {
         output: followed(&before.output, now.output, here.output),
         bars: followed(&before.bars, now.bars, here.bars),
         sweep: followed(&before.sweep, now.sweep.clone(), here.sweep),
-        strip: followed(&before.strip, now.strip, here.strip),
+        strip: strip_followed(before.strip, now.strip, here.strip),
         ..Layer::default()
     };
     layer.set_level(level);

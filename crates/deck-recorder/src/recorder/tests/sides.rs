@@ -330,7 +330,7 @@ fn from_elsewhere(part: usize, number: u8) -> (Part, Vec<Rig>) {
             value: f32::from(number) / 40.0,
         }));
     let mut voice = first_parts()[part];
-    voice.knobs[0] = f32::from(number) / 40.0;
+    voice.knobs[0] = (f32::from(number) + 0.25) / 40.0;
     voice.strip.through = Through { rig: 1, share: 1.0 };
     (voice, there.rigs)
 }
@@ -359,6 +359,47 @@ fn many_sounds_can_be_tried_and_each_has_its_effect_and_so_has_the_first_one_aga
     let back = many.with_parts_back(&[(3, old)], &[]);
     assert_eq!(effect_of(&back, 3), effect_of(&first, 3));
     assert_eq!(back.parts()[3].knobs, old.knobs);
+}
+
+/// What a ready-made sound does: another synth on the same pad, which is no step for undo.
+fn ready_made(recorder: Recorder, part: u8) -> Recorder {
+    let to = Part {
+        sound: 1,
+        ..recorder.parts()[usize::from(part)]
+    };
+    recorder.heard(None, Event::Part { part, to })
+}
+
+#[test]
+fn going_back_brings_the_effect_as_it_was_last_and_not_an_older_one() {
+    let on = |part, how| Change::Effects {
+        what: Sent::Part { part },
+        how,
+    };
+    let put = |part, kind_of_box| on(part, RigChange::Put { kind_of_box });
+    let other = Recorder::default()
+        .edited(put(3, BoxKind::Echo))
+        .edited(on(3, RigChange::TakeOut { id: Some(0) }))
+        .edited(put(3, BoxKind::Filter));
+    let turned = Recorder::default()
+        .edited(on(3, RigChange::Ready { ready: Some(0) }))
+        .edited(put(5, BoxKind::Level))
+        .edited(on(
+            3,
+            RigChange::Slider {
+                slider: 0,
+                value: 0.9,
+            },
+        ));
+    for first in [other, turned] {
+        let (old, effect) = (first.parts()[3], effect_of(&first, 3));
+        let looked = ready_made(first, 3);
+        let back = looked.clone().with_parts_back(&[(3, old)], &[]);
+        assert_eq!((back.parts()[3], effect_of(&back, 3)), (old, effect));
+        let many = (1..30).fold(looked, tried);
+        let back = many.with_parts_back(&[(3, old)], &[]);
+        assert_eq!(effect_of(&back, 3), effect);
+    }
 }
 
 #[test]

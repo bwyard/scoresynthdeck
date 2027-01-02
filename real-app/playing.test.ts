@@ -542,7 +542,7 @@ describe('a robot that says the next word', () => {
 
   it('goes on with every key, and back to the chosen word when it is turned off', async () => {
     await app.press('Sounds');
-    await app.pressOnScreen('Song effects');
+    await app.pressOnScreen('Effects');
     await app.pressOnScreen('Counting robot');
     await app.pressOnScreen('Main');
     await isAt('three');
