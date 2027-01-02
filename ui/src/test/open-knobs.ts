@@ -28,7 +28,7 @@ export const openKnobs = async (
     unmount,
     user: userEvent.setup(),
     shape: screen.getByRole('button', { name: 'Shape' }),
-    effects: screen.getByRole('button', { name: 'Effects' }),
+    effects: screen.getByRole('button', { name: 'Song effects' }),
     names: () => session.dials.map(({ name }) => name),
     turn: (knob: number, by: number) => {
       deck.tell('control', { kind: 'turn', knob, by });

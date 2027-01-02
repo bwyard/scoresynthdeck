@@ -1,3 +1,4 @@
+import { BOX_NAMES } from './boxes';
 import { COMMANDS } from './commands';
 import { LENGTHS, TRIPLET } from './lengths';
 import { RECORDED } from './pulling.svelte';
@@ -30,6 +31,7 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   easy: 'Easier playing',
   groups: 'Groups',
   mixer: 'Mixer',
+  effects: 'Effects of a sound',
   gear: 'Speaker and microphone',
   looks: 'Screen and colours',
   pad: 'Pads',
@@ -63,7 +65,7 @@ export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings |
 /** What is on every page of the screen. */
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
-    'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
+    'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Song effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
     '◀ Beat grid | Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
@@ -89,7 +91,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   sounds: [
     ...A_NAME,
     ...list(
-      'Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
+      'Effects of this sound | Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
     ),
   ],
   songs: list('New song | Save this song | Export a sound file | Export its layers apart'),
@@ -112,7 +114,13 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   groups: list('Speakers | Group 1 | Group 2 | Left | Both | Right'),
   mixer: [
     ...namesOf(DIALS),
-    ...list('Same in all parts | Whole song | Room | Pad before | Pad after | On | Off'),
+    ...list('Effects | Same in all parts | Whole song | Room | Pad before | Pad after | On | Off'),
+  ],
+  effects: [
+    ...Object.values(BOX_NAMES),
+    ...list(
+      'Mixer | Ready-made ▾ | + Add effect | Close | ◀ Earlier | Later ▶ | Turn off | Turn on | Take out | In time with the song',
+    ),
   ],
   gear: [...OF_SETTINGS, ...list('Speaker to use | Play a note | Microphone to use | Try it')],
   looks: [
@@ -200,6 +208,9 @@ const OUR_LISTS = [
   'What it does',
   'Versions',
   'Which sounds show',
+  'Ready-made effects',
+  'Add an effect',
+  'Knobs of this effect',
 ];
 /** What is in these would say what somebody typed or played. */
 const PLAYED = {

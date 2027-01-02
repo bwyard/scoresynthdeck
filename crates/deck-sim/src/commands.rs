@@ -287,8 +287,12 @@ pub fn knobs_turn(app: State<App>, part: u8, layer: Option<usize>) {
 }
 
 #[tauri::command]
-pub fn edit(app: State<App>, change: Change) -> Answer<ShownSong> {
-    app.edit(change)
+pub fn edit<R: Runtime>(
+    app: State<App>,
+    window: AppHandle<R>,
+    change: Change,
+) -> Answer<ShownSong> {
+    app.edit_in(change, &window)
 }
 
 /// Lets only this be heard of the song, or everything again.

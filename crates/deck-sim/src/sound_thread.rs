@@ -546,6 +546,37 @@ fn it_asks_for_no_memory_whatever_the_effects_made_of_boxes_do() {
 }
 
 #[test]
+fn it_asks_for_no_memory_whatever_is_done_to_a_row_of_effects() {
+    let mut playing = Playing::new(song());
+    playing.order([Order::Run {
+        count_in: false,
+        whole: true,
+    }]);
+    let put = |kind_of_box| RigChange::Put { kind_of_box };
+    let changes = [
+        put(BoxKind::Filter),
+        put(BoxKind::Echo),
+        RigChange::Shift {
+            id: Some(0),
+            later: true,
+        },
+        RigChange::Off {
+            id: Some(1),
+            off: true,
+        },
+        RigChange::TakeOut { id: Some(0) },
+        RigChange::TakeOut { id: None },
+    ];
+    for how in changes {
+        let what = Sent::Part { part: 2 };
+        playing.app.edit(Change::Effects { what, how }).unwrap();
+        playing.pass(6, &format!("{how:?}"));
+    }
+    playing.order([Order::Stop]);
+    playing.pass(100, "it rings out");
+}
+
+#[test]
 fn it_asks_for_no_memory_while_a_layer_is_split_and_plays_in_turns() {
     let sounds = GROUPS.iter().flat_map(Group::presets).step_by(15);
     let voices: Vec<_> = sounds

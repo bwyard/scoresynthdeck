@@ -91,8 +91,10 @@ impl Song {
     /// With a kept loop as one more layer of the open part. It goes where the piano keys go, and round by
     /// itself when it is not as long as the part.
     pub fn with_kept(self, mut kept: Self) -> Option<Self> {
+        let parts = self.parts.clone();
+        let song = self.with_room_for(&parts, &kept.rigs, kept.ways());
         let layer = take(&mut kept.layers).into_iter().next()?;
-        let (mut song, layer) = sent_on(layer, self, |song, through| {
+        let (mut song, layer) = sent_on(layer, song, |song, through| {
             song.with_rig_of(&kept.rigs, through)
         });
         song.layers.push(Layer {

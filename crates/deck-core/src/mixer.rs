@@ -243,17 +243,7 @@ impl Song {
 
     /// Whether nothing in this song needs an effect made of boxes.
     pub fn has_no_rigs(&self) -> bool {
-        let notes = self.all_layers().flat_map(|layer| &layer.notes);
-        let strips = self.parts.iter().chain(notes.map(|note| &note.voice));
-        self.rigs.is_empty()
-            && is_first(&self.mixer.groups)
-            && is_first(&self.mixer.through)
-            && strips
-                .map(|part| part.strip)
-                .all(|strip| is_first(&strip.through))
-            && self
-                .all_layers()
-                .all(|layer| is_first(&layer.strip.through))
+        self.rigs.is_empty() && self.ways().all(|way| is_first(&way))
     }
 
     /// Whether the mixer does nothing in this song.

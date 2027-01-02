@@ -30,7 +30,8 @@ export const EFFECT_DIALS: readonly Job[] = [
 export const effectName = (dial: EffectDial) =>
   EFFECT_DIALS.find((job) => job.dial === dial)?.name ?? '';
 
-const timeSlider = (name: string, knob: number, value: number): Slider => {
+/** A knob that goes through the lengths of [`ECHO_TIMES`]. */
+export const timeSlider = (name: string, knob: number, value: number): Slider => {
   const at = Math.min(Math.floor(value * ECHO_TIMES.length), ECHO_TIMES.length - 1);
   return { ...listSlider({ name, knob }, ECHO_TIMES, at), value };
 };

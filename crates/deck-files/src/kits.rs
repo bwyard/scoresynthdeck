@@ -10,7 +10,9 @@ use std::sync::Mutex;
 const FOLDER: &str = "kits";
 /// The pads as they are in a new song. It is always there.
 pub const FIRST: &str = "First kit";
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
+/// A kit in which every effect is one ready one.
+const RIGS: u32 = 3;
 /// A kit without effects made of boxes.
 const STRIPS: u32 = 2;
 /// A kit that the mixer does nothing to, which the versions before the mixer can open too.
@@ -32,13 +34,15 @@ pub struct Kit {
     pub rigs: Vec<Rig>,
 }
 
-fn format_of(pads: &[Part]) -> u32 {
+fn format_of(pads: &[Part], rigs: &[Rig]) -> u32 {
     if pads.iter().all(|pad| pad.strip == Strip::default()) {
         FIRST_STRIPS
     } else if pads.iter().all(|pad| pad.strip.through.rig == 0) {
         STRIPS
-    } else {
+    } else if rigs.iter().any(Rig::needs_its_row) {
         FORMAT
+    } else {
+        RIGS
     }
 }
 
@@ -46,10 +50,11 @@ impl Kit {
     /// The pads of this song, with the samples they need.
     pub fn of(song: &Song) -> Self {
         let pads: Vec<Part> = song.parts.iter().skip(1).copied().collect();
+        let rigs = rigs_for(&pads, song);
         Self {
-            format: format_of(&pads),
+            format: format_of(&pads, &rigs),
             samples: samples_for(&pads, song),
-            rigs: rigs_for(&pads, song),
+            rigs,
             pads,
         }
     }
@@ -75,12 +80,14 @@ pub fn samples_for(parts: &[Part], song: &Song) -> Vec<Sample> {
     song.samples.iter().filter(is_used).cloned().collect()
 }
 
-/// The effects of this song, if one of these parts goes through one.
+/// The effects of this song that these parts go through, each with the number it has.
 pub fn rigs_for(parts: &[Part], song: &Song) -> Vec<Rig> {
-    if parts.iter().all(|part| part.strip.through.rig == 0) {
-        return Vec::new();
-    }
-    song.rigs.clone()
+    let only = Song {
+        parts: parts.to_vec(),
+        rigs: song.rigs.clone(),
+        ..Song::default()
+    };
+    only.without_unused_rigs().rigs
 }
 
 /// A song in which these parts play, and nothing else. Nothing when a file says what no part can be.
@@ -181,7 +188,7 @@ mod tests {
     use super::*;
     use crate::pretend::{Goes, Pretend, tone};
     use crate::samples::keep as keep_sample;
-    use deck_core::{Change, Cut, PADS, Play, RigChange, SAMPLE};
+    use deck_core::{BoxKind, Change, Cut, PADS, Play, RigChange, SAMPLE, Sent};
     use std::io::ErrorKind;
     use std::path::Path;
 
@@ -260,19 +267,30 @@ mod tests {
             assert_eq!(open(place, "One").unwrap(), Kit::of(song));
             let file = folder.path().join(FOLDER).join("One.json");
             let text = std::fs::read_to_string(file).unwrap();
-            [1, 2, 3].map(|format| text.contains(&format!("\"format\": {format}")))
+            [1, 2, 3, 4].map(|format| text.contains(&format!("\"format\": {format}")))
         };
         let mut song = Song::default();
-        assert_eq!(format(&song), [true, false, false]);
+        assert_eq!(format(&song), [true, false, false, false]);
         song.parts[5].strip.place = 0.2;
-        assert_eq!(format(&song), [false, true, false]);
+        assert_eq!(format(&song), [false, true, false, false]);
         song = song.changed(Change::Rig {
             rig: 0,
             how: RigChange::Ready { ready: Some(1) },
         });
-        assert_eq!(format(&song), [false, true, false]);
+        assert_eq!(format(&song), [false, true, false, false]);
         song.parts[5].strip.through.rig = 1;
-        assert_eq!(format(&song), [false, false, true]);
+        assert_eq!(format(&song), [false, false, true, false]);
+        let put = |part| Change::Effects {
+            what: Sent::Part { part },
+            how: RigChange::Put {
+                kind_of_box: BoxKind::Filter,
+            },
+        };
+        // The row of the keys is not in the kit.
+        song = song.changed(put(0));
+        assert_eq!(format(&song), [false, false, true, false]);
+        song = song.changed(put(6));
+        assert_eq!(format(&song), [false, false, false, true]);
     }
 
     #[test]
@@ -324,7 +342,7 @@ mod tests {
         let file = folder.path().join(FOLDER).join("One.json");
         let text = std::fs::read_to_string(&file).unwrap();
         for (old, new, problem) in [
-            ("\"format\": 1", "\"format\": 4", "newer version"),
+            ("\"format\": 1", "\"format\": 5", "newer version"),
             ("\"volume\": 0.5", "\"volume\": 50", "damaged"),
             ("pads", "bads", "damaged"),
         ] {

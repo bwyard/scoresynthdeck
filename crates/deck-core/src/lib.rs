@@ -95,7 +95,7 @@ pub use pull::{Ahead, HowFar, Pull, with_once};
 pub use ready::{BEATS, READY, Ready, Slider, SliderTurn, What};
 pub use rig::{
     BoxDial, BoxKind, BoxSpec, MOST_POINTS, RIGS, Rig, RigCause, RigChange, RigEvery, RigFrom,
-    RigShape, RigTarget, SavedRig, Sent, box_specs, points,
+    RigShape, RigTarget, RigUnit, SavedRig, Sent, box_specs, points,
 };
 pub use sample::{
     Cut, END, MOST_FRAMES, MOST_FRAMES_IN_A_SONG, Play, SAMPLE, START, Sample, Wave, range_of,

@@ -371,10 +371,10 @@ const lookBehindButtons = async (app: App) => {
   const inMidi = await lookInSettings('MIDI knobs and pedals', 'Sustain');
   const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
-  const inEffects = await lookBehind('Effects', async () =>
+  const inEffects = await lookBehind('Song effects', async () =>
     (await app.text('.device .knobs')).includes('Room size'),
   );
-  await app.pressOnScreen('Effects');
+  await app.pressOnScreen('Song effects');
   await app.pressOnScreen('Build');
   const inParts = await lookBehind('Copy', async () => (await app.texts(PLACES)).length > 1);
   const inAdded = await lookBehind('Add', async () => (await app.texts(PLACES)).length > 2);

@@ -7,16 +7,19 @@ use crate::saved::{
     Head, MOST_NOTES, Result, Saved, check, free_name, new_name, notes_file, read_with_head,
     write_text,
 };
-use deck_core::{Layer, Sample, Song, Take};
+use deck_core::{Layer, Rig, Sample, Song, Take};
 use serde::Serialize;
 
 /// The song that is being made. It is not in the list of saved songs.
 pub(crate) const CURRENT: &str = "current";
 
 /// Goes up with every change to the file that an older app would lose. The first versions wrote no number.
-pub(crate) const FORMAT: u32 = 9;
+pub(crate) const FORMAT: u32 = 10;
 
-/// A song in which no layer keeps a sound for its first note.
+/// A song in which every effect is one ready one.
+const WAITING: u32 = 9;
+
+/// The same, and no layer keeps a sound for its first note.
 const RIGS: u32 = 8;
 
 /// A song without the second lot of sounds of Score and without effects made of boxes, in which nobody typed the name of
@@ -56,8 +59,10 @@ struct Page<'a> {
 
 /// The oldest format that keeps everything in this song.
 fn format_of(song: &Song) -> u32 {
-    if song.has_waiting_sounds() {
+    if song.rigs.iter().any(Rig::needs_its_row) {
         FORMAT
+    } else if song.has_waiting_sounds() {
+        WAITING
     } else if song.has_second_lot()
         || song.has_own_names()
         || song.has_sweeps()
@@ -88,6 +93,7 @@ fn format_of(song: &Song) -> u32 {
 }
 
 pub(crate) fn write_notes(place: Place, name: &str, song: &Song, head: Head) -> Result<()> {
+    let song = &song.without_unused_rigs();
     let head = Head {
         format: format_of(song),
         ..head

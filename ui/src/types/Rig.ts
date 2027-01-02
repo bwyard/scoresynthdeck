@@ -2,6 +2,7 @@
 import type { RigBox } from "./RigBox";
 import type { RigCable } from "./RigCable";
 import type { RigMover } from "./RigMover";
+import type { RigUnit } from "./RigUnit";
 import type { Through } from "./Through";
 
 /**
@@ -11,11 +12,11 @@ export type Rig = {
 /**
  * The name of the ready one that it was.
  */
-ready: string | null, sliders: [number, number, number, number], 
+ready: string | null, sliders: [number, number, number, number], boxes: Array<RigBox>, 
 /**
  * In the order of the sound.
  */
-boxes: Array<RigBox>, cables: Array<RigCable>, movers: Array<RigMover>, 
+row: Array<RigUnit>, cables: Array<RigCable>, movers: Array<RigMover>, 
 /**
  * The effect that its sound goes on into.
  */

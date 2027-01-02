@@ -22,10 +22,10 @@ const open = async (way: readonly string[]) => {
   // The button of a page that is open already leads back to Main.
   await ['Main', ...way].reduce(async (before, name) => {
     await before;
-    // Effects stays on from the last page, and would be turned off.
+    // Song effects stays on from the last page, and would be turned off.
     const on = await app.texts('.device [aria-pressed="true"]');
     const places = await app.texts(PLACES);
-    if (name !== 'Effects' || !on.includes(name)) await app.pressOnScreen(name);
+    if (name !== 'Song effects' || !on.includes(name)) await app.pressOnScreen(name);
     // The page has other buttons once the copy is there, and nobody can walk over them before that.
     if (name === COPY) await expect.poll(() => app.texts(PLACES)).toHaveLength(places.length + 1);
   }, Promise.resolve());
@@ -38,7 +38,7 @@ describe('the arrows and OK', () => {
     expect(before).toContain('Previous sound');
     expect(rest[0]).toBe('Layers');
     // Which one is the closest depends on how wide the words are here.
-    expect(['Shape', 'Effects', 'Theremin', 'Microphone']).toContain(rest[1]);
+    expect(['Shape', 'Song effects', 'Theremin', 'Microphone']).toContain(rest[1]);
     expect(rest[2]).toBe(rest[1]);
     const back = await walk('▲ ▲ ▲');
     expect(back[0]).toBe('Layers');
@@ -111,8 +111,8 @@ const TO_STEPS = ['Beat grid', 'More', 'Steps of this sound'];
 const TO_NOTES = ['Build', 'More', 'Layers', 'Notes'];
 const PAGES: readonly (readonly string[])[] = [
   [],
-  ['Effects', 'Mixer'],
-  ['Effects', 'Mixer', 'Whole song'],
+  ['Song effects', 'Mixer'],
+  ['Song effects', 'Mixer', 'Whole song'],
   ['Theremin'],
   ['Beat grid'],
   ['Beat grid', 'More'],

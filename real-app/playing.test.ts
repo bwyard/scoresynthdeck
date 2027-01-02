@@ -251,7 +251,7 @@ describe('the volume of everything', () => {
 describe('echo and reverb', () => {
   it('leave nothing of a short note when they are off', async () => {
     expect(await leftOfNote()).toBeLessThan(0.001);
-    await app.pressOnScreen('Effects');
+    await app.pressOnScreen('Song effects');
     await expect.poll(() => app.text(KNOBS)).toContain('Room size');
   });
 
@@ -270,7 +270,7 @@ describe('echo and reverb', () => {
 describe('Move', () => {
   it('moves the pitch of a note that is held', async () => {
     const heardNotes = () => app.ear.notes(53, 67);
-    await app.pressOnScreen('Effects');
+    await app.pressOnScreen('Song effects');
     await app.pressOnScreen('Shape');
     await app.pressOnScreen('Shape');
     await app.set('Moves', 'Pitch');

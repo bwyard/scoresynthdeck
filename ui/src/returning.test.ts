@@ -92,6 +92,32 @@ describe('the way back to the sound somebody came with', () => {
     expect(back()).not.toBeInTheDocument();
   });
 
+  it('asks the deck for the effect it had, because its number can be another one by now', async () => {
+    const through = { rig: 1, share: 1 };
+    const strip = { place: 0.5, echo: 0, reverb: 0, through };
+    const old = { ...TURNED, strip };
+    const { deck, session } = await openSounds({ ...REAL, parts: playing(old) });
+    await press('Bass');
+    await press('Slap bass');
+    await press(/^Back to/);
+    await waitFor(() => {
+      expect(deck.dress).toHaveBeenCalledWith([[0, old]], true);
+    });
+    await waitFor(() => {
+      expect(session.parts[0]).toEqual(old);
+    });
+    await press('Bass');
+    await press('Slap bass');
+    const moved = { ...old, strip: { ...strip, through: { rig: 2, share: 1 } } };
+    deck.dress.mockImplementationOnce(() =>
+      Promise.resolve({ parts: session.parts.with(0, moved), song: session.tape.song }),
+    );
+    await press(/^Back to/);
+    await waitFor(() => {
+      expect(session.parts[0]).toEqual(moved);
+    });
+  });
+
   /** The piano plays a recording, and somebody comes back to look for another sound. */
   const withSample = async () => {
     const opened = await openSounds({ ...REAL, parts: playing(TURNED) });

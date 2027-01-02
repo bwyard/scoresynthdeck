@@ -39,6 +39,9 @@
       <Button size="tight" onclick={returning.goBack}>Back to {returning.name}</Button>
     {/if}
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
+    {#if !mine.naming}
+      <Button size="tight" onclick={() => session.showEffects(null)}>Effects of this sound</Button>
+    {/if}
   </Where>
   {#if mine.naming}
     <NameBox

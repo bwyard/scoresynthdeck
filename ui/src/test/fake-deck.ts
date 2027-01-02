@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { orderOf } from '../arranging';
+import { pointsUsed, RACK, withEffects } from './fake-effects';
 import { createFakeSampler } from './fake-sampler';
 import { createFakeShow } from './fake-show';
 import type { Deck, Listeners, News } from '../deck';
@@ -32,12 +33,14 @@ import type { NoteChange } from '../types/NoteChange';
 import type { Part } from '../types/Part';
 import type { Place } from '../types/Place';
 import type { Preset } from '../types/Preset';
+import type { Sent } from '../types/Sent';
 import type { SectionName } from '../types/SectionName';
 import type { Song } from '../types/Song';
 import type { Stage } from '../types/Stage';
 import type { Span } from '../types/Span';
 import type { SpanChange } from '../types/SpanChange';
 import type { Switch } from '../types/Switch';
+import type { Through } from '../types/Through';
 import type { Track } from '../types/Track';
 
 const SWITCHES: readonly Switch[] = [
@@ -74,6 +77,7 @@ const CHANGED =
   'you changed the song while you played live. Turn that off first in Settings, Playing live';
 /** What takes something away that somebody made. */
 const takesAway = (change: Change) => {
+  if (change.kind === 'effects') return ['ready', 'takeOut'].includes(change.how.kind);
   if (change.kind === 'note')
     return ['remove', 'chance', 'hitChance', 'sound'].includes(change.how.kind);
   if (change.kind === 'notes') return change.how.kind === 'takeAway';
@@ -716,7 +720,7 @@ const written = (
       const sections = song.sections.map((it, at) => (at === song.open ? { ...it, bars } : it));
       return { ...song, bars, sections };
     }
-    // Not needed by any test. There is no page for the effects made of boxes yet.
+    // Not needed by any test. No page does these.
     default:
       return song;
   }
@@ -781,7 +785,12 @@ const SAMPLER = {
 };
 
 /** A song that undo goes back to, and whether somebody had said by then how long the loop is. */
-type Before = { readonly song: Song; readonly isPicked: boolean };
+type Before = {
+  readonly song: Song;
+  readonly isPicked: boolean;
+  /** When the change was for the sound of a pad or the keys too. */
+  readonly parts?: readonly Part[] | undefined;
+};
 
 /**
  * A deck without sound that remembers what it was asked. What it answers has to be what the real one does:
@@ -894,11 +903,20 @@ export const createFakeDeck = (
     isBeatNew = true;
     return null;
   };
+  const waysIn = ({ layers, mixer }: Song) => [
+    ...partsNow().map(({ strip }) => strip?.through),
+    ...layers.map(({ strip }) => strip.through),
+    mixer.through,
+  ];
   /** Goes on with a song that undo can take back. */
-  const change = (wanted: Song, wasPicked = isPicked) => {
-    const next = { ...wanted, layers: wanted.layers.map(withSplits) };
+  const change = (wanted: Song, wasPicked = isPicked, parts?: readonly Part[]) => {
+    const points =
+      wanted.layers.length < song.layers.length
+        ? pointsUsed(wanted.rigs, waysIn(wanted))
+        : wanted.points;
+    const next = { ...wanted, points, layers: wanted.layers.map(withSplits) };
     if (isSame(song, next)) return Promise.resolve(song);
-    before = [...before, { song, isPicked: wasPicked }];
+    before = [...before, { song, isPicked: wasPicked, parts }];
     song = { ...withKick(next), canUndo: true };
     return Promise.resolve(song);
   };
@@ -945,6 +963,60 @@ export const createFakeDeck = (
       play({ kind: 'strip', part, dial: 'place', value: place });
     });
   };
+  /** The window has to hear of the sounds that are not as they were. */
+  const tellParts = (old: readonly Part[]) => {
+    partsNow().forEach((to, part) => {
+      if (JSON.stringify(old[part]) !== JSON.stringify(to))
+        tell('live', { kind: 'part', part, to });
+    });
+    tell('parts', [...partsNow()]);
+  };
+  const setWay = (sent: Sent, through: Through | undefined) => {
+    const going = <Of extends { through?: Through }>(of: Of): Of => {
+      const next = { ...of };
+      delete next.through;
+      return through ? { ...next, through } : next;
+    };
+    const strip = (of: Part | Layer) => going({ ...NO_STRIP, ...of.strip });
+    if (sent.kind === 'part') {
+      const old = [...partsNow()];
+      setPart(sent.part, (part) => {
+        const next = { ...part, strip: strip(part) };
+        // The deck does not write down a strip that does nothing.
+        if (JSON.stringify(next.strip) !== JSON.stringify(NO_STRIP)) return next;
+        const bare: Part = { ...part };
+        delete bare.strip;
+        return bare;
+      });
+      tellParts(old);
+    }
+    if (sent.kind === 'song') song = { ...song, mixer: going(song.mixer) };
+    if (sent.kind !== 'layer') return;
+    const layers = song.layers.map((one, at) =>
+      at === sent.layer ? { ...one, strip: strip(one) } : one,
+    );
+    song = { ...song, layers };
+  };
+  const wayOf = (sent: Sent) => {
+    if (sent.kind === 'part') return partsNow()[sent.part]?.strip?.through;
+    return sent.kind === 'layer' ? song.layers[sent.layer]?.strip.through : song.mixer.through;
+  };
+  const changeEffects = ({ what, how }: Extract<Change, { kind: 'effects' }>) => {
+    const old = wayOf(what);
+    const done = withEffects(song, old, how, waysIn(song));
+    if (!done)
+      return Promise.reject(
+        new Error(
+          'there is no room for that. First take out a layer, or an effect of this or another sound',
+        ),
+      );
+    const { song: next, way } = done;
+    const isMoved = old?.rig !== way?.rig;
+    if (isSame(song, next) && !isMoved) return Promise.resolve(song);
+    void change(next, isPicked, isMoved ? [...partsNow()] : undefined);
+    if (isMoved) setWay(what, way);
+    return Promise.resolve(song);
+  };
   const save = () => {
     saved = new Map([...saved, [SAVED, song]]);
     return SAVED;
@@ -953,7 +1025,7 @@ export const createFakeDeck = (
     sounds: SOUNDS,
     sampler: SAMPLER,
     groups: GROUPS,
-    rack: { ready: [], boxes: [], beats: [], most: 100 },
+    rack: RACK,
     switches: [...SWITCHES],
     parts: [...partsNow()],
     problem: null,
@@ -1081,6 +1153,7 @@ export const createFakeDeck = (
     click: vi.fn<Deck['click']>(),
     edit: vi.fn((how: Change) =>
       unless(takesAway(how) || isCut(song, how) ? whyLocked() : undefined, () => {
+        if (how.kind === 'effects') return changeEffects(how);
         const wasPicked = isPicked;
         if (how.kind === 'bars') {
           isPicked = true;
@@ -1126,6 +1199,13 @@ export const createFakeDeck = (
       song = last
         ? withSettingsOf({ ...last.song, canUndo: before.length > 0 }, song)
         : { ...song, canUndo: false };
+      if (last?.parts) {
+        const old = [...partsNow()];
+        last.parts.forEach((part, at) => {
+          setPart(at, () => part);
+        });
+        tellParts(old);
+      }
       return Promise.resolve({ parts: [...partsNow()], song });
     }),
     record: vi.fn<Deck['record']>((on) => unless(on ? whyLocked() : undefined, () => record(on))),

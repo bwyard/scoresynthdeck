@@ -801,6 +801,12 @@ impl Slider {
 }
 
 impl Slider {
+    /// Whether it goes through [`BEATS`].
+    #[must_use]
+    pub fn is_in_beats(&self) -> bool {
+        self.beats(self.first).next().is_some()
+    }
+
     /// The echoes that keep time with the song, and at which place of [`BEATS`] they are then.
     pub(crate) fn beats(&self, to: f32) -> impl Iterator<Item = (u8, u8)> + '_ {
         self.turns.iter().filter_map(move |turn| match turn.what {

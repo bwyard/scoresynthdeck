@@ -93,7 +93,7 @@ describe('the drawn deck', () => {
     await user.keyboard('{ArrowUp}');
     expect(deck.play).toHaveBeenLastCalledWith({ kind: 'volume', part: 0, value: 0.55 });
     await user.click(button('Main'));
-    await user.click(button('Effects'));
+    await user.click(button('Song effects'));
     expect(slider('Knob 4')).toHaveAttribute('aria-valuetext', 'Room size 50');
   });
 

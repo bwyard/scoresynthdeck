@@ -3,7 +3,7 @@
 
 use super::{App, Window, locked};
 use crate::shown::{Dressed, Stage};
-use deck_core::{Arrange, Change, Event, NoteChange, Order, RigChange, SpanChange};
+use deck_core::{Arrange, Change, Event, NoteChange, Order, SpanChange};
 use deck_files::Saved;
 use deck_files::disk::Place;
 use deck_recorder::Recorder;
@@ -12,6 +12,8 @@ use std::sync::atomic::Ordering;
 type Answer<T> = Result<T, String>;
 
 /// Why something is not done while the deck is locked.
+pub(super) const NO_ROOM: &str =
+    "there is no room for that. First take out a layer, or an effect of this or another sound";
 pub(super) const LOCKED: &str = "it is locked. Turn the lock off in Settings, Playing live";
 const RECORDING: &str = "finish the recording first";
 /// Why another song can't come yet.
@@ -23,6 +25,9 @@ const LIVE: &str =
 
 /// Whether this takes something away that somebody made, or puts something else in its place.
 fn takes_away(change: Change) -> bool {
+    if let Change::Rig { how, .. } | Change::Effects { how, .. } = change {
+        return how.takes_away();
+    }
     matches!(
         change,
         Change::Erase { .. }
@@ -41,13 +46,6 @@ fn takes_away(change: Change) -> bool {
             }
             | Change::Notes {
                 how: SpanChange::TakeAway { .. }
-            }
-            | Change::Rig {
-                how: RigChange::Ready { .. }
-                    | RigChange::Remove { .. }
-                    | RigChange::Cut { .. }
-                    | RigChange::Still { .. },
-                ..
             }
             | Change::Arrange {
                 how: Arrange::Remove { .. } | Arrange::AsElsewhere
@@ -195,7 +193,10 @@ mod tests {
     use super::*;
     use crate::midi::Device;
     use deck_core::loudest;
-    use deck_core::{BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, STEP, Song, When};
+    use deck_core::{
+        BAR, Extra, Grid, HowFar, KEYS, Layer, MixDial, Note, Pull, RigChange, STEP, Sent, Song,
+        When,
+    };
     use proptest::prelude::*;
     use serde_json::{Value, json};
     use std::path::Path;
@@ -524,6 +525,10 @@ mod tests {
             Change::Rig {
                 rig: 0,
                 how: RigChange::Remove { id: 0 },
+            },
+            Change::Effects {
+                what: Sent::Song,
+                how: RigChange::TakeOut { id: None },
             },
             Change::Pull { layer: 0, pull },
             Change::Note {

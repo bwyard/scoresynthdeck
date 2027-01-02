@@ -26,7 +26,7 @@ describe('the mixer', () => {
   it('is reached from Main, and everything on it fits', async () => {
     await app.press('New');
     await app.pressOnScreen('Main');
-    await app.pressOnScreen('Effects');
+    await app.pressOnScreen('Song effects');
     await expectRoom(app);
     await app.pressOnScreen('Mixer');
     await expectRoom(app);

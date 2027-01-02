@@ -18,7 +18,9 @@ use std::sync::Mutex;
 use ts_rs::TS;
 
 /// Goes up with every change to the file that an older app would lose or play in another way.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
+/// A sound whose effect is one ready one.
+const RIG: u32 = 3;
 /// A sound without an effect made of boxes.
 const STRIP: u32 = 2;
 /// A sound that the mixer does nothing to, which the versions before the mixer can use too.
@@ -204,19 +206,22 @@ impl App {
         let samples = samples_for(&[kept], &song);
         let _alone = locked(&WRITING);
         place.make()?;
+        let rigs = rigs_for(&[kept], &song);
         let page = Page {
             format: if kept.strip == Strip::default() {
                 FIRST_STRIP
             } else if kept.strip.through.rig == 0 {
                 STRIP
-            } else {
+            } else if rigs.iter().any(Rig::needs_its_row) {
                 FORMAT
+            } else {
+                RIG
             },
             title: title_for(place, name, None)?,
             is_from_pad: part != KEYS,
             part: Part { stops: 0, ..kept },
             samples,
-            rigs: rigs_for(&[kept], &song),
+            rigs,
         };
         let id = id_of(&new_name(place, Saved::Sound)?).ok_or("no name is free")?;
         write(place, id, page)
@@ -246,7 +251,10 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deck_core::{BEAT, Change, Event, Extra, Layer, Movement, Note, Order, SOUNDS, Shape};
+    use deck_core::{
+        BEAT, BoxKind, Change, Event, Extra, Layer, Movement, Note, Order, RigChange, SOUNDS, Sent,
+        Shape,
+    };
     use deck_files::pretend::tone;
     use deck_files::pretend::{Goes, Pretend};
     use proptest::prelude::*;
@@ -511,6 +519,21 @@ mod tests {
             let part = app.look(Recorder::to_save).parts[3];
             assert_eq!(kept.part, Some(part));
         }
+        let effects = |how| Change::Effects {
+            what: Sent::Part { part: 3 },
+            how,
+        };
+        let ready = RigChange::Ready { ready: Some(0) };
+        let put = RigChange::Put {
+            kind_of_box: BoxKind::Filter,
+        };
+        for (how, format) in [(ready, 3), (put, 4)] {
+            let app = playing(3, turned(3));
+            app.edit(effects(how)).unwrap();
+            let kept = app.keep_sound_in(place, 3, "It").unwrap();
+            let text = fs::read_to_string(file(folder.path(), kept.id)).unwrap();
+            assert!(text.contains(&format!("\"format\": {format}")), "{text}");
+        }
     }
 
     fn file(folder: &Path, id: u64) -> std::path::PathBuf {
@@ -532,7 +555,7 @@ mod tests {
         let wrong = [
             ("{ half".to_owned(), "", DAMAGED),
             (
-                changed("\"format\": 1", "\"format\": 4"),
+                changed("\"format\": 1", "\"format\": 5"),
                 "Good",
                 deck_files::TOO_NEW,
             ),

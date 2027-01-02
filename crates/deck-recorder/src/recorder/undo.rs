@@ -16,6 +16,8 @@ pub(super) struct Before {
     pub(super) parts: Option<Box<Parts>>,
     /// Whether somebody had said how long the loop is.
     pub(super) is_picked: bool,
+    /// Whether the step after it brought sounds from somewhere else, which can take the places of other effects.
+    pub(super) has_brought: bool,
 }
 
 pub(super) fn remembered<T>(before: Vec<T>, last: T) -> Vec<T> {
@@ -63,6 +65,7 @@ impl Recorder {
             song: Arc::clone(&self.song),
             parts: None,
             is_picked: self.is_picked,
+            has_brought: false,
         };
         Self {
             before: remembered(self.before, now),

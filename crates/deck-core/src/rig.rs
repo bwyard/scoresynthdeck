@@ -5,19 +5,22 @@ mod change;
 mod in_song;
 mod moves;
 mod saved;
+mod units;
 
 use crate::ready::{BEATS, READY, Slider};
 use crate::strip::Through;
 pub use boxes::{BoxDial, BoxKind, BoxSpec, box_specs};
 pub use change::RigChange;
-pub(crate) use in_song::taken;
 pub use in_song::{MOST_POINTS, Sent, points};
+pub(crate) use in_song::{sent, taken};
 pub(crate) use moves::{KICK, OWN, part_number};
 pub use moves::{RigCause, RigEvery, RigFrom, RigShape, RigTarget};
 pub use saved::SavedRig;
 use score_cables::effects::beats;
 use score_cables::{Cause, Dial, End, Id, Mover, Patch};
 use serde::{Deserialize, Serialize};
+pub use units::RigUnit;
+use units::Units;
 
 /// Effects in a song.
 pub const RIGS: usize = 8;
@@ -31,7 +34,9 @@ pub struct Rig {
     ready: Option<u8>,
     sliders: [f32; 4],
     beats: [Option<u8>; BOXES],
+    /// All boxes, with the cables of the ready one. The row says where the others are.
     patch: Patch,
+    row: Units,
     /// The effect that its sound goes on into.
     next: Through,
 }
@@ -55,7 +60,8 @@ impl Rig {
             sliders,
             patch: ready.patch(),
             ..Self::default()
-        };
+        }
+        .in_a_row();
         let turned = ready.sliders.iter().zip(sliders);
         Some(turned.fold(first, |rig, (slider, value)| rig.slid(slider, value)))
     }
@@ -63,6 +69,12 @@ impl Rig {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.patch == Patch::default()
+    }
+
+    /// Whether an app that knows only one ready effect for each would lose something of it.
+    #[must_use]
+    pub fn needs_its_row(&self) -> bool {
+        self.row.iter().any(|unit| unit.id.is_some() || unit.is_off)
     }
 
     #[must_use]
@@ -75,10 +87,19 @@ impl Rig {
         self.patch.movers().any(is_kick)
     }
 
-    /// The boxes for a song with this tempo.
+    /// With a row that has every box in it.
+    fn in_a_row(self) -> Self {
+        Self {
+            row: self.row.of(&self.patch),
+            ..self
+        }
+    }
+
+    /// The boxes and cables that play in a song with this tempo.
     pub(crate) fn patch(&self, tempo: f32) -> Patch {
+        let wired = self.row.wired(&self.patch, |unit| !unit.is_off);
         let timed = (0_u8..).zip(self.beats);
-        timed.fold(self.patch, |patch, (id, at)| {
+        timed.fold(wired.unwrap_or(self.patch), |patch, (id, at)| {
             let count = at.and_then(|at| BEATS.get(usize::from(at)));
             let own = patch.boxes().find(|(own, _)| own.0 == id);
             match (count, own) {

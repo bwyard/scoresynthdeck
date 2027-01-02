@@ -143,12 +143,18 @@ const compared = (value: unknown): unknown =>
 /** It has sounds of its own on its pads. What the mixer does to them has to be the same. */
 const stripsOf = (parts: unknown) =>
   (Array.isArray(parts) ? parts : []).map((part: { strip?: unknown }) => compared(part.strip));
+/** Only what the mixer does to it, when it is about a whole sound. */
+const stripIn = (what: string, how: unknown) => {
+  if (what === 'parts') return stripsOf(how);
+  const { kind, to, ...rest } = (how ?? {}) as { readonly kind?: unknown; readonly to?: unknown };
+  return what === 'live' && kind === 'part' ? { ...rest, kind, to: stripsOf([to]) } : how;
+};
 type Answer = { readonly told?: readonly (readonly [what: string, how: unknown])[] };
 const withoutSounds = (answer: unknown) => {
   const { told = [], ...rest } = (answer ?? {}) as Answer;
   return {
     ...rest,
-    told: told.map(([what, how]) => [what, what === 'parts' ? stripsOf(how) : how]),
+    told: told.map(([what, how]) => [what, stripIn(what, how)]),
   };
 };
 

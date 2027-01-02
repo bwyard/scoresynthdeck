@@ -9,7 +9,7 @@ mod turning;
 mod undo;
 
 use deck_core::{
-    Ahead, Change, Clip, Event, PARTS, Part, Pull, Sample, Song, changed, first_parts,
+    Ahead, Change, Clip, Event, PARTS, Part, Pull, Rig, Sample, Song, changed, first_parts,
 };
 use recording::Recording;
 use std::sync::Arc;
@@ -35,6 +35,8 @@ pub struct Recorder {
     clip: Arc<Clip>,
     /// The samples it needs, for a song that does not have them.
     clip_samples: Vec<Sample>,
+    /// The effects of the song when it was copied.
+    clip_rigs: Vec<Rig>,
     /// How notes are quantized while they are recorded. It is no part of the song either.
     pull: Option<Pull>,
     /// What was written just now, at a moment that the song still comes to.
@@ -54,6 +56,7 @@ impl Default for Recorder {
             turned: None,
             clip: Arc::default(),
             clip_samples: Vec::new(),
+            clip_rigs: Vec::new(),
             pull: None,
             ahead: Vec::new(),
             is_picked: false,
@@ -99,7 +102,7 @@ impl Recorder {
 
     /// Without anything in it, for another song. A length that nobody picked does not stay.
     pub fn cleared(&self) -> Song {
-        let song = self.to_save().changed(Change::Clear);
+        let song = self.to_save().changed(Change::Clear).without_unused_rigs();
         if self.is_picked {
             return song;
         }
@@ -130,6 +133,7 @@ impl Recorder {
             turned: None,
             clip: self.clip,
             clip_samples: self.clip_samples,
+            clip_rigs: self.clip_rigs,
             pull: self.pull,
             ahead: self.ahead,
         }
@@ -140,6 +144,7 @@ impl Recorder {
         Self {
             clip: self.clip,
             clip_samples: self.clip_samples,
+            clip_rigs: self.clip_rigs,
             pull: self.pull,
             ..before
         }
@@ -171,6 +176,11 @@ impl Recorder {
 
     pub fn is_recording(&self) -> bool {
         self.recording.is_some()
+    }
+
+    /// Whether a change of the effects is refused because they take too much already.
+    pub fn has_no_room_for(&self, change: Change) -> bool {
+        matches!(change, Change::Effects { .. }) && self.as_it_plays().has_no_room_for(change)
     }
 
     /// Whether the loop goes on for as long as the first recording does.

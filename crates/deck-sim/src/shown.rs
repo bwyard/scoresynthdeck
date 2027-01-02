@@ -3,9 +3,9 @@
 use deck_core::{
     BEATS, BoxSpec, Choice, Dial, Easy, Effects, GROUPS, Hit, KNOBS, Layer, Level, Line,
     MOST_POINTS, Mix, Mixer, Note, Output, PARTS, Part, Place, Placed, READY, Ready, SAMPLE,
-    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Song, Sound, Special, Starts,
-    Strip, Sweep, SweepDial, SweepName, SweepPoint, Switch, When, Whose, box_specs, named_in,
-    points, sound_at, switch_of,
+    SOUNDS, STEPS, SWITCHES, Sample, SavedRig, SectionName, Shape, Slider, Song, Sound, Special,
+    Starts, Strip, Sweep, SweepDial, SweepName, SweepPoint, Switch, When, Whose, box_specs,
+    named_in, sound_at, switch_of,
 };
 use deck_panel::{Button, Control};
 use deck_recorder::Recorder;
@@ -133,14 +133,27 @@ pub struct ShownRack {
 #[ts(export, rename = "Ready")]
 struct ShownReady {
     name: &'static str,
-    /// The names of its four main sliders, and where each is at first.
-    sliders: Vec<(&'static str, f32)>,
+    /// Its four main sliders.
+    sliders: Vec<ShownSlider>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, rename = "ReadySlider")]
+#[serde(rename_all = "camelCase")]
+struct ShownSlider {
+    name: &'static str,
+    /// Whether it goes through the list of beats.
+    is_in_beats: bool,
 }
 
 pub fn rack() -> ShownRack {
+    let slider = |own: Slider| ShownSlider {
+        name: own.name,
+        is_in_beats: own.is_in_beats(),
+    };
     let ready = |ready: &Ready| ShownReady {
         name: ready.name,
-        sliders: ready.sliders.map(|own| (own.name, own.first)).to_vec(),
+        sliders: ready.sliders.map(slider).to_vec(),
     };
     ShownRack {
         ready: READY.iter().map(ready).collect(),
@@ -404,6 +417,17 @@ struct ShownLayer {
     different: bool,
     /// Whether it has more than one sound that can get a layer of its own.
     splits: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    effects: Option<EffectsOfNotes>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+enum EffectsOfNotes {
+    /// Its notes go through different effects, and it has none for all of them.
+    Different,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -486,7 +510,10 @@ impl ShownLayer {
         Self {
             muted: layer.muted,
             volume: layer.volume,
-            strip: layer.strip,
+            strip: Strip {
+                through: layer.way(),
+                ..layer.strip
+            },
             sounds: (layer.sounds(samples).into_iter())
                 .chain(layer.sound.iter().map(|sound| named_in(samples, sound)))
                 .collect(),
@@ -503,6 +530,9 @@ impl ShownLayer {
             when: layer.when,
             different: false,
             splits: layer.can_split(),
+            effects: layer
+                .has_different_effects()
+                .then_some(EffectsOfNotes::Different),
         }
     }
 }
@@ -545,7 +575,7 @@ impl From<&Recorder> for ShownSong {
             grows: recorder.is_first_loop(),
             mixer: song.mixer,
             rigs: song.rigs.iter().map(|rig| (*rig).into()).collect(),
-            points: points(&song.rigs),
+            points: recorder.as_it_plays().points(),
             kick: song.kick_among(recorder.parts()),
             can_undo: recorder.can_undo(),
             samples: song.samples.iter().map(ShownSample::from).collect(),

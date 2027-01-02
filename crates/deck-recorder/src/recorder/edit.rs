@@ -4,8 +4,8 @@ use super::Recorder;
 use super::recording::Recording;
 use super::undo::{Before, MOST_UNDOS, as_far_as_they_fit, remembered};
 use deck_core::{
-    Arrange, Change, Event, Layer, MOST_FRAMES_IN_A_SONG, Part, Point, Rig, Sample, Sent, Song,
-    Span, Strip, Take, Track, changed,
+    Arrange, Change, Clip, Event, Layer, MOST_FRAMES_IN_A_SONG, Part, Point, Rig, Sample, Sent,
+    Song, Span, Strip, Take, Through, Track, changed,
 };
 use std::sync::Arc;
 
@@ -24,6 +24,10 @@ impl Recorder {
 
     pub(super) fn changed(self, change: Change) -> Self {
         if let Change::Through {
+            what: Sent::Part { .. },
+            ..
+        }
+        | Change::Effects {
             what: Sent::Part { .. },
             ..
         } = change
@@ -60,8 +64,17 @@ impl Recorder {
             before.mixer.kick = guess;
         }
         let has_kick = before.mixer.kick.is_some();
-        let mut next = before.changed(change);
-        if let Change::Rig { .. } = change
+        let mut next = if let Change::Effects { .. } = change {
+            // Who goes through an effect is asked of the pads as they are now.
+            let parts = std::mem::replace(&mut before.parts, self.chosen_parts().to_vec());
+            Song {
+                parts,
+                ..before.changed(change)
+            }
+        } else {
+            before.changed(change)
+        };
+        if let Change::Rig { .. } | Change::Effects { .. } = change
             && !has_kick
         {
             next.mixer.kick = next.mixer.kick.and(guess);
@@ -124,13 +137,23 @@ impl Recorder {
         }
     }
 
-    /// Sends the keys or a pad through an effect. All of one turn is one change.
+    /// Sends the keys or a pad through an effect, or changes the one it has. All of one turn is one change.
     fn sent(self, change: Change) -> Self {
         let goes_on = self.goes_on(change);
-        let song = self.to_save().changed(change);
-        let is_same = song.parts == self.parts;
-        let new: Vec<_> = (0_u8..).zip(song.parts).collect();
-        let mut next = self.with_parts(&new, &[]);
+        let Song {
+            parts, rigs, mixer, ..
+        } = self.to_save().changed(change);
+        let is_same = parts == self.parts;
+        let song = Song {
+            rigs,
+            mixer,
+            ..Song::clone(&self.song)
+        };
+        if is_same && song != *self.song {
+            return self.gone_on_to(Arc::new(song), change);
+        }
+        let new: Vec<_> = (0_u8..).zip(parts).collect();
+        let mut next = self.with_parts_in(song, &new, &[]);
         if goes_on && !is_same {
             next.before.pop();
         }
@@ -175,7 +198,15 @@ impl Recorder {
 
     /// The same with sounds from somewhere else, whose effects come along.
     pub fn with_parts_and_rigs(self, new: &[(u8, Part)], samples: &[Sample], rigs: &[Rig]) -> Self {
-        let first = (Song::clone(&self.song), Vec::with_capacity(new.len()));
+        let mut left = self.chosen_parts();
+        for (part, _) in new {
+            if let Some(part) = left.get_mut(usize::from(*part)) {
+                part.strip.through = Through::default();
+            }
+        }
+        let ways = new.iter().map(|(_, to)| to.strip.through);
+        let song = Song::clone(&self.song).with_room_for(&left, rigs, ways);
+        let first = (song, Vec::with_capacity(new.len()));
         let (song, parts) = new.iter().fold(first, |(song, mut parts), (part, to)| {
             let (song, through) = song.with_rig_of(rigs, to.strip.through);
             let strip = Strip {
@@ -185,6 +216,46 @@ impl Recorder {
             parts.push((*part, Part { strip, ..*to }));
             (song, parts)
         });
+        let steps = self.before.len();
+        let before = self.parts;
+        let mut next = self.with_parts_in(song, &parts, samples);
+        if next.parts != before
+            && let Some(step) = next.before.get_mut(steps.min(MOST_UNDOS - 1))
+        {
+            step.has_brought = true;
+        }
+        next
+    }
+
+    /// Gives parts the sounds back that they had before, with the effects that those went through then.
+    pub fn with_parts_back(self, old: &[(u8, Part)], samples: &[Sample]) -> Self {
+        // Only a sound from somewhere else gives the number of an effect away. Who changes an effect is done with trying.
+        let songs = self.before.iter().map(|before| &before.song).skip(1);
+        let after = songs.chain([&self.song]);
+        let steps: Vec<_> = self.before.iter().zip(after).collect();
+        let since = steps.iter().rev();
+        let tried: Vec<_> = since
+            .take_while(|(before, after)| before.has_brought || before.song.rigs == after.rigs)
+            .filter_map(|(before, _)| before.has_brought.then_some(*before))
+            .collect();
+        let find = |is_same: fn(&Part, &Part) -> bool| {
+            tried.iter().rev().find(|before| {
+                let had = |part: u8| before.parts.as_deref()?.get(usize::from(part));
+                old.iter()
+                    .all(|(part, to)| had(*part).is_some_and(|had| is_same(had, to)))
+            })
+        };
+        // A ready-made sound is no step, so the old one can have been replaced before the first step.
+        let had = find(|had, to| had == to)
+            .or_else(|| find(|had, to| had.strip.through == to.strip.through));
+        match had.map(|before| before.song.rigs.clone()) {
+            Some(rigs) => self.with_parts_and_rigs(old, samples, &rigs),
+            None => self.with_parts(old, samples),
+        }
+    }
+
+    /// The same in a song that has other effects by now. Undo takes them away again too.
+    fn with_parts_in(self, song: Song, parts: &[(u8, Part)], samples: &[Sample]) -> Self {
         let before = Arc::clone(&self.song);
         let count = self.before.len();
         let has_changed = parts.iter().any(|(part, to)| {
@@ -195,8 +266,7 @@ impl Recorder {
             song: Arc::new(song),
             ..self
         }
-        .with_parts(&parts, samples);
-        // Undo takes the effects away again too.
+        .with_parts(parts, samples);
         let last = count.min(MOST_UNDOS - 1);
         if let Some(last) = next.before.get_mut(last).filter(|_| has_changed) {
             last.song = before;
@@ -236,6 +306,7 @@ impl Recorder {
             song: self.song,
             parts: Some(Box::new(old)),
             is_picked: self.is_picked,
+            has_brought: false,
         };
         Self {
             before: as_far_as_they_fit(remembered(next.before, before)),
@@ -264,6 +335,7 @@ impl Recorder {
         let clip = self.as_it_plays().copied(span);
         Self {
             clip_samples: self.song.samples_for(&clip),
+            clip_rigs: self.song.rigs.clone(),
             clip: Arc::new(clip),
             ..self
         }
@@ -271,9 +343,14 @@ impl Recorder {
 
     /// Puts what was copied into a layer or a beat, from this moment on, but not while it records.
     pub fn pasted(self, track: Track, at: i64) -> Self {
-        let next = self
-            .as_it_plays()
-            .pasted(&self.clip, track, at)
+        let song = self.as_it_plays();
+        let (song, clip) = match track {
+            Track::Layer { .. } => self.clip.with_effects_in(song, track, &self.clip_rigs),
+            // A beat plays them with the sound of its pad.
+            Track::Beat { .. } => (song, Clip::clone(&self.clip)),
+        };
+        let next = song
+            .pasted(&clip, track, at)
             .with_samples(&self.clip_samples)
             .with_needed_samples();
         let frames: usize = next.samples.iter().map(|it| it.wave.frames()).sum();
@@ -323,10 +400,15 @@ impl Recorder {
 
     /// With a kept loop as one more layer, but not while it records.
     pub fn with_kept(self, kept: Song) -> Self {
-        let next = Song::clone(&self.song).with_kept(kept);
+        let now = Song {
+            parts: self.chosen_parts().to_vec(),
+            ..Song::clone(&self.song)
+        };
+        let next = now.with_kept(kept);
         let Some(next) = next.filter(|_| self.recording.is_none()) else {
             return self;
         };
-        self.replaced_by(next)
+        let parts = self.song.parts.clone();
+        self.replaced_by(Song { parts, ..next })
     }
 }

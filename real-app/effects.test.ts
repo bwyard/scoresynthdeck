@@ -28,7 +28,7 @@ const LEVEL = 4;
 /** The second box of the echo. */
 const FILTER = 1;
 
-// No page shows these effects yet, so the window sends what such a page would send.
+// The page has no cables, so the window sends these changes by itself.
 const edit = (change: Change) => app.ask('edit', { change });
 const change = (rig: number, how: RigChange) => edit({ kind: 'rig', rig, how });
 const sendPadThrough = (rig: number) =>

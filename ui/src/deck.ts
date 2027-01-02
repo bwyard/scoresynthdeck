@@ -323,7 +323,8 @@ export const deck = {
   hits: (id: number, from: number, to: number, sensitivity: number) =>
     invoke<readonly number[]>('chop', { id, from, to, sensitivity }),
   /** Gives parts other sounds, all in one step for undo. */
-  dress: (parts: readonly (readonly [number, Part])[]) => invoke<Dressed>('dress', { parts }),
+  dress: (parts: readonly (readonly [number, Part])[], isBack = false) =>
+    invoke<Dressed>('dress', { parts, back: isBack }),
   /** Lets a part be heard once as it would be. */
   hearAs: (part: number, voice: Part) => {
     send('hear_as', { part, voice });

@@ -29,7 +29,7 @@
       >{isMoving ? 'Move' : 'Shape'}</Button
     >
     <Button isOn={isEffects} aria-pressed={isEffects} onclick={session.toggleEffects}
-      >Effects</Button
+      >Song effects</Button
     >
     <Button onclick={session.commands.theremin}>Theremin</Button>
     <!-- The microphone has no button of its own beside the screen. -->

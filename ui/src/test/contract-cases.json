@@ -1,6 +1,386 @@
 {
   "same": [
     {
+      "name": "an effect of a layer that is gone gives its place back, and a full deck says so",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "layer", "layer": 0 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        ["edit", { "change": { "kind": "removeLayer", "layer": 0 } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 2 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 3 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 4 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 5 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 6 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 7 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 8 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 9 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 8 },
+              "how": { "kind": "takeOut", "id": 0 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 9 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "an effect has room for twelve things, and the next one is refused",
+      "does": [
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "a pad and a layer get effects in a row, and lose them again",
+      "does": [
+        ["edit", { "change": { "kind": "newLayer" } }],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "svf" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "put", "kindOfBox": "echo" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "shift", "id": 1, "later": false }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "shift", "id": 1, "later": false }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "dial", "id": 0, "dial": 2, "value": 300 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "choice", "id": 0, "choice": 2 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "beats", "id": 1, "beats": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "off", "id": 0, "off": true }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "layer", "layer": 0 },
+              "how": { "kind": "put", "kindOfBox": "level" }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "takeOut", "id": 1 }
+            }
+          }
+        ],
+        [
+          "edit",
+          {
+            "change": {
+              "kind": "effects",
+              "what": { "kind": "part", "part": 1 },
+              "how": { "kind": "takeOut", "id": 0 }
+            }
+          }
+        ],
+        ["undo", {}],
+        ["undo", {}]
+      ]
+    },
+    {
       "name": "the beat is shared with another device",
       "does": [
         ["shared_beat", {}],
@@ -1396,6 +1776,26 @@
     }
   ],
   "understood": [
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "effects",
+          "what": { "kind": "part", "part": 1 },
+          "how": { "kind": "ready", "ready": 0 }
+        }
+      }
+    ],
+    [
+      "edit",
+      {
+        "change": {
+          "kind": "effects",
+          "what": { "kind": "part", "part": 1 },
+          "how": { "kind": "slider", "slider": 0, "value": 0.5 }
+        }
+      }
+    ],
     ["edit", { "change": { "kind": "rig", "rig": 0, "how": { "kind": "ready", "ready": 0 } } }],
     [
       "edit",
@@ -1500,7 +1900,8 @@
               "movement": { "what": 0, "amount": 0, "speed": 0.5, "kind": 0 }
             }
           ]
-        ]
+        ],
+        "back": true
       }
     ],
     [

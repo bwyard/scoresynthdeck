@@ -8,6 +8,9 @@ use crate::strip::Through;
 use score_cables::{Cable, Dial, End, Id, Module, Mover, Patch};
 use serde::{Deserialize, Serialize};
 
+/// A new echo in the row keeps time with the song. This is three quarters of a beat.
+const FIRST_BEATS: u8 = 3;
+
 /// Something to do with an effect of the song.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "types", derive(ts_rs::TS), ts(export))]
@@ -34,6 +37,24 @@ pub enum RigChange {
     /// What came to it goes on to where it went.
     Remove {
         id: u8,
+    },
+    /// A new box at the end of the row. Everything goes through it.
+    Put {
+        kind_of_box: BoxKind,
+    },
+    /// Something in the row goes one place later or earlier. Without a number it is the ready effect.
+    Shift {
+        id: Option<u8>,
+        later: bool,
+    },
+    /// The sound goes past it, or through it again.
+    Off {
+        id: Option<u8>,
+        off: bool,
+    },
+    /// Takes something out of the row, with all its boxes.
+    TakeOut {
+        id: Option<u8>,
     },
     Dial {
         id: u8,
@@ -75,6 +96,19 @@ pub enum RigChange {
 }
 
 impl RigChange {
+    /// Whether something that somebody made is gone after it.
+    #[must_use]
+    pub fn takes_away(self) -> bool {
+        matches!(
+            self,
+            Self::Ready { .. }
+                | Self::Remove { .. }
+                | Self::TakeOut { .. }
+                | Self::Cut { .. }
+                | Self::Still { .. }
+        )
+    }
+
     /// Whether it is one moment of a turn.
     pub(crate) fn is_turn(self) -> bool {
         matches!(
@@ -117,6 +151,12 @@ impl Rig {
     /// The same when it can't be done.
     #[must_use]
     pub fn changed(self, change: RigChange) -> Self {
+        let next = self.done(change).in_a_row();
+        let has_all_cables = next.row.wired(&next.patch, |_| true).is_some();
+        if has_all_cables { next } else { self }
+    }
+
+    fn done(self, change: RigChange) -> Self {
         match change {
             RigChange::Ready { ready: None } => Self::default(),
             // Another effect in its place stays in the row.
@@ -133,6 +173,16 @@ impl Rig {
             RigChange::Remove { id } => self
                 .with_patch(|patch| Some(without(patch, id)))
                 .with_beats(id, None),
+            RigChange::Put { kind_of_box } => self.with_last(kind_of_box),
+            RigChange::Shift { id, later } => Self {
+                row: self.row.shifted(id, later),
+                ..self
+            },
+            RigChange::Off { id, off } => Self {
+                row: self.row.switched(id, off),
+                ..self
+            },
+            RigChange::TakeOut { id } => self.without_unit(id),
             RigChange::Dial {
                 id,
                 dial: at,
@@ -166,6 +216,49 @@ impl Rig {
         Self {
             patch: change(&self.patch).unwrap_or(self.patch),
             ..self
+        }
+    }
+
+    fn with_last(self, kind: BoxKind) -> Self {
+        let Ok((patch, Id(id))) = self.patch.put(kind.fresh()) else {
+            return self;
+        };
+        Self {
+            patch,
+            row: self.row.with(id),
+            ..self
+        }
+        .with_beats(id, None)
+        .in_time(id, Some(FIRST_BEATS))
+    }
+
+    fn without_unit(self, unit: Option<u8>) -> Self {
+        if !self.row.has(unit) {
+            return self;
+        }
+        let boxes = self.row.boxes_of(&self.patch, unit);
+        let rest = boxes.fold(self, |rest, id| {
+            Self {
+                patch: rest.patch.remove(id),
+                ..rest
+            }
+            .with_beats(id.0, None)
+        });
+        let rest = if unit.is_none() {
+            // Nothing is left that the sliders could turn.
+            Self {
+                ready: None,
+                sliders: Self::default().sliders,
+                patch: rest.patch.cut(End::In, End::Out),
+                ..rest
+            }
+        } else {
+            rest
+        };
+        if rest.is_empty() {
+            Self::default()
+        } else {
+            rest
         }
     }
 

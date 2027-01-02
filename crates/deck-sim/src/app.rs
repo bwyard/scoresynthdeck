@@ -934,10 +934,18 @@ impl App {
         let back = self.look(|recorder| recorder.song().placed_anew(recorder.parts(), change));
         // The song may go on from another moment then, so what is held ends here.
         let now = matches!(change, Change::Bars { .. }).then(|| self.wires.position());
+        let mut has_room = true;
         let is_new = self.change(Order::Song, |recorder| match now {
             Some(now) => self.with_ahead(recorder.let_go(now)).edited(change),
+            None if recorder.has_no_room_for(change) => {
+                has_room = false;
+                recorder
+            }
             None => recorder.edited(change),
         });
+        if !has_room {
+            return Err(stage::NO_ROOM.into());
+        }
         // It comes back with the moment of the song it was turned at.
         let turned = match change {
             Change::Effect { dial, value } => Some(Event::Effect { dial, value }),
@@ -956,6 +964,17 @@ impl App {
             self.hear(how);
         }
         Ok(self.shown_song())
+    }
+
+    /// The same, and tells the window when a sound is another one now, such as with an effect of its own.
+    pub fn edit_in(&self, change: Change, window: &impl Window) -> Result<ShownSong, String> {
+        let before = self.look(|recorder| *recorder.parts());
+        let song = self.edit(change)?;
+        let now = self.look(|recorder| *recorder.parts());
+        if now != before {
+            window.tell("parts", now);
+        }
+        Ok(song)
     }
 
     /// Lets the note that this change is about be heard once, as it is now. It changes nothing.
