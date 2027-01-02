@@ -1,13 +1,15 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
+import type { Change } from '../ui/src/types/Change';
+import type { Song } from '../ui/src/types/Song';
 import type { App } from './app';
 import { openSoundFile } from './sound-file';
 import { until } from './until';
 
 const AUDIBLE = 0.02;
 const SILENT = 0.0005;
-const PAGES = ['Main', 'Beat', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
+const PAGES = ['Main', 'Beat grid', 'Songs', 'Build', 'Settings', 'Help', 'Sounds'];
 
 export const GROUPS = '.device [aria-label="Groups of sounds"] button';
 export const SOUNDS = '.device :not(nav) > [data-scrolls] button';
@@ -41,26 +43,26 @@ export const waitForRecording = async (app: App, words: string) => {
   }
 };
 
-/** Saves the song, and opens the sound file that is made. */
-export const saveSong = async (app: App) => {
+/** Exports the song, and opens the sound file that is made. */
+export const exportSong = async (app: App) => {
   const find = async () => /(song-\d+)\.wav$/.exec(await app.text(STATUS))?.[1];
-  await app.press('Save');
+  await app.press('Export');
   await until(
     async () => (await find()) !== undefined,
-    () => 'the song is not saved',
+    () => 'the song is not exported',
   );
   const name = (await find()) ?? '';
   return { name, file: openSoundFile(join(app.songs, `${name}.wav`)) };
 };
 
-/** The same for a song that was saved before. It keeps its name, so only its file tells when it is done. */
-export const saveAgain = async (app: App, name: string) => {
+/** The same for a song that was exported before. It keeps its name, so only its file tells when it is done. */
+export const exportAgain = async (app: App, name: string) => {
   const path = join(app.songs, `${name}.wav`);
   const before = statSync(path).mtimeMs;
-  await app.press('Save');
+  await app.press('Export');
   await until(
     () => statSync(path).mtimeMs > before,
-    () => 'the song is not saved again',
+    () => 'the song is not exported again',
   );
   return openSoundFile(path);
 };
@@ -120,10 +122,7 @@ export const writesNotes = async (app: App) => {
     await act();
     await app.pressOnScreen('Close');
   };
-  // Pressed on its own page, Build goes back to Main.
-  await app.pressOnScreen('Main');
-  await app.pressOnScreen('Build');
-  await app.pressOnScreen('Notes');
+  await openNotes(app);
   await app.press('Note 60');
   await shows([]);
   await hearNote('Add C4', 60);
@@ -172,10 +171,10 @@ export const writesNotes = async (app: App) => {
 
 /** The steps can only be counted on the page that shows them. */
 export const showsEmptyBeat = async (app: App) => {
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await until(
     async () => (await app.texts(STEPS)).length > 0,
-    () => 'the page Beat shows no steps',
+    () => 'the steps of one sound are not there',
   );
   await until(
     async () => (await app.texts(STEPS_ON)).length === 0,
@@ -275,7 +274,22 @@ const lookAtFamilies = async (app: App) => {
 const ALL_SOUNDS = 'Show all sounds';
 const ONE_SOUND = 'Show one sound';
 
-/** Beat with short steps, which take the most room, and its box More. It ends on Main. */
+const lookInGrid = async (app: App) => {
+  const { mistakesOn } = createLook(app);
+  await goBy(app, ['Main', 'Beat grid', 'Add', 'Add this sound']);
+  await until(
+    async () => (await app.texts(STEPS)).length > 0,
+    () => 'the new row does not come',
+  );
+  const inRows = await mistakesOn('Beat grid');
+  await app.pressOnScreen('More');
+  const inMore = await mistakesOn('Beat grid, More');
+  await app.pressOnScreen('Close');
+  // The real deck has Undo beside its screen, and not in the window.
+  await goBy(app, ['Main', 'Build', 'More', 'Layers', 'Take this layer out', 'Main']);
+  return [...inRows, ...inMore];
+};
+
 const lookInBeat = async (app: App) => {
   const { mistakesOn } = createLook(app);
   const shows = (words: string) =>
@@ -287,10 +301,10 @@ const lookInBeat = async (app: App) => {
     await app.pressOnScreen(button);
     await app.pressOnScreen(button);
   };
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await until(
     async () => (await app.texts(STEPS)).length > 0,
-    () => 'the page Beat shows no steps',
+    () => 'the steps of one sound are not there',
   );
   // Only "More controls" has room for all sounds at once. There the length of a step has its own buttons.
   const hasAll = (await app.text('.device')).includes(ONE_SOUND);
@@ -305,7 +319,7 @@ const lookInBeat = async (app: App) => {
   };
   const withAll = hasAll ? await lookAtAll() : [];
   await app.pressOnScreen('More');
-  await shows('Other sounds');
+  await shows('A step is');
   await twice('Shorter steps');
   const inMore = await mistakesOn('Beat, More');
   await app.pressOnScreen('Close');
@@ -326,19 +340,12 @@ const lookBehindButtons = async (app: App) => {
   const inFind = await lookBehind(FIND, async () => (await app.texts(GROUPS)).length === 0);
   await app.pressOnScreen('Main');
   const inShape = await lookBehind('Shape', async () =>
-    (await app.text('.device .knobs')).startsWith('Start'),
+    (await app.text('.device .knobs')).startsWith('Attack'),
   );
   const inMove = await lookBehind('Shape', async () =>
     (await app.text('.device .knobs')).includes('How much'),
   );
   await app.pressOnScreen('Move');
-  const inMix = await lookBehind('Groups', async () =>
-    (await app.text('.device .knobs')).startsWith('Fade'),
-  );
-  const inSpeakers = await lookBehind('Speakers', async () =>
-    (await app.text('.device')).includes('Where it comes from'),
-  );
-  await app.pressOnScreen('Main');
   const inTheremin = await lookBehind('Theremin', async () =>
     (await app.text('.device')).includes('right is higher'),
   );
@@ -361,7 +368,7 @@ const lookBehindButtons = async (app: App) => {
   const inButtons = await lookInSettings('Buttons', 'Put all back');
   const inNews = await lookInSettings("What's new", 'What each version brought');
   const inLicences = await lookInSettings('Licences', 'Thank you all');
-  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Hold notes');
+  const inMidi = await lookInSettings('MIDI knobs and pedals', 'Sustain');
   const inShows = await lookInSettings('Which sounds show', 'Off only hides them');
   await app.pressOnScreen('Main');
   const inEffects = await lookBehind('Effects', async () =>
@@ -377,11 +384,13 @@ const lookBehindButtons = async (app: App) => {
     () => 'Take out does not take the empty part away',
   );
   // It opens the first layer, or the beat when there is none.
+  await app.pressOnScreen('More');
+  await app.pressOnScreen('Layers');
   const inNotes = await lookBehind('Notes', async () => (await app.texts(SHOWN)).length > 0);
   const inShown = await lookBehind('What to show', async () => (await app.texts(LIST)).length > 0);
   await app.pressOnScreen('Close');
   const inNotesMore = await lookBehind('More', async () =>
-    (await app.text('.device')).includes('Keys write'),
+    (await app.text('.device')).includes('Pick lines'),
   );
   const inNewLayer = await lookBehind('New layer', async () =>
     (await app.text('.device')).includes('then press Add'),
@@ -394,35 +403,14 @@ const lookBehindButtons = async (app: App) => {
   const inLayers = await lookBehind('Layers', async () =>
     (await app.text('.device .knobs')).includes('How loud'),
   );
-  const inSlowMove = await lookBehind('Slow move', async () =>
-    (await app.text('.device .knobs')).includes('What moves'),
-  );
-  // The layer that was chosen last can be a voice, which has no filter.
-  const hasMove = async () => /(Filter|Echo) move/.test(await app.text('.device'));
-  const inMoved = await lookBehind('Make it', hasMove);
-  // The deck itself has no Undo in its window.
-  await app.pressOnScreen('Take this layer out');
-  await until(
-    async () => !(await hasMove()),
-    () => 'the slow move is not taken out',
-  );
   const inLoops = await lookBehind('Kept loops', async () =>
     (await app.text('.device')).includes('Nothing is kept yet'),
   );
   await app.pressOnScreen('Layers');
   await app.pressOnScreen('All parts');
-  await app.pressOnScreen('More');
-  const inOnlyHere = await lookBehind('Play it again later', async () =>
-    (await app.text('.device')).includes('Only here'),
-  );
-  const inHere = await lookBehind('Only here', async () =>
-    (await app.text('.device')).includes('and nowhere else'),
-  );
-  await app.pressOnScreen('Close');
-  await app.pressOnScreen('Take out');
   await app.pressOnScreen('Take out');
   await app.pressOnScreen('Songs');
-  const inApart = await lookBehind('Save its layers apart', async () =>
+  const inApart = await lookBehind('Export its layers apart', async () =>
     (await app.text('.device')).includes('A sound file of every layer'),
   );
   await app.pressOnScreen('Main');
@@ -430,8 +418,6 @@ const lookBehindButtons = async (app: App) => {
     ...inFind,
     ...inShape,
     ...inMove,
-    ...inMix,
-    ...inSpeakers,
     ...inTheremin,
     ...inDraw,
     ...inEasier,
@@ -452,11 +438,7 @@ const lookBehindButtons = async (app: App) => {
     ...inNewLayer,
     ...inMore,
     ...inLayers,
-    ...inSlowMove,
-    ...inMoved,
     ...inLoops,
-    ...inOnlyHere,
-    ...inHere,
     ...inApart,
   ];
 };
@@ -469,7 +451,8 @@ export const TEXTS = [
   { where: 'every page and every group of sounds', look: lookAtPages },
   { where: 'every family of sounds', look: lookAtFamilies },
   { where: 'every page behind another one', look: lookBehindButtons },
-  { where: 'Beat with short steps', look: lookInBeat },
+  { where: 'the beat grid with a row', look: lookInGrid },
+  { where: 'a beat with short steps', look: lookInBeat },
 ] as const;
 
 export const expectRoom = async (app: App) => {
@@ -478,11 +461,17 @@ export const expectRoom = async (app: App) => {
 };
 /** The bytes of the sound file of the song that is open. */
 export const soundOf = async (app: App) => {
-  const { name } = await saveSong(app);
+  const { name } = await exportSong(app);
   return readFileSync(join(app.songs, `${name}.wav`));
 };
-export const openNotes = async (app: App) => {
-  await app.pressOnScreen('Main');
-  await app.pressOnScreen('Build');
-  await app.pressOnScreen('Notes');
-};
+/** The window only knows of it after a change that it makes itself. */
+export const changeSong = (app: App, change: Change) => app.ask<Song>('edit', { change });
+/** One button after the other. It begins on Main, because a page goes back there when its button is pressed again. */
+const goBy = (app: App, names: readonly string[]) =>
+  names.reduce(async (before, name) => {
+    await before;
+    await app.pressOnScreen(name);
+  }, Promise.resolve());
+export const openNotes = (app: App) => goBy(app, ['Main', 'Build', 'More', 'Layers', 'Notes']);
+export const openSteps = (app: App) =>
+  goBy(app, ['Main', 'Beat grid', 'More', 'Steps of this sound']);

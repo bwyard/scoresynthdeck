@@ -29,7 +29,7 @@ The app is meant to be played with hardware, and to play other hardware. So neit
 
 - 54 of the files in `deck-core` need each other in one circle. So they can't be cut apart as they are
 - In `deck-sim` 14 files do
-- The jobs need no other file of `deck-sim`
+- What a MIDI message means for the jobs is in `midi/touches.rs` of `deck-sim`. What they do is in `deck-controls`
 
 ## The crates
 
@@ -47,7 +47,7 @@ From low to high. Each may use the ones above it in the list.
 | `deck-effects` | the sound goes through effects, in rows, and the limiter | `racks`, `row`, `ready`, `effects`, `limiter` |
 | `deck-hands` | what somebody plays: chords, arpeggios, repeats, tapping, words | `hands`, `easy`, `repeats`, `tapping`, `words` |
 | `deck-engine` | joins all of it and plays the song | `deck`, `player`, `table`, `ringing` |
-| `deck-controls` | what each button, knob, pad and pedal does, wherever it is, and which lights are on | parts of `deck-sim` and of the window |
+| `deck-controls` | what each button, knob, pad and pedal does, wherever it is, and which lights are on | the list of actions and the jobs are there. The lights, and which key or button of the deck does what, are still in the window |
 | `deck-recorder` | what is played goes into the song, with Undo | is there |
 | `deck-files` | songs, kits, samples, shows and sound files on the disk | is there |
 | `deck-midi` | notes, knobs and the clock from and to other gear | `midi`, `beat`, `pulse` |
@@ -63,6 +63,6 @@ The apps move to `apps/`: the PC app (now `deck-sim`), and later the one for the
 2. `deck-song`: opens the big circle. The settings of a sound are data and go here, what makes the sound goes to
    `deck-voices`. It is the hardest step
 3. `deck-voices`, `deck-effects`, `deck-hands`. What is left of `deck-core` is `deck-engine`
-4. `deck-midi`, `deck-audio` and `deck-controls`, and the app moves to `apps/`
+4. `deck-midi`, `deck-audio` and the rest of `deck-controls`, and the app moves to `apps/`
 
 One crate is one pull request, with nothing else in it.

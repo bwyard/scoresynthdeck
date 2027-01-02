@@ -1,9 +1,9 @@
 //! The speakers and microphones there are, and which of them somebody chose.
 
 use crate::beat::ChosenBeat;
-use crate::jobs::{Assigned, USUAL_BEND};
 use cpal::traits::{DeviceTrait, HostTrait};
 use cpal::{Device, DeviceId, Host};
+use deck_controls::{Assigned, USUAL_BEND};
 use deck_files::disk::Place;
 use deck_files::free_file;
 use serde::{Deserialize, Serialize};

@@ -1,7 +1,7 @@
 //! Which samples a song needs. It takes them along, and lets go of those that nothing plays any more.
 
 use crate::sample::{SAMPLE, Sample};
-use crate::song::Song;
+use crate::song::{Layer, Song};
 use crate::span::Clip;
 use crate::synth::Part;
 use std::collections::BTreeSet;
@@ -22,9 +22,8 @@ impl Clip {
 impl Song {
     /// Of everything that is played, also in parts that are not open and layers that are off.
     pub fn sample_ids(&self) -> BTreeSet<u64> {
-        let notes = self.all_layers().flat_map(|layer| &layer.notes);
-        let voices = notes.map(|note| &note.voice).chain(&self.parts);
-        voices.filter_map(sample_of).collect()
+        let voices = self.all_layers().flat_map(Layer::voices);
+        voices.chain(&self.parts).filter_map(sample_of).collect()
     }
 
     /// The samples that this clip needs. Another song can get it, which does not have them yet.
@@ -69,8 +68,9 @@ impl Song {
 
     /// Whether a version from before the sampler can open it.
     pub fn has_no_samples(&self) -> bool {
-        let notes = self.all_layers().flat_map(|layer| &layer.notes);
-        let mut voices = notes.map(|note| &note.voice).chain(&self.parts);
-        voices.all(|part| part.sample.is_none() && part.stops == 0)
+        let voices = self.all_layers().flat_map(Layer::voices);
+        voices
+            .chain(&self.parts)
+            .all(|part| part.sample.is_none() && part.stops == 0)
     }
 }

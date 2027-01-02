@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import {
   STEPS_ON,
   TEXTS,
   waitForRecording,
+  openSteps,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -70,7 +71,7 @@ describe('the window on a computer', () => {
   it('plays a beat round and round, until it is stopped', async () => {
     await app.press('Pad 1');
     await hearNothing(app);
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
@@ -132,11 +133,19 @@ describe('the window on a computer', () => {
     await app.press('Stop');
   });
 
-  it('saves the song as a sound file, and opens it again', async () => {
+  it('saves the song without a sound file, exports one, and opens the song again', async () => {
+    const files = () =>
+      readdirSync(app.songs)
+        .filter((name) => /^song-.*\.(json|wav)$/.test(name))
+        .toSorted();
     await app.press('Save');
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
+    expect(files()).toEqual([expect.stringMatching(/\.json$/)]);
+
+    await app.press('Export');
     await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
     const file = /song-\d+\.wav$/.exec(await app.text(STATUS))?.[0] ?? '';
-    expect(existsSync(join(app.songs, file)), `${file} is in the folder`).toBe(true);
+    expect(files()).toEqual([file.replace('.wav', '.json'), file]);
 
     await app.press('New');
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(0);
@@ -148,7 +157,7 @@ describe('the window on a computer', () => {
     await app.pressOnScreen(await app.text(SAVED));
     await expect.poll(() => app.texts(LAYERS)).toHaveLength(1);
     await app.press('Pad 1');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     await app.pressOnScreen('Main');
   });
@@ -174,7 +183,7 @@ describe('the window on a computer', () => {
     const open = app.ear.most();
     await hearNothing(app);
     await app.pressOnScreen('Shape');
-    await app.set('Filter', '10');
+    await app.set('Cutoff', '10');
     await expect.poll(() => app.text('.screen .line')).toContain('changed');
     await hearNothing(app);
     app.ear.forget();
@@ -183,7 +192,7 @@ describe('the window on a computer', () => {
     expect(app.ear.most()).toBeLessThan(open / 2);
     // Soft, but not gone.
     expect(app.ear.most()).toBeGreaterThan(0.002);
-    await app.set('Filter', '100');
+    await app.set('Cutoff', '100');
     await app.pressOnScreen('Shape');
     await app.pressOnScreen('Move');
   });

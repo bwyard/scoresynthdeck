@@ -15,8 +15,8 @@
 <div class="page">
   <Where
     news={session.news}
-    path={['Build', whereText(tape.song), 'Pull into time']}
-    next="For notes that were played early or late"
+    path={['Build', whereText(tape.song), 'Quantize']}
+    next="Moves each note to the nearest step"
   >
     <Button onclick={() => session.show('layers')}>Layers</Button>
   </Where>
@@ -60,12 +60,12 @@
         more="Further"
         onturn={pulling.turnStrength}
       />
-      <Button onclick={pulling.pull}>Pull this layer</Button>
+      <Button onclick={pulling.pull}>Quantize this layer</Button>
     {/if}
   </section>
   <small>
     Only the start of a note moves, and it stays as long as it was. Two equal notes on one step
-    become one. The microphone and the theremin are never pulled.
+    become one. The microphone and the theremin never move.
   </small>
 </div>
 
@@ -90,7 +90,7 @@
     align-items: center;
     align-content: start;
     gap: 0.4em 0.8em;
-    /* So that the page stays still when a layer has nothing to pull. */
+    /* So that the page stays still when a layer has no notes to move. */
     min-height: 7em;
   }
   section > :global(button) {

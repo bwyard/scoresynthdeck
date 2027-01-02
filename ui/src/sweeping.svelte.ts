@@ -3,7 +3,7 @@ import { type Listed, listKnobs } from './dials';
 import { EFFECT_DIALS } from './effects';
 import type { Layering } from './layering.svelte';
 import { inRange } from './notes';
-import { SHAPE_DIALS } from './shape';
+import { SHAPE_DIALS, shapeName } from './shape';
 import { barsText, TICKS_IN_BAR } from './song';
 import { straightMove } from './slope';
 import { isSameDial } from './sweep';
@@ -16,7 +16,7 @@ import type { SweepDial } from './types/SweepDial';
 type Knob = { readonly name: string; readonly dial: SweepDial };
 
 /** From closed to open is what most songs need before a drop. */
-const FIRST = 'Filter';
+const FIRST = shapeName('cutoff');
 const PERCENTS = Array.from({ length: 21 }, (_, at) => at * 5);
 const FROM = 20;
 const TO = 100;

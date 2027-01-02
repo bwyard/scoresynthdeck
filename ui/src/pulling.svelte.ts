@@ -36,9 +36,10 @@ const STRENGTH_KNOB = 3;
 
 /** Why a layer has nothing to pull, if it has not. */
 export const stays = (layer: Layer | undefined) => {
-  if (!layer) return 'The beat is in time already. Choose a layer with + to pull what you played.';
+  if (!layer)
+    return 'The beat is in time already. Choose a layer with + to quantize what you played.';
   if (layer.notes.length > 0) return undefined;
-  if (layer.sweep) return 'This turns a knob. It has no notes to pull.';
+  if (layer.sweep) return 'This turns a knob. It has no notes to quantize.';
   if (layer.lines.length > 0) return 'This is a line of the theremin. It stays as it is.';
   return layer.sounds.length > 0
     ? 'This is what the microphone recorded. It stays as it is.'
@@ -50,10 +51,9 @@ const beginsOf = (layer: Layer | undefined) => layer?.notes.map(({ at }) => at).
 
 const pulledText = ({ grid, howFar }: Pull) => {
   const way = howFar === 100 ? '' : `${strengthText(howFar)} of the way `;
-  return `Pulled ${way}to the nearest ${gridText(grid)}. Undo brings it back`;
+  return `Quantized ${way}to the nearest ${gridText(grid)}. Undo brings it back`;
 };
 
-/** Pull into time. It is for playing, so no song has it, and it is off when the app begins. */
 export const createPulling = ({ deck, tape, layering, say }: Around) => {
   let grid = $state.raw(FIRST_GRID);
   let recorded = $state<Recorded>('off');

@@ -12,8 +12,11 @@
 <Button title="Begins another song. This one stays in Songs" note="empty song" onclick={tape.begin}
   >New</Button
 >
-<Button title="Makes a sound file of the song" note="sound file" onclick={session.commands.save}
+<Button title="Keeps this song in Songs" note="this song" onclick={session.commands.save}
   >Save</Button
+>
+<Button title="Makes a sound file of the song" note="sound file" onclick={tape.exportSound}
+  >Export</Button
 >
 <Button
   title="Opens another song. This one stays in the list"

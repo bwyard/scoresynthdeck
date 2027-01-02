@@ -7,9 +7,11 @@ import { PIANO, TURN } from './parts';
 import {
   type Dial,
   DIALS,
+  heardAt,
   isPartOff,
   isSameLine,
-  NO_STRIP,
+  placeFor,
+  putAt,
   stripOf,
   textOf,
   turnedTo,
@@ -19,9 +21,11 @@ import {
 import type { Tape } from './tape.svelte';
 import { createTurns } from './turns';
 import type { Change } from './types/Change';
+import type { Layer } from './types/Layer';
 import type { Part } from './types/Part';
 import type { Sent } from './types/Sent';
 import type { Solo } from './types/Solo';
+import type { Speakers } from './types/Speakers';
 
 /** The mixer has a volume from 0 to 1 for everything. A layer can be twice as loud as it was made. */
 const LAYER_MOST = 2;
@@ -63,12 +67,17 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
   const solo = $derived(
     alone && (alone.solo.kind === 'part' || alone.at === here) ? alone.solo : null,
   );
+  const sideOf = (part: number) => (part === PIANO ? song.mix.keys : song.mix.beat).speakers;
+  const heard = (of: Part | Layer, speakers: Speakers) => {
+    const strip = stripOf(of);
+    return { ...strip, place: heardAt(strip.place, speakers) };
+  };
   const lines = $derived<readonly Line[]>([
     ...parts().map((part, at) => ({
       which: { kind: 'part', part: at } as const,
       name: at === PIANO ? `Piano keys: ${name(at)}` : `${String(at)} ${name(at)}`,
       isOff: isPartOff(song.mixer, at),
-      values: { ...stripOf(part), volume: part.volume },
+      values: { ...heard(part, sideOf(at)), volume: part.volume },
     })),
     // A slow move has no sound of its own.
     ...song.layers.flatMap((one, at) =>
@@ -79,7 +88,7 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
               which: { kind: 'layer', layer: at } as const,
               name: `Layer ${String(at + 1)}: ${layerName(one)}`,
               isOff: one.muted,
-              values: { ...stripOf(one), volume: one.volume / LAYER_MOST },
+              values: { ...heard(one, one.output.speakers), volume: one.volume / LAYER_MOST },
             },
           ],
     ),
@@ -111,23 +120,17 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
         return;
       }
       const { part } = which;
+      const sent = dial === 'place' ? placeFor(value, sideOf(part)) : value;
       deck.play(
-        dial === 'volume' ? { kind: 'volume', part, value } : { kind: 'strip', part, dial, value },
+        dial === 'volume'
+          ? { kind: 'volume', part, value }
+          : { kind: 'strip', part, dial, value: sent },
       );
     });
-  /** Pads and keys in the middle go where Groups says, and that can be another side. */
-  const isByGroups = (which: Which, dial: Dial, value: number) => {
-    const { beat, keys } = song.mix;
-    const { speakers } = which.kind === 'part' && which.part === PIANO ? keys : beat;
-    const isMiddle = value === NO_STRIP.place && speakers !== 'both';
-    return which.kind === 'part' && dial === 'place' && isMiddle;
-  };
-  const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) => {
-    if (isByGroups(which, dial, value)) return 'Groups';
-    return which.kind === 'layer' && dial === 'volume'
+  const wordsFor = ({ which }: Pick<Line, 'which'>, dial: Dial, value: number) =>
+    which.kind === 'layer' && dial === 'volume'
       ? String(Math.round(value * LAYER_MOST * 100))
       : textOf(dialNamed(dial) ?? { dial, name: '', ends: ['', ''] }, value);
-  };
 
   const sliderFor = (dial: Dial, knob: number): Slider[] => {
     const named = dialNamed(dial);
@@ -255,8 +258,8 @@ export const createMixer = ({ deck, tape, parts, selected, select, name, say }: 
         void setWhole(knob, () => value);
         return;
       }
-      const dial = DIALS[knob]?.dial;
-      if (dial && line) void set(line, dial, () => value);
+      const named = DIALS[knob];
+      if (named && line) void set(line, named.dial, () => putAt(named, value));
     },
     turnBy: (knob: number, clicks: number) => {
       if (isWhole) {

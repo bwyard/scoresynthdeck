@@ -2,7 +2,7 @@
 //! of tune and slides to its note, and that loses its low tones before its high ones.
 //!
 //! Different here: how far it slides and how long it rings have a knob, a note rings equally long at every
-//! sample rate, and the string rattles on its bridge.
+//! sample rate, the string rattles on its bridge, and the pluck does not push it to one side, where it would stay.
 
 use crate::hands::Note;
 use crate::line::Lines;
@@ -11,6 +11,7 @@ use crate::string::{Loss, Tuning, Vibration};
 use crate::voice::{Model, Stepped};
 use deck_sounds::Knobs;
 use prime_osc::{AdsrParams, AdsrStage, AdsrState, adsr_step};
+use std::f32::consts::TAU;
 
 const PLUCK: AdsrParams = AdsrParams {
     attack: 0.001,
@@ -20,6 +21,9 @@ const PLUCK: AdsrParams = AdsrParams {
 };
 /// Leaves room for the loudest pluck.
 const STRENGTH: f32 = 0.42;
+/// Everything in the pluck that is slower than this part of the note is left out. It would push the string aside, and
+/// there it would stay.
+const SLOWEST: f32 = 0.25;
 const SLIDE_SECONDS: f32 = 0.25;
 /// The furthest it starts from its note, as a part of it.
 const FURTHEST_SLIDE: f32 = 0.08;
@@ -34,6 +38,8 @@ const RATTLE: f32 = 2.5;
 pub(crate) struct Sitar {
     string: Vibration,
     pluck: AdsrState,
+    /// What the pluck pushes to one side.
+    leaning: f32,
     seed: u32,
     strength: f32,
     /// How far out of tune this pluck is, from -1 to 1.
@@ -47,6 +53,7 @@ pub(crate) struct Sitar {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Settings {
     tuning: Tuning,
+    leaning: f32,
     slide: f32,
     slide_step: f32,
     buzz: f32,
@@ -63,6 +70,7 @@ impl Sitar {
         Self {
             string: Vibration::STILL,
             pluck: AdsrState::IDLE,
+            leaning: 0.0,
             seed,
             strength: STRENGTH * note.velocity / rounds.sqrt(),
             aside,
@@ -107,6 +115,7 @@ impl Model for Sitar {
         };
         Settings {
             tuning: Tuning::new(note, note.hz, loss),
+            leaning: share(1.0 / (TAU * SLOWEST * note.hz), note.dt()),
             slide: slide * FURTHEST_SLIDE,
             slide_step: note.dt() / SLIDE_SECONDS,
             buzz,
@@ -122,9 +131,12 @@ impl Model for Sitar {
         let vibrated = self.string.step(line, &tuning, held);
         let (loud, pluck) = adsr_step(self.pluck, &PLUCK, true, now.dt);
         let (hiss, seed) = noise(self.seed);
+        let push = self.strength * loud * hiss;
+        let leaning = follow(self.leaning, push, now.leaning);
         let next = Self {
             string: vibrated.string,
             pluck,
+            leaning,
             seed,
             slide: (self.slide - now.slide_step).max(0.0),
             ..self
@@ -133,7 +145,7 @@ impl Model for Sitar {
         Stepped {
             model,
             sound,
-            into: [vibrated.back + self.strength * loud * hiss, 0.0],
+            into: [vibrated.back + push - leaning, 0.0],
         }
     }
 

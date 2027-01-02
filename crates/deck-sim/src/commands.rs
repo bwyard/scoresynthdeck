@@ -3,15 +3,15 @@
 // Tauri hands the app to every command by value.
 #![allow(clippy::needless_pass_by_value)]
 
-use crate::apart::{self, LayerApart, SavedApart};
+use crate::apart::{self, ExportedApart, LayerApart};
 use crate::app::{App, is_device};
 use crate::beat::{BeatWay, SharedBeat};
 use crate::clicks::{self, ClickFile, ClickNote};
 use crate::gear::Gear;
-use crate::jobs::{Handle, Midi};
 use crate::loops::{self, KeptLoop};
 use crate::sampler_commands;
 use crate::shown::{Dressed, Everything, Show, ShownSong, groups, rack, sampler, sounds, switches};
+use deck_controls::{Handle, Midi};
 use deck_core::{Change, Event, Grid, NoteChange, Order, Point, Pull, Solo, Span, Track};
 use deck_files::Saved;
 use deck_files::shows::List;
@@ -63,8 +63,9 @@ pub fn given_to<R: Runtime>(builder: Builder<R>, app: App) -> Builder<R> {
         pause,
         microphone,
         save,
+        export_sound,
         layers_apart,
-        save_apart,
+        export_apart,
         stop_apart,
         keep_loop,
         kept_loops,
@@ -279,10 +280,10 @@ pub fn hold_effect(app: State<App>, rig: u8, throw: bool, freeze: bool) {
     app.wires.order(Order::HoldEffect { rig, throw, freeze });
 }
 
-/// Says which part the knobs of MIDI devices change from now on.
+/// Says which part the knobs of MIDI devices change from now on, or which layer.
 #[tauri::command]
-pub fn knobs_turn(app: State<App>, part: u8) {
-    app.knobs_turn(part);
+pub fn knobs_turn(app: State<App>, part: u8, layer: Option<usize>) {
+    app.knobs_turn(part, layer);
 }
 
 #[tauri::command]
@@ -409,9 +410,13 @@ pub fn volume(app: State<App>, value: f32) {
 #[tauri::command]
 pub async fn save(app: State<'_, App>) -> Answer<String> {
     let folder = app.folder()?;
-    let (name, song) = app.save_in(folder)?;
-    deck_files::save_sound(folder, &name, song).map_err(in_words)?;
-    Ok(name)
+    app.save_in(folder).map(|(name, _)| name)
+}
+
+#[tauri::command]
+pub async fn export_sound(app: State<'_, App>) -> Answer<String> {
+    let folder = app.folder()?;
+    app.export_in(folder)
 }
 
 /// Every layer that would get a sound file, and those that are off.
@@ -422,13 +427,13 @@ pub fn layers_apart(app: State<App>, whole: bool) -> Vec<LayerApart> {
 
 /// Makes a sound file of every layer, in a folder of their own. It tells which one it is at.
 #[tauri::command]
-pub async fn save_apart<R: Runtime>(
+pub async fn export_apart<R: Runtime>(
     app: State<'_, App>,
     window: AppHandle<R>,
     whole: bool,
-) -> Answer<SavedApart> {
+) -> Answer<ExportedApart> {
     let folder = app.folder()?;
-    app.save_apart_in(folder, whole, &window)
+    app.export_apart_in(folder, whole, &window)
 }
 
 /// Makes no more files after this one, and keeps none of them.

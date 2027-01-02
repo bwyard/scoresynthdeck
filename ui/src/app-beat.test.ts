@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { button, inMore, open } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, inMore, open, openSteps } from './test/app';
 
 describe('the beat on the deck', () => {
   it('puts the sound of the pad that was hit on the steps that are touched', async () => {
     const { deck, user } = await open({ device: true });
-    await user.click(button('Beat'));
+    await openSteps(user);
     deck.tell('live', { kind: 'noteOn', part: 3, note: 35, velocity: 1 });
     expect(await screen.findByText('Kick B1', { selector: 'strong' })).toBeVisible();
     await user.click(button('Step 5'));
@@ -16,10 +16,10 @@ describe('the beat on the deck', () => {
   });
 
   it('shows with dots and names what else plays, and lights the name of what is heard', async () => {
-    const { deck, user } = await open({ device: true });
+    const { deck, user } = await open({ device: true }, createStore(), ALL_ON_SCREEN);
     deck.tell('live', { kind: 'noteOn', part: 1, note: 33, velocity: 1 });
     deck.tell('live', { kind: 'noteOff', part: 1, note: 33 });
-    await user.click(button('Beat'));
+    await openSteps(user);
     await inMore(user, 'Show them on the steps');
     expect(screen.getByText('No other sound has a beat yet')).toBeVisible();
     await user.click(button('Step 5'));
@@ -39,7 +39,7 @@ describe('the beat on the deck', () => {
 describe('the beat on the computer', () => {
   it('has a row for every pad, and a step belongs to the sound of its row', async () => {
     const { deck, user } = await open();
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 5 of pad 3'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 3, step: 4, note: 35 });
     expect(button('Step 5 of pad 3')).toHaveAttribute('aria-pressed', 'true');
@@ -51,7 +51,7 @@ describe('the beat on the computer', () => {
 
   it('leaves the pads as they are: they play, and pick their row', async () => {
     const { deck, user } = await open();
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Pad 5, Kick C#2'));
     expect(deck.play).toHaveBeenCalledWith(expect.objectContaining({ kind: 'noteOn', part: 5 }));
     expect(deck.edit).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe('the beat on the computer', () => {
   it('begins with what was played last, and goes to another row with the first knob', async () => {
     const { deck, user } = await open();
     await user.keyboard('1');
-    await user.click(button('Beat'));
+    await openSteps(user);
     const rows = screen.getByRole('combobox', { name: 'Row' });
     expect(rows).toHaveDisplayValue('1 Kick A1');
     deck.tell('control', { kind: 'turn', knob: 0, by: 2 });
@@ -76,7 +76,7 @@ describe('the beat on the computer', () => {
 
   it('adds the key that was played last to a step, with the sound of the row', async () => {
     const { deck, user } = await open();
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Pad 3, Kick B1'));
     expect(screen.getByText('Click a step to add the sound')).toBeVisible();
     await user.keyboard('a');
@@ -95,7 +95,7 @@ describe('the beat on the computer', () => {
   it('adds the piano to its own row', async () => {
     const { deck, user } = await open();
     await user.keyboard('s');
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 1 of piano'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 0, step: 0, note: 50 });
     expect(button('Step 1 of piano')).toHaveTextContent('D3');
@@ -104,10 +104,10 @@ describe('the beat on the computer', () => {
   it('tries other sounds without leaving, by arrow, by list and by knob', async () => {
     const { deck, user } = await open();
     await user.keyboard('3');
-    await user.click(button('Beat'));
+    await openSteps(user);
     const row = within(screen.getByRole('region', { name: 'Beat of pad 3' }));
     deck.play.mockClear();
-    await user.click(row.getByRole('button', { name: 'Sound after' }));
+    await user.click(row.getByRole('button', { name: 'Next sound' }));
     expect(deck.play.mock.calls.map(([{ kind }]) => kind)).toEqual(['ready', 'noteOn']);
     expect(row.getByRole('button', { name: /^Hear pad 3,/ })).toBeVisible();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group' }), 'Keys (2)');
@@ -119,11 +119,11 @@ describe('the beat on the computer', () => {
 
   it('goes from all sounds to one and back with one button, and remembers it', async () => {
     const { user } = await open();
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Show one sound'));
     expect(button('Step 16')).toBeVisible();
     await user.click(button('Main'));
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Show all sounds'));
     expect(screen.getAllByRole('region', { name: /^Beat of/ })).toHaveLength(17);
   });
@@ -133,7 +133,7 @@ describe('the beat on the computer', () => {
     const { song } = await deck.everything();
     const steps = song.steps.with(0, song.steps[0]?.with(0, 52) ?? []);
     deck.tell('song', { ...song, steps });
-    await user.click(button('Beat'));
+    await openSteps(user);
     expect(button('Step 1 of piano')).toHaveTextContent('E3');
     await user.click(button('Step 1 of piano'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'step', part: 0, step: 0, note: null });

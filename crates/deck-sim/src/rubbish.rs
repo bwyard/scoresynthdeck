@@ -5,9 +5,9 @@
 
 use crate::app::App;
 use crate::gear;
-use crate::jobs::Jobs;
-use crate::midi::Device;
+use crate::midi::{self, Device};
 use crate::sounds;
+use deck_controls::Jobs;
 use deck_core::{
     Alone, Arrange, BAR, BEAT, Change, Deck, EffectDial, Event, Extra, KEYS, Layer, Note, Order,
     Point, STEP, Song, Span, SpanChange, SweepDial, Take, Track,
@@ -347,7 +347,7 @@ fn settings_work(bytes: &[u8], messages: &[Vec<u8>]) -> Result<(), TestCaseError
     prop_assert!((0.0..=1.0).contains(&chosen.volume), "{}", chosen.volume);
     let mut jobs = Jobs::new(chosen.jobs, chosen.bend);
     for message in messages {
-        jobs.hear("Keys", message);
+        midi::follow(&mut jobs, "Keys", message);
     }
     for (_, value) in jobs.turns(|_| 0.5) {
         prop_assert!((0.0..=1.0).contains(&value));

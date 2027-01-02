@@ -99,8 +99,8 @@ describe('what the page says about notes that are on no step', () => {
     [[0, 240], undefined],
     [[0, 320, 640], '2 notes between the steps. See Eighth Triplet'],
     [[120], '1 note between the steps. See 32nd'],
-    [[60], '1 note between the steps. See Notes in Build'],
-    [[120, 160], '2 notes between the steps. See Notes in Build'],
+    [[60], '1 note between the steps. See Notes in Layers'],
+    [[120, 160], '2 notes between the steps. See Notes in Layers'],
   ])('with notes at %j', (at, text) => {
     expect(showing(notes(...at), SIXTEENTH)).toBe(text);
   });

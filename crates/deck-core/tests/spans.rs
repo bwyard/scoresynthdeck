@@ -1,8 +1,8 @@
 //! Changing many notes at once, and hearing only some of them.
 
 use deck_core::{
-    Alone, Arrange, BAR, BLOCK, Change, Clip, Deck, Extra, Heard, Layer, Note, Order, STEP, Song,
-    Span, SpanChange, Track, first_parts,
+    Alone, Arrange, BAR, BLOCK, Change, Clip, Deck, Extra, Heard, KEYS, Layer, Note, Order, STEP,
+    Song, Span, SpanChange, Track, first_parts,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -417,4 +417,38 @@ proptest! {
         };
         prop_assert_eq!(sorted(&back), sorted(&song()));
     }
+}
+
+#[test]
+fn a_fill_in_a_layer_that_waits_has_its_sound() {
+    let voice = first_parts()[4];
+    let waits = Song::default().changed(Change::NewSound { voice });
+    let how = SpanChange::Fill {
+        span: span(FIRST, 0, BAR),
+        every: 4 * STEP,
+        length: STEP,
+        part: KEYS,
+        note: 60,
+    };
+    let filled = after(waits, how);
+    assert_eq!(filled.layers[0].notes.len(), 4);
+    assert_eq!(filled.layers[0].voice(), Some(&voice));
+}
+
+#[test]
+fn a_layer_that_loses_all_of_its_sounds_at_once_keeps_the_first() {
+    let other = Note {
+        part: 0,
+        voice: first_parts()[0],
+        ..note(0, 60)
+    };
+    let mut both = song();
+    both.layers[0].notes = vec![note(0, 60), other];
+    let empty = after(
+        both,
+        SpanChange::TakeAway {
+            span: span(FIRST, 0, BAR),
+        },
+    );
+    assert_eq!(empty.layers[0].voice(), Some(&note(0, 60).voice));
 }

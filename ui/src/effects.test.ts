@@ -17,7 +17,7 @@ describe('echo and reverb', () => {
     const { deck, effects, user } = await open(false);
     await user.click(effects);
     expect(screen.getByRole('slider', { name: 'Reverb' })).toHaveValue('0');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Echo time' }), 'Quarter');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Delay time' }), 'Quarter');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'effect', dial: 'echoTime', value: 0.75 });
   });
 
@@ -28,7 +28,7 @@ describe('echo and reverb', () => {
     expect(effects).toHaveAttribute('aria-pressed', 'true');
     expect(shape).toHaveAttribute('aria-pressed', 'false');
     await user.click(shape);
-    expect(names()[0]).toBe('Start');
+    expect(names()[0]).toBe('Attack');
     await session.show('sounds');
     expect(names()[0]).toBe('Group');
   });

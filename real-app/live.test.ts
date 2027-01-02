@@ -7,11 +7,12 @@ import {
   hear,
   hearNothing,
   PLACES,
-  saveSong,
+  exportSong,
   showSound,
   STATUS,
   STEPS_ON,
   expectRoom,
+  openSteps,
 } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
@@ -110,16 +111,16 @@ const filesOf = () =>
 
 describe('a show', () => {
   it('leaves the files as they were, and gives the saved song back', async () => {
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
-    await saveSong(app);
+    await exportSong(app);
     await openLive();
     await expectRoom(app);
     await app.pressOnScreen('Play live');
     await expect.poll(() => app.text(STATUS)).toContain('Nothing you change is saved');
     await expectRoom(app);
     const before = filesOf();
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 9 of pad 1');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(2);
     app.touch(0xb0, 20, 70);
@@ -130,7 +131,7 @@ describe('a show', () => {
     await expectRoom(app);
     await app.pressOnScreen('Back to the saved song');
     await expect.poll(() => app.text(STATUS)).toBe('It is the saved song again');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
     await wait(2 * SAVED_EVERY);
     expect(filesOf()).toEqual(before);
@@ -178,7 +179,7 @@ describe('songs for a show', () => {
   it('plays the next song by itself, and leaves every file as it was', async () => {
     // The song of the test before has two parts, so it has an end.
     await app.press('New');
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 1');
     await app.press('New');
     await openShow();
@@ -219,12 +220,12 @@ describe('songs for a show', () => {
 
   it('is pushed only while the button is held', async () => {
     await app.pressOnScreen('Settings');
-    await app.pressOnScreen('Speed by hand');
+    await app.pressOnScreen('Tempo by hand');
     await expectRoom(app);
-    await app.holdOnScreen('Hold for faster', 0.5, 0.5);
+    await app.holdOnScreen('Nudge faster', 0.5, 0.5);
     const pushed = () => app.texts('[aria-pressed=true]');
-    await expect.poll(async () => (await pushed()).join()).toContain('Hold for faster');
+    await expect.poll(async () => (await pushed()).join()).toContain('Nudge faster');
     await app.letGo();
-    await expect.poll(async () => (await pushed()).join()).not.toContain('Hold for faster');
+    await expect.poll(async () => (await pushed()).join()).not.toContain('Nudge faster');
   });
 });

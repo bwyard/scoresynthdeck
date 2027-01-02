@@ -31,6 +31,7 @@ fn takes_away(change: Change) -> bool {
             | Change::Clear
             | Change::Pull { .. }
             | Change::StripEverywhere { .. }
+            | Change::Voice { knob: None, .. }
             | Change::Split { .. }
             | Change::Note {
                 how: NoteChange::Remove { .. }
@@ -562,6 +563,11 @@ mod tests {
                 },
             },
             Change::StripEverywhere { layer: 0 },
+            Change::Voice {
+                layer: 0,
+                voice: deck_core::first_parts()[3],
+                knob: None,
+            },
             Change::Split { layer: 0 },
             Change::Arrange {
                 how: Arrange::Remove { place: 0 },

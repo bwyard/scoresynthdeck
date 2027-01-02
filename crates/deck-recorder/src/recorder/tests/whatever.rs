@@ -28,6 +28,9 @@ fn acts() -> impl Strategy<Value = Vec<Act>> {
             .prop_map(|amount| Act::Edit(Change::Swing { amount })),
         Just(Act::Edit(Change::Clear)),
         Just(Act::Edit(Change::NewLayer)),
+        Just(Act::Edit(Change::NewSound {
+            voice: Recorder::default().parts()[3]
+        })),
         levels().prop_map(Act::Edit),
         (0_usize..3, 0_usize..4, 0_u8..128).prop_map(|(layer, index, note)| {
             let how = NoteChange::Pitch { layer, index, note };

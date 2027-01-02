@@ -1,4 +1,4 @@
-//! Saves every layer of a song as a sound file of its own, to go on with them in another program.
+//! Exports every layer of a song as a sound file of its own, to go on with them in another program.
 
 use deck_core::Song;
 use deck_files::{Result, check_length, sound_of, write_sound};
@@ -26,7 +26,7 @@ pub struct LayerApart {
 #[derive(Debug, PartialEq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
-pub struct SavedApart {
+pub struct ExportedApart {
     /// The name of their folder.
     folder: String,
     files: usize,
@@ -73,12 +73,12 @@ fn free_folder(folder: &Path, song: &str) -> Result<String> {
 
 /// Makes the files. All of them begin together and are equally long. `goes_on` hears which one is next, of
 /// how many, and says whether they are still wanted.
-pub fn save(
+pub fn export(
     folder: &Path,
     name: &str,
     song: &Song,
     goes_on: impl FnMut(usize, usize) -> bool,
-) -> Result<SavedApart> {
+) -> Result<ExportedApart> {
     check_length(song)?;
     let name = free_folder(folder, name)?;
     // Only when all of them are whole, the folder gets its name.
@@ -89,7 +89,7 @@ pub fn save(
     fs::create_dir_all(&new)?;
     let made = write_all(&new, song, goes_on).and_then(|(files, left_out)| {
         fs::rename(&new, folder.join(&name))?;
-        Ok(SavedApart {
+        Ok(ExportedApart {
             folder: name,
             files,
             left_out,
@@ -228,12 +228,15 @@ mod tests {
             ..beat()
         };
         let mut steps = Vec::new();
-        let saved = save(place.path(), "song-7", &song, |at, of| {
+        let exported = export(place.path(), "song-7", &song, |at, of| {
             steps.push((at, of));
             true
         })?;
-        assert_eq!((saved.folder.as_str(), saved.files), ("song-7 layers", 4));
-        assert_eq!(saved.left_out, [] as [&str; 0]);
+        assert_eq!(
+            (exported.folder.as_str(), exported.files),
+            ("song-7 layers", 4)
+        );
+        assert_eq!(exported.left_out, [] as [&str; 0]);
         assert_eq!(steps, [(1, 4), (2, 4), (3, 4), (4, 4)]);
         assert_eq!(there(place.path()), ["song-7 layers"]);
         let files = sounds(&place.path().join("song-7 layers"));
@@ -260,7 +263,7 @@ mod tests {
             layer: None,
             muted: true,
         });
-        save(place.path(), "alone", &alone, |_, _| true)?;
+        export(place.path(), "alone", &alone, |_, _| true)?;
         let alone = &sounds(&place.path().join("alone layers"))[0].1;
         assert_eq!(files[0].1[..alone.len()], alone[..]);
         assert!(files[0].1[alone.len()..].iter().all(|x| *x == 0));
@@ -284,10 +287,10 @@ mod tests {
         });
         let off: Vec<_> = layers_of(&song).into_iter().map(|it| it.is_off).collect();
         assert_eq!(off, [false, true, false, true]);
-        let saved = save(place.path(), "song-7", &song, |_, _| true)?;
-        assert_eq!(saved.files, 1);
+        let exported = export(place.path(), "song-7", &song, |_, _| true)?;
+        assert_eq!(exported.files, 1);
         let second = format!("2 {}", name_of(&song.layers[1].notes[0].voice));
-        assert_eq!(saved.left_out, [second.as_str(), "Beat", "3 Microphone"]);
+        assert_eq!(exported.left_out, [second.as_str(), "Beat", "3 Microphone"]);
         Ok(())
     }
 
@@ -305,7 +308,7 @@ mod tests {
                 speakers: Speakers::Left,
             },
         });
-        save(place.path(), "song-7", &song, |_, _| true)?;
+        export(place.path(), "song-7", &song, |_, _| true)?;
         for name in there(&place.path().join("song-7 layers")) {
             let file = place.path().join("song-7 layers").join(name);
             assert_eq!(hound::WavReader::open(file)?.spec().channels, 2);
@@ -323,8 +326,8 @@ mod tests {
         .changed(Change::Arrange { how: Arrange::Copy })
         .changed(Change::Bars { bars: 2 });
         let length = |song: &Song| -> Result<f64> {
-            let saved = save(place.path(), "song-7", song, |_, _| true)?;
-            let file = place.path().join(saved.folder).join("Beat.wav");
+            let exported = export(place.path(), "song-7", song, |_, _| true)?;
+            let file = place.path().join(exported.folder).join("Beat.wav");
             Ok(f64::from(hound::WavReader::open(file)?.duration()) / f64::from(RATE))
         };
         let (whole, part) = (length(&song)?, length(&song.only_open())?);
@@ -342,13 +345,13 @@ mod tests {
             layers: vec![layer(9, 60)],
             ..beat()
         };
-        assert!(save(place.path(), "song-7", &song, |at, _| at < 2).is_err());
-        assert!(save(place.path(), "song-7", &Song::default(), |_, _| true).is_err());
+        assert!(export(place.path(), "song-7", &song, |at, _| at < 2).is_err());
+        assert!(export(place.path(), "song-7", &Song::default(), |_, _| true).is_err());
         let off = song.clone().changed(Change::Mute {
             layer: Some(0),
             muted: true,
         });
-        assert!(save(place.path(), "song-7", &off.only_open(), |_, _| true).is_ok());
+        assert!(export(place.path(), "song-7", &off.only_open(), |_, _| true).is_ok());
         let long = Song {
             tempo: 40.0,
             ..song.clone()
@@ -358,19 +361,19 @@ mod tests {
                 how: Arrange::Again { section: 0 },
             })
         });
-        assert!(save(place.path(), "long", &long, |_, _| true).is_err());
+        assert!(export(place.path(), "long", &long, |_, _| true).is_err());
         // A power cut left half of it. It is made again.
         let half = place.path().join("song-7 layers 2.new");
         fs::create_dir(&half)?;
         fs::write(half.join("9 Old.wav"), "half")?;
-        save(place.path(), "song-7", &song, |_, _| true)?;
+        export(place.path(), "song-7", &song, |_, _| true)?;
         assert_eq!(there(place.path()), ["song-7 layers", "song-7 layers 2"]);
         assert_eq!(there(&place.path().join("song-7 layers 2")).len(), 2);
         assert_eq!(names(place.path(), Saved::Song), [] as [String; 0]);
         // A file is where the folder has to be.
         let file = place.path().join("file");
         fs::write(&file, "")?;
-        assert!(save(&file, "song-7", &song, |_, _| true).is_err());
+        assert!(export(&file, "song-7", &song, |_, _| true).is_err());
         Ok(())
     }
 
@@ -405,10 +408,10 @@ mod tests {
             if left {
                 song.mix.beat.speakers = Speakers::Left;
             }
-            let saved = save(place.path(), "song-7", &song, |_, _| true).unwrap();
-            let files = sounds(&place.path().join(&saved.folder));
-            prop_assert_eq!(files.len(), saved.files);
-            prop_assert_eq!(files.len() + saved.left_out.len(), layers_of(&song).len());
+            let exported = export(place.path(), "song-7", &song, |_, _| true).unwrap();
+            let files = sounds(&place.path().join(&exported.folder));
+            prop_assert_eq!(files.len(), exported.files);
+            prop_assert_eq!(files.len() + exported.left_out.len(), layers_of(&song).len());
             for (_, sound) in &files {
                 prop_assert_eq!(sound.len(), files[0].1.len());
             }

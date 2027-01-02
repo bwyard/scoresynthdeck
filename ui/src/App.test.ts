@@ -5,7 +5,7 @@ import { nameOf } from './help';
 import { createSession } from './session.svelte';
 import { STILL } from './movement';
 import { PLAIN } from './shape';
-import { button, createStore, open, status, onScreen } from './test/app';
+import { button, createStore, open, status, onScreen, openSteps } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 it('shows nothing until it knows whether it is the deck or a computer', async () => {
@@ -86,9 +86,9 @@ describe('the sliders', () => {
       await user.clear(screen.getByRole('spinbutton', { name }));
       await user.type(screen.getByRole('spinbutton', { name }), `${text}{Enter}`);
     };
-    await type('Speed, exact', '137');
+    await type('Tempo, exact', '137');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 137 });
-    await type('Speed, exact', '999');
+    await type('Tempo, exact', '999');
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'tempo', tempo: 180 });
     await type('This sound, exact', '33');
     expect(deck.play.mock.calls).toEqual([[{ kind: 'volume', part: 0, value: 0.33 }]]);
@@ -148,7 +148,7 @@ describe('what the computer can say on a button', () => {
   it('says on a pad how much of the beat it plays', async () => {
     const { user } = await open();
     await user.keyboard('1');
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 1 of pad 1'));
     await user.click(button('Step 5 of pad 1'));
     await user.click(button('Main'));
@@ -162,8 +162,8 @@ it.each([true, false])(
     const { user } = await open({ device });
     const shown = onScreen();
     const pages = within(shown.getByRole('navigation')).getAllByRole('button').map(nameOf);
-    expect(pages).toEqual(['Main', 'Beat', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
-    await user.click(shown.getByRole('button', { name: 'Beat' }));
+    expect(pages).toEqual(['Main', 'Beat grid', 'Sounds', 'Songs', 'Build', 'Settings', 'Help']);
+    await openSteps(user);
     expect(shown.queryAllByRole('region', { name: /^Beat of pad/ })).toHaveLength(device ? 0 : 16);
   },
 );

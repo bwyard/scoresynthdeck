@@ -7,7 +7,7 @@ import { noteName } from './clicks.svelte';
 import { createSession } from './session.svelte';
 import { createFakeDeck } from './test/fake-deck';
 import { FURTHER, recordFor, SCREEN_PAGES } from './test/pages';
-import { onScreen } from './test/app';
+import { ALL_ON_SCREEN, onScreen } from './test/app';
 
 const PAGES = [...SCREEN_PAGES.map((page) => ({ page, way: [page] })), ...FURTHER];
 /** What the pretend deck has sounds, samples, songs and files of. A real one has names from its owner there. */
@@ -28,7 +28,7 @@ describe.each([
   it.each(PAGES)('everything on $page has a name for the notes', async ({ page, way }) => {
     const deck = createFakeDeck({ device });
     const store = { getItem: () => null, setItem: () => undefined };
-    const session = createSession(deck, store);
+    const session = createSession(deck, store, ALL_ON_SCREEN);
     render(App, { session });
     await waitFor(() => {
       expect(deck.keyboards).toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('a name that somebody made up', () => {
   });
 
   it('is left out of the button that has it', () => {
-    expect(nameFor('pads', { ...thing, name: `Sound before, ${secret}` })).toBe('Sound before');
+    expect(nameFor('pads', { ...thing, name: `Previous sound, ${secret}` })).toBe('Previous sound');
     expect(nameFor('loops', { ...thing, name: `Keep ${secret}` })).toBe('Keep …');
     expect(nameFor('files', { ...thing, name: `◀ Out of ${secret}` })).toBe('◀ Out of …');
   });

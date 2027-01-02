@@ -2,16 +2,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Everything } from '../ui/src/types/Everything';
+import type { MixDial } from '../ui/src/types/MixDial';
 import { type App, createApp } from './app';
 import {
+  changeSong,
   CHOSEN_NOTE,
   hear,
   hearNothing,
   isInTune,
   PLACES,
   SAVED,
-  saveAgain,
-  saveSong,
+  exportAgain,
+  exportSong,
   STATUS,
   waitForRecording,
   writesNotes,
@@ -156,7 +159,7 @@ describe('hold to repeat', () => {
     await expect.poll(() => app.text(STATUS)).toBe('Undo takes the last layer away');
     await app.press('Stop');
     const notes = await allWritten();
-    // The first hit is where the hand was. Six a beat, at speed 100, make about ten in a second.
+    // The first hit is where the hand was. Six a beat, at tempo 100, make about ten in a second.
     const others = notes.slice(1);
     expect(others.length).toBeGreaterThan(5);
     expect(others.map(({ at }) => at % 160)).toEqual(others.map(() => 0));
@@ -178,12 +181,12 @@ describe('hold to repeat', () => {
   });
 });
 
-describe('pull into time', () => {
+describe('Quantize', () => {
   it('writes what a hand plays on the nearest step', async () => {
     await app.pressOnScreen('Build');
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
-    await app.pressOnScreen('Pull into time');
+    await app.pressOnScreen('Quantize');
     await app.pressOnScreen('Eighth');
     await app.pressOnScreen('Fully');
     await app.pressOnScreen('Main');
@@ -205,7 +208,7 @@ describe('pull into time', () => {
     await app.pressOnScreen('Build');
     await app.pressOnScreen('More');
     await app.pressOnScreen('Layers');
-    await app.pressOnScreen('Pull into time');
+    await app.pressOnScreen('Quantize');
     await app.pressOnScreen('Off');
     await app.pressOnScreen('Main');
   });
@@ -253,7 +256,7 @@ describe('echo and reverb', () => {
   });
 
   it.each([
-    { name: 'Echo', least: 0.01 },
+    { name: 'Delay', least: 0.01 },
     { name: 'Reverb', least: 0.003 },
   ])('$name is heard after a short note, and ends', async ({ name, least }) => {
     await app.set(name, '60');
@@ -316,7 +319,7 @@ describe('the theremin in a song', () => {
 
   it('keeps the lines in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await expect.poll(() => app.texts(LINES)).toHaveLength(0);
     await app.press('Songs');
@@ -388,7 +391,7 @@ describe('a song of two parts', () => {
 
   it('keeps the parts in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await app.pressOnScreen('Build');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(1);
@@ -407,22 +410,20 @@ describe('the list of steps', () => {
 
   it('plays a note in some of the rounds, the same ones in every file, and with the sound of a pad', async () => {
     const BAR = 2.4;
-    type File = Awaited<ReturnType<typeof saveAgain>>;
+    type File = Awaited<ReturnType<typeof exportAgain>>;
     /** Four rounds of two bars are in the file. */
     const roundsIn = (file: File) =>
       [0, 1, 2, 3].filter((round) => file.most(round * 2 * BAR, round * 2 * BAR + 0.3) > 0.01);
     await app.press('New');
-    await app.set('Speed', '100');
+    await app.set('Tempo', '100');
     await app.set('Loop', '2 bars');
     await app.press('Note 60');
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
     await app.pressOnScreen('Add C4');
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('C4');
-    const { name, file: always } = await saveSong(app);
+    const { name, file: always } = await exportSong(app);
     expect(roundsIn(always)).toEqual([0, 1, 2, 3]);
 
     await app.pressOnScreen('More');
@@ -434,7 +435,7 @@ describe('the list of steps', () => {
     await expect.poll(() => app.text('.device')).toContain('Chance 50%');
     expect(await app.textThatDoesNotFit()).toEqual([]);
     expect(await app.buttonsOnOthers()).toEqual([]);
-    const rounds = roundsIn(await saveAgain(app, name));
+    const rounds = roundsIn(await exportAgain(app, name));
     expect(rounds.length).toBeGreaterThan(0);
     expect(rounds.length).toBeLessThan(4);
 
@@ -442,12 +443,10 @@ describe('the list of steps', () => {
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
     await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
-    const again = await saveAgain(app, name);
+    const again = await exportAgain(app, name);
     expect(roundsIn(again)).toEqual(rounds);
 
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Build');
-    await app.pressOnScreen('Notes');
+    await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('Extras');
     const [first = 0] = rounds;
@@ -456,7 +455,7 @@ describe('the list of steps', () => {
     const sound = () => app.text('[aria-label="Sound of this note"] option:checked');
     await app.setOnScreen('Sound of this note', 'pad 1');
     await expect.poll(sound).toMatch(/^pad 1, /);
-    const other = await saveAgain(app, name);
+    const other = await exportAgain(app, name);
     expect(roundsIn(other).length).toBeGreaterThan(0);
     const same = (file: File) => file.most(0, 8 * BAR);
     expect(same(other)).not.toBe(same(again));
@@ -466,12 +465,8 @@ describe('the list of steps', () => {
 });
 
 describe('groups and the volume, while notes are changed', () => {
-  const GROUP = '.device [aria-label^="Layer 1:"] [aria-pressed=true]';
-  const openGroups = async () => {
-    await app.pressOnScreen('Main');
-    await app.pressOnScreen('Groups');
-    await expect.poll(() => app.texts(GROUP)).toHaveLength(1);
-  };
+  const group = async () => (await app.ask<Everything>('everything')).song.layers[0]?.output.group;
+  const slide = (dial: MixDial, value: number) => changeSong(app, { kind: 'mix', dial, value });
   /** Changes the chosen note, and gives how loud it is then. */
   const loudnessAfter = async (button: string, note: string) => {
     await hearNothing(app);
@@ -490,33 +485,30 @@ describe('groups and the volume, while notes are changed', () => {
     await app.pressOnScreen('New layer');
     await hearNothing(app);
     await hear(app, () => app.pressOnScreen('Add C4'));
-    await openGroups();
-    expect(await app.text(GROUP)).toBe('Group 2');
+    await expect.poll(group).toBe('two');
   });
 
   it('lets a changed note be as loud as the group of its layer', async () => {
-    await app.pressOnScreen('Layer 1 › Group 1');
-    await expect.poll(() => app.text(GROUP)).toBe('Group 1');
-    await app.set('Group 1', '0');
-    await openNotes(app);
+    const source = { kind: 'layer', layer: 0 } as const;
+    const output = { group: 'one', speakers: 'both' } as const;
+    await changeSong(app, { kind: 'output', source, output });
+    expect(await group()).toBe('one');
+    await slide('one', 0);
     expect(await loudnessAfter('Higher note', 'C#4')).toBeLessThan(0.0005);
-    await openGroups();
-    await app.set('Group 1', '100');
-    await app.set('Group 2', '0');
-    await openNotes(app);
+    await slide('one', 1);
+    await slide('two', 0);
     expect(await loudnessAfter('Higher note', 'D4')).toBeGreaterThan(0.02);
   });
 
   it('plays the changed layer, until the fade goes to the other group', async () => {
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
-    await openGroups();
-    await app.set('Fade', '100');
+    await slide('fade', 1);
     await hearNothing(app);
-    await hear(app, () => app.set('Fade', '0'));
+    await hear(app, () => slide('fade', 0));
     await app.press('Stop');
-    await app.set('Fade', '50');
-    await app.set('Group 2', '100');
+    await slide('fade', 0.5);
+    await slide('two', 1);
   });
 
   it('makes a changed note softer with the volume of everything, which Undo leaves alone', async () => {
@@ -533,12 +525,11 @@ describe('groups and the volume, while notes are changed', () => {
 
   it('keeps the note and its group in a saved song', async () => {
     await app.press('Save');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.press('New');
     await app.press('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
-    await openGroups();
-    expect(await app.text(GROUP)).toBe('Group 1');
+    await expect.poll(group).toBe('one');
     await openNotes(app);
     await expect.poll(() => app.text(CHOSEN_NOTE)).toBe('D#4');
   });

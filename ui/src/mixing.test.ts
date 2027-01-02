@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { createMixing, NO_MIX } from './mixing';
 import { EMPTY } from './song';
-import { button, inMore, openDrawn } from './test/app';
+import { ALL_ON_SCREEN, button, inMore, openDrawn, openNotes } from './test/app';
 import { openKnobs } from './test/open-knobs';
 import type { Change } from './types/Change';
 
@@ -12,13 +12,13 @@ const slide = (name: string, value: number) =>
 describe('the sliders of the drawn deck', () => {
   it('begin where nothing sounds different', async () => {
     await openDrawn();
-    expect(screen.getByRole('slider', { name: 'Fade' })).toHaveValue('50');
+    expect(screen.getByRole('slider', { name: 'Crossfader' })).toHaveValue('50');
     expect(screen.getByRole('slider', { name: 'Group 1' })).toHaveValue('100');
     expect(screen.getByRole('slider', { name: 'Group 2' })).toHaveValue('100');
   });
 
   it.each([
-    { name: 'Fade', dial: 'fade' },
+    { name: 'Crossfader', dial: 'fade' },
     { name: 'Group 1', dial: 'one' },
     { name: 'Group 2', dial: 'two' },
   ])('$name does what it says, and stays there', async ({ name, dial }) => {
@@ -34,7 +34,7 @@ describe('the sliders of the drawn deck', () => {
 
 describe('the page Groups', () => {
   const openGroups = async () => {
-    const opened = await openKnobs(true);
+    const opened = await openKnobs(true, {}, ALL_ON_SCREEN);
     opened.deck.addLayer();
     await opened.user.click(await screen.findByRole('button', { name: 'Groups' }));
     return opened;
@@ -81,7 +81,7 @@ describe('the page Groups', () => {
     const { user, deck } = await openGroups();
     await user.click(choice('Piano keys', 'Group 1'));
     await user.click(button('Build'));
-    await user.click(button('Notes'));
+    await openNotes(user);
     await inMore(user, 'New layer');
     await user.click(button('Main'));
     await user.click(button('Groups'));
@@ -97,7 +97,7 @@ describe('the page Groups', () => {
 
   it('gives the sliders to the first three knobs', async () => {
     const { session, deck, turn, names } = await openGroups();
-    expect(names()).toEqual(['Fade', 'Group 1', 'Group 2', 'This sound']);
+    expect(names()).toEqual(['Crossfader', 'Group 1', 'Group 2', 'This sound']);
     turn(1, -10);
     await waitFor(() => {
       expect(session.dials[1]?.text).toBe('70');

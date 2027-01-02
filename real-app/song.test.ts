@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, saveSong, openNotes } from './checks';
+import { CHOSEN_NOTE, hear, hearNothing, PLACES, SAVED, exportSong, openNotes } from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -19,7 +19,7 @@ const showFirst = async () => {
 /** The notes in the list, from the top. */
 const NOTES = '.device [aria-label="Steps"] button b';
 const BUTTONS = '.device button';
-/** At speed 100. */
+/** At tempo 100. */
 const BAR = 2.4;
 const STEP = BAR / 16;
 /** A new song has parts of two bars. */
@@ -35,43 +35,46 @@ const pressTimes = async (name: string, times: number): Promise<void> => {
   await app.pressOnScreen(name);
   await pressTimes(name, times - 1);
 };
+const addAt = (all: readonly { readonly step: number; readonly key?: number }[]) =>
+  all.reduce(async (before, { step, key }) => {
+    await before;
+    const count = async () => (await app.texts(NOTES)).filter(Boolean).length;
+    const old = await count();
+    if (key !== undefined) await app.press(`Note ${String(key)}`);
+    await app.set('Line', `Bar 1, step ${String(step)}`);
+    await pressFirst('Add ');
+    await expect.poll(count).toBe(old + 1);
+  }, Promise.resolve());
 /** What it shows changes a moment after a button is pressed. */
 const shows = async (notes: readonly string[]) => {
   await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toEqual(notes);
 };
 
 describe('a whole song with only the page Notes', () => {
-  it('fills a beat, one note every four steps', async () => {
+  it('gives a beat a note on every fourth step', async () => {
     await app.press('New');
     await app.press('Pad 1');
     await openNotes(app);
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('Pick lines');
-    await app.pressOnScreen('Pick all');
-    await pressFirst('Fill with');
+    await addAt([1, 5, 9, 13].map((step) => ({ step })));
     await expect.poll(async () => (await app.texts(NOTES)).filter(Boolean)).toHaveLength(4);
-    await app.pressOnScreen('Close');
     await hearNothing(app);
     await hear(app, () => app.press('Play'));
     await app.press('Stop');
   });
 
-  it('writes what the piano keys play in a new layer', async () => {
+  it('puts three notes in a new layer', async () => {
     await app.pressOnScreen('Main');
     await app.press('Note 60');
     await openNotes(app);
     await app.pressOnScreen('More');
     await app.pressOnScreen('New layer');
-    await app.pressOnScreen('More');
-    await app.pressOnScreen('Keys write');
-    await pressTimes('Go on by more', 3);
-    await app.press('Note 60');
-    await shows(['C4']);
-    await app.press('Note 64');
-    await shows(['C4', 'E4']);
-    await app.press('Note 67');
+    await addAt([
+      { step: 1, key: 60 },
+      { step: 5, key: 64 },
+      { step: 9, key: 67 },
+    ]);
     await shows(['C4', 'E4', 'G4']);
-    await app.pressOnScreen('Keys write');
+    await app.pressOnScreen('More');
   });
 
   it('copies some lines to a later step', async () => {
@@ -116,6 +119,8 @@ describe('a whole song with only the page Notes', () => {
     await app.pressOnScreen('All parts');
     await app.pressOnScreen('Copy');
     await expect.poll(() => app.texts(PLACES)).toHaveLength(2);
+    await app.pressOnScreen('More');
+    await app.pressOnScreen('Layers');
     await app.pressOnScreen('Notes');
     await showFirst();
     await app.pressOnScreen('More');
@@ -128,7 +133,7 @@ describe('a whole song with only the page Notes', () => {
   });
 
   it('becomes a sound file with both parts', async () => {
-    const { file } = await saveSong(app);
+    const { file } = await exportSong(app);
     expect(file.channels).toBe(1);
     expect(file.seconds).toBeGreaterThan(2 * PART);
     const heard = [0, 4, 8].flatMap((step) =>

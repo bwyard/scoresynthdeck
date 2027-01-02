@@ -6,6 +6,7 @@ import type { Side } from './session.svelte';
 import { PAGES } from './settings';
 import { WAYS } from './sharing.svelte';
 import { DIALS } from './strip';
+import { PUSHES, TAP } from './tapping.svelte';
 
 /**
  * Every name that click notes can have. They are all from us. Whatever is not in here may have been named by somebody,
@@ -13,12 +14,13 @@ import { DIALS } from './strip';
  */
 export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   pads: 'Main',
-  beat: 'Beat',
+  beat: 'Steps of this sound',
+  grid: 'Beat grid',
   steps: 'Notes',
   layers: 'Layers',
   sweep: 'Slow move',
   loops: 'Kept loops',
-  pull: 'Pull into time',
+  pull: 'Quantize',
   sounds: 'Sounds',
   songs: 'Songs',
   apart: 'Layers apart',
@@ -39,7 +41,7 @@ export const PAGE_NAMES: Readonly<Record<Side, string>> = {
   midi: 'MIDI knobs and pedals',
   live: 'Playing live',
   show: 'Songs for a show',
-  tapping: 'Speed by hand',
+  tapping: 'Tempo by hand',
   shows: 'Which sounds show',
   clicks: 'Click notes',
   files: 'Open a sample',
@@ -58,21 +60,24 @@ const STEP_LENGTHS = [...namesOf(LENGTHS), TRIPLET];
 const LICENCE_ORDERS = list('By name | By licence');
 const A_NAME = list('Back | Take this name');
 
-export const TABS = list('Main | Beat | Sounds | Songs | Build | Settings | Help');
+export const TABS = list('Main | Beat grid | Sounds | Songs | Build | Settings | Help');
 
 /** What is on every page of the screen. */
 export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pads: list(
-    'Sound before | Sound after | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
+    'Previous sound | Next sound | Pause | Go on | Layers | Groups | Shape | Move | Effects | Theremin | Microphone | Mixer | Shorter loop | Longer loop',
   ),
   beat: list(
-    'Sound before | Sound after | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Speed | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+    '◀ Beat grid | Previous sound | Next sound | All sounds | More | Show them on the steps | Show all sounds | Show one sound | Beat of … | Hear … | Tempo | Loop … | Close | Swing | Longer steps | Shorter steps | Beats before | Next beats',
+  ),
+  grid: list(
+    '◀ All parts | Sound before | Sound after | Another sound | Play | Stop | Bar … | Bars before | More bars | More | Swing | Steps of this sound | Notes | Layers | Close | Add',
   ),
   steps: list(
-    'Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
+    '◀ Beat grid | Loop … | Layer before | Layer after | What to show | Show everything | New layer | All parts | Bar before | Line before | Next line | Next bar | More | Close | Extras | Plays less often | Plays more often | Sound of this note | Earlier | Later | Lower note | Higher note | Softer | Louder | Shorter | Longer | Add … | Take out | Pick lines | Paste | Play from here | This part | Only this beat | Only this layer | Keys write | Go on by less | Go on by more | Longer steps | Shorter steps | Put on step … | Copy | Cut | Pick all | All lower | All higher | All softer | All louder | Fill more often | Fill less often | Fill with …',
   ),
   layers: list(
-    'Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Pull into time | Split by sound | Slow move | Shorter | Longer | Take this layer out',
+    '◀ Beat grid | Kept loops | Notes | All parts | Softer | Louder | As loud in all parts | Loop … | Close | Quantize | Split by sound | Slow move | Shorter | Longer | Take this layer out',
   ),
   sweep: list(
     'All layers | What moves | From: less | From: more | To: less | To: more | Over: less | Over: more | Make it',
@@ -81,18 +86,18 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
   pull: [
     ...STEP_LENGTHS,
     ...namesOf(RECORDED),
-    ...list('Layers | Layer before | Next layer | Less far | Further | Pull this layer'),
+    ...list('Layers | Layer before | Next layer | Less far | Further | Quantize this layer'),
   ],
   sounds: [
     ...A_NAME,
     ...list(
-      'Its effects | Favorite | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
+      'Its effects | Favorite | Add this sound | ◀ Groups | Name or group | Name of this sound | Keep it | Keep this sound | Rename | Throw away | No | Yes, throw away | Open a sample | Record a sample | Change this sample | Drum kits | Which sounds show',
     ),
   ],
-  songs: list('New song | Save this song | Save its layers apart'),
+  songs: list('New song | Save this song | Export a sound file | Export its layers apart'),
   apart: list('This part | Whole song | All songs | Stop | Make …'),
   build: list(
-    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | Own name | Take this name | Back | No name | Intro | Verse | Chorus | Bridge | Solo | Break | End | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Notes',
+    'Loop … | More | Close | This part | The change | Whole song | Everywhere | Only here | As elsewhere again | Name of this part | Own name | Take this name | Back | No name | Intro | Verse | Chorus | Bridge | Solo | Break | End | ◀ Earlier | Later ▶ | Less often | More often | Add | Copy | Play it again later | Take out | Layers | Beat grid',
   ),
   settings: namesOf(PAGES),
   help: [],
@@ -149,7 +154,7 @@ export const CONTROLS: Readonly<Record<Side, readonly string[]>> = {
       'Next song | Go on by itself | End the show | Keep the changed ones too | End it, all as saved | Go on with the show | Add songs | That is all | Earlier | Later | Take out | Start with this song',
     ),
   ],
-  tapping: [...OF_SETTINGS, ...list('Tap the speed | Hold for slower | Hold for faster')],
+  tapping: [...OF_SETTINGS, TAP, ...namesOf(PUSHES)],
   shows: OF_SETTINGS,
   clicks: [
     ...OF_SETTINGS,
@@ -187,13 +192,13 @@ export const isSide = (side: string): side is Side => Object.hasOwn(CONTROLS, si
 
 /** What is around the screen, and what only a computer key or a MIDI device can do. */
 export const AROUND = list(
-  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Fade | Group 1 | Group 2 | Volume | Pads | Piano keys',
+  'Play | Record | Click | Undo | Sounds | Octave − | Octave + | Scroll knob | Knob 1 | Knob 2 | Knob 3 | Knob 4 | Crossfader | Group 1 | Group 2 | Volume | Pads | Piano keys',
 );
 const ELSEWHERE = [
   ...LICENCE_ORDERS,
   ...Object.values(COMMANDS),
   ...list(
-    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Speed | Loop | New | Save | Songs | Beat | Build | Settings | Main | Theremin | Easier playing | Sound − | Sound + | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
+    'Knob 5 | Help | More controls | Try layouts and sizes | Licences | Back to the deck | Previous sound | Next sound | Microphone | Pause | Go on | Tempo | Loop | New | Save | Export | Songs | Beat grid | Build | Settings | Main | Theremin | Easier playing | Slower | Faster | Next part | Octave down | Octave up | Buttons Now | Buttons B | Buttons C | 5 inch | 7 inch | 8 inch | True size | Small | Normal | Large | As large as fits | Back to the start | Done | Back | Close | Next | It fits | Measure again | Show me on the deck',
   ),
 ];
 
@@ -235,6 +240,7 @@ const LISTS = [
   'Places',
   'Songs of the show',
   'Sounds',
+  'Sounds in this part',
   'The show',
   'The sound and its layers',
   'What to show',
@@ -256,7 +262,7 @@ const isIn = (names: readonly string[], name: string) =>
   names.includes(name)
     ? name
     : names.find((it) => it.endsWith(MORE) && name.startsWith(it.slice(0, -MORE.length)));
-/** `Sound before, Organ` is the button for the sound before. */
+/** `Previous sound, Organ` is the button for the sound before. */
 const begins = (name: string) => [name, ...[', ', ': '].map((sign) => name.split(sign)[0] ?? '')];
 const known = (names: readonly string[], name: string) =>
   begins(name)

@@ -96,6 +96,8 @@ fn told_the_same(value: Value) -> Value {
             .filter(|(name, _)| !OWN.contains(&name.as_str()))
             .map(|(name, value)| match name.as_str() {
                 "steps" => (name, steps_in(&value)),
+                // The pretend deck has sounds of its own, but one has to be there when it is here.
+                "voice" => (name, json!(true)),
                 _ => (name, told_the_same(value)),
             })
             .collect::<Map<_, _>>()
@@ -249,6 +251,34 @@ fn the_real_deck_gives_the_answers_that_the_pretend_one_is_held_to() {
         first.and_then(|at| kept.get(at)),
         first.and_then(|at| now.get(at)),
     );
+}
+
+#[test]
+fn saving_keeps_the_song_and_only_exporting_makes_a_sound_file() {
+    let place = tempfile::tempdir().unwrap();
+    let app = App::quiet_in(place.path());
+    let (_built, window) = window(&app);
+    let ask = |command: &str, details: Value| ask(&window, command, &details).unwrap();
+    let step = json!({ "change": { "kind": "step", "part": 1, "step": 0, "note": 33 } });
+    let songs = || deck_files::names(place.path(), deck_files::Saved::Song);
+    let has_sound = |name: &Value| {
+        let file = format!("{}.wav", name.as_str().unwrap());
+        place.path().join(file).exists()
+    };
+
+    ask("edit", step.clone());
+    let saved = ask("save", json!({}));
+    assert_eq!(json!(songs()), json!([saved]));
+    assert!(!has_sound(&saved));
+    assert_eq!(ask("export_sound", json!({})), saved);
+    assert!(has_sound(&saved));
+
+    ask("begin", json!({}));
+    ask("edit", step);
+    let exported = ask("export_sound", json!({}));
+    assert!(has_sound(&exported));
+    assert_eq!(songs().len(), 2);
+    assert!(songs().contains(&exported.as_str().unwrap().to_owned()));
 }
 
 #[test]

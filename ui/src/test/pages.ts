@@ -1,3 +1,4 @@
+import { KICK, TO_NOTES, TO_STEPS } from './app';
 import { waitFor } from '@testing-library/svelte';
 import { savedAt } from '../song';
 import { PIANO } from '../parts';
@@ -7,7 +8,7 @@ import { type FakeDeck, SAVED } from './fake-deck';
 /** The pages with a button in the top bar. */
 export const SCREEN_PAGES = [
   'Main',
-  'Beat',
+  'Beat grid',
   'Sounds',
   'Songs',
   'Build',
@@ -25,7 +26,7 @@ const AFTER_FIRST = 'Main right after the first recording';
 /** What is one or more buttons further than Main, and the name of what is there then. */
 export const FURTHER = [
   { page: AFTER_FIRST, way: [], label: /^Loop / },
-  { page: 'Shape', way: ['Shape'], there: 'Start' },
+  { page: 'Shape', way: ['Shape'], there: 'Attack' },
   { page: 'Move', way: ['Shape', 'Shape'], there: 'How much' },
   { page: 'Effects', way: ['Effects'], there: 'Reverb' },
   { page: 'Mixer', way: ['Effects', 'Mixer'], label: 'What the sliders show' },
@@ -41,7 +42,7 @@ export const FURTHER = [
     label: 'Ready-made effects',
   },
   { page: 'Groups', way: ['Groups'], there: 'Group 1' },
-  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Fade' },
+  { page: 'Speakers of the groups', way: ['Groups', 'Speakers'], there: 'Crossfader' },
   { page: 'Find a sound', way: ['Sounds', 'Find a sound'], there: 'Group' },
   { page: 'My samples', way: ['Sounds', 'My samples'], label: 'My samples' },
   { page: 'My sounds', way: MINE, label: 'My sounds' },
@@ -65,8 +66,10 @@ export const FURTHER = [
   { page: 'Buttons', way: ['Settings', 'Buttons'], label: 'What it does' },
   { page: "What's new", way: ['Settings', "What's new"], label: 'Versions' },
   { page: 'Licences', way: ['Settings', 'Licences'], label: 'All licences' },
-  { page: 'Length of the loop', way: ['Beat', /^Loop /], label: 'Loop' },
-  { page: 'More of Beat', way: ['Beat', 'More'], label: 'A step is' },
+  { page: 'Length of the loop', way: ['Build', /^Loop /], label: 'Loop' },
+  { page: 'More of Beat grid', way: ['Beat grid', 'More'], label: 'Swing' },
+  { page: 'Steps of this sound', way: TO_STEPS, there: 'Row' },
+  { page: 'More of its steps', way: [...TO_STEPS, 'More'], label: 'A step is' },
   { page: 'More of Build', way: ['Build', 'Copy', 'More'], label: 'Place' },
   { page: 'Name of a part', way: ['Build', /^Name of this part/], label: 'Name of this part' },
   {
@@ -74,23 +77,23 @@ export const FURTHER = [
     way: ['Build', /^Name of this part/, 'Own name'],
     label: 'Letters',
   },
-  { page: 'Notes', way: ['Build', 'Notes'], label: 'Steps' },
-  { page: 'More of Notes', way: ['Build', 'Notes', 'More'], label: 'Lines' },
-  { page: 'What to show', way: ['Build', 'Notes', /^What to show/], label: 'What to show' },
-  { page: 'Extras', way: ['Build', 'Notes', 'Add C4', 'More', 'Extras'], label: 'Chance' },
-  { page: 'Picked lines', way: ['Build', 'Notes', 'More', 'Pick lines'], label: 'Loudest' },
+  { page: 'Notes', way: ['Build', ...TO_NOTES], label: 'Steps' },
+  { page: 'More of Notes', way: ['Build', ...TO_NOTES, 'More'], label: 'Lines' },
+  { page: 'What to show', way: ['Build', ...TO_NOTES, /^What to show/], label: 'What to show' },
+  { page: 'Extras', way: ['Build', ...TO_NOTES, 'Add C4', 'More', 'Extras'], label: 'Chance' },
+  { page: 'Picked lines', way: ['Build', ...TO_NOTES, 'More', 'Pick lines'], label: 'Loudest' },
   {
     page: 'Every column of Notes',
-    way: ['Build', 'Notes', 'More', 'Show everything', 'Close'],
+    way: ['Build', ...TO_NOTES, 'More', 'Show everything', 'Close'],
     label: 'Go to another line',
   },
-  { page: 'Layers apart', way: ['Songs', 'Save its layers apart'], label: 'Files of this song' },
+  { page: 'Layers apart', way: ['Songs', 'Export its layers apart'], label: 'Files of this song' },
   { page: 'Layers', way: ['Build', 'More', 'Layers'], label: 'Beat' },
   { page: 'Slow move', way: ['Build', 'More', 'Layers', 'Slow move'], there: 'What moves' },
   { page: 'Kept loops', way: ['Build', 'More', 'Layers', 'Kept loops'], there: 'Kept loop' },
   {
-    page: 'Pull into time',
-    way: ['Build', 'More', 'Layers', 'Pull into time', 'Next layer'],
+    page: 'Quantize',
+    way: ['Build', 'More', 'Layers', 'Quantize', 'Next layer'],
     label: 'To the nearest',
   },
   { page: 'MIDI', way: ['Settings', 'MIDI knobs and pedals'], label: 'Jobs' },
@@ -104,18 +107,32 @@ export const FURTHER = [
   { page: 'Songs for a show', way: SHOW, label: 'Songs of the show' },
   { page: 'Songs to put in a show', way: ADDING, label: 'All songs' },
   { page: 'A show that goes on', way: PLAYING, label: 'The show' },
-  { page: 'Speed by hand', way: ['Settings', 'Speed by hand'], label: 'Push the speed' },
+  { page: 'Tempo by hand', way: ['Settings', 'Tempo by hand'], label: 'Nudge the tempo' },
   { page: 'Theremin', way: ['Theremin'], label: 'Play the theremin here' },
   { page: 'Draw', way: ['Theremin', 'Draw'], label: 'Draw for the theremin here' },
 ] as const;
+
+const OFF: readonly string[] = ['Groups', 'Speakers of the groups', 'Slow move'];
+export const NOW = FURTHER.filter(({ page }) => !OFF.includes(page));
+const MORE = [
+  AFTER_FIRST,
+  'Mixer',
+  'Mixer of the whole song',
+  'More of its steps',
+  'More of Build',
+  'More of Notes',
+  'Picked lines',
+  'Layers',
+];
+export const WITH_MORE = FURTHER.filter(({ page }) => [...OFF, ...MORE].includes(page));
 
 /** Something is recorded by now. For the page that needs it, that was the first recording, just now. */
 export const recordFor = async (page: string, deck: FakeDeck, session: Session) => {
   const { tape, looping, commands } = session;
   if (page !== AFTER_FIRST) {
     deck.addLayer();
-    // Only a layer with a note in it can be pulled.
-    if (page === 'Pull into time') {
+    deck.tell('song', await deck.edit(KICK));
+    if (page === 'Quantize') {
       const how = { kind: 'add', layer: 0, at: 230, length: 100, part: PIANO, note: 60 } as const;
       deck.tell('song', await deck.edit({ kind: 'note', how }));
     }

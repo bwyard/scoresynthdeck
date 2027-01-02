@@ -51,17 +51,17 @@ describe('what happens to a loop in another song', () => {
     {
       loop: LOOP,
       song: { bars: 2, tempo: 120 },
-      says: 'It was recorded at speed 80. At 120 it sounds faster and higher, as on a tape.',
+      says: 'It was recorded at tempo 80. At 120 it sounds faster and higher, as on a tape.',
     },
     {
       loop: LOOP,
       song: { bars: 2, tempo: 60 },
-      says: 'It was recorded at speed 80. At 60 it sounds slower and lower, as on a tape.',
+      says: 'It was recorded at tempo 80. At 60 it sounds slower and lower, as on a tape.',
     },
     {
       loop: { ...LOOP, hasVoice: false },
       song: { bars: 4, tempo: 120 },
-      says: 'It goes round every 2 bars. It was made at speed 80 and plays at 120 here.',
+      says: 'It goes round every 2 bars. It was made at tempo 80 and plays at 120 here.',
     },
   ])('is told: $says', ({ loop, song, says }) => {
     expect(aboutLoop(loop, song)).toBe(says);
@@ -76,11 +76,11 @@ describe('a loop that can not be used', () => {
     expect(loopTitle(DAMAGED)).toBe('Loop without a name');
     expect(loopTitle(LOOP)).toBe('Microphone');
     expect(loopNote(DAMAGED)).toMatch(/^can't be used, .*2025/);
-    expect(loopNote(LOOP)).toMatch(/^2 bars, speed 80, .*2025/);
+    expect(loopNote(LOOP)).toMatch(/^2 bars, tempo 80, .*2025/);
   });
 
   it('shows the name of a file that has no time in it', () => {
-    expect(loopNote({ ...LOOP, name: 'loop-of mine' })).toBe('2 bars, speed 80, loop-of mine');
+    expect(loopNote({ ...LOOP, name: 'loop-of mine' })).toBe('2 bars, tempo 80, loop-of mine');
   });
 
   it('is in the list with only a way to throw it away', async () => {
@@ -285,7 +285,7 @@ describe('the page Kept loops', () => {
 
   it('puts the chosen one in the open part, and says what happens to a voice', async () => {
     const { deck, user, session } = await openLoops();
-    expect(screen.getByText(/recorded at speed 80/)).toBeVisible();
+    expect(screen.getByText(/recorded at tempo 80/)).toBeVisible();
     await user.click(button('Put Microphone in New part'));
     expect(deck.putLoop).toHaveBeenCalledExactlyOnceWith(LOOP.name);
     await waitFor(() => {

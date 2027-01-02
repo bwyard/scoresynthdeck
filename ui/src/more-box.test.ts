@@ -1,9 +1,9 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import { expect, it } from 'vitest';
-import { button, openDrawn } from './test/app';
+import { ALL_ON_SCREEN, button, openDrawn } from './test/app';
 
 it('says that there is more below also when the list grows while it is open', async () => {
-  const { user } = await openDrawn();
+  const { user } = await openDrawn({}, ALL_ON_SCREEN);
   await user.click(button('Build'));
   await user.click(button('Copy'));
   await user.click(button('More'));

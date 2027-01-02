@@ -1,5 +1,6 @@
 <script lang="ts">
   import { partText } from '../arranging';
+  import { COMMANDS } from '../commands';
   import Boxes from '../glyphs/Boxes.svelte';
   import Layers from '../glyphs/Layers.svelte';
   import NotesPlayed from '../glyphs/NotesPlayed.svelte';
@@ -47,13 +48,13 @@
   <div class="beside">
     <button
       type="button"
-      aria-label="Sound before, {before}"
+      aria-label="{COMMANDS.previousSound}, {before}"
       disabled={!before}
       onclick={session.commands.previousSound}>◀ {before}</button
     >
     <button
       type="button"
-      aria-label="Sound after, {after}"
+      aria-label="{COMMANDS.nextSound}, {after}"
       disabled={!after}
       onclick={session.commands.nextSound}>{after} ▶</button
     >
@@ -76,7 +77,9 @@
       onmute={(layer, muted) => tape.edit({ kind: 'mute', layer, muted })}
     />
     <Button size="tight" onclick={() => session.show('layers')}>Layers</Button>
-    <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
+    {#if session.shows('Groups')}
+      <Button size="tight" onclick={() => session.show('groups')}>Groups</Button>
+    {/if}
   </div>
 </div>
 
@@ -136,7 +139,8 @@
   }
   .layers {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     align-items: center;
     gap: 0.6em;
   }

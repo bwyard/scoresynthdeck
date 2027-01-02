@@ -87,6 +87,19 @@ describe('drawing for the theremin', () => {
     );
   });
 
+  it('takes every place in between on a deck that is drawn smaller', async () => {
+    const { deck, field, at } = await open();
+    field.parentElement?.style.setProperty('scale', '0.5');
+    await at('pointerdown', 0, 100, { clientX: 0, clientY: 50 });
+    const between = [25, 50].map((x) => ({ clientX: x, clientY: 50 }));
+    const now = { clientX: 50, clientY: 50, getCoalescedEvents: () => between };
+    await at('pointermove', 100, 100, now);
+    await at('pointerup', 100, 100, { clientX: 50, clientY: 50 });
+    expect(deck.draw).toHaveBeenCalledWith(
+      [0, LOOP / 8, LOOP / 4].map((when) => expect.objectContaining({ at: when }) as unknown),
+    );
+  });
+
   it('takes the pressure from the deck where every pen looks like a mouse', async () => {
     const { deck, at } = await open();
     deck.tell('pen', [0, false]);

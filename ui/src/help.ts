@@ -18,7 +18,7 @@ const TIPS: readonly Guide[] = [
       'Start small: a kick on 1, 5, 9 and 13, and a snare on 5 and 13. That is already a beat.',
       'Press Play first, and then add steps. You hear every change in time with the beat.',
       'Leave steps empty. A beat often gets better when you take something out.',
-      'One row can play a tune. Play a key, add it to a step, play another key, add it to the next.',
+      'One row can play a tune. Play a key, touch a step, play another key, touch the next one.',
       'A step plays one note for each row. For more at the same time, pick a chord sound or use another row.',
       'Just try things. Undo takes the last change back.',
     ],
@@ -28,11 +28,11 @@ const TIPS: readonly Guide[] = [
     kind: 'tip',
     isReading: true,
     steps: [
-      'Press [Build], then Notes. There is a line for every step, from top to bottom. Touch a line to choose it, then change its note, add one or take it out. The arrows beside the name go to another layer, and a touch on the name shows all of them.',
+      'Press [Beat grid], touch the name of a sound that you played, then More and Notes. There is a line for every step, from top to bottom. Touch a line to choose it, then change its note, add one or take it out. The arrows beside the name go to another layer, and a touch on the name shows all of them.',
       'Every line says how loud its note is and how many steps it lasts. More has everything else: the next line or bar, and Show everything. That gives you thin lines, with the sound of every note.',
       'New layer, in More, gives you empty lines for a tune, a bass or anything else. Nothing has to be recorded for it.',
       'Play a key or a pad first. Add then puts that note on the line, with the sound it has now. For a chord, play another key and press Add again.',
-      'Earlier and Later, in More, move a note by one step. A bit late means that a note comes after its step, and very late that it is nearly at the next one. Put on step puts it right on the nearest.',
+      'Earlier and Later, in More, move a note by one step. A bit late means that a note comes after its step, and very late that it is nearly at the next one. Quantize, in Layers, puts all notes of a layer right on their steps.',
       'Extras, in More, says how often a note plays, and can give it another sound. Close brings the note back.',
       'Your voice and the theremin have no notes, so they are not changed here.',
     ],
@@ -42,10 +42,9 @@ const TIPS: readonly Guide[] = [
     kind: 'tip',
     isReading: true,
     steps: [
-      'Press [Build], then Notes, then More.',
-      'Keys write: every key or pad you press is written on the line, and then it goes on to the next. Go on by says how many steps. With 0 it stays, so you can add keys one by one. Keys you press together are a chord. In a beat, the keys play the sound of that beat. Undo takes the last key back and goes to its line.',
+      'Press [Build], then More, Layers and Notes. Then press More there.',
       'Play from here begins at the line you are at. When a song has more parts, This part says whether only this part plays or the whole song from here on. Only this layer leaves everything else out until you press it again or go to another page.',
-      'Pick lines begins at your line. Go to the last line you want. Then copy or cut them, make all of them higher, lower, louder or softer, or fill them with the last key you played, every so many steps.',
+      'Pick lines begins at your line. Go to the last line you want. Then copy or cut them, or make all of them higher, lower, louder or softer.',
       'Lowest and Loudest say what the lowest and the loudest of these notes is. The others go along, so a chord stays the same chord.',
       'Paste puts the notes in from your line on, and then goes on behind them. That can be in another layer, another part or another song. What is there already stays. A beat only takes notes where a step can be and none is yet, and plays all of them equally loud.',
       'In More, A step is says how long a step is, from Quarter to 64th. Three Triplet steps take the time of two. It only changes what you see: every note stays where it is. New notes are as long as one step.',
@@ -71,7 +70,7 @@ const TIPS: readonly Guide[] = [
     steps: [
       'Easier playing, in Settings, leaves out the notes that do not fit. Then you can press any key.',
       'Record a little at a time. Every recording is a layer of its own, and can be turned off and on.',
-      'A slower speed makes recording easier. The notes follow when you make the song faster again.',
+      'A slower tempo makes recording easier. The notes follow when you make the song faster again.',
       'Try things. A song you saved keeps every change by itself, and beginning another one never throws it away.',
     ],
   },
@@ -103,7 +102,8 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Learn beside a job, such as Volume. Now move the knob or slider that should do it.',
       'For Play, Record and the others at the end of the list, press a button, a key or a pedal.',
       'Nothing gets loud at once. A knob starts to work when it passes the place where the slider on the screen is.',
-      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Hold notes and press Other way round.',
+      'A knob for a sound turns the one that is chosen. While Beat grid is open, that is the chosen row. Attack, Release, Cutoff and Resonance only turn the piano and the pads.',
+      'A sustain pedal holds your notes without any learning. If it works the wrong way, learn Sustain and press Other way round.',
       'A key or pad with a job plays no sound any more. Remove gives it back.',
       'This computer or deck remembers it, also when you pull the device out. It is not in the song.',
     ],
@@ -124,10 +124,10 @@ const SETTINGS_GUIDES: readonly Guide[] = [
     title: 'Play in time with other devices',
     steps: [
       'Connect a drum machine, a synth or another deck by MIDI. Then press [Settings], and MIDI knobs and pedals. Shared beat is at the top.',
-      'This deck leads: pick the device that follows. It gets the speed, also a tapped or pushed one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
+      'This deck leads: pick the device that follows. It gets the tempo, also a tapped or nudged one, and it starts and stops with you. With each new song of a show it starts again. In that device, turn on that it follows a MIDI clock.',
       'This deck follows: the other device says how fast the song goes, and it can play and stop it. The screen says whom the deck follows, or that it waits for a clock.',
       'If you press Play yourself while the other device plays, the song begins at its next bar.',
-      'When the clock is lost, the song goes on at the same speed. After Stop it has its own speed again. The speed you saved never changes.',
+      'When the clock is lost, the song goes on at the same tempo. After Stop it has its own tempo again. The tempo you saved never changes.',
       'Off, and everybody keeps their own time. This computer or deck remembers what you picked. It is not in the song.',
     ],
   },
@@ -139,7 +139,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Stop playing live when it is over. Keep the changes saves them, and Back to the saved song leaves them out. When you close the app instead, the saved song stays, and what you changed is beside it in Songs.',
       'Press Lock, and nothing can be lost by accident: New song, opening a song, recording and throwing away do nothing, and the screen says why. Playing always works. Unlock asks once more, at another place.',
       'Next part goes on to the next part of the song at the next bar. The screen says what waits. Press it again and it does not come.',
-      'Panic ends every note, echo and held key at once, and the beat goes on. On a computer that is also the key F2.',
+      'Panic ends every note, delay and held key at once, and the beat goes on. On a computer that is also the key F2.',
       'Give both of them a button of the deck in Buttons, or a pedal in MIDI knobs and pedals. Stop and Panic from there work even when the screen hangs.',
       'The lock stays on when the deck is switched off and on again. Playing live does not. The first page says in small words whether they are on.',
     ],
@@ -152,7 +152,7 @@ const SETTINGS_GUIDES: readonly Guide[] = [
       'Press Start with this song, and then Play. From then on you play live: nothing you change is saved.',
       'While one song plays, the next one is made ready. With Go on by itself it begins exactly where the whole song ends. A single part goes round until you press Next song.',
       'Next song lets it begin at the next bar. Press it again and it does not come. Touch another song in the list, and that one is next.',
-      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own speed, swing and effects.',
+      'What rings of the old song rings out over the new one. Keys that were down are let go. Every song has its own tempo, swing and effects.',
       'Press End the show when it is over. All songs are as they were saved, and those that you changed can go beside them in Songs.',
       'A button of the deck or a pedal can do Next song too. You give it that in Buttons, or in MIDI knobs and pedals.',
     ],
@@ -160,9 +160,9 @@ const SETTINGS_GUIDES: readonly Guide[] = [
   {
     title: 'Play along with a record',
     steps: [
-      'Press [Settings], then Speed by hand. Press Tap the speed with the beat of the record, four times or more. More taps make it more exact.',
-      'Hold for faster or Hold for slower moves the song a little until its beat falls on that of the record. Let go and the speed goes back.',
-      'The push is never saved, and the tapped speed not while you play live. While this deck follows another device, that device says the speed and a push does nothing.',
+      'Press [Settings], then Tempo by hand. Press Tap tempo with the beat of the record, four times or more. More taps make it more exact.',
+      'Nudge faster or Nudge slower, while you hold it, moves the song a little until its beat falls on that of the record. Let go and the tempo goes back.',
+      'A nudge is never saved, and the tapped tempo not while you play live. While this deck follows another device, that device says the tempo and a nudge does nothing.',
       'A pedal or a pad of a MIDI device can do all three. You give it that in MIDI knobs and pedals.',
     ],
   },
@@ -255,18 +255,44 @@ const KEEP_A_SOUND: Guide = {
   ],
 };
 
+const MAKE_A_BEAT: Guide = {
+  title: 'Make a beat',
+  steps: [
+    'Press [Beat grid]. Every sound of the part that is open has a row of 16 steps, from left to right. On Build, touch a part and press Beat grid there.',
+    'Is there no row yet? Press Add, and hit a pad or pick a sound. Then press Add this sound.',
+    'Touch a step to put the sound there. Touch it again to take it out. [Undo] brings it back.',
+    'Hit another pad, or touch the name of a row. That row is chosen now, and the knobs turn it, also while the song plays. For a pad, the keys play it too. For another row, they play the piano.',
+    'A sound that you play with the keys gets the last note you played. The step says which one. A small +1 is one more note, and late says that the note comes a little after the step.',
+    'The arrows beside the big name go to the other rows. Touch the big name to give the row another sound. A row that you play with the keys shares it with the piano.',
+    'When a part has more bars, you see one at a time. Touch the number of a bar to see that one.',
+    'Press [Play]. A white frame shows where the beat is.',
+  ],
+};
+const ONE_SOUND: Guide = {
+  title: 'Play a tune on a drum, or use triplets',
+  steps: [
+    'Press [Beat grid] and touch the name of the drum. Then press More, and Steps of this sound.',
+    'Now the piano keys play this sound. Touch a step to add the last note you heard.',
+    'In More, − and + change how long a step is. With Eighth Triplet, three steps take one beat. When there are many, ▲ and ▼ go to the other beats.',
+    'It only changes what you see. A small +1 on a step says that one more note comes before the next step, and the line above the steps says which steps show all notes.',
+    'The arrows beside the name try other sounds. Knobs 1 to 3 pick the row, the group and the sound.',
+    'In the window, this page has a row for every pad. − and + are above the rows. Show one sound makes one row large.',
+    'Press [Beat grid] to go back to all rows.',
+  ],
+};
+
 /** For the window on a PC. A test presses along, so a name that no button has is an error. */
 export const GUIDES: readonly Guide[] = [
   {
     title: 'Make your first song',
     steps: [
       'Hit [Pad 1], [Pad 3] and [Pad 5]. They are drums. The number keys 1 to 8 hit the first eight pads.',
-      'Press [Beat]. Every sound has a row of 16 steps. In the row of pad 1, click the steps under 1 and 9.',
+      'Press [Beat grid], then Add. Hit [Pad 1] and press Add this sound. It has a row of 16 steps now. Click the first step and the one in the middle.',
       'Press [Play]. The kick goes round and round.',
-      'In the row of pad 3, click the steps under 5 and 13. Now there is a beat.',
+      'Press Add again and do the same with [Pad 3]. In its row, click a step between those two. Now there is a beat.',
       'Press [Main], so that the keys play the piano. Press [Record] and play a few keys. What you play goes round too.',
       'The same button now says Finish. Press it to stop recording. The music keeps playing.',
-      'Press [Save]. Your song is now a sound file in the folder Music, Synth Deck.',
+      'Press [Save]. Your song is now in Songs, and you can open it again. For a sound file, press [Export].',
     ],
   },
   {
@@ -301,10 +327,10 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make everything louder or softer',
     steps: [
-      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      '[Volume] is above the pads. It is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'All the way to the left you hear nothing. All the way to the right, everything is as loud as you made it.',
       'It belongs to this computer and not to the song. It stays where it is when you open another one.',
-      'The sound file from [Save] never gets softer by it, and [Undo] does not move it.',
+      'The sound file from [Export] never gets softer by it, and [Undo] does not move it.',
       'To change only one sound, hit its pad or a piano key. Then move This sound, the last slider under the screen.',
     ],
   },
@@ -312,9 +338,9 @@ export const GUIDES: readonly Guide[] = [
     title: 'Shape a sound',
     steps: [
       'Press [Shape] on the screen. The sliders under it now shape the sound of the chosen pad or the piano.',
-      'Start: all the way to Slow, the sound comes up in two seconds.',
-      'Fade: to Long, it goes on after you let go. To Short, it is cut off. In the middle it is as it was.',
-      'Filter: to Dark takes the bright part away. Edge makes what is left sing.',
+      'Attack: all the way to Slow, the sound comes up in two seconds.',
+      'Release: to Long, it goes on after you let go. To Short, it is cut off. In the middle it is as it was.',
+      'Cutoff: to Dark takes the bright part away. Resonance makes what is left sing.',
       'Press [Shape] twice more to get the other sliders back. Picking a sound takes all shaping away.',
     ],
   },
@@ -330,10 +356,10 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Add echo and reverb',
+    title: 'Add delay and reverb',
     steps: [
       'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
-      'Echo: the sound comes back a few times. Echo time says how soon, from 16th to Half, so it stays in time.',
+      'Delay: the sound comes back a few times. Delay time says how soon, from 16th to Half, so it stays in time.',
       'Reverb: it sounds like playing in a room. Room size goes from a small room to a hall.',
       'All the way to Off takes them away. Press [Effects] again to get the other sliders back.',
       'They are saved with the song, and are in the sound file too. The click gets none.',
@@ -355,28 +381,14 @@ export const GUIDES: readonly Guide[] = [
     title: 'Mix all the sounds',
     steps: [
       'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
-      'The row on top says what the sliders are for: Volume, Place from left to right, Echo or Reverb.',
-      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, echo and reverb.',
+      'The row on top says what the sliders are for: Volume, Place from left to right, Delay or Reverb.',
+      'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, delay and reverb.',
       'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
-      'Same in all parts makes the chosen layer in every other part the same: on or off, volume and all sliders.',
       'Whole song has Make room for the kick: everything else steps back when the kick is hit. Pick its pad with − and +, and Room says how far.',
     ],
   },
-  {
-    title: 'Make a beat',
-    steps: [
-      'Press [Beat]. The screen shows a row for every sound. A row has 16 steps, from left to right.',
-      'Click a step to add the sound there. It gets the color of the sound. Click it again to take it out.',
-      'The pads are still your sounds. Hit [Pad 3] to hear it and to go to its row.',
-      'Want another sound? The arrows beside the name try one after another. The lists under the screen have all of them.',
-      'Now play the piano keys. They play the sound of the row you are in. Found a note you like? Click a step to add it.',
-      'Want triplets, or shorter steps? − and + above the rows change how long a step is. With Eighth Triplet, three steps take one beat. It only changes what you see. A small +1 on a step says that one more note comes before the next step.',
-      'The piano has a row too, at the top. Show one sound makes one row large, and Show all sounds goes back.',
-      'Press [Play]. The white line shows where the beat is. The name of a sound lights up when it plays.',
-      'Two pads with the same sound have their note behind the name, like Cool chord C3 and Cool chord F3.',
-      'Press [Main] when you are done. Then the keys play the piano again.',
-    ],
-  },
+  MAKE_A_BEAT,
+  ONE_SOUND,
   {
     title: 'Play the theremin',
     steps: [
@@ -430,7 +442,7 @@ export const GUIDES: readonly Guide[] = [
       'Press [Microphone]. You hear four clicks, and then it records.',
       'Sing, clap or hit something. It stops by itself after one round of the loop.',
       'It is now a layer on the screen. Press [Undo] if you want to try again.',
-      'Your voice follows the speed of the song. A faster song makes it higher.',
+      'Your voice follows the tempo of the song. A faster song makes it higher.',
     ],
   },
   {
@@ -441,7 +453,7 @@ export const GUIDES: readonly Guide[] = [
       'Press one while the song plays. It goes silent, and its name is crossed out.',
       'Press it again to hear it.',
       'Want to make one softer or louder? Press Layers. There is the beat too, and each has its own volume. 100 is as loud as it was made.',
-      'That is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
+      'That is for the part that is open.',
       'Notes keep the sound you played them with. Their keys only light up while that sound is chosen.',
     ],
   },
@@ -453,14 +465,14 @@ export const GUIDES: readonly Guide[] = [
       'Every sound is a layer now, with its own name. The song still sounds the same. [Undo] makes it one layer again.',
       'Now turn one off, make it softer or louder, give it another length, or take it out.',
       'The same sound on two pads makes two layers. A sound whose sliders you moved while you played stays one.',
-      'What the microphone recorded and what the theremin plays can not be split.',
+      'The theremin gets a layer of its own too. What the microphone recorded always has one already.',
     ],
   },
   {
     title: 'Let a short layer go round under a long one',
     steps: [
       'One bar of bass can go round under four bars of piano. First give the part the bars of the longest layer, with [Loop].',
-      'Press Layers on [Main] and pick the short layer. Loop says after how long it begins again. It is the same button as on [Beat].',
+      'Press Layers on [Main] and pick the short layer. Loop says after how long it begins again. It is the same button as on [Build].',
       'A layer always begins again together with its part. Three bars in a part of four bars play once, and then their first bar.',
       'What is after the end of its length is silent and not gone. Make it longer to hear it again. That is so for your voice too.',
       'The beat always goes round every bar.',
@@ -480,24 +492,12 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Turn a knob slowly before a drop',
     steps: [
-      'A filter that opens slowly tells everybody that something big comes. The song can turn a knob like that by itself.',
-      'Press [Build] and touch the part before the drop. Press More and Layers, pick a layer with the sound that should change, or the beat, and press Slow move. Every layer of this part with that sound changes too.',
-      'What moves says which knob. Choose From, To, and Over how many bars. Then press Make it, and [Play].',
-      'It gets there right at the end of the part, and Over counts back from there. For 16 bars in a part of 8, first press More on [Build], then More often, so that the part plays two times. With only one loop, press Copy before that.',
-      'You can turn it by hand too. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Effects all work, also from a MIDI knob.',
+      'A filter that opens slowly tells everybody that something big comes. Turn it by hand once, and the song does it from then on.',
+      'Press [Build] and touch the part before the drop. Press [Record], and turn a knob while the song plays. The knobs of the sound, Shape and Effects all work, also from a MIDI knob.',
       'Only a sound that plays in this part already can be turned that way. Nothing is recorded before the four clicks are over, on Pause, or without [Record]. So you can always try a knob.',
-      'Every knob of a sound gets a layer of its own, such as Filter move. Turn it off or take it out under Layers. To change it, make it again with Slow move, or turn the same knob again while you record.',
+      'Every knob of a sound gets a layer of its own, such as Cutoff move. Turn it off or take it out under Layers. To change it, turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins. The move goes on when it begins again.',
-      'A filter changes most on a bright sound. Echo time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
-    ],
-  },
-  {
-    title: 'Hear how one part goes into the next',
-    steps: [
-      'Press [Build] and touch the first of the two parts. Press More, pick The change and press [Play].',
-      'You hear its last two bars and the first two of the next part, round and round. After the last part comes one empty bar.',
-      'Go on working while it plays: change its ending, make a fill, or turn a layer off. You hear it the next time round.',
-      'Touch another part to hear the change after that one.',
+      'A filter changes most on a bright sound. Delay time goes from one length to the next. A list to pick from under Sounds and the slider This sound can not be recorded.',
     ],
   },
   {
@@ -505,24 +505,22 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'Press More on [Build], then Layers, and pick a layer or the beat. Then press Kept loops, and Keep. Your song stays as it is.',
       'Open another song or begin a new one. Go to Kept loops again, pick the loop and press Put. It is one more layer of the open part, with its own sounds.',
-      'It follows the speed of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
+      'It follows the tempo of the song it is in. What you recorded with the microphone gets higher when that is faster, and lower when it is slower, as on a tape.',
       'A loop that is shorter than the part goes round under it. A longer one ends with the part. All of it is still there when you make the part longer.',
-      'Echo and reverb belong to a song, so the loop gets those of the song it is in.',
+      'Delay and reverb belong to a song, so the loop gets those of the song it is in.',
       'You can change it there. The kept one and your other songs stay as they were.',
-      'Press Hear it to listen to a loop first. It plays by itself, at the speed of this song, until you press Hear it again.',
+      'Press Hear it to listen to a loop first. It plays by itself, at the tempo of this song, until you press Hear it again.',
       'Throw away takes a loop out of the list, after a question. Songs that have it keep it. A loop that can not be used says why.',
     ],
   },
   {
     title: 'Fade between two groups',
     steps: [
-      'Everything you hear is in Group 1 or Group 2. The pads and the beat begin in Group 1, all the rest in Group 2.',
-      'Press [Groups] on the screen. Pick a group for the pads, the piano, the theremin and every layer. You can do that while it plays.',
-      'The sliders under the screen are for whole groups now. Group 1 and Group 2 make everything in that group louder or softer.',
-      'Fade goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
-      'Press Speakers to let a sound come from the left or the right.',
+      'Everything you hear is in Group 1 or Group 2. In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
+      'The three sliders for this are on the deck of 8 inch, under the screen and the pads, and not on this page. Press [Back to the deck] to get there.',
+      'Group 1 and Group 2 make everything in that group louder or softer.',
+      'Crossfader goes from one group to the other. In the middle you hear both. All the way to one side, only that group is left.',
       'A new layer gets the group of what you play it with. All of it is saved with the song.',
-      'Press [Main] to go back.',
     ],
   },
   {
@@ -530,10 +528,10 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       'First make one loop you like. Then press [Build].',
       'Press Copy. Now you work in the copy, and the first part stays as it was.',
-      'Change the copy: press [Beat] for its drums, or [Record] to add to it. Everything you do is for the part that is open.',
+      'Change the copy: press [Beat grid] for its sounds, or [Record] to add to it. Everything you do is for the part that is open.',
       'Touch the name at the top to call the part Verse, Chorus or something else. More moves a part, or lets it play more often.',
       'Touch a part to open it. Earlier and Later move it. More often plays it more times before the next one begins.',
-      'Play it again later puts the same part in once more. When you change it, it changes in every place.',
+      'In some songs a part is in more than one place. More then says in which places a change is heard.',
       'Take out is for one place. A part that is in no other place is gone then, and [Undo] brings it back.',
       'Pick Whole song and press [Play]. It plays everything once and stops. With This part, only the open part goes round.',
     ],
@@ -545,25 +543,14 @@ export const GUIDES: readonly Guide[] = [
       'Silence is a short stop, and then everything begins again at once. Rise is noise that gets higher and louder.',
       'Fade out makes everything softer until it is silent. Give it to the last part to end the whole song that way.',
       'A part that plays more than once ends that way the last time only. An ending is never longer than its part.',
-      'Press More, pick The change and press [Play] to hear it. With This part, the part goes round without its ending.',
-      'Echo and reverb die away by themselves, so they still sound in a silence.',
+      'Pick Whole song and press [Play] to hear it. With This part, the part goes round without its ending.',
+      'Delay and reverb die away by themselves, so they still sound in a silence.',
     ],
   },
   {
-    title: 'Change a part in only one place',
+    title: 'Tempo, loop and click',
     steps: [
-      'A part that is played more than once is the same in every place. A layer can be silent the second time, or a note can be another one.',
-      'Press [Build] and touch the place that has to be different. Then press More, and Only here.',
-      'Now change it: turn a layer off under Layers, change its notes, or record something. All other places stay as they are. Every page says Only here while you do that.',
-      'Press Everywhere to change the part in all its places again. What you did change only here stays as it is.',
-      'As elsewhere again makes the place the same as the others. [Undo] brings the difference back.',
-      'One place always stays the usual one, so Only here can not be pressed for the last of them.',
-    ],
-  },
-  {
-    title: 'Speed, loop and click',
-    steps: [
-      'Move [Speed] to make the song slower or faster. The number is how many beats fit in a minute.',
+      'Move [Tempo] to make the song slower or faster. The number is how many beats fit in a minute.',
       '[Loop] is how long the open part is before it starts again, from 1 to 8 bars. A bar is 16 steps.',
       'You can change it while it plays. Notes after the end of a shorter loop are silent and not gone. [Undo] brings them back, and so does a longer loop.',
       '[Click] turns the ticking that keeps time on and off. It is never in the saved song.',
@@ -572,9 +559,9 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Make a beat swing',
     steps: [
-      'Press [Beat], then More, and move Swing. Every second step comes a little late. In the window, press Show one sound first.',
+      'Press [Beat grid], then More, and move Swing. Every second step comes a little late.',
       'At 0 % the song is straight. At 100 % the first of two steps is twice as long as the second.',
-      'It is for all notes in the whole song. They stay where they are in Notes and Beat, and only sound later. At 0 % it is the old song again.',
+      'It is for all notes in the whole song. They stay where they are in Notes and Beat grid, and only sound later. At 0 % it is the old song again.',
       'The click, what the microphone heard and what the theremin plays do not move.',
       'You can record while it swings. A note comes back when you played it.',
       '[Undo] takes it back. A new song begins without it.',
@@ -583,8 +570,8 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Let a note play only sometimes',
     steps: [
-      'Press [Build], then Notes, and go to a note. Then press More and Extras.',
-      'Chance says how often the note plays. With 50% it plays in about half of the rounds, and with 100% always. The list says it behind the note, and in [Beat] the step has a dashed edge.',
+      'Press [Build], then More, Layers and Notes, and go to a note. Then press More and Extras.',
+      'Chance says how often the note plays. With 50% it plays in about half of the rounds, and with 100% always. The list says it behind the note, and in [Beat grid] the step has a dashed edge.',
       'It is not a different song each time. When the song begins again, the same rounds have the note, and its sound file has them too.',
       'Notes of one chord play together when they have the same chance and the same sound.',
       'In a beat, try it on a few soft extra hits. Leave the first step at 100%, so the beat keeps its hold.',
@@ -594,7 +581,7 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Give one note another sound',
     steps: [
-      'Press [Build], then Notes, and go to a note of a layer. Then press More and Extras.',
+      'Press [Build], then More, Layers and Notes, and go to a note of a layer. Then press More and Extras.',
       'Pick a pad or the piano at Sound. This note now has the sound that it has, and the rest of the layer stays as it is.',
       'A note of the piano then plays the note of the pad, as when you hit it. You can still change it with Higher note and Lower note. Pick the piano again, and the old note is back. A tune that you played on a pad keeps its notes.',
       'Is the sound you want on no pad? Put it on one first, in [Sounds].',
@@ -628,16 +615,16 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Pull what you played into time',
+    title: 'Quantize what you played',
     steps: [
-      'Press [Build], then More and Layers, then Pull into time. It is for notes that you played a little early or late.',
-      'To the nearest says where the notes go: the nearest Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
-      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the step. 50% goes half of the way, so it still sounds like you. Then press Pull this layer, and all of it moves at once. [Undo] brings it back.',
-      'While you record does the same to every note as you play it. You hear your own hit, and the song has it in time from the next round on.',
+      'Press [Build], then More and Layers, then Quantize. It moves each note to the nearest step, for notes that you played a little early or late.',
+      'To the nearest says how long a step is: Quarter, Eighth, 16th or 32nd. Triplet is for three where there were two. Most songs need 16th.',
+      'Choose a layer with − and +, and How far the notes go. 100% puts them right on the step. 50% goes half of the way, so it still sounds like you. Then press Quantize this layer, and all of it moves at once. [Undo] brings it back.',
+      'While you record does the same to every note as you play it. You hear your own hit, and the song has it on its step from the next round on.',
       'Only the start of a note moves. It stays as long as you held it. A note just before the end of the loop goes to its beginning. Two equal notes on one step become one, as loud as the louder one.',
       'A beat that swings still swings. The notes go to the steps, and Swing plays every second one late.',
-      'A roll from Hold to repeat is in time already, so only its first hit is pulled while you record.',
-      'Your voice and the theremin are never pulled. It is off when you start the app.',
+      'A roll from Hold to repeat is on its steps already, so only its first hit moves while you record.',
+      'Your voice and the theremin never move. It is off when you start the app.',
     ],
   },
   {
@@ -645,29 +632,30 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       '[Undo] takes back the last change to the song. Press it more often to go back further.',
       '[New] begins another song. The old one stays in Songs.',
-      'Undo does not change the speed back.',
+      'Undo does not change the tempo back.',
     ],
   },
   {
     title: 'Save and open songs',
     steps: [
-      '[Save] makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
-      'You find it in the folder Music, Synth Deck.',
+      '[Save] keeps the whole song in Songs: layers, beat, parts, sounds, effects, mixer and recordings.',
       'Press [Songs] to see your songs, with the newest first. Pick one to go on with it.',
-      'A saved song keeps later changes by itself. The sound file does not, so press Save again for a new one.',
+      'A saved song keeps later changes by itself.',
       'Open another song or begin a new one when you like. The one you were making stays in Songs.',
       'If you close the app without saving, the song is still there next time.',
+      '[Export] saves the song too, and makes a sound file you can send to anyone. One loop is in it four times. A song you made on Build is in it once, from beginning to end.',
+      'You find the sound file in the folder Music, Synth Deck. It does not get later changes, so press Export again for a new one.',
     ],
   },
   {
-    title: 'Save every layer apart',
+    title: 'Export every layer apart',
     steps: [
       'This is for going on in another music program, or for sending somebody only your voice.',
-      'Press [Songs], then Save its layers apart. You see which layers get a sound file. The beat gets one too.',
+      'Press [Songs], then Export its layers apart. You see which layers get a sound file. The beat gets one too.',
       'A layer that is off gets none. Turn it on first if you want it.',
       'Press Make. A long song can take some minutes, and you can go on playing. Stop keeps nothing.',
       'They are in a folder of their own in Music, Synth Deck. All of them begin together and are equally long.',
-      'Pick the open part if you do not need the whole song. It is in its files four times, as with Save.',
+      'Pick the open part if you do not need the whole song. It is in its files four times, as with Export.',
       'Played together they sound almost like your song. Only very loud moments can be a little different.',
     ],
   },
@@ -680,7 +668,7 @@ export const GUIDES: readonly Guide[] = [
     isReading: true,
     steps: [
       'Plug it in. Its name appears at the bottom of the window within a few seconds.',
-      'Its keys play the piano, or the row you are in while Beat is open. Pads that send on MIDI channel 10 play the pads.',
+      'Its keys play the piano, or the row you are in while Beat grid is open. Pads that send on MIDI channel 10 play the pads.',
       'The harder you hit, the louder it sounds. A sustain pedal holds the notes.',
       'Its knobs, sliders and buttons can do things too. Look at Give a MIDI knob or pedal a job.',
     ],
@@ -714,19 +702,8 @@ export const DECK_GUIDES: readonly Guide[] = [
       'The words at the bottom of the screen say what the knobs do now.',
     ],
   },
-  {
-    title: 'Make a beat',
-    steps: [
-      'Press [Beat] and hit a pad. Its name is on the screen, with the 16 steps of its beat.',
-      'Touch the steps where you want to hear it. Touch one again to take it out.',
-      'The arrows beside the name try other sounds. Knobs 1 to 3 pick the row, the group and the sound.',
-      'Play the piano keys: they play this sound now. Touch a step to add the last note you heard.',
-      'Want triplets, or shorter steps? In More, − and + change how long a step is. With Eighth Triplet, three steps take one beat. When there are many, ▲ and ▼ go to the other beats.',
-      'It only changes what you see. A small +1 on a step says that one more note comes before the next step, and the line above the steps says which steps show all notes.',
-      'Hit another pad and give it steps too. More says which sounds play too, and can show them as dots on the steps.',
-      'Press [Play]. The white line shows where the beat is, and the names of the sounds light up as they play.',
-    ],
-  },
+  MAKE_A_BEAT,
+  ONE_SOUND,
   {
     title: 'Change a sound',
     steps: [
@@ -740,17 +717,18 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make it louder or softer',
     steps: [
-      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the echo and the click.',
+      'The slider [Volume] is for all you hear: the beat, every layer, what you play, the delay and the click.',
       'It is not a part of the song, so it stays where it is when you open another one.',
       'This sound, at the bottom of the screen, is only for the pad or the piano you played last. The last knob turns it.',
-      'Does the last knob do something else now? Press [Groups] on [Main] first.',
+      'On Beat grid, a row that you play with the keys has How loud on the last knob. It turns only that row.',
+      'Does the last knob do something else now? Press [Main] first.',
     ],
   },
   {
     title: 'Shape a sound',
     steps: [
       'Press [Main], then [Shape] on the screen. Now the first four knobs shape the sound.',
-      'Start and Fade say how it comes and goes. Filter makes it darker, and Edge sharper.',
+      'Attack and Release say how it comes and goes. Cutoff makes it darker, and Resonance sharper.',
       'Press [Shape] twice more to get the other knobs back. Picking a sound takes all shaping away.',
     ],
   },
@@ -765,11 +743,11 @@ export const DECK_GUIDES: readonly Guide[] = [
     ],
   },
   {
-    title: 'Add echo and reverb',
+    title: 'Add delay and reverb',
     steps: [
       'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
-      'Echo time goes with the beat. Room size goes from a small room to a hall.',
-      'Turn Echo and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+      'Delay time goes with the beat. Room size goes from a small room to a hall.',
+      'Turn Delay and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
     ],
   },
   {
@@ -837,15 +815,15 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Make a loop longer or shorter',
     steps: [
-      'Press [Beat] or [Build]. The button with the boxes says how long the loop is. Every box is one bar.',
+      'Press [Build]. The button with the boxes says how long the loop is. Every box is one bar.',
       'Touch it, and pick from 1 to 8. You hear it at once, also while it plays.',
       'Notes after the end of a shorter loop are silent and not gone. [Undo] brings them back, and so does a longer loop.',
     ],
   },
   {
-    title: 'Save every layer apart',
+    title: 'Export every layer apart',
     steps: [
-      'Press [Songs], then Save its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
+      'Press [Songs], then Export its layers apart. Every layer and the beat get a sound file. A layer that is off gets none.',
       'All of them begin together and are equally long, so another music program can go on with them.',
     ],
   },
@@ -854,7 +832,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then More and Layers, and pick a layer or the beat. Press Kept loops, and then Keep.',
       'In another song, go to Kept loops, pick one with knob 1 and press Put. It is one more layer, with its own sounds. Hear it plays it first.',
-      'It follows the speed of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
+      'It follows the tempo of that song. A recorded voice gets higher when that is faster, and lower when it is slower.',
     ],
   },
   {
@@ -862,7 +840,7 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Press [Build], then More and Layers. The beat is the first one in the list.',
       'Knob 1 picks a layer, knob 2 says how loud it is, and knob 4 turns it off or on. 100 is as loud as it was made.',
-      'It is for the part that is open. As loud in all parts makes it the same everywhere, also when it is off.',
+      'It is for the part that is open.',
       'Length, on knob 3, says after how many bars a layer begins again. So one bar of bass can go round under four bars of piano.',
       'For a fill, turn knob 4 to Last bar only. Not last bar makes room for it, also for the beat.',
     ],
@@ -870,10 +848,8 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Fade between two groups',
     steps: [
-      'The pads and the beat begin in Group 1, and all the rest in Group 2.',
-      'Press [Main], then [Groups] on the screen. Touch the group you want for each sound.',
-      'The sliders [Fade], [Group 1] and [Group 2] work on every page. In the middle of Fade you hear both groups.',
-      'Speakers lets a sound come from the left or the right.',
+      'In a new song, the pads and the beat are in Group 1, and all the rest is in Group 2.',
+      'The sliders [Crossfader], [Group 1] and [Group 2] work on every page. In the middle of Crossfader you hear both groups.',
     ],
   },
   {
@@ -881,31 +857,21 @@ export const DECK_GUIDES: readonly Guide[] = [
     steps: [
       'Make one loop. Then press [Build], and Copy. Change the copy as you like. Add gives you an empty part instead, right after the one that is open.',
       'Touch the name at the top to call it Verse or Chorus, or touch Own name and type one. Or turn knob 1 while the names are there.',
-      '[Beat], [Main] and Notes are for the part that is open.',
+      '[Beat grid], [Main] and Notes are for the part that is open.',
       'Knob 1 picks a part, knob 2 moves it, and knob 3 says how often it plays. Or touch the buttons.',
       'Knob 4 is Ending: a short silence, noise that rises, or a fade out. It is heard before the next part begins.',
-      'More, at the top right, has the rest. The change plays only the end of a part and the begin of the next one, round and round.',
-      'Play it again later puts the same part in once more. A change is heard in every place.',
+      'More, at the top right, has the rest.',
+      'In some songs a part is in more than one place. More then says in which places a change is heard.',
       'Pick Whole song and press [Play] to hear all of it once.',
     ],
   },
   {
     title: 'Turn a knob slowly before a drop',
     steps: [
-      'Press [Build], then More and Layers. Pick a layer or the beat with knob 1, and press Slow move. Every layer of this part with the same sound changes too.',
-      'Knob 1 says what moves, knobs 2 and 3 from where to where, and knob 4 over how many bars. Then press Make it.',
-      'It gets there right at the end of the part, and knob 4 counts back from there. For 16 bars in a part of 8, first press More on [Build], then More often. With only one loop, press Copy before that.',
-      'By hand: press [Record], and turn a knob of a sound that plays already, or one of Shape or Effects.',
-      'It is a layer of its own. Turn it off or take it out under Layers. To change it, make it again, or turn the same knob again while you record.',
+      'Press [Build] and touch the part before the drop.',
+      'Press [Record], and turn a knob of a sound that plays already, or one of Shape or Effects. The song turns it the same way from then on.',
+      'It is a layer of its own. Turn it off or take it out under Layers. To change it, turn the same knob again while you record.',
       'Take hold of a knob while a move plays, and your hand wins until the move begins again.',
-    ],
-  },
-  {
-    title: 'Change a part in only one place',
-    steps: [
-      'A part that is played more than once is the same in every place. Press [Build] and touch the place that has to be different.',
-      'Press More, and then Only here. Now turn a layer off, or change its notes or its beat. The other places stay as they are.',
-      'Press Everywhere to change all places again. As elsewhere again takes the difference away.',
     ],
   },
   {
@@ -918,7 +884,9 @@ export const DECK_GUIDES: readonly Guide[] = [
   },
   {
     title: 'Save and open songs',
-    steps: ['Press [Songs]. There you can save this song, open another or make a new one.'],
+    steps: [
+      'Press [Songs]. There you can save this song, export a sound file of it, open another or make a new one.',
+    ],
   },
   {
     title: 'Change the buttons',

@@ -10,6 +10,7 @@ import {
   STEPS,
   STEPS_ON,
   TEXTS,
+  openSteps,
 } from './checks';
 
 /** What the real panel sends for its button Play. */
@@ -49,12 +50,12 @@ describe('the deck itself', () => {
   });
 
   it('makes a beat, saves it and opens it again', async () => {
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 5');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     expect(await app.buttonsOnOthers()).toEqual([]);
     expect(await app.textThatDoesNotFit()).toEqual([]);
     await app.pressOnScreen('New song');
@@ -62,7 +63,7 @@ describe('the deck itself', () => {
     await showsEmptyBeat(app);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(SAVED));
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
   });
 
@@ -97,12 +98,12 @@ describe('the deck itself', () => {
     app.touch(...PLAY);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen('Save this song');
-    await expect.poll(() => app.text(STATUS)).toMatch(/song-\d+\.wav$/);
+    await expect.poll(() => app.text(STATUS)).toContain('Saved. It is in Songs');
     await app.pressOnScreen('New song');
     await showsEmptyBeat(app);
     await app.pressOnScreen('Songs');
     await app.pressOnScreen(await app.text(`${SAVED}:first-child`));
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await isSaid();
     await turnSteps('Longer steps');
     await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { aboutWhere, whereText } from './arranging';
 import { EMPTY } from './song';
-import { button, open, inMore } from './test/app';
+import { ALL_ON_SCREEN, button, createStore, open, inMore, openSteps } from './test/app';
 import type { Song } from './types/Song';
 
 /** A part in the order, and the parts that others follow. */
@@ -59,7 +59,7 @@ const chosen = () =>
 
 /** One part that is played twice, with its second place chosen. */
 const openTwice = async () => {
-  const all = await open();
+  const all = await open({}, createStore(), ALL_ON_SCREEN);
   await all.user.click(button('Build'));
   await all.user.click(button('Copy'));
   await all.user.click(button(/^New part, place 1/));
@@ -69,7 +69,7 @@ const openTwice = async () => {
 
 describe('a change for only one place', () => {
   it('is no question while every part is played once', async () => {
-    const { user } = await open();
+    const { user } = await open({}, createStore(), ALL_ON_SCREEN);
     await user.click(button('Build'));
     const isAsked = () => screen.queryByRole('group', { name: 'What a change is for' }) !== null;
     await user.click(button('More'));
@@ -102,7 +102,7 @@ describe('a change for only one place', () => {
     const says = (text: string) => screen.queryAllByText(text).length;
     await user.click(button('Main'));
     expect(says('New part, only here')).toBeGreaterThan(0);
-    await user.click(button('Beat'));
+    await openSteps(user);
     expect(says('New part, only here')).toBeGreaterThan(0);
     await user.click(button('Show one sound'));
     expect(says('New part, only here')).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe('a change for only one place', () => {
     expect(says('New part, only here')).toBeGreaterThan(0);
     await inMore(user, 'All parts');
     await inMore(user, 'Everywhere');
-    await user.click(button('Beat'));
+    await openSteps(user);
     await user.click(button('Step 2'));
     expect(says('New part, everywhere')).toBeGreaterThan(0);
   });

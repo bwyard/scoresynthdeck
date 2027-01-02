@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import App from '../App.svelte';
 import type { Store } from '../buttons.svelte';
+import type { Unclear } from '../off-screen';
 import { createSession } from '../session.svelte';
 import type { Everything } from '../types/Everything';
 import { createFakeDeck } from './fake-deck';
@@ -17,15 +18,21 @@ export const createStore = (kept: Readonly<Record<string, string>> = {}): Store 
   };
 };
 
-export const open = async (start: Partial<Everything> = {}, store = createStore()) => {
+export const ALL_ON_SCREEN: readonly Unclear[] = [];
+
+export const open = async (
+  start: Partial<Everything> = {},
+  store = createStore(),
+  hidden?: readonly Unclear[],
+) => {
   const deck = createFakeDeck(start);
-  render(App, { session: createSession(deck, store) });
-  await screen.findByRole('button', { name: /^(Step 1|Beat)$/ });
+  render(App, { session: createSession(deck, store, hidden) });
+  await screen.findByRole('button', { name: /^(Step 1|Beat grid)$/ });
   return { deck, user: userEvent.setup() };
 };
 /** The window as somebody sees it who opens it for the first time: with the deck itself. */
-export const openDrawn = (start: Partial<Everything> = {}) =>
-  open(start, createStore({ page: 'deck' }));
+export const openDrawn = (start: Partial<Everything> = {}, hidden?: readonly Unclear[]) =>
+  open(start, createStore({ page: 'deck' }), hidden);
 /** The screen has some of the same names as the buttons beside it. Those beside it go first. */
 export const button = (name: string | RegExp) => {
   const all = screen.getAllByRole('button', { name });
@@ -38,15 +45,25 @@ export const button = (name: string | RegExp) => {
 export const onScreen = () => within(screen.getByRole('region', { name: 'Screen' }));
 export const buttonOnScreen = (name: string | RegExp) => onScreen().getByRole('button', { name });
 /** Presses these in the box behind More, and closes it when it is still there. */
-export const inMore = async (
-  user: ReturnType<typeof userEvent.setup>,
-  ...names: readonly string[]
-) => {
-  await [...['More'], ...names].reduce(async (before, name) => {
-    await before;
-    await user.click(button(name));
-  }, Promise.resolve());
+export const inMore = async (user: User, ...names: readonly string[]) => {
+  await goBy(user, ['More', ...names]);
   const close = screen.queryByRole('button', { name: 'Close' });
   if (close) await user.click(close);
 };
+export const KICK = { kind: 'hit', part: 1, at: 0, note: 33 } as const;
+export const KICK_STEPS = Array.from({ length: 17 }, (_, part) =>
+  Array.from({ length: 16 }, (_, step) => (part === 1 && step === 0 ? 33 : null)),
+);
+type User = ReturnType<typeof userEvent.setup>;
+export const TO_STEPS = ['Beat grid', 'More', 'Steps of this sound'] as const;
+export const TO_NOTES = ['More', 'Layers', 'Notes'] as const;
+const goBy = async (user: User, way: readonly string[]) => {
+  await way.reduce(async (before, name) => {
+    await before;
+    const [first] = onScreen().getAllByRole('button', { name });
+    if (first) await user.click(first);
+  }, Promise.resolve());
+};
+export const openSteps = (user: User) => goBy(user, TO_STEPS);
+export const openNotes = (user: User) => goBy(user, TO_NOTES);
 export const status = () => screen.getByRole('status');

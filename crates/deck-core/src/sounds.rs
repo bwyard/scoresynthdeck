@@ -40,7 +40,7 @@ impl Sound {
         }
     }
 
-    /// How loud a key is. Some engines get far quieter in the highest octaves, and this brings most of that back.
+    /// How loud a key is. Some engines get far quieter or louder in the highest octaves, and this takes most of that away.
     pub(crate) fn level_at(&self, knobs: [f32; KNOBS], note: u8) -> f32 {
         let place = f32::from(note);
         let points = || LIFTED.into_iter().zip(self.engine.lift(knobs));

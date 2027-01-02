@@ -2,13 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { aboutRow, rowsOf, volumeAfter } from './layering.svelte';
 import { EMPTY } from './song';
-import { button, inMore } from './test/app';
+import type { Unclear } from './off-screen';
+import { ALL_ON_SCREEN, button, inMore } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
 
-const openLayers = async () => {
-  const opened = await openKnobs(true);
+const openLayers = async (hidden?: readonly Unclear[]) => {
+  const opened = await openKnobs(true, {}, hidden);
   opened.deck.addLayer();
   opened.deck.addLayer();
   await opened.user.click(button('Build'));
@@ -236,6 +237,27 @@ describe('the page Layers', () => {
       expect(names()).toEqual(['Beat', '1 Organ', '2 Organ', '3 Kick, Marimba, Open hat']);
     });
 
+    it('gives the theremin a layer of its own when it was played with one chord', async () => {
+      const { deck, session, user, pick } = await openLayers();
+      const [first] = PLAYED.notes;
+      if (!first) throw new Error('no note');
+      deck.putLayer({
+        ...PLAYED,
+        sounds: ['Dreamy chord', 'Theremin'],
+        notes: [{ ...first, sound: 'Dreamy chord' }],
+        lines: [[{ at: 0, pitch: 60, volume: 0.5 }]],
+      });
+      await waitFor(() => {
+        expect(session.layering.rows).toHaveLength(4);
+      });
+      await pick('3 Dreamy chord, Theremin');
+      await user.click(button('Split by sound'));
+      await screen.findByText('It is 2 layers now. Undo makes it one again');
+      const names = session.layering.rows.map(({ name }) => name);
+      expect(names.slice(3)).toEqual(['3 Dreamy chord', '4 Theremin']);
+      expect(splitButton()).toBeNull();
+    });
+
     it('is only there for a layer with more than one sound, and not during a recording', async () => {
       const { session, pick } = await openPlayed();
       expect(splitButton()).toBeNull();
@@ -280,7 +302,7 @@ describe('the page Layers', () => {
   });
 
   it('says it is for all parts only when there are more', async () => {
-    const { deck, user, pick } = await openLayers();
+    const { deck, user, pick } = await openLayers(ALL_ON_SCREEN);
     expect(screen.queryByRole('button', { name: 'As loud in all parts' })).toBeNull();
     await user.click(button('All parts'));
     await user.click(button('Copy'));

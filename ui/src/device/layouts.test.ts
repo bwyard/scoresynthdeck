@@ -40,7 +40,7 @@ describe.each(LAYOUTS)('layout $title', ({ deck, items }) => {
     const isSorted = (list: readonly Item[]) =>
       list.every(({ x }, at) => at === 0 || x > (list[at - 1]?.x ?? 0));
     const rows = [0, 1, 2, 3].map((row) => deck.pads.slice(row * 4, row * 4 + 4));
-    const uprights = deck.sliders.filter(({ name }) => name !== 'Fade');
+    const uprights = deck.sliders.filter(({ name }) => name !== 'Crossfader');
     const lowest = Math.max(...deck.keys.map(({ y }) => y));
     const white = deck.keys.filter(({ y }) => y === lowest);
     const black = deck.keys.filter(({ y }) => y < lowest);
@@ -67,7 +67,7 @@ it('the last one is the one before it in a mirror', () => {
     const item = deck?.front.find((one) => one.name === name);
     return (item?.x ?? 0) + (item?.width ?? 0) / 2;
   };
-  ['Play', 'Undo', 'Octave +', 'Scroll knob', 'Fade', 'Screen'].forEach((name) => {
+  ['Play', 'Undo', 'Octave +', 'Scroll knob', 'Crossfader', 'Screen'].forEach((name) => {
     expect(middle(name, mirrored)).toBeCloseTo(CHOSEN_DECK.width - middle(name), 5);
   });
 });

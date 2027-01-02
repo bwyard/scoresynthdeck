@@ -28,6 +28,7 @@ itself is [a plan](docs/hardware.md). What comes next is in the [roadmap](docs/r
 | `crates/deck-clock` | Playing in time with other devices, with a MIDI clock: the maths, without any device |
 | `crates/deck-files` | Songs, kits, samples, shows and sound files on the disk |
 | `crates/deck-recorder` | What is played goes into the song, with undo: no screen, no disk, no sound |
+| `crates/deck-controls` | What each button, knob, pad and pedal does: one list of actions, and who has which job |
 | `crates/deck-sim` | The app: sound card, MIDI keyboards, the beat it shares with other MIDI devices, files and the window |
 | `ui` | What is on the screen (Svelte) |
 | `firmware/panel` | The program for the Pico. Only tried on a simulated one |
@@ -46,7 +47,7 @@ The linter stops the deck from using anything that is only for the computer.
 `pnpm check` runs all checks. See [TESTING.md](TESTING.md).
 
 ## Licence
-[Apache License 2.0](LICENSE). The sounds come from
+[Apache License 2.0](LICENSE), copyright 2026 AvaPink ([NOTICE](NOTICE)). The sounds come from
 [mi-plaits-dsp](https://github.com/sourcebox/mi-plaits-dsp-rs) (MIT) by Oliver Rockstedt ([our copy has two changes](vendor/README.md)), a Rust version of
 [Plaits](https://github.com/pichenettes/eurorack) (MIT) by Emilie Gillet of Mutable Instruments, from [Score](https://github.com/bwyard/score-engine) (Apache-2.0), and from our own
 `crates/deck-synths`, made from [papers and measurements](docs/references.md). The settings of some of

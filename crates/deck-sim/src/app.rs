@@ -7,17 +7,18 @@ mod show;
 mod speed;
 mod stage;
 
-use crate::apart::{self, SavedApart};
+use crate::apart::{self, ExportedApart};
 use crate::audio::{self, Begin, Watch, Wires};
 use crate::beat::{Beat, cables};
 use crate::gear::{self, Chosen, Gear, Kind};
-use crate::jobs::{Does, Handle, Jobs, Midi};
 use crate::mic::{self, Catch, Microphone};
 use crate::midi::{self, Reach};
 use crate::pulse::Nurse;
 use crate::shown::{ShownSong, Touch, Touched};
+use deck_controls::{Does, Handle, Jobs, Midi};
 use deck_core::{
-    BEAT, Change, Event, Heard, MixDial, NoteChange, Order, Sample, Solo, Song, Take, Taps, loudest,
+    BEAT, Change, Event, Heard, LOUDEST, Layer, MixDial, NoteChange, Order, Sample, Solo, Song,
+    Take, Taps, loudest,
 };
 use deck_files::Saved;
 use deck_files::disk::Place;
@@ -186,8 +187,8 @@ pub struct App {
     tapped: Arc<Mutex<Vec<f64>>>,
     /// When the window said last that it pushes the speed.
     pushed: Arc<Mutex<Option<Instant>>>,
-    /// The part that the knobs of MIDI devices change.
-    knobs_part: Arc<AtomicU8>,
+    /// The part that the knobs of MIDI devices change, or the layer.
+    knobs_for: Arc<Mutex<(u8, Option<usize>)>>,
     sound: Sender<Wanted>,
     /// The speaker that worked last. Whoever asks for another one holds this until it plays.
     speaker: Arc<Mutex<Option<String>>>,
@@ -195,6 +196,8 @@ pub struct App {
     problem: Arc<Mutex<Option<String>>>,
     /// `IDLE`, or whether the files of the layers are being made.
     apart: Arc<AtomicU8>,
+    /// Held while the sound file of the song is made, because two at once would write the same file.
+    exporting: Arc<Mutex<()>>,
     /// The sound came back by itself, and the window does not know yet.
     is_back: Arc<AtomicBool>,
     /// Looks after the speaker, and after what should play on it.
@@ -243,11 +246,12 @@ impl App {
             taps: Arc::default(),
             tapped: Arc::default(),
             pushed: Arc::default(),
-            knobs_part: Arc::default(),
+            knobs_for: Arc::default(),
             sound,
             speaker: Arc::default(),
             problem: Arc::default(),
             apart: Arc::default(),
+            exporting: Arc::default(),
             is_back: Arc::default(),
             nurse: Arc::default(),
             trouble: Arc::new(Mutex::new(trouble)),
@@ -406,24 +410,28 @@ impl App {
         self.reach().with_jobs(|jobs| jobs.set_bend(notes));
     }
 
-    /// Says which part the knobs of MIDI devices change from now on.
-    pub fn knobs_turn(&self, part: u8) {
-        self.knobs_part.store(part, Ordering::Relaxed);
+    /// Says which part the knobs of MIDI devices change from now on, or which layer.
+    pub fn knobs_turn(&self, part: u8, layer: Option<usize>) {
+        *locked(&self.knobs_for) = (part, layer);
     }
 
     /// Where the thing is now that a knob has as its job, from 0 to 1.
     fn place_of(&self, does: Does) -> f32 {
-        let part = usize::from(self.knobs_part.load(Ordering::Relaxed));
+        let (part, layer) = *locked(&self.knobs_for);
         self.look(|recorder| {
-            let part = recorder.parts().get(part);
             let song = recorder.song();
+            let layer = layer.and_then(|at| song.layers.get(at));
+            let own = layer.filter(|layer| !layer.waits_for_piano());
+            let part = own.map_or_else(|| recorder.parts().get(usize::from(part)), Layer::voice);
             let levels = song.mix.levels;
             match does {
                 Does::Volume => Some(self.volume()),
                 Does::Level(MixDial::Fade) => Some(levels.fade),
                 Does::Level(MixDial::One) => Some(levels.one),
                 Does::Level(MixDial::Two) => Some(levels.two),
-                Does::ThisSound => part.map(|part| part.volume),
+                Does::ThisSound => layer
+                    .map(|layer| layer.volume / LOUDEST)
+                    .or(part.map(|part| part.volume)),
                 Does::Knob(knob) => part.and_then(|part| part.knobs.get(knob).copied()),
                 Does::Shape(dial) => part.map(|part| part.shape.of(dial)),
                 Does::Effect(dial) => Some(song.effects.of(dial)),
@@ -435,9 +443,25 @@ impl App {
         .clamp(0.0, 1.0)
     }
 
+    fn waits_for_piano(&self, layer: usize) -> bool {
+        self.look(|recorder| {
+            let layer = recorder.song().layers.get(layer);
+            layer.is_some_and(Layer::waits_for_piano)
+        })
+    }
+
+    fn voice_with(&self, layer: usize, knob: u8, value: f32) -> Option<Change> {
+        let voice = |recorder: &Recorder| recorder.song().layers.get(layer)?.voice().copied();
+        let mut voice = self.look(voice)?;
+        *voice.knobs.get_mut(usize::from(knob))? = value;
+        let knob = Some(knob);
+        Some(Change::Voice { layer, voice, knob })
+    }
+
     /// Turns the thing that a knob has as its job.
     fn turn_to(&self, does: Does, value: f32, window: &impl Window) {
-        let part = self.knobs_part.load(Ordering::Relaxed);
+        let (part, layer) = *locked(&self.knobs_for);
+        let with_sound = layer.filter(|at| !self.waits_for_piano(*at));
         let edit = |change| {
             if self.change(Order::Song, |recorder| recorder.edited(change)) {
                 window.tell("song", self.shown_song());
@@ -449,11 +473,22 @@ impl App {
                 window.tell("volume", self.volume());
             }
             Does::Level(dial) => edit(Change::Mix { dial, value }),
+            Does::Shape(_) if with_sound.is_some() => {}
+            Does::ThisSound if layer.is_some() => edit(Change::Loudness {
+                layer,
+                volume: value * LOUDEST,
+            }),
             Does::ThisSound => self.wires.order(Order::Play(Event::Volume { part, value })),
             Does::Knob(knob) => {
                 let knob = knob as u8;
-                self.wires
-                    .order(Order::Play(Event::Knob { part, knob, value }));
+                if let Some(layer) = with_sound {
+                    self.voice_with(layer, knob, value)
+                        .into_iter()
+                        .for_each(edit);
+                } else {
+                    self.wires
+                        .order(Order::Play(Event::Knob { part, knob, value }));
+                }
             }
             Does::Shape(dial) => self
                 .wires
@@ -488,7 +523,12 @@ impl App {
             (jobs.presses(), news)
         };
         for command in presses {
-            window.tell("control", Touch::now(Touched::Do { command }));
+            window.tell(
+                "control",
+                Touch::now(Touched::Do {
+                    command: command.id(),
+                }),
+            );
         }
         if let Some((assigned, bend, shown)) = news {
             let mut chosen = locked(&self.chosen);
@@ -730,26 +770,33 @@ impl App {
             .ok_or_else(|| "there is nothing in the song yet".into())
     }
 
-    /// The song whose layers are saved apart: all of it, or only the part that is open.
+    pub fn export_in(&self, folder: &Path) -> Result<String, String> {
+        let _alone = locked(&self.exporting);
+        let (name, song) = self.save_in(folder)?;
+        deck_files::save_sound(folder, &name, song).map_err(|error| error.to_string())?;
+        Ok(name)
+    }
+
+    /// The song whose layers are exported apart: all of it, or only the part that is open.
     pub fn song_apart(&self, whole: bool) -> Song {
         let song = self.look(|recorder| recorder.to_save_at(self.wires.position()));
         if whole { song } else { song.only_open() }
     }
 
     /// Saves the song, and then a sound file for each of its layers.
-    pub fn save_apart_in(
+    pub fn export_apart_in(
         &self,
         folder: &Path,
         whole: bool,
         window: &impl Window,
-    ) -> Result<SavedApart, String> {
+    ) -> Result<ExportedApart, String> {
         self.check_not_live()?;
         if !self.go_apart(IDLE, MAKING) {
             return Err("the last ones are not ready yet".into());
         }
         let song = self.song_apart(whole);
         let saved = self.save_in(folder).and_then(|(name, _)| {
-            apart::save(folder, &name, &song, |at, of| {
+            apart::export(folder, &name, &song, |at, of| {
                 window.tell("apart", (at, of));
                 self.apart.load(Ordering::Relaxed) == MAKING
             })
@@ -1283,7 +1330,7 @@ impl App {
             taps: Arc::default(),
             tapped: Arc::default(),
             pushed: Arc::default(),
-            knobs_part: Arc::default(),
+            knobs_for: Arc::default(),
             sound: channel().0,
             speaker: Arc::default(),
             problem: Arc::default(),
@@ -1291,6 +1338,7 @@ impl App {
             nurse: Arc::default(),
             trouble: Arc::default(),
             apart: Arc::default(),
+            exporting: Arc::default(),
             told_trouble: Arc::default(),
             folder: None,
         }
@@ -1343,7 +1391,7 @@ impl App {
             taps,
             tapped,
             pushed,
-            knobs_part: _,
+            knobs_for,
             sound: _,
             speaker,
             problem,
@@ -1352,6 +1400,7 @@ impl App {
             trouble,
             told_trouble,
             apart: _,
+            exporting,
             folder: _,
         } = self;
         let _all = (
@@ -1365,7 +1414,9 @@ impl App {
                 locked(taps),
                 locked(tapped),
                 locked(pushed),
+                locked(knobs_for),
                 locked(settings),
+                locked(exporting),
             ),
         );
         beat.while_locked(then)
@@ -1424,6 +1475,8 @@ pub(crate) mod tests {
     use deck_panel::{Button, Control};
     use serde_json::{Value, json};
     use std::path::PathBuf;
+    use std::sync::Barrier;
+    use std::thread;
     use std::time::Instant;
     use std::time::UNIX_EPOCH;
 
@@ -1482,29 +1535,29 @@ pub(crate) mod tests {
             note: Some(33),
         };
         assert!(
-            app.save_apart_in(place.path(), true, &Notebook::default())
+            app.export_apart_in(place.path(), true, &Notebook::default())
                 .is_err()
         );
         app.edit(step).unwrap();
         let ask = |then| Impatient(app.clone(), place.path().to_owned(), then);
         let again = ask(|app, place| {
-            let other = app.save_apart_in(place, true, &Notebook::default());
+            let other = app.export_apart_in(place, true, &Notebook::default());
             assert_eq!(other.unwrap_err(), "the last ones are not ready yet");
         });
-        assert!(app.save_apart_in(place.path(), true, &again).is_ok());
+        assert!(app.export_apart_in(place.path(), true, &again).is_ok());
         let stopped = ask(|app, place| {
             app.stop_apart();
             // Also when it is asked for again right away.
             assert!(
-                app.save_apart_in(place, true, &Notebook::default())
+                app.export_apart_in(place, true, &Notebook::default())
                     .is_err()
             );
         });
-        assert!(app.save_apart_in(place.path(), true, &stopped).is_err());
+        assert!(app.export_apart_in(place.path(), true, &stopped).is_err());
         // To stop what is over does nothing to the next one.
         app.stop_apart();
         let window = Notebook::default();
-        assert!(app.save_apart_in(place.path(), false, &window).is_ok());
+        assert!(app.export_apart_in(place.path(), false, &window).is_ok());
         assert_eq!(*locked(&window.0), [("apart".to_owned(), json!([1, 1]))]);
     }
 
@@ -1662,6 +1715,29 @@ pub(crate) mod tests {
         assert_eq!(deck_files::open(place.path(), &name).unwrap().bars, 8);
         assert_eq!(later.save_in(place.path()).unwrap().0, name);
         assert_eq!(deck_files::names(place.path(), Saved::Song), [name]);
+    }
+
+    #[test]
+    fn exports_at_the_same_moment_all_end_in_a_whole_sound_file() {
+        let place = tempfile::tempdir().unwrap();
+        let app = quiet();
+        with_beat(&app);
+        let name = app.export_in(place.path()).unwrap();
+        let file = place.path().join(format!("{name}.wav"));
+        let whole = std::fs::read(&file).unwrap();
+        for _ in 0..10 {
+            let start = Barrier::new(4);
+            let export = || {
+                start.wait();
+                app.export_in(place.path())
+            };
+            let made: Vec<_> = thread::scope(|scope| {
+                let all: Vec<_> = (0..4).map(|_| scope.spawn(export)).collect();
+                all.into_iter().map(|one| one.join().unwrap()).collect()
+            });
+            assert!(made.iter().all(|one| *one == Ok(name.clone())), "{made:?}");
+            assert!(std::fs::read(&file).unwrap() == whole);
+        }
     }
 
     #[test]
@@ -2101,7 +2177,7 @@ pub(crate) mod tests {
         let window = Notebook::default();
         let turn = |value: u8| {
             app.reach()
-                .with_jobs(|jobs| assert!(jobs.hear("Keys", &[0xB0, 21, value])));
+                .with_jobs(|jobs| assert!(midi::follow(jobs, "Keys", &[0xB0, 21, value])));
             app.turn_all(&window);
         };
         app.learn(Some(job));
@@ -2143,7 +2219,7 @@ pub(crate) mod tests {
     #[test]
     fn a_knob_changes_the_sound_that_is_chosen() {
         let app = quiet();
-        app.knobs_turn(3);
+        app.knobs_turn(3, None);
         turned(&app, "knob2", &[127, 32]);
         turned(&app, "thisSound", &[127, 32]);
         let orders: Vec<Event> = std::iter::from_fn(|| app.wires.orders.pop())
@@ -2156,8 +2232,51 @@ pub(crate) mod tests {
         let knob = 1;
         assert!(orders.contains(&Event::Knob { part, knob, value }));
         assert_eq!(orders.last(), Some(&Event::Volume { part, value }));
-        app.knobs_turn(200);
+        app.knobs_turn(200, None);
         assert_eq!(app.place_of(Does::ThisSound), 0.0);
+    }
+
+    #[test]
+    fn a_knob_changes_the_layer_that_is_chosen_and_never_the_piano() {
+        let app = quiet();
+        let voice = deck_core::first_parts()[4];
+        app.edit(Change::NewSound { voice }).unwrap();
+        app.knobs_turn(0, Some(0));
+        let told = turned(&app, "knob2", &[127, 32]);
+        assert_eq!(names(&told).last(), Some(&"song"));
+        turned(&app, "thisSound", &[127, 32]);
+        turned(&app, "filter", &[127, 32]);
+        let layer = app.look(|recorder| recorder.song().layers[0].clone());
+        let mut knobs = voice.knobs;
+        knobs[1] = 0.25;
+        assert_eq!(layer.voice().unwrap().knobs, knobs);
+        assert_eq!(layer.volume, 0.5);
+        let is_for_piano = |order| {
+            matches!(
+                order,
+                Order::Play(Event::Knob { .. } | Event::Volume { .. })
+            )
+        };
+        assert!(!std::iter::from_fn(|| app.wires.orders.pop()).any(is_for_piano));
+        app.knobs_turn(0, Some(9));
+        turned(&app, "knob2", &[127, 32]);
+        assert_eq!(app.look(|recorder| recorder.song().layers.len()), 1);
+    }
+
+    #[test]
+    fn a_knob_turns_how_loud_a_new_layer_is_and_the_sound_of_the_piano_in_it() {
+        let app = quiet();
+        app.edit(Change::NewLayer).unwrap();
+        app.knobs_turn(0, Some(0));
+        turned(&app, "thisSound", &[127, 32]);
+        turned(&app, "knob2", &[127, 32]);
+        assert_eq!(app.look(|recorder| recorder.song().layers[0].volume), 0.5);
+        let orders: Vec<_> = std::iter::from_fn(|| app.wires.orders.pop()).collect();
+        let is_volume = |order: &Order| matches!(order, Order::Play(Event::Volume { .. }));
+        assert!(!orders.iter().any(is_volume));
+        let (part, knob, value) = (0, 1, 0.25);
+        let is_turned = |order: &Order| matches!(order, Order::Play(it) if *it == Event::Knob { part, knob, value });
+        assert!(orders.iter().any(is_turned));
     }
 
     #[test]
@@ -2166,7 +2285,7 @@ pub(crate) mod tests {
         app.learn(Some("undo"));
         let press = |value| {
             app.reach()
-                .with_jobs(|jobs| jobs.hear("Keys", &[0xB0, 64, value]));
+                .with_jobs(|jobs| midi::follow(jobs, "Keys", &[0xB0, 64, value]));
         };
         press(127);
         press(0);
@@ -2212,6 +2331,32 @@ pub(crate) mod tests {
         told(&app, []);
         app.keep_gear_in(place.path());
         assert_eq!(gear::read(place.path()).jobs, []);
+    }
+
+    /// Goes over the whole list, each from the settings that the version before wrote.
+    #[test]
+    fn every_job_there_is_reaches_the_deck_or_the_window() {
+        let jobs = json!(quiet().midi())["jobs"].clone();
+        for job in jobs.as_array().unwrap() {
+            let id = job["id"].as_str().unwrap();
+            let place = tempfile::tempdir().unwrap();
+            let handle = r#"{"device":"Keys","kind":"control","channel":0,"number":21}"#;
+            let settings =
+                format!(r#"{{"volume":0.5,"jobs":[{{"handle":{handle},"job":"{id}"}}]}}"#);
+            std::fs::write(place.path().join("settings.json"), settings).unwrap();
+            let read = gear::read(place.path());
+            let app = App {
+                jobs: Arc::new(Mutex::new(Jobs::new(read.jobs, read.bend))),
+                ..quiet()
+            };
+            let (device, window) = (midi::Device::new("Keys".into(), false), Notebook::default());
+            for value in [0, 127, 32] {
+                device.hear(&app.reach(), &[0xB0, 21, value]);
+                app.turn_all(&window);
+            }
+            let has_told = !locked(&window.0).is_empty() || !told(&app, []).is_empty();
+            assert!(has_told || !app.wires.orders.is_empty(), "{id}");
+        }
     }
 
     #[test]

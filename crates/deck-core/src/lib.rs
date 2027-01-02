@@ -83,7 +83,7 @@ pub use grid::{Grid, NoteLength};
 pub use hits::Hit;
 pub use line::{Line, Point};
 pub use loudest::loudest;
-pub use mix::{Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
+pub use mix::{LOUDEST, Level, Levels, Mix, MixDial, Output, Route, SoundGroup, Source, Speakers};
 pub use mixer::{Mixer, MixerDial, Solo};
 pub use movement::{Movement, MovementDial};
 pub use notes::NoteChange;

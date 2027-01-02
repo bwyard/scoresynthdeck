@@ -1,9 +1,11 @@
+import { TO_NOTES, TO_STEPS } from './test/app';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import App from './App.svelte';
 import { PLANNED_DECK } from './device/decks';
 import { createSession } from './session.svelte';
+import { ALL_ON_SCREEN } from './test/app';
 import { createFakeDeck } from './test/fake-deck';
 
 /** Millimetres on the real screen. A capital letter is about three quarters as high as its font. */
@@ -26,8 +28,10 @@ const describeIt = (element: Element, size: string) =>
 
 it.each([
   'Main',
-  'Beat',
-  'More of Beat',
+  'Beat grid',
+  'More of Beat grid',
+  'Steps of this sound',
+  'More of its steps',
   'Sounds',
   'Find a sound',
   'Songs',
@@ -56,17 +60,18 @@ it.each([
   'Give it a name',
   'Cut it up',
   'Pads it stops',
-  'Pull into time',
+  'Quantize',
   'Build',
   'More of Build',
   'Notes',
   'More of Notes',
   'What to show',
 ])('can be read and touched on the real screen: %s', async (page) => {
-  const session = createSession(createFakeDeck({ device: true }), {
-    getItem: () => null,
-    setItem: () => undefined,
-  });
+  const session = createSession(
+    createFakeDeck({ device: true }),
+    { getItem: () => null, setItem: () => undefined },
+    ALL_ON_SCREEN,
+  );
   render(App, { session });
   const user = userEvent.setup();
   await waitFor(() => {
@@ -89,12 +94,14 @@ it.each([
     'Give it a name': [...change, 'More', page],
     'Cut it up': [...change, page],
     'Pads it stops': ['Settings', 'Pads', page],
-    'More of Beat': ['Beat', 'More'],
+    'More of Beat grid': ['Beat grid', 'More'],
+    'Steps of this sound': TO_STEPS,
+    'More of its steps': [...TO_STEPS, 'More'],
     'More of Build': ['Build', 'Copy', 'More'],
-    Notes: ['Build', 'Notes'],
-    'More of Notes': ['Build', 'Notes', 'More'],
-    'What to show': ['Build', 'Notes', /^What to show/],
-    'Pull into time': ['Build', 'More', 'Layers', page],
+    Notes: ['Build', ...TO_NOTES],
+    'More of Notes': ['Build', ...TO_NOTES, 'More'],
+    'What to show': ['Build', ...TO_NOTES, /^What to show/],
+    Quantize: ['Build', 'More', 'Layers', page],
     'Easier playing': ['Settings', 'Easier playing'],
     'Speaker and microphone': ['Settings', 'Speaker and microphone'],
     'Screen and colours': ['Settings', 'Screen and colours'],
@@ -120,7 +127,9 @@ it.each([
   expect(small.map(({ element, size }) => describeIt(element, size))).toEqual([]);
 
   const narrow = all
-    .filter((element) => element.matches('[aria-label="Sound before"], [aria-label="Sound after"]'))
+    .filter((element) =>
+      element.matches('[aria-label="Previous sound"], [aria-label="Next sound"]'),
+    )
     .map((element) => ({ element, size: getComputedStyle(element).minWidth }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(narrow.map(({ element, size }) => describeIt(element, size))).toEqual([]);
@@ -128,7 +137,7 @@ it.each([
   // The names of other sounds on Main have more room around them. The test of the real app measures it.
   const low = all
     .filter((element) => element.matches('button, input, select'))
-    .filter((element) => !/^Sound (before|after), /.test(element.getAttribute('aria-label') ?? ''))
+    .filter((element) => !/^(Previous|Next) sound, /.test(element.getAttribute('aria-label') ?? ''))
     .map((element) => ({ element, size: getComputedStyle(element).minHeight }))
     .filter(({ size }) => !(millimetres(size) >= LEAST.touch));
   expect(low.map(({ element, size }) => describeIt(element, size))).toEqual([]);

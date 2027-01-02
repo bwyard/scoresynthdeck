@@ -3,7 +3,7 @@ import { ALL_GRIDS, BEAT, gridText, lengthName, LENGTHS } from './lengths';
 import { GRIDS, gridText as listText } from './listing';
 
 describe('the words for how long something is', () => {
-  it('are these, for every step of the beat, a roll and pulling into time', () => {
+  it('are these, for every step of the beat, a roll and Quantize', () => {
     expect(ALL_GRIDS.map(gridText)).toEqual([
       'Quarter',
       'Quarter Triplet',

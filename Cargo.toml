@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 deck-clock = { path = "crates/deck-clock" }
+deck-controls = { path = "crates/deck-controls" }
 deck-core = { path = "crates/deck-core" }
 deck-sounds = { path = "crates/deck-sounds" }
 deck-files = { path = "crates/deck-files" }

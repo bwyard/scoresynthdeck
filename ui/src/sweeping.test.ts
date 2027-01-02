@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { aboutRow, rowsOf } from './layering.svelte';
 import { layerName } from './layers';
 import { closedText, isWaiting } from './listing';
+import { HIDDEN } from './off-screen';
 import { EMPTY, TICKS_IN_BAR } from './song';
 import { sizesUpTo } from './sweeping.svelte';
 import { slopeOf, straightMove } from './slope';
 import { sweepName } from './sweep';
-import { button, status } from './test/app';
+import { ALL_ON_SCREEN, button, status, openNotes } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import { openKnobs } from './test/open-knobs';
 import type { Layer } from './types/Layer';
@@ -31,7 +32,11 @@ const ORGAN: Layer = {
 };
 
 const openPage = async (song: Partial<Song> = {}, layer = 'Beat') => {
-  const opened = await openKnobs(true, { song: { ...EMPTY, layers: [ORGAN], ...song } });
+  const opened = await openKnobs(
+    true,
+    { song: { ...EMPTY, layers: [ORGAN], ...song } },
+    ALL_ON_SCREEN,
+  );
   await opened.user.click(button('Build'));
   await opened.user.click(button('More'));
   await opened.user.click(button('Layers'));
@@ -44,8 +49,8 @@ const openPage = async (song: Partial<Song> = {}, layer = 'Beat') => {
 
 describe('what a slow move is called and how it looks', () => {
   it.each([
-    { sweep: FILTER, name: 'Filter move: Organ' },
-    { sweep: { ...FILTER, dial: { kind: 'effect', dial: 'echo' } }, name: 'Echo move: Organ' },
+    { sweep: FILTER, name: 'Cutoff move: Organ' },
+    { sweep: { ...FILTER, dial: { kind: 'effect', dial: 'echo' } }, name: 'Delay move: Organ' },
     {
       sweep: { ...FILTER, dial: { kind: 'effect', dial: 'room' }, sound: null },
       name: 'Room size move',
@@ -96,28 +101,28 @@ describe('a slow move between the other layers', () => {
     expect(isWaiting(NEW_LAYER)).toBe(true);
   });
 
-  it('can be off, shorter or gone, but it is not loud or soft', async () => {
-    const { deck, session, user, names } = await openKnobs(true, {
-      song: { ...EMPTY, longestMove: 16, layers: [ORGAN, { ...MOVE, bars: 16 }] },
-    });
+  it.each([
+    { hidden: ALL_ON_SCREEN, says: 'make it again: pick Organ, then Slow move.' },
+    { hidden: HIDDEN, says: 'turn the same knob again while you record.' },
+  ])('can be off, shorter or gone, but it is not loud or soft: $says', async ({ hidden, says }) => {
+    const song = { ...EMPTY, longestMove: 16, layers: [ORGAN, { ...MOVE, bars: 16 }] };
+    const { deck, session, user, names } = await openKnobs(true, { song }, hidden);
     await user.click(button('Build'));
     await user.click(button('More'));
     await user.click(button('Layers'));
-    const row = screen.getByRole('group', { name: '2 Filter move: Organ' });
+    const row = screen.getByRole('group', { name: '2 Cutoff move: Organ' });
     await user.click(within(row).getByRole('button', { name: /16 bars/ }));
-    expect(
-      screen.getByText('To change it, make it again: pick Organ, then Slow move.'),
-    ).toBeVisible();
+    expect(screen.getByText(`To change it, ${says}`)).toBeVisible();
     expect(names().slice(0, 3)).toEqual(['Layer', 'Length', 'Heard']);
     expect(screen.queryByRole('button', { name: 'Louder' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Slow move' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pull into time' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quantize' })).toBeNull();
     session.turnTo(1, 0.3);
     await user.click(button('Shorter'));
     await waitFor(() => {
       expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'round', layer: 1, bars: 15 });
     });
-    await user.click(within(row).getByRole('button', { name: '2 Filter move: Organ is on' }));
+    await user.click(within(row).getByRole('button', { name: '2 Cutoff move: Organ is on' }));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'mute', layer: 1, muted: true });
     await user.click(button('Take this layer out'));
     expect(deck.edit).toHaveBeenLastCalledWith({ kind: 'removeLayer', layer: 1 });
@@ -129,7 +134,7 @@ describe('a slow move between the other layers', () => {
       song: { ...EMPTY, layers: [MOVE, ORGAN] },
     });
     await user.click(button('Build'));
-    await user.click(button('Notes'));
+    await openNotes(user);
     await user.click(button(/^What to show/));
     const choices = within(screen.getByRole('group', { name: 'What to show' }));
     expect(choices.queryByRole('button', { name: /move/ })).toBeNull();
@@ -144,7 +149,9 @@ describe('a slow move between the other layers', () => {
     expect(mixed.filter((name) => name.startsWith('Layer'))).toEqual(['Layer 2: Organ']);
     session.layering.choose(1);
     await session.show('pull');
-    expect(await screen.findByText('This turns a knob. It has no notes to pull.')).toBeVisible();
+    expect(
+      await screen.findByText('This turns a knob. It has no notes to quantize.'),
+    ).toBeVisible();
     await session.show('loops');
     expect(await screen.findByText(/A slow move stays in its song/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Keep / })).toBeNull();
@@ -154,9 +161,9 @@ describe('a slow move between the other layers', () => {
 describe('the page Slow move', () => {
   it('opens the filter of the beat over the whole part, with nothing but one press', async () => {
     const { deck, session, user, texts, page } = await openPage();
-    expect(texts()).toEqual(['Filter', '20', '100', '2 bars']);
+    expect(texts()).toEqual(['Cutoff', '20', '100', '2 bars']);
     expect(
-      within(page).getByText('Filter goes from 20 to 100 in 2 bars, for the whole beat.'),
+      within(page).getByText('Cutoff goes from 20 to 100 in 2 bars, for the whole beat.'),
     ).toBeVisible();
     await user.click(button('Make it'));
     expect(deck.edit).toHaveBeenLastCalledWith({
@@ -168,7 +175,7 @@ describe('the page Slow move', () => {
       bars: 2,
     });
     expect(session.side).toBe('layers');
-    expect(session.layering.row?.name).toBe('2 Filter move: Beat');
+    expect(session.layering.row?.name).toBe('2 Cutoff move: Beat');
     expect(status()).toHaveTextContent('Press Play to hear it. Undo takes it away');
     await session.commands.undo();
     await waitFor(() => {
@@ -209,7 +216,7 @@ describe('the page Slow move', () => {
     const { deck, session, user } = await openPage({ bars: 4, longestMove: 4, layers }, '1 Organ');
     const again = async () => {
       await user.click(button('Make it'));
-      expect(session.layering.row?.name).toBe('3 Filter move: Organ');
+      expect(session.layering.row?.name).toBe('3 Cutoff move: Organ');
     };
     await again();
     // The same once more changes nothing.
@@ -229,7 +236,7 @@ describe('the page Slow move', () => {
     const sweep = { ...beatMove.sweep, points: straightMove({ from: 0.2, to: 1, over: 2 }, 2) };
     const { session, user } = await openPage({ layers: [{ ...beatMove, sweep }, MOVE] });
     await user.click(button('Make it'));
-    expect(session.layering.row?.name).toBe('1 Filter move: Beat');
+    expect(session.layering.row?.name).toBe('1 Cutoff move: Beat');
   });
 
   it.each([
@@ -248,13 +255,13 @@ describe('the page Slow move', () => {
     turn(2, -10);
     turn(3, -1);
     await waitFor(() => {
-      expect(texts()).toEqual(['Echo', '0', '50', '2 bars']);
+      expect(texts()).toEqual(['Delay', '0', '50', '2 bars']);
     });
     await user.click(button('Make it'));
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ dial: { kind: 'effect', dial: 'echo' }, from: 0, to: 0.5 }),
     );
-    expect(session.layering.row?.name).toBe('2 Echo move');
+    expect(session.layering.row?.name).toBe('2 Delay move');
   });
 
   it('has only the knobs of the whole song for a voice, which has no sound to change', async () => {
@@ -263,7 +270,7 @@ describe('the page Slow move', () => {
     const all = within(page)
       .getAllByRole('option')
       .map(({ textContent }) => textContent);
-    expect(all).toEqual(['Echo', 'Echo time', 'Reverb', 'Room size']);
+    expect(all).toEqual(['Delay', 'Delay time', 'Reverb', 'Room size']);
     expect(within(page).getByText(/for everything you hear\.$/)).toBeVisible();
   });
 

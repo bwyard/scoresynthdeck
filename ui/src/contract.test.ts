@@ -59,8 +59,9 @@ const CALLS = new Map<string, Exclude<keyof Deck, 'follow'>>([
   ['play_only', 'playOnly'],
   ['stop', 'stop'],
   ['save', 'save'],
+  ['export_sound', 'exportSound'],
   ['layers_apart', 'layersApart'],
-  ['save_apart', 'saveApart'],
+  ['export_apart', 'exportApart'],
   ['stop_apart', 'stopApart'],
   ['keep_loop', 'keepLoop'],
   ['kept_loops', 'keptLoops'],
@@ -132,6 +133,8 @@ const compared = (value: unknown): unknown =>
     JSON.stringify(value ?? null, (name, inner: unknown) => {
       if (OWN.includes(name)) return undefined;
       if (name === 'steps') return stepsIn(inner);
+      // Its sounds are its own, but there has to be one when the real deck says so.
+      if (name === 'voice') return inner !== undefined;
       // The deck counts with fewer digits.
       return typeof inner === 'number' ? Number(inner.toFixed(5)) : inner;
     }),

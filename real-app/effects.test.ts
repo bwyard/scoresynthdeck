@@ -6,7 +6,7 @@ import type { Everything } from '../ui/src/types/Everything';
 import type { KeptLoop } from '../ui/src/types/KeptLoop';
 import type { RigChange } from '../ui/src/types/RigChange';
 import { type App, createApp } from './app';
-import { hear, SAVED, saveAgain, saveSong, STATUS, STEPS_ON } from './checks';
+import { hear, SAVED, exportAgain, exportSong, STATUS, STEPS_ON, openSteps } from './checks';
 import { openSoundFile } from './sound-file';
 import { until } from './until';
 
@@ -39,7 +39,7 @@ const beginWithKick = async () => {
   await app.press('New');
   await app.set('Loop', '2 bars');
   await app.press('Pad 1');
-  await app.pressOnScreen('Beat');
+  await openSteps(app);
   await app.pressOnScreen('Step 1 of pad 1');
   await expect.poll(() => app.texts(STEPS_ON)).toHaveLength(1);
 };
@@ -76,13 +76,13 @@ describe('an effect made of boxes', () => {
   let name = '';
   let echo = Buffer.alloc(0);
   const isAsBefore = async () => {
-    await saveAgain(app, name);
+    await exportAgain(app, name);
     expect(bytesOf(name).equals(echo)).toBe(true);
   };
 
   it('is heard after a pad that goes through it, in the sound file too', async () => {
     await beginWithKick();
-    const before = await saveSong(app);
+    const before = await exportSong(app);
     name = before.name;
     expect(before.file.most(0, 0.5)).toBeGreaterThan(AUDIBLE);
     expect(before.file.most(...LATER)).toBeLessThan(SILENT);
@@ -92,7 +92,7 @@ describe('an effect made of boxes', () => {
     // How much, and how often it repeats.
     await change(0, { kind: 'slider', slider: 0, value: 1 });
     await change(0, { kind: 'slider', slider: 2, value: 0.7 });
-    expect((await saveAgain(app, name)).most(...LATER)).toBeGreaterThan(AUDIBLE);
+    expect((await exportAgain(app, name)).most(...LATER)).toBeGreaterThan(AUDIBLE);
     echo = bytesOf(name);
   });
 
@@ -108,14 +108,14 @@ describe('an effect made of boxes', () => {
     const added = (await rigs())[0]?.boxes.find((box) => box.kind === 'level');
     if (!added) throw new Error('the box is not added');
     await change(0, { kind: 'dial', id: added.id, dial: LEVEL, value: 0 });
-    expect((await saveAgain(app, name)).most(...LATER)).toBeLessThan(SILENT);
+    expect((await exportAgain(app, name)).most(...LATER)).toBeLessThan(SILENT);
     await change(0, { kind: 'remove', id: added.id });
     await isAsBefore();
   });
 
   it('loses a cable, and gets it back', async () => {
     await change(0, { kind: 'cut', from: FILTER, to: null });
-    expect((await saveAgain(app, name)).most(...LATER)).toBeLessThan(SILENT);
+    expect((await exportAgain(app, name)).most(...LATER)).toBeLessThan(SILENT);
     await change(0, { kind: 'cable', from: FILTER, to: null, level: 1 });
     await isAsBefore();
   });
@@ -124,7 +124,7 @@ describe('an effect made of boxes', () => {
     const what = { kind: 'dial', id: FILTER, dial: PITCH } as const;
     const cause = { kind: 'wave', shape: 'smooth', every: 1, inBeats: true } as const;
     await change(0, { kind: 'move', what, toward: 100, cause });
-    await saveAgain(app, name);
+    await exportAgain(app, name);
     expect(bytesOf(name).equals(echo)).toBe(false);
     await change(0, { kind: 'still', what });
     await isAsBefore();
@@ -134,7 +134,7 @@ describe('an effect made of boxes', () => {
     await change(1, { kind: 'add', kindOfBox: 'level', after: null });
     await change(1, { kind: 'dial', id: 0, dial: LEVEL, value: 0 });
     await change(0, { kind: 'goOn', to: { rig: 2, share: 1 } });
-    const silenced = await saveAgain(app, name);
+    const silenced = await exportAgain(app, name);
     expect(silenced.most(0, 0.5)).toBeLessThan(SILENT);
     expect(silenced.most(...LATER)).toBeLessThan(SILENT);
     await change(0, { kind: 'goOn', to: { rig: 0, share: 1 } });
@@ -149,7 +149,7 @@ describe('an effect made of boxes', () => {
     await app.pressOnScreen((await app.texts(SAVED))[0] ?? '');
     await expect.poll(() => app.text(STATUS)).toContain('Opened the song of');
     expect(await rigs()).toEqual(before);
-    const again = await saveSong(app);
+    const again = await exportSong(app);
     expect(bytesOf(again.name).equals(echo)).toBe(true);
   });
 
@@ -159,7 +159,7 @@ describe('an effect made of boxes', () => {
     await beginWithoutEffect();
     await app.ask('put_loop', { name: kept.name });
     expect(await rigs()).toEqual([before]);
-    const { name: other } = await saveSong(app);
+    const { name: other } = await exportSong(app);
     const file = openSoundFile(join(app.songs, `${other}.wav`));
     expect(file.most(...LATER)).toBeGreaterThan(AUDIBLE);
   });

@@ -12,10 +12,10 @@ export const PLAIN: Shape = { attack: 0, release: 0.5, cutoff: 1, resonance: 0 }
 
 /** What the first four knobs do while a sound is shaped, in their order. */
 export const SHAPE_DIALS: readonly (Omit<Dial, 'choices'> & { readonly dial: ShapeDial })[] = [
-  { dial: 'attack', name: 'Start', ends: ['At once', 'Slow'] },
-  { dial: 'release', name: 'Fade', ends: ['Short', 'Long'] },
-  { dial: 'cutoff', name: 'Filter', ends: ['Dark', 'Open'] },
-  { dial: 'resonance', name: 'Edge', ends: ['Smooth', 'Sharp'] },
+  { dial: 'attack', name: 'Attack', ends: ['At once', 'Slow'] },
+  { dial: 'release', name: 'Release', ends: ['Short', 'Long'] },
+  { dial: 'cutoff', name: 'Cutoff', ends: ['Dark', 'Open'] },
+  { dial: 'resonance', name: 'Resonance', ends: ['Smooth', 'Sharp'] },
 ];
 
 export const shapeName = (dial: ShapeDial) =>

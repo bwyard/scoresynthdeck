@@ -142,7 +142,7 @@ whoever sent it keeps it until the sound thread has let go.
 ## The screen
 
 Nothing beside the screen moves or changes. **My samples** is one more group in **Sounds**, and what it opens are inner
-pages, as **Layers** and **Notes** are for **Build**. The knobs under the screen are Start, End, Comes back to and
+pages, as **Layers** is for **Build**. The knobs under the screen are Start, End, Comes back to and
 Fades out while a sample plays, as they are for every other sound.
 
 ## What can go wrong, and its test
@@ -164,7 +164,7 @@ Fades out while a sample plays, as they are for every other sound.
 
 ## Left room for
 
-- Loops that follow the speed without changing pitch: a part says how a sample is played, so this is one more way
+- Loops that follow the tempo without changing pitch: a part says how a sample is played, so this is one more way
 - SF2 and SFZ, and recorded instruments: a part names one sample now, and would name a list with keys for each
 - Grains, scratching: other ways to read the same sound
 - Recording the deck's own sound onto a pad: it ends in the same place as recording from the microphone

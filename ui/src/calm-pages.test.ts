@@ -1,18 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import type { Unclear } from './off-screen';
 import { EMPTY, TICKS_IN_BAR } from './song';
-import { openDrawn } from './test/app';
+import { ALL_ON_SCREEN, openDrawn } from './test/app';
 import { NEW_LAYER } from './test/fake-deck';
 import type { Song } from './types/Song';
 
-const LIST = readFileSync('docs/calm-pages.md', 'utf8');
-const ROWS = LIST.split('\n')
-  .filter((line) => line.startsWith('| ') && line.includes('`'))
-  .map((line) => {
-    const [before = '', now = ''] = line.split('|').slice(1);
-    return { before: before.trim(), way: [...now.matchAll(/`([^`]+)`/g)].map(([, step]) => step) };
-  });
+const [LIST = '', OFF_LIST = ''] = readFileSync('docs/calm-pages.md', 'utf8').split(
+  '\n## Not on the screen for now\n',
+);
+const rowsOf = (list: string) =>
+  list
+    .split('\n')
+    .filter((line) => line.startsWith('| ') && line.includes('`'))
+    .map((line) => {
+      const cells = line.split('|').slice(1, -1);
+      const ways = [...(cells.at(-1) ?? '').matchAll(/`([^`]+)`/g)];
+      return { before: cells[0]?.trim() ?? '', way: ways.map(([, step = '']) => step) };
+    });
+const ROWS = rowsOf(LIST);
+const OFF_ROWS = rowsOf(OFF_LIST);
 
 const note = (at: number, more = {}) => ({
   at,
@@ -65,8 +73,8 @@ const isSaid = (words: string) =>
     (it) => !isUnder(it) && it.children.length < 4 && plain(it.textContent).includes(words),
   );
 
-const open = async () => {
-  const all = await openDrawn();
+const open = async (hidden?: readonly Unclear[]) => {
+  const all = await openDrawn({}, hidden);
   all.deck.start(SONG);
   await all.user.click(screen.getByRole('button', { name: /^Play/ }));
   all.deck.tell('waiting', 0);
@@ -75,21 +83,63 @@ const open = async () => {
   return all;
 };
 
-describe('nothing is gone from Build, Beat and Notes', () => {
+type User = Awaited<ReturnType<typeof open>>['user'];
+const missingOn = async (user: User, way: readonly string[]) => {
+  const [last = '', ...before] = way.toReversed();
+  const missing = await before
+    .toReversed()
+    .reduce<Promise<string | undefined>>(async (sofar, name) => {
+      const already = await sofar;
+      if (already !== undefined) return already;
+      const next = touchable(name);
+      if (!next) return name;
+      await user.click(next);
+      return undefined;
+    }, Promise.resolve(undefined));
+  if (missing !== undefined) return missing;
+  return touchable(last) !== undefined || isSaid(last) ? undefined : last;
+};
+
+describe('nothing is gone from Build, Beat grid and Notes', () => {
   it('has a list with a way to everything', () => {
-    expect(ROWS.length).toBeGreaterThan(25);
-    expect(ROWS.filter(({ way }) => way.length < 2)).toEqual([]);
+    expect(ROWS.length).toBeGreaterThan(115);
+    expect([...ROWS, ...OFF_ROWS].filter(({ way }) => way.length < 2)).toEqual([]);
   });
 
   it.each(ROWS)('$before', async ({ way }) => {
     const { user } = await open();
-    await way.slice(0, -1).reduce(async (before, name = '') => {
-      await before;
-      const next = touchable(name);
-      if (!next) throw new Error(`No ${name} on the way`);
-      await user.click(next);
-    }, Promise.resolve());
-    const last = way.at(-1) ?? '';
-    expect(touchable(last) !== undefined || isSaid(last)).toBe(true);
+    expect(await missingOn(user, way)).toBeUndefined();
+  });
+});
+
+const HIDDEN_STEPS = [
+  'The change',
+  'Everywhere',
+  'Only here',
+  'Play it again later',
+  'Show them on the steps',
+  'Keys write',
+  'Put on step',
+  'Fill more often',
+  'Fill less often',
+  'Fill with',
+  'Go on by less',
+  'Go on by more',
+  'Go on by 1',
+];
+
+describe('what is not on the screen for now', () => {
+  it('has a list with a way to everything', () => {
+    expect(OFF_ROWS).toHaveLength(15);
+  });
+
+  it.each(OFF_ROWS)('$before is there with everything on the screen', async ({ way }) => {
+    const { user } = await open(ALL_ON_SCREEN);
+    expect(await missingOn(user, way)).toBeUndefined();
+  });
+
+  it.each(OFF_ROWS)('$before is not there now', async ({ way }) => {
+    const { user } = await open();
+    expect(HIDDEN_STEPS).toContain(await missingOn(user, way));
   });
 });

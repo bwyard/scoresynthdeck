@@ -9,8 +9,7 @@
 
   type Props = { session: Session };
   const { session }: Props = $props();
-  const { calm } = $derived(session);
-  const isShown = $derived(calm.has('other sounds'));
+  const isShown = $derived(session.showsOthers);
 </script>
 
 <MoreBox name="More" onclose={session.more.close}>
@@ -19,15 +18,17 @@
     <StepLength beating={session.beating} />
     <span>{session.stepText}</span>
   </MoreRow>
-  <MoreRow name="Other sounds">
-    <Button
-      isOn={isShown}
-      aria-pressed={isShown}
-      onclick={() => {
-        calm.toggle('other sounds');
-      }}>Show them on the steps</Button
-    >
-  </MoreRow>
+  {#if session.shows('Show them on the steps')}
+    <MoreRow name="Other sounds">
+      <Button
+        isOn={isShown}
+        aria-pressed={isShown}
+        onclick={() => {
+          session.calm.toggle('other sounds');
+        }}>Show them on the steps</Button
+      >
+    </MoreRow>
+  {/if}
   <OtherSounds {session} />
 </MoreBox>
 

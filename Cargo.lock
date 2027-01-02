@@ -671,6 +671,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "deck-controls"
+version = "0.1.0"
+dependencies = [
+ "deck-core",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "deck-core"
 version = "0.1.0"
 dependencies = [
@@ -737,6 +747,7 @@ dependencies = [
  "cpal",
  "crossbeam-queue",
  "deck-clock",
+ "deck-controls",
  "deck-core",
  "deck-files",
  "deck-panel",

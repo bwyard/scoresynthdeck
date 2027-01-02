@@ -6,6 +6,7 @@
   import ClickSettings from '../../sigils/ClickSettings.svelte';
   import ButtonSettings from '../../sigils/ButtonSettings.svelte';
   import GearSettings from '../../sigils/GearSettings.svelte';
+  import GridMore from '../../sigils/GridMore.svelte';
   import LooksSettings from '../../sigils/LooksSettings.svelte';
   import LicenceSettings from '../../sigils/LicenceSettings.svelte';
   import LiveSettings from '../../sigils/LiveSettings.svelte';
@@ -19,6 +20,7 @@
   import DeckApart from './DeckApart.svelte';
   import DeckEasy from './DeckEasy.svelte';
   import DeckEffects from './DeckEffects.svelte';
+  import DeckGrid from './DeckGrid.svelte';
   import DeckGroups from './DeckGroups.svelte';
   import DeckHelp from './DeckHelp.svelte';
   import DeckLayers from './DeckLayers.svelte';
@@ -44,6 +46,7 @@
   import SampleFiles from '../../sigils/SampleFiles.svelte';
   import SamplePage from '../../sigils/SamplePage.svelte';
   import StopsPage from '../../sigils/StopsPage.svelte';
+  import { SAMPLE_PAGES } from '../../samples';
   import { jump, keepPlace, openTab, stayAt, steer } from '../../steer';
   import { COMMANDS } from '../../commands';
   import { dialsOf } from '../../dials';
@@ -55,7 +58,6 @@
     /** How wide and how high it is drawn, before it is made larger. */
     width: number;
     height: number;
-    /** Another page for the beat, where there is room for more. */
     beat?: typeof DeckBeat;
     /** How many knobs are under it. */
     knobCount?: number;
@@ -77,7 +79,7 @@
   type View = { side: Side; command: Command; content: typeof DeckMain };
   const VIEWS: readonly View[] = $derived([
     { side: 'pads', command: 'back', content: DeckMain },
-    { side: 'beat', command: 'beat', content: beat },
+    { side: 'grid', command: 'beat', content: DeckGrid },
     { side: 'sounds', command: 'sounds', content: Sounds },
     { side: 'songs', command: 'songs', content: DeckSongs },
     { side: 'build', command: 'build', content: DeckBuild },
@@ -85,7 +87,8 @@
     { side: 'help', command: 'help', content: DeckHelp },
   ]);
   /** The theremin, the groups, the mixer and effects are opened on another page and the others in Settings, so they have no button at the top. */
-  const INNER: Partial<Record<Side, typeof DeckMain>> = {
+  const INNER: Partial<Record<Side, typeof DeckMain>> = $derived({
+    beat,
     theremin: DeckTheremin,
     steps: DeckSteps,
     layers: DeckLayers,
@@ -115,12 +118,13 @@
     stops: StopsPage,
     kits: KitsPage,
     chop: ChopPage,
-  };
+  });
   const Content = $derived(
     INNER[session.side] ?? VIEWS.find(({ side }) => side === session.side)?.content ?? DeckMain,
   );
 
   const MORE: Partial<Record<Side, typeof DeckMain>> = {
+    grid: GridMore,
     beat: BeatMore,
     build: BuildMore,
     steps: NotesMore,
@@ -133,13 +137,12 @@
     return session.more.box === 'more' ? MORE[session.side] : undefined;
   });
 
-  /** The notes and the layers of a part are one step further than Build. */
   const isInBuild = $derived(['steps', 'layers', 'sweep', 'loops', 'pull'].includes(session.side));
-  const SAMPLE_PAGES: readonly Side[] = ['files', 'record', 'sample', 'stops', 'kits', 'chop'];
   const top = $derived.by(() => {
     if (SAMPLE_PAGES.includes(session.side)) return 'sounds';
     if (session.side === 'apart') return 'songs';
     if (session.side === 'effects' && session.chaining.what.kind === 'part') return 'sounds';
+    if (session.side === 'beat') return 'grid';
     return isInBuild ? 'build' : session.side;
   });
 
@@ -194,7 +197,7 @@
   <div class="page" inert={Over !== undefined}><Content {session} /></div>
   {#if Over}<div class="sheet"><Over {session} /></div>{/if}
   {#if session.clicks.isOn}<i class="noting" role="note" aria-label="Click notes are on"></i>{/if}
-  <div class="knobs">
+  <div class={{ knobs: true, framed: session.side === 'grid' }}>
     {#each knobs as { name, share, dial } (name)}
       <span class={{ free: name === free }} style:flex-basis="{share}%"
         >{#if dial}{dial.isPlainAlone ? '' : dial.name}
@@ -277,6 +280,12 @@
     padding: 0 0.75rem;
     white-space: nowrap;
     text-align: center;
+  }
+  .framed {
+    margin: 0 0.75rem;
+    padding: 0.2rem 0.6rem;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
   }
   .knobs span {
     flex-shrink: 9;

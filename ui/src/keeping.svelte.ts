@@ -16,19 +16,19 @@ const lengthText = (bars: number, part: number) => {
     ? `It has ${barsText(bars)} and this part only ${String(part)}, so you do not hear its end until you make the part longer.`
     : '';
 };
-const speedText = ({ tempo, hasVoice }: KeptLoop, now: number) => {
+const tempoText = ({ tempo, hasVoice }: KeptLoop, now: number) => {
   const [then, here] = [tempo, now].map(Math.round);
   if (then === here) return '';
   const change = now > tempo ? 'faster and higher' : 'slower and lower';
   return hasVoice
-    ? `It was recorded at speed ${String(then)}. At ${String(here)} it sounds ${change}, as on a tape.`
-    : `It was made at speed ${String(then)} and plays at ${String(here)} here.`;
+    ? `It was recorded at tempo ${String(then)}. At ${String(here)} it sounds ${change}, as on a tape.`
+    : `It was made at tempo ${String(then)} and plays at ${String(here)} here.`;
 };
 /** What happens to a loop in this part, as far as that is not clear by itself. */
 export const aboutLoop = (loop: KeptLoop, { bars, tempo }: Place) =>
   loop.problem
     ? `You can't use this one: ${loop.problem}.`
-    : [lengthText(loop.bars, bars), speedText(loop, tempo)].filter(Boolean).join(' ');
+    : [lengthText(loop.bars, bars), tempoText(loop, tempo)].filter(Boolean).join(' ');
 
 /** A damaged file does not always say what it is called. */
 export const loopTitle = ({ title }: KeptLoop) => title || 'Loop without a name';
@@ -38,7 +38,7 @@ export const loopNote = ({ name, bars, tempo, problem }: KeptLoop) => {
   const saved = /^loop-[0-9]+$/.test(name) ? savedAt(name) : name;
   return problem
     ? `can't be used, ${saved}`
-    : `${barsText(bars)}, speed ${String(Math.round(tempo))}, ${saved}`;
+    : `${barsText(bars)}, tempo ${String(Math.round(tempo))}, ${saved}`;
 };
 
 type Around = {

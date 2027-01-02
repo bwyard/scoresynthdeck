@@ -28,7 +28,7 @@ pub(crate) enum Engine {
     Model(Model),
 }
 
-/// The keys between which `lift` goes up, half an octave apart.
+/// The keys between which `lift` changes, half an octave apart.
 pub(crate) const LIFTED: [f32; 6] = [78.0, 84.0, 90.0, 96.0, 102.0, 108.0];
 
 impl Engine {
@@ -43,7 +43,7 @@ impl Engine {
         }
     }
 
-    /// Decibels to add at the `LIFTED` keys, for what gets far quieter up there.
+    /// Decibels to add at the `LIFTED` keys, for what gets far quieter or louder up there.
     pub fn lift(self, knobs: [f32; KNOBS]) -> [f32; LIFTED.len()] {
         match self {
             Self::Plaits(engine) => engine.lift(knobs),

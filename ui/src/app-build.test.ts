@@ -1,19 +1,20 @@
 import { screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { button, open, inMore } from './test/app';
+import type { Unclear } from './off-screen';
+import { ALL_ON_SCREEN, button, createStore, open, inMore, openSteps } from './test/app';
 
 const places = () =>
   screen
     .getAllByRole('button', { name: /, place \d/ })
     .map((place) => place.getAttribute('aria-label'));
 
-const openBuild = async () => {
-  const all = await open();
+const openBuild = async (hidden?: readonly Unclear[]) => {
+  const all = await open({}, createStore(), hidden);
   await all.user.click(button('Build'));
   return all;
 };
-const withTwoParts = async () => {
-  const all = await openBuild();
+const withTwoParts = async (hidden?: readonly Unclear[]) => {
+  const all = await openBuild(hidden);
   await all.user.click(button('Copy'));
   return all;
 };
@@ -32,15 +33,15 @@ describe('the parts of a song', () => {
     const { user } = await openBuild();
     const said = () => screen.getAllByRole('status')[0];
     await user.click(button(/^Save/));
-    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+    await expect.poll(() => said()?.textContent).toBe('Saved. It is in Songs');
     await inMore(user, 'Layers');
     expect(said()).toHaveTextContent('100 is as loud as it was made');
     await user.click(button(/^Save/));
-    await expect.poll(() => said()?.textContent).toMatch(/^Saved in Music: song-/);
+    await expect.poll(() => said()?.textContent).toBe('Saved. It is in Songs');
   });
 
   it('names, repeats, moves and takes out the chosen part', async () => {
-    const { user } = await withTwoParts();
+    const { user } = await withTwoParts(ALL_ON_SCREEN);
     await user.click(button('Name of this part, New part'));
     await user.click(button('Chorus'));
     expect(screen.queryByRole('button', { name: 'Verse' })).toBeNull();
@@ -150,7 +151,7 @@ describe('the parts of a song', () => {
   });
 
   it('plays the end of the chosen part and the begin of the next one', async () => {
-    const { deck, user } = await withTwoParts();
+    const { deck, user } = await withTwoParts(ALL_ON_SCREEN);
     await user.click(button(/^New part, place 1/));
     await inMore(user, 'The change');
     expect(deck.runAround).not.toHaveBeenCalled();
@@ -170,7 +171,7 @@ describe('the parts of a song', () => {
   });
 
   it('goes on with the one loop that is left while a change was heard', async () => {
-    const { deck, user } = await withTwoParts();
+    const { deck, user } = await withTwoParts(ALL_ON_SCREEN);
     await user.click(button(/^New part, place 1/));
     await inMore(user, 'The change');
     await user.click(button(/^Play/));
@@ -180,7 +181,7 @@ describe('the parts of a song', () => {
   });
 
   it('records into the open part when a change was heard', async () => {
-    const { deck, user } = await withTwoParts();
+    const { deck, user } = await withTwoParts(ALL_ON_SCREEN);
     await inMore(user, 'The change');
     await user.click(button(/^Play/));
     await user.click(button(/^Record/));
@@ -195,7 +196,7 @@ describe('the parts of a song', () => {
     const { deck, user } = await withTwoParts();
     await user.click(button('Whole song'));
     await user.click(button(/^Play/));
-    await user.click(button('Beat'));
+    await openSteps(user);
     const now = () => document.querySelectorAll('.now').length;
     deck.tell('place', 1);
     deck.tell('step', 0);
@@ -269,7 +270,7 @@ describe('the parts of a song', () => {
   });
 
   it('can have 16 parts', async () => {
-    const { user } = await openBuild();
+    const { user } = await openBuild(ALL_ON_SCREEN);
     const copy = () => button('Copy');
     const press = async (before: Promise<void>) => {
       await before;

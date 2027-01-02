@@ -2,7 +2,16 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type App, createApp } from './app';
-import { hear, hearNothing, showSound, SOUNDS, STATUS, expectRoom, soundOf } from './checks';
+import {
+  hear,
+  hearNothing,
+  showSound,
+  SOUNDS,
+  STATUS,
+  expectRoom,
+  soundOf,
+  openSteps,
+} from './checks';
 
 const real = createApp({ width: 1280, height: 900 });
 let app: App;
@@ -36,8 +45,8 @@ describe('a sound that somebody changed', () => {
     await app.pressOnScreen('Big mono');
     await app.pressOnScreen('Main');
     await app.pressOnScreen('Shape');
-    await app.set('Filter', '40');
-    await app.set('Start', '20');
+    await app.set('Cutoff', '40');
+    await app.set('Attack', '20');
     await openGroup('My sounds');
     await expect.poll(() => app.text('.device')).toContain('Nothing is kept yet');
     await expectRoom(app);
@@ -68,7 +77,7 @@ describe('a sound that somebody changed', () => {
     await app.pressOnScreen('Main');
     await expect.poll(() => app.text(TITLE)).toBe('Rust');
     // The knobs are still those of Shape.
-    await expect.poll(() => app.text('.device .knobs')).toMatch(/Start 20.*Filter 40/);
+    await expect.poll(() => app.text('.device .knobs')).toMatch(/Attack 20.*Cutoff 40/);
     await app.press('Undo');
     await expect.poll(() => app.text(TITLE)).not.toContain('Rust');
     await openGroup('My sounds');
@@ -78,7 +87,7 @@ describe('a sound that somebody changed', () => {
   });
 
   it('stays in the song as it was when it is thrown away', async () => {
-    await app.pressOnScreen('Beat');
+    await openSteps(app);
     await app.pressOnScreen('Step 1 of pad 5');
     const before = await soundOf(app);
     writeFileSync(join(app.songs, 'sound-7.json'), '{ half');

@@ -5,6 +5,7 @@
   import Where from '../../glyphs/Where.svelte';
   import { aboutRow, volumeText } from '../../layering.svelte';
   import type { Session } from '../../session.svelte';
+  import BackToGrid from '../../sigils/BackToGrid.svelte';
   import LoopButton from '../../sigils/LoopButton.svelte';
   import { barsText } from '../../song';
   import Button from '../../sparks/Button.svelte';
@@ -21,7 +22,10 @@
   const showWhen = (isChosen: boolean) => (row: Element) => {
     if (isChosen) row.scrollIntoView({ block: 'nearest' });
   };
-  const isArranged = $derived(tape.song.order.length > 0);
+  const canBeEverywhere = $derived(
+    session.shows('As loud in all parts') && tape.song.order.length > 0,
+  );
+  const canMove = $derived(session.shows('Slow move'));
 </script>
 
 <div class="page">
@@ -30,8 +34,9 @@
     path={['Build', whereText(tape.song), 'Layers']}
     next="100 is as loud as it was made"
   >
+    {#snippet before()}<BackToGrid {session} />{/snippet}
     <Button onclick={() => session.show('loops')}>Kept loops</Button>
-    <Button onclick={() => session.show('steps')}>Notes</Button>
+    <Button onclick={session.grid.openNotes}>Notes</Button>
     <Button onclick={session.commands.build}>All parts</Button>
   </Where>
   <section>
@@ -45,7 +50,7 @@
             isOn={at === layering.at}
             aria-pressed={at === layering.at}
             onclick={() => {
-              layering.choose(at);
+              layering.pick(at);
             }}
             ><span class={{ muted }}>{name}</span>
             {#if about}<small>{about}</small>{/if}
@@ -63,7 +68,11 @@
       {#if row}
         {#if sweep}
           <Slope {...sweep} />
-          <small>To change it, make it again: {remade}, then Slow move.</small>
+          <small
+            >To change it, {canMove
+              ? `make it again: ${remade}, then Slow move`
+              : 'turn the same knob again while you record'}.</small
+          >
         {:else}
           <Turner
             name="How loud"
@@ -72,7 +81,7 @@
             more="Louder"
             onturn={layering.louder}
           />
-          {#if isArranged}
+          {#if canBeEverywhere}
             <Button onclick={layering.everywhere}>As loud in all parts</Button>
           {/if}
         {/if}
@@ -88,19 +97,21 @@
         {/if}
         {#if layering.loop}<LoopButton looping={session.looping} of="layer" />{/if}
         {#if !row.isMove}
-          <Button onclick={() => session.show('pull')}>Pull into time</Button>
+          <Button onclick={() => session.show('pull')}>Quantize</Button>
         {/if}
         {#if layering.canSplit}
           <Button onclick={layering.split}>Split by sound</Button>
         {/if}
-        <div class="pair">
-          {#if !row.isMove}
-            <Button onclick={() => session.show('sweep')}>Slow move</Button>
-          {/if}
-          {#if row.layer !== null}
-            <Button onclick={layering.remove}>Take this layer out</Button>
-          {/if}
-        </div>
+        {#if canMove || row.layer !== null}
+          <div class="pair">
+            {#if canMove && !row.isMove}
+              <Button onclick={() => session.show('sweep')}>Slow move</Button>
+            {/if}
+            {#if row.layer !== null}
+              <Button onclick={layering.remove}>Take this layer out</Button>
+            {/if}
+          </div>
+        {/if}
       {/if}
     </div>
   </section>

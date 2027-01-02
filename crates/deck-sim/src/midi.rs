@@ -2,8 +2,8 @@ use crate::app::locked;
 use crate::audio::Wires;
 use crate::beat::Beat;
 use crate::beat::cables::{NAME, is_own};
-use crate::jobs::Jobs;
 use crate::shown::Touched;
+use deck_controls::{Command, Jobs};
 use deck_core::{Event, KEYS, Order, PADS};
 use midir::{MidiInput, MidiInputConnection};
 use std::collections::HashMap;
@@ -18,6 +18,10 @@ use std::time::Duration;
 #[cfg(all(test, not(target_os = "linux")))]
 #[path = "pen.rs"]
 mod pen;
+
+mod touches;
+
+pub use touches::follow;
 
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 const DRUM_CHANNEL: u8 = 9;
@@ -48,10 +52,10 @@ pub fn event(message: &[u8]) -> Option<Event> {
 
 /// Stops the song or all that sounds without waiting for the window, because that can hang. The window hears of
 /// it too, and does the rest.
-fn at_once(wires: &Wires, command: Option<&str>) {
+fn at_once(wires: &Wires, command: Option<Command>) {
     match command {
-        Some("play") if wires.position().is_some() => wires.order(Order::Stop),
-        Some("panic") => wires.order(Order::Panic),
+        Some(Command::Play) if wires.position().is_some() => wires.order(Order::Stop),
+        Some(Command::Panic) => wires.order(Order::Panic),
         _ => {}
     }
 }
@@ -110,7 +114,7 @@ impl Reach {
     /// What has a job does that, and everything else plays.
     fn hear(&self, device: &str, message: &[u8]) {
         let (is_job, pressed) =
-            self.with_jobs(|jobs| (jobs.hear(device, message), jobs.just_pressed()));
+            self.with_jobs(|jobs| (follow(jobs, device, message), jobs.just_pressed()));
         at_once(&self.wires, pressed);
         if !is_job {
             hear(&self.wires, message, false);
