@@ -31,7 +31,7 @@
     path={['Main', 'Mixer', mixer.isWhole ? 'Whole song' : undefined]}
     next={mixer.isWhole ? 'For everything that is heard' : 'The knobs turn the chosen sound'}
   >
-    <Button size="tight" onclick={() => session.showEffects(mixer.sent)}>Its effects</Button>
+    <Button size="tight" onclick={() => session.showEffects(mixer.sent)}>Effects</Button>
     {#if session.shows('Same in all parts')}
       <Button size="tight" disabled={!mixer.canBeEverywhere} onclick={mixer.everywhere}
         >Same in all parts</Button

@@ -40,7 +40,7 @@
     {/if}
     <MarkFavourite isFavourite={session.isFavourite} onclick={session.toggleFavourite} />
     {#if !mine.naming}
-      <Button size="tight" onclick={() => session.showEffects(null)}>Its effects</Button>
+      <Button size="tight" onclick={() => session.showEffects(null)}>Effects of this sound</Button>
     {/if}
   </Where>
   {#if mine.naming}

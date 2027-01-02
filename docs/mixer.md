@@ -1,7 +1,7 @@
 # The mixer
 
 Every sound of a song beside the others: how loud it is, where it is from left to right, and how much of it goes to
-the delay and to the reverb. It is on **Main**, **Effects**, **Mixer**.
+the delay and to the reverb. It is on **Main**, **Song effects**, **Mixer**.
 
 ## What the player does
 

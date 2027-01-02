@@ -358,29 +358,29 @@ export const GUIDES: readonly Guide[] = [
   {
     title: 'Add delay and reverb',
     steps: [
-      'Press [Effects] on the screen. The sliders under it now change the whole song, and what you play along.',
+      'Press [Song effects] on the screen. The sliders under it now change the whole song, and what you play along.',
       'Delay: the sound comes back a few times. Delay time says how soon, from 16th to Half, so it stays in time.',
       'Reverb: it sounds like playing in a room. Room size goes from a small room to a hall.',
-      'All the way to Off takes them away. Press [Effects] again to get the other sliders back.',
+      'All the way to Off takes them away. Press [Song effects] again to get the other sliders back.',
       'They are saved with the song, and are in the sound file too. The click gets none.',
     ],
   },
   {
     title: 'Give a sound its own effects',
     steps: [
-      'Hit a pad or a piano key, press [Sounds], then Its effects. The page is for that sound. Hit another pad, and it is for that one.',
+      'Hit a pad or a piano key, press [Sounds], then Effects of this sound. The page is for that sound. Hit another pad, and it is for that one.',
       'Press + Add effect and pick one. The sound goes through all of them, from left to right.',
       'Or press Ready-made ▾ and pick one that is made already. It takes the place of what is there.',
       'Touch an effect to see its knobs. Drag a knob up or down, or use the sliders under the screen for the lighter ones.',
       'Earlier and Later change the order. Turn off lets you hear the sound without it. Take out takes it away.',
-      'A layer and the whole song can have effects too: open the Mixer, choose a layer or Whole song, then press Its effects.',
+      'A layer and the whole song can have effects too: open the Mixer, choose a layer or Whole song, then press Effects.',
       'What you recorded before keeps the effect it had. Change it for its layer.',
     ],
   },
   {
     title: 'Mix all the sounds',
     steps: [
-      'Press [Effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
+      'Press [Song effects] on the screen, then Mixer beside the message. It has the piano, all 16 pads and the layers of this part.',
       'The row on top says what the sliders are for: Volume, Place from left to right, Delay or Reverb.',
       'Touch the name of a sound, and the sliders under the screen turn it. They are its volume, place, delay and reverb.',
       'On and Off let you hear it or not. Solo lets you hear only this one, until you leave the page.',
@@ -745,24 +745,24 @@ export const DECK_GUIDES: readonly Guide[] = [
   {
     title: 'Add delay and reverb',
     steps: [
-      'Press [Main], then [Effects] on the screen. Now the first four knobs change the whole song.',
+      'Press [Main], then [Song effects] on the screen. Now the first four knobs change the whole song.',
       'Delay time goes with the beat. Room size goes from a small room to a hall.',
-      'Turn Delay and Reverb down to take them away. Press [Effects] again to get the other knobs back.',
+      'Turn Delay and Reverb down to take them away. Press [Song effects] again to get the other knobs back.',
     ],
   },
   {
     title: 'Give a sound its own effects',
     steps: [
-      'Hit a pad or a key, press [Sounds], then Its effects. + Add effect puts one more at the end.',
+      'Hit a pad or a key, press [Sounds], then Effects of this sound. + Add effect puts one more at the end.',
       'The sound goes through them from left to right. Earlier and Later change the order.',
       'Touch an effect, and the first four knobs turn it. When it has more, Knobs 1 to 4 goes to the next ones.',
-      'Ready-made ▾ has effects that are made already. For a layer or the whole song, press Its effects in the Mixer.',
+      'Ready-made ▾ has effects that are made already. For a layer or the whole song, press Effects in the Mixer.',
     ],
   },
   {
     title: 'Mix all the sounds',
     steps: [
-      'Press [Main], then [Effects], then Mixer. Every sound has a slider, and the row on top says what for.',
+      'Press [Main], then [Song effects], then Mixer. Every sound has a slider, and the row on top says what for.',
       'Touch a name, and the first four knobs turn that sound. On and Off let you hear it or not.',
       'Solo lets you hear only one, until you leave the page. It is never saved.',
       'Whole song has Make room for the kick: everything else steps back when the kick is hit.',

@@ -5,7 +5,7 @@ thing after another, from left to right. There is no page for the cables yet.
 
 ## The page
 
-It is **Its effects** on **Sounds**, for the chosen pad or the keys, and **Its effects** in the **Mixer**, for the chosen layer or the
+It is **Effects of this sound** on **Sounds**, for the chosen pad or the keys, and **Effects** in the **Mixer**, for the chosen layer or the
 whole song.
 
 - **Ready-made** puts one of the ready ones in the place of everything that is there. It is one thing in the row, with four
@@ -14,7 +14,7 @@ whole song.
 - **Earlier** and **Later** move the chosen one. **Turn off** lets the sound go past it, and it keeps its settings. **Take out**
   takes it away
 - The first four knobs turn the chosen one. A box with more settings goes on to the next four
-- A new echo keeps time with the song: three quarters of a beat. Its time can be set in seconds too
+- A new delay keeps time with the song: three quarters of a beat. Its time can be set in seconds too
 - The page says how many of the 100 points all effects of the song use. What does not fit is not added, and it says so
 
 A change on the page is for that one sound. If another sound, a recorded note or an effect uses the same chain, the sound gets
@@ -37,7 +37,7 @@ ui                   the page: `boxes.ts` (names, knobs), `chaining.svelte.ts` (
 
 | Box | From | Its settings |
 |---|---|---|
-| Echo | `score-effects` | amount, time (free or in beats), repeats |
+| Delay | `score-effects` | amount, time (free or in beats), repeats |
 | Reverb | `score-effects` | amount, length, brightness, size, wait |
 | Grains | `score-effects` | amount, time, size, density, pitch, chance, width, freeze |
 | Resonator | `score-effects` | amount, pitch, structure, brightness, length, position, boost |

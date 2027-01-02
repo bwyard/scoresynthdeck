@@ -11,7 +11,7 @@ import type { RigBox } from './types/RigBox';
 import type { RigChange } from './types/RigChange';
 
 export const BOX_NAMES: Readonly<Record<BoxKind, string>> = {
-  echo: 'Echo',
+  echo: 'Delay',
   reverb: 'Reverb',
   svf: 'Filter',
   distortion: 'Distortion',

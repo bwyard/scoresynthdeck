@@ -17,7 +17,7 @@ const openEffects = async (...added: readonly string[]) => {
   const { user, session } = all;
   session.hitPad('test', PAD.part);
   await user.click(await button('Sounds'));
-  await user.click(await button('Its effects'));
+  await user.click(await button('Effects of this sound'));
   const add = async (name: string) => {
     await user.click(await button('+ Add effect'));
     await user.click(await button(name));
@@ -35,27 +35,27 @@ describe('the effects of a sound', () => {
     const { deck, add } = await openEffects();
     expect(screen.getByText(/^No effect yet/)).toBeVisible();
     await add('Filter');
-    await add('Echo');
+    await add('Delay');
     expect(deck.edit).toHaveBeenLastCalledWith({
       kind: 'effects',
       what: PAD,
       how: { kind: 'put', kindOfBox: 'echo' },
     });
-    expect(row()).toEqual(['Filter, on', 'Echo, on', '+ Add effect']);
-    expect(await button('Echo, on')).toHaveAttribute('aria-pressed', 'true');
+    expect(row()).toEqual(['Filter, on', 'Delay, on', '+ Add effect']);
+    expect(await button('Delay, on')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('go earlier and later, off and on, and out', async () => {
-    const { press } = await openEffects('Filter', 'Echo');
+    const { press } = await openEffects('Filter', 'Delay');
     expect(await button(/Later/)).toBeDisabled();
     await press(/Earlier/);
     await waitFor(() => {
-      expect(row().slice(0, 2)).toEqual(['Echo, on', 'Filter, on']);
+      expect(row().slice(0, 2)).toEqual(['Delay, on', 'Filter, on']);
     });
     await press('Turn off');
-    expect(await button('Echo, off')).toBeVisible();
+    expect(await button('Delay, off')).toBeVisible();
     await press('Turn on');
-    expect(await button('Echo, on')).toBeVisible();
+    expect(await button('Delay, on')).toBeVisible();
     await press('Take out');
     await waitFor(() => {
       expect(row()).toEqual(['Filter, on', '+ Add effect']);
@@ -93,7 +93,7 @@ describe('the effects of a sound', () => {
   });
 
   it('let an echo keep time with the song or not', async () => {
-    const { session, press, turn } = await openEffects('Echo');
+    const { session, press, turn } = await openEffects('Delay');
     const time = () => session.dials[1]?.text;
     expect(time()).toBe('Dotted Eighth');
     turn(1, 1);
@@ -139,7 +139,7 @@ describe('the effects of a sound', () => {
     const { deck, press, session } = await openEffects('Filter');
     deck.edit.mockImplementationOnce(() => Promise.resolve(session.tape.song));
     await press('+ Add effect');
-    await press('Echo');
+    await press('Delay');
     expect(await screen.findByText(/^There is no room for that/)).toBeVisible();
     expect(row()).toEqual(['Filter, on', '+ Add effect']);
   });
@@ -166,9 +166,9 @@ describe('the effects from the mixer', () => {
   it('are for the whole song', async () => {
     const { deck, press } = await openMixer();
     await press('Whole song');
-    await press('Its effects');
+    await press('Effects');
     await press('+ Add effect');
-    await press('Echo');
+    await press('Delay');
     expect(deck.edit).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'effects', what: { kind: 'song' } }),
     );
@@ -178,7 +178,7 @@ describe('the effects from the mixer', () => {
   it('are for the chosen layer, also when a pad is hit, and lead back', async () => {
     const { session, press } = await openMixer();
     await press('Layer 1: Organ');
-    await press('Its effects');
+    await press('Effects');
     await press('+ Add effect');
     await press('Filter');
     session.hitPad('test', 5);

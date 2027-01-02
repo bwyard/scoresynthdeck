@@ -106,28 +106,28 @@ describe('the drawn arrows', () => {
 
   it('press once when they are tapped', async () => {
     await openDrawn();
-    button('Effects').focus();
+    button('Song effects').focus();
     await press('OK', HOLD_MS / 2);
     await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
     await waitFor(() => {
-      expect(button('Effects')).toHaveAttribute('aria-pressed', 'true');
+      expect(button('Song effects')).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
   it('press once with a key or a screen reader, which only click', async () => {
     await openDrawn();
-    button('Effects').focus();
+    button('Song effects').focus();
     await fireEvent.click(button('OK'));
-    expect(button('Effects')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Song effects')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('do nothing when the finger goes off them', async () => {
     await openDrawn();
-    button('Effects').focus();
+    button('Song effects').focus();
     await fireEvent.pointerDown(button('OK'), { button: 0 });
     await fireEvent.pointerLeave(button('OK'));
     await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
-    expect(framed()).toBe('Effects');
-    expect(button('Effects')).toHaveAttribute('aria-pressed', 'false');
+    expect(framed()).toBe('Song effects');
+    expect(button('Song effects')).toHaveAttribute('aria-pressed', 'false');
   });
 });
